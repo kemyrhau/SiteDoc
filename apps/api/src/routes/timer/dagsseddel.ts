@@ -3676,6 +3676,8 @@ const splittRadInput = z.discriminatedUnion("radType", [
           fraTid: z.string().nullable().optional(),
           tilTid: z.string().nullable().optional(),
           timer: z.number().positive(),
+          // RETUR 4 (1b) runde 8: delens beskrivelse. Utelatt (telefonen, eldre klient) → originalens.
+          beskrivelse: z.string().nullable().optional(),
           // Kort-id (spec § 4.3): true → delen får eget kort (ny id). Uten → samme id
           // som originalen når nøkkelen er lik, ellers regel 3.
           egetKort: z.boolean().optional(),
@@ -11302,7 +11304,10 @@ export const dagsseddelRouter = router({
                 // Allerede org-validert da originalen ble opprettet — ingen ny sjekk.
                 vehicleId: (original as { vehicleId: string | null }).vehicleId ?? null,
                 // w10a (A9): alle delene får originalens beskrivelse, som `delJobb` gjør.
-                beskrivelse: (original as { beskrivelse: string | null }).beskrivelse ?? null,
+                beskrivelse:
+                  rad.beskrivelse !== undefined
+                    ? rad.beskrivelse
+                    : ((original as { beskrivelse: string | null }).beskrivelse ?? null),
                 attestertStatus: "pending",
                 parentRadId: original.id,
                 // LAG 2: split = samme arbeid → arv hele reise-sporet (sporbarhet).
@@ -11628,7 +11633,10 @@ export const dagsseddelRouter = router({
                 ...arvReiseSpor(original as ReiseSporKilde),
                 // RETUR 2 (c), Kenneth 2026-11-28 «timerader ble registrert uten å beskrivelse»:
                 // alle delene får originalens beskrivelse, som `splittRad` (w10a A9) og `delJobb`.
-                beskrivelse: (original as { beskrivelse: string | null }).beskrivelse ?? null,
+                beskrivelse:
+                  rad.beskrivelse !== undefined
+                    ? rad.beskrivelse
+                    : ((original as { beskrivelse: string | null }).beskrivelse ?? null),
                 kortId: splittKort(rad),
             });
             delIder.push(skrevet.id);

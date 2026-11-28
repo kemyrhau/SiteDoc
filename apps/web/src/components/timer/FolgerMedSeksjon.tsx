@@ -14,6 +14,7 @@ import {
   type DelOppKoblet,
 } from "@sitedoc/shared";
 import { formaterBelop, formaterTimer } from "@/lib/tallformat";
+import { lesTallFelt } from "@/lib/tallFelt";
 
 export type FolgerMedData = {
   projectId: string | null;
@@ -118,7 +119,7 @@ export function FolgerMedSeksjon({ deler, data, fordeling, feil, onEndre, valg }
                 aria-label={`${etikett} — ${delNavn(i)}`}
                 className="w-20 rounded border border-gray-300 px-2 py-1 text-right text-sm"
                 value={tall[i] ?? 0}
-                onChange={(e) => settTall(type, id, i, Math.max(0, Number(e.target.value) || 0))}
+                onChange={(e) => settTall(type, id, i, Math.max(0, Number(lesTallFelt(e)) || 0))}
               />
             </label>
           ))}

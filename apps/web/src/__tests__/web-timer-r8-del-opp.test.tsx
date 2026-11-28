@@ -87,7 +87,7 @@ function vis(eierModus: boolean) {
       radType="timer"
       original={{
         id: "rad1", lonnsartId: "l1", aktivitetId: "a1", externalCostObjectId: "eco1", projectId: "P1",
-        byggeplassId: null, fraTid: "07:00", tilTid: "15:00", timer: 8,
+        byggeplassId: null, fraTid: "07:00", tilTid: "15:00", timer: 8, beskrivelse: "Forskaling vegg",
       }}
       sheetId="s1"
       organizationId="o1"
@@ -271,5 +271,24 @@ describe("RETUR 2 (b) — Kenneths testvurdering 2026-11-28: delene kjennes igje
     expect(screen.getByText("END-002: maskin 6 t, arbeid 4 t.")).toBeTruthy();
     fireEvent.change(screen.getByLabelText(`${m} — ${del1}`), { target: { value: "5" } });
     expect(screen.queryByText("END-002: maskin 6 t, arbeid 4 t.")).toBeNull();
+  });
+});
+
+describe("RETUR 4 (1b) — Kenneth 2026-11-28 «splitt rader mangler visning av beskrivelse»", () => {
+  const felt = (del: string) => screen.getByLabelText(`timer.jobbSkjema.hvaGjorde — ${del}`) as HTMLInputElement;
+
+  it.each([true, false])("hver del viser originalens beskrivelse, rettes og lagres pr. del (eierModus=%s)", (eier) => {
+    h.data["timer.dagsseddel.delOppKoblet"] = { ...KOBLET, maskiner: [], varer: [], tillegg: [], utlegg: [], reiser: [] };
+    vis(eier);
+    delOpp();
+    const d1 = 'timer.splitt.del{"nr":1}';
+    const d2 = 'timer.splitt.del{"nr":2}';
+    expect(felt(`${d1} · 07:00–13:00`).value).toBe("Forskaling vegg");
+    expect(felt(`${d2} · 13:00–15:00`).value).toBe("Forskaling vegg");
+    fireEvent.change(felt(`${d2} · 13:00–15:00`), { target: { value: "Armering dekke" } });
+    fireEvent.click(screen.getByText("timer.splitt.lagre"));
+    expect(h.kall.mutate).toHaveLength(1);
+    const sendt = h.kall.mutate[0] as { nyeRader: { beskrivelse: string | null }[] };
+    expect(sendt.nyeRader.map((r) => r.beskrivelse)).toEqual(["Forskaling vegg", "Armering dekke"]);
   });
 });

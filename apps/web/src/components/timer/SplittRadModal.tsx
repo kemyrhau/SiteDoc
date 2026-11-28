@@ -35,7 +35,12 @@ type TimerRadOriginal = {
   fraTid: string | null;
   tilTid: string | null;
   timer: unknown;
+  // RETUR 4 (1b) runde 8: delene får originalens beskrivelse forhåndsutfylt.
+  beskrivelse?: string | null;
 };
+// RETUR 4 (1b), Kenneth 2026-11-28 «splitt rader mangler visning av beskrivelse»: hver del har
+// sin beskrivelse, forhåndsutfylt med originalens og lagret pr. del.
+type SplittTimerDel = RedigerTimerRadData & { beskrivelse: string };
 type TilleggRadOriginal = {
   id: string;
   tilleggId: string;
@@ -121,7 +126,7 @@ export function SplittRadModal(props: Props) {
       : tilTall(props.original.timer);
 
   // Initial state: én split-rad pre-fylt med original-verdier
-  const [splitTimer, setSplitTimer] = useState<RedigerTimerRadData[]>(() => {
+  const [splitTimer, setSplitTimer] = useState<SplittTimerDel[]>(() => {
     if (props.radType !== "timer") return [];
     const o = props.original;
     return [
@@ -136,6 +141,7 @@ export function SplittRadModal(props: Props) {
         fraTid: o.fraTid,
         tilTid: o.tilTid,
         timer: tilTall(o.timer),
+        beskrivelse: o.beskrivelse ?? "",
       },
     ];
   });
@@ -251,6 +257,7 @@ export function SplittRadModal(props: Props) {
             fraTid: sisteTilTid,
             tilTid: null,
             timer: Math.max(0, gjenstaar),
+            beskrivelse: o.beskrivelse ?? "",
           },
         ];
       });
@@ -306,7 +313,7 @@ export function SplittRadModal(props: Props) {
     }
   }
 
-  function oppdaterTimer(key: string, felt: Partial<RedigerTimerRadData>) {
+  function oppdaterTimer(key: string, felt: Partial<SplittTimerDel>) {
     setSplitTimer((rader) => rader.map((r) => (r.key === key ? { ...r, ...felt } : r)));
   }
   function oppdaterTillegg(key: string, felt: Partial<RedigerTilleggRadData>) {
@@ -352,6 +359,7 @@ export function SplittRadModal(props: Props) {
           fraTid: r.fraTid,
           tilTid: r.tilTid,
           timer: r.timer,
+          beskrivelse: r.beskrivelse.trim() || null,
         })),
         ...(folgerMed ? { fordeling: folgerMed.fordeling } : {}),
       });
@@ -446,6 +454,15 @@ export function SplittRadModal(props: Props) {
                     tidsrundingMinutter={props.tidsrundingMinutter}
                     onChange={(felt) => oppdaterTimer(rad.key, felt)}
                     onSlett={i === 0 ? () => {} : () => slettRad(rad.key)}
+                  />
+                  {/* RETUR 4 (1b): delens beskrivelse — forhåndsutfylt, rettes pr. del. */}
+                  <input
+                    type="text"
+                    aria-label={`${t("timer.jobbSkjema.hvaGjorde")} — ${delEtikett(t, i, rad)}`}
+                    placeholder={t("timer.jobbSkjema.hvaGjorde")}
+                    value={rad.beskrivelse}
+                    onChange={(e) => oppdaterTimer(rad.key, { beskrivelse: e.target.value })}
+                    className="mt-1 w-full rounded border border-gray-300 px-2 py-1 text-xs"
                   />
                 </div>
               ))}

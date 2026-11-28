@@ -13,6 +13,7 @@ import { OppmoteSporsmaalModal } from "@/components/timer/OppmoteSporsmaalModal"
 import { TilbakeLenke, useTilbakeAdresse } from "@/components/nivaa/TilbakeLenke";
 import { RESERVE_MINE_TIMER, medRetur } from "@/lib/tilbake-adresse";
 import { SokbarNedtrekk } from "@/components/timer/SokbarNedtrekk";
+import { lesTallFelt } from "@/lib/tallFelt";
 
 function nyUuid(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
@@ -346,7 +347,7 @@ function NyDagsseddelSkjema() {
                 min={0}
                 value={pauseMin}
                 onChange={(e) => {
-                  setPauseMin(parseInt(e.target.value || "0"));
+                  setPauseMin(parseInt(lesTallFelt(e) || "0"));
                   setManueltEndret(true);
                 }}
               />

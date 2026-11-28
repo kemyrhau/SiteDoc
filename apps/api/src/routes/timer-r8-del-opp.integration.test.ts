@@ -277,7 +277,7 @@ async function del2Id(o: O) {
   const r = await prismaTimer.sheetTimer.findFirstOrThrow({ where: { sheetId: o.sid, erReise: false, id: { not: o.r1 } } });
   return r.id;
 }
-const splitt = (o: O, deler: ReturnType<typeof del>[], fordeling?: Record<string, unknown>) =>
+const splitt = (o: O, deler: (ReturnType<typeof del> & { beskrivelse?: string | null })[], fordeling?: Record<string, unknown>) =>
   dag().splittRadEier({ radType: "timer", radId: o.r1, nyeRader: deler, ...(fordeling ? { fordeling } : {}) });
 
 describe("Kenneth 2026-11-28 «Ja, begge» — arbeiderens «Del opp» med «Følger med»", () => {
@@ -506,6 +506,16 @@ describe("RETUR 2 (c) (Kenneth 2026-11-28 «timerader ble registrert uten å bes
     expect([(await timerad(o.r1)).beskrivelse, (await timerad(d2)).beskrivelse]).toEqual([
       "Forskaling vegg akse 3",
       "Forskaling vegg akse 3",
+    ]);
+  });
+  it("RETUR 4 (1b): beskrivelse pr. del — rettet del lagres, utelatt del arver originalens", async () => {
+    const o = await oppsett();
+    await prismaTimer.sheetTimer.update({ where: { id: o.r1 }, data: { beskrivelse: "Forskaling vegg akse 3" } });
+    await splitt(o, [del("07:00", "11:00", 4, ECO_2), { ...del("11:00", "15:00", 4, ECO_1), beskrivelse: "Armering dekke" }], {});
+    const d2 = await del2Id(o);
+    expect([(await timerad(o.r1)).beskrivelse, (await timerad(d2)).beskrivelse]).toEqual([
+      "Forskaling vegg akse 3",
+      "Armering dekke",
     ]);
   });
 });
