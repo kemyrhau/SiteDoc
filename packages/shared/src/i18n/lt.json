@@ -630,6 +630,7 @@
   "timer.tilleggTimerad.velg": "Pasirinkite valandų eilutę, kuriai priklauso pašalpa.",
   "timer.timeradValg.ingen": "Nėra valandos eilės",
   "timer.timeradValg.reise": "Kelionė {{fra}}–{{til}} · {{timer}} val",
+  "timer.dagskort.paaTimerad": "Valandų eilutėje {{fra}}–{{til}}",
   "timer.maskinTimerad.velg": "Pasirinkite laiko eilutę, kuria veikė mašina.",
   "timer.maskinTimerad.ingenArbeidsrad": "Įveskite laiko eilutę, kuria mašina veikė pirmiausia – mašina uždedama ant jos.",
   "timer.maskinTimerad.placeholder": "— Pasirinkite laiko eilutę —",

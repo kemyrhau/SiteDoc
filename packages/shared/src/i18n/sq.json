@@ -630,6 +630,7 @@
   "timer.tilleggTimerad.velg": "Zgjidhni rreshtin e orës që i takon kompensimi.",
   "timer.timeradValg.ingen": "Asnjë rresht orësh",
   "timer.timeradValg.reise": "Udhëtim {{fra}}–{{til}} · {{timer}} h",
+  "timer.dagskort.paaTimerad": "Në rreshtin orësh {{fra}}–{{til}}",
   "timer.maskinTimerad.velg": "Zgjidhni rreshtin kohor ku makina funksionoi.",
   "timer.maskinTimerad.ingenArbeidsrad": "Futni së pari rreshtin kohor në të cilin funksionoi makina - makina vendoset në të.",
   "timer.maskinTimerad.placeholder": "— Zgjidhni rreshtin kohor —",

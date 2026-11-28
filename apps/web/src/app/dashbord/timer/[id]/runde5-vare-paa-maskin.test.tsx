@@ -203,42 +203,48 @@ describe(
   },
 );
 
-describe("VAKTTEST 2026-11-27 (Kenneth: Godkjent steg 1–4 i testpanelet, runde 5) — Kenneth 2026-11-27: «varer tilhører denne maskinen, men det kan jeg ikke se»", () => {
-  // Varer-blokka: runde 3-blokka med overskriften «Varer».
-  const varerBlokk = () =>
-    Array.from(document.querySelectorAll<HTMLElement>("[data-runde3]")).find((el) =>
-      el.querySelector("h3")?.textContent?.includes("timer.detalj.varer"),
-    ) ?? null;
-  const underMaskin = (id: string) => document.querySelector(`[data-maskinvarer="${id}"]`) as HTMLElement | null;
+describe("VAKTTEST 2026-11-28 (Kenneth: «jeg har ikke sakt at maskin og vare skal være knyttet til hverandre») — runde 12: varen står under timeraden, ikke under maskinen", () => {
+  // Erstatter runde 5 (d)(e)(f) (vare under maskinen). Kenneth 2026-11-28: «en maskin skal være
+  // knyttet til en timerad … en vare skal være knyttet til en timerad».
+  const underRad = (id: string) => document.querySelector(`[data-timerad-innhold="${id}"]`) as HTMLElement | null;
   const MED_MASKIN = { ...DAG7_VARER_0(), id: "f2", sheetMachineId: "m1", vare: { id: "va1", navn: "Grus 0-16", enhet: "m3" } };
 
-  it("(d) vare ført fra maskinvinduet står innrykket under maskinen, ikke i Varer-blokka; den andre står i Varer-blokka", () => {
+  it("(d) vare ført fra maskinvinduet står under timeraden, side om side med maskinen — ikke under maskinen", () => {
     rendre({ data: { "vareforbruk.hentMineForDato": [DAG7_VARER_0(), MED_MASKIN] } });
-    expect(underMaskin("m1")?.textContent).toContain("Grus 0-16");
-    expect(underMaskin("m1")?.querySelector('[title="handling.rediger"]')).not.toBeNull();
-    expect(varerBlokk()?.textContent).not.toContain("Grus 0-16");
-    expect(varerBlokk()?.textContent).toContain("Pukk 6-32");
+    const r2 = underRad("r2")!;
+    expect(r2.textContent).toContain("Gravemaskin G-12");
+    expect(r2.textContent).toContain("Grus 0-16");
+    expect(r2.textContent).toContain("Pukk 6-32");
+    // Maskin først, så varene — i hver sin liste, ingen vare inne i maskinens rad.
+    const lister = Array.from(r2.querySelectorAll(":scope > ul"));
+    expect(lister[0]!.textContent).toContain("Gravemaskin G-12");
+    expect(lister[0]!.textContent).not.toContain("Grus 0-16");
+    expect(lister[1]!.textContent).toContain("Grus 0-16");
+    expect(document.querySelector("[data-maskinvarer]")).toBeNull();
+    expect(r2.querySelector('[title="handling.rediger"]')).not.toBeNull();
   });
 
-  it("(e) maskinen er slettet eller flyttet til annen timerad: varen står i Varer-blokka — den forsvinner aldri", () => {
+  it("(e) maskinen er slettet eller flyttet til en annen timerad: varen blir stående på sin timerad", () => {
     rendre({ data: { "vareforbruk.hentMineForDato": [{ ...MED_MASKIN, sheetMachineId: "borte" }] } });
-    expect(varerBlokk()?.textContent).toContain("Grus 0-16");
+    expect(underRad("r2")?.textContent).toContain("Grus 0-16");
     const sedel = DAG7_SEDEL;
     rendre({
       sedel: { maskiner: sedel.maskiner.map((m) => (m.id === "m1" ? { ...m, sheetTimerId: "r1" } : m)) },
       data: { "vareforbruk.hentMineForDato": [MED_MASKIN] },
     });
-    expect(underMaskin("m1")).toBeNull();
-    expect(varerBlokk()?.textContent).toContain("Grus 0-16");
+    expect(underRad("r2")?.textContent).toContain("Grus 0-16");
+    expect(underRad("r2")?.textContent).not.toContain("Gravemaskin G-12");
   });
 
-  it("(f) maskinen flyttet til et annet underprosjekt på samme timerad: varen står i Varer-blokka, ikke under maskinen", () => {
+  it("(f) maskinen flyttet til et annet underprosjekt på samme timerad: varen står fortsatt under timeraden", () => {
     const sedel = DAG7_SEDEL;
     rendre({
       sedel: { maskiner: sedel.maskiner.map((m) => (m.id === "m1" ? { ...m, externalCostObjectId: null } : m)) },
       data: { "vareforbruk.hentMineForDato": [MED_MASKIN] },
     });
-    expect(underMaskin("m1")).toBeNull();
-    expect(varerBlokk()?.textContent).toContain("Grus 0-16");
+    expect(underRad("r2")?.textContent).toContain("Grus 0-16");
+    expect(underRad("r2")?.textContent).not.toContain("Gravemaskin G-12");
+    // Maskinen står i sitt eget underprosjekt med timeraden på en grå linje.
+    expect(document.querySelector("[data-maskin-paa-timerad]")?.textContent).toContain("timer.dagskort.paaTimerad");
   });
 });

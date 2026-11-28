@@ -2,6 +2,11 @@
  * w3a vakt-test (Kenneths regel: dagskortet er isolert — endringer i prosjektkortet skal aldri
  * påvirke dagskortet). Dagskort-markupen for dagen fra #7 er låst som snapshot på develop
  * `b9f9ebe6`, før kortet pr. jobb ble bygget. Snapshotet skal aldri oppdateres i w3a.
+ *
+ * Runde 12 (2026-11-28) oppdaterte snapshotet med Kenneths hjemmel: «en timerad skal vise ->
+ * hvilke maskin(er)-> hvilke vare(r) -> og hvilket tillegg» og «jeg har ikke sakt at maskin og vare
+ * skal være knyttet til hverandre». Det som hører til en timerad står under den, resten i
+ * «Ingen timerad».
  */
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -68,7 +73,8 @@ describe("w3a — vakt: dagskort-modus er uendret", () => {
     expect(html).toContain("timer.detalj.sendTilLeder");
     expect(html).toContain("Skole");
     expect(html).toContain("TILL-001");
-    expect(html).not.toContain("timer.prosjektkort.");
+    // Runde 12: varen står under timeraden med sitt «Vare»-merke (delt med prosjektkortet).
+    expect(html.replaceAll("timer.prosjektkort.vareMerke", "")).not.toContain("timer.prosjektkort.");
     expect(html).toMatchSnapshot();
   });
 

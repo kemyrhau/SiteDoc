@@ -630,6 +630,7 @@
   "timer.tilleggTimerad.velg": "Выберите строку часа, к которой относится надбавка.",
   "timer.timeradValg.ingen": "Нет часового ряда",
   "timer.timeradValg.reise": "Поездка {{fra}}–{{til}} · {{timer}} ч.",
+  "timer.dagskort.paaTimerad": "В часовом ряду {{fra}}–{{til}}",
   "timer.maskinTimerad.velg": "Выберите строку времени, в которой работала машина.",
   "timer.maskinTimerad.ingenArbeidsrad": "Введите строку времени, в которой машина работала первой — машина будет помещена в нее.",
   "timer.maskinTimerad.placeholder": "— Выберите строку времени —",

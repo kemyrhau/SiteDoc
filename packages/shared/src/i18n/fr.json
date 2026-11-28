@@ -630,6 +630,7 @@
   "timer.tilleggTimerad.velg": "Choisissez la ligne horaire à laquelle appartient l’allocation.",
   "timer.timeradValg.ingen": "Pas de ligne d'heures",
   "timer.timeradValg.reise": "Voyage {{fra}}–{{til}} · {{timer}} h",
+  "timer.dagskort.paaTimerad": "Sur la ligne horaire {{fra}}–{{til}}",
   "timer.maskinTimerad.velg": "Choisissez la ligne temporelle sur laquelle la machine a fonctionné.",
   "timer.maskinTimerad.ingenArbeidsrad": "Entrez la ligne temporelle sur laquelle la machine a fonctionné en premier – la machine est placée dessus.",
   "timer.maskinTimerad.placeholder": "— Sélectionnez la ligne temporelle —",
