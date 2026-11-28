@@ -317,7 +317,9 @@ describe("TF1 — CHECK på sheet_timer", () => {
     await expect(lag(sid, { projectId: null, utenProsjekt: false })).rejects.toThrow(/check|constraint/i);
   });
 
-  it("avviser flagg sammen med prosjekt, byggeplass, underprosjekt eller reise", async () => {
+  // Dagskort-modus punkt 4 (Kenneth 2026-11-28): reise uten prosjekt er nå en egen tillatt form
+  // (reise-uten-prosjekt.integration.test.ts RU1). Fraværsformen er uendret.
+  it("avviser flagg sammen med prosjekt, byggeplass eller underprosjekt", async () => {
     const sid = await nySedel();
     await expect(lag(sid, { projectId: P1, utenProsjekt: true })).rejects.toThrow(/check|constraint/i);
     await expect(
@@ -326,9 +328,9 @@ describe("TF1 — CHECK på sheet_timer", () => {
     await expect(
       lag(sid, { projectId: null, utenProsjekt: true, externalCostObjectId: randomUUID() }),
     ).rejects.toThrow(/check|constraint/i);
-    await expect(lag(sid, { projectId: null, utenProsjekt: true, erReise: true })).rejects.toThrow(
-      /check|constraint/i,
-    );
+    await expect(
+      lag(sid, { projectId: null, utenProsjekt: true, erReise: true, byggeplassId: BYGGEPLASS_1 }),
+    ).rejects.toThrow(/check|constraint/i);
   });
 
   it("godtar fravær uten prosjekt med flagg, og vanlig rad med prosjekt", async () => {
@@ -342,7 +344,7 @@ describe("TF1 — CHECK på sheet_timer", () => {
       `select count(*) as n from timer.sheet_timer
         where (project_id is null and not uten_prosjekt)
            or (uten_prosjekt and (project_id is not null or byggeplass_id is not null
-               or external_cost_object_id is not null or er_reise))`,
+               or external_cost_object_id is not null))`,
     );
     expect(Number(brudd!.n)).toBe(0);
   });

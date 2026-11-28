@@ -469,8 +469,11 @@ export function AttesteringDetaljEdit({
         prosjektRekkefolge.map((pid) => {
           const ecoKeys = prosjektEcoMap.get(pid) ?? [""];
           const ecoListe = ecoKeys.length > 0 ? ecoKeys : [""];
+          // Dagskort-modus punkt 4: med en reise uten prosjekt heter gruppen «Uten prosjekt».
           const prosjektNavn = !pid
-            ? t("timer.detalj.fravaerUtenProsjekt")
+            ? timerRader.some((r) => r.projectId === null && r.erReise)
+              ? t("timer.detalj.utenProsjekt")
+              : t("timer.detalj.fravaerUtenProsjekt")
             : (prosjektValg.find((p) => p.id === pid)?.name ?? pid);
           return (
             <ProsjektSectionEdit

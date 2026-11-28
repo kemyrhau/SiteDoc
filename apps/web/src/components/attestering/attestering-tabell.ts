@@ -148,6 +148,8 @@ export interface AttDeps {
     tilleggskrav: string;
     tilByggherre: string;
     fravaerUtenProsjekt: string;
+    /** Dagskort-modus punkt 4: reise uten prosjekt heter «Uten prosjekt», aldri «Fravær». Utelatt → fravær-teksten. */
+    utenProsjekt?: string;
     /** Rad på et prosjekt brukeren ikke har tilgang til (R13: navnet sendes ikke). */
     annetProsjekt: string;
     reise: string;
@@ -358,14 +360,18 @@ function byggDag(s: AttSedel, deps: AttDeps): AttDag {
 
   // `prosjekt`: objektet = navn og nummer; `null` med projectId = annet prosjekt uten
   // tilgang (prosjektlista, R13); `undefined` = ikke oppgitt (vare).
-  const felles = (projectId: string | null | undefined, prosjekt: MedProsjektnummer["project"], beriket: Partial<Beriket> & { externalCostObjectId?: string | null }) => ({
+  const felles = (projectId: string | null | undefined, prosjekt: MedProsjektnummer["project"], beriket: Partial<Beriket> & { externalCostObjectId?: string | null; erReise?: boolean | null }) => ({
     dato,
     ansatt,
     ansattnr,
     prosjektnummer: visProsjektnummer(prosjekt ?? null) || null,
     prosjekt:
       prosjekt?.name ??
-      (projectId === null ? deps.tekst.fravaerUtenProsjekt : projectId && prosjekt === null ? deps.tekst.annetProsjekt : ""),
+      (projectId === null
+        ? beriket.erReise && deps.tekst.utenProsjekt
+          ? deps.tekst.utenProsjekt
+          : deps.tekst.fravaerUtenProsjekt
+        : projectId && prosjekt === null ? deps.tekst.annetProsjekt : ""),
     avdeling,
     byggeplass: beriket.byggeplassNavn ?? null,
     underprosjekt: beriket.externalCostObjectId ? underprosjektTekst(beriket, deps.tekst.tilByggherre) : null,

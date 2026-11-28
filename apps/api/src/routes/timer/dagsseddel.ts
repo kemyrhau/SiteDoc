@@ -139,6 +139,7 @@ import {
   validerUtenProsjekt,
   UTEN_PROSJEKT_MELDING,
   type UtenProsjektRad,
+  type UtenProsjektArt,
   beregnUkeOvertidsgrunnlag,
   type OvertidRad,
   ukeAvvikRader,
@@ -419,11 +420,17 @@ async function prosjekterMedTilgang(userId: string, ider: Iterable<string>): Pro
  * attestantens): også den som har attesteringsrett (FM7) på minst ett prosjekt sedelen har en
  * ikke-erstattet timerrad på. Sedel med bare fravær → bare firma-admin. Ingen oppslag på
  * prosjektmedlemskap med `null`.
+ *
+ * Dagskort-modus punkt 4 (vedtak-timer-web.md, Kenneth 2026-11-28, attestering (b)): en REISE
+ * uten prosjekt (`art = "reise"`) attesteres som tillegg uten prosjekt — av den som attesterer
+ * sedelen (attesteringsrett på minst ett prosjekt på sedelen) pluss firma-admin, UTEN firmavalget.
+ * Fravær (`art = "fravaer"`, standard) følger F1 uendret.
  */
 async function kanAttestereFravaer(
   userId: string,
   organizationId: string,
   prosjekterPaaSedel: readonly string[],
+  art: UtenProsjektArt = "fravaer",
 ): Promise<boolean> {
   const bruker = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
   if (!bruker) return false;
@@ -436,11 +443,13 @@ async function kanAttestereFravaer(
     return true;
   }
   if (prosjekterPaaSedel.length === 0) return false;
-  const setting = await prisma.organizationSetting.findUnique({
-    where: { organizationId },
-    select: { fravaerAttesteresAvProsjektleder: true },
-  });
-  if (!setting?.fravaerAttesteresAvProsjektleder) return false;
+  if (art === "fravaer") {
+    const setting = await prisma.organizationSetting.findUnique({
+      where: { organizationId },
+      select: { fravaerAttesteresAvProsjektleder: true },
+    });
+    if (!setting?.fravaerAttesteresAvProsjektleder) return false;
+  }
   for (const pid of prosjekterPaaSedel) {
     const firmaer = await attesteringsFirmaer(userId, pid);
     if (firmaer === null || firmaer.includes(organizationId)) return true;
@@ -561,7 +570,7 @@ async function fravaerRettPrSedel(
   sedler: readonly {
     id: string;
     organizationId: string;
-    timer: readonly { projectId: string | null; attestertStatus?: string | null }[];
+    timer: readonly { projectId: string | null; attestertStatus?: string | null; erReise?: boolean | null }[];
   }[],
 ): Promise<Map<string, boolean>> {
   const ut = new Map<string, boolean>();
@@ -574,15 +583,35 @@ async function fravaerRettPrSedel(
         ),
       ),
     ).sort();
-    const nokkel = `${s.organizationId}|${prosjekter.join(",")}`;
+    const art = utenProsjektArtForRader(s.timer.filter((r) => r.attestertStatus !== "erstattet"));
+    const nokkel = `${s.organizationId}|${art}|${prosjekter.join(",")}`;
     let ok = cache.get(nokkel);
     if (ok === undefined) {
-      ok = await kanAttestereFravaer(userId, s.organizationId, prosjekter);
+      ok = await kanAttestereFravaer(userId, s.organizationId, prosjekter, art);
       cache.set(nokkel, ok);
     }
     ut.set(s.id, ok);
   }
   return ut;
+}
+
+/**
+ * Dagskort-modus punkt 4: hvilken regel radene UTEN prosjekt på en sedel følger. Én fraværsrad
+ * gir den strengeste (F1, «fravaer»); bare reiser uten prosjekt gir «reise» (attestering (b)).
+ * Mangler `erReise` (kalleren har ikke lest den), gjelder fravær — aldri løsere enn før.
+ */
+function utenProsjektArtForRader(
+  rader: readonly { projectId: string | null; erReise?: boolean | null }[],
+): UtenProsjektArt {
+  const utenProsjekt = rader.filter((r) => r.projectId === null);
+  return utenProsjekt.length > 0 && utenProsjekt.every((r) => r.erReise === true) ? "reise" : "fravaer";
+}
+
+/** Feilteksten når rad uten prosjekt ikke kan attesteres — «Uten prosjekt» for en reise, aldri «Fravær». */
+function utenProsjektAttesteringsFeil(art: UtenProsjektArt): string {
+  return art === "reise"
+    ? "Reise uten prosjekt attesteres av den som attesterer sedelen, eller lønnsansvarlig"
+    : "Fravær uten prosjekt attesteres av lønnsansvarlig";
 }
 
 /**
@@ -592,7 +621,13 @@ async function fravaerRettPrSedel(
  */
 async function krevAttesteringsrett(
   userId: string,
-  rader: { organizationId: string; projectId: string | null; prosjekterPaaSedel?: readonly string[] }[],
+  rader: {
+    organizationId: string;
+    projectId: string | null;
+    prosjekterPaaSedel?: readonly string[];
+    /** Dagskort-modus punkt 4: `true` = reise uten prosjekt (regel (b)); mangler → fravær (F1). */
+    erReise?: boolean | null;
+  }[],
 ): Promise<void> {
   const prosjektIder = Array.from(
     new Set(rader.flatMap((r) => (r.projectId ? [r.projectId] : []))),
@@ -605,17 +640,15 @@ async function krevAttesteringsrett(
   const fravaerSjekket = new Map<string, boolean>();
   for (const r of rader) {
     if (r.projectId === null) {
-      const nokkel = `${r.organizationId}|${(r.prosjekterPaaSedel ?? []).join(",")}`;
+      const art: UtenProsjektArt = r.erReise === true ? "reise" : "fravaer";
+      const nokkel = `${r.organizationId}|${art}|${(r.prosjekterPaaSedel ?? []).join(",")}`;
       let ok = fravaerSjekket.get(nokkel);
       if (ok === undefined) {
-        ok = await kanAttestereFravaer(userId, r.organizationId, r.prosjekterPaaSedel ?? []);
+        ok = await kanAttestereFravaer(userId, r.organizationId, r.prosjekterPaaSedel ?? [], art);
         fravaerSjekket.set(nokkel, ok);
       }
       if (!ok) {
-        throw new TRPCError({
-          code: "FORBIDDEN",
-          message: "Fravær uten prosjekt attesteres av lønnsansvarlig",
-        });
+        throw new TRPCError({ code: "FORBIDDEN", message: utenProsjektAttesteringsFeil(art) });
       }
       continue;
     }
@@ -634,7 +667,7 @@ async function krevAttesteringsrett(
 async function krevAttesteringsrettForRader(
   prismaTimer: PrismaClientTimer,
   userId: string,
-  rader: { sheetId: string; projectId: string | null }[],
+  rader: { sheetId: string; projectId: string | null; erReise?: boolean | null }[],
 ): Promise<void> {
   const sedler = await prismaTimer.dailySheet.findMany({
     where: { id: { in: Array.from(new Set(rader.map((r) => r.sheetId))) } },
@@ -651,6 +684,7 @@ async function krevAttesteringsrettForRader(
       organizationId: orgPerSedel.get(r.sheetId) ?? "",
       projectId: r.projectId,
       prosjekterPaaSedel: prosjekter.get(r.sheetId) ?? [],
+      erReise: r.erReise,
     })),
   );
 }
@@ -5914,7 +5948,8 @@ export const dagsseddelRouter = router({
 
       // § 11.2: fravær uten prosjekt krever fravær-art og ingen knytning.
       const utenProsjekt = input.utenProsjekt === true;
-      krevGyldigUtenProsjekt(input, lonnsart.type);
+      // Dagskort-modus punkt 4: reise uten prosjekt (flagg + reise) har ingen krav til fravær-art.
+      krevGyldigUtenProsjekt({ ...input, erReise: input.erReise ?? input.reiseKilde != null }, lonnsart.type);
       const projectId = utenProsjekt ? null : (input.projectId as string);
 
       if (projectId) {
@@ -5935,8 +5970,18 @@ export const dagsseddelRouter = router({
       // Lønnsarten avgjør aldri (firmaets reise-art kan være standard-arten).
       const erReiseKtx = await hentErReiseKontekst(sheet.organizationId);
       const erReise = input.erReise ?? input.reiseKilde != null;
-      // § 11.2: rad uten prosjekt kan ikke være reise (CHECK + K-regel).
+      // Dagskort-modus punkt 4 (Kenneth 2026-11-28: «reise kan starte dersom man skal på kurs eller møte»):
+      // rad uten prosjekt kan være reise — uten prosjekt, byggeplass, underprosjekt og maskin (CHECK-ens
+      // tredje form). Erstatter § 11.2 «rad uten prosjekt kan ikke være reise».
       if (utenProsjekt && erReise) krevGyldigUtenProsjekt({ ...input, erReise }, lonnsart.type);
+      // En reise uten prosjekt står ikke i en jobb (ingen kort-id, kortId.ts) — den kan ikke lagres i
+      // et kort eller flytte en jobbs start/slutt.
+      if (utenProsjekt && (input.reiseIKort || input.flyttRad || input.flyttKortId)) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "En reise uten prosjekt står ikke i en jobb. Velg prosjekt for å føre den i jobben.",
+        });
+      }
       // B10 (§ 11.10.4): ny fraværsrad med tak må holde seg innenfor resten av dagsnormen.
       if (harNormtak(lonnsart)) {
         await krevFravaerInnenforTak(ctx.prismaTimer, sheet, (foer) => [
@@ -6481,7 +6526,8 @@ export const dagsseddelRouter = router({
         byggeplassId: z.string().uuid().nullable().optional(),
         // w15f (§ 4.15 del F): prosjektet kan byttes på en reise som finnes. Utelatt eller
         // likt radens = urørt. Bare en rad som er reise før og etter skrivingen.
-        projectId: z.string().uuid().optional(),
+        // Dagskort-modus punkt 4: null = reise uten prosjekt («Uten prosjekt»).
+        projectId: z.string().uuid().nullable().optional(),
         // O14 pkt 1 (R1): reisens retning når den føres som arbeidstid. Utelatt = regelen under.
         arbeidReiseRetning: z.enum(["ut", "retur"]).nullable().optional(),
         // O14 pkt 2 (R2): retningen på en reise ført som reisetid. Brukes bare når raden er
@@ -6561,11 +6607,15 @@ export const dagsseddelRouter = router({
       }
       // w15f (§ 4.15 del F): prosjektbytte på en reise. Det nye prosjektet får sjekkene en ny
       // rad har (firma, byggeplass, underprosjekt) og medlemskap som synken (F53).
-      const nyttProsjektId =
-        input.projectId !== undefined && input.projectId !== rad.projectId ? input.projectId : null;
-      if (nyttProsjektId) {
-        const reiseEtter = typeof data.erReise === "boolean" ? data.erReise : rad.erReise;
-        if (!reiseEtter || rad.utenProsjekt) {
+      // Dagskort-modus punkt 4 (Kenneth 2026-11-28: «reise kan starte dersom man skal på kurs eller
+      // møte»): en reise kan også byttes til og fra «Uten prosjekt» (`projectId: null`). Fravær uten
+      // prosjekt bytter aldri prosjekt.
+      const reiseEtter = typeof data.erReise === "boolean" ? data.erReise : rad.erReise;
+      const prosjektByttes = input.projectId !== undefined && input.projectId !== rad.projectId;
+      const tilUtenProsjekt = prosjektByttes && input.projectId === null;
+      const nyttProsjektId = prosjektByttes && input.projectId ? input.projectId : null;
+      if (prosjektByttes) {
+        if (!reiseEtter || (rad.utenProsjekt && !rad.erReise)) {
           throw new TRPCError({
             code: "BAD_REQUEST",
             message: "Prosjektet kan bare byttes på en reise. Arbeid føres på en ny jobb.",
@@ -6577,6 +6627,20 @@ export const dagsseddelRouter = router({
             message: "En attestert reise kan ikke flyttes til et annet prosjekt.",
           });
         }
+      }
+      if (tilUtenProsjekt) {
+        // CHECK-ens tredje form: ingen prosjekt, byggeplass, underprosjekt eller maskin.
+        if (input.byggeplassId || input.externalCostObjectId || input.vehicleId) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: UTEN_PROSJEKT_MELDING.utenProsjektMedKnytning });
+        }
+        await krevIngenKoblingVedProsjektbytte(ctx, rad.sheetId, rad.id);
+        data.projectId = null;
+        data.utenProsjekt = true;
+        data.byggeplassId = null;
+        data.externalCostObjectId = null;
+        data.vehicleId = null;
+      }
+      if (nyttProsjektId) {
         await verifiserProsjekterTilhørerFirma([nyttProsjektId], sheet.organizationId);
         await verifiserProsjektmedlem(ctx.userId, nyttProsjektId);
         // Utelatt byggeplass/underprosjekt = radens — de må høre til det nye prosjektet
@@ -6597,22 +6661,33 @@ export const dagsseddelRouter = router({
         );
         await krevIngenKoblingVedProsjektbytte(ctx, rad.sheetId, rad.id);
         data.projectId = nyttProsjektId;
+        if (rad.utenProsjekt) data.utenProsjekt = false;
       }
-      const prosjektEtter = nyttProsjektId ?? rad.projectId;
+      const prosjektEtter = prosjektByttes ? nyttProsjektId : rad.projectId;
+      const utenProsjektEtter = prosjektByttes ? tilUtenProsjekt : rad.utenProsjekt;
+      // En reise uten prosjekt kan ikke føres som arbeidstid uten å få et prosjekt (da ville den
+      // blitt en rad uten prosjekt med arbeid — det er bare fravær).
+      if (utenProsjektEtter && rad.erReise && !reiseEtter) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "En reise uten prosjekt kan ikke føres som arbeidstid. Velg prosjekt først." });
+      }
       if (input.timer !== undefined) data.timer = input.timer;
       if (input.beskrivelse !== undefined) data.beskrivelse = input.beskrivelse;
-      // Fravær uten prosjekt (kort-id-spec § 11.2): har aldri underprosjekt eller byggeplass.
+      // Rad uten prosjekt (kort-id-spec § 11.2; reise uten prosjekt, Dagskort-modus punkt 4): har
+      // aldri underprosjekt eller byggeplass.
       if (
-        rad.projectId === null &&
+        prosjektEtter === null &&
         (input.externalCostObjectId || input.byggeplassId || input.vehicleId)
       ) {
         throw new TRPCError({
           code: "BAD_REQUEST",
-          message: "Fravær uten prosjekt kan ikke ha underprosjekt, byggeplass eller maskin",
+          message: "erReise" in rad && rad.erReise
+            ? UTEN_PROSJEKT_MELDING.utenProsjektMedKnytning
+            : "Fravær uten prosjekt kan ikke ha underprosjekt, byggeplass eller maskin",
         });
       }
-      // § 11.2: lønnsarten på en rad uten prosjekt må forbli fravær (CHECK kan ikke lese den).
-      if (rad.utenProsjekt && input.lonnsartId !== undefined && input.lonnsartId !== rad.lonnsartId) {
+      // § 11.2: lønnsarten på fravær uten prosjekt må forbli fravær (CHECK kan ikke lese den).
+      // En reise uten prosjekt har ikke det kravet.
+      if (rad.utenProsjekt && !rad.erReise && input.lonnsartId !== undefined && input.lonnsartId !== rad.lonnsartId) {
         const nyArt = await ctx.prismaTimer.lonnsart.findFirst({
           where: { id: input.lonnsartId, organizationId: sheet.organizationId },
           select: { type: true },
@@ -9229,7 +9304,7 @@ export const dagsseddelRouter = router({
       } else if (!fravaerRett.get(sheet.id)) {
         throw new TRPCError({
           code: "FORBIDDEN",
-          message: "Fravær uten prosjekt attesteres av lønnsansvarlig",
+          message: utenProsjektAttesteringsFeil(utenProsjektArtForRader(timer)),
         });
       }
 
@@ -9490,7 +9565,10 @@ export const dagsseddelRouter = router({
       if (rad.projectId === null) {
         throw new TRPCError({
           code: "BAD_REQUEST",
-          message: "Fravær uten prosjekt kan ikke flyttes til et underprosjekt",
+          // Dagskort-modus punkt 4: en reise uten prosjekt heter «Uten prosjekt», aldri «Fravær».
+          message: "erReise" in rad && rad.erReise
+            ? "En reise uten prosjekt kan ikke flyttes til et underprosjekt. Velg prosjekt først."
+            : "Fravær uten prosjekt kan ikke flyttes til et underprosjekt",
         });
       }
       // Timeraden til et koblet tillegg har samme prosjekt (R6-gyldighet).
@@ -9698,7 +9776,12 @@ export const dagsseddelRouter = router({
       if (!forsteRad) throw new TRPCError({ code: "NOT_FOUND", message: "Jobben har ingen timerrader" });
       const projectId = forsteRad.projectId;
       if (projectId === null) {
-        throw new TRPCError({ code: "BAD_REQUEST", message: "Fravær uten prosjekt kan ikke deles på underprosjekter" });
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: forsteRad.erReise
+            ? "En reise uten prosjekt kan ikke deles på underprosjekter. Velg prosjekt først."
+            : "Fravær uten prosjekt kan ikke deles på underprosjekter",
+        });
       }
       await krevRettingVedAttestering(pt, ctx.userId, sheet, [projectId]);
       await krevIkkeEgenSedel(ctx.userId, [sheet]);
@@ -10513,7 +10596,7 @@ export const dagsseddelRouter = router({
       }
 
       const alle = [
-        ...timerRader.map((r) => ({ sheetId: r.sheetId, projectId: r.projectId, attestertStatus: r.attestertStatus })),
+        ...timerRader.map((r) => ({ sheetId: r.sheetId, projectId: r.projectId, attestertStatus: r.attestertStatus, erReise: r.erReise })),
         ...tilleggRader.map((r) => ({ sheetId: r.sheetId, projectId: r.projectId, attestertStatus: r.attestertStatus })),
         ...maskinRader.map((r) => ({ sheetId: r.sheetId, projectId: r.projectId, attestertStatus: r.attestertStatus })),
       ];
@@ -10796,7 +10879,7 @@ export const dagsseddelRouter = router({
       const [timerRader, tilleggRader, maskinRader] = await Promise.all([
         ctx.prismaTimer.sheetTimer.findMany({
           where: { sheetId: sheet.id },
-          select: { projectId: true },
+          select: { projectId: true, erReise: true },
         }),
         ctx.prismaTimer.sheetTillegg.findMany({
           where: { sheetId: sheet.id },
@@ -10818,14 +10901,17 @@ export const dagsseddelRouter = router({
           message: "Dagsseddel har ingen rader — kan ikke autorisere",
         });
       }
-      // § 11.4/F1: rad uten prosjekt (null) avgjøres av fraværsregelen.
+      // § 11.4/F1: rad uten prosjekt (null) avgjøres av fraværsregelen; bare reiser uten
+      // prosjekt → regel (b) (Dagskort-modus punkt 4).
       const prosjekterPaaSedel = uniqueProjectIds.filter((p): p is string => p !== null);
+      const reiseUtenProsjekt = utenProsjektArtForRader(timerRader) === "reise";
       await krevAttesteringsrett(
         ctx.userId,
         uniqueProjectIds.map((pid) => ({
           organizationId: sheet.organizationId,
           projectId: pid,
           prosjekterPaaSedel,
+          erReise: pid === null ? reiseUtenProsjekt : undefined,
         })),
       );
       await krevIkkeEgenSedel(ctx.userId, [sheet]);
@@ -11137,7 +11223,11 @@ export const dagsseddelRouter = router({
       await krevAttesteringsrettForRader(
         ctx.prismaTimer,
         ctx.userId,
-        alle.map((r) => ({ sheetId: r.sheetId, projectId: r.projectId })),
+        alle.map((r) => ({
+          sheetId: r.sheetId,
+          projectId: r.projectId,
+          erReise: "erReise" in r ? r.erReise : undefined,
+        })),
       );
       await krevIkkeEgenSedelPaaId(ctx.prismaTimer, ctx.userId, alle.map((r) => r.sheetId));
 
@@ -11889,12 +11979,14 @@ export const dagsseddelRouter = router({
       // § 11.4/F1: rad uten prosjekt (null) avgjøres av fraværsregelen med sedelens prosjekter.
       const prosjekterPaaSedel =
         (await prosjekterPaaSedler(ctx.prismaTimer, [input.id])).get(input.id) ?? [];
+      const reiseUtenProsjekt = utenProsjektArtForRader(timerRader) === "reise";
       await krevAttesteringsrett(
         ctx.userId,
         uniqueProjectIds.map((pid) => ({
           organizationId: sheet.organizationId,
           projectId: pid,
           prosjekterPaaSedel,
+          erReise: pid === null ? reiseUtenProsjekt : undefined,
         })),
       );
       await krevIkkeEgenSedel(ctx.userId, [{ id: input.id, userId: sheet.userId, organizationId: sheet.organizationId }]);
@@ -12016,7 +12108,7 @@ export const dagsseddelRouter = router({
           timer: {
             where: { attestertStatus: { not: "erstattet" } },
             orderBy: { createdAt: "asc" },
-            select: { projectId: true },
+            select: { projectId: true, erReise: true },
           },
         },
       });
@@ -12039,6 +12131,7 @@ export const dagsseddelRouter = router({
           organizationId: sheet.organizationId,
           projectId,
           prosjekterPaaSedel: projectId ? [projectId] : [],
+          erReise: projectId === null ? utenProsjektArtForRader(sheet.timer) === "reise" : undefined,
         },
       ]);
       await krevIkkeEgenSedel(ctx.userId, [sheet]);
@@ -12841,8 +12934,11 @@ export const dagsseddelRouter = router({
                 ).map((r) => r.id),
           );
           const utenProsjektIder = new Set<string>();
+          // Dagskort-modus punkt 4 (Kenneth 2026-11-28): en reise uten prosjekt ført på web kommer
+          // tilbake fra telefonen med flagget (timerSync henter serverens `utenProsjekt`). Den avviser
+          // ikke sedelen — knytningene nulles under, som for fravær. Telefonen fører den ikke selv ennå.
           const utenProsjektUtenFravaer = lokal.timer.find(
-            (t) => t.utenProsjekt === true && syncLonnsartType.get(t.lonnsartId) !== "fravaer",
+            (t) => t.utenProsjekt === true && t.erReise !== true && syncLonnsartType.get(t.lonnsartId) !== "fravaer",
           );
           if (utenProsjektUtenFravaer) {
             resultater.push({

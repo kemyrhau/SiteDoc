@@ -1070,12 +1070,20 @@ export default function DagsseddelDetaljSide() {
     }
   };
 
+  // Dagskort-modus punkt 4 (Kenneth 2026-11-28): gruppen uten prosjekt heter «Uten prosjekt» når den
+  // har en reise uten prosjekt (kurs/møte) — aldri «Fravær» for reisen. Bare fravær: «Fravær» som før.
+  const utenProsjektNavn = timerRader.some(
+    (r) => r.projectId === null && r.erReise && r.attestertStatus !== "erstattet",
+  )
+    ? t("timer.detalj.utenProsjekt")
+    : t("timer.detalj.fravaerUtenProsjekt");
+
   // V22: grunnlaget for timer-radens «Prosjekt · Byggeplass»-linje.
   const radLinjeFor = (projectId: string): RadLinjeKontekst => ({
     // Kort-id-spec § 11.6: rad uten prosjekt (null) er fravær, ikke «Ukjent prosjekt».
     prosjektNavn:
       projectId === null
-        ? t("timer.detalj.fravaerUtenProsjekt")
+        ? utenProsjektNavn
         : (prosjektNavnMap.get(projectId)?.name ?? t("timer.detalj.ukjentProsjekt")),
     projectId,
     sedelByggeplassId:
@@ -1160,8 +1168,8 @@ export default function DagsseddelDetaljSide() {
 
   // Prosjektkort L1: kortnavn «nr — navn» (overlapp-meldingen og pausebæreren).
   const kortNavn = (projectId: string) => {
-    // Kort-id-spec § 11.6: gruppen uten prosjekt heter «Fravær».
-    if (projectId === null) return t("timer.detalj.fravaerUtenProsjekt");
+    // Kort-id-spec § 11.6: gruppen uten prosjekt heter «Fravær» (med reise: «Uten prosjekt»).
+    if (projectId === null) return utenProsjektNavn;
     const p = prosjektNavnMap.get(projectId);
     if (!p) return t("timer.detalj.ukjentProsjekt");
     return p.internalProjectNumber
@@ -1958,6 +1966,8 @@ export default function DagsseddelDetaljSide() {
           jobbFordeling={jobbFordeling}
           // O12 pkt 3: åpnet fra et prosjektkort — kortet er stedet.
           kortModus={prosjektkortModus && (!!aktivModal.jobb || aktivModal.type === "reiseRediger")}
+          // Dagskort-modus punkt 4: «Uten prosjekt» bare i dagskort-visning (prosjektkortet røres ikke).
+          tillatUtenProsjekt={!prosjektkortModus}
           rad={
             aktivModal.type === "reiseRediger"
               ? {
@@ -3364,7 +3374,8 @@ function ProsjektGruppe({
       <div className="mb-4 border-b border-gray-100 pb-3">
         <h2 className="text-base font-semibold text-gray-900">
           {projectId === null
-            ? t("timer.detalj.fravaerUtenProsjekt")
+            ? // Dagskort-modus punkt 4: «Fravær», eller «Uten prosjekt» når gruppen har en reise (radLinjeFor).
+              radLinje.prosjektNavn
             : (prosjektNavn?.name ?? t("timer.detalj.ukjentProsjekt"))}
           {prosjektNavn?.internalProjectNumber && (
             <span className="ml-2 text-sm font-normal text-gray-500">
