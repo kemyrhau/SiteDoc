@@ -107,6 +107,10 @@ const lagre = () => within(dialog()).getByRole("button", { name: "handling.lagre
 const velger = () => within(dialog()).getByTestId("timerad-velger") as HTMLSelectElement;
 const byggeplass = () =>
   within(dialog()).getByRole("option", { name: "Hus A" }).closest("select") as HTMLSelectElement;
+/** Stjernen (`*`) i Timerad-feltets etikett. */
+const stjerne = () =>
+  Array.from(dialog().querySelectorAll("label")).find((l) => l.textContent?.startsWith("timer.felt.timerad"))
+    ?.querySelector("span") ?? null;
 const tilfoy = () => h.kall.find((k) => k.sti === "timer.dagsseddel.tilfoyTilleggRad")?.input;
 
 function nyttTillegg() {
@@ -122,6 +126,7 @@ describe("VAKTTEST 2026-11-28 (Kenneth: «Andre trenger prosjekt og timerad») �
     nyttTillegg();
     expect(lagre().disabled).toBe(true);
     expect(within(dialog()).getByTestId("timerad-pakrevd").textContent).toBe("timer.tillegg.timeradPaakrevd");
+    expect(stjerne()).not.toBeNull(); // RETUR 1 vilkår 3: Timerad-feltet er merket påkrevd
     fireEvent.click(lagre());
     expect(tilfoy()).toBeUndefined();
     fireEvent.change(velger(), { target: { value: "r2" } });
@@ -143,6 +148,7 @@ describe("VAKTTEST 2026-11-28 (Kenneth: «Andre trenger prosjekt og timerad») �
     nyttTillegg();
     expect(velger().value).toBe("");
     expect(within(dialog()).queryByTestId("timerad-pakrevd")).toBeNull();
+    expect(stjerne()).toBeNull();
     expect(lagre().disabled).toBe(false);
     fireEvent.click(lagre());
     expect(tilfoy()).toMatchObject({ projectId: "p1", tilleggId: "ti1", sheetTimerId: null, fraDagskort: true });
@@ -169,5 +175,41 @@ describe("VAKTTEST 2026-11-28 (Kenneth: «1(1)») — byggeplassen foreslås fra
     nyttTillegg();
     fireEvent.click(lagre());
     expect(tilfoy()).toMatchObject({ byggeplassId: null });
+  });
+});
+
+describe("VAKTTEST 2026-11-28 (Kenneth: «Ikke rør prosjektkort registreringen») — typen «Prosjekt og timerad» utenfor dagskortet", () => {
+  /** Åpner jobb 2 (TILL-001) og trykker «Legg til» i lenkeraden (som jobb-vinduer.test.tsx). */
+  function fraJobb2() {
+    const kort = screen.getAllByRole("button").find((b) => b.textContent?.includes("TILL-001"));
+    fireEvent.click(kort!);
+    fireEvent.click(screen.getByRole("button", { name: "timer.prosjektkort.leggTil" }));
+    fireEvent.click(within(dialog()).getByText("Smusstillegg"));
+  }
+
+  it("prosjektkort-modus, fra en jobb: Lagre åpent uten timerad, ingen merking, sendes uten fraDagskort", () => {
+    rendre({ krav: "prosjekt_og_timerad", modus: "prosjektkort" });
+    fraJobb2();
+    expect(within(dialog()).queryByTestId("timerad-pakrevd")).toBeNull();
+    expect(within(dialog()).queryByTestId("timerad-pakrevd-ingen")).toBeNull();
+    expect(lagre().disabled).toBe(false);
+    fireEvent.click(lagre());
+    const inn = tilfoy() as Record<string, unknown> | undefined;
+    expect(inn).toMatchObject({ projectId: "p1", tilleggId: "ti1", kortId: "k2" });
+    expect(inn).not.toHaveProperty("fraDagskort");
+  });
+
+  it("prosjektkort-modus, rediger tillegget i jobb 1: Lagre åpent uten timerad, sendes uten fraDagskort", () => {
+    rendre({ krav: "prosjekt_og_timerad", modus: "prosjektkort" });
+    const kort = screen.getAllByRole("button").find((b) => b.textContent?.includes("07:00"));
+    fireEvent.click(kort!);
+    const li = screen.getByText("Smusstillegg").closest("li")!;
+    fireEvent.click(within(li as HTMLElement).getByTitle("handling.rediger"));
+    expect(within(dialog()).queryByTestId("timerad-pakrevd")).toBeNull();
+    expect(lagre().disabled).toBe(false);
+    fireEvent.click(lagre());
+    const inn = h.kall.find((k) => k.sti === "timer.dagsseddel.oppdaterTilleggRad")?.input;
+    expect(inn).toMatchObject({ id: "t1" });
+    expect(inn).not.toHaveProperty("fraDagskort");
   });
 });
