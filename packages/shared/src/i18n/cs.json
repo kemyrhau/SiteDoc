@@ -630,6 +630,7 @@
   "timer.tilleggTimerad.velg": "Vyberte řádek hodin, ke kterému příspěvek náleží.",
   "timer.timeradValg.ingen": "Žádná hodinová řada",
   "timer.timeradValg.reise": "Cesta {{fra}}–{{til}} · {{timer}} h",
+  "timer.dagskort.paaTimerad": "Na řadě hodin {{fra}}–{{til}}",
   "timer.maskinTimerad.velg": "Vyberte časový řádek, na kterém stroj běžel.",
   "timer.maskinTimerad.ingenArbeidsrad": "Zadejte časový řádek, na kterém stroj běžel jako první – stroj je na něm umístěn.",
   "timer.maskinTimerad.placeholder": "— Vyberte časový řádek —",

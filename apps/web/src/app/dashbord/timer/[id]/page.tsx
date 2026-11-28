@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
@@ -45,6 +45,7 @@ import {
 } from "@/lib/registrerTimer";
 import { MaskinVelger } from "@/components/timer/MaskinVelger";
 import { KortVareforbrukModal } from "@/components/timer/KortVareforbrukModal";
+import { botteNokkel, fordelPaaTimerad, harInnhold, type TimeradInnhold } from "./fordelPaaTimerad";
 import { VareVelger, type VareValg } from "@/components/varelager/VareVelger";
 import {
   RadByggeplassFelt,
@@ -1096,13 +1097,6 @@ export default function DagsseddelDetaljSide() {
         utlegg: data?.utlegg ?? [],
       };
     });
-    // Runde 5 (Kenneth 2026-11-27): «varer tilhører denne maskinen, men det kan jeg ikke se».
-    // En vare står under maskinen den er ført fra når maskinraden vises i gruppen og står på
-    // samme timerad som varen. Ellers (maskinen slettet eller flyttet) står den i Varer-blokka.
-    const { utenMaskin, prMaskin } = fordelVarerPaaMaskin(
-      kortVarer.filter((v) => v.projectId === projectId),
-      ecoBuckets.flatMap((b) => b.maskin),
-    );
     return {
       projectId,
       prosjektNavn: prosjektNavnMap.get(projectId),
@@ -1143,8 +1137,8 @@ export default function DagsseddelDetaljSide() {
       // prosjektkortet, prosjektet låst til gruppen. Uten arbeid ingen knapp (som prosjektkortet).
       onTilfoyMaskin: (ecoId: string | null) =>
         setAktivModal({ type: "maskin", projectId, defaultEcoId: ecoId }),
-      varer: utenMaskin,
-      varerPrMaskin: prMaskin,
+      // Runde 12: varene fordeles på timeraden i ProsjektGruppe (`fordelPaaTimerad`).
+      varer: kortVarer.filter((v) => v.projectId === projectId),
       visVare:
         !!vareKatalog &&
         vareTimerader(timerRader, projectId).length > 0 &&
@@ -3280,7 +3274,6 @@ function ProsjektGruppe({
   varelagerLenkeFirmaId,
   onNyVare,
   onRedigerVare,
-  varerPrMaskin,
 }: {
   // Prosjektkort L1: innhold i et åpent kort — kortet bærer ramme, overskrift
   // og «+ Tillegg/Utlegg», så gruppa tegner bare bøttene og radene.
@@ -3324,10 +3317,22 @@ function ProsjektGruppe({
   varelagerLenkeFirmaId?: string;
   onNyVare?: () => void;
   onRedigerVare?: (rad: KortVare) => void;
-  // Runde 5: varer ført fra maskinvinduet, vist under maskinraden (maskin-id → varer).
-  varerPrMaskin?: Map<string, KortVare[]>;
 }) {
   const { t } = useTranslation();
+  // Runde 12: det som hører til en timerad står under den; resten i «Ingen timerad».
+  const fordeling = fordelPaaTimerad({ bottene: ecoBuckets, tillegg, utlegg, varer });
+  const alleTimer = ecoBuckets.flatMap((b) => b.timer);
+  const innholdHandlinger = {
+    erRedigerbar,
+    projectId,
+    byggeplassNavn,
+    onRedigerMaskin,
+    onSplittMaskin,
+    onRedigerVare,
+    onRedigerTillegg,
+    onSplittTillegg,
+    onRedigerUtlegg,
+  };
 
   // Hent ECO-katalog for å mappe ID → kortNavn (kun for ECO-er som faktisk
   // brukes på dette prosjektet i en gruppe).
@@ -3377,12 +3382,11 @@ function ProsjektGruppe({
             timer={bucket.timer}
             maskin={bucket.maskin}
             maskinIProsjekt={ecoBuckets.flatMap((b) => b.maskin)}
-            tillegg={bucket.tillegg}
-            utlegg={bucket.utlegg}
-            projectId={projectId}
-            onRedigerTillegg={onRedigerTillegg}
-            onRedigerUtlegg={onRedigerUtlegg}
-            onSplittTillegg={onSplittTillegg}
+            perRad={fordeling.perRad}
+            andreTimerad={fordeling.andreTimerad.get(botteNokkel(bucket.ecoId)) ?? []}
+            ingen={fordeling.ingen.get(botteNokkel(bucket.ecoId))}
+            alleTimer={alleTimer}
+            innholdHandlinger={innholdHandlinger}
             erRedigerbar={erRedigerbar}
             pauseMin={pauseMin}
             pauseVisning={pauseVisning}
@@ -3394,16 +3398,20 @@ function ProsjektGruppe({
             onRedigerTimer={onRedigerTimer}
             onRedigerMaskin={onRedigerMaskin}
             onSplittTimer={onSplittTimer}
-            onSplittMaskin={onSplittMaskin}
-            varerPrMaskin={varerPrMaskin}
-            onRedigerVare={onRedigerVare}
           />
         ))}
       </div>
 
+      {/* Runde 12: uten timerad og uten egen bøtte (underprosjekt finnes ikke som bøtte). */}
+      {harInnhold(fordeling.utenBotte) && (
+        <div className="mt-3">
+          <IngenTimeradBlokk innhold={fordeling.utenBotte} h={innholdHandlinger} />
+        </div>
+      )}
+
       {/* Runde 3 timer: varer pr. prosjekt (blyant + søppelkasse), «+ Vare» og Varelager-lenken.
           `data-runde3` lar dagskort-vakttesten fjerne blokken før den sammenligner. */}
-      {(varer.length > 0 || visVare || !!varelagerLenkeFirmaId) && (
+      {(visVare || !!varelagerLenkeFirmaId) && (
         <div data-runde3="" className="mt-4 border-t border-gray-100 pt-3">
           <div className="mb-2 flex items-center justify-between">
             <h3 className="text-sm font-semibold text-gray-700">{t("timer.detalj.varer")}</h3>
@@ -3414,14 +3422,6 @@ function ProsjektGruppe({
               </Button>
             )}
           </div>
-          {varer.length > 0 && onRedigerVare && (
-            <RaderVare
-              rader={varer}
-              erRedigerbar={erRedigerbar}
-              byggeplassNavn={byggeplassNavn}
-              onRediger={onRedigerVare}
-            />
-          )}
           {varelagerLenkeFirmaId && (
             <VarelagerLenke
               firmaId={varelagerLenkeFirmaId}
@@ -3447,32 +3447,14 @@ function ProsjektGruppe({
             </Button>
           )}
         </div>
+        {/* Runde 12: radene står under timeraden de hører til, eller i «Ingen timerad». */}
         {tillegg.length === 0 &&
-        utlegg.length === 0 &&
-        !ecoBuckets.some((b) => b.tillegg.length > 0 || b.utlegg.length > 0) ? (
-          <p className="text-sm text-gray-500">
-            {t("timer.detalj.ingenTilleggUtlegg")}
-          </p>
-        ) : (
-          <div className="space-y-3">
-            {tillegg.length > 0 && (
-              <RaderTillegg
-                rader={tillegg}
-                erRedigerbar={erRedigerbar}
-                onRediger={onRedigerTillegg}
-                onSplitt={onSplittTillegg}
-              />
-            )}
-            {utlegg.length > 0 && (
-              <RaderUtlegg
-                rader={utlegg}
-                projectId={projectId}
-                erRedigerbar={erRedigerbar}
-                onRediger={onRedigerUtlegg}
-              />
-            )}
-          </div>
-        )}
+          utlegg.length === 0 &&
+          !ecoBuckets.some((b) => b.tillegg.length > 0 || b.utlegg.length > 0) && (
+            <p className="text-sm text-gray-500">
+              {t("timer.detalj.ingenTilleggUtlegg")}
+            </p>
+          )}
       </div>
     </Ramme>
   );
@@ -3492,12 +3474,11 @@ function EcoGruppe({
   timer,
   maskin,
   maskinIProsjekt,
-  tillegg,
-  utlegg,
-  projectId,
-  onRedigerTillegg,
-  onRedigerUtlegg,
-  onSplittTillegg,
+  perRad,
+  andreTimerad,
+  ingen,
+  alleTimer,
+  innholdHandlinger,
   erRedigerbar,
   pauseMin: _pauseMin,
   pauseVisning,
@@ -3509,9 +3490,6 @@ function EcoGruppe({
   onRedigerTimer,
   onRedigerMaskin,
   onSplittTimer,
-  onSplittMaskin,
-  varerPrMaskin,
-  onRedigerVare,
 }: {
   ecoId: string | null;
   ecoNavn: { kortNavn: string; proAdmId: string } | null;
@@ -3520,12 +3498,13 @@ function EcoGruppe({
   // Ordre d2c-1: alle maskinrader i prosjektet — en timerads maskiner kan stå i
   // en annen underprosjekt-bøtte, men aldri i et annet prosjekt (R24).
   maskinIProsjekt: MaskinRad[];
-  tillegg: TilleggRad[];
-  utlegg: UtleggRad[];
-  projectId: string;
-  onRedigerTillegg: (rad: TilleggRad) => void;
-  onRedigerUtlegg: (rad: UtleggRad) => void;
-  onSplittTillegg: (rad: TilleggRad) => void;
+  // Runde 12: det som hører til hver timerad (timerad-id → innhold), maskiner i bøtta som står på
+  // en timerad i en annen bøtte, og bøttas «Ingen timerad».
+  perRad: Map<string, DagskortInnhold>;
+  andreTimerad: MaskinRad[];
+  ingen: DagskortInnhold | undefined;
+  alleTimer: TimerRad[];
+  innholdHandlinger: InnholdHandlinger;
   erRedigerbar: boolean;
   pauseMin: number;
   pauseVisning: PauseVisning;
@@ -3537,10 +3516,6 @@ function EcoGruppe({
   onRedigerTimer: (rad: TimerRad) => void;
   onRedigerMaskin: (rad: MaskinRad) => void;
   onSplittTimer: (rad: TimerRad) => void;
-  onSplittMaskin: (rad: MaskinRad) => void;
-  // Runde 5: varer under maskinraden (dagskortet).
-  varerPrMaskin?: Map<string, KortVare[]>;
-  onRedigerVare?: (rad: KortVare) => void;
 }) {
   const { t } = useTranslation();
   // Ordre 2026-11-14 (6): arbeid og reise hver for seg. «Arbeidstimer (N t)»
@@ -3619,20 +3594,28 @@ function EcoGruppe({
                 radLinje={radLinje}
                 onRediger={onRedigerTimer}
                 onSplitt={onSplittTimer}
+                underRad={(rad) =>
+                  harInnhold(perRad.get(rad.id)) ? (
+                    <li data-timerad-innhold={rad.id} className="mb-2 ml-6 space-y-1 border-l-2 border-gray-300 pl-3">
+                      <InnholdLister innhold={perRad.get(rad.id)!} h={innholdHandlinger} />
+                    </li>
+                  ) : null
+                }
               />
             )}
-            {/* P1 (maskin-i-rad): maskin-radene står inline i samme rad-liste
-                som timer-radene, med et slate «MASKIN»-merke per rad
-                (RaderMaskinKompakt). Egen «Maskintimer»-underpost er fjernet. */}
-            {maskin.length > 0 && (
+            {/* Runde 12: maskin på en timerad i et annet underprosjekt står i sitt eget, med
+                timeraden på en grå linje — summen pr. underprosjekt står. */}
+            {andreTimerad.length > 0 && (
               <RaderMaskinKompakt
-                rader={maskin}
+                rader={andreTimerad}
                 erRedigerbar={erRedigerbar}
                 byggeplassNavn={byggeplassNavn}
                 onRediger={onRedigerMaskin}
-                onSplitt={onSplittMaskin}
-                varerPrMaskin={varerPrMaskin}
-                onRedigerVare={onRedigerVare}
+                onSplitt={innholdHandlinger.onSplittMaskin}
+                timeradTekst={(m) => {
+                  const r = alleTimer.find((x) => x.id === m.sheetTimerId);
+                  return r ? t("timer.dagskort.paaTimerad", { fra: r.fraTid ?? "", til: r.tilTid ?? "" }) : null;
+                }}
               />
             )}
           </>
@@ -3649,28 +3632,11 @@ function EcoGruppe({
         )}
       </div>
 
-      {/* Tillegg/utlegg ført på dette underprosjektet (2026-11-13). */}
-      {(tillegg.length > 0 || utlegg.length > 0) && (
-        <div className="mb-3 space-y-3 border-t border-gray-200 pt-2">
-          <h4 className="text-xs font-semibold uppercase tracking-wide text-gray-700">
-            {t("timer.detalj.tilleggUtlegg")}
-          </h4>
-          {tillegg.length > 0 && (
-            <RaderTillegg
-              rader={tillegg}
-              erRedigerbar={erRedigerbar}
-              onRediger={onRedigerTillegg}
-              onSplitt={onSplittTillegg}
-            />
-          )}
-          {utlegg.length > 0 && (
-            <RaderUtlegg
-              rader={utlegg}
-              projectId={projectId}
-              erRedigerbar={erRedigerbar}
-              onRediger={onRedigerUtlegg}
-            />
-          )}
+      {/* Runde 12: det som ikke har timerad i dette underprosjektet — egen gruppe, aldri rett
+          under en timerad. */}
+      {harInnhold(ingen) && (
+        <div className="mb-3">
+          <IngenTimeradBlokk innhold={ingen!} h={innholdHandlinger} />
         </div>
       )}
 
@@ -3936,6 +3902,7 @@ function RaderTimer({
   radLinje,
   onRediger,
   onSplitt,
+  underRad,
 }: {
   rader: TimerRad[];
   maskinIProsjekt: MaskinRad[];
@@ -3945,6 +3912,8 @@ function RaderTimer({
   radLinje: RadLinjeKontekst;
   onRediger: (rad: TimerRad) => void;
   onSplitt: (rad: TimerRad) => void;
+  // Runde 12 (bare dagskortet): det som hører til raden, rett under den. Utelatt = som før.
+  underRad?: (rad: TimerRad) => ReactNode;
 }) {
   const { t } = useTranslation();
   const utils = trpc.useUtils();
@@ -4072,7 +4041,8 @@ function RaderTimer({
           </>
         );
         return (
-          <li key={rad.id} className="flex items-center justify-between py-2">
+          <Fragment key={rad.id}>
+          <li className="flex items-center justify-between py-2">
             <div>
               <p className="text-sm font-medium text-gray-900">
                 {lonnsart?.navn ?? "—"}
@@ -4167,6 +4137,8 @@ function RaderTimer({
               )}
             </div>
           </li>
+          {underRad?.(rad)}
+          </Fragment>
         );
       })}
     </ul>
@@ -4295,17 +4267,15 @@ function RaderMaskinKompakt({
   byggeplassNavn,
   onRediger,
   onSplitt,
-  varerPrMaskin,
-  onRedigerVare,
+  timeradTekst,
 }: {
   rader: MaskinRad[];
   erRedigerbar: boolean;
   byggeplassNavn: Map<string, string>;
   onRediger: (rad: MaskinRad) => void;
   onSplitt: (rad: MaskinRad) => void;
-  // Runde 5 (bare dagskortet): varene ført fra maskinvinduet, innrykket under maskinen.
-  varerPrMaskin?: Map<string, KortVare[]>;
-  onRedigerVare?: (rad: KortVare) => void;
+  // Runde 12 (bare dagskortet): timeraden maskinen står på når den er i et annet underprosjekt.
+  timeradTekst?: (rad: MaskinRad) => string | null;
 }) {
   const { t } = useTranslation();
   const utils = trpc.useUtils();
@@ -4372,6 +4342,11 @@ function RaderMaskinKompakt({
                     {formaterTimer(tilTall(rad.mengde))} {rad.enhet ?? ""}
                   </p>
                 )}
+                {timeradTekst?.(rad) && (
+                  <p className="text-xs text-gray-400" data-maskin-paa-timerad="">
+                    {timeradTekst(rad)}
+                  </p>
+                )}
                 <KorrigertMerke type="maskin" radId={rad.id} />
               </div>
               <div className="flex items-center gap-3">
@@ -4406,16 +4381,6 @@ function RaderMaskinKompakt({
                 )}
               </div>
             </li>
-            {onRedigerVare && (varerPrMaskin?.get(rad.id)?.length ?? 0) > 0 && (
-              <li data-maskinvarer={rad.id} className="mb-2 ml-6 border-l-2 border-gray-200 pl-3">
-                <RaderVare
-                  rader={varerPrMaskin!.get(rad.id)!}
-                  erRedigerbar={erRedigerbar}
-                  byggeplassNavn={byggeplassNavn}
-                  onRediger={onRedigerVare}
-                />
-              </li>
-            )}
             </Fragment>
           ))}
         </ul>
@@ -4423,31 +4388,73 @@ function RaderMaskinKompakt({
   );
 }
 
-/** Runde 5: fordeler gruppens varer — under maskinen den er ført fra (maskinraden vises og
- *  står på samme timerad og samme underprosjekt som varen), ellers i Varer-blokka. En vare
- *  forsvinner aldri. */
-function fordelVarerPaaMaskin(
-  varer: KortVare[],
-  maskiner: MaskinRad[],
-): { utenMaskin: KortVare[]; prMaskin: Map<string, KortVare[]> } {
-  const synlig = new Map(maskiner.map((m) => [m.id, m]));
-  const utenMaskin: KortVare[] = [];
-  const prMaskin = new Map<string, KortVare[]>();
-  for (const v of varer) {
-    const m = v.sheetMachineId ? synlig.get(v.sheetMachineId) : undefined;
-    if (
-      m &&
-      v.sheetTimerId &&
-      m.sheetTimerId === v.sheetTimerId &&
-      // Retur 1 runde 5: samme underprosjekt — maskinen kan bytte ECO på samme timerad.
-      (m.externalCostObjectId ?? null) === (v.externalCostObjectId ?? null)
-    ) {
-      prMaskin.set(m.id, [...(prMaskin.get(m.id) ?? []), v]);
-    } else {
-      utenMaskin.push(v);
-    }
-  }
-  return { utenMaskin, prMaskin };
+type DagskortInnhold = TimeradInnhold<MaskinRad, KortVare, TilleggRad, UtleggRad>;
+
+type InnholdHandlinger = {
+  erRedigerbar: boolean;
+  projectId: string;
+  byggeplassNavn: Map<string, string>;
+  onRedigerMaskin: (rad: MaskinRad) => void;
+  onSplittMaskin: (rad: MaskinRad) => void;
+  onRedigerVare?: (rad: KortVare) => void;
+  onRedigerTillegg: (rad: TilleggRad) => void;
+  onSplittTillegg: (rad: TilleggRad) => void;
+  onRedigerUtlegg: (rad: UtleggRad) => void;
+};
+
+/** Runde 12: maskin → vare → tillegg → utlegg, side om side (en vare står aldri under maskinen). */
+function InnholdLister({ innhold, h }: { innhold: DagskortInnhold; h: InnholdHandlinger }) {
+  return (
+    <>
+      {innhold.maskin.length > 0 && (
+        <RaderMaskinKompakt
+          rader={innhold.maskin}
+          erRedigerbar={h.erRedigerbar}
+          byggeplassNavn={h.byggeplassNavn}
+          onRediger={h.onRedigerMaskin}
+          onSplitt={h.onSplittMaskin}
+        />
+      )}
+      {innhold.varer.length > 0 && (
+        <RaderVare
+          rader={innhold.varer}
+          erRedigerbar={h.erRedigerbar && !!h.onRedigerVare}
+          byggeplassNavn={h.byggeplassNavn}
+          onRediger={h.onRedigerVare ?? (() => {})}
+        />
+      )}
+      {innhold.tillegg.length > 0 && (
+        <RaderTillegg
+          rader={innhold.tillegg}
+          erRedigerbar={h.erRedigerbar}
+          onRediger={h.onRedigerTillegg}
+          onSplitt={h.onSplittTillegg}
+        />
+      )}
+      {innhold.utlegg.length > 0 && (
+        <RaderUtlegg
+          rader={innhold.utlegg}
+          projectId={h.projectId}
+          erRedigerbar={h.erRedigerbar}
+          onRediger={h.onRedigerUtlegg}
+        />
+      )}
+    </>
+  );
+}
+
+/** Runde 12 (tillegget fra testen av runde 11): «Ingen timerad» er en egen, stiplet gruppe med
+ *  overskrift, så ukoblet skilles fra koblet med et blikk. */
+function IngenTimeradBlokk({ innhold, h }: { innhold: DagskortInnhold; h: InnholdHandlinger }) {
+  const { t } = useTranslation();
+  return (
+    <div data-ingen-timerad="" className="rounded border border-dashed border-gray-300 bg-white px-3 py-2">
+      <h4 className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+        {t("timer.timeradValg.ingen")}
+      </h4>
+      <InnholdLister innhold={innhold} h={h} />
+    </div>
+  );
 }
 
 /* ------------------------------------------------------------------ */

@@ -630,6 +630,7 @@
   "timer.tilleggTimerad.velg": "Välj den timrad ersättningen tillhör.",
   "timer.timeradValg.ingen": "Ingen timmerad",
   "timer.timeradValg.reise": "Resa {{fra}}–{{til}} · {{timer}} h",
+  "timer.dagskort.paaTimerad": "På timrad {{fra}}–{{til}}",
   "timer.maskinTimerad.velg": "Välj den tidsrad maskinen körde på.",
   "timer.maskinTimerad.ingenArbeidsrad": "Ange den tidsrad maskinen körde på först – maskinen placeras på den.",
   "timer.maskinTimerad.placeholder": "— Välj tidsrad —",

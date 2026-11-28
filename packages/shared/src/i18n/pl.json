@@ -630,6 +630,7 @@
   "timer.tilleggTimerad.velg": "Wybierz wiersz godzinowy, do którego należy zasiłek.",
   "timer.timeradValg.ingen": "Brak rzędu godzin",
   "timer.timeradValg.reise": "Podróż {{fra}}–{{til}} · {{timer}} godz",
+  "timer.dagskort.paaTimerad": "W rzędzie godzinowym {{fra}}–{{til}}",
   "timer.maskinTimerad.velg": "Wybierz wiersz czasu, w którym działała maszyna.",
   "timer.maskinTimerad.ingenArbeidsrad": "Wprowadź wiersz czasu, w którym maszyna działała jako pierwsza — maszyna zostanie na nim umieszczona.",
   "timer.maskinTimerad.placeholder": "— Wybierz wiersz czasu —",

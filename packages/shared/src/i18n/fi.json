@@ -630,6 +630,7 @@
   "timer.tilleggTimerad.velg": "Valitse tuntirivi, jolle korvaus kuuluu.",
   "timer.timeradValg.ingen": "Ei tunnin riviä",
   "timer.timeradValg.reise": "Matka {{fra}}–{{til}} · {{timer}} h",
+  "timer.dagskort.paaTimerad": "Tuntirivillä {{fra}}–{{til}}",
   "timer.maskinTimerad.velg": "Valitse aikarivi, jolla kone kävi.",
   "timer.maskinTimerad.ingenArbeidsrad": "Syötä aikarivi, jolla kone ajoi ensimmäisenä — kone asetetaan sen päälle.",
   "timer.maskinTimerad.placeholder": "— Valitse aikarivi —",

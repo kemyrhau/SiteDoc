@@ -630,6 +630,7 @@
   "timer.tilleggTimerad.velg": "Izvēlieties stundu rindu, kurai pieder piemaksa.",
   "timer.timeradValg.ingen": "Nav stundu rindas",
   "timer.timeradValg.reise": "Ceļojums {{fra}}–{{til}} · {{timer}} h",
+  "timer.dagskort.paaTimerad": "Stundu rindā {{fra}}–{{til}}",
   "timer.maskinTimerad.velg": "Izvēlieties laika rindu, kurā mašīna darbojās.",
   "timer.maskinTimerad.ingenArbeidsrad": "Ievadiet laika rindu, kurā mašīna darbojās vispirms — iekārta tiek novietota uz tās.",
   "timer.maskinTimerad.placeholder": "— Izvēlieties laika rindu —",

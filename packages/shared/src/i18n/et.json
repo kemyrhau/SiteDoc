@@ -630,6 +630,7 @@
   "timer.tilleggTimerad.velg": "Valige tunnirida, kuhu toetus kuulub.",
   "timer.timeradValg.ingen": "Tunnist rida pole",
   "timer.timeradValg.reise": "Reisimine {{fra}}–{{til}} · {{timer}} h",
+  "timer.dagskort.paaTimerad": "Tunnireal {{fra}}–{{til}}",
   "timer.maskinTimerad.velg": "Valige ajarida, millel masin töötas.",
   "timer.maskinTimerad.ingenArbeidsrad": "Sisestage ajarida, millel masin esimesena töötas – masin asetatakse sellele.",
   "timer.maskinTimerad.placeholder": "— vali ajarida —",

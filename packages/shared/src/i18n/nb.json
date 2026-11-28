@@ -630,6 +630,7 @@
   "timer.tilleggTimerad.velg": "Velg timeraden tillegget hører til.",
   "timer.timeradValg.ingen": "Ingen timerad",
   "timer.timeradValg.reise": "Reise {{fra}}–{{til}} · {{timer}} t",
+  "timer.dagskort.paaTimerad": "På timerad {{fra}}–{{til}}",
   "timer.maskinTimerad.velg": "Velg timeraden maskinen gikk på.",
   "timer.maskinTimerad.ingenArbeidsrad": "Før timeraden maskinen gikk på først — maskinen står på den.",
   "timer.maskinTimerad.placeholder": "— Velg timerad —",

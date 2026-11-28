@@ -630,6 +630,7 @@
   "timer.tilleggTimerad.velg": "Alegeți rândul de oră căruia îi aparține alocația.",
   "timer.timeradValg.ingen": "Fără rând de oră",
   "timer.timeradValg.reise": "Călătorie {{fra}}–{{til}} · {{timer}} h",
+  "timer.dagskort.paaTimerad": "Pe rândul de oră {{fra}}–{{til}}",
   "timer.maskinTimerad.velg": "Alegeți rândul de timp pe care a rulat mașina.",
   "timer.maskinTimerad.ingenArbeidsrad": "Introduceți primul rând de timp pe care a rulat aparatul - mașina este plasată pe el.",
   "timer.maskinTimerad.placeholder": "— Selectați rândul de timp —",

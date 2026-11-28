@@ -630,6 +630,7 @@
   "timer.tilleggTimerad.velg": "Wählen Sie die Stundenzeile aus, zu der die Zulage gehört.",
   "timer.timeradValg.ingen": "Keine Stundenreihe",
   "timer.timeradValg.reise": "Reise {{fra}}–{{til}} · {{timer}} h",
+  "timer.dagskort.paaTimerad": "Zur vollen Stunde {{fra}}–{{til}}",
   "timer.maskinTimerad.velg": "Wählen Sie die Zeitzeile aus, in der die Maschine ausgeführt wurde.",
   "timer.maskinTimerad.ingenArbeidsrad": "Geben Sie die Zeitzeile ein, in der die Maschine zuerst lief – die Maschine wird darauf platziert.",
   "timer.maskinTimerad.placeholder": "— Zeitzeile auswählen —",
