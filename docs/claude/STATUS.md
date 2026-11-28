@@ -12,6 +12,7 @@
 > - Hvis ingen av delene: kort fri beskrivelse (eller tom)
 
 **Sist oppdatert:** 2026-11-28
+- 2026-11-28 — **`lokal-dev.md` § 7 Testpanel: kladden (vurdering, merknad, forbedring) står til den er lagret, og `forventet` står i fet skrift** (Kenneths forbedringer fra testpanelet; branch `fix/testpanel-forbedringer`, kode + docs, web-timer-w1). Tellingene er uendret.
 - 2026-11-28 — **`timer.md` (ny seksjon «Runde 11 timer»), `vedtak-timer-web.md` § Dagskort-modus punkt 3, `hjelpetekster.md`: timerad valgfri for tillegg og utlegg** (branch `fix/timer-runde11`, kode + docs, web-timer-w5). Tellingene er uendret.
 - 2026-11-28 — **`timer.md` (ny seksjon «Runde 9 timer-web») + `retningslinjer/ui-standarder.md` (ny underseksjon «Nedtrekk med søk», dagsseddelen under «Slett-bekreftelse»): søk i nedtrekk med flere enn 5 valg, slett i modal, Lagre over testpanelet** (branch `fix/timer-runde9`, kode + docs, web-timer-w1). Ingen fil opprettet eller slettet i docs/claude, så tellingene er uendret.
 - 2026-11-27 — **`timer.md` § Runde 6 (RETUR 3): flytting av koblet tillegg og utlegg — timeraden flyttes, kun til kort med timerad, `rettRadFelt` avviser underprosjekt** (Kenneths regel; branch `fix/timer-r6`, kode + docs, web-timer-w5). Tellingene er uendret.

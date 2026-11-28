@@ -209,7 +209,11 @@ Kenneth 2026-11-27: «under vinduet til sitedoc lager vi et testvindu … Knappe
 - **Lagre forbedring** kan brukes når som helst, også mens agenten kjører. Teksten legges i `steg.forbedringer[]`, og status endres ikke.
 - Det som står i forbedring-feltet når du trykker Neste, går som før til `kenneth.forbedring`.
 - Linjen «Agenten: …» viser `agentNaa`.
-- `handling` (selve testen agenten utfører) står i **fet** tekst for fokus; `hvaTestes`, `forventet` og «Agenten så» er normal tekst (Kenneth 2026-11-27, `Testpanel.tsx`).
+- `handling` (selve testen agenten utfører) og `forventet` står i **fet** tekst; `hvaTestes` og «Agenten så» er normal tekst (Kenneth 2026-11-27 og 2026-11-28: «sette forventet tekst med bold skrift for å utheve forventet utfall», `Testpanel.tsx`, `data-testid="testpanel-forventet"`).
+- **Kladden står til den er lagret** (Kenneth 2026-11-28: «Mine kommentarer som jeg legger inn i merknad forsvinner mens jeg driver å tester forskjellige ting»).
+  - Det som er valgt og skrevet (vurdering, merknad, forbedring), lagres i nettleserens localStorage under `sitedoc-testpanel-kladd:<runde>:<hash>:<nr>` og leses inn igjen etter omlasting.
+  - Målt rotårsak: feltene lå bare i React-tilstand. En full omlasting tømte dem, for eksempel bytte av bruker (impersonering start og stopp setter `window.location.href`), Cmd+Shift+R eller dev-serverens omlasting. Et øyeblikk uten aktivt steg i pollingen tømte dem også.
+  - Kladden slettes når Neste er lagret. Står `aktiv.json` tom et øyeblikk, står feltene urørt (`Testpanel.tsx`, test `__tests__/testpanel-kladd.test.tsx`).
 - `markering` tegnes som en amber ramme rundt elementet. Rammen er et eget overlegg med `pointer-events: none` (`components/testpanel/Markering.tsx`), så siden under test endres ikke.
 - Oppslag skjer på synlig tekst, `aria-label` eller input-verdi blant knapper, lenker, faner og etiketter. `selektor` er reserve.
 - Finnes ikke elementet, viser panelet «Fant ikke «…»».
