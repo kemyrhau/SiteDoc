@@ -96,10 +96,10 @@ import {
   tilErEtterFra,
   finnOverlappendeTidsrom,
   foreslaOvertidSplitt,
-  tidEndretForOvertid,
   type OvertidForslag,
 } from "@sitedoc/shared";
 import { ProsjektFelt } from "./ProsjektVelger";
+import { autoOvertidVedLagring } from "./autoOvertidVedLagring";
 import { FraTilTidFelt } from "./FraTilTidFelt";
 import { VelgerFelt } from "./VelgerFelt";
 import { TastaturFerdig, TASTATUR_FERDIG_ID } from "./TastaturFerdig";
@@ -1709,23 +1709,13 @@ export function TimerRadModal({
   ]);
   // O5 B på mobil (Kenneth 2026-11-28 «A, del automatisk»): i dagskortet (`autoOvertid`)
   // deler «Lagre» raden i normaltid + overtid når dagen går over normen — samme regel som
-  // webens raddialog. Ny rad, eller endret Fra, Til eller pause (`tidEndretForOvertid`);
+  // webens raddialog. Ny rad, eller endret Fra, Til eller pause (`autoOvertidVedLagring`);
   // et bytte av lønnsart på uendret tid står. Prosjektkortet: null → V21-boksen som før.
-  const autoOvertidForslag =
-    autoOvertid &&
-    overtidForslag &&
-    tidEndretForOvertid(
-      eksisterendeRad
-        ? {
-            fraTid: eksisterendeRad.fraTid ?? null,
-            tilTid: eksisterendeRad.tilTid ?? null,
-            pauseMin: eksisterendeRad.pauseMin ?? 0,
-          }
-        : null,
-      { fraTid: fraTid || null, tilTid: tilTid || null, pauseMin: radPauseMinFor(fraTid || null, tilTid || null) },
-    )
-      ? overtidForslag
-      : null;
+  const autoOvertidForslag = autoOvertidVedLagring(autoOvertid, overtidForslag, eksisterendeRad, {
+    fraTid: fraTid || null,
+    tilTid: tilTid || null,
+    pauseMin: radPauseMinFor(fraTid || null, tilTid || null),
+  });
 
   const kanLagre =
     !dagLaast &&

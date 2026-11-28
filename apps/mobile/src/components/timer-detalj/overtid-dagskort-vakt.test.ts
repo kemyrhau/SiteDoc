@@ -25,9 +25,7 @@ const senderAuto = (kall: string) => /\n\s*autoOvertid(\s*=\s*\{true\})?\s*\n/.t
 function dagskortDeler(kilde: string): boolean {
   const kall = modalKall(kilde);
   const autoDef =
-    /const autoOvertidForslag =\s*autoOvertid &&\s*overtidForslag &&\s*tidEndretForOvertid\([\s\S]*?\?\s*overtidForslag\s*:\s*null;/.test(
-      kilde,
-    );
+    /const autoOvertidForslag = autoOvertidVedLagring\(autoOvertid, overtidForslag, eksisterendeRad, \{/.test(kilde);
   const knapp = /onPress=\{\(\) => lagre\(autoOvertidForslag \?\? undefined\)\}\s*disabled=\{!kanLagre\}/.test(kilde);
   const grå = /\{autoOvertidForslag && \(\s*<Text[^>]*testID="overtid-ved-lagring"/.test(kilde);
   return kall.length === 1 && senderAuto(kall[0]!) && autoDef && knapp && grå;
@@ -44,13 +42,14 @@ function prosjektkortUendret(timer: string, ...pk: string[]): boolean {
 }
 
 describe("overtid: dagskortet deler ved «Lagre», prosjektkortet er uendret (V21)", () => {
-  it("dagskortet sender autoOvertid; «Lagre» deler etter tidEndretForOvertid", () => {
+  it("dagskortet sender autoOvertid; «Lagre» deler etter autoOvertidVedLagring med den lagrede raden", () => {
     expect(dagskortDeler(TIMER)).toBe(true);
   });
   it("mutant: «Lagre» uten deling, deling uten prop-gate eller uten tidsregel oppdages", () => {
     expect(dagskortDeler(TIMER.replace("lagre(autoOvertidForslag ?? undefined)", "lagre()"))).toBe(false);
-    expect(dagskortDeler(TIMER.replace(/autoOvertid &&\s*overtidForslag &&\s*tidEndret/, "overtidForslag && tidEndret"))).toBe(false);
-    expect(dagskortDeler(TIMER.replace(/tidEndretForOvertid\(/, "Boolean("))).toBe(false);
+    expect(dagskortDeler(TIMER.replace("autoOvertidVedLagring(autoOvertid,", "autoOvertidVedLagring(true,"))).toBe(false);
+    // X2: den lagrede raden overses (deler alltid ved redigering).
+    expect(dagskortDeler(TIMER.replace("overtidForslag, eksisterendeRad, {", "overtidForslag, null, {"))).toBe(false);
     expect(dagskortDeler(TIMER.replace(/\n\s*autoOvertid\n/, "\n"))).toBe(false);
   });
   it("prosjektkortet sender ikke autoOvertid og har V21-boksen med knapp", () => {
