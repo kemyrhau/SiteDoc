@@ -176,6 +176,7 @@ import {
   finnApenAnnetStedReise,
   fullforDelOppFordeling,
   validerDelOppFordeling,
+  reiserForDelOpp,
   type DelOppFordeling,
   type DelOppKoblet,
   type DelOppFeil,
@@ -3756,10 +3757,16 @@ type DelOppTimerOriginal = {
 
 const APEN_RAD = { OR: [{ attestertStatus: null }, { attestertStatus: { notIn: ["attestert", "erstattet"] } }] };
 
-/** De koblede radene som følger delene, og reisene i timeradens kort. */
+/**
+ * De koblede radene som følger delene, og reisene som hører til timeraden. Testfunn steg 2
+ * (Kenneth 2026-11-28, forslaget godkjent): i dagskort-modus velges reisene på prosjekt
+ * (`reiserForDelOpp`), fordi en reise fra eller til kontoret står i eget kort. Prosjektkort-modus:
+ * reisene i timeradens kort, som før.
+ */
 async function lesDelOppKoblet(
   ctx: Pick<InnloggetCtx, "prismaTimer" | "prismaVarelager">,
   original: DelOppTimerOriginal,
+  organizationId: string,
   medReise: boolean,
 ) {
   const pt = ctx.prismaTimer;
@@ -3781,20 +3788,8 @@ async function lesDelOppKoblet(
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       include: { vare: { select: { navn: true, enhet: true } } },
     }),
-    medReise && original.kortId && original.projectId !== null && !original.erReise
-      ? pt.sheetTimer.findMany({
-          where: {
-            sheetId: original.sheetId,
-            kortId: original.kortId,
-            id: { not: original.id },
-            AND: [{ OR: [{ erReise: true }, { arbeidReiseRetning: { not: null } }] }, APEN_RAD],
-          },
-          select: {
-            id: true, projectId: true, byggeplassId: true, externalCostObjectId: true,
-            erReise: true, reiseRetning: true, arbeidReiseRetning: true, fraTid: true, tilTid: true,
-          },
-          orderBy: [{ fraTid: "asc" }, { createdAt: "asc" }],
-        })
+    medReise && original.projectId !== null && !original.erReise
+      ? lesDelOppReiser(pt, original, organizationId)
       : Promise.resolve([]),
   ]);
   const varer = alleVarer.filter((v) => v.attestertSnapshot === null);
@@ -3812,6 +3807,37 @@ async function lesDelOppKoblet(
   return { koblet, maskiner, tillegg, utlegg, varer, reiser };
 }
 type DelOppLest = Awaited<ReturnType<typeof lesDelOppKoblet>>;
+
+/** Reisene til timeraden: prosjektkort → samme kort; dagskort → samme prosjekt (`reiserForDelOpp`). */
+async function lesDelOppReiser(pt: PrismaTimerKlient, original: DelOppTimerOriginal, organizationId: string) {
+  const modus = await prisma.organizationSetting.findUnique({
+    where: { organizationId },
+    select: { timerRegistreringsmodus: true },
+  });
+  const prosjektkort = lesTimerModus(modus?.timerRegistreringsmodus) === "prosjektkort";
+  if (prosjektkort && !original.kortId) return [];
+  const rader = await pt.sheetTimer.findMany({
+    where: {
+      sheetId: original.sheetId,
+      projectId: original.projectId,
+      ...(prosjektkort ? { kortId: original.kortId } : {}),
+      ...APEN_RAD,
+    },
+    select: {
+      id: true, projectId: true, byggeplassId: true, externalCostObjectId: true, kortId: true,
+      erReise: true, reiseRetning: true, arbeidReiseRetning: true, fraTid: true, tilTid: true,
+    },
+    orderBy: [{ fraTid: "asc" }, { createdAt: "asc" }],
+  });
+  if (prosjektkort) {
+    return rader.filter((r) => r.id !== original.id && (r.erReise === true || r.arbeidReiseRetning !== null));
+  }
+  const egen = rader.find((r) => r.id === original.id);
+  const valgt = new Set(
+    reiserForDelOpp({ ...original, arbeidReiseRetning: egen?.arbeidReiseRetning ?? null }, rader).map((r) => r.id),
+  );
+  return rader.filter((r) => valgt.has(r.id));
+}
 
 /** Uten fordeling fra klienten (eldre klient): alt på første del, reisene står. */
 function alleHosForsteDel(koblet: DelOppKoblet, antallDeler: number): DelOppFordeling {
@@ -3862,10 +3888,11 @@ async function delOppFeiltekst(
 async function lagDelOppFordeling(
   ctx: Pick<InnloggetCtx, "prismaTimer" | "prismaMaskin" | "prismaVarelager">,
   original: DelOppTimerOriginal,
+  organizationId: string,
   deler: readonly { projectId?: string | null; fraTid?: string | null; tilTid?: string | null; timer: number }[],
   sendt: Partial<DelOppFordeling> | undefined,
 ): Promise<{ lest: DelOppLest; fordeling: DelOppFordeling }> {
-  const lest = await lesDelOppKoblet(ctx, original, sendt !== undefined);
+  const lest = await lesDelOppKoblet(ctx, original, organizationId, sendt !== undefined);
   const delerR = deler.map((d) => ({ projectId: d.projectId ?? null, fraTid: d.fraTid ?? null, tilTid: d.tilTid ?? null, timer: d.timer }));
   const fordeling =
     sendt === undefined
@@ -11406,12 +11433,12 @@ export const dagsseddelRouter = router({
       if (!original) throw new TRPCError({ code: "NOT_FOUND" });
       const sheet = await ctx.prismaTimer.dailySheet.findUnique({
         where: { id: original.sheetId },
-        select: { userId: true, status: true },
+        select: { userId: true, status: true, organizationId: true },
       });
       if (!sheet) throw new TRPCError({ code: "NOT_FOUND" });
       if (sheet.userId !== ctx.userId) throw new TRPCError({ code: "FORBIDDEN" });
       if (!erRedigerbar(sheet.status)) throw new TRPCError({ code: "PRECONDITION_FAILED" });
-      const lest = await lesDelOppKoblet(ctx, original, true);
+      const lest = await lesDelOppKoblet(ctx, original, sheet.organizationId, true);
       const [utstyr, tilleggKat, kategorier] = await Promise.all([
         hentUtstyrOppslag(ctx.prismaMaskin, lest.maskiner.map((m) => m.vehicleId)),
         ctx.prismaTimer.tillegg.findMany({
@@ -11561,7 +11588,7 @@ export const dagsseddelRouter = router({
           byggeplassId: string | null;
           externalCostObjectId: string | null;
         };
-        const delOpp = await lagDelOppFordeling(ctx, timerOriginal, input.nyeRader, input.fordeling);
+        const delOpp = await lagDelOppFordeling(ctx, timerOriginal, sheet.organizationId, input.nyeRader, input.fordeling);
         const delIder: string[] = [];
         let maskinPrDel = new Map<string, Map<number, string>>();
         await ctx.prismaTimer.$transaction(async (tx) => {

@@ -794,5 +794,6 @@ export {
   fullforDelOppFordeling,
   validerDelOppFordeling,
   beregnDelOppFordeling,
+  reiserForDelOpp,
 } from "./delOppTimerad";
-export type { DelOppDel, DelOppKoblet, DelOppFordeling, DelOppFeil } from "./delOppTimerad";
+export type { DelOppDel, DelOppKoblet, DelOppFordeling, DelOppFeil, DelOppSedelRad } from "./delOppTimerad";

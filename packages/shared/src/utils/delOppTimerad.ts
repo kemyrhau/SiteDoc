@@ -249,3 +249,59 @@ export function beregnDelOppFordeling(
   const fordeling = fullforDelOppFordeling(deler, koblet, timeradProjectId, passer);
   return { fordeling, feil: validerDelOppFordeling(deler, koblet, timeradProjectId, fordeling) };
 }
+
+// ---------------------------------------------------------------------------
+// Hvilke reiser «Følger med» tar med (testfunn steg 2, Kenneth 2026-11-28: forslaget godkjent)
+// ---------------------------------------------------------------------------
+
+/** En timerad på sedelen, slik utvalget trenger den. Kalleren sender bare åpne rader (S5). */
+export type DelOppSedelRad = {
+  id: string;
+  projectId: string | null;
+  erReise: boolean | null;
+  /** Arbeidsreise under terskel (føres som arbeid, men er en reise). */
+  arbeidReiseRetning: string | null;
+  reiseRetning: string | null;
+  fraTid: string | null;
+  tilTid: string | null;
+};
+
+const erReiseRad = (r: DelOppSedelRad) => r.erReise === true || r.arbeidReiseRetning != null;
+const tidFor = (t: string | null) => t ?? "";
+
+/**
+ * Dagskort-modus: reisene som hører til timeraden velges på PROSJEKT, ikke kort. En reise fra
+ * eller til kontoret lagres uten byggeplass og havner da i eget kort (`velgReiseKort`), men
+ * hører likevel til prosjektets arbeid. Reise ut hører til prosjektets første arbeidsrad, reise
+ * hjem til den siste; uten retning: før første arbeid → første, ellers → siste (som
+ * `velgReiseKort`). Har prosjektet flere timerader, vises reisen bare under raden den grenser
+ * til. Prosjektkort-modus bruker kortet (kalleren), ikke denne.
+ */
+export function reiserForDelOpp(
+  original: Pick<DelOppSedelRad, "id" | "projectId" | "erReise" | "arbeidReiseRetning">,
+  rader: readonly DelOppSedelRad[],
+): DelOppSedelRad[] {
+  if (original.projectId === null || erReiseRad(original as DelOppSedelRad)) return [];
+  const iProsjekt = rader.filter((r) => r.projectId === original.projectId);
+  const arbeid = iProsjekt
+    .filter((r) => !erReiseRad(r))
+    .sort((a, b) => tidFor(a.fraTid).localeCompare(tidFor(b.fraTid)) || a.id.localeCompare(b.id));
+  if (arbeid.length === 0) return [];
+  const forste = arbeid[0]!;
+  const siste = arbeid.reduce((s, r) => (tidFor(r.tilTid) >= tidFor(s.tilTid) ? r : s), arbeid[0]!);
+  return iProsjekt
+    .filter((r) => r.id !== original.id && erReiseRad(r))
+    .filter((r) => {
+      const retning = r.erReise === true ? r.reiseRetning : r.arbeidReiseRetning;
+      const eier =
+        retning === "ut"
+          ? forste
+          : retning === "retur"
+            ? siste
+            : !r.fraTid || !forste.fraTid || r.fraTid <= forste.fraTid
+              ? forste
+              : siste;
+      return eier.id === original.id;
+    })
+    .sort((a, b) => tidFor(a.fraTid).localeCompare(tidFor(b.fraTid)));
+}

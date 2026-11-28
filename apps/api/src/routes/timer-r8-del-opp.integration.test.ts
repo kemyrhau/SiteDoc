@@ -179,7 +179,7 @@ function nyDato(): string {
  * Utkast: r1 07–15 (8 t) i P1 på ECO_1. Koblet til r1: maskin 8 t, vare 10, ett tillegg og
  * ett utlegg. Reise ut 06:20–07:00 og hjem 15:00–15:40 i samme prosjekt.
  */
-async function oppsett(opts: { maskinTimer?: number; vareUnderMaskin?: boolean } = {}) {
+async function oppsett(opts: { maskinTimer?: number; vareUnderMaskin?: boolean; kontorReise?: boolean } = {}) {
   const sid = randomUUID();
   const dato = nyDato();
   await prismaTimer.dailySheet.create({
@@ -192,6 +192,8 @@ async function oppsett(opts: { maskinTimer?: number; vareUnderMaskin?: boolean }
     data: {
       sheetId: sid, projectId: P1, lonnsartId: ORD, aktivitetId: AKT, fraTid: "07:00", tilTid: "15:00",
       timer: 8, attestertStatus: "pending", externalCostObjectId: ECO_1,
+      // Testfunn steg 2: arbeidet på byggeplass, reisen fra kontoret uten byggeplass.
+      byggeplassId: opts.kontorReise ? BYGGEPLASS_1 : null,
     },
   });
   const reise = (retning: "ut" | "retur", fra: string, til: string) =>
@@ -199,7 +201,8 @@ async function oppsett(opts: { maskinTimer?: number; vareUnderMaskin?: boolean }
       data: {
         sheetId: sid, projectId: P1, lonnsartId: REISE, aktivitetId: AKT, erReise: true,
         reiseRetning: retning, reiseKilde: "manuell", fraTid: fra, tilTid: til, timer: 0.67,
-        externalCostObjectId: ECO_1,
+        // Kontor ↔ byggeplass: uten underprosjekt og byggeplass → eget kort (`velgReiseKort`).
+        externalCostObjectId: opts.kontorReise ? null : ECO_1,
       },
     });
   const ut = await reise("ut", "06:20", "07:00");
@@ -408,5 +411,47 @@ describe("Kenneth 2026-11-28 «Ja, begge» — arbeiderens «Del opp» med «Fø
     expect([etter.kortId, etter.externalCostObjectId]).toEqual([foer.kortId, foer.externalCostObjectId]);
     expect((await maskinerPaa(o.sid)).map((m) => m.sheetTimerId)).toEqual([o.r1]);
     expect((await varerPaa(o.sid)).map((v) => Number(v.antall))).toEqual([10]);
+  });
+});
+
+describe("Testfunn steg 2 (Kenneth 2026-11-28, forslaget godkjent): reiser velges på prosjekt i dagskort-modus", () => {
+  const settModus = (modus: "dagskort" | "prosjektkort") =>
+    prisma.organizationSetting.update({ where: { organizationId: ORG }, data: { timerRegistreringsmodus: modus } });
+
+  it("kontor-reise i eget kort: «Følger med» viser reise ut og hjem, og splitten gir dem delenes underprosjekt", async () => {
+    const o = await oppsett({ kontorReise: true });
+    const [r1, ut] = [await timerad(o.r1), await timerad(o.ut)];
+    expect(ut.kortId).not.toBe(r1.kortId);
+    const vist = await dag().delOppKoblet({ radId: o.r1 });
+    expect(vist.reiser.map((r) => r.id)).toEqual([o.ut, o.hjem]);
+    await splitt(o, [del("07:00", "11:00", 4, ECO_2), del("11:00", "15:00", 4, ECO_1)], {});
+    expect((await timerad(o.ut)).externalCostObjectId).toBe(ECO_2);
+    // Skrivingen er uendret (ordren): reisen får bare det som skiller delen fra originalen.
+    // Del 2 har originalens underprosjekt, så hjemreisen beholder sitt (ingen) — meldt som funn.
+    const hjem = await timerad(o.hjem);
+    expect([hjem.externalCostObjectId, hjem.byggeplassId]).toEqual([null, null]);
+  });
+
+  it("to timerader i prosjektet: reise ut bare under den første, reise hjem bare under den siste", async () => {
+    const o = await oppsett({ kontorReise: true });
+    await prismaTimer.sheetTimer.update({ where: { id: o.r1 }, data: { tilTid: "11:00", timer: 4 } });
+    const r2 = await prismaTimer.sheetTimer.create({
+      data: {
+        sheetId: o.sid, projectId: P1, lonnsartId: ORD, aktivitetId: AKT, fraTid: "12:00", tilTid: "15:00",
+        timer: 3, attestertStatus: "pending", externalCostObjectId: ECO_1,
+      },
+    });
+    expect((await dag().delOppKoblet({ radId: o.r1 })).reiser.map((r) => r.id)).toEqual([o.ut]);
+    expect((await dag().delOppKoblet({ radId: r2.id })).reiser.map((r) => r.id)).toEqual([o.hjem]);
+  });
+
+  it("prosjektkort-modus er uendret: bare reiser i timeradens kort", async () => {
+    await settModus("prosjektkort");
+    try {
+      const o = await oppsett({ kontorReise: true });
+      expect((await dag().delOppKoblet({ radId: o.r1 })).reiser).toEqual([]);
+    } finally {
+      await settModus("dagskort");
+    }
   });
 });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { beregnDelOppFordeling, foreslaDelOppFordeling, fullforDelOppFordeling, validerDelOppFordeling, type DelOppKoblet } from "./delOppTimerad";
+import { beregnDelOppFordeling, foreslaDelOppFordeling, fullforDelOppFordeling, reiserForDelOpp, validerDelOppFordeling, type DelOppKoblet, type DelOppSedelRad } from "./delOppTimerad";
 
 /** Kenneth 2026-11-28 «Ja, begge»: (a) forholdsmessig, tillegg/utlegg hele på delen med flest timer; (b) reise ut første, hjem siste. */
 const P = "p1";
@@ -128,5 +128,43 @@ describe("beregnDelOppFordeling (vinduet)", () => {
     expect(r.fordeling.maskiner).toEqual([{ id: "m1", timer: [6, 2] }]);
     expect(r.fordeling.tillegg).toEqual([{ id: "t1", del: 0 }]);
     expect(r.feil).toEqual([]);
+  });
+});
+
+describe("reiserForDelOpp (testfunn steg 2: reiser velges på prosjekt i dagskort-modus)", () => {
+  const rad = (id: string, fra: string, til: string, f: Partial<DelOppSedelRad> = {}): DelOppSedelRad => ({
+    id, projectId: "p1", erReise: false, arbeidReiseRetning: null, reiseRetning: null, fraTid: fra, tilTid: til, ...f,
+  });
+  const ut = rad("ut", "06:56", "07:00", { erReise: true, reiseRetning: "ut" });
+  const hjem = rad("hjem", "15:00", "15:04", { erReise: true, reiseRetning: "retur" });
+  const ider = (l: DelOppSedelRad[]) => l.map((r) => r.id);
+
+  it("én timerad: reise ut og hjem følger med, uansett kort og byggeplass", () => {
+    const a = rad("a", "07:00", "15:00");
+    expect(ider(reiserForDelOpp(a, [ut, a, hjem]))).toEqual(["ut", "hjem"]);
+  });
+
+  it("to timerader: ut bare under første, hjem bare under siste", () => {
+    const a = rad("a", "07:00", "11:00");
+    const b = rad("b", "12:00", "15:00");
+    expect(ider(reiserForDelOpp(a, [ut, a, b, hjem]))).toEqual(["ut"]);
+    expect(ider(reiserForDelOpp(b, [ut, a, b, hjem]))).toEqual(["hjem"]);
+  });
+
+  it("arbeidsreise under terskel og reise uten retning: plasseres etter tid", () => {
+    const a = rad("a", "07:00", "11:00");
+    const b = rad("b", "12:00", "15:00");
+    const arbUt = rad("arbUt", "06:50", "07:00", { arbeidReiseRetning: "ut" });
+    const fri = rad("fri", "15:00", "15:10", { erReise: true });
+    expect(ider(reiserForDelOpp(a, [arbUt, a, b, fri]))).toEqual(["arbUt"]);
+    expect(ider(reiserForDelOpp(b, [arbUt, a, b, fri]))).toEqual(["fri"]);
+  });
+
+  it("reise i annet prosjekt er ikke med; reiserad og rad uten prosjekt gir ingen", () => {
+    const a = rad("a", "07:00", "15:00");
+    const annen = rad("annen", "15:00", "15:30", { erReise: true, reiseRetning: "retur", projectId: "p2" });
+    expect(ider(reiserForDelOpp(a, [a, annen]))).toEqual([]);
+    expect(reiserForDelOpp(ut, [ut, a, hjem])).toEqual([]);
+    expect(reiserForDelOpp({ ...a, projectId: null }, [ut, a, hjem])).toEqual([]);
   });
 });
