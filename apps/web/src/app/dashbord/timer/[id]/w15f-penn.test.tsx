@@ -181,11 +181,32 @@ describe("w15f — pennen på reiselinja (del H pkt. 24)", () => {
     expect(oppdaterKall().at(-1)).toMatchObject({ id: "rr", projectId: "p2", byggeplassId: "b9" });
   });
 
-  it("punkt 32: dagens prosjekter står først i prosjektfeltet", () => {
+  // Prosjektlista kommer i en annen rekkefølge enn dagens (p3 er ikke på dagen): «dagens først» må flytte p1 og p2 opp.
+  const ULIK_REKKEFOLGE = [
+    { id: "p3", name: "Annet prosjekt", internalProjectNumber: "9000" },
+    { id: "p2", name: "Bjerkvik skole", internalProjectNumber: "1060" },
+    { id: "p1", name: "Skole", internalProjectNumber: "2041" },
+  ];
+  const verdier = (f: HTMLSelectElement) => Array.from(f.options).map((o) => o.value).filter((v) => v !== "");
+
+  it("punkt 32: dagens prosjekter står først i prosjektfeltet — reisens prosjekt, så dagens andre, så resten", () => {
     rendre([{ ...ARBEID1, projectId: "p2", byggeplassId: "b9", externalCostObjectId: null } as Rad, REISE]);
+    h.data["prosjekt.hentForTimer"] = ULIK_REKKEFOLGE;
     aapneForste();
     const d = pennenPaaReise();
-    expect(Array.from(prosjektFelt(d).options).map((o) => o.value)).toEqual(["p1", "p2"]);
+    expect(verdier(prosjektFelt(d))).toEqual(["p1", "p2", "p3"]);
+  });
+
+  it("punkt 32 i dagskort-modus: timervinduet har dagens prosjekter først", () => {
+    rendre([{ ...ARBEID1, projectId: "p2", byggeplassId: "b9", externalCostObjectId: null } as Rad, REISE], "dagskort");
+    h.data["prosjekt.hentForTimer"] = ULIK_REKKEFOLGE;
+    for (const b of screen.getAllByRole("button").filter((x) => x.getAttribute("aria-expanded") === "false")) fireEvent.click(b);
+    const penn = Array.from(document.querySelectorAll('[title="handling.rediger"]')).find((b) =>
+      (b.closest("li, tr, [data-reiselinje]")?.textContent ?? "").includes("15:00–15:30"),
+    ) as HTMLElement;
+    fireEvent.click(penn);
+    const d = screen.getByRole("dialog", { name: "timer.detalj.redigerTimerRad" });
+    expect(verdier(prosjektFelt(d))).toEqual(["p1", "p2", "p3"]);
   });
 
   it("punkt 32: står A7c i veien (koblet maskin eller vare), viser vinduet serverens melding og blir stående", async () => {

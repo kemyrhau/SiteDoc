@@ -292,6 +292,16 @@ describe("O14 pkt 2 — pennen på en reise åpner «Reise» i redigering", () =
     expect(o[0]).toMatchObject({ id: "ra", lonnsartId: "lr", reiseRetning: "ut", fraTid: "06:56", tilTid: "07:00" });
   });
 
+  // Reisevinduet punkt 32 gjelder en lagret reisetid. En arbeidstid-reise (erReise=false) bytter ikke prosjekt
+  // — serveren avviser det i `oppdaterTimerRad` — så vinduet viser prosjektet som tekst, ikke som felt.
+  it("punkt 32: en lagret arbeidstid-reise (erReise=false) får ikke prosjektfelt i reisevinduet", () => {
+    rendre([ARBEIDSTIDREISE, arbeid()]);
+    pennenPaa("ra");
+    const d = reiseVindu();
+    expect(d.querySelector("#reise-prosjekt")).toBeNull();
+    expect(within(d).getByTestId("reise-kort-sted")).toBeTruthy();
+  });
+
   it("uendret «Føres som» på en arbeidstid-reise: lønnsarten står, retningen sendes som reisemerke", () => {
     rendre([ARBEIDSTIDREISE, arbeid()]);
     pennenPaa("ra");
@@ -509,6 +519,33 @@ describe("O19 pkt 23 — en reise delt ved midnatt på sedelen", () => {
     fireEvent.click(within(screen.getByTestId("reise-rett-del")).getByRole("button", { name: "nei" }));
     await new Promise((r) => setTimeout(r, 0));
     expect(kall("timer.dagsseddel.oppdaterTimerRad").map((x) => x.id)).toEqual(["rd"]);
+  });
+
+  // Reisevinduet punkt 32 (Kenneth 2026-11-28: «4i.ja, kanskje han førte mot feil prosjekt»): prosjektet hører
+  // til hele reisen — byttes det på en delt rad, spør «Lagre» om den andre delen også.
+  it("punkt 32: nytt prosjekt på en delt reise spør «Rett også delen 06.11?» — Ja skriver prosjektet på begge", async () => {
+    // Delen har beskrivelse og ingen underprosjekt fra før: det eneste som endres, er prosjektet.
+    rendre([arbeid({ tilTid: "21:00" }), { ...DEL1, beskrivelse: "Hjem", externalCostObjectId: null }]);
+    h.data["timer.dagsseddel.finnReiseDel"] = partner();
+    h.data["prosjekt.hentForTimer"] = [
+      { id: "p1", name: "Sitedoc Boligfelt B12", internalProjectNumber: null },
+      { id: "p2", name: "Prosjekt 1050", internalProjectNumber: null },
+    ];
+    h.data["bygning.hentForFirma"] = [
+      { id: "b1", projectId: "p1", name: "sommerfeldtsgt 65" },
+      { id: "b2", projectId: "p2", name: "Byggeplass 1" },
+    ];
+    pennenPaa("rd");
+    const d = reiseVindu();
+    fireEvent.change(d.querySelector("#reise-prosjekt") as HTMLSelectElement, { target: { value: "p2" } });
+    fireEvent.click(knapp(d, "handling.lagre"));
+    expect(screen.getByTestId("reise-rett-del").textContent).toContain('timer.reiseKort.rettDel.tekst{"dato":"06.11"}');
+    fireEvent.click(within(screen.getByTestId("reise-rett-del")).getByRole("button", { name: "ja" }));
+    await new Promise((r) => setTimeout(r, 0));
+    const o = kall("timer.dagsseddel.oppdaterTimerRad");
+    expect(o.map((x) => x.id)).toEqual(["rd2", "rd"]);
+    expect(o[0]).toEqual({ id: "rd2", projectId: "p2", byggeplassId: "b2", externalCostObjectId: null });
+    expect(o[1]).toMatchObject({ id: "rd", projectId: "p2", byggeplassId: "b2" });
   });
 
   it("negativkontroll: bare Start rettet → ingen spørsmål; låst partner → ingen spørsmål og en merknad", async () => {
