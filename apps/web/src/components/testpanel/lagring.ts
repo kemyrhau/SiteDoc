@@ -1,6 +1,6 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { aktivSchema, rundeSchema, type Runde, type Svar } from "./schema";
+import { aktivSchema, aktivtSteg, rundeSchema, type Runde, type Svar } from "./schema";
 
 /** Server-side lagring for testpanelet. Importeres kun fra app/api/testpanel/route.ts. */
 
@@ -102,6 +102,19 @@ export function lagreSvar(svar: Svar, nå: Date = new Date()): Promise<Runde> {
       tid: nå.toISOString(),
     };
     råSteg.status = "ferdig";
+  });
+}
+
+/**
+ * «Start steg»: endrer kun `status` fra `klar` til `venter_agent`, og bare på aktivt steg.
+ * Agenten starter aldri et steg før dette (Kenneth 2026-11-28: «styre stegene i mitt tempo»).
+ */
+export function lagreStart(nr: number): Promise<Runde> {
+  return patchRå((rå, runde) => {
+    const { steg, råSteg } = finnSteg(rå, runde, nr);
+    if (steg.status !== "klar") throw new TestpanelFeil(`Steg ${nr} er ikke klar (${steg.status})`, 409);
+    if (aktivtSteg(runde)?.nr !== nr) throw new TestpanelFeil(`Steg ${nr} er ikke neste steg`, 409);
+    råSteg.status = "venter_agent";
   });
 }
 
