@@ -35,6 +35,72 @@ function vis(antall: number, value = "", onChange = vi.fn(), onBlur = vi.fn()) {
   return { onChange, onBlur };
 }
 
+/**
+ * Runde 10 (Kenneth 2026-11-28: «jeg må velge lønnsart og klikke i kanten for at lagre skal vises
+ * igjen»): åpen liste lå over Lagre (målt i Chromium, høyde 800 + testpanel). Lista åpnes mot
+ * plassen og begrenses til den, regnet innenfor dialogen minus `data-fast-bunn`/`data-fast-topp`.
+ * jsdom har ingen layout — rektanglene settes her. Negativkontroll: develop `d2856748` → rød.
+ */
+describe("Runde 10 — lista dekker aldri Lagre", () => {
+  type Rekt = { top: number; bottom: number };
+  function medRekt(knapp: Rekt, fastBunn: Rekt | null, fastTopp: Rekt | null = null) {
+    const ekte = HTMLElement.prototype.getBoundingClientRect;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const r = (x: Rekt) =>
+        ({ ...x, left: 0, right: 400, width: 400, height: x.bottom - x.top, x: 0, y: x.top, toJSON: () => x }) as DOMRect;
+      if (this.getAttribute("role") === "combobox") return r(knapp);
+      if (this.tagName === "DIALOG") return r({ top: 20, bottom: 540 });
+      if (this.hasAttribute("data-fast-bunn") && fastBunn) return r(fastBunn);
+      if (this.hasAttribute("data-fast-topp") && fastTopp) return r(fastTopp);
+      return ekte.call(this);
+    });
+    render(
+      <dialog open>
+        {fastTopp && <div data-fast-topp="">Lagre</div>}
+        <SokbarNedtrekk aria-label="Lønnsart" value="" onChange={vi.fn()}>
+          {ARTER.map((a, i) => (
+            <option key={a} value={`l${i}`}>
+              {a}
+            </option>
+          ))}
+        </SokbarNedtrekk>
+        {fastBunn && <div data-fast-bunn="">Lagre</div>}
+      </dialog>,
+    );
+    fireEvent.click(screen.getByRole("combobox", { name: "Lønnsart" }));
+    const liste = screen.getByRole("listbox", { hidden: true });
+    return { boks: liste.parentElement!, liste };
+  }
+  afterEach(() => vi.restoreAllMocks());
+
+  it("lite plass over Lagre-raden i bunn: åpnes oppover, høyden begrenses til plassen over", () => {
+    const { boks, liste } = medRekt({ top: 400, bottom: 436 }, { top: 480, bottom: 540 });
+    expect(boks.getAttribute("data-retning")).toBe("opp");
+    expect(boks.className).toContain("bottom-full");
+    // over = 400 − 20 (dialogtopp) − 8 = 372; minus søkefeltet 52 = 320.
+    expect(liste.style.maxHeight).toBe("320px");
+  });
+
+  it("plass nok under: nedover som før, ingen høydegrense", () => {
+    const { boks, liste } = medRekt({ top: 60, bottom: 96 }, { top: 480, bottom: 540 });
+    expect(boks.getAttribute("data-retning")).toBe("ned");
+    expect(liste.style.maxHeight).toBe("");
+  });
+
+  it("fast topp-rad (RedigerRadModal) og lite plass: mot største plass, begrenset til den", () => {
+    const { boks, liste } = medRekt({ top: 120, bottom: 156 }, { top: 380, bottom: 440 }, { top: 20, bottom: 90 });
+    // under = 380 − 156 − 8 = 216; over = 120 − 90 − 8 = 22 → ned, 216 − 52 = 164.
+    expect(boks.getAttribute("data-retning")).toBe("ned");
+    expect(liste.style.maxHeight).toBe("164px");
+  });
+
+  it("knapperadene er merket som fast innhold", () => {
+    const les = (sti: string) => readFileSync(resolve(__dirname, sti), "utf8");
+    expect(les("../../app/dashbord/timer/[id]/page.tsx")).toMatch(/data-testid="timerrad-knapper"[^>]*data-fast-bunn=""/);
+    expect(les("../attestering/RedigerRadModal.tsx")).toMatch(/data-fast-topp="" className="sticky top-0/);
+  });
+});
+
 describe("VAKTTEST 2026-11-28 (Kenneth: Godkjent steg 1–5 i testpanelet, runde 9) — SokbarNedtrekk", () => {
   it("terskelen er 5", () => {
     expect(SOK_TERSKEL).toBe(5);

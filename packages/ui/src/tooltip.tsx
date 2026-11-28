@@ -103,12 +103,18 @@ export function Tooltip({
   const tooltipRef = useRef<HTMLSpanElement>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [open, setOpen] = useState(false);
-  const [montert, setMontert] = useState(false);
+  // Runde 10: målet for portalen — nærmeste `<dialog>` når triggeren står i en, ellers body.
+  const [portalMaal, setPortalMaal] = useState<Element | null>(null);
   const [løstSide, setLøstSide] = useState<Side>(side);
   const [koord, setKoord] = useState<{ left: number; top: number } | null>(null);
 
   // createPortal krever document — monter kun på klient (etter hydrering).
-  useEffect(() => setMontert(true), []);
+  // Runde 10 (Kenneth 2026-11-28: «hoveren er dekket av rediger arbeid modalen»): en modal åpnet
+  // med `showModal()` ligger i nettleserens topplag, over alt i body uansett z-index. Står
+  // triggeren i en dialog, portales tooltipen inn i dialogen (samme topplag). `position: fixed`
+  // regnes fortsatt mot viewporten (dialogen danner ingen containing block), så dialogens
+  // rulling klipper den ikke. Dialogen finnes alt ved mount; `showModal()` kjøres etterpå.
+  useEffect(() => setPortalMaal(wrapperRef.current?.closest("dialog") ?? document.body), []);
 
   const nullstillTimer = useCallback(() => {
     if (timerRef.current) {
@@ -203,7 +209,7 @@ export function Tooltip({
       })
     : children;
 
-  // Tooltip-noden — portalet til <body> (fixed, høy z) slik at den aldri klippes/overlappes.
+  // Tooltip-noden — portalet til <body> eller nærmeste dialog (fixed, høy z) slik at den aldri klippes/overlappes.
   const tooltipNode = (
     <span
       ref={tooltipRef}
@@ -247,9 +253,7 @@ export function Tooltip({
       }}
     >
       {trigger}
-      {montert && !deaktivert && typeof document !== "undefined"
-        ? createPortal(tooltipNode, document.body)
-        : null}
+      {portalMaal && !deaktivert ? createPortal(tooltipNode, portalMaal) : null}
     </span>
   );
 }

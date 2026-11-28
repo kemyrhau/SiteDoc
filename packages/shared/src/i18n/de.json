@@ -874,6 +874,8 @@
   "timer.rediger.leggTilMaskin": "+ Maschine hinzufügen",
   "timer.rediger.slettRad": "Zeile löschen",
   "timer.rediger.lagre": "Änderungen speichern",
+  "timer.rediger.maskinPaaTimerad": "auf {{rad}}",
+  "timer.rediger.maskinUtenTimerad": "Keine Zeitzeile",
   "timer.rediger.radModal.tittel": "Arbeit bearbeiten",
   "timer.rediger.pause.label": "Pause",
   "timer.rediger.pause.toggleHint": "Pause in dieser Zeile hinzufügen/entfernen",

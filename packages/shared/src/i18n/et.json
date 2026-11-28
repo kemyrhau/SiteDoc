@@ -874,6 +874,8 @@
   "timer.rediger.leggTilMaskin": "+ Lisa masin",
   "timer.rediger.slettRad": "Kustuta rida",
   "timer.rediger.lagre": "Salvestage muudatused",
+  "timer.rediger.maskinPaaTimerad": "kuupäeval {{rad}}",
+  "timer.rediger.maskinUtenTimerad": "Ajarida pole",
   "timer.rediger.radModal.tittel": "Redigeeri tööd",
   "timer.rediger.pause.label": "Paus",
   "timer.rediger.pause.toggleHint": "Lisa/eemalda paus sellele reale",

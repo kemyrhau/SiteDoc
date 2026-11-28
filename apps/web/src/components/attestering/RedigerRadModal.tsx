@@ -25,6 +25,7 @@ import {
   overMaskinHoyst,
 } from "@sitedoc/shared";
 import { MaskinVelger } from "@/components/timer/MaskinVelger";
+import { timeradNavn } from "@/components/timer/timeradNavn";
 import { SokbarNedtrekk } from "@/components/timer/SokbarNedtrekk";
 
 function tilTall(v: unknown): number {
@@ -120,6 +121,8 @@ export type VentendeMaskin = {
   timer: unknown;
   mengde: unknown;
   enhet: string | null;
+  /** Runde 10: timeraden maskinen står på (vises under maskinen, sendes ikke ved lagring). */
+  sheetTimerId?: string | null;
 };
 export type VentendeTillegg = {
   id: string;
@@ -574,6 +577,22 @@ export function RedigerRadModal({ sheetId, projectId, ecoId, onLukk }: Props) {
     );
     return new Map(editMaskin.map((r, i) => [r.key, hoyst[i] ?? null]));
   }, [sheet?.timer, sheet?.maskiner, initTimer, initMaskin, editTimer, editMaskin, equipment, projectId, ecoId, editPauseFra, editPauseTil]);
+  // Runde 10 (Kenneth 2026-11-28: «Det er ikke mulig å se hvilken timerad maskinen er tilknyttet i
+  // rediger arbeid modalen»): timeradens navn under hver maskin. Raden slått opp blant de redigerte
+  // (endret tid/lønnsart vises straks); slettet i vinduet → «Uten timerad»; utenfor vinduet → sedelen.
+  const maskinTimerad = useMemo(() => {
+    const iVinduet = new Set(initTimer.map((r) => r.originalId));
+    const alle = (sheet?.timer ?? []) as Array<{ id: string; fraTid: string | null; tilTid: string | null; lonnsartId: string }>;
+    const ut = new Map<string, string | null>();
+    for (const m of editMaskin) {
+      const id = pendingMaskin.find((p) => p.id === m.originalId)?.sheetTimerId ?? null;
+      const redigert = id ? editTimer.find((r) => r.originalId === id) : undefined;
+      const utenfor = id && !iVinduet.has(id) ? alle.find((r) => r.id === id) : undefined;
+      const rad = redigert ?? utenfor;
+      ut.set(m.key, rad ? timeradNavn(rad, lonnsarter) : null);
+    }
+    return ut;
+  }, [editMaskin, editTimer, initTimer, pendingMaskin, sheet?.timer, lonnsarter]);
   const maskinOverHoyst = editMaskin.some((r) =>
     overMaskinHoyst(r.timer, maskinHoyst.get(r.key) ?? null),
   );
@@ -604,7 +623,7 @@ export function RedigerRadModal({ sheetId, projectId, ecoId, onLukk }: Props) {
         ) : (
           <>
             {/* Sticky bucket-header med Lagre */}
-            <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-gray-200 bg-white px-4 py-3">
+            <div data-fast-topp="" className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-gray-200 bg-white px-4 py-3">
               <div className="min-w-0 text-sm">
                 <span className="font-semibold text-gray-900">
                   {prosjektNavn}
@@ -767,6 +786,7 @@ export function RedigerRadModal({ sheetId, projectId, ecoId, onLukk }: Props) {
                         rad={rad}
                         equipment={equipment}
                         hoyst={maskinHoyst.get(rad.key) ?? null}
+                        timerad={maskinTimerad.get(rad.key) ?? null}
                         onChange={(felt) =>
                           setEditMaskin((rader) =>
                             rader.map((r) =>
@@ -1051,6 +1071,7 @@ function KompaktMaskinRad({
   rad,
   equipment,
   hoyst,
+  timerad,
   onChange,
   onSlett,
 }: {
@@ -1067,6 +1088,8 @@ function KompaktMaskinRad({
     | undefined;
   /** w9 (2c): jobbens grense for denne maskinen; `null` = døgn-maskin, ingen tekst. */
   hoyst: number | null;
+  /** Runde 10: timeradens navn, `null` = uten timerad. */
+  timerad: string | null;
   onChange: (felt: Partial<EditMaskin>) => void;
   onSlett: () => void;
 }) {
@@ -1124,6 +1147,9 @@ function KompaktMaskinRad({
           })}
         </div>
       )}
+      <div className="ml-2 text-[11px] text-gray-500" data-testid="maskin-timerad">
+        {timerad ? t("timer.rediger.maskinPaaTimerad", { rad: timerad }) : t("timer.rediger.maskinUtenTimerad")}
+      </div>
     </div>
   );
 }

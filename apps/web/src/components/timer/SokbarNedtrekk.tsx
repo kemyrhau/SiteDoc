@@ -25,8 +25,51 @@ import { useTranslation } from "react-i18next";
  * - Høyst 5 valg (tomt «velg»-valg teller ikke): den vanlige `<select>`, uendret.
  * - Flere: lukket ser den ut som nedtrekket (samme klasser). Åpnet: søkefelt øverst og lista under.
  *   Det valgte står alltid i lista, også når det ikke treffer søket. Pil opp/ned, Enter, Esc.
+ * - Runde 10 (Kenneth 2026-11-28: «jeg må velge lønnsart og klikke i kanten for at lagre skal vises
+ *   igjen»): lista åpnes nedover når den får plass, ellers mot siden med mest plass, og høyden
+ *   begrenses til plassen. Plassen regnes innenfor nærmeste dialog og viewporten, minus fast
+ *   innhold merket `data-fast-bunn` / `data-fast-topp` (knapperaden med Lagre), så den dekkes aldri.
  */
 export const SOK_TERSKEL = 5;
+
+/** Høyden lista vil ha (søkefelt + `max-h-60`-liste + kant). */
+const LISTE_HOYDE = 300;
+/** Søkefeltets del av høyden (p-2 + felt + kant). */
+const SOK_HOYDE = 52;
+const LUFT = 8;
+const MIN_LISTE = 80;
+
+export type ListePlass = { retning: "ned" | "opp"; listeMaks: number | null };
+
+/** Hvor lista skal åpnes og hvor høy listedelen kan være. `null` = vanlig høyde. */
+export function regnListePlass(knapp: HTMLElement): ListePlass {
+  const k = knapp.getBoundingClientRect();
+  const dialog = knapp.closest("dialog");
+  let topp = 0;
+  let bunn = window.innerHeight;
+  if (dialog) {
+    const d = dialog.getBoundingClientRect();
+    topp = Math.max(topp, d.top);
+    bunn = Math.min(bunn, d.bottom);
+  }
+  const rot = dialog ?? document.body;
+  rot.querySelectorAll<HTMLElement>("[data-fast-bunn]").forEach((el) => {
+    if (el.contains(knapp)) return;
+    const r = el.getBoundingClientRect();
+    if (r.height > 0) bunn = Math.min(bunn, r.top);
+  });
+  rot.querySelectorAll<HTMLElement>("[data-fast-topp]").forEach((el) => {
+    if (el.contains(knapp)) return;
+    const r = el.getBoundingClientRect();
+    if (r.height > 0) topp = Math.max(topp, r.bottom);
+  });
+  const under = bunn - k.bottom - LUFT;
+  const over = k.top - topp - LUFT;
+  if (under >= LISTE_HOYDE) return { retning: "ned", listeMaks: null };
+  const retning = over > under ? "opp" : "ned";
+  const plass = (retning === "opp" ? over : under) - SOK_HOYDE;
+  return { retning, listeMaks: Math.max(MIN_LISTE, Math.floor(plass)) };
+}
 
 type Valg = { value: string; label: string; disabled: boolean; gruppe: string | null };
 
@@ -98,6 +141,7 @@ export function SokbarNedtrekk({
   const [apen, setApen] = useState(false);
   const [sok, setSok] = useState("");
   const [aktiv, setAktiv] = useState(0);
+  const [plass, setPlass] = useState<ListePlass>({ retning: "ned", listeMaks: null });
   const rotRef = useRef<HTMLDivElement>(null);
   const knappRef = useRef<HTMLButtonElement>(null);
   const listeId = useId();
@@ -144,6 +188,7 @@ export function SokbarNedtrekk({
     setSok("");
     const i = valg.findIndex((v) => v.value === verdi);
     setAktiv(i < 0 ? 0 : i);
+    if (knappRef.current) setPlass(regnListePlass(knappRef.current));
     setApen(true);
   }
 
@@ -228,7 +273,12 @@ export function SokbarNedtrekk({
         />
       )}
       {apen && (
-        <div className="absolute left-0 z-50 mt-1 min-w-full max-w-[min(28rem,90vw)] rounded border border-gray-200 bg-white shadow-lg">
+        <div
+          data-retning={plass.retning}
+          className={`absolute left-0 z-50 min-w-full max-w-[min(28rem,90vw)] rounded border border-gray-200 bg-white shadow-lg ${
+            plass.retning === "opp" ? "bottom-full mb-1" : "mt-1"
+          }`}
+        >
           <div className="border-b border-gray-100 p-2">
             <div className="relative">
               <Search className="absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" aria-hidden />
@@ -248,7 +298,13 @@ export function SokbarNedtrekk({
               />
             </div>
           </div>
-          <ul id={listeId} role="listbox" aria-label={ariaLabel} className="max-h-60 overflow-y-auto py-1">
+          <ul
+            id={listeId}
+            role="listbox"
+            aria-label={ariaLabel}
+            className="max-h-60 overflow-y-auto py-1"
+            style={plass.listeMaks !== null ? { maxHeight: plass.listeMaks } : undefined}
+          >
             {filtrerte.length === 0 ? (
               <li className="px-3 py-2 text-sm text-gray-500">{t("sokbarNedtrekk.ingenTreff")}</li>
             ) : (

@@ -874,6 +874,8 @@
   "timer.rediger.leggTilMaskin": "+ Добавить машину",
   "timer.rediger.slettRad": "Удалить строку",
   "timer.rediger.lagre": "Сохранить изменения",
+  "timer.rediger.maskinPaaTimerad": "на {{rad}}",
+  "timer.rediger.maskinUtenTimerad": "Нет временной строки",
   "timer.rediger.radModal.tittel": "Редактировать работу",
   "timer.rediger.pause.label": "Перерыв",
   "timer.rediger.pause.toggleHint": "Добавить/удалить разрыв в этой строке",

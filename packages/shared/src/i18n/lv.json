@@ -874,6 +874,8 @@
   "timer.rediger.leggTilMaskin": "+ Pievienojiet mašīnu",
   "timer.rediger.slettRad": "Dzēst rindu",
   "timer.rediger.lagre": "Saglabāt izmaiņas",
+  "timer.rediger.maskinPaaTimerad": "{{rad}}",
+  "timer.rediger.maskinUtenTimerad": "Nav laika rindas",
   "timer.rediger.radModal.tittel": "Rediģēt darbu",
   "timer.rediger.pause.label": "Pārtraukt",
   "timer.rediger.pause.toggleHint": "Pievienot/noņemt pārtraukumu šajā rindā",

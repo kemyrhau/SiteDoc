@@ -109,6 +109,7 @@ Kenneth 2026-11-28: et nedtrekk med **flere enn 5 valg** har søk. 🟡 `fix/tim
 - Ved 5 valg eller færre er den et vanlig `<select>`. Et tomt «velg»-valg teller ikke.
 - Ved flere enn 5 ser den lik ut lukket (samme klasser). Når den åpnes, får den et søkefelt øverst. Det valgte står alltid i lista, også når det ikke treffer søket.
 - Tastatur: pil opp/ned, Enter og Esc.
+- Lista dekker aldri Lagre (runde 10, 🟡 `fix/timer-runde10`). Plassen regnes innenfor nærmeste dialog, minus fast innhold merket `data-fast-bunn` / `data-fast-topp`. Får lista plass under, åpnes den nedover. Ellers åpnes den mot siden med mest plass, og høyden begrenses. **Faste knapperader i vinduer med `SokbarNedtrekk` skal merkes.**
 - `ProsjektRadVelger` søker over samme terskel. `MaskinVelger` og underprosjekt-feltene i `JobbSkjema` og `RegistreringPanel` har eget søk og står uendret.
 - Faste lister (status, år, enhet, type) og adminsidene under `firma/timer/*` er ikke tatt inn.
 - Regelen om adaptive nedtrekk for fritekst under (søkefelt over 7) gjelder lærende fritekst og står uendret.

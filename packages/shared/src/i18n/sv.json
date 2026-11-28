@@ -874,6 +874,8 @@
   "timer.rediger.leggTilMaskin": "+ Lägg till maskin",
   "timer.rediger.slettRad": "Ta bort rad",
   "timer.rediger.lagre": "Spara ändringar",
+  "timer.rediger.maskinPaaTimerad": "på {{rad}}",
+  "timer.rediger.maskinUtenTimerad": "Ingen tidsrad",
   "timer.rediger.radModal.tittel": "Redigera arbete",
   "timer.rediger.pause.label": "Paus",
   "timer.rediger.pause.toggleHint": "Lägg till/ta bort paus i den här raden",

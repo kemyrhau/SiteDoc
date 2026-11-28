@@ -874,6 +874,8 @@
   "timer.rediger.leggTilMaskin": "+ Adăugați mașină",
   "timer.rediger.slettRad": "Ștergeți rândul",
   "timer.rediger.lagre": "Salvați modificările",
+  "timer.rediger.maskinPaaTimerad": "pe {{rad}}",
+  "timer.rediger.maskinUtenTimerad": "Nici un rând de timp",
   "timer.rediger.radModal.tittel": "Editați munca",
   "timer.rediger.pause.label": "Pauză",
   "timer.rediger.pause.toggleHint": "Adăugați/eliminați pauză în acest rând",

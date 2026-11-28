@@ -1000,6 +1000,30 @@ Reisevinduet: se [vedtak-timer-web.md § Reisevinduet](vedtak-timer-web.md). LØ
 - **Tester:** `reiseManuell.test.ts` § «w15b — start og slutt kan rettes» (8), `apps/web/src/app/dashbord/timer/[id]/reisevindu.test.tsx` (9), `apps/web/src/hooks/reise-havner-i.test.ts` (6). Negativkontroll mot develop `45a388c5`: 6 av 8 (shared) og 14 av 15 (web) røde; de grønne er bevaringstestene. `dagskort-vakt.test.tsx` + snapshot urørt.
 - **Skjermbilder (1 440 px, lokal seed):** `skisser-web-timeforing/w15b-etter-arbeid.png` («+ Reise» → «Til annet kontor» → «Etter arbeid»: Kontor Narvik, 12:00–15:50, 230 min), `w15b-byttet-prosjekt.png` («Til byggeplass», prosjektet byttet til Agent-testprosjekt: Byggeplass 1, 06:25–07:00, «Får eget kort på Agent-testprosjekt.»).
 
+### Runde 10 timer-web: maskinens timerad i «Rediger arbeid», lista dekker aldri Lagre, forklaringen over vinduet — 🟡 `fix/timer-runde10`, ikke merget
+
+Kenneths merknader fra runde 9-testen (2026-11-28). Målt på develop `d2856748`, løsningen er godkjent av orkestrator. Ingen serverendring.
+
+- **Maskinens timerad i «Rediger arbeid» (`RedigerRadModal`):** under hver maskin står en grå linje: «på 07:00–15:00 · Timelønn» eller «Uten timerad» (`data-testid="maskin-timerad"`).
+  - Navnet kommer fra `components/timer/timeradNavn.ts`. Slettevinduet på dagssiden bruker samme funksjon, så samme rad heter det samme begge steder.
+  - Hvor navnet hentes fra:
+    - Er timeraden redigert i vinduet, vises den redigerte versjonen.
+    - Er timeraden slettet i vinduet, vises «Uten timerad» straks.
+    - Står timeraden utenfor vinduet, hentes den fra sedelen.
+  - Koblingen (`sheetTimerId`, som `hentForAttestering` alt sender) vises bare. Den sendes ikke ved lagring.
+- **Lista dekker aldri Lagre (`SokbarNedtrekk`):** `regnListePlass` regner plassen over og under knappen. Plassen avgrenses av nærmeste dialog og viewporten, minus fast innhold merket `data-fast-bunn` / `data-fast-topp`.
+  - Merket fast innhold: knapperaden i `TimerRadDialog` og linjen med Lagre i `RedigerRadModal`.
+  - Får lista plass under, åpnes den nedover som før. Ellers åpnes den mot siden med mest plass, og listehøyden begrenses til plassen.
+  - Målt i Chromium-kopi med testpanel 260, viewport 800 og 1000: Lagre er synlig med lista åpen. På develop dekket lista Lagre ved høyde 800.
+- **Forklaringen over vinduet (`packages/ui/src/tooltip.tsx`):** `Modal` åpnes med `showModal()` og ligger i nettleserens topplag. En tooltip portalet til body lå derfor under vinduet, uansett `z-index`.
+  - Nå portales tooltipen til nærmeste `<dialog>` når triggeren står i en. Ellers portales den til body som før.
+  - `position: fixed` regnes fortsatt mot viewporten, så dialogens rulling klipper den ikke.
+  - Rettingen gjelder alle `Tooltip`/`KnappMedForklaring` i vinduer, 21 web-filer. Målt i Chromium: synlig i dialogen, og skjult når den legges i body som på develop.
+- **Tester:**
+  - `components/__tests__/tooltip-i-dialog.test.tsx` (2): én er rød mot develop.
+  - `components/timer/SokbarNedtrekk.test.tsx` § Runde 10 (4): alle er røde mot develop. VAKTTEST-ene fra runde 9 står urørt.
+  - `__tests__/web-timer-runde10-maskin-timerad.test.tsx` (3): to er røde mot develop. Den tredje er en vakt for at koblingen ikke sendes ved lagring.
+
 ### Runde 9 timer-web: søk i nedtrekk, slett i modal, Lagre over testpanelet — 🟡 `fix/timer-runde9`, ikke merget
 
 Kenneth 2026-11-28, «Ja, start»: tre UI-rettinger. Løsningen er godkjent av orkestrator. Ingen serverendring.

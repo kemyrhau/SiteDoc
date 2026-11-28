@@ -874,6 +874,8 @@
   "timer.rediger.leggTilMaskin": "+ Додати машину",
   "timer.rediger.slettRad": "Видалити рядок",
   "timer.rediger.lagre": "Зберегти зміни",
+  "timer.rediger.maskinPaaTimerad": "на {{rad}}",
+  "timer.rediger.maskinUtenTimerad": "Без часового рядка",
   "timer.rediger.radModal.tittel": "Редагувати роботу",
   "timer.rediger.pause.label": "Перерва",
   "timer.rediger.pause.toggleHint": "Додати / видалити розрив у цьому рядку",

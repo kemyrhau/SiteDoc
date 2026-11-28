@@ -874,6 +874,8 @@
   "timer.rediger.leggTilMaskin": "+ Přidat stroj",
   "timer.rediger.slettRad": "Smazat řádek",
   "timer.rediger.lagre": "Uložte změny",
+  "timer.rediger.maskinPaaTimerad": "na {{rad}}",
+  "timer.rediger.maskinUtenTimerad": "Žádný časový řádek",
   "timer.rediger.radModal.tittel": "Upravit práci",
   "timer.rediger.pause.label": "Přerušení",
   "timer.rediger.pause.toggleHint": "Přidat/odebrat přerušení v tomto řádku",

@@ -2,6 +2,8 @@
 
 TIL REPO: docs/claude/delplaner/tooltip-hjelpetekst-veileder.md. Blokkerer IKKE A-3b.
 
+> **Runde 10 (2026-11-28, 🟡 `fix/timer-runde10`):** `Tooltip` portales til nærmeste `<dialog>` når triggeren står i en, ellers til body (`packages/ui/src/tooltip.tsx`). En modal åpnet med `showModal()` ligger i nettleserens topplag, og en tooltip i body ville ligget under den uansett z-index.
+
 ## 1. Dagens mønstre (målt i kode 2026-07-24)
 
 | Mønster | Hvor | Vurdering |

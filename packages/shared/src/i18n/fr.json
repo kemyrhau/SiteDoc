@@ -874,6 +874,8 @@
   "timer.rediger.leggTilMaskin": "+ Ajouter une machine",
   "timer.rediger.slettRad": "Supprimer la ligne",
   "timer.rediger.lagre": "Enregistrer les modifications",
+  "timer.rediger.maskinPaaTimerad": "le {{rad}}",
+  "timer.rediger.maskinUtenTimerad": "Pas de ligne de temps",
   "timer.rediger.radModal.tittel": "Modifier le travail",
   "timer.rediger.pause.label": "Pause",
   "timer.rediger.pause.toggleHint": "Ajouter/supprimer une pause dans cette ligne",

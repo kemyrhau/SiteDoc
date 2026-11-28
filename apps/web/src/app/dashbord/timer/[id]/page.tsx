@@ -122,6 +122,7 @@ import {
   grupperPaaKort,
 } from "@sitedoc/shared";
 import { SokbarNedtrekk } from "@/components/timer/SokbarNedtrekk";
+import { timeradNavn } from "@/components/timer/timeradNavn";
 
 function tilTall(v: unknown): number {
   if (v === null || v === undefined) return 0;
@@ -3745,9 +3746,7 @@ function radSlettNavn(
   rad: Pick<TimerRad, "fraTid" | "tilTid" | "lonnsartId">,
   lonnsarter: ReadonlyArray<{ id: string; navn: string }> | undefined,
 ): string {
-  const tid = rad.fraTid && rad.tilTid ? `${rad.fraTid.slice(0, 5)}–${rad.tilTid.slice(0, 5)}` : null;
-  const art = lonnsarter?.find((l) => l.id === rad.lonnsartId)?.navn ?? null;
-  return [tid, art].filter(Boolean).join(" · ") || "—";
+  return timeradNavn(rad, lonnsarter);
 }
 
 function ReiseLinje({
@@ -6105,7 +6104,7 @@ function TimerRadDialog({
         {feil && <p className="text-sm text-red-600">{feil}</p>}
         {/* Runde 9 (Kenneth 2026-11-28): Lagre står fast nederst i vinduet, også når vinduet er høyere
             enn skjermen (eller kappet over testpanelet) og ruller inni. */}
-        <div data-testid="timerrad-knapper" className="sticky bottom-0 z-10 flex justify-end gap-3 bg-white py-2">
+        <div data-testid="timerrad-knapper" className="sticky bottom-0 z-10 flex justify-end gap-3 bg-white py-2" data-fast-bunn="">
           <Button type="button" variant="secondary" onClick={onLukk}>
             {t("handling.avbryt")}
           </Button>

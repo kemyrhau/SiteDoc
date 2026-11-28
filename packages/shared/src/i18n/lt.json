@@ -874,6 +874,8 @@
   "timer.rediger.leggTilMaskin": "+ Pridėti mašiną",
   "timer.rediger.slettRad": "Ištrinti eilutę",
   "timer.rediger.lagre": "Išsaugoti pakeitimus",
+  "timer.rediger.maskinPaaTimerad": "{{rad}}",
+  "timer.rediger.maskinUtenTimerad": "Nėra laiko eilės",
   "timer.rediger.radModal.tittel": "Redaguoti darbą",
   "timer.rediger.pause.label": "Pertrauka",
   "timer.rediger.pause.toggleHint": "Pridėti / pašalinti pertrauką šioje eilutėje",

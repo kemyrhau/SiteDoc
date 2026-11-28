@@ -874,6 +874,8 @@
   "timer.rediger.leggTilMaskin": "+ Dodaj maszynę",
   "timer.rediger.slettRad": "Usuń wiersz",
   "timer.rediger.lagre": "Zapisz zmiany",
+  "timer.rediger.maskinPaaTimerad": "na {{rad}}",
+  "timer.rediger.maskinUtenTimerad": "Brak wiersza czasowego",
   "timer.rediger.radModal.tittel": "Edytuj pracę",
   "timer.rediger.pause.label": "Przerwa",
   "timer.rediger.pause.toggleHint": "Dodaj/usuń przerwę w tym wierszu",

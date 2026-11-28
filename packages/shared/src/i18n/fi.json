@@ -874,6 +874,8 @@
   "timer.rediger.leggTilMaskin": "+ Lisää kone",
   "timer.rediger.slettRad": "Poista rivi",
   "timer.rediger.lagre": "Tallenna muutokset",
+  "timer.rediger.maskinPaaTimerad": "{{rad}}",
+  "timer.rediger.maskinUtenTimerad": "Ei aikariviä",
   "timer.rediger.radModal.tittel": "Muokkaa työtä",
   "timer.rediger.pause.label": "Tauko",
   "timer.rediger.pause.toggleHint": "Lisää/poista tauko tälle riville",

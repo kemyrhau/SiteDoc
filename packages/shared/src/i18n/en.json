@@ -874,6 +874,8 @@
   "timer.rediger.leggTilMaskin": "+ Add machine",
   "timer.rediger.slettRad": "Delete row",
   "timer.rediger.lagre": "Save changes",
+  "timer.rediger.maskinPaaTimerad": "on {{rad}}",
+  "timer.rediger.maskinUtenTimerad": "No time row",
   "timer.rediger.radModal.tittel": "Edit work",
   "timer.rediger.pause.label": "Break",
   "timer.rediger.pause.toggleHint": "Add / remove break in this row",

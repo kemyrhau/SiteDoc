@@ -874,6 +874,8 @@
   "timer.rediger.leggTilMaskin": "+ Shto makinë",
   "timer.rediger.slettRad": "Fshi rreshtin",
   "timer.rediger.lagre": "Ruaj ndryshimet",
+  "timer.rediger.maskinPaaTimerad": "në {{rad}}",
+  "timer.rediger.maskinUtenTimerad": "Asnjë rresht kohor",
   "timer.rediger.radModal.tittel": "Redakto punën",
   "timer.rediger.pause.label": "Pushim",
   "timer.rediger.pause.toggleHint": "Shtoni / hiqni ndërprerjen në këtë rresht",
