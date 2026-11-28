@@ -9,6 +9,7 @@ import { trpc } from "@/lib/trpc";
 import { rundTilNarmeste } from "@/lib/tidsrunding";
 import type { RedigerTimerRadData, ProsjektValg } from "./rediger-types";
 import { SokbarNedtrekk } from "@/components/timer/SokbarNedtrekk";
+import { lesTallFelt } from "@/lib/tallFelt";
 
 type Props = {
   /** Sedelens firma. Katalogen (lønnsart/aktivitet) hentes alltid for DETTE firmaet —
@@ -150,7 +151,7 @@ export function RedigerTimerRad({
         step="any"
         min="0"
         value={timerStr}
-        onChange={(e) => setTimerStr(e.target.value)}
+        onChange={(e) => setTimerStr(lesTallFelt(e))}
         onBlur={() => {
           const parsed = parseFloat(timerStr);
           if (!isNaN(parsed) && parsed >= 0) {

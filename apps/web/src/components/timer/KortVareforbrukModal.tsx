@@ -12,6 +12,7 @@ import {
 } from "@/components/timer/RadByggeplassFelt";
 import type { ByggeplassValg } from "@/lib/timerByggeplass";
 import { SokbarNedtrekk } from "@/components/timer/SokbarNedtrekk";
+import { lesTallFelt } from "@/lib/tallFelt";
 
 /** Det vinduet trenger fra en timerad for å tilby den som kobling. */
 export type VareTimeradKandidat = {
@@ -197,7 +198,7 @@ export function KortVareforbrukModal({
             step="0.01"
             min="0"
             value={antall}
-            onChange={(e) => setAntall(e.target.value)}
+            onChange={(e) => setAntall(lesTallFelt(e))}
             className="w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm"
           />
         </div>

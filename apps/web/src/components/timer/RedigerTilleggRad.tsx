@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { trpc } from "@/lib/trpc";
 import type { RedigerTilleggRadData, ProsjektValg } from "./rediger-types";
 import { SokbarNedtrekk } from "@/components/timer/SokbarNedtrekk";
+import { lesTallFelt } from "@/lib/tallFelt";
 
 type Props = {
   /** Sedelens firma — tilleggskatalogen hentes for dette firmaet (se RedigerTimerRad). */
@@ -65,7 +66,7 @@ export function RedigerTilleggRad({
         step="0.25"
         min="0"
         value={rad.antall}
-        onChange={(e) => onChange({ antall: Number(e.target.value) || 0 })}
+        onChange={(e) => onChange({ antall: Number(lesTallFelt(e)) || 0 })}
         className="col-span-2 rounded border border-gray-300 px-2 py-1 text-right text-xs font-mono"
       />
 

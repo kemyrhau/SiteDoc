@@ -9,6 +9,7 @@ import { trpc } from "@/lib/trpc";
 import { MaskinVelger } from "./MaskinVelger";
 import type { RedigerMaskinRadData, ProsjektValg } from "./rediger-types";
 import { SokbarNedtrekk } from "@/components/timer/SokbarNedtrekk";
+import { lesTallFelt } from "@/lib/tallFelt";
 
 type Props = {
   /** Sedelens firma. Uten den faller `equipment.list` tilbake på attestantens
@@ -96,7 +97,7 @@ export function RedigerMaskinRad({
         step="any"
         min="0"
         value={timerStr}
-        onChange={(e) => setTimerStr(e.target.value)}
+        onChange={(e) => setTimerStr(lesTallFelt(e))}
         onBlur={() => {
           const parsed = parseFloat(timerStr);
           if (!isNaN(parsed) && parsed >= 0) {
@@ -114,9 +115,10 @@ export function RedigerMaskinRad({
         step="0.01"
         min="0"
         value={rad.mengde ?? ""}
-        onChange={(e) =>
-          onChange({ mengde: e.target.value === "" ? null : Number(e.target.value) })
-        }
+        onChange={(e) => {
+          const tekst = lesTallFelt(e);
+          onChange({ mengde: tekst === "" ? null : Number(tekst) });
+        }}
         placeholder={t("timer.rediger.mengdePlaceholder")}
         className="col-span-4 rounded border border-gray-300 px-2 py-1 text-right text-xs font-mono"
       />

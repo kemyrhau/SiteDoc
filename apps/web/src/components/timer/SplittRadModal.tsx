@@ -4,7 +4,7 @@
 // Bruker splittRad-mutation fra T7-2c1. Sum av split-rader må === original
 // (server-side toleranse Math.abs(diff) < 0.001).
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { formaterTimer } from "@/lib/tallformat";
 import { Plus } from "lucide-react";
@@ -14,6 +14,8 @@ import { trpc } from "@/lib/trpc";
 import { RedigerTimerRad } from "./RedigerTimerRad";
 import { RedigerTilleggRad } from "./RedigerTilleggRad";
 import { RedigerMaskinRad } from "./RedigerMaskinRad";
+import { FolgerMedSeksjon, beregnFolgerMed, delEtikett, harFolgerMed } from "./FolgerMedSeksjon";
+import type { DelOppFordeling } from "@sitedoc/shared";
 import type {
   RedigerTimerRadData,
   RedigerTilleggRadData,
@@ -33,7 +35,12 @@ type TimerRadOriginal = {
   fraTid: string | null;
   tilTid: string | null;
   timer: unknown;
+  // RETUR 4 (1b) runde 8: delene får originalens beskrivelse forhåndsutfylt.
+  beskrivelse?: string | null;
 };
+// RETUR 4 (1b), Kenneth 2026-11-28 «splitt rader mangler visning av beskrivelse»: hver del har
+// sin beskrivelse, forhåndsutfylt med originalens og lagret pr. del.
+type SplittTimerDel = RedigerTimerRadData & { beskrivelse: string };
 type TilleggRadOriginal = {
   id: string;
   tilleggId: string;
@@ -119,7 +126,7 @@ export function SplittRadModal(props: Props) {
       : tilTall(props.original.timer);
 
   // Initial state: én split-rad pre-fylt med original-verdier
-  const [splitTimer, setSplitTimer] = useState<RedigerTimerRadData[]>(() => {
+  const [splitTimer, setSplitTimer] = useState<SplittTimerDel[]>(() => {
     if (props.radType !== "timer") return [];
     const o = props.original;
     return [
@@ -134,6 +141,7 @@ export function SplittRadModal(props: Props) {
         fraTid: o.fraTid,
         tilTid: o.tilTid,
         timer: tilTall(o.timer),
+        beskrivelse: o.beskrivelse ?? "",
       },
     ];
   });
@@ -172,6 +180,28 @@ export function SplittRadModal(props: Props) {
   });
 
   const [feil, setFeil] = useState<string | null>(null);
+  // Runde 8: «Følger med» — bare arbeiderens «Del opp» av en timerad. Lederens splitt er urørt.
+  const medFolgerMed = props.radType === "timer" && props.eierModus === true;
+  const folgerMedQuery = trpc.timer.dagsseddel.delOppKoblet.useQuery(
+    { radId: props.original.id },
+    { enabled: medFolgerMed },
+  );
+  const folgerMedData = medFolgerMed ? folgerMedQuery.data : undefined;
+  const [folgerMedValg, setFolgerMedValg] = useState<Partial<DelOppFordeling>>({});
+  const [vareIkkeFlyttet, setVareIkkeFlyttet] = useState(false);
+  const delOppDeler = useMemo(
+    () => splitTimer.map((r) => ({ projectId: r.projectId, fraTid: r.fraTid, tilTid: r.tilTid, timer: r.timer })),
+    [splitTimer],
+  );
+  const folgerMed = useMemo(
+    () => (folgerMedData && harFolgerMed(folgerMedData) ? beregnFolgerMed(delOppDeler, folgerMedData, folgerMedValg) : null),
+    [folgerMedData, delOppDeler, folgerMedValg],
+  );
+  // RETUR 2 (b), Kenneth 2026-11-28: avvisningsteksten gjaldt verdiene da Lagre ble trykket —
+  // den forsvinner når arbeideren retter, i stedet for å bli stående til neste lagring.
+  useEffect(() => {
+    setFeil(null);
+  }, [splitTimer, splitTillegg, splitMaskin, folgerMedValg]);
 
   // Running sum based on radType
   const splitSum = useMemo(() => {
@@ -196,9 +226,14 @@ export function SplittRadModal(props: Props) {
     ? trpc.timer.dagsseddel.splittRadEier
     : trpc.timer.dagsseddel.splittRad;
   const lagre = splittProsedyre.useMutation({
-    onSuccess: () => {
+    onSuccess: (data: unknown) => {
       void utils.timer.dagsseddel.hentForAttestering.invalidate({ id: props.sheetId });
       void utils.timer.dagsseddel.hentTilAttesteringFirma.invalidate();
+      // Runde 8: varene ligger i en egen database. Ble de ikke delt, blir vinduet stående med beskjeden.
+      if (typeof data === "object" && data !== null && "vareIkkeFlyttet" in data && data.vareIkkeFlyttet === true) {
+        setVareIkkeFlyttet(true);
+        return;
+      }
       props.onLagret();
     },
     onError: (e: { message: string }) => setFeil(e.message),
@@ -222,6 +257,7 @@ export function SplittRadModal(props: Props) {
             fraTid: sisteTilTid,
             tilTid: null,
             timer: Math.max(0, gjenstaar),
+            beskrivelse: o.beskrivelse ?? "",
           },
         ];
       });
@@ -277,7 +313,7 @@ export function SplittRadModal(props: Props) {
     }
   }
 
-  function oppdaterTimer(key: string, felt: Partial<RedigerTimerRadData>) {
+  function oppdaterTimer(key: string, felt: Partial<SplittTimerDel>) {
     setSplitTimer((rader) => rader.map((r) => (r.key === key ? { ...r, ...felt } : r)));
   }
   function oppdaterTillegg(key: string, felt: Partial<RedigerTilleggRadData>) {
@@ -286,6 +322,11 @@ export function SplittRadModal(props: Props) {
   function oppdaterMaskin(key: string, felt: Partial<RedigerMaskinRadData>) {
     setSplitMaskin((rader) => rader.map((r) => (r.key === key ? { ...r, ...felt } : r)));
   }
+
+  const folgerMedFeil = folgerMed !== null && folgerMed.feil.length > 0;
+  // Gate-funn 1: uten svar fra `delOppKoblet` ville Lagre sendt uten `fordeling`, og serveren
+  // la da alt på del 1 uten å si fra. Lagre venter derfor på svaret, og en feil vises.
+  const folgerMedVenter = medFolgerMed && folgerMedData === undefined;
 
   function handleLagre() {
     setFeil(null);
@@ -297,6 +338,7 @@ export function SplittRadModal(props: Props) {
       setFeil(t("timer.splitt.feil.sumIkkeMatch"));
       return;
     }
+    if (folgerMedVenter) return;
     if (props.radType === "timer") {
       for (const r of splitTimer) {
         if (!r.projectId || !r.lonnsartId || !r.aktivitetId || r.timer <= 0) {
@@ -304,6 +346,7 @@ export function SplittRadModal(props: Props) {
           return;
         }
       }
+      if (folgerMed && folgerMed.feil.length > 0) return;
       lagre.mutate({
         radType: "timer",
         radId: props.original.id,
@@ -316,7 +359,9 @@ export function SplittRadModal(props: Props) {
           fraTid: r.fraTid,
           tilTid: r.tilTid,
           timer: r.timer,
+          beskrivelse: r.beskrivelse.trim() || null,
         })),
+        ...(folgerMed ? { fordeling: folgerMed.fordeling } : {}),
       });
     } else if (props.radType === "tillegg") {
       for (const r of splitTillegg) {
@@ -399,15 +444,27 @@ export function SplittRadModal(props: Props) {
           <div className="space-y-2 overflow-x-auto">
             {props.radType === "timer" &&
               splitTimer.map((rad, i) => (
-                <RedigerTimerRad
-                  key={rad.key}
-                  organizationId={props.organizationId}
-                  rad={rad}
-                  prosjekter={props.prosjekter}
-                  tidsrundingMinutter={props.tidsrundingMinutter}
-                  onChange={(felt) => oppdaterTimer(rad.key, felt)}
-                  onSlett={i === 0 ? () => {} : () => slettRad(rad.key)}
-                />
+                <div key={rad.key}>
+                  {/* RETUR 2 (b): delens navn, samme som i «Følger med». */}
+                  {folgerMed && <p className="mb-1 text-xs font-medium text-gray-600">{delEtikett(t, i, rad)}</p>}
+                  <RedigerTimerRad
+                    organizationId={props.organizationId}
+                    rad={rad}
+                    prosjekter={props.prosjekter}
+                    tidsrundingMinutter={props.tidsrundingMinutter}
+                    onChange={(felt) => oppdaterTimer(rad.key, felt)}
+                    onSlett={i === 0 ? () => {} : () => slettRad(rad.key)}
+                  />
+                  {/* RETUR 4 (1b): delens beskrivelse — forhåndsutfylt, rettes pr. del. */}
+                  <input
+                    type="text"
+                    aria-label={`${t("timer.jobbSkjema.hvaGjorde")} — ${delEtikett(t, i, rad)}`}
+                    placeholder={t("timer.jobbSkjema.hvaGjorde")}
+                    value={rad.beskrivelse}
+                    onChange={(e) => oppdaterTimer(rad.key, { beskrivelse: e.target.value })}
+                    className="mt-1 w-full rounded border border-gray-300 px-2 py-1 text-xs"
+                  />
+                </div>
               ))}
             {props.radType === "tillegg" &&
               splitTillegg.map((rad, i) => (
@@ -443,26 +500,59 @@ export function SplittRadModal(props: Props) {
           </button>
         </section>
 
+        {folgerMed && folgerMedData && (
+          <FolgerMedSeksjon
+            deler={delOppDeler}
+            data={folgerMedData}
+            fordeling={folgerMed.fordeling}
+            feil={folgerMed.feil}
+            valg={folgerMedValg}
+            onEndre={setFolgerMedValg}
+          />
+        )}
+
         {/* Gjenstår-indikator */}
         <div className={`rounded-lg border p-3 text-sm font-medium ${indikatorKlasse}`}>
           {indikatorTekst}
         </div>
 
+        {medFolgerMed && folgerMedQuery.isError && (
+          <p className="flex flex-wrap items-center gap-2 text-sm text-red-600" role="alert">
+            {t("timer.splitt.folgerMed.lastFeil")}
+            <button type="button" className="font-medium underline" onClick={() => void folgerMedQuery.refetch()}>
+              {t("handling.provIgjen")}
+            </button>
+          </p>
+        )}
         {feil && <p className="text-sm text-red-600">{feil}</p>}
+        {vareIkkeFlyttet && <p className="text-sm text-amber-700">{t("timer.splitt.folgerMed.vareIkkeFlyttet")}</p>}
 
         {/* Footer */}
         <div className="flex justify-end gap-3 border-t border-gray-200 pt-4">
           <Button variant="secondary" onClick={props.onLukk} disabled={lagre.isPending}>
             {t("handling.avbryt")}
           </Button>
-          <KnappMedForklaring
-            sperret={(!erBalansert || radTeller < 2) && !lagre.isPending}
-            forklaring={t("sperret.splittBalanse")}
-          >
-            <Button onClick={handleLagre} disabled={!erBalansert || radTeller < 2 || lagre.isPending}>
-              {lagre.isPending ? t("handling.lagrer") : t("timer.splitt.lagre")}
-            </Button>
-          </KnappMedForklaring>
+          {vareIkkeFlyttet ? (
+            <Button onClick={props.onLagret}>{t("handling.lukk")}</Button>
+          ) : (
+            <KnappMedForklaring
+              sperret={(!erBalansert || radTeller < 2 || folgerMedFeil || folgerMedVenter) && !lagre.isPending}
+              forklaring={
+                folgerMedVenter
+                  ? t(folgerMedQuery.isError ? "timer.splitt.folgerMed.lastFeil" : "timer.splitt.folgerMed.laster")
+                  : folgerMedFeil
+                    ? t("timer.splitt.folgerMed.sumFeilSperre")
+                    : t("sperret.splittBalanse")
+              }
+            >
+              <Button
+                onClick={handleLagre}
+                disabled={!erBalansert || radTeller < 2 || folgerMedFeil || folgerMedVenter || lagre.isPending}
+              >
+                {lagre.isPending ? t("handling.lagrer") : t("timer.splitt.lagre")}
+              </Button>
+            </KnappMedForklaring>
+          )}
         </div>
       </div>
     </Modal>

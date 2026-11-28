@@ -884,6 +884,17 @@ describe("T68 — splitt beholder koblingene", () => {
     expect(deler.map((d) => d.beskrivelse)).toEqual(["Forskaling akse 3", "Forskaling akse 3"]);
   });
 
+  it("RETUR 5 runde 8 (B5/B7b) splittRad: delens egen beskrivelse lagres, del uten beskrivelse arver originalens", async () => {
+    // Kenneth 2026-11-28: «det er heller ikke mulig å legge inn beskrivelse dersom det er nødvendig».
+    const sid = await nySedel();
+    const t1 = await timerRad(sid);
+    await prismaTimer.sheetTimer.update({ where: { id: t1 }, data: { beskrivelse: "Forskaling akse 3" } });
+    const inn = splittTimer(t1);
+    await dag().splittRad({ ...inn, nyeRader: [inn.nyeRader[0]!, { ...inn.nyeRader[1]!, beskrivelse: "Armering dekke" }] });
+    const deler = await prismaTimer.sheetTimer.findMany({ where: { sheetId: sid }, orderBy: { fraTid: "asc" } });
+    expect(deler.map((d) => d.beskrivelse)).toEqual(["Forskaling akse 3", "Armering dekke"]);
+  });
+
   it("splittRadEier: samme for eieren på egen sedel", async () => {
     const sid = await nySedel({ status: "draft" });
     const t1 = await timerRad(sid);

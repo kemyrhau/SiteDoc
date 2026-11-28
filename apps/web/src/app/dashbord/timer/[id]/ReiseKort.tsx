@@ -40,6 +40,7 @@ import {
   type ReiseKortValg,
 } from "@/hooks/useManuellReiseWeb";
 import { SokbarNedtrekk } from "@/components/timer/SokbarNedtrekk";
+import { lesTallFelt } from "@/lib/tallFelt";
 
 /* ============================================================================
  *  POST 2026-11-15 (13) L2 § 7 C: reise-kortet («+ Reise») på web.
@@ -1618,8 +1619,9 @@ export function ReiseKort({
                   max={24}
                   value={antallTekst ?? (tid.fraTid && tid.tilTid ? String(Math.round(tid.timer * 100) / 100) : "")}
                   onChange={(e) => {
-                    setAntallTekst(e.target.value);
-                    const antall = tolkAntall(e.target.value);
+                    const tekst = lesTallFelt(e);
+                    setAntallTekst(tekst);
+                    const antall = tolkAntall(tekst);
                     const tider =
                       antall != null
                         ? reiseTiderFraAntall(tidRetning, tid.fraTid, tid.tilTid, antall)

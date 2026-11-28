@@ -123,6 +123,7 @@ import {
   grupperPaaKort,
 } from "@sitedoc/shared";
 import { SokbarNedtrekk } from "@/components/timer/SokbarNedtrekk";
+import { lesTallFelt } from "@/lib/tallFelt";
 
 function tilTall(v: unknown): number {
   if (v === null || v === undefined) return 0;
@@ -2179,6 +2180,7 @@ export default function DagsseddelDetaljSide() {
             fraTid: splittModal.rad.fraTid,
             tilTid: splittModal.rad.tilTid,
             timer: splittModal.rad.timer,
+            beskrivelse: splittModal.rad.beskrivelse,
           }}
           sheetId={sheet.id}
           organizationId={sheet.organizationId}
@@ -5740,7 +5742,7 @@ function TimerRadDialog({
             min={0}
             max={24}
             value={timer}
-            onChange={(e) => endreTimer(e.target.value)}
+            onChange={(e) => endreTimer(lesTallFelt(e))}
             autoFocus
             required
           />
@@ -5979,7 +5981,7 @@ function TimerRadDialog({
                               disabled={l.laast}
                               onChange={(e) =>
                                 setJobbMaskiner((alle) =>
-                                  alle.map((x) => (x.rad.id === l.rad.id ? { ...x, timer: e.target.value } : x)),
+                                  alle.map((x) => (x.rad.id === l.rad.id ? { ...x, timer: lesTallFelt(e) } : x)),
                                 )
                               }
                               aria-invalid={over || undefined}
@@ -6030,7 +6032,7 @@ function TimerRadDialog({
                     data-testid="ny-maskin-timer"
                     value={nyMaskinTimer}
                     onChange={(e) => {
-                      setNyMaskinTimerInput(e.target.value);
+                      setNyMaskinTimerInput(lesTallFelt(e));
                       setNyMaskinRort(true);
                     }}
                     aria-invalid={overMaskinHoyst(parseFloat(nyMaskinTimer) || 0, nyMaskinHoyst) || undefined}
@@ -6472,7 +6474,7 @@ function TilleggRadDialog({
               step="0.5"
               min={0}
               value={antall}
-              onChange={(e) => setAntall(e.target.value)}
+              onChange={(e) => setAntall(lesTallFelt(e))}
               autoFocus
               required
             />
@@ -7146,7 +7148,7 @@ function UtleggRadDialog({
               min={0}
               inputMode="decimal"
               value={belop}
-              onChange={(e) => setBelop(e.target.value)}
+              onChange={(e) => setBelop(lesTallFelt(e))}
               autoFocus
               required
             />
@@ -7643,7 +7645,7 @@ function MaskinRadDialog({
             min={0}
             max={24}
             value={timer}
-            onChange={(e) => endreTimer(e.target.value)}
+            onChange={(e) => endreTimer(lesTallFelt(e))}
             required
             aria-invalid={overHoyst || undefined}
             className={overHoyst ? "!border-red-500 !text-red-600" : undefined}
@@ -7719,7 +7721,7 @@ function MaskinRadDialog({
                             min={0}
                             aria-label={`${t("timer.felt.mengde")} (${valgt.enhet})`}
                             value={l.antall}
-                            onChange={(e) => endreVareLinje(l.nokkel, { antall: e.target.value })}
+                            onChange={(e) => endreVareLinje(l.nokkel, { antall: lesTallFelt(e) })}
                             disabled={l.lagret}
                             required
                           />
