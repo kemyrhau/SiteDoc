@@ -4361,7 +4361,15 @@ const redigerSedelRaderInput = z.object({
       ),
     }),
   });
-type RedigerSedelRaderInput = z.infer<typeof redigerSedelRaderInput>;
+type RedigerSedelRaderSkjema = z.infer<typeof redigerSedelRaderInput>;
+// Dagsvisningen i attesteringen punkt 7 (Kenneth 2026-11-28: «5.ja»): lederens «Rett» kan sette
+// beskrivelsen. Feltet finnes bare internt (fra `rettRadFelt`); `redigerSedelRader` sitt skjema har
+// det ikke, så Zod fjerner det der som før.
+type RedigerSedelRaderInput = Omit<RedigerSedelRaderSkjema, "nyeRader"> & {
+  nyeRader: Omit<RedigerSedelRaderSkjema["nyeRader"], "timer"> & {
+    timer: (RedigerSedelRaderSkjema["nyeRader"]["timer"][number] & { beskrivelse?: string | null })[];
+  };
+};
 type InnloggetCtx = Context & { userId: string };
 
 async function utforRedigerSedelRader(
@@ -4731,6 +4739,8 @@ async function utforRedigerSedelRader(
         vehicleId: rad.vehicleId ?? null,
         erReise: redigerErReise(rad),
         kortId: arvKortId(rad, redigerErReise(rad)),
+        // Punkt 7: bare når «Rett» sender den; ellers sammenlignes og skrives den ikke.
+        ...(rad.beskrivelse !== undefined ? { beskrivelse: rad.beskrivelse } : {}),
       },
     })),
     nyeTillegg: input.nyeRader.tillegg.map((rad) => ({
@@ -10830,6 +10840,9 @@ export const dagsseddelRouter = router({
               timer: z.number().positive(),
               pauseMin: z.number().int().min(0),
               vehicleId: z.string().uuid().nullable(),
+              // Dagsvisningen i attesteringen punkt 7 (Kenneth 2026-11-28: «5.ja»): lederen retter
+              // «Hva gjorde du». Tom tekst lagres som null.
+              beskrivelse: z.string().nullable(),
             })
             .partial()
             .strict(),
@@ -10917,7 +10930,13 @@ export const dagsseddelRouter = router({
       // w15f (F51): underprosjektet på en timerad holdes mot radens prosjekt etter skrivingen.
       // Byttes prosjektet uten underprosjekt, tømmes det; sendes det, må det høre til det nye.
       // Byggeplassen holdes alt mot prosjektet i utforRedigerSedelRader (ordre 12).
-      let timerFelter = input.radType === "timer" ? { ...input.felter } : null;
+      let timerFelter =
+        input.radType === "timer"
+          ? {
+              ...input.felter,
+              ...("beskrivelse" in input.felter ? { beskrivelse: input.felter.beskrivelse?.trim() || null } : {}),
+            }
+          : null;
       if (
         timerFelter &&
         nyttProsjekt !== undefined &&

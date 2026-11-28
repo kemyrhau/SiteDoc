@@ -139,10 +139,10 @@ Filer: `RK` = `apps/web/src/app/dashbord/timer/[id]/ReiseKort.tsx` · `MR` = `ap
     ✅ Merget `e614b0d7` (2026-11-27), ikke deployet. `finnApenAnnetStedReise` og `løsAnnetStedHjemreise` (`packages/shared/src/utils/reiseManuell.ts`), spørringen `timer.dagsseddel.apenAnnetStedReise` (`apps/api/src/routes/timer/dagsseddel.ts`), knappen `velgHjemreise` (`ReiseKort.tsx`), visningen `annetStedRuteTekst` (`apps/web/src/hooks/useKontorReiseTekst.ts`) og `ReiseRadMerke.tsx`. Tester: `reiseManuell-hjemreise.test.ts`, `hjemreise-annet-sted.integration.test.ts`, `reisevindu.test.tsx` § «Runde 4», `o14-penn-reise.test.tsx` § «Runde 4», `reise-rad-merke-hjemreise.test.tsx`.
 32. Arbeideren kan bytte prosjekt på en lagret reise i reisevinduet, i begge moduser, for eksempel når reisen ble ført mot feil prosjekt eller gikk midt på dagen. Underprosjektet tømmes og byggeplassen foreslås på nytt. Har reisen koblet maskin eller vare, sier vinduet at de må kobles fra først. Opphever w15f («prosjekt-valget for reiser er fjernet») for lagrede reiser.
     Kenneth 2026-11-28: «4i.ja, kanskje han førte mot feil prosjekt»; tidligere «utfordringen er hvis en reise utføres midt på dagen -> vi må derfor kunne endre prosjekt for reisen».
-    🟡 Vedtatt, ikke bygget.
+    🟡 `fix/timer-reise-prosjekt`, ikke merget. `ReiseKort.tsx` `prosjektKanByttes` (lagret reise, ikke arbeidstid-reise), `prosjektValg` (`dagensProsjekterForst`, `apps/web/src/lib/reiseProsjekt.ts`), `felles()` sender `projectId`/`byggeplassId` til `oppdaterTimerRad`; dagskort: `page.tsx` `prosjektApent`. Test: `w15f-penn.test.tsx` «4i.ja», `o14-penn-reise.test.tsx`, `jobb-vinduer.test.tsx`.
 33. En ny reise får B33 som forvalg for prosjekt: tur til første jobbs prosjekt, retur til siste. Arbeideren kan overstyre forslaget.
     Kenneth 2026-11-28: «4.ii. Ja, men hvis forslaget er feil, la arbeider overstyre».
-    🟡 Vedtatt, ikke bygget på web. Telefonens forvalg (flest arbeidstimer) rettes i egen runde.
+    🟡 `fix/timer-reise-prosjekt` på web, ikke merget: `b33Prosjekt` (`packages/shared/src/utils/reiseKort.ts`), brukt i `ReiseKort.tsx` `velg` når vinduet ikke er åpnet fra en jobb. Test: `reisevindu.test.tsx` «punkt 33», `reiseKort.test.ts`. Telefonens forvalg (flest arbeidstimer) rettes i egen runde.
 
 ## Dagskort-modus: alt knyttes til menneskets timerad
 
@@ -200,7 +200,7 @@ Kenneth 2026-11-27: «Varer under maskinen også i attesteringen. -> trengs ikke
     ✅ Merget `6cf48d6e` (O15): `ATTESTERING_BREDDE.fraTil` og `data-fra-til` med `tabular-nums` i `AttesteringTabell.tsx`.
 7. Lederen kan rette beskrivelsen («Hva gjorde du») på en ventende rad i «Rett»-vinduet, forhåndsutfylt, på samme vilkår som de andre feltene og med historikkpost.
     Kenneth 2026-11-28: «5.ja» (forslag 2d: `beskrivelse` i `rettRadFelt` og `LinjeRettVindu`).
-    🟡 Vedtatt, ikke bygget.
+    🟡 `fix/timer-reise-prosjekt`, ikke merget. `rettRadFelt` (timer) tar `beskrivelse` (`apps/api/src/routes/timer/dagsseddel.ts`, `planleggRedigering`); `LinjeRettVindu.tsx` feltet «Hva gjorde du». Test: `attestering-tabell.test.tsx` «punkt 7», `w15g-korrigert-av.integration.test.ts` «punkt 7».
 
 ## Slettet og korrigert
 

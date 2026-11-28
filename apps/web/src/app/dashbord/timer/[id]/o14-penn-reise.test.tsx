@@ -234,7 +234,8 @@ const kall = (key: string) => h.kall.filter((k) => k.key === key).map((k) => k.i
 describe("O14 pkt 2 — pennen på en reise åpner «Reise» i redigering", () => {
   afterEach(cleanup);
 
-  it("reisetid: feltene står fra raden; stedet er tekst; ingen «Annet kontor fra i dag»", () => {
+  // Reisevinduet punkt 32 (Kenneth 2026-11-28: «4i.ja, kanskje han førte mot feil prosjekt»): stedet er felt, ikke tekst.
+  it("reisetid: feltene står fra raden; prosjektet står i prosjektfeltet; ingen «Annet kontor fra i dag»", () => {
     rendre([arbeid(), REISETID]);
     pennenPaa("rr");
     expect(screen.queryByRole("dialog", { name: "timer.detalj.redigerTimerRad" })).toBeNull();
@@ -247,7 +248,8 @@ describe("O14 pkt 2 — pennen på en reise åpner «Reise» i redigering", () =
     expect(within(d).queryByRole("button", { name: "timer.reiseKort.arbeidstid" })).toBeNull();
     expect(within(d).queryByRole("button", { name: "timer.reisetid" })).toBeNull();
     expect((within(d).getByLabelText("timer.felt.underprosjekt") as HTMLSelectElement).value).toBe("eco1");
-    expect(within(d).getByTestId("reise-kort-sted").textContent).toContain("Sitedoc Boligfelt B12 · sommerfeldtsgt 65");
+    expect(within(d).queryByTestId("reise-kort-sted")).toBeNull();
+    expect((d.querySelector("#reise-prosjekt") as HTMLSelectElement).value).toBe(REISETID.projectId);
     // O16 pkt 5: oppmøtestedet er tekst i redigering — ingen nedtrekk, ingen periode, ingen tredje retning.
     expect(within(d).queryByLabelText("timer.reiseKort.oppmotested")).toBeNull();
     expect(within(d).getByTestId("reise-fra-til").textContent).toContain('timer.reiseKort.kontorFast{"navn":"Kontor Tromsø"}');

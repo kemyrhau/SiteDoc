@@ -277,6 +277,30 @@ describe("w15g pkt. 28 — arbeiderens lesere får de korrigerte feltene", () =>
 // ════════════════════════════════════════════════════════════════════════════
 //  33 — «Lagre endringer» i «Rediger arbeid»
 // ════════════════════════════════════════════════════════════════════════════
+describe("Dagsvisningen i attesteringen punkt 7 (Kenneth 2026-11-28: «5.ja») — lederen retter beskrivelsen", () => {
+  it("rettRadFelt med beskrivelse: raden beholder id og får ny tekst; historikkposten har den gamle", async () => {
+    const sid = await nySedel();
+    const r = await raArbeid(sid, { fra: "07:00", til: "11:00" });
+    await prismaTimer.sheetTimer.update({ where: { id: r.id }, data: { beskrivelse: "Forskaling" } });
+    await dag(KARI).rettRadFelt({ radType: "timer", radId: r.id, felter: { beskrivelse: " Armering dekke " } });
+    const etter = await prismaTimer.sheetTimer.findUniqueOrThrow({ where: { id: r.id } });
+    expect(etter.beskrivelse).toBe("Armering dekke");
+    expect(etter.fraTid).toBe("07:00");
+    const poster = await prismaTimer.sheetRadHistorikk.findMany({ where: { originalRadId: r.id } });
+    expect(poster).toHaveLength(1);
+    expect((poster[0]!.snapshot as { beskrivelse: string | null }).beskrivelse).toBe("Forskaling");
+  });
+
+  it("tom beskrivelse lagres som null; arbeideren selv kan ikke bruke rettRadFelt", async () => {
+    const sid = await nySedel();
+    const r = await raArbeid(sid, { fra: "07:00", til: "11:00" });
+    await prismaTimer.sheetTimer.update({ where: { id: r.id }, data: { beskrivelse: "Forskaling" } });
+    await expect(dag(ARB).rettRadFelt({ radType: "timer", radId: r.id, felter: { beskrivelse: "Eget" } })).rejects.toThrow();
+    await dag(KARI).rettRadFelt({ radType: "timer", radId: r.id, felter: { beskrivelse: "  " } });
+    expect((await prismaTimer.sheetTimer.findUniqueOrThrow({ where: { id: r.id } })).beskrivelse).toBeNull();
+  });
+});
+
 describe("w15g pkt. 33 — «Lagre endringer» med to rettede linjer", () => {
   it("begge linjene har merket «Korrigert av» hos arbeideren; en urørt linje har ikke", async () => {
     const sid = await nySedel();

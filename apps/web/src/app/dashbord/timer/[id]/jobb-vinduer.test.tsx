@@ -355,7 +355,8 @@ describe("w3a — vinduene arver jobben", () => {
   });
 
   // O14 pkt 2 (R2): pennen på reisen åpner «Reise»-vinduet — stedet som tekst, underprosjektet står.
-  it("blyanten på jobbens reiselinje: «Reise» viser stedet som tekst, underprosjekt står (gate 107, B34 B)", () => {
+  // Reisevinduet punkt 32 (Kenneth 2026-11-28: «4i.ja, kanskje han førte mot feil prosjekt»): stedet er felt, ikke tekst.
+  it("blyanten på jobbens reiselinje: «Reise» viser prosjektfeltet, underprosjekt står (gate 107, B34 B)", () => {
     rendre();
     const sedel = h.data["timer.dagsseddel.hentMedId"] as typeof DAG7_SEDEL;
     const reise = {
@@ -389,9 +390,11 @@ describe("w3a — vinduene arver jobben", () => {
     expect(reiseBlyant).toBeDefined();
     fireEvent.click(reiseBlyant!);
     const dialog = screen.getByRole("dialog", { name: "timer.reiseKort.tittel" });
-    expect(within(dialog).getByTestId("reise-kort-sted").textContent).toContain("timer.reiseKort.foresIKortet");
+    expect(within(dialog).queryByTestId("reise-kort-sted")).toBeNull();
+    expect((dialog.querySelector("#reise-prosjekt") as HTMLSelectElement).value).toBe(reise.projectId);
     expect(dialog.textContent).toContain("timer.felt.underprosjekt");
-    expect(dialog.textContent).not.toContain("timer.felt.byggeplass");
+    // Punkt 32: byggeplassen er felt og foreslås på nytt ved prosjektbytte.
+    expect(dialog.textContent).toContain("timer.felt.byggeplass");
     // Det er reiseraden som redigeres.
     expect(Array.from(dialog.querySelectorAll("input")).some((i) => i.value === "16:30")).toBe(true);
   });

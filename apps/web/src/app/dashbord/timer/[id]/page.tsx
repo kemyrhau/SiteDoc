@@ -98,6 +98,7 @@ import {
   linjeKanFlyttes,
   annetStedTekst,
 } from "@sitedoc/shared";
+import { dagensProsjekterForst } from "@/lib/reiseProsjekt";
 import { rundTilNarmeste } from "@/lib/tidsrunding";
 import { BeskrivelseHover, jobbensBeskrivelser } from "@/components/timer/BeskrivelseHover";
 import { ReiseKort } from "./ReiseKort";
@@ -4772,7 +4773,9 @@ function TimerRadDialog({
   // O14 pkt 2 (R2): i prosjektkort-visning åpner pennen på en reise «Reise»-vinduet (ReiseKort),
   // så dette vinduet ser bare reiser i dagskort-visning.
   // w15f (§ 4.15 del E): prosjektfeltet er åpent på en reise som finnes, låst for arbeid.
-  const prosjektApent = !!rad && !!rad.erReise && erReiseValgt;
+  // Reisevinduet punkt 32 (Kenneth 2026-11-28: «4i.ja, kanskje han førte mot feil prosjekt»): i begge
+  // moduser — i dagskort-modus åpner pennen på en reise dette vinduet (`redigerReise`).
+  const prosjektApent = !!rad && !!rad.erReise;
   const prosjektByttet = !!rad && valgtProjectId !== rad.projectId;
   function byttProsjekt(id: string) {
     setValgtProjectId(id);
@@ -5641,7 +5644,8 @@ function TimerRadDialog({
             className="w-full rounded border border-gray-300 px-3 py-2 text-sm disabled:bg-gray-100 disabled:text-gray-500"
             required
           >
-            {prosjekter.map((p) => (
+            {/* Punkt 32: på en lagret reise står dagens prosjekter først. */}
+            {(prosjektApent ? dagensProsjekterForst(prosjekter, [rad?.projectId, ...alleTimerRader.map((r) => r.projectId)]) : prosjekter).map((p) => (
               <option key={p.id} value={p.id}>
                 {p.internalProjectNumber ? `${p.internalProjectNumber} — ` : ""}
                 {p.name}

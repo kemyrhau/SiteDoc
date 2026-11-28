@@ -10,7 +10,12 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DAG7_SEDEL, dag7Data } from "./testdata-dag7";
 
-const h = vi.hoisted(() => ({ data: {} as Record<string, unknown>, kall: [] as { sti: string; input: unknown }[] }));
+const h = vi.hoisted(() => ({
+  data: {} as Record<string, unknown>,
+  kall: [] as { sti: string; input: unknown }[],
+  // Serverens avvisning pr. kall (A7c); tomt = kallet lykkes.
+  feil: {} as Record<string, string>,
+}));
 
 vi.mock("@/kontekst/firma-kontekst", () => ({ useFirma: () => ({ velgFirma: () => {} }) }));
 vi.mock("@/kontekst/prosjekt-kontekst", () => ({ useProsjekt: () => ({ prosjektId: null }) }));
@@ -53,8 +58,11 @@ vi.mock("@/lib/trpc", () => {
           });
         }
         if (navn === "useMutation") {
-          return () => ({
-            mutate: (input: unknown) => { h.kall.push({ sti: key, input }); },
+          return (opt?: { onError?: (e: { message: string }) => void }) => ({
+            mutate: (input: unknown) => {
+              h.kall.push({ sti: key, input });
+              if (h.feil[key]) opt?.onError?.({ message: h.feil[key]! });
+            },
             mutateAsync: async (input: unknown) => { h.kall.push({ sti: key, input }); return {}; },
             isPending: false,
           });
@@ -93,11 +101,12 @@ const REISE: Rad = {
   timer: "0.5",
 } as Rad;
 
-function rendre(timer: Rad[]) {
+function rendre(timer: Rad[], modus: "prosjektkort" | "dagskort" = "prosjektkort") {
   cleanup();
   h.kall.length = 0;
+  h.feil = {};
   h.data = {
-    ...dag7Data("prosjektkort"),
+    ...dag7Data(modus),
     "timer.dagsseddel.hentMedId": { ...DAG7_SEDEL, timer, maskiner: [], tillegg: [], utlegg: [] },
     "vareforbruk.hentMineForDato": [],
     "bygning.hentForFirma": BYGGEPLASSER,
@@ -105,7 +114,7 @@ function rendre(timer: Rad[]) {
       { id: "p1", name: "Skole", internalProjectNumber: "2041" },
       { id: "p2", name: "Bjerkvik skole", internalProjectNumber: "1060" },
     ],
-    "organisasjon.hentArbeidstidDefaults": { timerRegistreringsmodus: "prosjektkort", reiseLonnsartId: "lr", reiseGrenser: [] },
+    "organisasjon.hentArbeidstidDefaults": { timerRegistreringsmodus: modus, reiseLonnsartId: "lr", reiseGrenser: [] },
     "timer.lonnsart.list": [
       { id: "l1", navn: "Timelønn", type: "ordinaer", aktiv: true, satsEnhet: "time" },
       { id: "lr", navn: "Reise", type: "ordinaer", aktiv: true, satsEnhet: "time" },
@@ -139,16 +148,70 @@ const oppdaterKall = () => h.kall.filter((k) => k.sti === "timer.dagsseddel.oppd
 describe("w15f — pennen på reiselinja (del H pkt. 24)", () => {
   afterEach(cleanup);
 
-  // O12 pkt 17 / O14 pkt 2 (R2): prosjekt-valget for reiser er fjernet — stedet står som tekst i «Reise».
-  it("O14 pkt 2: pennen på reiseraden åpner «Reise» med prosjekt og byggeplass som tekst; ingen prosjekt- eller byggeplassfelt", () => {
+  // Reisevinduet punkt 32 opphever w15f («prosjekt-valget for reiser er fjernet») for lagrede reiser.
+  it("Kenneth 2026-11-28 «4i.ja, kanskje han førte mot feil prosjekt»: pennen på reiseraden åpner «Reise» med prosjekt- og byggeplassfelt", () => {
     rendre([ARBEID1, REISE]);
     aapneForste();
     const d = pennenPaaReise();
-    expect(prosjektFelt(d)).toBeUndefined();
-    expect(byggeplassFelt(d)).toBeUndefined();
-    const sted = d.querySelector('[data-testid="reise-kort-sted"]') as HTMLElement;
-    expect(sted.textContent).toContain("Blokk A");
-    expect(sted.textContent).toContain("timer.reiseKort.foresIKortet");
+    expect(prosjektFelt(d).disabled).toBe(false);
+    expect(prosjektFelt(d).value).toBe("p1");
+    expect(byggeplassFelt(d)?.value).toBe("b1");
+    expect(d.querySelector('[data-testid="reise-kort-sted"]')).toBeNull();
+  });
+
+  it("punkt 32: bytte til p2 tømmer underprosjektet, foreslår byggeplass og sender prosjekt, byggeplass og underprosjekt; tidene står", async () => {
+    // p2 har ingen jobb: reisen står alene og må ha beskrivelse (O14 pkt 4).
+    rendre([ARBEID1, { ...REISE, beskrivelse: "Kjøring" }]);
+    aapneForste();
+    const d = pennenPaaReise();
+    fireEvent.change(prosjektFelt(d), { target: { value: "p2" } });
+    await lagre(d);
+    const k = oppdaterKall();
+    expect(k).toHaveLength(1);
+    expect(k[0]).toMatchObject({ id: "rr", projectId: "p2", byggeplassId: "b9", externalCostObjectId: null, fraTid: "15:00", tilTid: "15:30" });
+  });
+
+  it("punkt 32: bytte til et prosjekt med jobb krever ingen beskrivelse — reisen havner i jobbens kort", async () => {
+    const P2JOBB = { ...ARBEID1, id: "a2", kortId: "k2", projectId: "p2", byggeplassId: "b9", externalCostObjectId: null, fraTid: "15:30", tilTid: "16:00", timer: "0.5" } as Rad;
+    rendre([ARBEID1, P2JOBB, REISE]);
+    aapneForste();
+    const d = pennenPaaReise();
+    fireEvent.change(prosjektFelt(d), { target: { value: "p2" } });
+    await lagre(d);
+    expect(oppdaterKall().at(-1)).toMatchObject({ id: "rr", projectId: "p2", byggeplassId: "b9" });
+  });
+
+  it("punkt 32: dagens prosjekter står først i prosjektfeltet", () => {
+    rendre([{ ...ARBEID1, projectId: "p2", byggeplassId: "b9", externalCostObjectId: null } as Rad, REISE]);
+    aapneForste();
+    const d = pennenPaaReise();
+    expect(Array.from(prosjektFelt(d).options).map((o) => o.value)).toEqual(["p1", "p2"]);
+  });
+
+  it("punkt 32: står A7c i veien (koblet maskin eller vare), viser vinduet serverens melding og blir stående", async () => {
+    // p2 har ingen jobb: reisen står alene og må ha beskrivelse (O14 pkt 4).
+    rendre([ARBEID1, { ...REISE, beskrivelse: "Kjøring" }]);
+    aapneForste();
+    const d = pennenPaaReise();
+    h.feil["timer.dagsseddel.oppdaterTimerRad"] = "Reisen har koblet maskin — koble fra først.";
+    fireEvent.change(prosjektFelt(d), { target: { value: "p2" } });
+    await lagre(d);
+    expect(d.textContent).toContain("Reisen har koblet maskin — koble fra først.");
+    expect(screen.getByRole("dialog", { name: "timer.reiseKort.tittel" })).toBe(d);
+  });
+
+  it("punkt 32 i dagskort-modus: pennen på reisen åpner timervinduet med åpent prosjektfelt; bytte sender projectId", async () => {
+    rendre([ARBEID1, REISE], "dagskort");
+    for (const b of screen.getAllByRole("button").filter((x) => x.getAttribute("aria-expanded") === "false")) fireEvent.click(b);
+    const penn = Array.from(document.querySelectorAll('[title="handling.rediger"]')).find((b) =>
+      (b.closest("li, tr, [data-reiselinje]")?.textContent ?? "").includes("15:00–15:30"),
+    ) as HTMLElement;
+    fireEvent.click(penn);
+    const d = screen.getByRole("dialog", { name: "timer.detalj.redigerTimerRad" });
+    expect(prosjektFelt(d).disabled).toBe(false);
+    fireEvent.change(prosjektFelt(d), { target: { value: "p2" } });
+    await lagre(d);
+    expect(oppdaterKall().at(-1)).toMatchObject({ id: "rr", projectId: "p2", externalCostObjectId: null });
   });
 
   it("prosjektfeltet er låst for en arbeidsrad", () => {

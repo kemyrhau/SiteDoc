@@ -23,6 +23,9 @@ import {
   jobbManglerBeskrivelse,
   erEgenOverforing,
   annetStedTekst,
+  b33Prosjekt,
+  jobberFraArbeidsrader,
+  velgReiseKort,
   type OverforingPeriode,
   type ReiseKategori,
   type ReiseKortSperre,
@@ -40,6 +43,7 @@ import {
   type ReiseKortValg,
 } from "@/hooks/useManuellReiseWeb";
 import { SokbarNedtrekk } from "@/components/timer/SokbarNedtrekk";
+import { dagensProsjekterForst } from "@/lib/reiseProsjekt";
 import { lesTallFelt } from "@/lib/tallFelt";
 
 /* ============================================================================
@@ -704,11 +708,37 @@ export function ReiseKort({
         .join(" · ")
     : "";
 
+  // B33 (punkt 33) og prosjektbytte (punkt 32): dagens jobber, som serverens regel ser dem.
+  const dagensJobber = jobberFraArbeidsrader(
+    dagsrader
+      .filter((r) => !r.erReise && !r.arbeidReise)
+      .map((r) => ({
+        kortId: r.kortId ?? null,
+        projectId: r.projectId ?? null,
+        ecoId: r.ecoId ?? null,
+        byggeplassId: effektivKortByggeplass(r.projectId ?? null, r.byggeplassId ?? null, sedelByggeplass),
+        fraTid: r.fraTid ?? null,
+        opprettet: r.opprettet ?? 0,
+        attestertStatus: r.attestertStatus ?? null,
+      })),
+  );
   // O14 pkt 4 (R5): kortet reisen står i etter lagring. Nytt underprosjekt i redigering gir eget
   // kort. Reisen står alene når kortet ikke har arbeid; da er beskrivelsen påkrevd når ingen annen
   // reise i kortet har en (samme delte regel som merket «Mangler beskrivelse» og `send`).
   const maalKortId = redigering
-    ? ecoId !== redigering.externalCostObjectId
+    ? prosjektId !== projectId
+      ? // Punkt 32: et nytt prosjekt gir kortet serverens regel velger (en jobb der, ellers eget kort).
+        velgReiseKort(
+          {
+            projectId: prosjektId,
+            ecoId,
+            byggeplassId: effektivKortByggeplass(prosjektId, bp.byggeplassId, sedelByggeplass),
+            retning: reiseRadRetning(redigering),
+            fraTid: tid.fraTid,
+          },
+          dagensJobber,
+        )
+      : ecoId !== redigering.externalCostObjectId
       ? null
       : redigering.kortId
     : iKort
@@ -840,14 +870,21 @@ export function ReiseKort({
   // O19: felt som gjelder hele reisen — endres de på en delt rad, spør «Lagre» om den andre delen.
   const beskrivelseEndret = !!redigering && (beskrivelse.trim() || null) !== (redigering.beskrivelse?.trim() || null);
   const ecoEndret = !!redigering && ecoId !== redigering.externalCostObjectId;
+  // Reisevinduet punkt 32 (Kenneth 2026-11-28: «4i.ja, kanskje han førte mot feil prosjekt»): prosjektet
+  // på en lagret reise kan byttes. Prosjekt og byggeplass sendes bare når prosjektet er byttet; serveren
+  // avviser byttet når reisen har koblet maskin eller vare (A7c), og meldingen står i vinduet.
+  const prosjektEndret = !!redigering && prosjektId !== projectId;
   const felles = () => ({
+    ...(prosjektEndret
+      ? { projectId: prosjektId, byggeplassId: erKontorValg || erAnnetSted ? null : lagretByggeplassId }
+      : {}),
     externalCostObjectId: ecoId,
     ...(kategoriEndret && resultat.klassifisering?.lonnsartId ? { lonnsartId: resultat.klassifisering.lonnsartId } : {}),
     // O25: «Føres som» skifter arbeid ↔ reise med eksplisitt flagg — lønnsarten avgjør aldri.
     ...(kategoriEndret ? { erReise: kategoriValg === "reisetid" } : {}),
     ...(beskrivelseEndret ? { beskrivelse: beskrivelse.trim() || null } : {}),
   });
-  const sporRettDel = !!delPartner && !partnerLaast && (beskrivelseEndret || ecoEndret || kategoriEndret);
+  const sporRettDel = !!delPartner && !partnerLaast && (beskrivelseEndret || ecoEndret || kategoriEndret || prosjektEndret);
 
   /** O14 pkt 2 (R2): «Lagre» i redigering skriver raden — ingen ny rad, ingen overføring.
    *  O19: `rettDel` skriver de felles feltene på delen den andre dagen også (tidene står). */
@@ -1085,6 +1122,20 @@ export function ReiseKort({
           : velgStandardByggeplass({ gjeldende: null, kandidater: byggeplasserForProsjekt(byggeplasser, projectId), toppbar: null }),
       );
     }
+    // Reisevinduet punkt 33 (B33 A, Kenneth 2026-11-28: «4.ii. Ja, men hvis forslaget er feil, la arbeider
+    // overstyre»): en ny reise uten jobb å gå ut fra får tur → dagens første jobbs prosjekt, retur → siste.
+    // Åpnet fra en jobb (også en reise midt på dagen) står prosjektet vinduet åpnes fra. Feltet kan byttes.
+    if ((v.type === "tur" || v.type === "retur") && !jobbKortId) {
+      const forslag = b33Prosjekt(dagensJobber, v.type === "tur" ? "ut" : "retur");
+      const naa = erAnnetSted ? projectId : prosjektId;
+      if (forslag && forslag !== naa && prosjekter.some((p) => p.id === forslag)) {
+        setProsjektId(forslag);
+        setEcoId(null);
+        bp.setByggeplassId(
+          velgStandardByggeplass({ gjeldende: null, kandidater: byggeplasserForProsjekt(byggeplasser, forslag), toppbar: null }),
+        );
+      }
+    }
   }
   // Runde 4: «Hjemreise fra {sted}» — ett klikk fyller stedet, oppmøtestedet utreisen startet fra
   // og utreisens prosjekt/underprosjekt. Tidene står tomme (føres selv, som «Annet sted»).
@@ -1112,7 +1163,8 @@ export function ReiseKort({
     bp.setByggeplassId(
       velgStandardByggeplass({ gjeldende: null, kandidater: byggeplasserForProsjekt(byggeplasser, id), toppbar: null }),
     );
-    nullstillTider();
+    // Punkt 32: en lagret reise beholder tidene sine når prosjektet byttes.
+    if (!redigering) nullstillTider();
   }
 
   // Runde 2 («Annet sted»): firmaets interne prosjekt «Internt arbeid» er forslaget; ellers det
@@ -1120,6 +1172,13 @@ export function ReiseKort({
   const interne = prosjekter.filter((p) => p.type === "internt");
   const interntForslag =
     (interne.find((p) => (p.name ?? "").trim().toLowerCase() === "internt arbeid") ?? interne[0])?.id ?? null;
+
+  // Punkt 32: bare en lagret reisetid bytter prosjekt — en reise ført som arbeidstid avviser serveren.
+  const prosjektKanByttes = !!redigering && redigering.erReise;
+  // Punkt 32: i redigering står dagens prosjekter først (prosjektene med rader på sedelen).
+  const prosjektValg = redigering
+    ? dagensProsjekterForst(prosjekter, [projectId, ...dagsrader.map((r) => r.projectId)])
+    : prosjekter;
 
   // ── O16: delene av «Fra → Til» ──────────────────────────────────────────────
   const prosjektFelt = (
@@ -1134,7 +1193,7 @@ export function ReiseKort({
         className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
       >
         {!prosjekter.some((p) => p.id === prosjektId) && <option value={prosjektId}>{prosjektNavn(prosjektId)}</option>}
-        {prosjekter.map((p) => (
+        {prosjektValg.map((p) => (
           <option key={p.id} value={p.id}>
             {prosjektNavn(p.id)}
           </option>
@@ -1143,7 +1202,8 @@ export function ReiseKort({
     </div>
   );
   // w15b / O12 pkt 3: byggeplassen — kortets som tekst, i dagskort-visning prosjekt og byggeplass.
-  const stedBlokk = iKort ? (
+  // Punkt 32 (opphever w15f for lagrede reiser): en reise som redigeres, viser prosjekt og byggeplass som felt.
+  const stedBlokk = iKort && !prosjektKanByttes ? (
     <div data-testid="reise-kort-sted">
       <p className="text-sm text-gray-800">
         {[
@@ -1163,7 +1223,7 @@ export function ReiseKort({
         verdi={bp.byggeplassId}
         onEndre={(id) => {
           bp.setByggeplassId(id);
-          nullstillTider();
+          if (!redigering) nullstillTider();
         }}
       />
     </div>
@@ -1461,10 +1521,12 @@ export function ReiseKort({
           stedBlokk
         )}
         {/* O16 pkt 4: «Til annet oppmøtested» i dagskort-visning — raden trenger et prosjekt. */}
-        {erKontorValg && !iKort && !redigering && prosjektFelt}
+        {/* Punkt 32: en lagret kontorreise kan også bytte prosjekt. */}
+        {erKontorValg && (redigering ? prosjektKanByttes : !iKort) && prosjektFelt}
         {/* Runde 2 («Annet sted»): prosjektet — «Internt arbeid» er forslaget, kan byttes. */}
+        {/* Punkt 32: også en lagret «Annet sted»-reise kan bytte prosjekt. */}
         {erAnnetSted &&
-          (redigering ? (
+          (redigering && !prosjektKanByttes ? (
             <p data-testid="reise-annet-prosjekt" className="text-sm text-gray-800">
               {prosjektNavn(prosjektId)}
             </p>
