@@ -559,6 +559,10 @@ export function TimerSeksjon({
           tvungetValg={tvungetValg}
           sedelByggeplassId={sedelByggeplassId}
           dagsnormTimer={dagsnormTimer}
+          // O5 B (Kenneth 2026-11-28 «A, del automatisk»): kun dagskortet deler ved «Lagre».
+          // Prosjektkortet sender ikke denne — der står V21-boksen («Ikke rør prosjektkort
+          // registreringen»).
+          autoOvertid
           // V21: overtid-delen av en delt rad — ny rad, ingen maskin (den
           // koblede maskinen følger normal-delen via onLagre).
           onLeggTilOvertidDel={(
@@ -1035,6 +1039,7 @@ export function TimerRadModal({
   reise,
   dagsnormTimer,
   normtakDagsnorm = null,
+  autoOvertid = false,
   onLeggTilOvertidDel,
   onLagre,
   onLukk,
@@ -1079,6 +1084,10 @@ export function TimerRadModal({
   dagsnormTimer?: number | null;
   /** U12 (ORDRE (33) SVAR pkt 2): datoens eksakte norm for B10-taket; ukjent → null → ingen grense. */
   normtakDagsnorm?: number | null;
+  /** O5 B (Kenneth 2026-11-28 «A, del automatisk»): true = «Lagre» deler raden selv når
+   *  tiden er endret (kun dagskortet sender den). Udefinert (prosjektkortet) = V21-boksen
+   *  med knapp og vanlig «Lagre» uten deling, som før. */
+  autoOvertid?: boolean;
   /** V21: lagrer overtid-delen som ny rad når forslaget deler raden. Normal-
    *  delen går gjennom `onLagre`. Udefinert = kun «hel rad»-forslag vises ikke
    *  heller (forslagslinja krever begge). */
@@ -1698,11 +1707,12 @@ export function TimerRadModal({
     erReiseFlagg,
     pauseKontekst,
   ]);
-  // O5 B på mobil (Kenneth 2026-11-28 «A, del automatisk»): «Lagre» deler raden i normaltid +
-  // overtid når dagen går over normen, i begge modi (dagskort og prosjektkort bruker samme
-  // modal) — samme regel som webens raddialog. Ny rad, eller endret Fra, Til eller pause
-  // (`tidEndretForOvertid`); et bytte av lønnsart på uendret tid står.
-  const autoOvertid =
+  // O5 B på mobil (Kenneth 2026-11-28 «A, del automatisk»): i dagskortet (`autoOvertid`)
+  // deler «Lagre» raden i normaltid + overtid når dagen går over normen — samme regel som
+  // webens raddialog. Ny rad, eller endret Fra, Til eller pause (`tidEndretForOvertid`);
+  // et bytte av lønnsart på uendret tid står. Prosjektkortet: null → V21-boksen som før.
+  const autoOvertidForslag =
+    autoOvertid &&
     overtidForslag &&
     tidEndretForOvertid(
       eksisterendeRad
@@ -2117,24 +2127,58 @@ export function TimerRadModal({
             )}
           </View>
 
-          {/* O5 B: ingen knapp — en opplysning om hvordan «Lagre» lagrer raden (som web). */}
-          {autoOvertid && (
+          {/* O5 B (dagskortet): ingen knapp — en opplysning om hvordan «Lagre» lagrer raden. */}
+          {autoOvertidForslag && (
             <Text className="text-sm text-gray-600" testID="overtid-ved-lagring">
-              {autoOvertid.normal
+              {autoOvertidForslag.normal
                 ? t("timer.overtidForslag.delesVedLagring", {
-                    over: formaterTimer(autoOvertid.overTimer),
+                    over: formaterTimer(autoOvertidForslag.overTimer),
                     normalNavn: valgtLonnsart?.navn ?? "",
-                    nFra: autoOvertid.normal.fraTid,
-                    nTil: autoOvertid.normal.tilTid,
-                    otNavn: autoOvertid.overtidLonnsart.navn,
-                    oFra: autoOvertid.overtid.fraTid,
-                    oTil: autoOvertid.overtid.tilTid,
+                    nFra: autoOvertidForslag.normal.fraTid,
+                    nTil: autoOvertidForslag.normal.tilTid,
+                    otNavn: autoOvertidForslag.overtidLonnsart.navn,
+                    oFra: autoOvertidForslag.overtid.fraTid,
+                    oTil: autoOvertidForslag.overtid.tilTid,
                   })
                 : t("timer.overtidForslag.helRadVedLagring", {
-                    over: formaterTimer(autoOvertid.overTimer),
-                    otNavn: autoOvertid.overtidLonnsart.navn,
+                    over: formaterTimer(autoOvertidForslag.overTimer),
+                    otNavn: autoOvertidForslag.overtidLonnsart.navn,
                   })}
             </Text>
+          )}
+
+          {/* V21: overtidsforslag — én linje, én knapp. Vises kun når raden
+              (eller dagen) passerer dagsnormen og firmaet har overtid-lønnsart.
+              Kun prosjektkortet (uten `autoOvertid`) — uendret mot V21. */}
+          {!autoOvertid && overtidForslag && (
+            <View className="gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3">
+              <Text className="text-sm text-amber-900">
+                {overtidForslag.normal
+                  ? t("timer.overtidForslag.splitt", {
+                      over: formaterTimer(overtidForslag.overTimer),
+                      normalNavn: valgtLonnsart?.navn ?? "",
+                      nFra: overtidForslag.normal.fraTid,
+                      nTil: overtidForslag.normal.tilTid,
+                      otNavn: overtidForslag.overtidLonnsart.navn,
+                      oFra: overtidForslag.overtid.fraTid,
+                      oTil: overtidForslag.overtid.tilTid,
+                    })
+                  : t("timer.overtidForslag.helRad", {
+                      over: formaterTimer(overtidForslag.overTimer),
+                      otNavn: overtidForslag.overtidLonnsart.navn,
+                    })}
+              </Text>
+              <Pressable
+                onPress={() => lagre(overtidForslag)}
+                className="items-center rounded-lg border border-amber-300 bg-white px-4 py-2.5"
+              >
+                <Text className="text-sm font-medium text-amber-900">
+                  {overtidForslag.normal
+                    ? t("timer.overtidForslag.delKnapp")
+                    : t("timer.overtidForslag.helKnapp")}
+                </Text>
+              </Pressable>
+            </View>
           )}
 
           {/* Underprosjekt (valgfritt) — Tilleggsarbeid, Endring m.fl. */}
@@ -2336,7 +2380,7 @@ export function TimerRadModal({
 
           <KnappMedForklaring sperret={!kanLagre} forklaring={t("sperret.timerRad")}>
             <Pressable
-              onPress={() => lagre(autoOvertid ?? undefined)}
+              onPress={() => lagre(autoOvertidForslag ?? undefined)}
               disabled={!kanLagre}
               className={`mt-4 items-center rounded-lg px-6 py-4 ${
                 kanLagre ? "bg-blue-600 active:bg-blue-700" : "bg-blue-300"
