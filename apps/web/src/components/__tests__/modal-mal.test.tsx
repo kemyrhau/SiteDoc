@@ -11,10 +11,10 @@
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Modal, MODAL_BREDDE } from "@sitedoc/ui";
-import { beregnFlytendePlass } from "@/hooks/useFlytendeListe";
+import { beregnFlytendePlass, useFlytendeListe } from "@/hooks/useFlytendeListe";
 import { SokbarNedtrekk } from "@/components/timer/SokbarNedtrekk";
 import { ProsjektRadVelger, ordneForVelger } from "@/components/timer/ProsjektRadVelger";
 
@@ -188,5 +188,52 @@ describe("«Legg til prosjekt» bruker malen som stor", () => {
   it("storrelse=stor og knapperaden (Avbryt + Legg til) i bunn", () => {
     expect(modal).toMatch(/storrelse="stor"/);
     expect(modal).toMatch(/bunn=\{[\s\S]*handling\.avbryt[\s\S]*handling\.leggTil[\s\S]*\}\s*>/);
+  });
+});
+
+// RETUR 1 modalmal (Kontrollør): lista følger feltet når midtfeltet ruller eller vinduet endres.
+// Negativkontroll N14 (`addEventListener("scroll", mal)` uten capture — et scroll-event på et
+// indre element bobler ikke til window) og N20 (resize-lytteren fjernet) gjør testene røde.
+describe("useFlytendeListe — måler på nytt ved rulling i midtfeltet og ved resize", () => {
+  afterEach(cleanup);
+
+  function oppsett() {
+    let rekt = { top: 100, bottom: 130, left: 40, width: 200 };
+    const anker = document.createElement("button");
+    anker.getBoundingClientRect = () =>
+      ({ ...rekt, right: rekt.left + rekt.width, height: rekt.bottom - rekt.top, x: rekt.left, y: rekt.top, toJSON: () => ({}) }) as DOMRect;
+    const midtfelt = document.createElement("div");
+    midtfelt.appendChild(anker);
+    document.body.appendChild(midtfelt);
+    const ref = { current: anker };
+    const hook = renderHook(() => useFlytendeListe(ref, true, 300));
+    return { hook, midtfelt, flytt: (r: typeof rekt) => (rekt = r) };
+  }
+
+  it("scroll på et indre element (midtfeltet, ikke window): ny posisjon", () => {
+    const { hook, midtfelt, flytt } = oppsett();
+    expect(hook.result.current).toMatchObject({ top: 134, left: 40 });
+    flytt({ top: 50, bottom: 80, left: 40, width: 200 });
+    act(() => {
+      midtfelt.dispatchEvent(new Event("scroll", { bubbles: false }));
+    });
+    expect(hook.result.current).toMatchObject({ top: 84, left: 40 });
+    midtfelt.remove();
+  });
+
+  it("resize: ny posisjon", () => {
+    const { hook, midtfelt, flytt } = oppsett();
+    flytt({ top: 100, bottom: 130, left: 300, width: 200 });
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect(hook.result.current).toMatchObject({ top: 134, left: 300 });
+    midtfelt.remove();
+  });
+
+  it("lukket: ingen stil", () => {
+    const ref = { current: document.createElement("div") };
+    const hook = renderHook(() => useFlytendeListe(ref, false, 300));
+    expect(hook.result.current).toBeUndefined();
   });
 });
