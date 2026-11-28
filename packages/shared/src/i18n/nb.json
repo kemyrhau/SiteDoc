@@ -6247,5 +6247,13 @@
   "timer.splitt.folgerMed.laster": "Henter det som følger med timeraden …",
   "timer.splitt.folgerMed.lastFeil": "Fikk ikke hentet maskin, vare, tillegg og reise på timeraden. Lagre venter til de er hentet.",
   "timer.splitt.folgerMed.vareSynketOffline": "Varen er sendt og blir på del 1 uten nett.",
-  "timer.splitt.folgerMed.vareSynketDel1": "Varen er sendt. Del 1 må beholde noe av den."
+  "timer.splitt.folgerMed.vareSynketDel1": "Varen er sendt. Del 1 må beholde noe av den.",
+  "firma.timer.tillegg.foresMot": "Føres mot",
+  "firma.timer.tillegg.foresMotHjelp": "Gjelder dagskortet. Med «Prosjekt og timerad» kan tillegget ikke lagres uten en timerad. Prosjektkortet er uendret.",
+  "firma.timer.tillegg.prosjektkrav.prosjekt": "Prosjekt",
+  "firma.timer.tillegg.prosjektkrav.prosjekt_og_timerad": "Prosjekt og timerad",
+  "firma.timer.tillegg.hjelp.foresMot.tittel": "Føres mot",
+  "firma.timer.tillegg.hjelp.foresMot.tekst": "Velg hva tillegget skal føres mot i dagskortet. «Prosjekt»: tillegget føres mot prosjektet, og timerad er valgfri. «Prosjekt og timerad»: arbeideren må velge timeraden tillegget hører til før det kan lagres. Prosjektkortet og telefonen er ikke berørt ennå.",
+  "timer.tillegg.timeradPaakrevd": "Dette tillegget føres mot en timerad. Velg timeraden det hører til.",
+  "timer.tillegg.timeradPaakrevdIngen": "Dette tillegget føres mot en timerad. Registrer timer på prosjektet først."
 }

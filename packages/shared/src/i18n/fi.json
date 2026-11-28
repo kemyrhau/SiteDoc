@@ -6247,5 +6247,13 @@
   "timer.splitt.folgerMed.laster": "Ladataan aikariville kuuluvaa…",
   "timer.splitt.folgerMed.lastFeil": "Koneita, materiaaleja, päästöoikeuksia ja matkaa ei voitu ladata aikariville. Tallennus odottaa, kunnes ne ladataan.",
   "timer.splitt.folgerMed.vareSynketOffline": "Tavarat lähetetään ja pysyvät osassa 1 offline-tilassa.",
-  "timer.splitt.folgerMed.vareSynketDel1": "Tavarat lähetetään. Osassa 1 on säilytettävä osa niistä."
+  "timer.splitt.folgerMed.vareSynketDel1": "Tavarat lähetetään. Osassa 1 on säilytettävä osa niistä.",
+  "firma.timer.tillegg.foresMot": "Tallennettu vastaan",
+  "firma.timer.tillegg.foresMotHjelp": "Koskee päiväkorttia. \"Projekti- ja tuntirivillä\" lisäystä ei voi tallentaa ilman tuntiriviä. Projektikortti on ennallaan.",
+  "firma.timer.tillegg.prosjektkrav.prosjekt": "Projekti",
+  "firma.timer.tillegg.prosjektkrav.prosjekt_og_timerad": "Projekti ja tuntirivi",
+  "firma.timer.tillegg.hjelp.foresMot.tittel": "Tallennettu vastaan",
+  "firma.timer.tillegg.hjelp.foresMot.tekst": "Valitse, mitä vastaan ​​lisäraha kirjataan päiväkortille. «Projekti»: liite kirjataan projektiin, ja tuntirivi on valinnainen. «Projekti- ja tuntirivi»: työntekijän on valittava tuntirivi, johon lisäosa kuuluu, ennen kuin se voidaan tallentaa. Projektikortti ja puhelin eivät vielä vaikuta.",
+  "timer.tillegg.timeradPaakrevd": "Tämä lisäys kirjataan tuntiriville. Valitse tuntirivi, johon se kuuluu.",
+  "timer.tillegg.timeradPaakrevdIngen": "Tämä lisäys kirjataan tuntiriville. Ilmoittaudu ensin projektiin."
 }

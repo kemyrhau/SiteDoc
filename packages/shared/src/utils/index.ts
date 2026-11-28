@@ -797,3 +797,5 @@ export {
   reiserForDelOpp,
 } from "./delOppTimerad";
 export type { DelOppDel, DelOppKoblet, DelOppFordeling, DelOppFeil, DelOppSedelRad } from "./delOppTimerad";
+export { TILLEGG_PROSJEKTKRAV, lesTilleggProsjektkrav, tilleggKreverTimerad } from "./tilleggProsjektkrav";
+export type { TilleggProsjektkrav } from "./tilleggProsjektkrav";

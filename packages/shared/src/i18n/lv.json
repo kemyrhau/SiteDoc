@@ -6247,5 +6247,13 @@
   "timer.splitt.folgerMed.laster": "Notiek laika rindai piederošā satura ielāde…",
   "timer.splitt.folgerMed.lastFeil": "Nevarēja ielādēt mašīnas, materiālus, piemaksas un ceļot laika rindā. Saglabāšana gaida, līdz tie tiek ielādēti.",
   "timer.splitt.folgerMed.vareSynketOffline": "Preces tiek nosūtītas un paliek 1. daļā bezsaistē.",
-  "timer.splitt.folgerMed.vareSynketDel1": "Preces tiek nosūtītas. 1. daļai daži no tiem jāsaglabā."
+  "timer.splitt.folgerMed.vareSynketDel1": "Preces tiek nosūtītas. 1. daļai daži no tiem jāsaglabā.",
+  "firma.timer.tillegg.foresMot": "Ierakstīts pret",
+  "firma.timer.tillegg.foresMotHjelp": "Attiecas uz dienas karti. Ar «Projekts un stundu rinda» pielikumu nevar saglabāt bez stundu rindas. Projekta karte ir nemainīga.",
+  "firma.timer.tillegg.prosjektkrav.prosjekt": "Projekts",
+  "firma.timer.tillegg.prosjektkrav.prosjekt_og_timerad": "Projekts un stundu rinda",
+  "firma.timer.tillegg.hjelp.foresMot.tittel": "Ierakstīts pret",
+  "firma.timer.tillegg.hjelp.foresMot.tekst": "Izvēlieties, pret ko piemaksa tiek ierakstīta dienas kartē. «Projekts»: pielikums tiek ierakstīts pie projekta, un stundu rinda nav obligāta. «Projekts un stundu rinda»: darbiniekam ir jāizvēlas stundu rinda, kurai pieder piemaksa, pirms to var saglabāt. Projekta karte un tālrunis pagaidām netiek ietekmēti.",
+  "timer.tillegg.timeradPaakrevd": "Šis papildinājums tiek reģistrēts pret stundu rindu. Izvēlieties stundu rindu, kurai tā pieder.",
+  "timer.tillegg.timeradPaakrevdIngen": "Šis papildinājums tiek reģistrēts pret stundu rindu. Vispirms reģistrējiet projekta stundas."
 }

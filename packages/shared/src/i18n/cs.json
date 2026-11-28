@@ -6247,5 +6247,13 @@
   "timer.splitt.folgerMed.laster": "Načítání toho, co patří do časové řady…",
   "timer.splitt.folgerMed.lastFeil": "Nebylo možné načíst stroje, materiály, povolenky a cestování na časové řadě. Uložení čeká, dokud nebudou načteny.",
   "timer.splitt.folgerMed.vareSynketOffline": "Zboží je odesláno a zůstává v části 1, když je offline.",
-  "timer.splitt.folgerMed.vareSynketDel1": "Zboží je odesláno. Část 1 musí některé z nich zachovat."
+  "timer.splitt.folgerMed.vareSynketDel1": "Zboží je odesláno. Část 1 musí některé z nich zachovat.",
+  "firma.timer.tillegg.foresMot": "Nahráno proti",
+  "firma.timer.tillegg.foresMotHjelp": "Platí pro denní kartu. Pomocí «Řádek projektu a hodin» nelze dodatek uložit bez řádku hodin. Karta projektu je nezměněna.",
+  "firma.timer.tillegg.prosjektkrav.prosjekt": "Projekt",
+  "firma.timer.tillegg.prosjektkrav.prosjekt_og_timerad": "Projekt a řada hodin",
+  "firma.timer.tillegg.hjelp.foresMot.tittel": "Nahráno proti",
+  "firma.timer.tillegg.hjelp.foresMot.tekst": "Vyberte, proti čemu je příplatek zapsán na denní kartě. «Projekt»: Dodatek je zaznamenán proti projektu a řádek hodin je volitelný. «Řádek projektu a hodiny»: Před uložením musí pracovník zvolit řádek hodin, do kterého doplněk patří. Projektová karta a telefon zatím nejsou ovlivněny.",
+  "timer.tillegg.timeradPaakrevd": "Tento dodatek se zaznamenává proti hodinové řadě. Vyberte řádek hodin, ke kterému patří.",
+  "timer.tillegg.timeradPaakrevdIngen": "Tento dodatek se zaznamenává proti hodinové řadě. Nejprve zaregistrujte hodiny na projektu."
 }

@@ -4,6 +4,7 @@ import { Prisma } from "@sitedoc/db-timer";
 import { router, protectedProcedure } from "../../trpc/trpc";
 import { autoriserAdminForFirma, resolverOrgFraInput } from "../../trpc/tilgangskontroll";
 import { krevTimerAktivert } from "../../services/timer";
+import { TILLEGG_PROSJEKTKRAV } from "@sitedoc/shared";
 
 const TYPE_VERDIER = ["avhuking", "antall"] as const;
 
@@ -46,6 +47,8 @@ export const tilleggRouter = router({
         internkostnad: z.number().nullable().optional(),
         skalEksporteres: z.boolean().optional(),
         tvungenKommentar: z.boolean().optional(),
+        // Vedtak punkt 10: hva tillegget føres mot. Utelatt = forvalg/urørt.
+        prosjektkrav: z.enum(TILLEGG_PROSJEKTKRAV).optional(),
         rekkefolge: z.number().int().optional(),
         organizationId: z.string().uuid(),
       }),
@@ -65,6 +68,7 @@ export const tilleggRouter = router({
             internkostnad: input.internkostnad ?? null,
             skalEksporteres: input.skalEksporteres ?? true,
             tvungenKommentar: input.tvungenKommentar ?? false,
+            prosjektkrav: input.prosjektkrav ?? "prosjekt",
             rekkefolge: input.rekkefolge ?? 0,
           },
         });
@@ -93,6 +97,8 @@ export const tilleggRouter = router({
         internkostnad: z.number().nullable().optional(),
         skalEksporteres: z.boolean().optional(),
         tvungenKommentar: z.boolean().optional(),
+        // Vedtak punkt 10: hva tillegget føres mot. Utelatt = forvalg/urørt.
+        prosjektkrav: z.enum(TILLEGG_PROSJEKTKRAV).optional(),
         rekkefolge: z.number().int().optional(),
         aktiv: z.boolean().optional(),
         organizationId: z.string().uuid(),
@@ -119,6 +125,7 @@ export const tilleggRouter = router({
       if (input.internkostnad !== undefined) data.internkostnad = input.internkostnad;
       if (input.skalEksporteres !== undefined) data.skalEksporteres = input.skalEksporteres;
       if (input.tvungenKommentar !== undefined) data.tvungenKommentar = input.tvungenKommentar;
+      if (input.prosjektkrav !== undefined) data.prosjektkrav = input.prosjektkrav;
       if (input.rekkefolge !== undefined) data.rekkefolge = input.rekkefolge;
       if (input.aktiv !== undefined) data.aktiv = input.aktiv;
 

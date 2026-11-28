@@ -10,6 +10,7 @@ import { DeaktiverKnapp } from "@/components/deaktiver/DeaktiverKnapp";
 import { VisInaktiveToggle } from "@/components/deaktiver/VisInaktiveToggle";
 import { HjelpKnapp, HjelpFane } from "@/components/hjelp/HjelpModal";
 import { useFirma } from "@/kontekst/firma-kontekst";
+import { lesTilleggProsjektkrav, TILLEGG_PROSJEKTKRAV, type TilleggProsjektkrav } from "@sitedoc/shared";
 
 const TYPE_VERDIER = ["avhuking", "antall"] as const;
 type TilleggType = (typeof TYPE_VERDIER)[number];
@@ -23,6 +24,7 @@ type TilleggRad = {
   internkostnad: unknown;
   skalEksporteres: boolean;
   tvungenKommentar: boolean;
+  prosjektkrav?: string;
   rekkefolge: number;
   aktiv: boolean;
   seedNivaa: number | null;
@@ -81,6 +83,9 @@ export default function TilleggSide() {
         </p>
         <div className="flex items-center gap-2">
           <HjelpKnapp>
+            <HjelpFane tittel={t("firma.timer.tillegg.hjelp.foresMot.tittel")}>
+              <p>{t("firma.timer.tillegg.hjelp.foresMot.tekst")}</p>
+            </HjelpFane>
             <HjelpFane tittel={t("deaktiver.hjelp.tittel")}>
               <p>{t("deaktiver.hjelp.tekst")}</p>
             </HjelpFane>
@@ -217,6 +222,8 @@ function TilleggDialog({
   const [internkostnad, setInternkostnad] = useState(decimalTilTall(rad?.internkostnad));
   const [skalEksporteres, setSkalEksporteres] = useState(rad?.skalEksporteres ?? true);
   const [tvungenKommentar, setTvungenKommentar] = useState(rad?.tvungenKommentar ?? false);
+  // Vedtak punkt 10 (Kenneth 2026-11-28): hva tillegget føres mot i dagskort-modus.
+  const [prosjektkrav, setProsjektkrav] = useState<TilleggProsjektkrav>(lesTilleggProsjektkrav(rad?.prosjektkrav));
   const [feil, setFeil] = useState<string | null>(null);
 
   const opprett = trpc.timer.tillegg.opprett.useMutation({
@@ -254,6 +261,7 @@ function TilleggDialog({
       internkostnad: tallEllerNull(internkostnad),
       skalEksporteres,
       tvungenKommentar,
+      prosjektkrav,
       organizationId: orgId!,
     };
 
@@ -338,6 +346,26 @@ function TilleggDialog({
               onChange={(e) => setInternkostnad(e.target.value)}
             />
           </div>
+        </div>
+
+        <div>
+          <label htmlFor="tillegg-prosjektkrav" className="mb-1 block text-sm font-medium text-gray-700">
+            {t("firma.timer.tillegg.foresMot")}
+          </label>
+          <select
+            id="tillegg-prosjektkrav"
+            data-testid="tillegg-prosjektkrav"
+            value={prosjektkrav}
+            onChange={(e) => setProsjektkrav(lesTilleggProsjektkrav(e.target.value))}
+            className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
+          >
+            {TILLEGG_PROSJEKTKRAV.map((k) => (
+              <option key={k} value={k}>
+                {t(`firma.timer.tillegg.prosjektkrav.${k}`)}
+              </option>
+            ))}
+          </select>
+          <p className="mt-1 text-xs text-gray-500">{t("firma.timer.tillegg.foresMotHjelp")}</p>
         </div>
 
         <div className="space-y-2 rounded border border-gray-200 bg-gray-50 p-3">
