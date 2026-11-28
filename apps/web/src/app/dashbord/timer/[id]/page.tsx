@@ -3342,7 +3342,6 @@ function ProsjektGruppe({
   );
 
   const Ramme = iKort ? "div" : "section";
-  const harTimerad = ecoBuckets.some((b) => b.timer.some((r) => r.attestertStatus !== "erstattet"));
   return (
     <Ramme
       className={
@@ -3440,8 +3439,8 @@ function ProsjektGruppe({
           <h3 className="text-sm font-semibold text-gray-700">
             {t("timer.detalj.tilleggUtlegg")}
           </h3>
-          {/* Runde 6: tillegg og utlegg står på en timerad — knappen kommer med den første. */}
-          {erRedigerbar && !iKort && harTimerad && (
+          {/* Runde 11: timeraden er valgfri — knappen står også i et prosjekt uten timer. */}
+          {erRedigerbar && !iKort && (
             <Button variant="secondary" onClick={onLeggTil}>
               <Plus className="mr-1 h-3 w-3" />
               {t("timer.detalj.leggTil")}
@@ -6189,12 +6188,12 @@ function useRadSted(args: {
   return { bp, ecoer: ecoer ?? [], ecoId, setEcoId, payload, skjult: !!jobb };
 }
 
-/** Retur 1 runde 6: med timerad-velger sendes ikke underprosjekt — serveren arver timeradens. */
+/** Retur 1 runde 6: med valgt timerad sendes ikke underprosjekt — serveren arver timeradens. */
 function stedUtenEco<T extends { externalCostObjectId?: string | null }>(
   payload: T,
   timerad: ReturnType<typeof useTimeradValg>,
 ): Omit<T, "externalCostObjectId"> | T {
-  if (!timerad.aktiv) return payload;
+  if (!timerad.koblet) return payload;
   const { externalCostObjectId: _eco, ...rest } = payload;
   return rest;
 }
@@ -6204,12 +6203,12 @@ function RadStedFelt({
   timerad,
 }: {
   sted: ReturnType<typeof useRadSted>;
-  /** Retur 1 runde 6: aktiv velger → underprosjektet vises fra timeraden, ikke som valg. */
+  /** Retur 1 runde 6: valgt timerad → underprosjektet vises fra timeraden, ikke som valg. */
   timerad?: ReturnType<typeof useTimeradValg>;
 }) {
   const { t } = useTranslation();
   if (sted.skjult) return null;
-  if (timerad?.aktiv) {
+  if (timerad?.koblet) {
     const eco = timerad.ecoId ? sted.ecoer.find((e) => e.id === timerad.ecoId) : undefined;
     return (
       <>
@@ -6292,7 +6291,7 @@ function TilleggRadDialog({
   );
   const [kommentar, setKommentar] = useState<string>(rad?.kommentar ?? "");
   const sted = useRadSted({ byggeplasser, projectId, rad, jobb });
-  const timerad = useTimeradValg(jobb ? undefined : timerader, projectId, rad?.sheetTimerId, !!rad);
+  const timerad = useTimeradValg(jobb ? undefined : timerader, projectId, rad?.sheetTimerId, sted.setEcoId);
   const [feil, setFeil] = useState<string | null>(null);
   // D4 (web-paritet): kvittering-opplasting (mobil har kamera/galleri).
   const [vedleggFeil, setVedleggFeil] = useState<string | null>(null);
@@ -6401,10 +6400,6 @@ function TilleggRadDialog({
     const a = erAvhuking ? 1 : parseFloat(antall);
     if (!tilleggId || isNaN(a) || a < 0) {
       setFeil(t("timer.feil.ugyldigInput"));
-      return;
-    }
-    if (!timerad.klar) {
-      setFeil(t("timer.tilleggTimerad.velg"));
       return;
     }
     const data = {
@@ -6549,7 +6544,7 @@ function TilleggRadDialog({
             {t("handling.avbryt")}
           </Button>
           <KnappMedForklaring sperret={!tilleggId && !lagrer} forklaring={t("sperret.velgTillegg")}>
-            <Button type="submit" disabled={lagrer || !tilleggId || !timerad.klar}>
+            <Button type="submit" disabled={lagrer || !tilleggId}>
               {lagrer ? t("handling.lagrer") : t("handling.lagre")}
             </Button>
           </KnappMedForklaring>
@@ -6964,7 +6959,7 @@ function UtleggRadDialog({
   const { data: katalog } = trpc.timer.expenseCategory.list.useQuery({ projectId, organizationId: sedelFirmaId });
 
   const sted = useRadSted({ byggeplasser, projectId, rad, jobb });
-  const timerad = useTimeradValg(jobb ? undefined : timerader, projectId, rad?.sheetTimerId, !!rad);
+  const timerad = useTimeradValg(jobb ? undefined : timerader, projectId, rad?.sheetTimerId, sted.setEcoId);
   const kategoriId = rad?.expenseCategoryId ?? expenseCategoryId ?? "";
   const kat = (katalog as UtleggKategori[] | undefined)?.find(
     (k) => k.id === kategoriId,
@@ -7085,10 +7080,6 @@ function UtleggRadDialog({
         return;
       }
       belopVal = b;
-    }
-    if (!timerad.klar) {
-      setFeil(t("timer.utleggTimerad.velg"));
-      return;
     }
     const kommentarVal = kommentar.trim() || null;
     if (rad) {
@@ -7232,7 +7223,7 @@ function UtleggRadDialog({
             {t("handling.avbryt")}
           </Button>
           <KnappMedForklaring sperret={!kategoriId && !lagrer} forklaring={t("sperret.velgKategori")}>
-            <Button type="submit" disabled={lagrer || !kategoriId || !timerad.klar}>
+            <Button type="submit" disabled={lagrer || !kategoriId}>
               {lagrer ? t("handling.lagrer") : t("handling.lagre")}
             </Button>
           </KnappMedForklaring>

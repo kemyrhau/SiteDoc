@@ -2838,28 +2838,22 @@ async function krevTimeradForTilleggUtlegg(
 
 /**
  * Runde 6, ved føring (`tilfoyTilleggRad`/`tilfoyUtleggRad`, bare web kaller dem): oppgitt
- * timerad valideres i begge moduser; uten timerad avvises raden i dagskort-modus.
- * Prosjektkort-modus uten feltet er som før (kolonnen NULL).
+ * timerad valideres i begge moduser. Runde 11 (Kenneth 2026-11-28: «diett og tillegg trenger i
+ * utgangspunktet ikke en timerad», «Ja, valgfri»): uten timerad lagres raden med NULL, også i
+ * dagskort-modus. Prosjektet er påkrevd av Zod.
  */
 async function krevTimeradVedFoering(
   prismaTimer: PrismaTimerKlient,
-  organizationId: string,
   input: { sheetId: string; projectId: string; sheetTimerId?: string | null },
   hva: "Tillegget" | "Utlegget",
 ): Promise<void> {
-  if (input.sheetTimerId) {
-    await krevTimeradForTilleggUtlegg(prismaTimer, {
-      sheetId: input.sheetId,
-      projectId: input.projectId,
-      sheetTimerId: input.sheetTimerId,
-      hva,
-    });
-  } else if (await erDagskortFirma(organizationId)) {
-    throw new TRPCError({
-      code: "BAD_REQUEST",
-      message: `Velg timeraden ${hva === "Tillegget" ? "tillegget" : "utlegget"} hører til.`,
-    });
-  }
+  if (!input.sheetTimerId) return;
+  await krevTimeradForTilleggUtlegg(prismaTimer, {
+    sheetId: input.sheetId,
+    projectId: input.projectId,
+    sheetTimerId: input.sheetTimerId,
+    hva,
+  });
 }
 
 /**
@@ -2875,25 +2869,15 @@ async function medArvetTimeradEco<T extends { externalCostObjectId?: string | nu
   return eco === undefined ? input : { ...input, externalCostObjectId: eco };
 }
 
-/** Runde 6, ved oppdatering: oppgitt id valideres mot radens prosjekt; null avvises i dagskort. */
+/** Runde 6, ved oppdatering: oppgitt id valideres mot radens prosjekt. Runde 11: null kobler fra. */
 async function timeradVedOppdatering(
   prismaTimer: PrismaTimerKlient,
-  organizationId: string,
   rad: { sheetId: string; projectId: string },
   sheetTimerId: string | null,
   hva: "Tillegget" | "Utlegget",
 ): Promise<string | null> {
-  await krevTimeradVedFoering(prismaTimer, organizationId, { ...rad, sheetTimerId }, hva);
+  await krevTimeradVedFoering(prismaTimer, { ...rad, sheetTimerId }, hva);
   return sheetTimerId;
-}
-
-/** Runde 6: firmaet fører pr. dagskort (alt annet enn «prosjektkort», som `lesTimerModus`). */
-async function erDagskortFirma(organizationId: string): Promise<boolean> {
-  const modus = await prisma.organizationSetting.findUnique({
-    where: { organizationId },
-    select: { timerRegistreringsmodus: true },
-  });
-  return lesTimerModus(modus?.timerRegistreringsmodus) !== "prosjektkort";
 }
 
 /**
@@ -7538,7 +7522,7 @@ export const dagsseddelRouter = router({
       // Prosjektkortet: byggeplass og underprosjekt må høre til radens prosjekt.
       await krevByggeplasserIProsjekt([input]);
       await krevEcoerIProsjekt([input], sheet.organizationId);
-      await krevTimeradVedFoering(ctx.prismaTimer, sheet.organizationId, input, "Tillegget");
+      await krevTimeradVedFoering(ctx.prismaTimer, input, "Tillegget");
 
       const tillegg = await ctx.prismaTimer.tillegg.findFirst({
         where: { id: input.tilleggId, organizationId: sheet.organizationId },
@@ -7636,7 +7620,7 @@ export const dagsseddelRouter = router({
         data.externalCostObjectId = input.externalCostObjectId;
       }
       if (input.sheetTimerId !== undefined) {
-        data.sheetTimerId = await timeradVedOppdatering(ctx.prismaTimer, sheet.organizationId, rad, input.sheetTimerId, "Tillegget");
+        data.sheetTimerId = await timeradVedOppdatering(ctx.prismaTimer, rad, input.sheetTimerId, "Tillegget");
       }
 
       // Kort-id (spec § 4.3): uendret nøkkel → står; ellers regel 3 (sikreKortId etterpå).
@@ -7842,7 +7826,7 @@ export const dagsseddelRouter = router({
       // Prosjektkortet: byggeplass og underprosjekt må høre til radens prosjekt.
       await krevByggeplasserIProsjekt([input]);
       await krevEcoerIProsjekt([input], sheet.organizationId);
-      await krevTimeradVedFoering(ctx.prismaTimer, sheet.organizationId, input, "Utlegget");
+      await krevTimeradVedFoering(ctx.prismaTimer, input, "Utlegget");
 
       const kategori = await ctx.prismaTimer.expenseCategory.findFirst({
         where: { id: input.expenseCategoryId, organizationId: sheet.organizationId },
@@ -7992,7 +7976,7 @@ export const dagsseddelRouter = router({
         data.externalCostObjectId = input.externalCostObjectId;
       }
       if (input.sheetTimerId !== undefined) {
-        data.sheetTimerId = await timeradVedOppdatering(ctx.prismaTimer, sheet.organizationId, rad, input.sheetTimerId, "Utlegget");
+        data.sheetTimerId = await timeradVedOppdatering(ctx.prismaTimer, rad, input.sheetTimerId, "Utlegget");
       }
 
       // Kort-id (spec § 4.3): uendret nøkkel → står; ellers regel 3 (sikreKortId etterpå).
