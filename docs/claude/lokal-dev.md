@@ -199,17 +199,31 @@ Kenneth 2026-11-27: «under vinduet til sitedoc lager vi et testvindu … Knappe
 |------|-------|
 | **Vilkår** | `NODE_ENV=development` **og** `NEXT_PUBLIC_SITEDOC_TESTPANEL=1` (`apps/web/src/components/testpanel/TestpanelPort.tsx`). Prod-bygg: grenen er død kode, panel-chunken lages ikke; API-ruten svarer 404 (`apps/web/src/app/api/testpanel/route.ts`) |
 | **Mappe** | `SITEDOC_TESTPANEL_DIR` (server-env, i lokaltest-treets `apps/web/.env.local`) = `<hovedtre>/relay/testrunder`. `NEXT_PUBLIC_*` byttes inn ved start → start dev-serveren på nytt etter endring |
-| **Filer** | `aktiv.json` = `{ "fil": "<runde>.json" }` (kun `[a-z0-9-]+.json` i samme mappe). Runde-fila: `{ runde, hash, steg[], pause?, agentNaa? }`; steg: `nr, hvaTestes, handling, forventet, agentSa, agentVurdering (godkjent/avvik/null), status, kenneth { vurdering, merknad, forbedring, tid } \| null, markering? ({ tekst } \| { selektor } \| null), forbedringer? ([{ tekst, tid }])`. Schema: `components/testpanel/schema.ts` (Zod). Panelets POST (`type`: `svar` / `pause` / `forbedring`) patcher rå JSON og bevarer alle andre felt, også felt utenfor schemaet (`lagring.ts`) |
+| **Filer** | `aktiv.json` = `{ "fil": "<runde>.json" }` (kun `[a-z0-9-]+.json` i samme mappe). Runde-fila: `{ runde, hash, steg[], pause?, agentNaa? }`; steg: `nr, hvaTestes, handling, forventet, agentSa, agentVurdering (godkjent/avvik/null), status (klar/venter_agent/venter_kenneth/ferdig), kenneth { vurdering, merknad, forbedring, tid } \| null, markering? ({ tekst } \| { selektor } \| null), forbedringer? ([{ tekst, tid }]), startUrl? (sti i appen, `/…`, aldri `//` eller full URL), startMarkering? (som markering)`. Schema: `components/testpanel/schema.ts` (Zod). Panelets POST (`type`: `svar` / `pause` / `forbedring` / `start`) patcher rå JSON og bevarer alle andre felt, også felt utenfor schemaet (`lagring.ts`) |
 | **Plass** | Fast rute nederst (260 px, 32 px minimert). Mens den er montert krympes `body`, `.h-screen` og `.min-h-screen` med panelhøyden (`html[data-testpanel]`); sider med inline `100vh`/`100dvh` dekkes ikke. Et åpent SiteDoc-vindu (`dialog:modal`) får `bottom` = panelhøyden og `max-height` = plassen over panelet, så et høyt vindu ruller inni og Lagre ligger aldri bak panelet (Kenneth 2026-11-27: «modalen er så lang at den ligger bak testpanelet»; `BUNNMARG_CSS` i `Testpanel.tsx`, test `__tests__/testpanel-hoyde.test.tsx`). Overlegg som ikke er `<dialog>`, dekkes ikke |
 
-**Statusflyt pr. steg:** `venter_agent` (panelet viser «Agenten kjører steget …», feltene låst) → agenten fyller `agentSa` + `agentVurdering` og setter `venter_kenneth` → Kenneth velger Godkjent/Avvik, skriver merknad (påkrevd ved Avvik) og ev. forbedring (valgfri) → **Neste** (grå til kravene er oppfylt) lagrer `kenneth` og setter `ferdig` → agenten ser `ferdig` og tar neste steg. Aktivt steg = laveste `nr` som ikke er `ferdig`. Panelet poller hvert 500 ms.
+**Statusflyt pr. steg:** `klar` (panelet viser «venter på deg» og knappen **Start steg**; vurdering og merknad låst, forbedring åpen) → Kenneth trykker Start steg (POST `start`, kun aktivt steg og kun fra `klar`, ellers 409; `lagreStart` i `lagring.ts`) → `venter_agent` (panelet viser «Agenten kjører steget …», feltene låst) → agenten fyller `agentSa` + `agentVurdering` og setter `venter_kenneth` → Kenneth velger Godkjent/Avvik, skriver merknad (påkrevd ved Avvik) og ev. forbedring (valgfri) → **Neste** (grå til kravene er oppfylt) lagrer `kenneth` og setter `ferdig` → agenten ser `ferdig` og tar neste steg. Aktivt steg = laveste `nr` som ikke er `ferdig`. Panelet poller hvert 500 ms.
+
+**Kenneth styrer tempoet (2026-11-28, godkjent av orkestrator):** «jeg kunne tenke meg å styre stegene i mitt tempo» og «La meg få en startknapp for testen».
+- Agenten starter aldri et steg før Kenneth har trykket **Start steg**. Mellom stegene kan han gjøre noe annet. Pause står fortsatt som nødbrems inni et steg.
+- Filer uten `klar` virker som før: et steg som står i `venter_agent`, kjøres med en gang.
+
+**Gå til start (2026-11-28):** «en knapp som sier -> gå til start test … da kan jeg selv prøve dersom jeg ikke ser alt agenten gjør».
+- Har steget `startUrl`, står knappen **Gå til start** ved «Hva agenten tester». Den navigerer i appen med `next/link`, uten full omlasting.
+- Etterpå rammes `startMarkering` inn med samme amber ramme som `markering`. Det er det Kenneth skal klikke først. **Panelet klikker aldri selv.**
+- Rammen skjules når agenten tar over (`venter_agent`) eller steget byttes.
+- Mens agenten kjører, er knappen grå og ingen lenke, så siden ikke flyttes under agenten (`Testpanel.tsx`, test `__tests__/testpanel-start.test.tsx`).
 
 **Underveis (RETUR 2, Kenneth 2026-11-27):**
 - **Pause/Fortsett** i toppstripa setter `pause` på runden.
 - **Lagre forbedring** kan brukes når som helst, også mens agenten kjører. Teksten legges i `steg.forbedringer[]`, og status endres ikke.
 - Det som står i forbedring-feltet når du trykker Neste, går som før til `kenneth.forbedring`.
 - Linjen «Agenten: …» viser `agentNaa`.
-- `handling` (selve testen agenten utfører) står i **fet** tekst for fokus; `hvaTestes`, `forventet` og «Agenten så» er normal tekst (Kenneth 2026-11-27, `Testpanel.tsx`).
+- `handling` (selve testen agenten utfører) og `forventet` står i **fet** tekst; `hvaTestes` og «Agenten så» er normal tekst (Kenneth 2026-11-27 og 2026-11-28: «sette forventet tekst med bold skrift for å utheve forventet utfall», `Testpanel.tsx`, `data-testid="testpanel-forventet"`).
+- **Kladden står til den er lagret** (Kenneth 2026-11-28: «Mine kommentarer som jeg legger inn i merknad forsvinner mens jeg driver å tester forskjellige ting»).
+  - Det som er valgt og skrevet (vurdering, merknad, forbedring), lagres i nettleserens localStorage under `sitedoc-testpanel-kladd:<runde>:<hash>:<nr>` og leses inn igjen etter omlasting.
+  - Målt rotårsak: feltene lå bare i React-tilstand. En full omlasting tømte dem, for eksempel bytte av bruker (impersonering start og stopp setter `window.location.href`), Cmd+Shift+R eller dev-serverens omlasting. Et øyeblikk uten aktivt steg i pollingen tømte dem også.
+  - Kladden slettes når Neste er lagret. Står `aktiv.json` tom et øyeblikk, står feltene urørt (`Testpanel.tsx`, test `__tests__/testpanel-kladd.test.tsx`).
 - `markering` tegnes som en amber ramme rundt elementet. Rammen er et eget overlegg med `pointer-events: none` (`components/testpanel/Markering.tsx`), så siden under test endres ikke.
 - Oppslag skjer på synlig tekst, `aria-label` eller input-verdi blant knapper, lenker, faner og etiketter. `selektor` er reserve.
 - Finnes ikke elementet, viser panelet «Fant ikke «…»».
@@ -229,6 +243,9 @@ Kenneth 2026-11-27: «under vinduet til sitedoc lager vi et testvindu … Knappe
 - **Kjent grense:** fokus mistes i øyeblikket vinduet åpnes eller lukkes (verten flyttes); teksten står.
 
 **Testagentens regler:**
+- **Planen skrives med alle steg i `status: "klar"`.** Hvert steg får `startUrl` (siden testen begynner på) og, der det finnes, `startMarkering` (det første som skal klikkes).
+- **Agenten setter aldri `klar` → `venter_agent` selv.** Den leser fila hvert sekund og starter steget først når Kenneth har trykket Start steg og status er `venter_agent`.
+- **Ny kjøring:** nullstill stegene til `klar` (ikke `venter_agent`). Tøm `agentSa`, `agentVurdering` og `kenneth`.
 - Skriver planen og egne felt (`agentSa`, `agentVurdering`, `status` → `venter_kenneth`, `markering`, `agentNaa`) direkte i fila, **atomisk** (skriv til tmp, så `rename`).
   - **Les fila rett før hver skriving** og rør bare egne felt.
   - Rør aldri `kenneth`, `pause` eller `forbedringer`, fordi de eies av panelet.

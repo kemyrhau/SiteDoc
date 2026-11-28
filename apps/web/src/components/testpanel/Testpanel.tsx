@@ -1,6 +1,7 @@
 "use client";
 /* eslint-disable i18next/no-literal-string -- utviklerverktøy som aldri bygges inn i prod; faste norske strenger etter ordre 2026-11-27 pkt 5 */
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Markering } from "./Markering";
@@ -18,6 +19,7 @@ const HØYDE_MINIMERT = 32;
 // 500 ms: agenten skriver `markering`, venter 2 s og klikker — markeringen skal stå synlig ≥ 1,5 s.
 const POLL_MS = 500;
 const MINIMERT_NØKKEL = "sitedoc-testpanel-minimert";
+const KLADD_PREFIKS = "sitedoc-testpanel-kladd:";
 
 // Krymper sider låst til skjermhøyden (f.eks. dashbord-layouten) mens panelet er montert.
 const BUNNMARG_CSS = `
@@ -49,13 +51,53 @@ function skrivMinimert(v: boolean) {
   }
 }
 
+/**
+ * Kladd = det Kenneth har valgt og skrevet, men ikke lagret (Kenneth 2026-11-28: «Mine kommentarer
+ * som jeg legger inn i merknad forsvinner mens jeg driver å tester forskjellige ting»). Målt
+ * rotårsak: feltene lå bare i React-tilstand, og en full omlasting tømte dem — bytte av bruker
+ * (impersonering start/stopp setter `window.location.href`), Cmd+Shift+R eller dev-serverens
+ * omlasting. Kladden lagres derfor pr. runde, hash og steg i localStorage og leses inn igjen.
+ * Den slettes først når Neste er lagret.
+ */
+type Kladd = { vurdering: Vurdering | null; merknad: string; forbedring: string };
+const TOM_KLADD: Kladd = { vurdering: null, merknad: "", forbedring: "" };
+
+export function kladdNøkkel(runde: Pick<Runde, "runde" | "hash">, nr: number): string {
+  return `${KLADD_PREFIKS}${runde.runde}:${runde.hash}:${nr}`;
+}
+
+function lesKladd(nøkkel: string): Kladd {
+  try {
+    const rå = window.localStorage.getItem(nøkkel);
+    if (!rå) return TOM_KLADD;
+    const k = JSON.parse(rå) as Partial<Kladd>;
+    return {
+      vurdering: k.vurdering === "godkjent" || k.vurdering === "avvik" ? k.vurdering : null,
+      merknad: typeof k.merknad === "string" ? k.merknad : "",
+      forbedring: typeof k.forbedring === "string" ? k.forbedring : "",
+    };
+  } catch {
+    return TOM_KLADD;
+  }
+}
+
+function skrivKladd(nøkkel: string, k: Kladd) {
+  try {
+    if (k.vurdering === null && k.merknad === "" && k.forbedring === "") window.localStorage.removeItem(nøkkel);
+    else window.localStorage.setItem(nøkkel, JSON.stringify(k));
+  } catch {
+    // Lagring utilgjengelig — feltene virker, men overlever ikke omlasting.
+  }
+}
+
 export function Testpanel() {
   const [runde, setRunde] = useState<Runde | null>(null);
   const [feil, setFeil] = useState<string | null>(null);
   const [minimert, setMinimert] = useState(false);
-  const [vurdering, setVurdering] = useState<Vurdering | null>(null);
-  const [merknad, setMerknad] = useState("");
-  const [forbedring, setForbedring] = useState("");
+  const [kladd, setKladd] = useState<Kladd>(TOM_KLADD);
+  // «Gå til start» trykket: vis `startMarkering` (rammen rundt det Kenneth skal klikke først).
+  const [visStart, setVisStart] = useState(false);
+  const { vurdering, merknad, forbedring } = kladd;
   const [sender, setSender] = useState(false);
   const [tegn, setTegn] = useState(false);
   const [verktøy, setVerktøy] = useState<Verktøy>("pil");
@@ -99,17 +141,35 @@ export function Testpanel() {
   }, [høyde]);
 
   const steg = runde ? aktivtSteg(runde) : null;
-  const stegNr = steg?.nr ?? null;
+  const nøkkel = runde && steg ? kladdNøkkel(runde, steg.nr) : null;
 
-  // Nytt steg → tomme felt.
+  // Nytt steg (eller omlasting) → stegets egen kladd, tom om ingen finnes. Uten aktivt steg
+  // (runden ferdig, eller aktiv.json byttes et øyeblikk) står feltene som de er.
   useEffect(() => {
-    setVurdering(null);
-    setMerknad("");
-    setForbedring("");
-  }, [stegNr]);
+    if (nøkkel) setKladd(lesKladd(nøkkel));
+    setVisStart(false);
+  }, [nøkkel]);
+
+  function endreKladd(endring: Partial<Kladd>) {
+    setKladd((før) => {
+      const ny = { ...før, ...endring };
+      if (nøkkel) skrivKladd(nøkkel, ny);
+      return ny;
+    });
+  }
+  const setVurdering = (v: Vurdering) => endreKladd({ vurdering: v });
+  const setMerknad = (v: string) => endreKladd({ merknad: v });
+  const setForbedring = (v: string) => endreKladd({ forbedring: v });
 
   const venterAgent = steg?.status === "venter_agent";
-  const låst = !steg || venterAgent || sender;
+  // `klar`: agenten venter på «Start steg» (Kenneth 2026-11-28: «styre stegene i mitt tempo»).
+  const klar = steg?.status === "klar";
+  const låst = !steg || venterAgent || klar || sender;
+
+  // Agenten tar over siden: startrammen skjules.
+  useEffect(() => {
+    if (venterAgent) setVisStart(false);
+  }, [venterAgent]);
   const nesteÅpen = !låst && steg?.status === "venter_kenneth" && kanNeste(vurdering, merknad);
 
   async function send(body: Post): Promise<boolean> {
@@ -132,7 +192,19 @@ export function Testpanel() {
 
   async function neste() {
     if (!steg || !nesteÅpen || !vurdering) return;
-    await send({ type: "svar", nr: steg.nr, vurdering, merknad, forbedring });
+    const k = nøkkel;
+    if ((await send({ type: "svar", nr: steg.nr, vurdering, merknad, forbedring })) && k) {
+      try {
+        window.localStorage.removeItem(k);
+      } catch {
+        // Lagring utilgjengelig.
+      }
+    }
+  }
+
+  async function startSteg() {
+    if (!steg || !klar || sender) return;
+    await send({ type: "start", nr: steg.nr });
   }
 
   // Forbedring kan lagres når som helst, også mens agenten kjører; status endres ikke.
@@ -175,13 +247,16 @@ export function Testpanel() {
         style={{ height: høyde }}
       >
         <style>{BUNNMARG_CSS}</style>
-        <Markering markering={steg?.markering ?? null} />
+        <Markering
+          markering={steg?.markering ?? (visStart && !venterAgent ? (steg?.startMarkering ?? null) : null)}
+        />
         <div className="flex h-8 shrink-0 items-center gap-3 bg-amber-50 px-3">
           <span className="font-semibold text-amber-800">Testpanel</span>
           {runde ? (
             <span className="text-gray-600">
               {runde.runde} · <code>{runde.hash.slice(0, 8)}</code> ·{" "}
               {steg ? `steg ${stegIndeks} av ${antall}` : `${ferdige} av ${antall} ferdig`}
+              {klar && <span className="font-medium text-amber-800"> · venter på deg</span>}
             </span>
           ) : (
             <span className="text-gray-500">Ingen aktiv runde</span>
@@ -287,8 +362,26 @@ export function Testpanel() {
                     <div className="text-amber-800">Agenten: {runde.agentNaa}</div>
                   )}
                   <div>
-                    <div className="text-xs font-semibold uppercase text-gray-500">
-                      Hva agenten tester
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-semibold uppercase text-gray-500">Hva agenten tester</span>
+                      {/* Kenneth 2026-11-28: «en knapp som sier -> gå til start test … da kan jeg selv prøve».
+                          Navigerer i appen og rammer inn det som skal klikkes først; panelet klikker aldri selv.
+                          Låst mens agenten kjører, så siden ikke flyttes under den. */}
+                      {steg.startUrl &&
+                        (venterAgent ? (
+                          <span className="rounded border border-gray-300 px-2 py-0.5 text-xs text-gray-400">
+                            Gå til start
+                          </span>
+                        ) : (
+                          <Link
+                            href={steg.startUrl}
+                            onClick={() => setVisStart(true)}
+                            data-testid="testpanel-ga-til-start"
+                            className="rounded border border-amber-600 px-2 py-0.5 text-xs font-medium text-amber-800 hover:bg-amber-50"
+                          >
+                            Gå til start
+                          </Link>
+                        ))}
                     </div>
                     <div>{steg.hvaTestes}</div>
                     {/* Fet: selve testen agenten utfører (Kenneth 2026-11-27: «skrives med bold tekst for å gi meg fokus»). */}
@@ -300,11 +393,18 @@ export function Testpanel() {
                   </div>
                   <div>
                     <div className="text-xs font-semibold uppercase text-gray-500">Forventet</div>
-                    <div>{steg.forventet}</div>
+                    {/* Fet (Kenneth 2026-11-28: «sette forventet tekst med bold skrift for å utheve forventet utfall»). */}
+                    <div data-testid="testpanel-forventet" className="font-bold text-gray-900">
+                      {steg.forventet}
+                    </div>
                   </div>
                   <div>
                     <div className="text-xs font-semibold uppercase text-gray-500">Agenten så</div>
-                    {venterAgent ? (
+                    {klar ? (
+                      <div className="italic text-gray-500">
+                        Steget er ikke startet. Agenten venter til du trykker «Start steg».
+                      </div>
+                    ) : venterAgent ? (
                       <div className="italic text-gray-500">Agenten kjører steget …</div>
                     ) : (
                       <div>
@@ -392,14 +492,25 @@ export function Testpanel() {
                       </ul>
                     )}
                   </div>
-                  <button
-                    type="button"
-                    disabled={!nesteÅpen}
-                    onClick={() => void neste()}
-                    className="rounded bg-amber-600 px-3 py-1.5 font-semibold text-white disabled:bg-gray-300"
-                  >
-                    Neste
-                  </button>
+                  {klar ? (
+                    <button
+                      type="button"
+                      disabled={sender}
+                      onClick={() => void startSteg()}
+                      className="rounded bg-green-700 px-3 py-1.5 font-semibold text-white disabled:bg-gray-300"
+                    >
+                      Start steg
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={!nesteÅpen}
+                      onClick={() => void neste()}
+                      className="rounded bg-amber-600 px-3 py-1.5 font-semibold text-white disabled:bg-gray-300"
+                    >
+                      Neste
+                    </button>
+                  )}
                 </div>
               </>
             )}

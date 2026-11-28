@@ -9,7 +9,11 @@ import { z } from "zod";
 export const vurderingSchema = z.enum(["godkjent", "avvik"]);
 export type Vurdering = z.infer<typeof vurderingSchema>;
 
-export const stegStatusSchema = z.enum(["venter_agent", "venter_kenneth", "ferdig"]);
+/**
+ * `klar` (Kenneth 2026-11-28: «jeg kunne tenke meg å styre stegene i mitt tempo»): steget venter
+ * på at Kenneth trykker «Start steg». Først da blir det `venter_agent`, og agenten kjører det.
+ */
+export const stegStatusSchema = z.enum(["klar", "venter_agent", "venter_kenneth", "ferdig"]);
 
 const kennethSvarSchema = z.object({
   vurdering: vurderingSchema,
@@ -25,6 +29,12 @@ export const markeringSchema = z.union([
 ]);
 export type Markering = z.infer<typeof markeringSchema>;
 
+/**
+ * Sti i appen der steget begynner (Kenneth 2026-11-28: «en knapp som sier -> gå til start test»).
+ * Kun relativ sti: må begynne med én `/`, aldri `//` eller `/\` (andre verter), uten mellomrom.
+ */
+export const startUrlSchema = z.string().regex(/^\/(?![/\\])[^\s\\]*$/, "startUrl må være en sti i appen, f.eks. /dashbord/timer");
+
 const forbedringSchema = z.object({ tekst: z.string().min(1), tid: z.string().datetime() });
 
 export const stegSchema = z
@@ -39,6 +49,8 @@ export const stegSchema = z
     kenneth: kennethSvarSchema.nullable(),
     markering: markeringSchema.nullable().optional(),
     forbedringer: z.array(forbedringSchema).optional(),
+    startUrl: startUrlSchema.nullable().optional(),
+    startMarkering: markeringSchema.nullable().optional(),
   })
   .superRefine((s, ctx) => {
     if ((s.status === "ferdig") !== (s.kenneth !== null)) {
@@ -84,6 +96,7 @@ export const postSchema = z
       forbedring: z.string().default(""),
     }),
     z.object({ type: z.literal("pause"), pause: z.boolean() }),
+    z.object({ type: z.literal("start"), nr: z.number().int().positive() }),
     z.object({
       type: z.literal("forbedring"),
       nr: z.number().int().positive(),

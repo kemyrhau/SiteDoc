@@ -4,6 +4,7 @@ import {
   aktivFil,
   lagreForbedring,
   lagrePause,
+  lagreStart,
   lagreSvar,
   lesRunde,
   TestpanelFeil,
@@ -51,7 +52,9 @@ export async function POST(request: Request) {
         ? await lagreSvar(p)
         : p.type === "pause"
           ? await lagrePause(p.pause)
-          : await lagreForbedring(p.nr, p.tekst);
+          : p.type === "start"
+            ? await lagreStart(p.nr)
+            : await lagreForbedring(p.nr, p.tekst);
     return NextResponse.json({ runde });
   } catch (e) {
     return feilsvar(e);
