@@ -475,6 +475,28 @@ describe("RETUR 2 (a) (Kenneth 2026-11-28 testvurdering): tillegg og utlegg føl
   });
 });
 
+describe("RETUR 3 VILKÅR 1 (Kontrollørens prøve A4): bare tilleggene og utleggene som hører til delen", () => {
+  it("ukoblet tillegg og utlegg på sedelen beholder kortet sitt", async () => {
+    const o = await oppsett({ kontorReise: true });
+    const fremmedKort = (await prismaTimer.sheetTillegg.findUniqueOrThrow({ where: { id: o.tl } })).kortId;
+    const ftl = await prismaTimer.sheetTillegg.create({
+      data: { sheetId: o.sid, sheetTimerId: null, projectId: P1, tilleggId: TILLEGG, antall: 1, externalCostObjectId: null, kortId: fremmedKort },
+    });
+    const ful = await prismaTimer.sheetUtlegg.create({
+      data: { sheetId: o.sid, sheetTimerId: null, projectId: P1, expenseCategoryId: KATEGORI, belop: 50, ordningVedFoering: "utlegg", externalCostObjectId: null, kortId: fremmedKort },
+    });
+    const foer = [ (await prismaTimer.sheetTillegg.findUniqueOrThrow({ where: { id: ftl.id } })).kortId, (await prismaTimer.sheetUtlegg.findUniqueOrThrow({ where: { id: ful.id } })).kortId ];
+    const delB = (fra: string, til: string, timer: number, eco: string | null) => ({ ...del(fra, til, timer, eco), byggeplassId: BYGGEPLASS_1 });
+    await splitt(o, [delB("07:00", "11:00", 4, ECO_2), delB("11:00", "15:00", 4, ECO_1)], {
+      maskiner: [{ id: o.m, timer: [4, 4] }],
+      tillegg: [{ id: o.tl, del: 0 }],
+      utlegg: [{ id: o.ul, del: 0 }],
+    });
+    const etter = [ (await prismaTimer.sheetTillegg.findUniqueOrThrow({ where: { id: ftl.id } })).kortId, (await prismaTimer.sheetUtlegg.findUniqueOrThrow({ where: { id: ful.id } })).kortId ];
+    expect(etter).toEqual(foer);
+  });
+});
+
 describe("RETUR 2 (c) (Kenneth 2026-11-28 «timerader ble registrert uten å beskrivelse»): delene arver beskrivelsen", () => {
   it("arbeiderens «Del opp»: begge delene har originalens beskrivelse", async () => {
     const o = await oppsett();

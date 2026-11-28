@@ -21,7 +21,7 @@ import { TastaturScrollView } from "./TastaturScrollView";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { X, Plus, Trash2 } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { randomUUID } from "expo-crypto";
 import { hentDatabase } from "../../db/database";
 import { sikreLokalKortId } from "../../services/kortIdLokal";
@@ -39,14 +39,14 @@ import {
   tilleggLocal,
   expenseCategoryLocal,
 } from "../../db/schema";
-import { beregnDelOppFordeling, byggNormtakBruddLinje, reiserForDelOpp, type DelOppFordeling } from "@sitedoc/shared";
+import { beregnDelOppFordeling, byggNormtakBruddLinje, type DelOppFordeling } from "@sitedoc/shared";
 import { trpc } from "../../lib/trpc";
 import { useNettverk } from "../../providers/NettverkProvider";
 import { planleggDelOppLokalt, synketVareFeil, type LokalKoblet } from "../../utils/delOppLokal";
 import { FolgerMedSeksjon, harMobilFolgerMed, type MobilFolgerMed } from "./FolgerMedSeksjon";
 import { hentDagsnormLokalt } from "../../services/arbeidstidSvarKatalog";
 import { finnNormtakArtLokalt, hentReiseLonnsartId } from "../../services/timerKatalog";
-import { lesTimerModusLokalt } from "../../services/organizationSettingKatalog";
+import { lesReiserLokalt } from "../../services/delOppReiserLokalt";
 import { erReiseRadVisning } from "../../utils/reiseRad";
 import { splittDelVerdier, splittNormtakBrudd } from "../../utils/splittFravaer";
 import type { TimerRad, MaskinRad, TilleggRad } from "../../types/timer-detalj";
@@ -723,22 +723,6 @@ export function SplittRadModal(props: Props) {
 
 type LokalDb = NonNullable<ReturnType<typeof hentDatabase>>;
 
-function lesReiserLokalt(db: LokalDb, o: TimerRad): TimerRad[] {
-  if (o.erReise || !o.projectId) return [];
-  const sedel = db.select().from(dagsseddelLocal).where(eq(dagsseddelLocal.id, o.dagsseddelId)).all()[0];
-  const prosjektkort = sedel ? lesTimerModusLokalt(sedel.organizationId) === "prosjektkort" : false;
-  const rader = db
-    .select()
-    .from(sheetTimerLocal)
-    .where(and(eq(sheetTimerLocal.dagsseddelId, o.dagsseddelId), eq(sheetTimerLocal.projectId, o.projectId)))
-    .all();
-  if (prosjektkort) {
-    return rader.filter((r) => r.id !== o.id && r.erReise === true && o.kortId !== null && r.kortId === o.kortId);
-  }
-  const medRetning = (r: TimerRad) => ({ ...r, arbeidReiseRetning: null });
-  const valgt = new Set(reiserForDelOpp(medRetning(o), rader.map(medRetning)).map((r) => r.id));
-  return rader.filter((r) => valgt.has(r.id)).sort((a, b) => (a.fraTid ?? "").localeCompare(b.fraTid ?? ""));
-}
 
 /**
  * Radene som hører til timeraden, lest fra telefonens database: koblede maskiner, ventende og

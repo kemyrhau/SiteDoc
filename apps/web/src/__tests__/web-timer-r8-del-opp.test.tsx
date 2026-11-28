@@ -254,6 +254,10 @@ describe("RETUR 2 (b) — Kenneths testvurdering 2026-11-28: delene kjennes igje
     const felt = screen.getByLabelText(`${m} — ${del2}`);
     const rad = felt.closest("li")!;
     const plass = rad.querySelector('[aria-live="polite"]')!;
+    // RETUR 3 VILKÅR 2: jsdom har ingen layout — klassen er det som holder plassen (én linje høy)
+    // også når meldingen er tom. Uten den er <p> 0 px og feltene hopper som før.
+    expect(plass.tagName).toBe("P");
+    expect(plass.className.split(/\s+/)).toEqual(expect.arrayContaining(["min-h-[1rem]", "leading-4"]));
     expect(plass.textContent).toBe("");
     fireEvent.change(felt, { target: { value: "3" } });
     expect(rad.querySelector('[aria-live="polite"]')).toBe(plass);
