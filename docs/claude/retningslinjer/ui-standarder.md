@@ -101,6 +101,26 @@ Bruk alltid ekte modal-komponent (ikke native `confirm()`) for slett-operasjoner
 
 **Dagsseddelen (runde 9, 2026-11-28, 🟡 `fix/timer-runde9`, ikke merget):** søppelbøtta sletter aldri direkte. Timerad og reise uten maskin bekreftes i «Slette timeraden?» med tid og lønnsart. Med maskin vises dagens tekst og «Slett rad og maskiner». Tillegg, maskin og utlegg bekreftes i `BekreftSlettRad` («Slette raden?», radens navn). Se `apps/web/src/app/dashbord/timer/[id]/page.tsx` (`RaderTimer`, `ReiseLinje`, `RaderTillegg`, `RaderMaskinKompakt`, `RaderUtlegg`) og `apps/web/src/components/timer/BekreftSlettRad.tsx`.
 
+### Modalstørrelse
+
+Kenneth 2026-11-28: «Ta utgangspunkt i en av kodens større modaler. Modalen må ikke skjules under vinduet. Hvis noe informasjon i modalen er større enn vinduet i bredde eller lengde, benytt scroll». 🟡 `fix/modal-mal`, ikke merget.
+
+Mal i [`packages/ui/src/modal.tsx`](../../../packages/ui/src/modal.tsx) (`storrelse`, `bunn`). Utgangspunkt: `RedigerRadModal`, den eneste modalen som allerede holdt seg innenfor vinduet og rullet. Velg størrelse etter innholdet:
+
+| `storrelse` | Bredde | Bruk |
+|---|---|---|
+| `liten` | `max-w-md` (448 px) | Bekreft og slett, ett til to felt |
+| `middels` (standard) | `max-w-lg` (512 px, som før malen) | Skjema med inntil ca. 6 felt |
+| `stor` | `max-w-2xl` (672 px) | Velgere med lister (prosjekt, ansatt, mal), skjema i to kolonner |
+| `ekstraStor` | `max-w-5xl` (1024 px) | Tabeller og flere rader (splitt, rediger sedel, import) |
+
+- **Aldri utenfor vinduet.** Bredden er `calc(100vw - 2rem)` og høyden opptil `min(85vh, 100dvh - 2rem)`, også på mobil-web. Høyden følger innholdet: et kort skjema gir et lavt vindu.
+- **Tittel og knapperad står fast.** Knappene legges i `bunn`. Bare midtfeltet ruller, både loddrett og vannrett. Uten `bunn` står knappene i innholdet, som før.
+- **Bakoverkompatibelt.** En `className` med `max-w-*` eller `max-h-*` overstyrer malen. Kallere uten `storrelse` får `middels`, med samme bredde som før.
+- **Nedtrekk klippes ikke.** `SokbarNedtrekk`, `ProsjektRadVelger` og `MaskinVelger` (uten `iVindu`) legger lista `position: fixed`, målt fra feltet ([`useFlytendeListe`](../../../apps/web/src/hooks/useFlytendeListe.ts)). Lista åpner oppover når det er mindre plass under. Bruk aldri en portal til `document.body`, for den havner under en `showModal()`-dialog (top layer). Nye nedtrekk i modaler bruker samme hook.
+- **Innføring.** Nye modaler velger `storrelse`. Gamle modaler flyttes når de likevel røres; det gjøres ingen massemigrering. Første bruker er «Legg til prosjekt» (`NyProsjektDialog`, `stor`).
+- **Fasit:** [`modal-mal.test.tsx`](../../../apps/web/src/components/__tests__/modal-mal.test.tsx).
+
 ### Nedtrekk med søk (flere enn 5 valg)
 
 Kenneth 2026-11-28: et nedtrekk med **flere enn 5 valg** har søk. 🟡 `fix/timer-runde9`, ikke merget. Gjelder timer-web: registrering og attestering.

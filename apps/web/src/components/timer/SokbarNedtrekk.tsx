@@ -16,6 +16,7 @@ import {
 } from "react";
 import { ChevronDown, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { useFlytendeListe } from "@/hooks/useFlytendeListe";
 
 /**
  * Runde 9 (Kenneth 2026-11-28, ui-standarder § Nedtrekk med søk): nedtrekk med flere enn
@@ -101,6 +102,8 @@ export function SokbarNedtrekk({
   const rotRef = useRef<HTMLDivElement>(null);
   const knappRef = useRef<HTMLButtonElement>(null);
   const listeId = useId();
+  // Modal-malen (2026-11-28): lista flyter `fixed` fra feltet, så en modal aldri klipper den.
+  const listeStil = useFlytendeListe(knappRef, apen, 300, 448);
 
   useEffect(() => {
     if (!apen) return;
@@ -228,7 +231,11 @@ export function SokbarNedtrekk({
         />
       )}
       {apen && (
-        <div className="absolute left-0 z-50 mt-1 min-w-full max-w-[min(28rem,90vw)] rounded border border-gray-200 bg-white shadow-lg">
+        <div
+          data-flytende-liste=""
+          style={listeStil}
+          className="fixed z-50 flex flex-col overflow-hidden rounded border border-gray-200 bg-white shadow-lg"
+        >
           <div className="border-b border-gray-100 p-2">
             <div className="relative">
               <Search className="absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" aria-hidden />
@@ -248,7 +255,7 @@ export function SokbarNedtrekk({
               />
             </div>
           </div>
-          <ul id={listeId} role="listbox" aria-label={ariaLabel} className="max-h-60 overflow-y-auto py-1">
+          <ul id={listeId} role="listbox" aria-label={ariaLabel} className="max-h-60 min-h-0 overflow-y-auto py-1">
             {filtrerte.length === 0 ? (
               <li className="px-3 py-2 text-sm text-gray-500">{t("sokbarNedtrekk.ingenTreff")}</li>
             ) : (

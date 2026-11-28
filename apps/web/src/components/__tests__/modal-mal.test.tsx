@@ -1,0 +1,192 @@
+// @vitest-environment jsdom
+/**
+ * Modal-malen (Kenneth 2026-11-28 «6.ja. Ta utgangspunkt i en av kodens større modaler. Modalen må
+ * ikke skjules under vinduet. Hvis noe informasjon i modalen er større enn vinduet i bredde eller
+ * lengde, benytt scroll» · «nytt prosjekt. modalen er alt for liten. nedtreksmenyen viser noe
+ * annet enn prosjekter»). Regel: `ui-standarder.md` § Modalstørrelse.
+ *
+ * jsdom har ingen layout: størrelse, vindusgrense og rulling vaktes på klassene som gir dem
+ * (målt i Chromium, skjermbilder i leveransen), plasseringen av nedtrekk på den rene funksjonen.
+ * Negativkontroll: mot `modal.tsx`/nedtrekkene på develop `1c288cbd` feiler disse.
+ */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { Modal, MODAL_BREDDE } from "@sitedoc/ui";
+import { beregnFlytendePlass } from "@/hooks/useFlytendeListe";
+import { SokbarNedtrekk } from "@/components/timer/SokbarNedtrekk";
+import { ProsjektRadVelger, ordneForVelger } from "@/components/timer/ProsjektRadVelger";
+
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({ t: (k: string) => k, i18n: { language: "nb" } }),
+}));
+
+beforeAll(() => {
+  // <dialog>.showModal finnes ikke i jsdom.
+  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+    this.removeAttribute("open");
+  };
+});
+afterEach(cleanup);
+
+function vis(props: Partial<Parameters<typeof Modal>[0]> = {}) {
+  render(
+    <Modal open onClose={() => {}} title="Tittel" {...props}>
+      <p>innhold</p>
+    </Modal>,
+  );
+  const dialog = document.querySelector("dialog")!;
+  return {
+    dialog,
+    klasser: dialog.className.split(/\s+/),
+    tittel: dialog.querySelector("[data-modal-tittel]") as HTMLElement | null,
+    innhold: dialog.querySelector("[data-modal-innhold]") as HTMLElement | null,
+    bunn: dialog.querySelector("[data-modal-bunn]") as HTMLElement | null,
+  };
+}
+
+describe("Modal-malen — størrelse", () => {
+  it("fire størrelser; standard er middels = max-w-lg (bredden før malen)", () => {
+    expect(MODAL_BREDDE).toEqual({ liten: "max-w-md", middels: "max-w-lg", stor: "max-w-2xl", ekstraStor: "max-w-5xl" });
+    expect(vis().klasser).toContain("max-w-lg");
+  });
+  it.each([
+    ["liten", "max-w-md"],
+    ["stor", "max-w-2xl"],
+    ["ekstraStor", "max-w-5xl"],
+  ] as const)("storrelse=%s gir %s", (storrelse, klasse) => {
+    const { klasser } = vis({ storrelse });
+    expect(klasser).toContain(klasse);
+    expect(klasser).not.toContain("max-w-lg");
+  });
+  it("bakoverkompatibelt: className med max-w-* overstyrer malen", () => {
+    const { klasser } = vis({ className: "max-w-6xl", storrelse: "stor" });
+    expect(klasser).toContain("max-w-6xl");
+    expect(klasser.filter((k) => k.startsWith("max-w-"))).toEqual(["max-w-6xl"]);
+  });
+});
+
+describe("Modal-malen — vindusgrense", () => {
+  it("bredde og høyde er begrenset til vinduet med marg (også mobil-web)", () => {
+    const { klasser } = vis();
+    expect(klasser).toContain("w-[calc(100vw-2rem)]");
+    expect(klasser).toContain("max-h-[min(85vh,calc(100dvh-2rem))]");
+    expect(klasser).not.toContain("w-full");
+  });
+  it("className med max-h-* overstyrer høyden (RedigerRadModal 90vh)", () => {
+    const { klasser } = vis({ className: "max-h-[90vh] max-w-4xl" });
+    expect(klasser.filter((k) => k.startsWith("max-h-"))).toEqual(["max-h-[90vh]"]);
+  });
+  it("en lukket dialog vises ikke: flex bare når åpen (open:flex), aldri fast display", () => {
+    const { klasser } = vis();
+    expect(klasser).toContain("open:flex");
+    expect(klasser).not.toContain("flex");
+    expect(klasser).toContain("overflow-hidden");
+  });
+});
+
+describe("Modal-malen — fast tittel og knapperad, midten ruller", () => {
+  it("tittel og bunn står fast (shrink-0); midtfeltet ruller begge veier", () => {
+    const { tittel, innhold, bunn } = vis({ bunn: <button>Lagre</button> });
+    expect(tittel?.className).toMatch(/\bshrink-0\b/);
+    expect(innhold?.className).toMatch(/\boverflow-auto\b/);
+    expect(innhold?.className).toMatch(/\bmin-h-0\b/);
+    expect(innhold?.className).toMatch(/\bflex-1\b/);
+    expect(bunn?.className).toMatch(/\bshrink-0\b/);
+    expect(bunn?.textContent).toBe("Lagre");
+    expect(innhold?.contains(bunn!)).toBe(false);
+  });
+  it("uten bunn: ingen fast rad, innholdet som før", () => {
+    const { bunn, innhold } = vis();
+    expect(bunn).toBeNull();
+    expect(innhold?.textContent).toBe("innhold");
+  });
+  it("tittel-avstand 16 px delt pb-2 + pt-2, så negativ toppmarg i innholdet ikke klippes", () => {
+    const { tittel, innhold } = vis();
+    expect(tittel?.className).toMatch(/\bpb-2\b/);
+    expect(innhold?.className).toMatch(/\bpt-2\b/);
+  });
+});
+
+describe("Nedtrekk i modal klippes ikke — position: fixed fra feltet", () => {
+  const vindu = { bredde: 1280, hoyde: 800 };
+  it("under feltet når det er plass; høyden kappes til plassen", () => {
+    const s = beregnFlytendePlass({ top: 100, bottom: 136, left: 200, width: 300 }, vindu, 288);
+    expect(s).toMatchObject({ position: "fixed", top: 140, left: 200, minWidth: 300, maxHeight: 288 });
+    expect(s.bottom).toBeUndefined();
+    const lav = beregnFlytendePlass({ top: 500, bottom: 536, left: 200, width: 300 }, vindu, 400);
+    expect(lav.maxHeight).toBe(800 - 536 - 12);
+  });
+  it("over feltet når det er lite plass under og mer over", () => {
+    const s = beregnFlytendePlass({ top: 700, bottom: 736, left: 200, width: 300 }, vindu, 288);
+    expect(s.top).toBeUndefined();
+    expect(s.bottom).toBe(800 - 700 + 4);
+    expect(s.maxHeight).toBe(288);
+  });
+  it("aldri utenfor høyre kant eller bredere enn vinduet (mobil 375 px)", () => {
+    const s = beregnFlytendePlass({ top: 100, bottom: 136, left: 300, width: 200 }, { bredde: 375, hoyde: 700 }, 288, 448);
+    expect(s.left).toBe(375 - 8 - 200);
+    expect((s.left as number) + (s.maxWidth as number)).toBeLessThanOrEqual(375 - 8);
+  });
+
+  it("SokbarNedtrekk: åpen liste er fixed, ikke absolute", () => {
+    render(
+      <SokbarNedtrekk aria-label="Art" value="" onChange={() => {}} className="w-full">
+        <option value="">—</option>
+        {["a", "b", "c", "d", "e", "f"].map((v) => (
+          <option key={v} value={v}>
+            {v}
+          </option>
+        ))}
+      </SokbarNedtrekk>,
+    );
+    fireEvent.click(screen.getByRole("combobox"));
+    const liste = document.querySelector("[data-flytende-liste]") as HTMLElement;
+    expect(liste.className).toMatch(/\bfixed\b/);
+    expect(liste.className).not.toMatch(/\babsolute\b/);
+    expect(liste.style.position).toBe("fixed");
+  });
+
+  const PROSJEKTER = [
+    { id: "i1", name: "Verksted/maskinvedlikehold", internalProjectNumber: null, type: "internt" },
+    { id: "i2", name: "Internt arbeid", internalProjectNumber: null, type: "internt" },
+    { id: "k1", name: "Sitedoc Boligfelt B12", internalProjectNumber: "12345", type: "kunde" },
+    { id: "k2", name: "Test prosjekt Røstbakken", internalProjectNumber: null, type: "kunde" },
+  ];
+  it("ProsjektRadVelger: åpen liste er fixed; kundeprosjekter før de interne", () => {
+    render(<ProsjektRadVelger valgtId={null} onVelg={() => {}} prosjekter={PROSJEKTER} />);
+    fireEvent.click(screen.getByRole("button"));
+    const liste = document.querySelector("[data-flytende-liste]") as HTMLElement;
+    expect(liste.className).toMatch(/\bfixed\b/);
+    expect(liste.className).not.toMatch(/\babsolute\b/);
+    expect(liste.style.position).toBe("fixed");
+    const tekst = Array.from(liste.querySelectorAll("li")).map((li) => li.textContent);
+    expect(tekst).toEqual([
+      "prosjektVelger.alleProsjekter",
+      "Sitedoc Boligfelt B12" + "12345",
+      "Test prosjekt Røstbakken",
+      "timer.internt",
+      "Verksted/maskinvedlikehold" + "timer.internt",
+      "Internt arbeid" + "timer.internt",
+    ]);
+  });
+  it("ordneForVelger: ingen prosjekter forsvinner, rekkefølgen i gruppa står", () => {
+    const { prosjekter, interne } = ordneForVelger(PROSJEKTER);
+    expect(prosjekter.map((p) => p.id)).toEqual(["k1", "k2"]);
+    expect(interne.map((p) => p.id)).toEqual(["i1", "i2"]);
+  });
+});
+
+describe("«Legg til prosjekt» bruker malen som stor", () => {
+  const kilde = readFileSync(resolve(__dirname, "../../app/dashbord/timer/[id]/page.tsx"), "utf-8");
+  const dialog = kilde.slice(kilde.indexOf("function NyProsjektDialog("));
+  const modal = dialog.slice(dialog.indexOf("<Modal"), dialog.indexOf("</Modal>"));
+  it("storrelse=stor og knapperaden (Avbryt + Legg til) i bunn", () => {
+    expect(modal).toMatch(/storrelse="stor"/);
+    expect(modal).toMatch(/bunn=\{[\s\S]*handling\.avbryt[\s\S]*handling\.leggTil[\s\S]*\}\s*>/);
+  });
+});

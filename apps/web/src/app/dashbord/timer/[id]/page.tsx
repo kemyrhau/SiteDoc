@@ -7930,7 +7930,7 @@ function NyProsjektDialog({
   onLukk,
 }: {
   tittel?: string;
-  ledigeProsjekter: Array<{ id: string; name: string; internalProjectNumber: string | null }>;
+  ledigeProsjekter: Array<{ id: string; name: string; internalProjectNumber: string | null; type?: string }>;
   onVelg: (id: string) => void;
   onLukk: () => void;
 }) {
@@ -7938,14 +7938,15 @@ function NyProsjektDialog({
   const [valgtId, setValgtId] = useState<string | null>(null);
 
   return (
-    <Modal open={true} onClose={onLukk} title={tittel ?? t("timer.leggTilProsjekt")}>
-      <div className="space-y-4">
-        <ProsjektRadVelger
-          valgtId={valgtId}
-          onVelg={setValgtId}
-          prosjekter={ledigeProsjekter}
-        />
-        <div className="flex justify-end gap-3 pt-2">
+    // Modal-malen (Kenneth 2026-11-28 «nytt prosjekt. modalen er alt for liten»): `stor`, og
+    // knapperaden står fast nederst. Prosjektlista flyter `fixed` og klippes ikke av vinduet.
+    <Modal
+      open={true}
+      onClose={onLukk}
+      title={tittel ?? t("timer.leggTilProsjekt")}
+      storrelse="stor"
+      bunn={
+        <>
           <Button type="button" variant="secondary" onClick={onLukk}>
             {t("handling.avbryt")}
           </Button>
@@ -7958,8 +7959,14 @@ function NyProsjektDialog({
               {t("handling.leggTil")}
             </Button>
           </KnappMedForklaring>
-        </div>
-      </div>
+        </>
+      }
+    >
+      <ProsjektRadVelger
+        valgtId={valgtId}
+        onVelg={setValgtId}
+        prosjekter={ledigeProsjekter}
+      />
     </Modal>
   );
 }
