@@ -4,7 +4,7 @@
 // Bruker splittRad-mutation fra T7-2c1. Sum av split-rader må === original
 // (server-side toleranse Math.abs(diff) < 0.001).
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { formaterTimer } from "@/lib/tallformat";
 import { Plus } from "lucide-react";
@@ -14,7 +14,7 @@ import { trpc } from "@/lib/trpc";
 import { RedigerTimerRad } from "./RedigerTimerRad";
 import { RedigerTilleggRad } from "./RedigerTilleggRad";
 import { RedigerMaskinRad } from "./RedigerMaskinRad";
-import { FolgerMedSeksjon, beregnFolgerMed, harFolgerMed } from "./FolgerMedSeksjon";
+import { FolgerMedSeksjon, beregnFolgerMed, delEtikett, harFolgerMed } from "./FolgerMedSeksjon";
 import type { DelOppFordeling } from "@sitedoc/shared";
 import type {
   RedigerTimerRadData,
@@ -191,6 +191,11 @@ export function SplittRadModal(props: Props) {
     () => (folgerMedData && harFolgerMed(folgerMedData) ? beregnFolgerMed(delOppDeler, folgerMedData, folgerMedValg) : null),
     [folgerMedData, delOppDeler, folgerMedValg],
   );
+  // RETUR 2 (b), Kenneth 2026-11-28: avvisningsteksten gjaldt verdiene da Lagre ble trykket —
+  // den forsvinner når arbeideren retter, i stedet for å bli stående til neste lagring.
+  useEffect(() => {
+    setFeil(null);
+  }, [splitTimer, splitTillegg, splitMaskin, folgerMedValg]);
 
   // Running sum based on radType
   const splitSum = useMemo(() => {
@@ -431,15 +436,18 @@ export function SplittRadModal(props: Props) {
           <div className="space-y-2 overflow-x-auto">
             {props.radType === "timer" &&
               splitTimer.map((rad, i) => (
-                <RedigerTimerRad
-                  key={rad.key}
-                  organizationId={props.organizationId}
-                  rad={rad}
-                  prosjekter={props.prosjekter}
-                  tidsrundingMinutter={props.tidsrundingMinutter}
-                  onChange={(felt) => oppdaterTimer(rad.key, felt)}
-                  onSlett={i === 0 ? () => {} : () => slettRad(rad.key)}
-                />
+                <div key={rad.key}>
+                  {/* RETUR 2 (b): delens navn, samme som i «Følger med». */}
+                  {folgerMed && <p className="mb-1 text-xs font-medium text-gray-600">{delEtikett(t, i, rad)}</p>}
+                  <RedigerTimerRad
+                    organizationId={props.organizationId}
+                    rad={rad}
+                    prosjekter={props.prosjekter}
+                    tidsrundingMinutter={props.tidsrundingMinutter}
+                    onChange={(felt) => oppdaterTimer(rad.key, felt)}
+                    onSlett={i === 0 ? () => {} : () => slettRad(rad.key)}
+                  />
+                </div>
               ))}
             {props.radType === "tillegg" &&
               splitTillegg.map((rad, i) => (

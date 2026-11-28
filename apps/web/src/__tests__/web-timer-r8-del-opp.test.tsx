@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { render, cleanup, screen, fireEvent } from "@testing-library/react";
+import { render, cleanup, screen, fireEvent, act } from "@testing-library/react";
 
 /**
  * Runde 8 timer (Kenneth 2026-11-28 «Ja, begge»): «Følger med» i arbeiderens «Del opp» av en timerad.
@@ -11,7 +11,12 @@ import { render, cleanup, screen, fireEvent } from "@testing-library/react";
 
 const h = vi.hoisted(() => {
   const data: Record<string, unknown> = {};
-  const kall = { mutate: [] as unknown[], query: [] as string[], refetch: 0 };
+  const kall = {
+    mutate: [] as unknown[],
+    query: [] as string[],
+    refetch: 0,
+    onError: undefined as ((e: { message: string }) => void) | undefined,
+  };
   const queryFeil = { aktiv: false };
   const lag = (sti: string[]): unknown =>
     new Proxy(() => {}, {
@@ -29,7 +34,11 @@ const h = vi.hoisted(() => {
               refetch: () => { kall.refetch++; return Promise.resolve(); },
             };
           };
-        if (p === "useMutation") return () => ({ mutate: (i: unknown) => kall.mutate.push(i), isPending: false });
+        if (p === "useMutation")
+          return (opts?: { onError?: (e: { message: string }) => void }) => {
+            kall.onError = opts?.onError;
+            return { mutate: (i: unknown) => kall.mutate.push(i), isPending: false };
+          };
         if (p === "useUtils") return () => lag([]);
         if (p === "invalidate") return () => Promise.resolve();
         return lag([...sti, p]);
@@ -104,8 +113,8 @@ function delOpp() {
 }
 
 const tall = (navn: string) => (screen.getByLabelText(navn) as HTMLInputElement).value;
-const del1 = 'timer.splitt.del{"nr":1} (07:00–13:00)';
-const del2 = 'timer.splitt.del{"nr":2} (13:00–15:00)';
+const del1 = 'timer.splitt.del{"nr":1} · 07:00–13:00';
+const del2 = 'timer.splitt.del{"nr":2} · 13:00–15:00';
 
 beforeEach(() => {
   h.data["timer.dagsseddel.delOppKoblet"] = KOBLET;
@@ -225,5 +234,38 @@ describe("Runde 8 — «Følger med» i arbeiderens Del opp", () => {
     expect(lagre.disabled).toBe(true);
     fireEvent.click(lagre);
     expect(h.kall.mutate).toHaveLength(0);
+  });
+});
+
+describe("RETUR 2 (b) — Kenneths testvurdering 2026-11-28: delene kjennes igjen, feltene står stille", () => {
+  const m = 'timer.splitt.folgerMed.maskin: Gravemaskin · 8,0 t';
+
+  it("hver del-rad viser delnavnet med klokka, likt med «Følger med»", () => {
+    vis(true);
+    delOpp();
+    for (const navn of [del1, del2]) {
+      expect(screen.getAllByText(navn).some((e) => e.tagName === "P")).toBe(true);
+    }
+  });
+
+  it("summeldingen har fast plass: samme element før og etter feil, så feltene ikke flytter seg", () => {
+    vis(true);
+    delOpp();
+    const felt = screen.getByLabelText(`${m} — ${del2}`);
+    const rad = felt.closest("li")!;
+    const plass = rad.querySelector('[aria-live="polite"]')!;
+    expect(plass.textContent).toBe("");
+    fireEvent.change(felt, { target: { value: "3" } });
+    expect(rad.querySelector('[aria-live="polite"]')).toBe(plass);
+    expect(plass.textContent).toContain("timer.splitt.folgerMed.sumFeil");
+  });
+
+  it("serverens avvisning forsvinner når arbeideren retter verdiene", () => {
+    vis(true);
+    delOpp();
+    act(() => h.kall.onError?.({ message: "END-002: maskin 6 t, arbeid 4 t." }));
+    expect(screen.getByText("END-002: maskin 6 t, arbeid 4 t.")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(`${m} — ${del1}`), { target: { value: "5" } });
+    expect(screen.queryByText("END-002: maskin 6 t, arbeid 4 t.")).toBeNull();
   });
 });

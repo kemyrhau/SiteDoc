@@ -3930,7 +3930,12 @@ async function skrivDelOppTimer(
     lest: DelOppLest;
     fordeling: DelOppFordeling;
   },
-): Promise<{ maskinPrDel: Map<string, Map<number, string>>; reiseTilDel: { id: string; del: number }[] }> {
+): Promise<{
+  maskinPrDel: Map<string, Map<number, string>>;
+  reiseTilDel: { id: string; del: number }[];
+  tilleggTilDel: { id: string; del: number }[];
+  utleggTilDel: { id: string; del: number }[];
+}> {
   const { original, deler, delIder, lest, fordeling } = a;
   const byggeplassFor = (i: number, lagret: string | null) =>
     (deler[i]!.byggeplassId ?? null) !== (original.byggeplassId ?? null) ? (deler[i]!.byggeplassId ?? null) : lagret;
@@ -4001,7 +4006,7 @@ async function skrivDelOppTimer(
       organizationId: a.organizationId,
     });
   }
-  return { maskinPrDel, reiseTilDel: fordeling.reiser };
+  return { maskinPrDel, reiseTilDel: fordeling.reiser, tilleggTilDel: fordeling.tillegg, utleggTilDel: fordeling.utlegg };
 }
 
 /**
@@ -11621,6 +11626,9 @@ export const dagsseddelRouter = router({
                   (original as { vehicleId: string | null }).vehicleId ?? null,
                 // LAG 2: arv hele reise-sporet (samme arbeid → samme spor).
                 ...arvReiseSpor(original as ReiseSporKilde),
+                // RETUR 2 (c), Kenneth 2026-11-28 «timerader ble registrert uten å beskrivelse»:
+                // alle delene får originalens beskrivelse, som `splittRad` (w10a A9) og `delJobb`.
+                beskrivelse: (original as { beskrivelse: string | null }).beskrivelse ?? null,
                 kortId: splittKort(rad),
             });
             delIder.push(skrevet.id);
@@ -11642,13 +11650,23 @@ export const dagsseddelRouter = router({
           // w9: kort-id før vakten, så delene vurderes i jobben de havner i.
           const { kortIdFor } = await sikreKortId(tx, sheet.id, { kontekst: splittKontekst });
           // (b) Reisen står i kortet til delen den hører til (også en reise ført som arbeidstid).
-          if (skrevetDelOpp.reiseTilDel.length > 0) {
-            for (const r of skrevetDelOpp.reiseTilDel) {
-              const kortId = kortIdFor.get(delIder[r.del]!) ?? null;
-              if (kortId) await tx.sheetTimer.update({ where: { id: r.id }, data: { kortId } });
-            }
-            await sikreKortId(tx, sheet.id);
+          // RETUR 2 (a): tillegg og utlegg likeså — som ved føring står de i timeradens kort;
+          // uten dette ga radens egen byggeplass (ofte ingen) egne jobber hos leder.
+          const delKort = (del: number) => kortIdFor.get(delIder[del]!) ?? null;
+          const { reiseTilDel, tilleggTilDel, utleggTilDel } = skrevetDelOpp;
+          for (const r of reiseTilDel) {
+            const kortId = delKort(r.del);
+            if (kortId) await tx.sheetTimer.update({ where: { id: r.id }, data: { kortId } });
           }
+          for (const r of tilleggTilDel) {
+            const kortId = delKort(r.del);
+            if (kortId) await tx.sheetTillegg.update({ where: { id: r.id }, data: { kortId } });
+          }
+          for (const r of utleggTilDel) {
+            const kortId = delKort(r.del);
+            if (kortId) await tx.sheetUtlegg.update({ where: { id: r.id }, data: { kortId } });
+          }
+          if (reiseTilDel.length + tilleggTilDel.length + utleggTilDel.length > 0) await sikreKortId(tx, sheet.id);
           await krevIngenNyeMaskinBrudd(tx, ctx.prismaMaskin, sheet.id, maskinFoer);
         });
         vareIkkeFlyttet = await skrivDelOppVarer(ctx, {

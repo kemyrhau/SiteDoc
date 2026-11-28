@@ -57,13 +57,22 @@ type Props = {
   valg: Partial<DelOppFordeling>;
 };
 
+/**
+ * RETUR 2 (b), Kenneth 2026-11-28: «Del 1 · 07:00–11:00» — samme navn på del-raden i vinduet og i
+ * «Følger med», så delene kjennes igjen. Klokkereferansen står («ikke ta bort denne»).
+ */
+export function delEtikett(
+  t: (nokkel: string, p?: Record<string, unknown>) => string,
+  i: number,
+  del: { fraTid?: string | null; tilTid?: string | null },
+): string {
+  const tid = del.fraTid && del.tilTid ? ` · ${del.fraTid}–${del.tilTid}` : "";
+  return `${t("timer.splitt.del", { nr: i + 1 })}${tid}`;
+}
+
 export function FolgerMedSeksjon({ deler, data, fordeling, feil, onEndre, valg }: Props) {
   const { t } = useTranslation();
-  const delNavn = (i: number) => {
-    const d = deler[i]!;
-    const tid = d.fraTid && d.tilTid ? ` (${d.fraTid}–${d.tilTid})` : "";
-    return `${t("timer.splitt.del", { nr: i + 1 })}${tid}`;
-  };
+  const delNavn = (i: number) => delEtikett(t, i, deler[i]!);
   const erstatt = <T extends { id: string }>(liste: T[] | undefined, ny: T): T[] => [
     ...(liste ?? []).filter((x) => x.id !== ny.id),
     ny,
@@ -114,7 +123,10 @@ export function FolgerMedSeksjon({ deler, data, fordeling, feil, onEndre, valg }
             </label>
           ))}
         </div>
-        {tekst && <p className="text-xs text-red-600">{tekst}</p>}
+        {/* RETUR 2 (b): plassen står fast, så feltene ikke hopper mens man skriver. */}
+        <p className="min-h-[1rem] text-xs leading-4 text-red-600" aria-live="polite">
+          {tekst ?? ""}
+        </p>
       </li>
     );
   };

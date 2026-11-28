@@ -455,3 +455,35 @@ describe("Testfunn steg 2 (Kenneth 2026-11-28, forslaget godkjent): reiser velge
     }
   });
 });
+
+describe("RETUR 2 (a) (Kenneth 2026-11-28 testvurdering): tillegg og utlegg følger delen sin i kortet", () => {
+  const delB = (fra: string, til: string, timer: number, eco: string | null) => ({ ...del(fra, til, timer, eco), byggeplassId: BYGGEPLASS_1 });
+
+  it("timerad på byggeplass, tillegg og utlegg uten: etter splitten står de i delens kort, ikke i egne jobber", async () => {
+    const o = await oppsett({ kontorReise: true });
+    await splitt(o, [delB("07:00", "11:00", 4, ECO_2), delB("11:00", "15:00", 4, ECO_1)], {
+      maskiner: [{ id: o.m, timer: [4, 4] }],
+      tillegg: [{ id: o.tl, del: 1 }],
+      utlegg: [{ id: o.ul, del: 0 }],
+    });
+    const d2 = await del2Id(o);
+    const [del1, del2] = [await timerad(o.r1), await timerad(d2)];
+    const tl = await prismaTimer.sheetTillegg.findUniqueOrThrow({ where: { id: o.tl } });
+    const ul = await prismaTimer.sheetUtlegg.findUniqueOrThrow({ where: { id: o.ul } });
+    expect([tl.sheetTimerId, tl.externalCostObjectId, tl.kortId]).toEqual([d2, ECO_1, del2.kortId]);
+    expect([ul.sheetTimerId, ul.externalCostObjectId, ul.kortId]).toEqual([o.r1, ECO_2, del1.kortId]);
+  });
+});
+
+describe("RETUR 2 (c) (Kenneth 2026-11-28 «timerader ble registrert uten å beskrivelse»): delene arver beskrivelsen", () => {
+  it("arbeiderens «Del opp»: begge delene har originalens beskrivelse", async () => {
+    const o = await oppsett();
+    await prismaTimer.sheetTimer.update({ where: { id: o.r1 }, data: { beskrivelse: "Forskaling vegg akse 3" } });
+    await splitt(o, [del("07:00", "11:00", 4, ECO_2), del("11:00", "15:00", 4, ECO_1)], {});
+    const d2 = await del2Id(o);
+    expect([(await timerad(o.r1)).beskrivelse, (await timerad(d2)).beskrivelse]).toEqual([
+      "Forskaling vegg akse 3",
+      "Forskaling vegg akse 3",
+    ]);
+  });
+});

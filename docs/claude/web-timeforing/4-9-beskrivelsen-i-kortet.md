@@ -38,6 +38,8 @@ tar beskrivelsens plass, og at dagens kommentar ikke vises.
    jobben med kommentar. Retting av teksten følger w3, der jobben føres som én flate.
 6. **✂ arver beskrivelsen** (FA42). De nye delene får originalens tekst, slik «Del opp» alt gjør. Det er én linje
    på serveren og lukker et hull: i dag mister de nye delene teksten i rapporten og eksporten.
+   🟡 Status 2026-11-28: lederens splitt (`splittRad`, w10a A9) og arbeiderens «Del opp» (`splittRadEier`,
+   runde 8 RETUR 2 (c), `fix/timer-runde8`, ikke merget) arver beskrivelsen — `apps/api/src/routes/timer/dagsseddel.ts`.
 7. **Kolonnen «Beskrivelse» står som i dag.** Den er ikke i kjernen (B13 A, 13 kolonner), og kan slås på.
 8. ⚠️ **Reisens eget kort slik § 4.7 punkt 4 beskrev det, er utgått** (B32 B). Et kort med bare reise viser ikke
    del 3 «Hva gjorde du?» (w10 A6), og ruta står i del 8 «Reise» (§ 4.11 del C).
