@@ -1014,6 +1014,8 @@ Kenneths merknader fra runde 9-testen (2026-11-28). Målt på develop `d2856748`
 - **Lista dekker aldri Lagre (`SokbarNedtrekk`):** `regnListePlass` regner plassen over og under knappen. Plassen avgrenses av nærmeste dialog og viewporten, minus fast innhold merket `data-fast-bunn` / `data-fast-topp`.
   - Merket fast innhold: knapperaden i `TimerRadDialog` og linjen med Lagre i `RedigerRadModal`.
   - Får lista plass under, åpnes den nedover som før. Ellers åpnes den mot siden med mest plass, og listehøyden begrenses til plassen.
+  - Grense: listedelen er minst 80 px (pluss søkefeltet, 52 px). Er plassen mindre enn det, i et ekstremt lavt vindu, kan lista fortsatt dekke Lagre.
+  - Tester: `SokbarNedtrekk.test.tsx` § «Runde 10». Knapperaden, headeren og dialogkanten har hver sin test som blir rød når den delen av beregningen fjernes.
   - Målt i Chromium-kopi med testpanel 260, viewport 800 og 1000: Lagre er synlig med lista åpen. På develop dekket lista Lagre ved høyde 800.
 - **Forklaringen over vinduet (`packages/ui/src/tooltip.tsx`):** `Modal` åpnes med `showModal()` og ligger i nettleserens topplag. En tooltip portalet til body lå derfor under vinduet, uansett `z-index`.
   - Nå portales tooltipen til nærmeste `<dialog>` når triggeren står i en. Ellers portales den til body som før.

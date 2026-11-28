@@ -28,7 +28,8 @@ import { useTranslation } from "react-i18next";
  * - Runde 10 (Kenneth 2026-11-28: «jeg må velge lønnsart og klikke i kanten for at lagre skal vises
  *   igjen»): lista åpnes nedover når den får plass, ellers mot siden med mest plass, og høyden
  *   begrenses til plassen. Plassen regnes innenfor nærmeste dialog og viewporten, minus fast
- *   innhold merket `data-fast-bunn` / `data-fast-topp` (knapperaden med Lagre), så den dekkes aldri.
+ *   innhold merket `data-fast-bunn` / `data-fast-topp` (knapperaden med Lagre). Grense: listedelen er
+ *   minst `MIN_LISTE` — i et ekstremt lavt vindu kan den fortsatt dekke.
  */
 export const SOK_TERSKEL = 5;
 

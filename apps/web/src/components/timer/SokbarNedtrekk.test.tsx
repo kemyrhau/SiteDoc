@@ -94,6 +94,32 @@ describe("Runde 10 — lista dekker aldri Lagre", () => {
     expect(liste.style.maxHeight).toBe("164px");
   });
 
+  // RETUR 1 (Kontrollør VILKÅR 1): knapperaden ligger OVER dialogkanten — bare `data-fast-bunn`
+  // avgjør. Uten den: under = 540 − 236 − 8 = 296 > over 172 → ned over Lagre.
+  it("knapperaden i bunn avgjør alene: lista åpnes oppover, ikke over Lagre", () => {
+    const { boks, liste } = medRekt({ top: 200, bottom: 236 }, { top: 400, bottom: 540 });
+    // under = 400 − 236 − 8 = 156; over = 200 − 20 − 8 = 172 → opp, 172 − 52 = 120.
+    expect(boks.getAttribute("data-retning")).toBe("opp");
+    expect(liste.style.maxHeight).toBe("120px");
+  });
+
+  // RETUR 1 (Kontrollør VILKÅR 2): bare den faste headeren (Lagre i «Rediger arbeid») avgjør.
+  // Uten den: over = 300 − 20 − 8 = 272 > under 196 → opp over headeren.
+  it("fast header øverst avgjør alene: lista åpnes nedover, ikke over headeren", () => {
+    const { boks, liste } = medRekt({ top: 300, bottom: 336 }, null, { top: 20, bottom: 200 });
+    // under = 540 − 336 − 8 = 196; over = 300 − 200 − 8 = 92 → ned, 196 − 52 = 144.
+    expect(boks.getAttribute("data-retning")).toBe("ned");
+    expect(liste.style.maxHeight).toBe("144px");
+  });
+
+  // RETUR 1 (Kontrollør-funn T5): uten fast innhold avgjør dialogens bunn, ikke viewporten (768).
+  it("uten fast innhold: dialogens bunn avgjør", () => {
+    const { boks, liste } = medRekt({ top: 400, bottom: 436 }, null);
+    // under = 540 − 436 − 8 = 96; over = 400 − 20 − 8 = 372 → opp, 320.
+    expect(boks.getAttribute("data-retning")).toBe("opp");
+    expect(liste.style.maxHeight).toBe("320px");
+  });
+
   it("knapperadene er merket som fast innhold", () => {
     const les = (sti: string) => readFileSync(resolve(__dirname, sti), "utf8");
     expect(les("../../app/dashbord/timer/[id]/page.tsx")).toMatch(/data-testid="timerrad-knapper"[^>]*data-fast-bunn=""/);
