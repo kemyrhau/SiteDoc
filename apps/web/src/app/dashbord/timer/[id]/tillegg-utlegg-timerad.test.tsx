@@ -4,8 +4,11 @@
  * må knyttes til menneskets timer · reisetid og knyttes til prosjekt»; «disse endringene gjelder
  * dagskort. Ikke rør prosjektkort registreringen»). Dagskortets tillegg- og utleggsvindu får
  * «Timerad»: prosjektets arbeid og reise, forvalgt når det er én, radens egen ved redigering.
- * Lagre krever valg; «Legg til» kommer med første timerad. Uten timerader (prosjektkort / fra en
- * jobb) ingen velger og payload som før. Dag #7 (`testdata-dag7.ts`): r1 og r2 på p1.
+ * Uten timerader (prosjektkort / fra en jobb) ingen velger og payload som før.
+ * Runde 11 (Kenneth 2026-11-28: «diett og tillegg trenger i utgangspunktet ikke en timerad»,
+ * «Ja, valgfri»): «Ingen timerad» øverst og forvalgt for ny rad, Lagre er aldri sperret av
+ * velgeren, «Legg til» står også i et prosjekt uten timer, og uten timerad velges underprosjekt.
+ * Dag #7 (`testdata-dag7.ts`): r1 og r2 på p1, r2 i underprosjekt e1.
  */
 import type { ReactNode } from "react";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
@@ -91,6 +94,8 @@ const knapper = (navn: string) => screen.queryAllByRole("button", { name: new Re
 const dialog = () => screen.getByRole("dialog");
 const lagre = () => within(dialog()).getByRole("button", { name: "handling.lagre" }) as HTMLButtonElement;
 const velger = () => within(dialog()).getByTestId("timerad-velger") as HTMLSelectElement;
+const ecoVelger = () =>
+  within(dialog()).getByRole("option", { name: "TILL-001 — Tillegg 1" }).closest("select") as HTMLSelectElement;
 
 function nyttTillegg() {
   fireEvent.click(knapper("timer.detalj.leggTil")[0]!);
@@ -108,13 +113,14 @@ function redigerTillegg() {
 afterEach(cleanup);
 
 describe("VAKTTEST 2026-11-28 (Kenneth: Godkjent steg 4–6 i testpanelet, runde 6+7) — Runde 6 — tillegg og utlegg på timerad i dagskortet", () => {
-  it("nytt tillegg: velgeren viser prosjektets timerader, Lagre venter på valg, valget sendes", () => {
+  it("nytt tillegg: velgeren viser «Ingen timerad» og prosjektets timerader, Lagre er åpent, valget sendes", () => {
     rendre();
     nyttTillegg();
     const v = velger();
     expect(Array.from(v.options).map((o) => o.value)).toEqual(["", "r1", "r2"]);
+    expect(v.options[0]!.textContent).toBe("timer.timeradValg.ingen");
     expect(v.value).toBe("");
-    expect(lagre().disabled).toBe(true);
+    expect(lagre().disabled).toBe(false);
     fireEvent.change(v, { target: { value: "r2" } });
     expect(lagre().disabled).toBe(false);
     fireEvent.click(lagre());
@@ -140,7 +146,7 @@ describe("VAKTTEST 2026-11-28 (Kenneth: Godkjent steg 4–6 i testpanelet, runde
     expect(kall?.input).toMatchObject({ id: "t1", sheetTimerId: "r1" });
   });
 
-  it("én timerad i prosjektet: forvalgt; reise vises som reise; erstattet rad er ikke med", () => {
+  it("én timerad i prosjektet: «Ingen timerad» forvalgt (runde 11); reise vises som reise; erstattet rad er ikke med", () => {
     const [r1, r2] = DAG7_SEDEL.timer;
     rendre({
       sedel: {
@@ -154,24 +160,31 @@ describe("VAKTTEST 2026-11-28 (Kenneth: Godkjent steg 4–6 i testpanelet, runde
     nyttTillegg();
     const v = velger();
     expect(Array.from(v.options).map((o) => o.value)).toEqual(["", "r1"]);
-    expect(v.value).toBe("r1");
+    expect(v.value).toBe("");
     expect(v.options[1]!.textContent).toContain("timer.timeradValg.reise");
     expect(lagre().disabled).toBe(false);
   });
 
-  it("prosjekt uten timerad: ingen «Legg til» under tillegg og utlegg", () => {
+  it("prosjekt uten timerad: «Legg til» står (runde 11), vinduet har ingen velger, raden lagres uten kobling", () => {
     rendre({ sedel: { timer: [], maskiner: [] }, data: { "vareforbruk.hentMineForDato": [] } });
     expect(screen.getByText("Smusstillegg")).toBeTruthy();
-    expect(knapper("timer.detalj.leggTil")).toHaveLength(0);
+    expect(knapper("timer.detalj.leggTil").length).toBeGreaterThan(0);
+    nyttTillegg();
+    expect(within(dialog()).queryByTestId("timerad-velger")).toBeNull();
+    fireEvent.click(lagre());
+    const kall = h.kall.find((k) => k.sti === "timer.dagsseddel.tilfoyTilleggRad");
+    expect(kall?.input).toMatchObject({ projectId: "p1", tilleggId: "ti1" });
+    expect(kall?.input).not.toHaveProperty("sheetTimerId");
   });
 });
 
 describe("VAKTTEST 2026-11-28 (Kenneth: Godkjent steg 4–6 i testpanelet, runde 6+7) — Retur 1 runde 6 — tillegg og utlegg arver timeradens underprosjekt", () => {
   const ecoTekst = () => within(dialog()).getByTestId("timerad-underprosjekt").textContent;
 
-  it("ingen nedtrekk for underprosjekt; lesetekst følger valgt timerad; underprosjekt sendes ikke", () => {
+  it("valgt timerad: ingen nedtrekk for underprosjekt; lesetekst følger timeraden; underprosjekt sendes ikke", () => {
     rendre();
     nyttTillegg();
+    fireEvent.change(velger(), { target: { value: "r1" } });
     expect(within(dialog()).queryByRole("option", { name: "TILL-001 — Tillegg 1" })).toBeNull();
     expect(ecoTekst()).toBe("timer.felt.underprosjekt: —");
     fireEvent.change(velger(), { target: { value: "r2" } });
@@ -204,5 +217,48 @@ describe("VAKTTEST 2026-11-28 (Kenneth: Godkjent steg 4–6 i testpanelet, runde
     const kall = h.kall.find((k) => k.sti === "timer.dagsseddel.oppdaterTilleggRad");
     expect(kall?.input).toMatchObject({ id: "t1" });
     expect(kall?.input).not.toHaveProperty("sheetTimerId");
+  });
+});
+
+describe("VAKTTEST 2026-11-28 (Kenneth: Godkjent steg 1, 2, 4, 5 og 7 i testpanelet, runde 11) — Runde 11 — timerad valgfri for tillegg og utlegg (Kenneth 2026-11-28: «Ja, valgfri»)", () => {
+  it("nytt tillegg med «Ingen timerad»: underprosjekt velges i vinduet og sendes, timeraden sendes som null", () => {
+    rendre();
+    nyttTillegg();
+    expect(within(dialog()).queryByTestId("timerad-underprosjekt")).toBeNull();
+    fireEvent.change(ecoVelger(), { target: { value: "e1" } });
+    fireEvent.click(lagre());
+    const kall = h.kall.find((k) => k.sti === "timer.dagsseddel.tilfoyTilleggRad");
+    expect(kall?.input).toMatchObject({ projectId: "p1", sheetTimerId: null, externalCostObjectId: "e1" });
+  });
+
+  it("nytt utlegg med «Ingen timerad»: lagres uten kobling", () => {
+    rendre();
+    nyttUtlegg();
+    fireEvent.click(lagre());
+    const kall = h.kall.find((k) => k.sti === "timer.dagsseddel.tilfoyUtleggRad");
+    expect(kall?.input).toMatchObject({ projectId: "p1", expenseCategoryId: "c1", sheetTimerId: null });
+  });
+
+  it("redigering fra timerad til «Ingen timerad»: underprosjektet blir stående som timeradens, koblingen nulles", () => {
+    rendre({ sedel: { tillegg: [{ ...DAG7_SEDEL.tillegg[0]!, sheetTimerId: "r2", externalCostObjectId: "e1" }] } });
+    redigerTillegg();
+    expect(velger().value).toBe("r2");
+    fireEvent.change(velger(), { target: { value: "" } });
+    expect(ecoVelger().value).toBe("e1");
+    fireEvent.click(lagre());
+    const kall = h.kall.find((k) => k.sti === "timer.dagsseddel.oppdaterTilleggRad");
+    expect(kall?.input).toMatchObject({ id: "t1", sheetTimerId: null });
+    expect((kall?.input as Record<string, unknown>).externalCostObjectId ?? "e1").toBe("e1");
+  });
+
+  it("ny rad: fra en timerad tilbake til «Ingen timerad» forvelger timeradens underprosjekt", () => {
+    rendre();
+    nyttTillegg();
+    fireEvent.change(velger(), { target: { value: "r2" } });
+    fireEvent.change(velger(), { target: { value: "" } });
+    expect(ecoVelger().value).toBe("e1");
+    fireEvent.click(lagre());
+    const kall = h.kall.find((k) => k.sti === "timer.dagsseddel.tilfoyTilleggRad");
+    expect(kall?.input).toMatchObject({ sheetTimerId: null, externalCostObjectId: "e1" });
   });
 });

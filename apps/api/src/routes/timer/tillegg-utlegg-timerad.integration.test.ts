@@ -202,13 +202,23 @@ describe("VAKTTEST 2026-11-28 (Kenneth: Godkjent steg 4–6 i testpanelet, runde
     expect((await utlegg(ut.id)).sheetTimerId).toBe(t);
   });
 
-  it("uten timerad avvises begge, ingenting skrevet", async () => {
+  // Runde 11 (Kenneth 2026-11-28: «diett og tillegg trenger i utgangspunktet ikke en timerad»,
+  // «Ja, valgfri»): erstatter «uten timerad avvises begge».
+  it("runde 11: uten timerad lagres begge med NULL i dagskort, også når prosjektet har timerad", async () => {
     const sid = await nySedel();
     await raArbeid(sid);
-    await expect(nyttTillegg(sid)).rejects.toMatchObject(avvist);
-    await expect(nyttUtlegg(sid, null)).rejects.toMatchObject(avvist);
-    expect(await prismaTimer.sheetTillegg.count({ where: { sheetId: sid } })).toBe(0);
-    expect(await prismaTimer.sheetUtlegg.count({ where: { sheetId: sid } })).toBe(0);
+    const tl = await nyttTillegg(sid);
+    const ut = await nyttUtlegg(sid, null);
+    expect((await tillegg(tl.id)).sheetTimerId).toBeNull();
+    expect((await utlegg(ut.id)).sheetTimerId).toBeNull();
+  });
+
+  it("runde 11: prosjekt uten timerad — tillegg med eget underprosjekt lagres med det, uten kobling", async () => {
+    const sid = await nySedel();
+    const tl = await dag().tilfoyTilleggRad({ sheetId: sid, projectId: P1, tilleggId: TILLEGG, antall: 1, sheetTimerId: null, externalCostObjectId: ECO1 });
+    const rad = await tillegg(tl.id);
+    expect(rad.sheetTimerId).toBeNull();
+    expect(rad.externalCostObjectId).toBe(ECO1);
   });
 });
 
@@ -233,7 +243,7 @@ describe("VAKTTEST 2026-11-28 (Kenneth: Godkjent steg 4–6 i testpanelet, runde
 });
 
 describe("VAKTTEST 2026-11-28 (Kenneth: Godkjent steg 4–6 i testpanelet, runde 6+7) — runde 6 — T3 oppdatering", () => {
-  it("bytte rad virker, utelatt er urørt, null avvises i dagskort", async () => {
+  it("bytte rad virker, utelatt er urørt, null kobler fra (runde 11)", async () => {
     const sid = await nySedel();
     const a = await raArbeid(sid);
     const b = await raArbeid(sid, { fra: "11:00", til: "15:00" });
@@ -250,9 +260,10 @@ describe("VAKTTEST 2026-11-28 (Kenneth: Godkjent steg 4–6 i testpanelet, runde
     expect((await tillegg(tl.id)).sheetTimerId).toBe(b);
     expect((await utlegg(ut.id)).sheetTimerId).toBe(b);
 
-    await expect(dag().oppdaterTilleggRad({ id: tl.id, sheetTimerId: null })).rejects.toMatchObject(avvist);
-    await expect(dag().oppdaterUtleggRad({ id: ut.id, sheetTimerId: null })).rejects.toMatchObject(avvist);
-    expect((await tillegg(tl.id)).sheetTimerId).toBe(b);
+    await dag().oppdaterTilleggRad({ id: tl.id, sheetTimerId: null });
+    await dag().oppdaterUtleggRad({ id: ut.id, sheetTimerId: null });
+    expect((await tillegg(tl.id)).sheetTimerId).toBeNull();
+    expect((await utlegg(ut.id)).sheetTimerId).toBeNull();
   });
 });
 

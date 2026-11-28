@@ -27,14 +27,21 @@ const tilTall = (v: unknown): number => (v === null || v === undefined ? 0 : Num
  * og payloaden er som før.
  *
  * Retur 1 runde 6 (Kenneth: «Ja, arv timeraden»): underprosjektet utledes av serveren fra valgt
- * timerad (`ecoId` viser det). Redigering av en lagret rad uten kobling i et prosjekt uten
- * timerad: ingen velger, Lagre tillates (aldri sperre) — `redigerer` = vinduet har en lagret rad.
+ * timerad (`ecoId` viser det).
+ *
+ * Runde 11 (Kenneth 2026-11-28: «diett og tillegg trenger i utgangspunktet ikke en timerad. men
+ * det er viktig at man kan velge prosjekt å føre tillegg og utlegg mot rett prosjet», «Ja,
+ * valgfri»): timeraden er frivillig. «Ingen timerad» står øverst og er forvalgt for ny rad, også
+ * når prosjektet har én timerad; redigering viser radens egen. Uten timerad velger brukeren
+ * underprosjekt selv (`koblet` = false). Prosjekt uten timerader: ingen velger.
+ * `onKobleFra`: fra en timerad til «Ingen» får underprosjekt-feltet timeradens, så ingenting
+ * forsvinner stille.
  */
 export function useTimeradValg(
   timerader: readonly TimeradValgRad[] | undefined,
   projectId: string,
   lagret: string | null | undefined,
-  redigerer = false,
+  onKobleFra?: (ecoId: string | null) => void,
 ) {
   const rader = useMemo(
     () =>
@@ -43,20 +50,23 @@ export function useTimeradValg(
         .sort((a, b) => (a.fraTid ?? "").localeCompare(b.fraTid ?? "")),
     [timerader, projectId],
   );
-  const [id, setId] = useState<string>(() => {
-    if (lagret && rader.some((r) => r.id === lagret)) return lagret;
-    return rader.length === 1 ? rader[0]!.id : "";
-  });
-  const aktiv = timerader !== undefined && !(redigerer && !lagret && rader.length === 0);
+  const [id, setIdRaw] = useState<string>(() =>
+    lagret && rader.some((r) => r.id === lagret) ? lagret : "",
+  );
+  const aktiv = timerader !== undefined && rader.length > 0;
   const valgt = rader.find((r) => r.id === id);
+  const setId = (nyId: string) => {
+    if (!nyId && valgt) onKobleFra?.(valgt.externalCostObjectId ?? null);
+    setIdRaw(nyId);
+  };
   return {
     aktiv,
     rader,
     id,
     setId,
-    /** Klar til lagring: velgeren er av, eller en rad er valgt. */
-    klar: !aktiv || !!id,
-    payload: aktiv ? { sheetTimerId: id } : {},
+    /** En timerad er valgt: underprosjektet arves av serveren og vises som tekst. */
+    koblet: aktiv && !!valgt,
+    payload: aktiv ? { sheetTimerId: valgt ? valgt.id : null } : {},
     /** Valgt timerads underprosjekt (null = uten); `undefined` = ingen rad valgt. */
     ecoId: valgt ? (valgt.externalCostObjectId ?? null) : undefined,
   };
@@ -75,9 +85,8 @@ export function TimeradVelger({ valg }: { valg: ReturnType<typeof useTimeradValg
         onChange={(e) => valg.setId(e.target.value)}
         className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
         data-testid="timerad-velger"
-        required
       >
-        <option value="">{t("timer.maskinTimerad.placeholder")}</option>
+        <option value="">{t("timer.timeradValg.ingen")}</option>
         {valg.rader.map((r) => {
           const v = { fra: r.fraTid ?? "", til: r.tilTid ?? "", timer: tilTall(r.timer) };
           return (
