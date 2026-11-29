@@ -5685,16 +5685,15 @@ function TimerRadDialog({
       // informasjon»): Avbryt/Lagre i malens faste bunn, utenfor rullefeltet — ikke `sticky`
       // inne i det, der feltene stakk fram under knappene. Runde 9 «Lagre står fast nederst» står.
       bunn={
-        <>
-          {/* RETUR 3 R7 (Kenneth 2026-11-29, steg 10): serverens avvisning står ved Lagre, ikke
-              nederst i rullefeltet der den ikke synes. Dagskort-visning; prosjektkort-visningen
-              er urørt (feilen står i skjemaet som før). */}
-          {feil && !kortModus && (
-            <p role="alert" data-testid="timerrad-feil" className="mb-2 text-sm text-red-600">
-              {feil}
-            </p>
-          )}
-          <div data-testid="timerrad-knapper" className="flex justify-end gap-3">
+          <div data-testid="timerrad-knapper" className="flex flex-wrap items-center justify-end gap-3">
+            {/* RETUR 3 R7 (Kenneth 2026-11-29, steg 10): serverens avvisning står ved Lagre, ikke
+                nederst i rullefeltet der den ikke synes. Dagskort-visning; prosjektkort-visningen
+                er urørt (feilen står i skjemaet som før). */}
+            {feil && !kortModus && (
+              <p role="alert" data-testid="timerrad-feil" className="w-full text-sm text-red-600">
+                {feil}
+              </p>
+            )}
             <Button type="button" variant="secondary" onClick={onLukk}>
               {t("handling.avbryt")}
             </Button>
@@ -5735,7 +5734,6 @@ function TimerRadDialog({
               </Button>
             </KnappMedForklaring>
           </div>
-        </>
       }
     >
       <form id={skjemaId} onSubmit={handleSubmit} className="space-y-4">
