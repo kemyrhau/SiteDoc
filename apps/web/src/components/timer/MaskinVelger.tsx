@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { SearchInput } from "@sitedoc/ui";
 import { sorterMaskiner } from "@sitedoc/shared";
 import type { MaskinKategori } from "@/lib/maskin-typer";
+import { useFlytendeListe } from "@/hooks/useFlytendeListe";
 
 /**
  * Delt maskin-/utstyrsvelger for dagsseddel-maskinmodalene (MaskinRadDialog,
@@ -80,6 +81,11 @@ export function MaskinVelger({
   const [sok, setSok] = useState("");
   const [kategori, setKategori] = useState<MaskinKategori | null>(null);
   const ref = useRef<HTMLDivElement>(null);
+  const knappRef = useRef<HTMLButtonElement>(null);
+  // Modal-malen (2026-11-28): uten `iVindu` flyter lista `fixed` fra feltet, så en modal aldri
+  // klipper den. Med `iVindu` står den i flyten som før.
+  const flyt = useFlytendeListe(knappRef, apen && !iVindu, 400);
+  const listeStil = flyt && { ...flyt, width: flyt.minWidth };
 
   useEffect(() => {
     function klikkUtenfor(e: MouseEvent) {
@@ -115,6 +121,7 @@ export function MaskinVelger({
   return (
     <div ref={ref} className="relative">
       <button
+        ref={knappRef}
         type="button"
         id={id}
         disabled={disabled}
@@ -134,10 +141,11 @@ export function MaskinVelger({
       {apen && (
         <div
           data-testid="maskinvelger-liste"
+          style={iVindu ? undefined : listeStil}
           className={
             iVindu
               ? "mt-1 w-full rounded-lg border border-gray-200 bg-white"
-              : "absolute z-30 mt-1 w-full rounded-lg border border-gray-200 bg-white shadow-lg"
+              : "fixed z-30 flex flex-col overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg"
           }
         >
           <div className="space-y-2 border-b border-gray-100 p-2">
@@ -161,7 +169,7 @@ export function MaskinVelger({
               ))}
             </div>
           </div>
-          <div data-testid="maskinvelger-rader" className={iVindu ? "" : "max-h-64 overflow-y-auto"}>
+          <div data-testid="maskinvelger-rader" className={iVindu ? "" : "max-h-64 min-h-0 overflow-y-auto"}>
             {synlige.length === 0 ? (
               <div className="px-3 py-2 text-sm text-gray-500">—</div>
             ) : (
