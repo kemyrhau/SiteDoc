@@ -6247,5 +6247,13 @@
   "timer.splitt.folgerMed.laster": "Loading what belongs to the time row …",
   "timer.splitt.folgerMed.lastFeil": "Could not load the machines, materials, allowances and travel on the time row. Save waits until they are loaded.",
   "timer.splitt.folgerMed.vareSynketOffline": "The goods are sent and stay on part 1 while offline.",
-  "timer.splitt.folgerMed.vareSynketDel1": "The goods are sent. Part 1 must keep some of them."
+  "timer.splitt.folgerMed.vareSynketDel1": "The goods are sent. Part 1 must keep some of them.",
+  "firma.timer.tillegg.foresMot": "Recorded against",
+  "firma.timer.tillegg.foresMotHjelp": "Applies to the day card. With «Project and hour row» the supplement cannot be saved without an hour row. The project card is unchanged.",
+  "firma.timer.tillegg.prosjektkrav.prosjekt": "Project",
+  "firma.timer.tillegg.prosjektkrav.prosjekt_og_timerad": "Project and hour row",
+  "firma.timer.tillegg.hjelp.foresMot.tittel": "Recorded against",
+  "firma.timer.tillegg.hjelp.foresMot.tekst": "Choose what the supplement is recorded against on the day card. «Project»: the supplement is recorded against the project, and the hour row is optional. «Project and hour row»: the worker must choose the hour row the supplement belongs to before it can be saved. The project card and the phone are not affected yet.",
+  "timer.tillegg.timeradPaakrevd": "This supplement is recorded against an hour row. Choose the hour row it belongs to.",
+  "timer.tillegg.timeradPaakrevdIngen": "This supplement is recorded against an hour row. Register hours on the project first."
 }

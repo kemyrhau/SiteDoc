@@ -6247,5 +6247,13 @@
   "timer.splitt.folgerMed.laster": "Ładowanie tego, co należy do wiersza czasu…",
   "timer.splitt.folgerMed.lastFeil": "Nie można załadować maszyn, materiałów, przydziałów i podróży w wierszu czasu. Zapisz czeka, aż zostaną załadowane.",
   "timer.splitt.folgerMed.vareSynketOffline": "Towary są wysyłane i pozostają w części 1 w trybie offline.",
-  "timer.splitt.folgerMed.vareSynketDel1": "Towar zostaje wysłany. Część 1 musi zachować niektóre z nich."
+  "timer.splitt.folgerMed.vareSynketDel1": "Towar zostaje wysłany. Część 1 musi zachować niektóre z nich.",
+  "firma.timer.tillegg.foresMot": "Nagrano przeciwko",
+  "firma.timer.tillegg.foresMotHjelp": "Dotyczy karty dziennej. W przypadku «Projektu i wiersza godzin» dodatek nie może zostać zapisany bez wiersza godzin. Karta projektu pozostaje bez zmian.",
+  "firma.timer.tillegg.prosjektkrav.prosjekt": "Projekt",
+  "firma.timer.tillegg.prosjektkrav.prosjekt_og_timerad": "Projekt i rząd godzin",
+  "firma.timer.tillegg.hjelp.foresMot.tittel": "Nagrano przeciwko",
+  "firma.timer.tillegg.hjelp.foresMot.tekst": "Wybierz, z jakiego tytułu dodatek jest rejestrowany na karcie dziennej. «Projekt»: dodatek jest wliczany do projektu, a wiersz godzinowy jest opcjonalny. «Projekt i rząd godzin»: pracownik musi wybrać rząd godzin, do którego należy dodatek, zanim będzie można go zapisać. Nie ma to jeszcze wpływu na kartę projektu i telefon.",
+  "timer.tillegg.timeradPaakrevd": "Dodatek ten jest rejestrowany w wierszu godzinowym. Wybierz rząd godzin, do którego należy.",
+  "timer.tillegg.timeradPaakrevdIngen": "Dodatek ten jest rejestrowany w wierszu godzinowym. Najpierw zarejestruj godziny w projekcie."
 }

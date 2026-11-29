@@ -123,6 +123,7 @@ import {
   kortDagsseddelId,
   kortVareforbrukInput,
   grupperPaaKort,
+  tilleggKreverTimerad,
 } from "@sitedoc/shared";
 import { SokbarNedtrekk } from "@/components/timer/SokbarNedtrekk";
 import { lesTallFelt } from "@/lib/tallFelt";
@@ -2088,6 +2089,7 @@ export default function DagsseddelDetaljSide() {
           laastTilleggId={aktivModal.laastTilleggId}
           jobb={aktivModal.jobb}
           timerader={prosjektkortModus ? undefined : timerRader}
+          sedelByggeplassId={(sheet as { byggeplassId?: string | null }).byggeplassId ?? null}
           onLukk={() => setAktivModal(null)}
         />
       )}
@@ -6246,6 +6248,7 @@ function TilleggRadDialog({
   laastTilleggId,
   jobb,
   timerader,
+  sedelByggeplassId = null,
   onLukk,
 }: {
   sheetId: string;
@@ -6253,6 +6256,8 @@ function TilleggRadDialog({
   byggeplasser: readonly ByggeplassValg[] | undefined;
   /** Runde 6: sedelens timerader i dagskort-modus — gir «Timerad»-velgeren. */
   timerader?: readonly TimerRad[];
+  /** Vedtak punkt 10 («1(1)»): timerad uten byggeplass → sedelens foreslås. */
+  sedelByggeplassId?: string | null;
   rad?: TilleggRad;
   // U3 (8a): kategori valgt i den unified velgeren → vises read-only her.
   // Redigering (rad) og fri-select-veien er uendret (bit-for-bit sats-flyt).
@@ -6275,7 +6280,12 @@ function TilleggRadDialog({
   );
   const [kommentar, setKommentar] = useState<string>(rad?.kommentar ?? "");
   const sted = useRadSted({ byggeplasser, projectId, rad, jobb });
-  const timerad = useTimeradValg(jobb ? undefined : timerader, projectId, rad?.sheetTimerId, sted.setEcoId);
+  // Vedtak punkt 10 (Kenneth «1(1)»): valgt timerad foreslår byggeplassen — timeradens, ellers
+  // sedelens. Bare et forslag: feltet står og kan rettes. Uten timerad gjelder dagens forvalg.
+  const timerad = useTimeradValg(jobb ? undefined : timerader, projectId, rad?.sheetTimerId, sted.setEcoId, (r) => {
+    const forslag = r.byggeplassId ?? sedelByggeplassId;
+    if (forslag && sted.bp.kandidater.some((k) => k.id === forslag)) sted.bp.setByggeplassId(forslag);
+  });
   const [feil, setFeil] = useState<string | null>(null);
   // D4 (web-paritet): kvittering-opplasting (mobil har kamera/galleri).
   const [vedleggFeil, setVedleggFeil] = useState<string | null>(null);
@@ -6283,6 +6293,11 @@ function TilleggRadDialog({
 
   const valgt = tilleggKatalog?.find((x) => x.id === tilleggId);
   const erAvhuking = valgt?.type === "avhuking";
+  // Vedtak punkt 10: dagskortets vindu (timerader gitt, ikke åpnet fra en jobb) håndhever typens
+  // «Prosjekt og timerad». Prosjektkort-modus og jobb-vinduet er uendret.
+  const fraDagskort = !!timerader && !jobb;
+  const timeradPaakrevd = fraDagskort && tilleggKreverTimerad(valgt?.prosjektkrav);
+  const manglerTimerad = timeradPaakrevd && !timerad.koblet;
 
   const tilfoy = trpc.timer.dagsseddel.tilfoyTilleggRad.useMutation({
     onSuccess: () => {
@@ -6386,10 +6401,15 @@ function TilleggRadDialog({
       setFeil(t("timer.feil.ugyldigInput"));
       return;
     }
+    if (manglerTimerad) {
+      setFeil(t("timer.tillegg.timeradPaakrevd"));
+      return;
+    }
     const data = {
       tilleggId,
       antall: a,
       kommentar: kommentar.trim() || null,
+      ...(fraDagskort ? { fraDagskort: true } : {}),
     };
     if (rad) {
       oppdater.mutate({ id: rad.id, ...data, ...stedUtenEco(sted.payload, timerad), ...timerad.payload });
@@ -6412,7 +6432,7 @@ function TilleggRadDialog({
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <RadStedFelt sted={sted} timerad={timerad} />
-        <TimeradVelger valg={timerad} />
+        <TimeradVelger valg={timerad} pakrevd={timeradPaakrevd} />
         <div>
           <label className="mb-1 block text-sm font-medium text-gray-700">
             {t("firma.timer.fane.tillegg")}
@@ -6527,8 +6547,11 @@ function TilleggRadDialog({
           <Button type="button" variant="secondary" onClick={onLukk}>
             {t("handling.avbryt")}
           </Button>
-          <KnappMedForklaring sperret={!tilleggId && !lagrer} forklaring={t("sperret.velgTillegg")}>
-            <Button type="submit" disabled={lagrer || !tilleggId}>
+          <KnappMedForklaring
+            sperret={(!tilleggId || manglerTimerad) && !lagrer}
+            forklaring={!tilleggId ? t("sperret.velgTillegg") : t("timer.tillegg.timeradPaakrevd")}
+          >
+            <Button type="submit" disabled={lagrer || !tilleggId || manglerTimerad}>
               {lagrer ? t("handling.lagrer") : t("handling.lagre")}
             </Button>
           </KnappMedForklaring>

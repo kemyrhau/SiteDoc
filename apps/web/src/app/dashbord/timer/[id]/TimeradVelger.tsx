@@ -15,6 +15,8 @@ export type TimeradValgRad = {
   erReise?: boolean;
   /** Retur 1 runde 6: tillegg og utlegg arver timeradens underprosjekt. */
   externalCostObjectId?: string | null;
+  /** Vedtak punkt 10 (Kenneth «1(1)»): tillegget foreslår timeradens byggeplass (null = sedelens). */
+  byggeplassId?: string | null;
 };
 
 const tilTall = (v: unknown): number => (v === null || v === undefined ? 0 : Number(v));
@@ -42,6 +44,8 @@ export function useTimeradValg(
   projectId: string,
   lagret: string | null | undefined,
   onKobleFra?: (ecoId: string | null) => void,
+  /** Kalles når brukeren velger en timerad (ikke ved åpning). Tillegget foreslår da byggeplassen. */
+  onVelgRad?: (rad: TimeradValgRad) => void,
 ) {
   const rader = useMemo(
     () =>
@@ -57,6 +61,8 @@ export function useTimeradValg(
   const valgt = rader.find((r) => r.id === id);
   const setId = (nyId: string) => {
     if (!nyId && valgt) onKobleFra?.(valgt.externalCostObjectId ?? null);
+    const ny = nyId ? rader.find((r) => r.id === nyId) : undefined;
+    if (ny) onVelgRad?.(ny);
     setIdRaw(nyId);
   };
   return {
@@ -72,13 +78,29 @@ export function useTimeradValg(
   };
 }
 
-export function TimeradVelger({ valg }: { valg: ReturnType<typeof useTimeradValg> }) {
+export function TimeradVelger({
+  valg,
+  pakrevd = false,
+}: {
+  valg: ReturnType<typeof useTimeradValg>;
+  /** Vedtak punkt 10: tilleggstypen føres mot en timerad — feltet merkes og forklares. */
+  pakrevd?: boolean;
+}) {
   const { t } = useTranslation();
-  if (!valg.aktiv) return null;
+  if (!valg.aktiv) {
+    // Krever typen timerad og prosjektet har ingen, sier vinduet hvorfor Lagre er sperret.
+    if (!pakrevd) return null;
+    return (
+      <p className="text-sm text-amber-700" data-testid="timerad-pakrevd-ingen">
+        {t("timer.tillegg.timeradPaakrevdIngen")}
+      </p>
+    );
+  }
   return (
     <div>
       <label className="mb-1 block text-sm font-medium text-gray-700">
         {t("timer.felt.timerad")}
+        {pakrevd && <span className="ml-1 text-red-600">*</span>}
       </label>
       <SokbarNedtrekk
         value={valg.id}
@@ -96,6 +118,11 @@ export function TimeradVelger({ valg }: { valg: ReturnType<typeof useTimeradValg
           );
         })}
       </SokbarNedtrekk>
+      {pakrevd && !valg.id && (
+        <p className="mt-1 text-xs text-amber-700" data-testid="timerad-pakrevd">
+          {t("timer.tillegg.timeradPaakrevd")}
+        </p>
+      )}
     </div>
   );
 }

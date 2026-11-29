@@ -6247,5 +6247,13 @@
   "timer.splitt.folgerMed.laster": "Po ngarkohet ajo që i përket rreshtit kohor…",
   "timer.splitt.folgerMed.lastFeil": "Nuk mund të ngarkoheshin makineritë, materialet, lejimet dhe udhëtimi në rreshtin e kohës. Ruaj pritjet derisa të ngarkohen.",
   "timer.splitt.folgerMed.vareSynketOffline": "Mallrat dërgohen dhe qëndrojnë në pjesën 1 ndërsa janë jashtë linje.",
-  "timer.splitt.folgerMed.vareSynketDel1": "Mallrat dërgohen. Pjesa 1 duhet të mbajë disa prej tyre."
+  "timer.splitt.folgerMed.vareSynketDel1": "Mallrat dërgohen. Pjesa 1 duhet të mbajë disa prej tyre.",
+  "firma.timer.tillegg.foresMot": "Regjistruar kundër",
+  "firma.timer.tillegg.foresMotHjelp": "Zbatohet për kartën e ditës. Me \"Projekt dhe rresht orësh\" suplementi nuk mund të ruhet pa një rresht orësh. Karta e projektit është e pandryshuar.",
+  "firma.timer.tillegg.prosjektkrav.prosjekt": "Projekti",
+  "firma.timer.tillegg.prosjektkrav.prosjekt_og_timerad": "Projekti dhe rreshti i orës",
+  "firma.timer.tillegg.hjelp.foresMot.tittel": "Regjistruar kundër",
+  "firma.timer.tillegg.hjelp.foresMot.tekst": "Zgjidhni se ku është regjistruar suplementi në kartën e ditës. «Project»: shtesa regjistrohet kundrejt projektit dhe rreshti i orës është fakultativ. «Projekti dhe rreshti i orës»: punëtori duhet të zgjedhë rreshtin e orës që i përket suplementi përpara se të ruhet. Karta e projektit dhe telefoni nuk janë prekur ende.",
+  "timer.tillegg.timeradPaakrevd": "Ky shtojcë regjistrohet kundrejt një rreshti orë. Zgjidhni rreshtin e orës që i përket.",
+  "timer.tillegg.timeradPaakrevdIngen": "Ky shtojcë regjistrohet kundrejt një rreshti orë. Fillimisht regjistro orët në projekt."
 }

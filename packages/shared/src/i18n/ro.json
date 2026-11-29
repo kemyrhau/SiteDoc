@@ -6247,5 +6247,13 @@
   "timer.splitt.folgerMed.laster": "Se încarcă ceea ce aparține rândului de timp...",
   "timer.splitt.folgerMed.lastFeil": "Nu s-au putut încărca mașinile, materialele, alocațiile și călătoria pe rândul de timp. Salvați așteptările până când sunt încărcate.",
   "timer.splitt.folgerMed.vareSynketOffline": "Bunurile sunt trimise și rămân în partea 1 în timp ce sunt offline.",
-  "timer.splitt.folgerMed.vareSynketDel1": "Marfa este trimisă. Partea 1 trebuie să păstreze unele dintre ele."
+  "timer.splitt.folgerMed.vareSynketDel1": "Marfa este trimisă. Partea 1 trebuie să păstreze unele dintre ele.",
+  "firma.timer.tillegg.foresMot": "Înregistrat împotriva",
+  "firma.timer.tillegg.foresMotHjelp": "Se aplică cardului de zi. Cu „Proiect și rând de oră” suplimentul nu poate fi salvat fără un rând de oră. Cardul de proiect este neschimbat.",
+  "firma.timer.tillegg.prosjektkrav.prosjekt": "Proiect",
+  "firma.timer.tillegg.prosjektkrav.prosjekt_og_timerad": "Proiect și rând de oră",
+  "firma.timer.tillegg.hjelp.foresMot.tittel": "Înregistrat împotriva",
+  "firma.timer.tillegg.hjelp.foresMot.tekst": "Alegeți cu ce se înregistrează suplimentul pe cardul de zi. «Proiect»: suplimentul este înregistrat în raport cu proiectul, iar rândul oră este opțional. «Proiect și rând de oră»: lucrătorul trebuie să aleagă rândul de oră căruia îi aparține suplimentul înainte de a putea fi salvat. Cardul de proiect și telefonul nu sunt încă afectate.",
+  "timer.tillegg.timeradPaakrevd": "Acest supliment este înregistrat pe un rând de oră. Alegeți rândul de oră căruia îi aparține.",
+  "timer.tillegg.timeradPaakrevdIngen": "Acest supliment este înregistrat pe un rând de oră. Înregistrați mai întâi orele pe proiect."
 }

@@ -180,6 +180,7 @@ import {
   type DelOppFordeling,
   type DelOppKoblet,
   type DelOppFeil,
+  tilleggKreverTimerad,
 } from "@sitedoc/shared";
 import {
   klassifiserSyncRader,
@@ -2848,6 +2849,30 @@ async function krevTimeradForTilleggUtlegg(
  * utgangspunktet ikke en timerad», «Ja, valgfri»): uten timerad lagres raden med NULL, også i
  * dagskort-modus. Prosjektet er påkrevd av Zod.
  */
+/**
+ * Vedtak punkt 10, leveranse A (Kenneth 2026-11-28: «Andre trenger prosjekt og timerad»):
+ * tilleggstypen med `prosjektkrav = "prosjekt_og_timerad"` avvises uten timerad når kallet kommer
+ * fra dagskortets vindu på web (`fraDagskort`). Prosjektkortet og telefonen (`syncBatch`) sender
+ * ikke flagget og er uendret. `sheetTimerId` er raden slik den blir lagret.
+ */
+async function krevTimeradForTilleggstype(
+  prismaTimer: PrismaTimerKlient,
+  args: { organizationId: string; tilleggId: string; sheetTimerId: string | null; fraDagskort?: boolean },
+): Promise<void> {
+  if (!args.fraDagskort || args.sheetTimerId) return;
+  const type = await prismaTimer.tillegg.findFirst({
+    where: { id: args.tilleggId, organizationId: args.organizationId },
+    select: { prosjektkrav: true },
+  });
+  if (type && tilleggKreverTimerad(type.prosjektkrav)) {
+    throw nokkelFeil(
+      "BAD_REQUEST",
+      "Dette tillegget føres mot en timerad. Velg timeraden det hører til.",
+      "timer.tillegg.timeradPaakrevd",
+    );
+  }
+}
+
 async function krevTimeradVedFoering(
   prismaTimer: PrismaTimerKlient,
   input: { sheetId: string; projectId: string; sheetTimerId?: string | null },
@@ -7863,8 +7888,11 @@ export const dagsseddelRouter = router({
         externalCostObjectId: z.string().uuid().nullable().optional(),
         // Kort-id (spec § 4.3): valgfri. Uten → regel 3 (eldste kort med samme nøkkel).
         kortId: z.string().uuid().nullable().optional(),
-        // Runde 6: timeraden (arbeid eller reise) raden står på. Påkrevd i dagskort-modus.
+        // Runde 6/11: timeraden (arbeid eller reise) raden står på. Valgfri, unntatt når
+        // tilleggstypen krever den og kallet kommer fra dagskortets vindu (`fraDagskort`).
         sheetTimerId: z.string().uuid().nullable().optional(),
+        // Vedtak punkt 10: satt av dagskortets vindu på web; da håndheves tilleggstypens krav.
+        fraDagskort: z.boolean().optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -7897,6 +7925,12 @@ export const dagsseddelRouter = router({
           message: "Tillegg finnes ikke i firmaets katalog",
         });
       }
+      await krevTimeradForTilleggstype(ctx.prismaTimer, {
+        organizationId: sheet.organizationId,
+        tilleggId: input.tilleggId,
+        sheetTimerId: input.sheetTimerId ?? null,
+        fraDagskort: input.fraDagskort,
+      });
 
       // Kort-id (spec § 4.3): oppgitt id valideres før skriving (K1–K4); uten → regel 3.
       const kortKontekst = await lastSedelKortKontekst(ctx.prismaTimer, input.sheetId);
@@ -7936,8 +7970,10 @@ export const dagsseddelRouter = router({
         // Utelatt = urørt; null = arv/uten underprosjekt.
         byggeplassId: z.string().uuid().nullable().optional(),
         externalCostObjectId: z.string().uuid().nullable().optional(),
-        // Runde 6: utelatt = urørt; oppgitt valideres; null avvises i dagskort-modus.
+        // Runde 6/11: utelatt = urørt; oppgitt valideres; null kobler fra.
         sheetTimerId: z.string().uuid().nullable().optional(),
+        // Vedtak punkt 10: satt av dagskortets vindu på web; da håndheves tilleggstypens krav.
+        fraDagskort: z.boolean().optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -7986,6 +8022,13 @@ export const dagsseddelRouter = router({
       if (input.sheetTimerId !== undefined) {
         data.sheetTimerId = await timeradVedOppdatering(ctx.prismaTimer, rad, input.sheetTimerId, "Tillegget");
       }
+      // Vedtak punkt 10: kravet gjelder raden slik den blir lagret (ny type, ny timerad).
+      await krevTimeradForTilleggstype(ctx.prismaTimer, {
+        organizationId: sheet.organizationId,
+        tilleggId: input.tilleggId ?? rad.tilleggId,
+        sheetTimerId: input.sheetTimerId !== undefined ? input.sheetTimerId : rad.sheetTimerId,
+        fraDagskort: input.fraDagskort,
+      });
 
       // Kort-id (spec § 4.3): uendret nøkkel → står; ellers regel 3 (sikreKortId etterpå).
       const kortKontekst = await lastSedelKortKontekst(ctx.prismaTimer, rad.sheetId);

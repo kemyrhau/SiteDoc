@@ -37,6 +37,7 @@ const REISE = id("42");
 const AKT = id("43");
 const TILLEGG = id("44");
 const KATEGORI = id("45");
+const TILLEGG_KREV = id("46"); // vedtak punkt 10: «Prosjekt og timerad»
 
 const BRUKERE = [ARB, ATT];
 
@@ -118,7 +119,7 @@ async function ryddOpp() {
   }
   await prismaTimer.lonnsart.deleteMany({ where: { id: { in: [ORD, REISE] } } });
   await prismaTimer.aktivitet.deleteMany({ where: { id: AKT } });
-  await prismaTimer.tillegg.deleteMany({ where: { id: TILLEGG } });
+  await prismaTimer.tillegg.deleteMany({ where: { id: { in: [TILLEGG, TILLEGG_KREV] } } });
   await prismaTimer.expenseCategory.deleteMany({ where: { id: KATEGORI } });
   await prisma.activity.deleteMany({ where: { actorUserId: { in: BRUKERE } } });
   await prisma.externalCostObject.deleteMany({ where: { id: { in: [ECO1, ECO2] } } });
@@ -181,6 +182,9 @@ async function seed() {
   });
   await prismaTimer.aktivitet.create({ data: { id: AKT, organizationId: ORG, navn: "Grunnarbeid" } });
   await prismaTimer.tillegg.create({ data: { id: TILLEGG, organizationId: ORG, navn: "Smuss", type: "avhuking" } });
+  await prismaTimer.tillegg.create({
+    data: { id: TILLEGG_KREV, organizationId: ORG, navn: "Kjøring", type: "antall", prosjektkrav: "prosjekt_og_timerad" },
+  });
   await prismaTimer.expenseCategory.create({ data: { id: KATEGORI, organizationId: ORG, navn: "Parkering", ordning: "utlegg" } });
 }
 
@@ -671,5 +675,51 @@ describe("VAKTTEST 2026-11-28 (Kenneth: Godkjent steg 7 i testpanelet, runde 6+7
     await dag(ATT).flyttLinjeTilKort({ sheetId: sid, radType: "tillegg", radId: t2.id, tilKortId: tom });
     expect((await tillegg(t2.id)).kortId).toBe(tom);
     expect((await tillegg(t2.id)).sheetTimerId).toBeNull();
+  });
+});
+
+describe("VAKTTEST 2026-11-28 (Kenneth: «Andre trenger prosjekt og timerad») — vedtak punkt 10, leveranse A", () => {
+  const krev = (sheetId: string, f: { sheetTimerId?: string | null; fraDagskort?: boolean } = {}) =>
+    dag().tilfoyTilleggRad({ sheetId, projectId: P1, tilleggId: TILLEGG_KREV, antall: 2, ...f });
+
+  it("forvalget er «prosjekt»: en type uten valg får dagens oppførsel", async () => {
+    expect((await prismaTimer.tillegg.findUniqueOrThrow({ where: { id: TILLEGG } })).prosjektkrav).toBe("prosjekt");
+    const sid = await nySedel();
+    await raArbeid(sid);
+    const tl = await dag().tilfoyTilleggRad({ sheetId: sid, projectId: P1, tilleggId: TILLEGG, antall: 1, fraDagskort: true });
+    expect((await tillegg(tl.id)).sheetTimerId).toBeNull();
+  });
+
+  it("«Prosjekt og timerad» fra dagskortets vindu: uten timerad avvises, med timerad lagres", async () => {
+    const sid = await nySedel();
+    const t = await raArbeid(sid);
+    await expect(krev(sid, { fraDagskort: true })).rejects.toMatchObject(avvist);
+    await expect(krev(sid, { fraDagskort: true, sheetTimerId: null })).rejects.toMatchObject(avvist);
+    const tl = await krev(sid, { fraDagskort: true, sheetTimerId: t });
+    expect((await tillegg(tl.id)).sheetTimerId).toBe(t);
+  });
+
+  it("uten flagget (prosjektkort, eldre klient) lagres typen uten timerad som før", async () => {
+    const sid = await nySedel();
+    await raArbeid(sid);
+    const tl = await krev(sid);
+    expect((await tillegg(tl.id)).sheetTimerId).toBeNull();
+  });
+
+  it("oppdater fra dagskortets vindu: koble fra eller bytte til typen uten timerad avvises; raden står", async () => {
+    const sid = await nySedel();
+    const t = await raArbeid(sid);
+    const tl = await krev(sid, { fraDagskort: true, sheetTimerId: t });
+    await expect(dag().oppdaterTilleggRad({ id: tl.id, sheetTimerId: null, fraDagskort: true })).rejects.toMatchObject(avvist);
+    expect((await tillegg(tl.id)).sheetTimerId).toBe(t);
+    // Antall alene: lagret kobling oppfyller kravet.
+    await dag().oppdaterTilleggRad({ id: tl.id, antall: 3, fraDagskort: true });
+    expect(Number((await tillegg(tl.id)).antall)).toBe(3);
+    // Vanlig tillegg uten timerad byttes til typen som krever timerad → avvist.
+    const vanlig = await nyttTillegg(sid);
+    await expect(
+      dag().oppdaterTilleggRad({ id: vanlig.id, tilleggId: TILLEGG_KREV, fraDagskort: true }),
+    ).rejects.toMatchObject(avvist);
+    expect((await tillegg(vanlig.id)).tilleggId).toBe(TILLEGG);
   });
 });

@@ -95,6 +95,9 @@ model Tillegg {
   internkostnad    Decimal? @db.Decimal(12, 2)
   skalEksporteres  Boolean  @default(true) @map("skal_eksporteres")
   tvungenKommentar Boolean  @default(false) @map("tvungen_kommentar")
+  // Vedtak punkt 10 (Kenneth 2026-11-28): «prosjekt» | «prosjekt_og_timerad» (CHECK i migreringen).
+  // Leveranse A: håndheves i dagskortets vindu på web og på serveren; telefonen ikke ennå.
+  prosjektkrav     String   @default("prosjekt")
   rekkefolge       Int      @default(0)
   aktiv            Boolean  @default(true)
   seedNivaa        Int?     @map("seed_nivaa")
