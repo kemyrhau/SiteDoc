@@ -6249,11 +6249,13 @@
   "timer.splitt.folgerMed.vareSynketOffline": "Prekės siunčiamos ir lieka 1 dalyje neprisijungus.",
   "timer.splitt.folgerMed.vareSynketDel1": "Prekės siunčiamos. 1 dalis turi išlaikyti kai kuriuos iš jų.",
   "firma.timer.tillegg.foresMot": "Įrašyta prieš",
-  "firma.timer.tillegg.foresMotHjelp": "Taikoma dienos kortelei. Naudojant „Projekto ir valandų eilutę“ priedo negalima išsaugoti be valandos eilutės. Projekto kortelė nepakitusi.",
+  "firma.timer.tillegg.foresMotHjelp": "Taikoma dienos kortelei. Valandų eilutė apsprendžia darbą, paprojektį ir statybvietę, kuriai taikomas priedas; „Projektas“ įrašo jį į projektą be paskirstymo. Naudojant „Projekto ir valandų eilutę“ priedo negalima išsaugoti be valandos eilutės. Projekto kortelė nepakitusi.",
   "firma.timer.tillegg.prosjektkrav.prosjekt": "Projektas",
   "firma.timer.tillegg.prosjektkrav.prosjekt_og_timerad": "Projektas ir valandų eilutė",
   "firma.timer.tillegg.hjelp.foresMot.tittel": "Įrašyta prieš",
-  "firma.timer.tillegg.hjelp.foresMot.tekst": "Pasirinkite, pagal ką priedas įrašomas dienos kortelėje. „Projektas“: priedas įrašomas į projektą, o valandų eilutė yra neprivaloma. „Projektas ir valandų eilutė“: darbuotojas turi pasirinkti valandų eilutę, kuriai priklauso priedas, kad jį būtų galima išsaugoti. Projekto kortelė ir telefonas dar nepaveikti.",
+  "firma.timer.tillegg.hjelp.foresMot.tekst": "Pasirinkite, pagal ką priedas įrašomas dienos kortelėje. Valandų eilutė apsprendžia darbą, paprojektį ir statybvietę, kuriai taikomas priedas; „Projektas“ įrašo jį į projektą be paskirstymo. „Projektas“: priedas įrašomas į projektą, o valandų eilutė yra neprivaloma. „Projektas ir valandų eilutė“: darbuotojas turi pasirinkti valandų eilutę, kuriai priklauso priedas, kad jį būtų galima išsaugoti. Paskutinė valandų eilutė yra iš anksto pasirinkta, o priedas yra valandų eilutės statybvietėje ir seka valandų eilutę, kai jis perkeliamas. Projekto kortelė ir telefonas dar nepaveikti.",
   "timer.tillegg.timeradPaakrevd": "Šis priedas įrašomas pagal valandos eilutę. Pasirinkite valandų eilutę, kuriai ji priklauso.",
-  "timer.tillegg.timeradPaakrevdIngen": "Šis priedas įrašomas pagal valandos eilutę. Pirmiausia užregistruokite projekto valandas."
+  "timer.tillegg.timeradPaakrevdIngen": "Šis priedas įrašomas pagal valandos eilutę. Pirmiausia užregistruokite projekto valandas.",
+  "timer.tillegg.byggeplassFraTimerad": "Statybvietė: {{navn}} (iš valandos eilutės)",
+  "timer.tillegg.byggeplassFraTimeradHjelp": "Jei valandų eilutė yra netinkamoje statybvietėje, perkelkite valandų eilutę arba pasirinkite kitą valandų eilutę."
 }

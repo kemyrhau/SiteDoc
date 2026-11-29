@@ -6249,11 +6249,13 @@
   "timer.splitt.folgerMed.vareSynketOffline": "Les marchandises sont envoyées et restent sur la partie 1 lorsqu'elles sont hors ligne.",
   "timer.splitt.folgerMed.vareSynketDel1": "Les marchandises sont envoyées. La première partie doit en conserver quelques-unes.",
   "firma.timer.tillegg.foresMot": "Enregistré contre",
-  "firma.timer.tillegg.foresMotHjelp": "S'applique à la carte journalière. Avec « Projet et ligne horaire », le supplément ne peut pas être enregistré sans ligne horaire. La fiche projet est inchangée.",
+  "firma.timer.tillegg.foresMotHjelp": "S'applique à la carte journalière. La rangée d'heures détermine le travail, le sous-projet et le chantier pour lesquels le supplément est évalué ; « Projet » l'enregistre sur le projet sans allocation. Avec « Projet et ligne horaire », le supplément ne peut pas être enregistré sans ligne horaire. La fiche projet est inchangée.",
   "firma.timer.tillegg.prosjektkrav.prosjekt": "Projet",
   "firma.timer.tillegg.prosjektkrav.prosjekt_og_timerad": "Ligne de projet et d'heure",
   "firma.timer.tillegg.hjelp.foresMot.tittel": "Enregistré contre",
-  "firma.timer.tillegg.hjelp.foresMot.tekst": "Choisissez sur quoi le supplément est enregistré sur la carte journalière. « Projet » : le supplément est enregistré en regard du projet, et la ligne horaire est facultative. « Projet et ligne horaire » : le travailleur doit choisir la ligne horaire à laquelle appartient le supplément avant de pouvoir le sauvegarder. La carte projet et le téléphone ne sont pas encore concernés.",
+  "firma.timer.tillegg.hjelp.foresMot.tekst": "Choisissez sur quoi le supplément est enregistré sur la carte journalière. La rangée d'heures détermine le travail, le sous-projet et le chantier pour lesquels le supplément est évalué ; « Projet » l'enregistre sur le projet sans allocation. « Projet » : le supplément est enregistré en regard du projet, et la ligne horaire est facultative. « Projet et ligne horaire » : le travailleur doit choisir la ligne horaire à laquelle appartient le supplément avant de pouvoir le sauvegarder. La dernière ligne horaire est présélectionnée, et le supplément se trouve sur le chantier de la ligne horaire et suit la ligne horaire lorsqu'il est déplacé. La carte projet et le téléphone ne sont pas encore concernés.",
   "timer.tillegg.timeradPaakrevd": "Ce supplément est enregistré sur une ligne horaire. Choisissez la ligne horaire à laquelle il appartient.",
-  "timer.tillegg.timeradPaakrevdIngen": "Ce supplément est enregistré sur une ligne horaire. Enregistrez d'abord les heures sur le projet."
+  "timer.tillegg.timeradPaakrevdIngen": "Ce supplément est enregistré sur une ligne horaire. Enregistrez d'abord les heures sur le projet.",
+  "timer.tillegg.byggeplassFraTimerad": "Chantier : {{navn}} (à partir de la ligne des heures)",
+  "timer.tillegg.byggeplassFraTimeradHjelp": "Si la ligne horaire se trouve sur le mauvais chantier, déplacez la ligne horaire ou choisissez une autre ligne horaire."
 }

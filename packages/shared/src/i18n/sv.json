@@ -6249,11 +6249,13 @@
   "timer.splitt.folgerMed.vareSynketOffline": "Varorna skickas och stannar på del 1 medan de är offline.",
   "timer.splitt.folgerMed.vareSynketDel1": "Varorna skickas. Del 1 måste behålla några av dem.",
   "firma.timer.tillegg.foresMot": "Inspelad mot",
-  "firma.timer.tillegg.foresMotHjelp": "Gäller dagkortet. Med «Projekt och timrad» kan tillägget inte sparas utan en timrad. Projektkortet är oförändrat.",
+  "firma.timer.tillegg.foresMotHjelp": "Gäller dagkortet. Timraden bestämmer jobb, delprojekt och byggarbetsplats tillägget kostnadsberäknas till; «Projekt» registrerar det på projektet utan tilldelning. Med «Projekt och timrad» kan tillägget inte sparas utan en timrad. Projektkortet är oförändrat.",
   "firma.timer.tillegg.prosjektkrav.prosjekt": "Projekt",
   "firma.timer.tillegg.prosjektkrav.prosjekt_og_timerad": "Projekt och timrad",
   "firma.timer.tillegg.hjelp.foresMot.tittel": "Inspelad mot",
-  "firma.timer.tillegg.hjelp.foresMot.tekst": "Välj vad tillägget bokförs mot på dagkortet. «Projekt»: tillägget registreras mot projektet, och timraden är valfri. «Projekt och timrad»: arbetaren måste välja den timrad tillägget tillhör innan det kan sparas. Projektkortet och telefonen är inte påverkade ännu.",
+  "firma.timer.tillegg.hjelp.foresMot.tekst": "Välj vad tillägget bokförs mot på dagkortet. Timraden bestämmer jobb, delprojekt och byggarbetsplats tillägget kostnadsberäknas till; «Projekt» registrerar det på projektet utan tilldelning. «Projekt»: tillägget registreras mot projektet, och timraden är valfri. «Projekt och timrad»: arbetaren måste välja den timrad tillägget tillhör innan det kan sparas. Senaste timraden är förvald och tillägget finns på timradens byggplats och följer timraden när den flyttas. Projektkortet och telefonen är inte påverkade ännu.",
   "timer.tillegg.timeradPaakrevd": "Detta tillägg bokförs mot en timrad. Välj den timmerad den tillhör.",
-  "timer.tillegg.timeradPaakrevdIngen": "Detta tillägg bokförs mot en timrad. Registrera timmar på projektet först."
+  "timer.tillegg.timeradPaakrevdIngen": "Detta tillägg bokförs mot en timrad. Registrera timmar på projektet först.",
+  "timer.tillegg.byggeplassFraTimerad": "Byggplats: {{navn}} (från timmeraden)",
+  "timer.tillegg.byggeplassFraTimeradHjelp": "Om timraden är på fel byggplats, flytta timraden eller välj en annan timrad."
 }

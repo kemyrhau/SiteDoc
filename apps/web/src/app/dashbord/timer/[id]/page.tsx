@@ -6184,13 +6184,26 @@ function stedUtenEco<T extends { externalCostObjectId?: string | null }>(
   return rest;
 }
 
+/** V2: byggeplassen sendes ikke når den kommer fra timeraden (serveren lagrer timeradens). */
+function utenByggeplass<T extends { byggeplassId?: string | null }>(
+  payload: T,
+  fraTimerad: boolean,
+): Omit<T, "byggeplassId"> | T {
+  if (!fraTimerad) return payload;
+  const { byggeplassId: _bp, ...rest } = payload;
+  return rest;
+}
+
 function RadStedFelt({
   sted,
   timerad,
+  byggeplassFraTimerad,
 }: {
   sted: ReturnType<typeof useRadSted>;
   /** Retur 1 runde 6: valgt timerad → underprosjektet vises fra timeraden, ikke som valg. */
   timerad?: ReturnType<typeof useTimeradValg>;
+  /** Vedtak punkt 10, V2: byggeplassens navn fra timeraden → tekst i stedet for feltet. */
+  byggeplassFraTimerad?: string;
 }) {
   const { t } = useTranslation();
   if (sted.skjult) return null;
@@ -6198,11 +6211,20 @@ function RadStedFelt({
     const eco = timerad.ecoId ? sted.ecoer.find((e) => e.id === timerad.ecoId) : undefined;
     return (
       <>
-        <RadByggeplassFelt
-          kandidater={sted.bp.kandidater}
-          verdi={sted.bp.byggeplassId}
-          onEndre={sted.bp.setByggeplassId}
-        />
+        {byggeplassFraTimerad !== undefined ? (
+          <div data-testid="timerad-byggeplass">
+            <p className="text-sm text-gray-700">
+              {t("timer.tillegg.byggeplassFraTimerad", { navn: byggeplassFraTimerad })}
+            </p>
+            <p className="text-xs text-gray-500">{t("timer.tillegg.byggeplassFraTimeradHjelp")}</p>
+          </div>
+        ) : (
+          <RadByggeplassFelt
+            kandidater={sted.bp.kandidater}
+            verdi={sted.bp.byggeplassId}
+            onEndre={sted.bp.setByggeplassId}
+          />
+        )}
         <p className="text-sm text-gray-700" data-testid="timerad-underprosjekt">
           {t("timer.felt.underprosjekt")}: {eco ? `${eco.proAdmId} — ${eco.kortNavn}` : "—"}
         </p>
@@ -6280,23 +6302,40 @@ function TilleggRadDialog({
   );
   const [kommentar, setKommentar] = useState<string>(rad?.kommentar ?? "");
   const sted = useRadSted({ byggeplasser, projectId, rad, jobb });
-  // Vedtak punkt 10 (Kenneth «1(1)»): valgt timerad foreslår byggeplassen — timeradens, ellers
-  // sedelens. Bare et forslag: feltet står og kan rettes. Uten timerad gjelder dagens forvalg.
-  const timerad = useTimeradValg(jobb ? undefined : timerader, projectId, rad?.sheetTimerId, sted.setEcoId, (r) => {
-    const forslag = r.byggeplassId ?? sedelByggeplassId;
-    if (forslag && sted.bp.kandidater.some((k) => k.id === forslag)) sted.bp.setByggeplassId(forslag);
-  });
-  const [feil, setFeil] = useState<string | null>(null);
-  // D4 (web-paritet): kvittering-opplasting (mobil har kamera/galleri).
-  const [vedleggFeil, setVedleggFeil] = useState<string | null>(null);
-  const [lasterOpp, setLasterOpp] = useState(false);
-
   const valgt = tilleggKatalog?.find((x) => x.id === tilleggId);
   const erAvhuking = valgt?.type === "avhuking";
   // Vedtak punkt 10: dagskortets vindu (timerader gitt, ikke åpnet fra en jobb) håndhever typens
   // «Prosjekt og timerad». Prosjektkort-modus og jobb-vinduet er uendret.
   const fraDagskort = !!timerader && !jobb;
   const timeradPaakrevd = fraDagskort && tilleggKreverTimerad(valgt?.prosjektkrav);
+  // Vedtak punkt 10 (Kenneth «1(1)»): valgt timerad foreslår byggeplassen — timeradens, ellers
+  // sedelens. Bare et forslag for «Prosjekt»: feltet står og kan rettes. Uten timerad gjelder
+  // dagens forvalg. V1 (Kenneth 2026-11-29: «det bør foreslå sist førte timerad»): ny rad av
+  // typen «Prosjekt og timerad» forvelger siste timerad.
+  const timerad = useTimeradValg(
+    jobb ? undefined : timerader,
+    projectId,
+    rad?.sheetTimerId,
+    sted.setEcoId,
+    (r) => {
+      const forslag = r.byggeplassId ?? sedelByggeplassId;
+      if (forslag && sted.bp.kandidater.some((k) => k.id === forslag)) sted.bp.setByggeplassId(forslag);
+    },
+    timeradPaakrevd && !rad,
+  );
+  // V2 (Kenneth 2026-11-29: «dersom timeraden er på feil prosjekt, må den flyttes og smusstillegg
+  // arver flyttingen»): «Prosjekt og timerad» står på timeradens byggeplass. Vises som tekst,
+  // sendes ikke — serveren lagrer timeradens.
+  const byggeplassFraTimerad = timeradPaakrevd && timerad.koblet;
+  const timeradByggeplassId = byggeplassFraTimerad ? (timerad.byggeplassId ?? sedelByggeplassId) : null;
+  const timeradByggeplassNavn = timeradByggeplassId
+    ? byggeplasser?.find((b) => b.id === timeradByggeplassId)?.name
+    : undefined;
+  const [feil, setFeil] = useState<string | null>(null);
+  // D4 (web-paritet): kvittering-opplasting (mobil har kamera/galleri).
+  const [vedleggFeil, setVedleggFeil] = useState<string | null>(null);
+  const [lasterOpp, setLasterOpp] = useState(false);
+
   const manglerTimerad = timeradPaakrevd && !timerad.koblet;
 
   const tilfoy = trpc.timer.dagsseddel.tilfoyTilleggRad.useMutation({
@@ -6411,10 +6450,11 @@ function TilleggRadDialog({
       kommentar: kommentar.trim() || null,
       ...(fraDagskort ? { fraDagskort: true } : {}),
     };
+    const stedPayload = utenByggeplass(stedUtenEco(sted.payload, timerad), byggeplassFraTimerad);
     if (rad) {
-      oppdater.mutate({ id: rad.id, ...data, ...stedUtenEco(sted.payload, timerad), ...timerad.payload });
+      oppdater.mutate({ id: rad.id, ...data, ...stedPayload, ...timerad.payload });
     } else {
-      tilfoy.mutate({ sheetId, projectId, ...data, ...stedUtenEco(sted.payload, timerad), ...timerad.payload });
+      tilfoy.mutate({ sheetId, projectId, ...data, ...stedPayload, ...timerad.payload });
     }
   }
 
@@ -6431,7 +6471,11 @@ function TilleggRadDialog({
       }
     >
       <form onSubmit={handleSubmit} className="space-y-4">
-        <RadStedFelt sted={sted} timerad={timerad} />
+        <RadStedFelt
+          sted={sted}
+          timerad={timerad}
+          byggeplassFraTimerad={byggeplassFraTimerad ? (timeradByggeplassNavn ?? "—") : undefined}
+        />
         <TimeradVelger valg={timerad} pakrevd={timeradPaakrevd} />
         <div>
           <label className="mb-1 block text-sm font-medium text-gray-700">

@@ -6249,11 +6249,13 @@
   "timer.splitt.folgerMed.vareSynketOffline": "Kaubad saadetakse ja jäävad 1. osa juurde ka võrguühenduseta.",
   "timer.splitt.folgerMed.vareSynketDel1": "Kaup saadetakse. Osa 1 peab säilitama mõned neist.",
   "firma.timer.tillegg.foresMot": "Salvestatud vastu",
-  "firma.timer.tillegg.foresMotHjelp": "Kehtib päevakaardile. «Projekti- ja tunnirea» puhul ei saa lisa ilma tunnireata salvestada. Projekti kaart on muutmata.",
+  "firma.timer.tillegg.foresMotHjelp": "Kehtib päevakaardile. Tunnirida määrab töö, alamprojekti ja ehitusplatsi, millele lisatasu arvestatakse; «Projekt» salvestab selle projekti ilma eraldamiseta. «Projekti- ja tunnirea» puhul ei saa lisa ilma tunnireata salvestada. Projekti kaart on muutmata.",
   "firma.timer.tillegg.prosjektkrav.prosjekt": "Projekt",
   "firma.timer.tillegg.prosjektkrav.prosjekt_og_timerad": "Projekt ja tunnirida",
   "firma.timer.tillegg.hjelp.foresMot.tittel": "Salvestatud vastu",
-  "firma.timer.tillegg.hjelp.foresMot.tekst": "Valige, mille vastu lisatasu päevakaardile kajastatakse. «Projekt»: lisa salvestatakse projekti juurde ja tunnirida pole kohustuslik. «Projekti- ja tunnirida»: töötaja peab enne selle salvestamist valima tunnirea, kuhu lisa kuulub. Projekti kaarti ja telefoni veel ei mõjuta.",
+  "firma.timer.tillegg.hjelp.foresMot.tekst": "Valige, mille vastu lisatasu päevakaardile kajastatakse. Tunnirida määrab töö, alamprojekti ja ehitusplatsi, millele lisatasu arvestatakse; «Projekt» salvestab selle projekti ilma eraldamiseta. «Projekt»: lisa salvestatakse projekti juurde ja tunnirida pole kohustuslik. «Projekti- ja tunnirida»: töötaja peab enne selle salvestamist valima tunnirea, kuhu lisa kuulub. Viimane tunnirida on eelvalitud ja lisa on tunnirea ehitusplatsil ja järgib selle teisaldamisel tunnirida. Projekti kaarti ja telefoni veel ei mõjuta.",
   "timer.tillegg.timeradPaakrevd": "See lisand registreeritakse tunnirea alusel. Valige tunnirida, kuhu see kuulub.",
-  "timer.tillegg.timeradPaakrevdIngen": "See lisand registreeritakse tunnirea alusel. Registreerige esmalt projekti tunnid."
+  "timer.tillegg.timeradPaakrevdIngen": "See lisand registreeritakse tunnirea alusel. Registreerige esmalt projekti tunnid.",
+  "timer.tillegg.byggeplassFraTimerad": "Ehitusplats: {{navn}} (tunnireast)",
+  "timer.tillegg.byggeplassFraTimeradHjelp": "Kui tunnirida on valel ehitusplatsil, liigutage tundide rida või valige mõni muu tunnirida."
 }

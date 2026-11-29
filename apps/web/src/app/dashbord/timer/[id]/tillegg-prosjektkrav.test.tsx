@@ -121,19 +121,24 @@ function nyttTillegg() {
 afterEach(cleanup);
 
 describe("VAKTTEST 2026-11-28 (Kenneth: «Andre trenger prosjekt og timerad») — tilleggstypens krav i dagskortets vindu", () => {
-  it("«Prosjekt og timerad»: Lagre sperret og feltet merket til en timerad er valgt; da sendes timerad og fraDagskort", () => {
+  // VAKTTEST endret 2026-11-29 (Kenneth: «det bør foreslå sist førte timerad»): siste timerad er
+  // forvalgt, så Lagre er åpent fra start. Sperren gjelder når brukeren velger «Ingen timerad».
+  it("«Prosjekt og timerad»: siste timerad forvalgt; «Ingen timerad» sperrer Lagre og merker feltet; da sendes timerad og fraDagskort", () => {
     rendre({ krav: "prosjekt_og_timerad" });
     nyttTillegg();
+    expect(velger().value).toBe("r2");
+    expect(lagre().disabled).toBe(false);
+    expect(stjerne()).not.toBeNull(); // RETUR 1 vilkår 3: Timerad-feltet er merket påkrevd
+    fireEvent.change(velger(), { target: { value: "" } });
     expect(lagre().disabled).toBe(true);
     expect(within(dialog()).getByTestId("timerad-pakrevd").textContent).toBe("timer.tillegg.timeradPaakrevd");
-    expect(stjerne()).not.toBeNull(); // RETUR 1 vilkår 3: Timerad-feltet er merket påkrevd
     fireEvent.click(lagre());
     expect(tilfoy()).toBeUndefined();
-    fireEvent.change(velger(), { target: { value: "r2" } });
+    fireEvent.change(velger(), { target: { value: "r1" } });
     expect(lagre().disabled).toBe(false);
     expect(within(dialog()).queryByTestId("timerad-pakrevd")).toBeNull();
     fireEvent.click(lagre());
-    expect(tilfoy()).toMatchObject({ projectId: "p1", tilleggId: "ti1", sheetTimerId: "r2", fraDagskort: true });
+    expect(tilfoy()).toMatchObject({ projectId: "p1", tilleggId: "ti1", sheetTimerId: "r1", fraDagskort: true });
   });
 
   it("«Prosjekt og timerad» i prosjekt uten timerader: Lagre sperret med forklaring", () => {
