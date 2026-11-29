@@ -132,7 +132,8 @@ describe("VAKTTEST 2026-11-28 (Kenneth: «styre stegene i mitt tempo», «gå ti
     expect(screen.queryByRole("button", { name: "Neste" })).toBeNull();
     expect(screen.getByText(/venter på deg/)).toBeTruthy();
     expect((screen.getByRole("button", { name: "Godkjent" }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByLabelText("Merknad") as HTMLTextAreaElement).disabled).toBe(true);
+    // Kenneth 2026-11-29: «merknadvinduet er ikke aktivt. jeg kan ikke skrive der» — merknaden er åpen.
+    expect((screen.getByLabelText("Merknad") as HTMLTextAreaElement).disabled).toBe(false);
     expect((screen.getByLabelText("Forbedring") as HTMLTextAreaElement).disabled).toBe(false);
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Start steg" }));

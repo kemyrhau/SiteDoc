@@ -67,11 +67,12 @@ describe("Testpanel — Neste", () => {
     expect((neste() as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it("mens agenten kjører: tekst vises og alt er låst", async () => {
+  // Kenneth 2026-11-29: «merknadvinduet er ikke aktivt. jeg kan ikke skrive der» — merknaden er åpen.
+  it("mens agenten kjører: tekst vises, vurdering og Neste er låst, merknaden kan skrives", async () => {
     await vis("venter_agent");
     expect(screen.getByText("Agenten kjører steget …")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Godkjent" }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByLabelText("Merknad") as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByLabelText("Merknad") as HTMLTextAreaElement).disabled).toBe(false);
     expect((neste() as HTMLButtonElement).disabled).toBe(true);
   });
 
