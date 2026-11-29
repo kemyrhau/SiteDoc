@@ -2494,3 +2494,20 @@ describe("D2b — flytt en linje til et annet kort", () => {
     expect(panel.textContent).toContain("Målkortet har linjer som ikke venter");
   });
 });
+
+import { linjerForLonnsansvarlig, type AttLinje } from "@/components/attestering/attestering-tabell";
+
+describe("RETUR 5 V2 — lønnsansvarlig teller bare timerlinjer uten prosjekt", () => {
+  // Etter w1 V4 attesteres tillegg uten prosjekt av sedelens attestant — de står ikke igjen.
+  const s = { utenProsjektAttesteresAv: "lonnsansvarlig", egneTimer: false, fravaerKanAttesteres: false } as unknown as AttSedel;
+  const lin = (type: "timer" | "tillegg" | "utlegg", nokkel: string) =>
+    ({ nokkel, sheetId: "s1", projectId: null, harHandling: true, ventende: true, kilde: { type } }) as unknown as AttLinje;
+  const tell = (linjer: AttLinje[]) => linjerForLonnsansvarlig(linjer, () => s, new Set(["pA"])).map((l) => l.nokkel);
+
+  it("tillegg og utlegg uten prosjekt telles ikke", () => {
+    expect(tell([lin("tillegg", "tl"), lin("utlegg", "u")])).toEqual([]);
+  });
+  it("negativkontroll: timerlinjen (fravær/reise) uten prosjekt telles fortsatt", () => {
+    expect(tell([lin("timer", "t"), lin("tillegg", "tl"), lin("utlegg", "u")])).toEqual(["t"]);
+  });
+});

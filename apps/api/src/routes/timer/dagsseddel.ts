@@ -13169,6 +13169,53 @@ export const dagsseddelRouter = router({
               t.vehicleId = null;
             }
           }
+          // RETUR 5 V1: et lagret utlegg uten prosjekt på en reise uten prosjekt står som det står.
+          // Telefonen lagrer det med sedelens prosjekt (eller ingenting) og sender det tilbake slik —
+          // det er ikke et valg av prosjekt. Prosjektet forblir null og koblingen står (som RU6 for
+          // reisen). Gjelder bare når telefonen ikke sender et annet prosjekt eller en annen kobling.
+          const utleggUtenProsjektIder = new Set<string>();
+          const utleggKandidater = lokal.utlegg
+            .filter((u) => !u.projectId || u.projectId === lokal.projectId)
+            .map((u) => u.id);
+          if (utleggKandidater.length > 0 && utenProsjektIder.size > 0) {
+            const lagretUtenProsjekt = await ctx.prismaTimer.sheetUtlegg.findMany({
+              where: {
+                id: { in: utleggKandidater },
+                projectId: null,
+                sheetTimerId: { in: [...utenProsjektIder] },
+                sheet: { userId: ctx.userId },
+              },
+              select: { id: true, sheetTimerId: true },
+            });
+            const reiseUtenProsjekt = new Set(
+              lagretUtenProsjekt.length === 0
+                ? []
+                : (
+                    await ctx.prismaTimer.sheetTimer.findMany({
+                      where: {
+                        id: { in: lagretUtenProsjekt.map((u) => u.sheetTimerId!) },
+                        erReise: true,
+                        utenProsjekt: true,
+                        attestertStatus: { not: "erstattet" },
+                      },
+                      select: { id: true },
+                    })
+                  ).map((r) => r.id),
+            );
+            const lagretKobling = new Map(lagretUtenProsjekt.map((u) => [u.id, u.sheetTimerId!]));
+            for (const u of lokal.utlegg) {
+              const kobling = lagretKobling.get(u.id);
+              if (!kobling || !reiseUtenProsjekt.has(kobling)) continue;
+              if (u.sheetTimerId !== undefined && u.sheetTimerId !== kobling) continue;
+              utleggUtenProsjektIder.add(u.id);
+              // CHECK: ingen byggeplass, underprosjekt eller kort-id uten prosjekt.
+              u.projectId = undefined;
+              u.byggeplassId = null;
+              u.externalCostObjectId = null;
+              u.kortId = null;
+              u.sheetTimerId = kobling;
+            }
+          }
 
           // T7-3b1: verifiser medlemskap på alle unike per-rad-projectId.
           // Sedel-nivå er allerede sjekket (linje 1970); rad-nivå-IDer som
@@ -13204,7 +13251,9 @@ export const dagsseddelRouter = router({
               .map((t) => radProsjekt(t.projectId)),
             ...lokal.tillegg.map((tl) => radProsjekt(tl.projectId)),
             ...lokal.maskiner.map((m) => radProsjekt(m.projectId)),
-            ...lokal.utlegg.map((u) => radProsjekt(u.projectId)),
+            ...lokal.utlegg
+              .filter((u) => !utleggUtenProsjektIder.has(u.id))
+              .map((u) => radProsjekt(u.projectId)),
           ];
           if (alleRadProsjekt.some((p) => !p)) {
             resultater.push({
@@ -13949,6 +13998,23 @@ export const dagsseddelRouter = router({
               // IKKE synk-tidspunktet (tillegg-hullet, flagget i timer.md).
               await tx.sheetUtlegg.createMany({
                 data: lokal.utlegg.map((u) => {
+                  if (utleggUtenProsjektIder.has(u.id)) {
+                    // RETUR 5 V1: uten prosjekt — verken sted, underprosjekt eller kort-id.
+                    return {
+                      id: u.id,
+                      sheetId: sedel.id,
+                      projectId: null,
+                      expenseCategoryId: u.expenseCategoryId,
+                      belop: u.belop ?? null,
+                      kommentar: u.kommentar ?? null,
+                      ordningVedFoering: u.ordningVedFoering,
+                      byggeplassId: null,
+                      externalCostObjectId: null,
+                      kortId: null,
+                      createdAt: new Date(u.foertVed),
+                      sheetTimerId: u.sheetTimerId ?? null,
+                    };
+                  }
                   const kf = kortFeltVedSync(u, radProsjekt(u.projectId)!, vaskTell, vaskEco);
                   return {
                     id: u.id,

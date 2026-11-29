@@ -621,3 +621,61 @@ describe("R9 — utlegg på en reise uten prosjekt", () => {
     expect(detalj.utlegg.filter((u) => u.dato === dato).map((u) => [u.prosjekt, u.byggeplass, u.belop])).toEqual([["Uten prosjekt", null, 75]]);
   });
 });
+
+describe("RETUR 5 V1 — syncBatch: utlegg uten prosjekt på en reise uten prosjekt står", () => {
+  const reiseRad = (r: string) => ({
+    id: r, lonnsartId: ORD, aktivitetId: AKT, timer: 1, fraTid: "10:00", tilTid: "11:00",
+    pauseMin: 0, beskrivelse: "Kurs", utenProsjekt: true, erReise: true, reiseKilde: "manuell",
+  });
+  const utleggRad = (uid: string, ekstra: Record<string, unknown> = {}) => ({
+    id: uid, expenseCategoryId: KAT, belop: 120, ordningVedFoering: "utlegg",
+    foertVed: new Date().toISOString(), ...ekstra,
+  });
+  async function oppsett() {
+    const dato = nyDato();
+    const sid = await nySedel("draft", dato);
+    const r = await reiseUtenProsjekt(sid);
+    const u = await prismaTimer.sheetUtlegg.create({
+      data: { sheetId: sid, sheetTimerId: r, projectId: null, expenseCategoryId: KAT, belop: 120, ordningVedFoering: "utlegg" },
+    });
+    return { dato, sid, r, uid: u.id };
+  }
+  const sync = (sid: string, dato: string, projectId: string | null, timer: unknown[], utlegg: unknown[]) =>
+    dag().syncBatch({
+      sedler: [
+        { clientUuid: sid, projectId, aktivitetId: AKT, dato, status: "draft", pauseMin: 0, timer, tillegg: [], maskiner: [], utlegg },
+      ] as never,
+    });
+
+  it("(a) telefonsedel uten prosjekt, utlegget uten prosjekt-felt → ikke avvist, utlegget står uten prosjekt på reisen", async () => {
+    const { dato, sid, r, uid } = await oppsett();
+    const svar = await sync(sid, dato, null, [reiseRad(r)], [utleggRad(uid)]);
+    expect(svar.resultater[0]!.resultat).not.toBe("avvist");
+    expect(await utlegg(uid)).toMatchObject({ projectId: null, byggeplassId: null, kortId: null, sheetTimerId: r });
+  });
+  it("(b) telefonsedel med P1, utlegget sendt med P1 eller uten → flyttes ikke stille til P1, koblingen står", async () => {
+    for (const ekstra of [{ projectId: P1 }, {}]) {
+      const { dato, sid, r, uid } = await oppsett();
+      const svar = await sync(sid, dato, P1, [reiseRad(r)], [utleggRad(uid, ekstra)]);
+      expect(svar.resultater[0]!.resultat).not.toBe("avvist");
+      expect(await utlegg(uid)).toMatchObject({ projectId: null, byggeplassId: null, kortId: null, sheetTimerId: r });
+    }
+  });
+  it("S14 negativkontroll: lagret utlegg uten prosjekt på fravær godtas ikke av synken", async () => {
+    const dato = nyDato();
+    const sid = await nySedel("draft", dato);
+    const f = await fravaer(sid);
+    const u = await prismaTimer.sheetUtlegg.create({
+      data: { sheetId: sid, sheetTimerId: f, projectId: null, expenseCategoryId: KAT, belop: 50, ordningVedFoering: "utlegg" },
+    });
+    const svar = await sync(
+      sid, dato, null,
+      [{ id: f, lonnsartId: FRAV, aktivitetId: AKT, timer: 3, pauseMin: 0, utenProsjekt: true }],
+      [utleggRad(u.id)],
+    ).catch((e: unknown) => e);
+    const avvist =
+      svar instanceof Error ||
+      (svar as { resultater: { resultat: string }[] }).resultater[0]!.resultat === "avvist";
+    expect(avvist).toBe(true);
+  });
+});

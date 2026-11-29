@@ -1188,6 +1188,9 @@ export function linjerForLonnsansvarlig(
     return (
       !!s &&
       s.utenProsjektAttesteresAv === "lonnsansvarlig" &&
+      // RETUR 5 V2: bare timerlinjer (fravær, reise). Tillegg uten prosjekt attesteres av
+      // sedelens attestant (w1 V4); utlegg følger kortet.
+      l.kilde.type === "timer" &&
       l.projectId === null &&
       l.harHandling &&
       l.ventende &&
