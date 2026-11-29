@@ -196,7 +196,7 @@ describe("«Legg til prosjekt» — åpen prosjektliste i høy modal (RETUR 3)",
   ];
   function visDialog(prosjekter = LEDIGE) {
     const onVelg = vi.fn();
-    render(<NyProsjektDialog ledigeProsjekter={prosjekter} onVelg={onVelg} onLukk={() => {}} />);
+    render(<NyProsjektDialog ledigeProsjekter={prosjekter} onVelg={onVelg} onLukk={() => {}} apenListe />);
     const dialog = document.querySelector("dialog") as HTMLDialogElement;
     const innhold = dialog.querySelector("[data-modal-innhold]") as HTMLElement;
     const bunn = dialog.querySelector("[data-modal-bunn]") as HTMLElement;
@@ -220,8 +220,6 @@ describe("«Legg til prosjekt» — åpen prosjektliste i høy modal (RETUR 3)",
     expect(dialog.querySelector("[aria-expanded]")).toBeNull();
     expect(dialog.querySelector("[data-prosjekt-liste]")?.closest(".fixed")).toBeNull();
     expect(screen.queryByText("prosjektVelger.velgProsjekt")).toBeNull();
-    const kilde = readFileSync(resolve(__dirname, "../timer/NyProsjektDialog.tsx"), "utf-8");
-    expect(kilde).not.toMatch(/useFlytendeListe|<ProsjektRadVelger|<SokbarNedtrekk/);
   });
 
   it("søkefeltet står øverst i midtfeltet, også med 5 prosjekter eller færre", () => {
@@ -310,9 +308,34 @@ describe("«Legg til prosjekt» — åpen prosjektliste i høy modal (RETUR 3)",
     expect(radIder(innhold)).toHaveLength(0);
   });
 
+  // Orkestrator 2026-11-29 (Kenneth: «Ikke rør prosjektkort registreringen. den er jo veldig bra
+  // som den er»): «Registrer timer» i prosjektkort-modus beholder nedtrekket fra `96cf003d`.
+  it("vakt: «Registrer timer» (forJobb, uten apenListe) har nedtrekket som før — ingen åpen liste", () => {
+    const kilde = readFileSync(resolve(__dirname, "../../app/dashbord/timer/[id]/page.tsx"), "utf-8");
+    const forJobb = kilde.slice(kilde.indexOf("aktivModal.forJobb && ("), kilde.indexOf("!aktivModal.forJobb && ("));
+    expect(forJobb).toMatch(/<NyProsjektDialog/);
+    expect(forJobb).not.toMatch(/apenListe/);
+    const onVelg = vi.fn();
+    render(<NyProsjektDialog tittel="timer.registrerTimer" ledigeProsjekter={LEDIGE} onVelg={onVelg} onLukk={() => {}} />);
+    const dialog = document.querySelector("dialog") as HTMLDialogElement;
+    expect(dialog.querySelector("[data-prosjekt-liste]")).toBeNull();
+    expect(dialog.querySelector("[data-prosjekt-sok]")).toBeNull();
+    expect(dialog.querySelector("[data-prosjekt-id]")).toBeNull();
+    expect(dialog.className).not.toMatch(/h-\[70vh\]/);
+    expect(dialog.className).toMatch(/max-w-2xl/);
+    const felt = screen.getByText("prosjektVelger.velgProsjekt").closest("button") as HTMLButtonElement;
+    expect(dialog.querySelector("[data-flytende-liste]")).toBeNull();
+    fireEvent.click(felt);
+    expect(dialog.querySelector("[data-flytende-liste]")).not.toBeNull();
+    fireEvent.click(screen.getByText("Sitedoc Boligfelt B12"));
+    const bunn = dialog.querySelector("[data-modal-bunn]") as HTMLElement;
+    fireEvent.click(Array.from(bunn.querySelectorAll("button")).find((b) => b.textContent === "handling.leggTil") as HTMLButtonElement);
+    expect(onVelg).toHaveBeenCalledWith("k1");
+  });
+
   it("dagsseddelen sender kun prosjekter uten kort (ledigeProsjekter) til «+ Legg til prosjekt»", () => {
     const kilde = readFileSync(resolve(__dirname, "../../app/dashbord/timer/[id]/page.tsx"), "utf-8");
-    expect(kilde).toMatch(/!aktivModal\.forJobb && \(\s*<NyProsjektDialog\s+ledigeProsjekter=\{ledigeProsjekter\}/);
+    expect(kilde).toMatch(/!aktivModal\.forJobb && \(\s*<NyProsjektDialog\s+ledigeProsjekter=\{ledigeProsjekter\}\s+apenListe\s/);
     expect(kilde).toMatch(/import \{ NyProsjektDialog \} from "@\/components\/timer\/NyProsjektDialog"/);
     expect(kilde).not.toMatch(/function NyProsjektDialog\(/);
   });

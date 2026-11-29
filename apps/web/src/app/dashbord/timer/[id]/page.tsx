@@ -2154,6 +2154,7 @@ export default function DagsseddelDetaljSide() {
       {aktivModal?.type === "nyProsjekt" && !aktivModal.forJobb && (
         <NyProsjektDialog
           ledigeProsjekter={ledigeProsjekter}
+          apenListe
           onLukk={() => setAktivModal(null)}
           onVelg={(id) => {
             setEkstraProsjektIder((prev) =>

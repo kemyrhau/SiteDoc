@@ -5,7 +5,7 @@ import { Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button, Modal } from "@sitedoc/ui";
 import { KnappMedForklaring } from "@/components/KnappMedForklaring";
-import { type ProsjektForVelger, ordneForVelger } from "./ProsjektRadVelger";
+import { type ProsjektForVelger, ProsjektRadVelger, ordneForVelger } from "./ProsjektRadVelger";
 
 /**
  * «+ Legg til prosjekt» (Kenneth runde 6–7 «kortet er for lite … ved mange prosjekter trenges
@@ -15,6 +15,10 @@ import { type ProsjektForVelger, ordneForVelger } from "./ProsjektRadVelger";
  * Modalen er ca. 70 % av vinduets høyde (maks 48 rem, aldri høyere enn vinduet); søkefeltet står
  * fast øverst i midtfeltet, lista ruller under det, Avbryt/Legg til står i malens faste bunn.
  * Ett klikk velger; dobbeltklikk eller Enter på en rad legger til direkte.
+ *
+ * Gjelder KUN med `apenListe` («+ Legg til prosjekt»). Standard (`apenListe` udefinert) er
+ * nedtrekket som før RETUR 3 — «Registrer timer» i prosjektkort-modus bruker det (Kenneth:
+ * «Ikke rør prosjektkort registreringen. den er jo veldig bra som den er»).
  */
 export const NY_PROSJEKT_HOYDE = "h-[70vh] max-h-[min(48rem,calc(100dvh-2rem))]";
 
@@ -23,8 +27,11 @@ export function NyProsjektDialog({
   ledigeProsjekter,
   onVelg,
   onLukk,
+  apenListe = false,
 }: {
   tittel?: string;
+  /** Åpen liste med søk i høy modal (RETUR 3). Standard `false` = nedtrekk, som før. */
+  apenListe?: boolean;
   ledigeProsjekter: ProsjektForVelger[];
   onVelg: (id: string) => void;
   onLukk: () => void;
@@ -50,6 +57,38 @@ export function NyProsjektDialog({
   ];
   const medOverskrift = kunde.length > 0 && interne.length > 0;
 
+  const knapper = (
+    <>
+      <Button type="button" variant="secondary" onClick={onLukk}>
+        {t("handling.avbryt")}
+      </Button>
+      <KnappMedForklaring sperret={!valgtId} forklaring={t("sperret.velgProsjekt")}>
+        <Button
+          type="button"
+          onClick={() => valgtId && onVelg(valgtId)}
+          disabled={!valgtId}
+        >
+          {t("handling.leggTil")}
+        </Button>
+      </KnappMedForklaring>
+    </>
+  );
+
+  if (!apenListe) {
+    // Som før RETUR 3 (`96cf003d`): `stor`, knapper i bunn, prosjektet velges i nedtrekket.
+    return (
+      <Modal
+        open={true}
+        onClose={onLukk}
+        title={tittel ?? t("timer.leggTilProsjekt")}
+        storrelse="stor"
+        bunn={knapper}
+      >
+        <ProsjektRadVelger valgtId={valgtId} onVelg={setValgtId} prosjekter={ledigeProsjekter} />
+      </Modal>
+    );
+  }
+
   return (
     <Modal
       open={true}
@@ -57,22 +96,7 @@ export function NyProsjektDialog({
       title={tittel ?? t("timer.leggTilProsjekt")}
       storrelse="stor"
       className={NY_PROSJEKT_HOYDE}
-      bunn={
-        <>
-          <Button type="button" variant="secondary" onClick={onLukk}>
-            {t("handling.avbryt")}
-          </Button>
-          <KnappMedForklaring sperret={!valgtId} forklaring={t("sperret.velgProsjekt")}>
-            <Button
-              type="button"
-              onClick={() => valgtId && onVelg(valgtId)}
-              disabled={!valgtId}
-            >
-              {t("handling.leggTil")}
-            </Button>
-          </KnappMedForklaring>
-        </>
-      }
+      bunn={knapper}
     >
       {/* `-top-2 -mt-2 pt-2`: står fast helt øverst i midtfeltet (over dets `pt-2`), så rader som
           ruller forbi ikke skimtes over søkefeltet. */}
