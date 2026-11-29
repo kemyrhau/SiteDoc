@@ -6550,7 +6550,8 @@ export const dagsseddelRouter = router({
       // OG usynlige for overlapp-vakten (Kenneth-klassifisert bug, fabel-vedtak).
       // Unntak: fravær uten prosjekt føres bare med timer (kort-id-spec F3, Kenneth
       // 2026-11-16); en rad uten klokkeslett vurderes ikke mot overlapp (FM14).
-      if (!rad.utenProsjekt && (!input.fraTid || !input.tilTid)) {
+      // Reise uten prosjekt (Dagskort-modus punkt 4) er ikke fravær: den beholder tidskravet.
+      if (!(rad.utenProsjekt && !rad.erReise) && (!input.fraTid || !input.tilTid)) {
         throw new TRPCError({
           code: "BAD_REQUEST",
           message: "Fra- og til-tid er påkrevd på timer-rader",

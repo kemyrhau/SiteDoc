@@ -578,13 +578,25 @@ describe("w15c — reise uten prosjekt røres ikke (RETUR, FA16)", () => {
   const FRAVAER_KORT = "kort-s3-fravaer";
   const RULL_TILBAKE = "rull tilbake";
 
-  it("databasen sperrer reise uten prosjekt (sheet_timer_uten_prosjekt_chk)", async () => {
-    for (const utenProsjekt of [false, true])
-      await expect(
-        prismaTimer.$executeRawUnsafe(`INSERT INTO timer.sheet_timer (id, sheet_id, lonnsart_id, aktivitet_id, project_id,
+  it("databasen sperrer reise uten prosjekt uten flagget (sheet_timer_uten_prosjekt_chk)", async () => {
+    await expect(
+      prismaTimer.$executeRawUnsafe(`INSERT INTO timer.sheet_timer (id, sheet_id, lonnsart_id, aktivitet_id, project_id,
+          er_reise, uten_prosjekt, timer, updated_at)
+        VALUES ('${RX.medKort}', '${S3}', '${LONNSART}', '${AKTIVITET}', NULL, true, false, 1, now())`),
+    ).rejects.toThrow(/sheet_timer_uten_prosjekt_chk/);
+  });
+  // Dagskort-modus punkt 4 (Kenneth 2026-11-28): reise MED flagget `uten_prosjekt` er CHECK-ens
+  // tredje lovlige form (20261128120000_reise_uten_prosjekt). Prøves i en transaksjon som rulles
+  // tilbake, så ingen rad blir stående for testene under.
+  it("reise med flagget uten_prosjekt er lovlig (punkt 4, tredje form)", async () => {
+    await expect(
+      prismaTimer.$transaction(async (tx) => {
+        await tx.$executeRawUnsafe(`INSERT INTO timer.sheet_timer (id, sheet_id, lonnsart_id, aktivitet_id, project_id,
             er_reise, uten_prosjekt, timer, updated_at)
-          VALUES ('${RX.medKort}', '${S3}', '${LONNSART}', '${AKTIVITET}', NULL, true, ${utenProsjekt}, 1, now())`),
-      ).rejects.toThrow(/sheet_timer_uten_prosjekt_chk/);
+          VALUES ('${RX.medKort}', '${S3}', '${LONNSART}', '${AKTIVITET}', NULL, true, true, 1, now())`);
+        throw new Error(RULL_TILBAKE);
+      }),
+    ).rejects.toThrow(RULL_TILBAKE);
   });
 
   it("med sperren løftet (i en transaksjon som rulles tilbake): SQL og sikreKortId lar raden stå, PARITET", async () => {

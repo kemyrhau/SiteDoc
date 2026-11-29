@@ -96,6 +96,7 @@ async function reiseUtenProsjekt(sheetId: string) {
       projectId: null,
       utenProsjekt: true,
       erReise: true,
+      reiseKilde: "manuell",
       lonnsartId: ORD,
       aktivitetId: AKT,
       fraTid: "10:00",
@@ -112,6 +113,7 @@ async function reisePaaProsjekt(sheetId: string) {
       projectId: P1,
       byggeplassId: BYGGEPLASS_1,
       erReise: true,
+      reiseKilde: "manuell",
       lonnsartId: ORD,
       aktivitetId: AKT,
       fraTid: "06:00",
@@ -280,20 +282,28 @@ describe("RU3 — oppdaterTimerRad: brukeren bestemmer ved lagring", () => {
   it("reise på prosjekt → «Uten prosjekt»: prosjekt og byggeplass nulles, flagget settes", async () => {
     const sid = await nySedel();
     const r = await reisePaaProsjekt(sid);
-    await dag().oppdaterTimerRad({ id: r, projectId: null } as never);
+    await dag().oppdaterTimerRad({ id: r, projectId: null, fraTid: "06:00", tilTid: "07:00" } as never);
     expect(await rad(r)).toMatchObject({ projectId: null, utenProsjekt: true, byggeplassId: null, erReise: true });
   });
   it("«Uten prosjekt» → prosjekt: flagget går av", async () => {
     const sid = await nySedel();
     const r = await reiseUtenProsjekt(sid);
-    await dag().oppdaterTimerRad({ id: r, projectId: P1 } as never);
+    await dag().oppdaterTimerRad({ id: r, projectId: P1, fraTid: "10:00", tilTid: "11:00" } as never);
     expect(await rad(r)).toMatchObject({ projectId: P1, utenProsjekt: false });
   });
   it("reise uten prosjekt kan ikke føres som arbeidstid", async () => {
     const sid = await nySedel();
     const r = await reiseUtenProsjekt(sid);
-    await expect(dag().oppdaterTimerRad({ id: r, erReise: false } as never)).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(dag().oppdaterTimerRad({ id: r, erReise: false, fraTid: "10:00", tilTid: "11:00" } as never)).rejects.toMatchObject({ code: "BAD_REQUEST" });
     expect(await rad(r)).toMatchObject({ erReise: true, utenProsjekt: true });
+  });
+  it("reise uten prosjekt beholder tidskravet (fraværets unntak gjelder ikke reise)", async () => {
+    const sid = await nySedel();
+    const r = await reiseUtenProsjekt(sid);
+    await expect(dag().oppdaterTimerRad({ id: r, beskrivelse: "Kurs" } as never)).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      message: "Fra- og til-tid er påkrevd på timer-rader",
+    });
   });
   it("negativkontroll: fravær uten prosjekt får ikke prosjekt", async () => {
     const sid = await nySedel();
@@ -375,7 +385,7 @@ describe("RU6 — syncBatch: telefonen knekker ikke på en reise uten prosjekt f
           timer: [
             {
               id: r, lonnsartId: ORD, aktivitetId: AKT, timer: 1, fraTid: "10:00", tilTid: "11:00",
-              pauseMin: 0, beskrivelse: "Kurs", utenProsjekt: true, erReise: true,
+              pauseMin: 0, beskrivelse: "Kurs", utenProsjekt: true, erReise: true, reiseKilde: "manuell",
             },
           ],
           tillegg: [],
