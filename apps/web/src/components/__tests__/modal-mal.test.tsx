@@ -263,6 +263,23 @@ describe("«Legg til prosjekt» — åpen prosjektliste i høy modal (RETUR 3)",
     expect(dialog.className).toMatch(/max-w-2xl/);
   });
 
+  // Tillegg (Kenneth 2026-11-29 «kjør den på en dag med mange kort -> det må virke da også»):
+  // samme høyde og oppsett uansett antall ledige — vinduet krymper ikke når 1–2 er igjen.
+  it("mange kort, bare 2 ledige: samme høyde og oppsett som med 20; lista synlig, knappene i bunn", () => {
+    const tjue = Array.from({ length: 20 }, (_, i) => ({ id: `p${i}`, name: `Prosjekt ${i}`, internalProjectNumber: null, type: "kunde" }));
+    const mange = visDialog(tjue);
+    const klasserMange = { dialog: mange.dialog.className, innhold: mange.innhold.className, bunn: mange.bunn.className };
+    cleanup();
+    const { dialog, innhold, bunn } = visDialog(LEDIGE.slice(1, 2).concat(LEDIGE.slice(3, 4)));
+    expect({ dialog: dialog.className, innhold: innhold.className, bunn: bunn.className }).toEqual(klasserMange);
+    expect(dialog.className).toMatch(/\bh-\[70vh\]/);
+    expect(radIder(innhold)).toEqual(["k1", "k2"]);
+    expect(innhold.querySelector("[data-prosjekt-sok]")).not.toBeNull();
+    expect(dialog.querySelector("[data-flytende-liste]")).toBeNull();
+    expect(innhold.contains(bunn)).toBe(false);
+    expect(bunn.textContent).toContain("handling.leggTil");
+  });
+
   it("ett klikk velger og markerer; Legg til sender riktig projectId", () => {
     const { onVelg, bunn } = visDialog();
     // KnappMedForklaring bytter innpakning når sperringen opphører — hent knappen på nytt.
