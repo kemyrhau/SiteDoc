@@ -124,6 +124,7 @@ import {
   kortVareforbrukInput,
   grupperPaaKort,
   tilleggKreverTimerad,
+  tilleggKanStaaUtenProsjekt,
 } from "@sitedoc/shared";
 import { SokbarNedtrekk } from "@/components/timer/SokbarNedtrekk";
 import { lesTallFelt } from "@/lib/tallFelt";
@@ -199,7 +200,10 @@ type TilleggVedlegg = {
 
 type TilleggRad = {
   id: string;
+  // Leveranse B (vedtak punkt 10): null = «Uten prosjekt» (typen «Ingen»), med `utenProsjekt`.
+  // Typet som `string` slik `TimerRad` (fravær): grupperingen bruker null som egen gruppe.
   projectId: string;
+  utenProsjekt?: boolean;
   tilleggId: string;
   antall: unknown;
   kommentar: string | null;
@@ -1070,12 +1074,20 @@ export default function DagsseddelDetaljSide() {
     }
   };
 
+  // Leveranse B (vedtak punkt 10, «heter «Uten prosjekt», aldri «Fravær»»): gruppen uten
+  // prosjekt heter «Uten prosjekt» når den har et tillegg uten prosjekt. Bare fravær: «Fravær».
+  const utenProsjektNavn = tilleggRader.some(
+    (r) => r.projectId === null && r.attestertStatus !== "erstattet",
+  )
+    ? t("timer.detalj.utenProsjekt")
+    : t("timer.detalj.fravaerUtenProsjekt");
+
   // V22: grunnlaget for timer-radens «Prosjekt · Byggeplass»-linje.
   const radLinjeFor = (projectId: string): RadLinjeKontekst => ({
     // Kort-id-spec § 11.6: rad uten prosjekt (null) er fravær, ikke «Ukjent prosjekt».
     prosjektNavn:
       projectId === null
-        ? t("timer.detalj.fravaerUtenProsjekt")
+        ? utenProsjektNavn
         : (prosjektNavnMap.get(projectId)?.name ?? t("timer.detalj.ukjentProsjekt")),
     projectId,
     sedelByggeplassId:
@@ -1160,8 +1172,8 @@ export default function DagsseddelDetaljSide() {
 
   // Prosjektkort L1: kortnavn «nr — navn» (overlapp-meldingen og pausebæreren).
   const kortNavn = (projectId: string) => {
-    // Kort-id-spec § 11.6: gruppen uten prosjekt heter «Fravær».
-    if (projectId === null) return t("timer.detalj.fravaerUtenProsjekt");
+    // Kort-id-spec § 11.6: gruppen uten prosjekt heter «Fravær» (leveranse B: «Uten prosjekt»).
+    if (projectId === null) return utenProsjektNavn;
     const p = prosjektNavnMap.get(projectId);
     if (!p) return t("timer.detalj.ukjentProsjekt");
     return p.internalProjectNumber
@@ -2090,6 +2102,7 @@ export default function DagsseddelDetaljSide() {
           jobb={aktivModal.jobb}
           timerader={prosjektkortModus ? undefined : timerRader}
           sedelByggeplassId={(sheet as { byggeplassId?: string | null }).byggeplassId ?? null}
+          prosjekter={prosjekterForVelger}
           onLukk={() => setAktivModal(null)}
         />
       )}
@@ -3364,7 +3377,7 @@ function ProsjektGruppe({
       <div className="mb-4 border-b border-gray-100 pb-3">
         <h2 className="text-base font-semibold text-gray-900">
           {projectId === null
-            ? t("timer.detalj.fravaerUtenProsjekt")
+            ? radLinje.prosjektNavn
             : (prosjektNavn?.name ?? t("timer.detalj.ukjentProsjekt"))}
           {prosjektNavn?.internalProjectNumber && (
             <span className="ml-2 text-sm font-normal text-gray-500">
@@ -6271,11 +6284,14 @@ function TilleggRadDialog({
   jobb,
   timerader,
   sedelByggeplassId = null,
+  prosjekter = [],
   onLukk,
 }: {
   sheetId: string;
   projectId: string;
   byggeplasser: readonly ByggeplassValg[] | undefined;
+  /** V4: prosjektene arbeideren kan velge når tilleggstypen er «Ingen». */
+  prosjekter?: readonly ProsjektRef[];
   /** Runde 6: sedelens timerader i dagskort-modus — gir «Timerad»-velgeren. */
   timerader?: readonly TimerRad[];
   /** Vedtak punkt 10 («1(1)»): timerad uten byggeplass → sedelens foreslås. */
@@ -6301,12 +6317,31 @@ function TilleggRadDialog({
     rad ? String(tilTall(rad.antall)) : "1",
   );
   const [kommentar, setKommentar] = useState<string>(rad?.kommentar ?? "");
-  const sted = useRadSted({ byggeplasser, projectId, rad, jobb });
   const valgt = tilleggKatalog?.find((x) => x.id === tilleggId);
   const erAvhuking = valgt?.type === "avhuking";
   // Vedtak punkt 10: dagskortets vindu (timerader gitt, ikke åpnet fra en jobb) håndhever typens
   // «Prosjekt og timerad». Prosjektkort-modus og jobb-vinduet er uendret.
   const fraDagskort = !!timerader && !jobb;
+  // V4 (Kenneth 2026-11-29: «direkte valg, som for reise»): typen «Ingen» føres uten prosjekt.
+  // Prosjektet velges direkte i vinduet: et «Ingen»-tillegg kan få et prosjekt, og et tillegg med
+  // prosjekt kan settes uten. Bare i dagskortets vindu; serveren håndhever det samme.
+  const erIngen = fraDagskort && tilleggKanStaaUtenProsjekt(valgt?.prosjektkrav);
+  const [egetProsjekt, setEgetProsjekt] = useState<string | null | undefined>(undefined);
+  const effektivtProsjekt: string | null =
+    egetProsjekt !== undefined
+      ? egetProsjekt
+      : rad
+        ? (rad.projectId ?? null)
+        : erIngen
+          ? null
+          : projectId;
+  const prosjektValgbar = fraDagskort && (erIngen || !!rad?.utenProsjekt || rad?.projectId === null);
+  const utenProsjektValgbar = erIngen || !!rad?.utenProsjekt;
+  const utenProsjekt = effektivtProsjekt === null;
+  const prosjektEndret = !!rad && effektivtProsjekt !== (rad.projectId ?? null);
+  // Prosjekt uten «Ingen»-type og uten prosjekt: Lagre sperres (serveren avviser det samme).
+  const manglerProsjekt = utenProsjekt && !erIngen && !(rad?.utenProsjekt && !prosjektEndret);
+  const sted = useRadSted({ byggeplasser, projectId: effektivtProsjekt ?? "", rad, jobb });
   const timeradPaakrevd = fraDagskort && tilleggKreverTimerad(valgt?.prosjektkrav);
   // Vedtak punkt 10 (Kenneth «1(1)»): valgt timerad foreslår byggeplassen — timeradens, ellers
   // sedelens. Bare et forslag for «Prosjekt»: feltet står og kan rettes. Uten timerad gjelder
@@ -6314,7 +6349,7 @@ function TilleggRadDialog({
   // typen «Prosjekt og timerad» forvelger siste timerad.
   const timerad = useTimeradValg(
     jobb ? undefined : timerader,
-    projectId,
+    effektivtProsjekt ?? "",
     rad?.sheetTimerId,
     sted.setEcoId,
     (r) => {
@@ -6337,6 +6372,19 @@ function TilleggRadDialog({
   const [lasterOpp, setLasterOpp] = useState(false);
 
   const manglerTimerad = timeradPaakrevd && !timerad.koblet;
+  // V4: uten prosjekt gjelder ikke timeradkravet; da sperrer bare manglende «Ingen»-type.
+  const tilleggSperret = manglerProsjekt || (!utenProsjekt && manglerTimerad);
+
+  function byttProsjekt(id: string) {
+    const nytt = id || null;
+    setEgetProsjekt(nytt);
+    sted.setEcoId(null); // underprosjektet tilhører det gamle prosjektet
+    sted.bp.setByggeplassId(
+      nytt
+        ? velgStandardByggeplass({ gjeldende: null, kandidater: byggeplasserForProsjekt(byggeplasser, nytt), toppbar: null })
+        : null,
+    );
+  }
 
   const tilfoy = trpc.timer.dagsseddel.tilfoyTilleggRad.useMutation({
     onSuccess: () => {
@@ -6440,7 +6488,11 @@ function TilleggRadDialog({
       setFeil(t("timer.feil.ugyldigInput"));
       return;
     }
-    if (manglerTimerad) {
+    if (manglerProsjekt) {
+      setFeil(t("timer.tillegg.tilleggUtenProsjektKreverIngen"));
+      return;
+    }
+    if (!utenProsjekt && manglerTimerad) {
       setFeil(t("timer.tillegg.timeradPaakrevd"));
       return;
     }
@@ -6450,11 +6502,25 @@ function TilleggRadDialog({
       kommentar: kommentar.trim() || null,
       ...(fraDagskort ? { fraDagskort: true } : {}),
     };
+    // V4: uten prosjekt sendes ingen byggeplass, underprosjekt eller timerad (serveren nuller dem).
+    if (utenProsjekt) {
+      if (rad) oppdater.mutate({ id: rad.id, ...data, ...(prosjektEndret ? { projectId: null } : {}) });
+      else tilfoy.mutate({ sheetId, projectId: null, utenProsjekt: true, ...data });
+      return;
+    }
     const stedPayload = utenByggeplass(stedUtenEco(sted.payload, timerad), byggeplassFraTimerad);
     if (rad) {
-      oppdater.mutate({ id: rad.id, ...data, ...stedPayload, ...timerad.payload });
+      // V4: byttet prosjekt sendes sammen med sted og timerad for det nye prosjektet.
+      const prosjektPayload = prosjektEndret
+        ? {
+            projectId: effektivtProsjekt,
+            byggeplassId: sted.bp.byggeplassId,
+            ...(timerad.koblet ? {} : { externalCostObjectId: sted.ecoId }),
+          }
+        : {};
+      oppdater.mutate({ id: rad.id, ...data, ...stedPayload, ...prosjektPayload, ...timerad.payload });
     } else {
-      tilfoy.mutate({ sheetId, projectId, ...data, ...stedPayload, ...timerad.payload });
+      tilfoy.mutate({ sheetId, projectId: effektivtProsjekt as string, ...data, ...stedPayload, ...timerad.payload });
     }
   }
 
@@ -6471,12 +6537,41 @@ function TilleggRadDialog({
       }
     >
       <form onSubmit={handleSubmit} className="space-y-4">
-        <RadStedFelt
-          sted={sted}
-          timerad={timerad}
-          byggeplassFraTimerad={byggeplassFraTimerad ? (timeradByggeplassNavn ?? "—") : undefined}
-        />
-        <TimeradVelger valg={timerad} pakrevd={timeradPaakrevd} />
+        {prosjektValgbar && (
+          <div>
+            <label className="mb-1 block text-sm font-medium text-gray-700">
+              {t("timer.felt.prosjekt")}
+            </label>
+            <SokbarNedtrekk
+              value={effektivtProsjekt ?? ""}
+              onChange={(e) => byttProsjekt(e.target.value)}
+              className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
+              data-testid="tillegg-prosjekt"
+            >
+              {utenProsjektValgbar && <option value="">{t("timer.detalj.utenProsjekt")}</option>}
+              {prosjekter.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.internalProjectNumber ? `${p.internalProjectNumber} — ` : ""}
+                  {p.name}
+                </option>
+              ))}
+            </SokbarNedtrekk>
+          </div>
+        )}
+        {utenProsjekt && prosjektValgbar ? (
+          <p className="text-sm text-gray-600" data-testid="tillegg-uten-prosjekt">
+            {manglerProsjekt ? t("timer.tillegg.tilleggUtenProsjektKreverIngen") : t("timer.tillegg.utenProsjektTekst")}
+          </p>
+        ) : (
+          <>
+            <RadStedFelt
+              sted={sted}
+              timerad={timerad}
+              byggeplassFraTimerad={byggeplassFraTimerad ? (timeradByggeplassNavn ?? "—") : undefined}
+            />
+            <TimeradVelger valg={timerad} pakrevd={timeradPaakrevd} />
+          </>
+        )}
         <div>
           <label className="mb-1 block text-sm font-medium text-gray-700">
             {t("firma.timer.fane.tillegg")}
@@ -6592,10 +6687,16 @@ function TilleggRadDialog({
             {t("handling.avbryt")}
           </Button>
           <KnappMedForklaring
-            sperret={(!tilleggId || manglerTimerad) && !lagrer}
-            forklaring={!tilleggId ? t("sperret.velgTillegg") : t("timer.tillegg.timeradPaakrevd")}
+            sperret={(!tilleggId || tilleggSperret) && !lagrer}
+            forklaring={
+              !tilleggId
+                ? t("sperret.velgTillegg")
+                : manglerProsjekt
+                  ? t("timer.tillegg.tilleggUtenProsjektKreverIngen")
+                  : t("timer.tillegg.timeradPaakrevd")
+            }
           >
-            <Button type="submit" disabled={lagrer || !tilleggId || manglerTimerad}>
+            <Button type="submit" disabled={lagrer || !tilleggId || tilleggSperret}>
               {lagrer ? t("handling.lagrer") : t("handling.lagre")}
             </Button>
           </KnappMedForklaring>

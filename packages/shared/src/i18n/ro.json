@@ -6249,13 +6249,18 @@
   "timer.splitt.folgerMed.vareSynketOffline": "Bunurile sunt trimise și rămân în partea 1 în timp ce sunt offline.",
   "timer.splitt.folgerMed.vareSynketDel1": "Marfa este trimisă. Partea 1 trebuie să păstreze unele dintre ele.",
   "firma.timer.tillegg.foresMot": "Înregistrat împotriva",
-  "firma.timer.tillegg.foresMotHjelp": "Se aplică cardului de zi. Rândul de oră decide locul de muncă, sub-proiectul și șantierul la care se costă suplimentul; «Proiect» îl înregistrează pe proiect fără alocare. Cu „Proiect și rând de oră” suplimentul nu poate fi salvat fără un rând de oră. Cardul de proiect este neschimbat.",
+  "firma.timer.tillegg.foresMotHjelp": "Se aplică cardului de zi. Rândul de oră decide locul de muncă, sub-proiectul și șantierul la care se costă suplimentul; „Proiect” îl înregistrează pe proiect fără alocare, iar „Niciunul” îl înregistrează fără proiect. Cu „Proiect și rând de oră” suplimentul nu poate fi salvat fără un rând de oră.",
   "firma.timer.tillegg.prosjektkrav.prosjekt": "Proiect",
   "firma.timer.tillegg.prosjektkrav.prosjekt_og_timerad": "Proiect și rând de oră",
   "firma.timer.tillegg.hjelp.foresMot.tittel": "Înregistrat împotriva",
-  "firma.timer.tillegg.hjelp.foresMot.tekst": "Alegeți cu ce se înregistrează suplimentul pe cardul de zi. Rândul de oră decide locul de muncă, sub-proiectul și șantierul la care se costă suplimentul; «Proiect» îl înregistrează pe proiect fără alocare. «Proiect»: suplimentul este înregistrat în raport cu proiectul, iar rândul oră este opțional. «Proiect și rând de oră»: lucrătorul trebuie să aleagă rândul de oră căruia îi aparține suplimentul înainte de a putea fi salvat. Cel mai recent rând de oră este preselectat, iar suplimentul se află pe șantierul rândului de oră și urmează rândul de oră când este mutat. Cardul de proiect și telefonul nu sunt încă afectate.",
+  "firma.timer.tillegg.hjelp.foresMot.tekst": "Alegeți cu ce se înregistrează suplimentul pe cardul de zi. Rândul de oră decide locul de muncă, sub-proiectul și șantierul la care se costă suplimentul; «Proiect» îl înregistrează pe proiect fără alocare. «Proiect»: suplimentul este înregistrat în raport cu proiectul, iar rândul oră este opțional. «Proiect și rând de oră»: lucrătorul trebuie să aleagă rândul de oră căruia îi aparține suplimentul înainte de a putea fi salvat. Cel mai recent rând de oră este preselectat, iar suplimentul se află pe șantierul rândului de oră și urmează rândul de oră când este mutat. «Niciuna»: suplimentul este înregistrat fără proiect, de exemplu un cost într-o călătorie fără proiect. Lucrătorul poate alege în continuare un proiect.",
   "timer.tillegg.timeradPaakrevd": "Acest supliment este înregistrat pe un rând de oră. Alegeți rândul de oră căruia îi aparține.",
   "timer.tillegg.timeradPaakrevdIngen": "Acest supliment este înregistrat pe un rând de oră. Înregistrați mai întâi orele pe proiect.",
   "timer.tillegg.byggeplassFraTimerad": "Şantier: {{navn}} (din rândul orelor)",
-  "timer.tillegg.byggeplassFraTimeradHjelp": "Dacă rândul de oră se află pe un șantier greșit, mutați rândul de oră sau alegeți un alt rând de oră."
+  "timer.tillegg.byggeplassFraTimeradHjelp": "Dacă rândul de oră se află pe un șantier greșit, mutați rândul de oră sau alegeți un alt rând de oră.",
+  "firma.timer.tillegg.prosjektkrav.ingen": "Nici unul",
+  "timer.detalj.utenProsjekt": "Fara proiect",
+  "timer.tillegg.utenProsjektTekst": "Înregistrat fără proiect.",
+  "timer.tillegg.tilleggUtenProsjektKreverIngen": "Acest supliment este înregistrat în raport cu un proiect. Alege proiectul căruia îi aparține.",
+  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Un supliment fără proiect nu poate avea șantier, subproiect sau rând de oră."
 }

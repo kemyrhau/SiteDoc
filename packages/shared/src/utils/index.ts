@@ -798,7 +798,15 @@ export {
   reiserForDelOpp,
 } from "./delOppTimerad";
 export type { DelOppDel, DelOppKoblet, DelOppFordeling, DelOppFeil, DelOppSedelRad } from "./delOppTimerad";
-export { TILLEGG_PROSJEKTKRAV, lesTilleggProsjektkrav, tilleggKreverTimerad } from "./tilleggProsjektkrav";
+export {
+  TILLEGG_PROSJEKTKRAV,
+  TILLEGG_UTEN_PROSJEKT_MELDING,
+  lesTilleggProsjektkrav,
+  tilleggKanStaaUtenProsjekt,
+  tilleggKreverTimerad,
+  validerTilleggUtenProsjekt,
+} from "./tilleggProsjektkrav";
+export type { TilleggUtenProsjektGrunn } from "./tilleggProsjektkrav";
 export type { TilleggProsjektkrav } from "./tilleggProsjektkrav";
 export { sisteTimerad } from "./sisteTimerad";
 export type { SisteTimeradRad } from "./sisteTimerad";

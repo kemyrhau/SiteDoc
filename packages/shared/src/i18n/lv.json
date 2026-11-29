@@ -6249,13 +6249,18 @@
   "timer.splitt.folgerMed.vareSynketOffline": "Preces tiek nosūtītas un paliek 1. daļā bezsaistē.",
   "timer.splitt.folgerMed.vareSynketDel1": "Preces tiek nosūtītas. 1. daļai daži no tiem jāsaglabā.",
   "firma.timer.tillegg.foresMot": "Ierakstīts pret",
-  "firma.timer.tillegg.foresMotHjelp": "Attiecas uz dienas karti. Stundu rinda nosaka darbu, apakšprojektu un būvlaukumu, kuram ir jāmaksā piemaksa; «Projekts» to ieraksta projektā bez piešķīruma. Ar «Projekts un stundu rinda» pielikumu nevar saglabāt bez stundu rindas. Projekta karte ir nemainīga.",
+  "firma.timer.tillegg.foresMotHjelp": "Attiecas uz dienas karti. Stundu rinda nosaka darbu, apakšprojektu un būvlaukumu, kuram ir jāmaksā piemaksa; «Projekts» to ieraksta projektā bez piešķīruma, un «Neviens» ieraksta bez projekta. Ar «Projekts un stundu rinda» pielikumu nevar saglabāt bez stundu rindas.",
   "firma.timer.tillegg.prosjektkrav.prosjekt": "Projekts",
   "firma.timer.tillegg.prosjektkrav.prosjekt_og_timerad": "Projekts un stundu rinda",
   "firma.timer.tillegg.hjelp.foresMot.tittel": "Ierakstīts pret",
-  "firma.timer.tillegg.hjelp.foresMot.tekst": "Izvēlieties, pret ko piemaksa tiek ierakstīta dienas kartē. Stundu rinda nosaka darbu, apakšprojektu un būvlaukumu, kuram ir jāmaksā piemaksa; «Projekts» to ieraksta projektā bez piešķīruma. «Projekts»: pielikums tiek ierakstīts pie projekta, un stundu rinda nav obligāta. «Projekts un stundu rinda»: darbiniekam ir jāizvēlas stundu rinda, kurai pieder piemaksa, pirms to var saglabāt. Jaunākā stundu rinda ir iepriekš atlasīta, un papildinājums atrodas stundu rindas būvlaukumā un seko stundu rindai, kad tas tiek pārvietots. Projekta karte un tālrunis pagaidām netiek ietekmēti.",
+  "firma.timer.tillegg.hjelp.foresMot.tekst": "Izvēlieties, pret ko piemaksa tiek ierakstīta dienas kartē. Stundu rinda nosaka darbu, apakšprojektu un būvlaukumu, kuram ir jāmaksā piemaksa; «Projekts» to ieraksta projektā bez piešķīruma. «Projekts»: pielikums tiek ierakstīts pie projekta, un stundu rinda nav obligāta. «Projekts un stundu rinda»: darbiniekam ir jāizvēlas stundu rinda, kurai pieder piemaksa, pirms to var saglabāt. Jaunākā stundu rinda ir iepriekš atlasīta, un papildinājums atrodas stundu rindas būvlaukumā un seko stundu rindai, kad tas tiek pārvietots. «Nav»: piemaksa tiek ierakstīta bez projekta, piemēram, izmaksas par braucienu bez projekta. Darbinieks joprojām var izvēlēties projektu.",
   "timer.tillegg.timeradPaakrevd": "Šis papildinājums tiek reģistrēts pret stundu rindu. Izvēlieties stundu rindu, kurai tā pieder.",
   "timer.tillegg.timeradPaakrevdIngen": "Šis papildinājums tiek reģistrēts pret stundu rindu. Vispirms reģistrējiet projekta stundas.",
   "timer.tillegg.byggeplassFraTimerad": "Būvlaukums: {{navn}} (no stundu rindas)",
-  "timer.tillegg.byggeplassFraTimeradHjelp": "Ja stundu rinda atrodas nepareizajā būvlaukumā, pārvietojiet stundu rindu vai izvēlieties citu stundu rindu."
+  "timer.tillegg.byggeplassFraTimeradHjelp": "Ja stundu rinda atrodas nepareizajā būvlaukumā, pārvietojiet stundu rindu vai izvēlieties citu stundu rindu.",
+  "firma.timer.tillegg.prosjektkrav.ingen": "Nav",
+  "timer.detalj.utenProsjekt": "Bez projekta",
+  "timer.tillegg.utenProsjektTekst": "Ierakstīts bez projekta.",
+  "timer.tillegg.tilleggUtenProsjektKreverIngen": "Šis papildinājums ir ierakstīts saistībā ar projektu. Izvēlieties projektu, kuram tas pieder.",
+  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Pielikumā bez projekta nevar būt būvlaukums, apakšprojekts vai stundu rinda."
 }

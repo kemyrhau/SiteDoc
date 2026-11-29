@@ -105,7 +105,7 @@ describe("VAKTTEST 2026-11-28 (Kenneth: «3.ja … Andre trenger prosjekt og tim
     const t = await api().opprett({ organizationId: ORG, type: "antall", navn: "Diett", prosjektkrav: "prosjekt_og_timerad" });
     await expect(
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      api().oppdater({ organizationId: ORG, id: t.id, prosjektkrav: "ingen" as any }),
+      api().oppdater({ organizationId: ORG, id: t.id, prosjektkrav: "timerad" as any }),
     ).rejects.toMatchObject(zodFeil);
     expect((await lagret(t.id)).prosjektkrav).toBe("prosjekt_og_timerad");
   });

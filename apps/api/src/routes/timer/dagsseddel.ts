@@ -182,6 +182,9 @@ import {
   type DelOppKoblet,
   type DelOppFeil,
   tilleggKreverTimerad,
+  tilleggKanStaaUtenProsjekt,
+  validerTilleggUtenProsjekt,
+  TILLEGG_UTEN_PROSJEKT_MELDING,
 } from "@sitedoc/shared";
 import {
   klassifiserSyncRader,
@@ -424,6 +427,12 @@ async function kanAttestereFravaer(
   userId: string,
   organizationId: string,
   prosjekterPaaSedel: readonly string[],
+  /**
+   * V4 (vedtak-timer-web.md § Dagskort-modus punkt 10): tillegg uten prosjekt attesteres av den
+   * som attesterer sedelen (attesteringsrett på et prosjekt på sedelen) og av firma-admin —
+   * uavhengig av firmavalget for fravær.
+   */
+  utenFirmavalg = false,
 ): Promise<boolean> {
   const bruker = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
   if (!bruker) return false;
@@ -436,11 +445,13 @@ async function kanAttestereFravaer(
     return true;
   }
   if (prosjekterPaaSedel.length === 0) return false;
-  const setting = await prisma.organizationSetting.findUnique({
-    where: { organizationId },
-    select: { fravaerAttesteresAvProsjektleder: true },
-  });
-  if (!setting?.fravaerAttesteresAvProsjektleder) return false;
+  if (!utenFirmavalg) {
+    const setting = await prisma.organizationSetting.findUnique({
+      where: { organizationId },
+      select: { fravaerAttesteresAvProsjektleder: true },
+    });
+    if (!setting?.fravaerAttesteresAvProsjektleder) return false;
+  }
   for (const pid of prosjekterPaaSedel) {
     const firmaer = await attesteringsFirmaer(userId, pid);
     if (firmaer === null || firmaer.includes(organizationId)) return true;
@@ -592,7 +603,13 @@ async function fravaerRettPrSedel(
  */
 async function krevAttesteringsrett(
   userId: string,
-  rader: { organizationId: string; projectId: string | null; prosjekterPaaSedel?: readonly string[] }[],
+  rader: {
+    organizationId: string;
+    projectId: string | null;
+    prosjekterPaaSedel?: readonly string[];
+    /** V4: raden er et tillegg uten prosjekt (ikke fravær) — se `kanAttestereFravaer`. */
+    tilleggUtenProsjekt?: boolean;
+  }[],
 ): Promise<void> {
   const prosjektIder = Array.from(
     new Set(rader.flatMap((r) => (r.projectId ? [r.projectId] : []))),
@@ -605,16 +622,19 @@ async function krevAttesteringsrett(
   const fravaerSjekket = new Map<string, boolean>();
   for (const r of rader) {
     if (r.projectId === null) {
-      const nokkel = `${r.organizationId}|${(r.prosjekterPaaSedel ?? []).join(",")}`;
+      const tillegg = !!r.tilleggUtenProsjekt;
+      const nokkel = `${tillegg ? "T" : "F"}|${r.organizationId}|${(r.prosjekterPaaSedel ?? []).join(",")}`;
       let ok = fravaerSjekket.get(nokkel);
       if (ok === undefined) {
-        ok = await kanAttestereFravaer(userId, r.organizationId, r.prosjekterPaaSedel ?? []);
+        ok = await kanAttestereFravaer(userId, r.organizationId, r.prosjekterPaaSedel ?? [], tillegg);
         fravaerSjekket.set(nokkel, ok);
       }
       if (!ok) {
         throw new TRPCError({
           code: "FORBIDDEN",
-          message: "Fravær uten prosjekt attesteres av lønnsansvarlig",
+          message: tillegg
+            ? "Tillegg uten prosjekt attesteres av den som attesterer dagsseddelen, eller av firmaadministrator"
+            : "Fravær uten prosjekt attesteres av lønnsansvarlig",
         });
       }
       continue;
@@ -630,11 +650,34 @@ async function krevAttesteringsrett(
   }
 }
 
+/**
+ * Radene `krevAttesteringsrett` skal sjekke for én hel sedel: ett innslag pr. prosjekt, og for
+ * `null` ett for fravær (timer/maskin uten prosjekt) og ett for tillegg uten prosjekt (V4).
+ */
+function attesteringsRaderForSedel(
+  organizationId: string,
+  rader: { timer: { projectId: string | null }[]; tillegg: { projectId: string | null }[]; maskin: { projectId: string | null }[] },
+  prosjekterPaaSedel: readonly string[],
+) {
+  const medProsjekt = Array.from(
+    new Set(
+      [...rader.timer, ...rader.tillegg, ...rader.maskin].flatMap((r) => (r.projectId ? [r.projectId] : [])),
+    ),
+  );
+  const fravaer = [...rader.timer, ...rader.maskin].some((r) => r.projectId === null);
+  const tillegg = rader.tillegg.some((r) => r.projectId === null);
+  return [
+    ...medProsjekt.map((projectId) => ({ organizationId, projectId: projectId as string | null, prosjekterPaaSedel })),
+    ...(fravaer ? [{ organizationId, projectId: null, prosjekterPaaSedel }] : []),
+    ...(tillegg ? [{ organizationId, projectId: null, prosjekterPaaSedel, tilleggUtenProsjekt: true }] : []),
+  ];
+}
+
 /** Som `krevAttesteringsrett`, men slår opp sedlenes firma (og F1-grunnlaget) fra `sheetId`. */
 async function krevAttesteringsrettForRader(
   prismaTimer: PrismaClientTimer,
   userId: string,
-  rader: { sheetId: string; projectId: string | null }[],
+  rader: { sheetId: string; projectId: string | null; tilleggUtenProsjekt?: boolean }[],
 ): Promise<void> {
   const sedler = await prismaTimer.dailySheet.findMany({
     where: { id: { in: Array.from(new Set(rader.map((r) => r.sheetId))) } },
@@ -651,6 +694,7 @@ async function krevAttesteringsrettForRader(
       organizationId: orgPerSedel.get(r.sheetId) ?? "",
       projectId: r.projectId,
       prosjekterPaaSedel: prosjekter.get(r.sheetId) ?? [],
+      tilleggUtenProsjekt: r.tilleggUtenProsjekt,
     })),
   );
 }
@@ -668,18 +712,27 @@ async function krevRettingVedAttestering(
   userId: string,
   sheet: { id: string; organizationId: string },
   prosjektIder: readonly (string | null)[],
+  /**
+   * V4: hva `null` i `prosjektIder` står for. Utelatt = fravær (som før). `tillegg` = et tillegg
+   * uten prosjekt; `fravaer: false` når bare tillegg står uten prosjekt.
+   */
+  utenProsjekt?: { fravaer?: boolean; tillegg?: boolean },
 ): Promise<void> {
   const unike = Array.from(new Set(prosjektIder));
   const fravaerGrunnlag = unike.includes(null)
     ? ((await prosjekterPaaSedler(prismaTimer, [sheet.id])).get(sheet.id) ?? [])
     : [];
+  const fravaer = utenProsjekt?.fravaer ?? !utenProsjekt?.tillegg;
   await krevAttesteringsrett(
     userId,
-    unike.map((projectId) => ({
-      organizationId: sheet.organizationId,
-      projectId,
-      prosjekterPaaSedel: fravaerGrunnlag,
-    })),
+    unike.flatMap((projectId) => {
+      const rad = { organizationId: sheet.organizationId, projectId, prosjekterPaaSedel: fravaerGrunnlag };
+      if (projectId !== null) return [rad];
+      return [
+        ...(fravaer ? [rad] : []),
+        ...(utenProsjekt?.tillegg ? [{ ...rad, tilleggUtenProsjekt: true }] : []),
+      ];
+    }),
   );
 }
 
@@ -2208,7 +2261,7 @@ type TimerSnapshot = {
 };
 type TilleggSnapshot = {
   id: string;
-  projectId: string;
+  projectId: string | null;
   tilleggId: string;
   antall: number | null;
   kommentar: string | null;
@@ -2242,7 +2295,7 @@ type TimerRow = {
 };
 type TilleggRow = {
   id: string;
-  projectId: string;
+  projectId: string | null;
   tilleggId: string;
   antall: Prisma.Decimal;
   kommentar: string | null;
@@ -2874,6 +2927,78 @@ async function krevTimeradForTilleggstype(
   }
 }
 
+/**
+ * Vedtak punkt 10, leveranse B «Ingen» (Kenneth 2026-11-28: «Tillegg uten prosjekt kan være
+ * knyttet til en kostnad på reise uten prosjekt»): et tillegg uten prosjekt må være av typen
+ * «Ingen» og står uten byggeplass, underprosjekt og timerad (CHECK `sheet_tillegg_uten_prosjekt_chk`).
+ */
+async function krevGyldigTilleggUtenProsjekt(
+  prismaTimer: PrismaTimerKlient,
+  organizationId: string,
+  tilleggId: string,
+  rad: { utenProsjekt: boolean; byggeplassId?: string | null; externalCostObjectId?: string | null; sheetTimerId?: string | null },
+): Promise<void> {
+  if (!rad.utenProsjekt) return;
+  const type = await prismaTimer.tillegg.findFirst({
+    where: { id: tilleggId, organizationId },
+    select: { prosjektkrav: true },
+  });
+  const grunn = validerTilleggUtenProsjekt(rad, type?.prosjektkrav);
+  if (grunn) throw nokkelFeil("BAD_REQUEST", TILLEGG_UTEN_PROSJEKT_MELDING[grunn], `timer.tillegg.${grunn}`);
+}
+
+/**
+ * Leveranse B «Ingen»: føring av et tillegg uten prosjekt fra dagskortets vindu. Samme sperrer
+ * som med prosjekt (låst sedel, aktiv Timer-modul, aldersgrense, firmaets katalog); typen må være
+ * «Ingen», og raden lagres uten prosjekt, byggeplass, underprosjekt og timerad.
+ */
+async function tilfoyTilleggUtenProsjekt(
+  ctx: { prismaTimer: PrismaClientTimer },
+  sheet: Awaited<ReturnType<typeof hentEgenDagsseddel>>,
+  input: {
+    sheetId: string;
+    tilleggId: string;
+    antall: number;
+    kommentar?: string | null;
+    byggeplassId?: string | null;
+    externalCostObjectId?: string | null;
+    sheetTimerId?: string | null;
+  },
+) {
+  if (!erRedigerbar(sheet.status)) {
+    throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Dagsseddel er låst (status: ${sheet.status})` });
+  }
+  await krevTimerAktivert(sheet.organizationId);
+  await sjekkAldersgrense(sheet.organizationId, sheet.status, sheet.dato);
+  const tillegg = await ctx.prismaTimer.tillegg.findFirst({
+    where: { id: input.tilleggId, organizationId: sheet.organizationId },
+    select: { id: true },
+  });
+  if (!tillegg) throw new TRPCError({ code: "BAD_REQUEST", message: "Tillegg finnes ikke i firmaets katalog" });
+  await krevGyldigTilleggUtenProsjekt(ctx.prismaTimer, sheet.organizationId, input.tilleggId, {
+    utenProsjekt: true,
+    byggeplassId: input.byggeplassId,
+    externalCostObjectId: input.externalCostObjectId,
+    sheetTimerId: input.sheetTimerId,
+  });
+  const kortKontekst = await lastSedelKortKontekst(ctx.prismaTimer, input.sheetId);
+  const [rad] = await ctx.prismaTimer.$transaction([
+    ctx.prismaTimer.sheetTillegg.create({
+      data: {
+        sheetId: input.sheetId,
+        projectId: null,
+        utenProsjekt: true,
+        tilleggId: input.tilleggId,
+        antall: input.antall,
+        kommentar: input.kommentar ?? null,
+      },
+    }),
+    touchSedel(ctx.prismaTimer, input.sheetId),
+  ]);
+  const { kortIdFor } = await sikreKortId(ctx.prismaTimer, input.sheetId, { kontekst: kortKontekst });
+  return { ...rad, kortId: kortIdFor.get(rad.id) ?? rad.kortId ?? null };
+}
+
 async function krevTimeradVedFoering(
   prismaTimer: PrismaTimerKlient,
   input: { sheetId: string; projectId: string; sheetTimerId?: string | null },
@@ -2968,7 +3093,7 @@ async function sikreTimeradKoblingEtterSync(
     select: { id: true, projectId: true },
   });
   const prosjektFor = new Map(timer.map((t) => [t.id, t.projectId]));
-  const ugyldig = (r: { sheetTimerId: string | null; projectId: string }) =>
+  const ugyldig = (r: { sheetTimerId: string | null; projectId: string | null }) =>
     !r.sheetTimerId || prosjektFor.get(r.sheetTimerId) !== r.projectId;
   const oppgitt = new Set(oppgitte);
   if ([...tillegg, ...utlegg].some((r) => oppgitt.has(r.id) && ugyldig(r))) {
@@ -4362,7 +4487,8 @@ const redigerSedelRaderInput = z.object({
       tillegg: z.array(
         z.object({
           originalId: z.string().uuid().nullable(),
-          projectId: z.string().uuid(),
+          // V4 (2026-11-29): null = tillegg uten prosjekt (typen «Ingen»); valideres under.
+          projectId: z.string().uuid().nullable(),
           tilleggId: z.string().uuid(),
           antall: z.number().positive(),
           kommentar: z.string().nullable().optional(),
@@ -4436,7 +4562,29 @@ async function utforRedigerSedelRader(
       ...input.nyeRader.tillegg.map((r) => r.projectId),
       ...input.nyeRader.maskin.map((r) => r.projectId),
     ];
-  await krevRettingVedAttestering(ctx.prismaTimer, ctx.userId, sheet, prosjekterSomRores);
+  // V4: tillegg med prosjekt (byggeplass/underprosjekt-sjekkene under gjelder bare dem).
+  const tilleggMedProsjekt = input.nyeRader.tillegg.flatMap((r) =>
+    r.projectId ? [{ ...r, projectId: r.projectId }] : [],
+  );
+  // V4: `null` kan stå for fravær (timer/maskin) og for tillegg uten prosjekt.
+  // Uten null-rad blant de rørte prosjektene brukes flaggene ikke — da spørres ikke databasen.
+  const tilleggUten =
+    input.nyeRader.tillegg.some((r) => r.projectId === null) ||
+    (prosjekterSomRores.includes(null) &&
+      (await ctx.prismaTimer.sheetTillegg.count({
+      where: { sheetId: sheet.id, attestertStatus: "pending", projectId: null },
+      })) > 0);
+  const fravaerUten =
+    input.nyeRader.timer.some((r) => !r.projectId) ||
+    (prosjekterSomRores.includes(null) &&
+      (await ctx.prismaTimer.sheetTimer.count({
+        where: { sheetId: sheet.id, attestertStatus: "pending", projectId: null },
+      })) > 0) ||
+    (rorteProsjekter?.includes(null) && !tilleggUten) === true;
+  await krevRettingVedAttestering(ctx.prismaTimer, ctx.userId, sheet, prosjekterSomRores, {
+    fravaer: fravaerUten || !tilleggUten,
+    tillegg: tilleggUten,
+  });
   await krevIkkeEgenSedel(ctx.userId, [sheet]);
 
   // Gate: flagget må være på
@@ -4463,7 +4611,7 @@ async function utforRedigerSedelRader(
   await verifiserProsjekterTilhørerFirma(
     [
       ...input.nyeRader.timer.flatMap((r) => (r.projectId ? [r.projectId] : [])),
-      ...input.nyeRader.tillegg.map((r) => r.projectId),
+      ...tilleggMedProsjekt.map((r) => r.projectId),
       ...input.nyeRader.maskin.map((r) => r.projectId),
     ],
     sheet.organizationId,
@@ -4472,10 +4620,10 @@ async function utforRedigerSedelRader(
   await krevByggeplasserIProsjekt([
     ...input.nyeRader.timer.flatMap((r) => (r.projectId ? [{ ...r, projectId: r.projectId }] : [])),
     ...input.nyeRader.maskin,
-    ...input.nyeRader.tillegg,
+    ...tilleggMedProsjekt,
   ]);
   // Tillegg på prosjektkortet: underprosjektet må høre til radens prosjekt.
-  await krevEcoerIProsjekt(input.nyeRader.tillegg, sheet.organizationId);
+  await krevEcoerIProsjekt(tilleggMedProsjekt, sheet.organizationId);
 
   // §2.D: org-valider alle rad-vehicleId (maskin-kostnadsbærer) mot firmaets
   // maskinregister — timer-rad (nullable) + maskin-rad (påkrevd), samme
@@ -4529,6 +4677,28 @@ async function utforRedigerSedelRader(
         message: `Tillegg-rad ${rad.originalId} finnes ikke som pending på sedelen`,
       });
     }
+  }
+  // V4: et tillegg som blir (eller er nytt) uten prosjekt, må ha typen «Ingen» og ingen knytning.
+  // En rad som alt stod uten prosjekt, sjekkes bare for knytning (typen kan være endret siden).
+  for (const rad of input.nyeRader.tillegg) {
+    if (rad.projectId !== null) continue;
+    const varUten = !!rad.originalId && eksTillegg.some((e) => e.id === rad.originalId && e.utenProsjekt);
+    if (varUten) {
+      if (rad.byggeplassId || rad.externalCostObjectId) {
+        throw nokkelFeil(
+          "BAD_REQUEST",
+          TILLEGG_UTEN_PROSJEKT_MELDING.tilleggUtenProsjektMedKnytning,
+          "timer.tillegg.tilleggUtenProsjektMedKnytning",
+        );
+      }
+      continue;
+    }
+    await krevGyldigTilleggUtenProsjekt(ctx.prismaTimer, sheet.organizationId, rad.tilleggId, {
+      utenProsjekt: true,
+      byggeplassId: rad.byggeplassId ?? null,
+      externalCostObjectId: rad.externalCostObjectId ?? null,
+      sheetTimerId: null,
+    });
   }
   for (const rad of input.nyeRader.maskin) {
     if (rad.originalId && !eksisterendeIder.maskin.has(rad.originalId)) {
@@ -4774,6 +4944,7 @@ async function utforRedigerSedelRader(
       data: {
         tilleggId: rad.tilleggId,
         projectId: rad.projectId,
+        utenProsjekt: rad.projectId === null,
         antall: rad.antall,
         kommentar: rad.kommentar ?? null,
         byggeplassId: rad.byggeplassId ?? null,
@@ -4920,7 +5091,8 @@ async function utforRedigerSedelRader(
     }
     for (const n of plan.tillegg.opprett) {
       // Runde 6: et erstattende tillegg arver timeraden til raden det erstatter.
-      const arvet = n.parentRadId
+      // V4: et tillegg uten prosjekt har aldri timerad (CHECK).
+      const arvet = n.parentRadId && n.data.projectId !== null
         ? ((await tx.sheetTillegg.findUnique({ where: { id: n.parentRadId }, select: { sheetTimerId: true } }))
             ?.sheetTimerId ?? null)
         : null;
@@ -7880,7 +8052,10 @@ export const dagsseddelRouter = router({
     .input(
       z.object({
         sheetId: z.string().uuid(),
-        projectId: z.string().uuid(),
+        // Leveranse B «Ingen»: prosjekt påkrevd som før, unntatt når `utenProsjekt` er satt — da
+        // skal det være tomt. Eldre klient sender alltid prosjekt og aldri flagget.
+        projectId: z.string().uuid().nullable().optional(),
+        utenProsjekt: z.boolean().optional(),
         tilleggId: z.string().uuid(),
         antall: z.number().min(0),
         kommentar: z.string().nullable().optional(),
@@ -7894,10 +8069,20 @@ export const dagsseddelRouter = router({
         sheetTimerId: z.string().uuid().nullable().optional(),
         // Vedtak punkt 10: satt av dagskortets vindu på web; da håndheves tilleggstypens krav.
         fraDagskort: z.boolean().optional(),
+      }).superRefine((val, zctx) => {
+        if (!!val.utenProsjekt === !!val.projectId) {
+          zctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: val.utenProsjekt ? "Et tillegg uten prosjekt kan ikke ha prosjekt." : "Prosjekt mangler.",
+            path: ["projectId"],
+          });
+        }
       }),
     )
-    .mutation(async ({ ctx, input }) => {
-      const sheet = await hentEgenDagsseddel(ctx.prismaTimer, ctx.userId, input.sheetId);
+    .mutation(async ({ ctx, input: inn }) => {
+      const sheet = await hentEgenDagsseddel(ctx.prismaTimer, ctx.userId, inn.sheetId);
+      if (inn.utenProsjekt) return tilfoyTilleggUtenProsjekt(ctx, sheet, inn);
+      let input = { ...inn, projectId: inn.projectId as string };
       if (!erRedigerbar(sheet.status)) {
         throw new TRPCError({
           code: "PRECONDITION_FAILED",
@@ -7977,6 +8162,10 @@ export const dagsseddelRouter = router({
         externalCostObjectId: z.string().uuid().nullable().optional(),
         // Runde 6/11: utelatt = urørt; oppgitt valideres; null kobler fra.
         sheetTimerId: z.string().uuid().nullable().optional(),
+        // Leveranse B (Kenneth 2026-11-29: «direkte valg, som for reise»): utelatt = urørt;
+        // null = «Uten prosjekt». Bare fra dagskortets vindu, og bare for typen «Ingen» eller
+        // et tillegg som står uten prosjekt.
+        projectId: z.string().uuid().nullable().optional(),
         // Vedtak punkt 10: satt av dagskortets vindu på web; da håndheves tilleggstypens krav.
         fraDagskort: z.boolean().optional(),
       }),
@@ -7986,12 +8175,6 @@ export const dagsseddelRouter = router({
         where: { id: input.id },
       });
       if (!rad) throw new TRPCError({ code: "NOT_FOUND" });
-      // Retur 1 runde 6: koblet rad (ny eller lagret kobling) får timeradens underprosjekt.
-      input = await medArvetTimeradEco(
-        ctx.prismaTimer,
-        input,
-        input.sheetTimerId !== undefined ? input.sheetTimerId : rad.sheetTimerId,
-      );
 
       const sheet = await hentEgenDagsseddel(ctx.prismaTimer, ctx.userId, rad.sheetId);
       if (!erRedigerbar(sheet.status)) {
@@ -8002,7 +8185,54 @@ export const dagsseddelRouter = router({
       }
       await sjekkAldersgrense(sheet.organizationId, sheet.status, sheet.dato);
 
+      // Leveranse B: prosjektet raden får (null = uten prosjekt). Byttes det, følger ikke
+      // byggeplass, underprosjekt og timerad med fra det gamle prosjektet.
+      const nyTypeId = input.tilleggId ?? rad.tilleggId;
+      const prosjektEndres = input.projectId !== undefined && input.projectId !== rad.projectId;
+      if (prosjektEndres) {
+        const type = await ctx.prismaTimer.tillegg.findFirst({
+          where: { id: nyTypeId, organizationId: sheet.organizationId },
+          select: { prosjektkrav: true },
+        });
+        if (!input.fraDagskort || !(rad.utenProsjekt || tilleggKanStaaUtenProsjekt(type?.prosjektkrav))) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Prosjektet kan bare byttes i dagskortet, og bare for et tillegg som kan føres uten prosjekt.",
+          });
+        }
+      }
+      const nyttProsjekt = input.projectId !== undefined ? input.projectId : rad.projectId;
+      const nyUten = nyttProsjekt === null;
+      if (nyUten) {
+        // Uten prosjekt: ingen byggeplass, underprosjekt eller timerad (CHECK).
+        input = { ...input, byggeplassId: null, externalCostObjectId: null, sheetTimerId: null };
+      } else if (prosjektEndres) {
+        input = {
+          ...input,
+          byggeplassId: input.byggeplassId !== undefined ? input.byggeplassId : null,
+          externalCostObjectId: input.externalCostObjectId !== undefined ? input.externalCostObjectId : null,
+          sheetTimerId: input.sheetTimerId !== undefined ? input.sheetTimerId : null,
+        };
+      }
+      await krevGyldigTilleggUtenProsjekt(ctx.prismaTimer, sheet.organizationId, nyTypeId, {
+        utenProsjekt: nyUten,
+      });
+      // Retur 1 runde 6: koblet rad (ny eller lagret kobling) får timeradens underprosjekt.
+      if (!nyUten) {
+        input = await medArvetTimeradEco(
+          ctx.prismaTimer,
+          input,
+          input.sheetTimerId !== undefined ? input.sheetTimerId : rad.sheetTimerId,
+        );
+      }
+      const radProsjekt = { sheetId: rad.sheetId, projectId: nyttProsjekt as string };
+
       const data: Prisma.SheetTilleggUpdateInput = {};
+      if (prosjektEndres) {
+        if (!nyUten) await verifiserProsjekterTilhørerFirma([nyttProsjekt as string], sheet.organizationId);
+        data.projectId = nyttProsjekt;
+        data.utenProsjekt = nyUten;
+      }
       if (input.tilleggId !== undefined) {
         // Post (7) punkt 1: tillegget må tilhøre sedelens firma.
         await krevKatalogIFirma(ctx.prismaTimer, sheet.organizationId, {
@@ -8012,32 +8242,36 @@ export const dagsseddelRouter = router({
       }
       if (input.antall !== undefined) data.antall = input.antall;
       if (input.kommentar !== undefined) data.kommentar = input.kommentar;
-      // Prosjektkortet: valideres mot RADENS prosjekt.
+      // Prosjektkortet: valideres mot RADENS prosjekt (leveranse B: det nye, når det byttes).
       if (input.byggeplassId !== undefined) {
-        await krevByggeplasserIProsjekt([{ byggeplassId: input.byggeplassId, projectId: rad.projectId }]);
+        if (!nyUten) await krevByggeplasserIProsjekt([{ byggeplassId: input.byggeplassId, projectId: radProsjekt.projectId }]);
         data.byggeplassId = input.byggeplassId;
       }
       if (input.externalCostObjectId !== undefined) {
-        await krevEcoerIProsjekt(
-          [{ externalCostObjectId: input.externalCostObjectId, projectId: rad.projectId }],
-          sheet.organizationId,
-        );
+        if (!nyUten) {
+          await krevEcoerIProsjekt(
+            [{ externalCostObjectId: input.externalCostObjectId, projectId: radProsjekt.projectId }],
+            sheet.organizationId,
+          );
+        }
         data.externalCostObjectId = input.externalCostObjectId;
       }
       if (input.sheetTimerId !== undefined) {
-        data.sheetTimerId = await timeradVedOppdatering(ctx.prismaTimer, rad, input.sheetTimerId, "Tillegget");
+        data.sheetTimerId = nyUten
+          ? null
+          : await timeradVedOppdatering(ctx.prismaTimer, radProsjekt, input.sheetTimerId, "Tillegget");
       }
       // Vedtak punkt 10: kravet gjelder raden slik den blir lagret (ny type, ny timerad).
       await krevTimeradForTilleggstype(ctx.prismaTimer, {
         organizationId: sheet.organizationId,
-        tilleggId: input.tilleggId ?? rad.tilleggId,
+        tilleggId: nyTypeId,
         sheetTimerId: input.sheetTimerId !== undefined ? input.sheetTimerId : rad.sheetTimerId,
         fraDagskort: input.fraDagskort,
       });
       // V2 (vedtak punkt 10): «Prosjekt og timerad» står på timeradens byggeplass, ikke klientens.
       const arvetBp = await byggeplassForTimeradTillegg(
         ctx.prismaTimer,
-        input.tilleggId ?? rad.tilleggId,
+        nyTypeId,
         input.sheetTimerId !== undefined ? input.sheetTimerId : rad.sheetTimerId,
       );
       if (arvetBp !== undefined) data.byggeplassId = arvetBp;
@@ -8049,7 +8283,7 @@ export const dagsseddelRouter = router({
       data.kortId = kortIdForSkriving(kortKontekst, {
         lagret: rad,
         ny: {
-          projectId: rad.projectId,
+          projectId: nyttProsjekt,
           byggeplassId: nyByggeplass,
           externalCostObjectId:
             input.externalCostObjectId !== undefined ? input.externalCostObjectId : rad.externalCostObjectId,
@@ -8776,6 +9010,8 @@ export const dagsseddelRouter = router({
           OR: [
             { timer: { some: { projectId: { in: prosjektIder } } } },
             ...(leder ? [] : [{ timer: { some: { utenProsjekt: true } } }]),
+            // V4: tillegg uten prosjekt står i firmakøen som fravær.
+            ...(leder ? [] : [{ tillegg: { some: { utenProsjekt: true } } }]),
           ],
           ...(datoFilter ? { dato: datoFilter } : {}),
         },
@@ -8835,7 +9071,7 @@ export const dagsseddelRouter = router({
       const radProjectIder = new Set<string>();
       for (const s of sedler) {
         for (const r of s.timer) if (r.projectId) radProjectIder.add(r.projectId);
-        for (const r of s.tillegg) radProjectIder.add(r.projectId);
+        for (const r of s.tillegg) if (r.projectId) radProjectIder.add(r.projectId);
         for (const r of s.maskiner) radProjectIder.add(r.projectId);
         for (const u of s.utlegg) if (u.projectId) radProjectIder.add(u.projectId);
       }
@@ -9209,10 +9445,12 @@ export const dagsseddelRouter = router({
       const projectId =
         timer.find((r) => r.projectId)?.projectId ??
         maskiner[0]?.projectId ??
-        tillegg[0]?.projectId ??
+        tillegg.find((r) => r.projectId)?.projectId ??
         null;
       const harFravaerUtenProsjekt = timer.some((r) => r.projectId === null);
-      if (!projectId && !harFravaerUtenProsjekt) {
+      // V4: en sedel med bare tillegg uten prosjekt autoriseres på tilleggsregelen.
+      const harTilleggUtenProsjekt = tillegg.some((r) => r.projectId === null);
+      if (!projectId && !harFravaerUtenProsjekt && !harTilleggUtenProsjekt) {
         throw new TRPCError({
           code: "PRECONDITION_FAILED",
           message: "Dagsseddel har ingen rader — kan ikke autorisere",
@@ -9226,6 +9464,10 @@ export const dagsseddelRouter = router({
       ]);
       if (projectId) {
         await krevAttesteringsrett(ctx.userId, [{ organizationId: sheet.organizationId, projectId }]);
+      } else if (!harFravaerUtenProsjekt) {
+        await krevAttesteringsrett(ctx.userId, [
+          { organizationId: sheet.organizationId, projectId: null, prosjekterPaaSedel: [], tilleggUtenProsjekt: true },
+        ]);
       } else if (!fravaerRett.get(sheet.id)) {
         throw new TRPCError({
           code: "FORBIDDEN",
@@ -9240,7 +9482,7 @@ export const dagsseddelRouter = router({
       const alleProjectIds = Array.from(
         new Set([
           ...timer.flatMap((r) => (r.projectId ? [r.projectId] : [])),
-          ...tillegg.map((r) => r.projectId),
+          ...tillegg.flatMap((r) => (r.projectId ? [r.projectId] : [])),
           ...maskiner.map((r) => r.projectId),
         ]),
       );
@@ -9490,7 +9732,9 @@ export const dagsseddelRouter = router({
       if (rad.projectId === null) {
         throw new TRPCError({
           code: "BAD_REQUEST",
-          message: "Fravær uten prosjekt kan ikke flyttes til et underprosjekt",
+          message: erTillegg
+            ? "Et tillegg uten prosjekt kan ikke flyttes til et underprosjekt"
+            : "Fravær uten prosjekt kan ikke flyttes til et underprosjekt",
         });
       }
       // Timeraden til et koblet tillegg har samme prosjekt (R6-gyldighet).
@@ -10514,7 +10758,12 @@ export const dagsseddelRouter = router({
 
       const alle = [
         ...timerRader.map((r) => ({ sheetId: r.sheetId, projectId: r.projectId, attestertStatus: r.attestertStatus })),
-        ...tilleggRader.map((r) => ({ sheetId: r.sheetId, projectId: r.projectId, attestertStatus: r.attestertStatus })),
+        ...tilleggRader.map((r) => ({
+          sheetId: r.sheetId,
+          projectId: r.projectId,
+          attestertStatus: r.attestertStatus,
+          tilleggUtenProsjekt: r.projectId === null,
+        })),
         ...maskinRader.map((r) => ({ sheetId: r.sheetId, projectId: r.projectId, attestertStatus: r.attestertStatus })),
       ];
 
@@ -10717,7 +10966,11 @@ export const dagsseddelRouter = router({
         });
       }
 
-      await krevAttesteringsrettForRader(ctx.prismaTimer, ctx.userId, alle);
+      await krevAttesteringsrettForRader(ctx.prismaTimer, ctx.userId, [
+        ...timerRader,
+        ...tilleggRader.map((r) => ({ ...r, tilleggUtenProsjekt: r.projectId === null })),
+        ...maskinRader,
+      ]);
       await krevIkkeEgenSedelPaaId(ctx.prismaTimer, ctx.userId, alle.map((r) => r.sheetId));
 
       const naa = new Date();
@@ -10822,11 +11075,11 @@ export const dagsseddelRouter = router({
       const prosjekterPaaSedel = uniqueProjectIds.filter((p): p is string => p !== null);
       await krevAttesteringsrett(
         ctx.userId,
-        uniqueProjectIds.map((pid) => ({
-          organizationId: sheet.organizationId,
-          projectId: pid,
+        attesteringsRaderForSedel(
+          sheet.organizationId,
+          { timer: timerRader, tillegg: tilleggRader, maskin: maskinRader },
           prosjekterPaaSedel,
-        })),
+        ),
       );
       await krevIkkeEgenSedel(ctx.userId, [sheet]);
 
@@ -10953,7 +11206,13 @@ export const dagsseddelRouter = router({
       // B10 (w5): attesteringsrett på radens prosjekt — og på et nytt prosjekt hvis det rettes.
       const nyttProsjekt = "projectId" in input.felter ? (input.felter.projectId ?? null) : undefined;
       const rorte = [funnet.projectId, ...(nyttProsjekt !== undefined ? [nyttProsjekt] : [])];
-      await krevRettingVedAttestering(pt, ctx.userId, { id: sheetId, organizationId: sedel.organizationId }, rorte);
+      await krevRettingVedAttestering(
+        pt,
+        ctx.userId,
+        { id: sheetId, organizationId: sedel.organizationId },
+        rorte,
+        input.radType === "tillegg" ? { tillegg: true, fravaer: false } : undefined,
+      );
       await krevIkkeEgenSedelPaaId(pt, ctx.userId, [sheetId]);
       if (funnet.attestertStatus !== "pending") {
         throw new TRPCError({
@@ -11137,7 +11396,11 @@ export const dagsseddelRouter = router({
       await krevAttesteringsrettForRader(
         ctx.prismaTimer,
         ctx.userId,
-        alle.map((r) => ({ sheetId: r.sheetId, projectId: r.projectId })),
+        [
+          ...timerRader.map((r) => ({ sheetId: r.sheetId, projectId: r.projectId })),
+          ...tilleggRader.map((r) => ({ sheetId: r.sheetId, projectId: r.projectId, tilleggUtenProsjekt: r.projectId === null })),
+          ...maskinRader.map((r) => ({ sheetId: r.sheetId, projectId: r.projectId })),
+        ],
       );
       await krevIkkeEgenSedelPaaId(ctx.prismaTimer, ctx.userId, alle.map((r) => r.sheetId));
 
@@ -11246,10 +11509,16 @@ export const dagsseddelRouter = router({
       if (!sheet) throw new TRPCError({ code: "NOT_FOUND" });
 
       // 3) Auth (B10, w5): attesteringsrett på originalens prosjekt og alle delenes prosjekt.
-      await krevRettingVedAttestering(ctx.prismaTimer, ctx.userId, sheet, [
-        original.projectId,
-        ...input.nyeRader.map((r) => ("projectId" in r ? (r.projectId ?? null) : original.projectId)),
-      ]);
+      await krevRettingVedAttestering(
+        ctx.prismaTimer,
+        ctx.userId,
+        sheet,
+        [
+          original.projectId,
+          ...input.nyeRader.map((r) => ("projectId" in r ? (r.projectId ?? null) : original.projectId)),
+        ],
+        input.radType === "tillegg" ? { tillegg: true, fravaer: false } : undefined,
+      );
       await krevIkkeEgenSedel(ctx.userId, [sheet]);
 
       // 4) Gate: tillattRedigerVedAttestering må være på
@@ -11885,17 +12154,17 @@ export const dagsseddelRouter = router({
         });
       }
 
-      const uniqueProjectIds = Array.from(new Set(alle.map((r) => r.projectId)));
-      // § 11.4/F1: rad uten prosjekt (null) avgjøres av fraværsregelen med sedelens prosjekter.
+      // § 11.4/F1: rad uten prosjekt (null) avgjøres av fraværsregelen med sedelens prosjekter;
+      // V4: tillegg uten prosjekt av sedelens attestant eller firma-admin.
       const prosjekterPaaSedel =
         (await prosjekterPaaSedler(ctx.prismaTimer, [input.id])).get(input.id) ?? [];
       await krevAttesteringsrett(
         ctx.userId,
-        uniqueProjectIds.map((pid) => ({
-          organizationId: sheet.organizationId,
-          projectId: pid,
+        attesteringsRaderForSedel(
+          sheet.organizationId,
+          { timer: timerRader, tillegg: tilleggRader, maskin: maskinRader },
           prosjekterPaaSedel,
-        })),
+        ),
       );
       await krevIkkeEgenSedel(ctx.userId, [{ id: input.id, userId: sheet.userId, organizationId: sheet.organizationId }]);
 
@@ -12865,6 +13134,31 @@ export const dagsseddelRouter = router({
             }
           }
 
+          // V4 (2026-11-29): tillegg uten prosjekt føres på web. Telefonen kjenner ikke flagget og
+          // sender raden tilbake uten prosjekt eller med sedelens — et tillegg serveren har lagret
+          // uten prosjekt, beholder det da (ingen sedel-fallback, ingen avvisning). Sender telefonen
+          // et annet prosjekt, er tillegget flyttet dit.
+          const tilleggKandidater = lokal.tillegg
+            .filter((tl) => !tl.projectId || tl.projectId === lokal.projectId)
+            .map((tl) => tl.id);
+          const tilleggUtenProsjektIder = new Set(
+            tilleggKandidater.length === 0
+              ? []
+              : (
+                  await ctx.prismaTimer.sheetTillegg.findMany({
+                    where: { id: { in: tilleggKandidater }, utenProsjekt: true, sheet: { userId: ctx.userId } },
+                    select: { id: true },
+                  })
+                ).map((r) => r.id),
+          );
+          for (const tl of lokal.tillegg) {
+            if (!tilleggUtenProsjektIder.has(tl.id)) continue;
+            tl.projectId = undefined;
+            tl.byggeplassId = null;
+            tl.externalCostObjectId = null;
+            tl.sheetTimerId = null;
+          }
+
           // T7-3b1: verifiser medlemskap på alle unike per-rad-projectId.
           // Sedel-nivå er allerede sjekket (linje 1970); rad-nivå-IDer som
           // avviker fra sedel-nivå må sjekkes separat. Hopper over rad-IDer
@@ -12897,7 +13191,9 @@ export const dagsseddelRouter = router({
             ...lokal.timer
               .filter((t) => !utenProsjektIder.has(t.id))
               .map((t) => radProsjekt(t.projectId)),
-            ...lokal.tillegg.map((tl) => radProsjekt(tl.projectId)),
+            ...lokal.tillegg
+              .filter((tl) => !tilleggUtenProsjektIder.has(tl.id))
+              .map((tl) => radProsjekt(tl.projectId)),
             ...lokal.maskiner.map((m) => radProsjekt(m.projectId)),
             ...lokal.utlegg.map((u) => radProsjekt(u.projectId)),
           ];
@@ -13594,6 +13890,20 @@ export const dagsseddelRouter = router({
             if (lokal.tillegg.length > 0) {
               await tx.sheetTillegg.createMany({
                 data: lokal.tillegg.map((tl) => {
+                  if (tilleggUtenProsjektIder.has(tl.id)) {
+                    const uten = { projectId: null, byggeplassId: null, externalCostObjectId: null };
+                    return {
+                      id: tl.id,
+                      sheetId: sedel.id,
+                      ...uten,
+                      utenProsjekt: true,
+                      tilleggId: tl.tilleggId,
+                      antall: tl.antall,
+                      kommentar: tl.kommentar ?? null,
+                      kortId: kortVedSync(tl.id, tl.kortId, uten),
+                      sheetTimerId: null,
+                    };
+                  }
                   const kf = kortFeltVedSync(tl, radProsjekt(tl.projectId)!, vaskTell, vaskEco);
                   return {
                     id: tl.id,

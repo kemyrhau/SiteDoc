@@ -298,6 +298,8 @@ function lagSyncCtx() {
       tillegg: { findMany: vi.fn().mockResolvedValue([{ id: TILLEGG }]) },
       expenseCategory: { findMany: vi.fn().mockResolvedValue([{ id: KATEGORI }]) },
       sheetTimer: { findMany: vi.fn().mockResolvedValue([]) },
+      // V4: syncBatch slår opp lagrede tillegg uten prosjekt (ingen her).
+      sheetTillegg: { findMany: vi.fn().mockResolvedValue([]) },
       $transaction: vi.fn((arg: unknown) =>
         typeof arg === "function"
           ? (arg as (tx: typeof txMock) => Promise<unknown>)(txMock)
