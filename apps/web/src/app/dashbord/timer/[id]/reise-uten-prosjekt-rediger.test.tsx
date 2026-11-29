@@ -6,7 +6,7 @@
  * valgt, og Lagre uten endring sender ikke `projectId`. Prosjektkort-modus er urørt (vakt).
  */
 import type { ReactNode } from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DAG7_SEDEL, dag7Data } from "./testdata-dag7";
 
@@ -64,7 +64,12 @@ vi.mock("@/lib/trpc", () => {
               h.kall.push({ sti: key, input });
               if (h.feil[key]) opt?.onError?.({ message: h.feil[key]! });
             },
-            mutateAsync: async (input: unknown) => { h.kall.push({ sti: key, input }); return {}; },
+            mutateAsync: async (input: unknown) => {
+              h.kall.push({ sti: key, input });
+              // Som tRPC: avvisningen går til useMutation-ens onError og kastes.
+              if (h.feil[key]) { opt?.onError?.({ message: h.feil[key]! }); throw new Error(h.feil[key]); }
+              return {};
+            },
             isPending: false,
           });
         }
@@ -234,3 +239,84 @@ describe("Dagskort-modus punkt 4, RETUR 2 — «Uten prosjekt» i Rediger", () =
     expect(utenValg(prosjektFelt(d))).toBeUndefined();
   });
 });
+
+describe("RETUR 3 R6 (Kenneth 2026-11-29, steg 9: «ageentens forslag er rett») — byggeplass foreslås ved prosjektbytte", () => {
+  afterEach(cleanup);
+
+  // Målt på 254c57cb: p1 har to byggeplasser, så ingenting ble foreslått («B12 · Ingen byggeplass»).
+  it("«Uten prosjekt» → prosjekt med flere byggeplasser: dagens rad før reisen gir byggeplassen", async () => {
+    rendre([ARBEID1, UTEN], "dagskort");
+    const d = timervindu("16:00–17:00");
+    fireEvent.change(prosjektFelt(d), { target: { value: "p1" } });
+    expect(byggeplassFelt(d)!.value).toBe("b1");
+    await lagre(d);
+    expect(oppdaterKall().at(-1)).toMatchObject({ id: "ru", projectId: "p1", byggeplassId: "b1" });
+  });
+
+  it("ingen rad før reisen: raden etter gir byggeplassen", async () => {
+    const TIDLIG: Rad = { ...UTEN, fraTid: "06:00", tilTid: "07:00" } as Rad;
+    const ARBEID_B2: Rad = { ...ARBEID1, byggeplassId: "b2" } as Rad;
+    rendre([ARBEID_B2, TIDLIG], "dagskort");
+    const d = timervindu("06:00–07:00");
+    fireEvent.change(prosjektFelt(d), { target: { value: "p1" } });
+    expect(byggeplassFelt(d)!.value).toBe("b2");
+  });
+
+  it("forrige byggeplass i prosjektet går foran dagens rad (prosjekt → «Uten prosjekt» → tilbake)", () => {
+    const REISE_B2: Rad = { ...P1REISE, byggeplassId: "b2" } as Rad;
+    rendre([ARBEID1, REISE_B2], "dagskort");
+    const d = timervindu("15:00–15:30");
+    fireEvent.change(prosjektFelt(d), { target: { value: "" } });
+    fireEvent.change(prosjektFelt(d), { target: { value: "p1" } });
+    expect(byggeplassFelt(d)!.value).toBe("b2");
+  });
+
+  it("byggeplassen arbeideren valgte i vinduet huskes når prosjektet byttes bort og tilbake", () => {
+    rendre([ARBEID1, UTEN], "dagskort");
+    const d = timervindu("16:00–17:00");
+    fireEvent.change(prosjektFelt(d), { target: { value: "p1" } });
+    fireEvent.change(byggeplassFelt(d)!, { target: { value: "b2" } });
+    fireEvent.change(prosjektFelt(d), { target: { value: "p2" } });
+    fireEvent.change(prosjektFelt(d), { target: { value: "p1" } });
+    expect(byggeplassFelt(d)!.value).toBe("b2");
+  });
+
+  it("forslaget er et forvalg: arbeideren kan velge en annen byggeplass før lagring", async () => {
+    rendre([ARBEID1, UTEN], "dagskort");
+    const d = timervindu("16:00–17:00");
+    fireEvent.change(prosjektFelt(d), { target: { value: "p1" } });
+    fireEvent.change(byggeplassFelt(d)!, { target: { value: "b2" } });
+    await lagre(d);
+    expect(oppdaterKall().at(-1)).toMatchObject({ id: "ru", projectId: "p1", byggeplassId: "b2" });
+  });
+});
+
+describe("RETUR 3 R7 (Kenneth 2026-11-29, steg 10) — avvisningen synes ved Lagre", () => {
+  afterEach(cleanup);
+  const MELDING = "Reisen har maskin eller vare koblet til seg («Kalk») og kan ikke flyttes til «Uten prosjekt».";
+
+  // Målt på 254c57cb: meldingen sto sist i skjemaet (rullefeltet), under alle feltene.
+  it("dagskort: serverens avvisning står i den faste bunnen ved Lagre, ikke nederst i rullefeltet", async () => {
+    rendre([ARBEID1, P1REISE], "dagskort");
+    h.feil = { "timer.dagsseddel.oppdaterTimerRad": MELDING };
+    const d = timervindu("15:00–15:30");
+    fireEvent.change(prosjektFelt(d), { target: { value: "" } });
+    await lagre(d);
+    const bunn = d.querySelector("[data-modal-bunn]") as HTMLElement;
+    expect(bunn.querySelector('[role="alert"]')?.textContent).toBe(MELDING);
+    expect(d.querySelector("form")!.textContent).not.toContain(MELDING);
+  });
+
+  it("vakt (prosjektkort urørt): i prosjektkort-visning står feilen i skjemaet som før", async () => {
+    rendre([{ ...ARBEID1, beskrivelse: "Mur" } as Rad, REISE], "prosjektkort");
+    h.feil = { "timer.dagsseddel.oppdaterTimerRad": MELDING };
+    aapneForste();
+    fireEvent.click(screen.getAllByTitle("timer.jobbSkjema.aapneVinduHint")[0]!);
+    const d = screen.getByRole("dialog", { name: "timer.detalj.redigerTimerRad" });
+    await lagre(d);
+    expect(oppdaterKall()).toHaveLength(1);
+    await waitFor(() => expect(d.querySelector("form")!.textContent).toContain(MELDING));
+    expect((d.querySelector("[data-modal-bunn]") as HTMLElement).textContent).not.toContain(MELDING);
+  });
+});
+

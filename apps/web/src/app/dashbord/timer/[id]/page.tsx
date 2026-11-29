@@ -54,8 +54,8 @@ import {
 import {
   byggeplassPayload,
   byggeplasserForProsjekt,
+  foreslaByggeplassVedProsjektbytte,
   radByggeplassLinje,
-  velgStandardByggeplass,
   type ByggeplassValg,
 } from "@/lib/timerByggeplass";
 import {
@@ -4805,17 +4805,32 @@ function TimerRadDialog({
   // moduser — i dagskort-modus åpner pennen på en reise dette vinduet (`redigerReise`).
   const prosjektApent = !!rad && !!rad.erReise;
   const prosjektByttet = !!rad && valgtProjectId !== rad.projectId;
+  // RETUR 3 R6: reisens byggeplass pr. prosjekt så langt i vinduet — «forrige byggeplass» når
+  // arbeideren bytter tilbake til et prosjekt reisen alt har stått på.
+  const forrigeByggeplass = useRef<Record<string, string | null>>(
+    rad?.projectId ? { [rad.projectId]: rad.byggeplassId ?? null } : {},
+  );
   function byttProsjekt(id: string) {
     // RETUR 2 R1: "" = «Uten prosjekt» (bare på en lagret reise i dagskort-visning).
     const nytt = id === "" && utenProsjektValgbar ? null : id;
+    if (valgtProsjektEllerNull) forrigeByggeplass.current[valgtProsjektEllerNull] = bp.byggeplassId ?? null;
     setValgtProjectId(nytt);
     setEcoId(null); // ECO tilhører gammelt prosjekt
     // w15f: på en reise foreslås byggeplassen på nytt for det nye prosjektet, som i reisevinduet.
-    // «Uten prosjekt» har ingen byggeplass.
+    // RETUR 3 R6 (Kenneth 2026-11-29: «ageentens forslag er rett»): forrige byggeplass i prosjektet,
+    // ellers dagens nærmeste rad i samme prosjekt (før reisen, så etter). «Uten prosjekt» har ingen.
     if (rad) {
       bp.setByggeplassId(
         nytt
-          ? velgStandardByggeplass({ gjeldende: null, kandidater: byggeplasserForProsjekt(byggeplasser, nytt), toppbar: null })
+          ? foreslaByggeplassVedProsjektbytte({
+              kandidater: byggeplasserForProsjekt(byggeplasser, nytt),
+              forrige: forrigeByggeplass.current[nytt] ?? null,
+              reiseFraTid: fraTid || rad.fraTid,
+              rader: alleTimerRader.filter(
+                (r) => r.id !== rad.id && r.projectId === nytt && r.attestertStatus !== "erstattet",
+              ),
+              sedelByggeplassId: sedelByggeplassId ?? null,
+            })
           : null,
       );
     }
@@ -5670,6 +5685,15 @@ function TimerRadDialog({
       // informasjon»): Avbryt/Lagre i malens faste bunn, utenfor rullefeltet — ikke `sticky`
       // inne i det, der feltene stakk fram under knappene. Runde 9 «Lagre står fast nederst» står.
       bunn={
+        <>
+          {/* RETUR 3 R7 (Kenneth 2026-11-29, steg 10): serverens avvisning står ved Lagre, ikke
+              nederst i rullefeltet der den ikke synes. Dagskort-visning; prosjektkort-visningen
+              er urørt (feilen står i skjemaet som før). */}
+          {feil && !kortModus && (
+            <p role="alert" data-testid="timerrad-feil" className="mb-2 text-sm text-red-600">
+              {feil}
+            </p>
+          )}
           <div data-testid="timerrad-knapper" className="flex justify-end gap-3">
             <Button type="button" variant="secondary" onClick={onLukk}>
               {t("handling.avbryt")}
@@ -5711,6 +5735,7 @@ function TimerRadDialog({
               </Button>
             </KnappMedForklaring>
           </div>
+        </>
       }
     >
       <form id={skjemaId} onSubmit={handleSubmit} className="space-y-4">
@@ -6167,7 +6192,7 @@ function TimerRadDialog({
             )}
           </div>
         )}
-        {feil && <p className="text-sm text-red-600">{feil}</p>}
+        {feil && kortModus && <p className="text-sm text-red-600">{feil}</p>}
       </form>
     </Modal>
   );

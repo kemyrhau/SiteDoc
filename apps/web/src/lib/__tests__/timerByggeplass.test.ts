@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  foreslaByggeplassVedProsjektbytte,
   byggeplasserForProsjekt,
   velgStandardByggeplass,
   byggeplassErEndret,
@@ -140,3 +141,31 @@ describe("V22 — «Prosjekt · Byggeplass»-linja på timeraden", () => {
     expect(linje({ sedelByggeplassId: "a1", byggeplasser: undefined }).ingen).toBe(true);
   });
 });
+
+describe("RETUR 3 R6 — foreslaByggeplassVedProsjektbytte", () => {
+  const K = [{ id: "a" }, { id: "b" }, { id: "c" }];
+  const f = (o: Partial<Parameters<typeof foreslaByggeplassVedProsjektbytte>[0]>) =>
+    foreslaByggeplassVedProsjektbytte({ kandidater: K, forrige: null, reiseFraTid: "12:00", rader: [], sedelByggeplassId: null, ...o });
+
+  it("forrige byggeplass går foran dagens rader", () => {
+    expect(f({ forrige: "c", rader: [{ byggeplassId: "a", fraTid: "07:00" }] })).toBe("c");
+  });
+  it("forrige som ikke hører til prosjektet brukes ikke", () => {
+    expect(f({ forrige: "x", rader: [{ byggeplassId: "a", fraTid: "07:00" }] })).toBe("a");
+  });
+  it("nærmeste rad før reisen", () => {
+    expect(f({ rader: [{ byggeplassId: "a", fraTid: "07:00" }, { byggeplassId: "b", fraTid: "10:00" }, { byggeplassId: "c", fraTid: "13:00" }] })).toBe("b");
+  });
+  it("ingen før: nærmeste rad etter", () => {
+    expect(f({ rader: [{ byggeplassId: "c", fraTid: "15:00" }, { byggeplassId: "b", fraTid: "13:00" }] })).toBe("b");
+  });
+  it("rad uten egen byggeplass har sedelens, når den hører til prosjektet", () => {
+    expect(f({ rader: [{ byggeplassId: null, fraTid: "07:00" }], sedelByggeplassId: "c" })).toBe("c");
+    expect(f({ rader: [{ byggeplassId: null, fraTid: "07:00" }], sedelByggeplassId: "x" })).toBeNull();
+  });
+  it("ingen rader: som før — én kandidat velges, flere gir tomt", () => {
+    expect(f({ kandidater: [{ id: "a" }] })).toBe("a");
+    expect(f({})).toBeNull();
+  });
+});
+
