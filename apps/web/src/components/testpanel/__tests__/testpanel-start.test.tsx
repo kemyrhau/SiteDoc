@@ -143,7 +143,7 @@ describe("VAKTTEST 2026-11-28 (Kenneth: «styre stegene i mitt tempo», «gå ti
     await screen.findByText("Agenten kjører steget …");
   });
 
-  it("«Gå til start» lenker til startUrl og rammer inn startMarkering; panelet klikker ikke", async () => {
+  it("«Åpne stegets startside» lenker til startUrl og rammer inn startMarkering; panelet klikker ikke", async () => {
     const mål = document.createElement("button");
     mål.textContent = "Søppelbøtte";
     const klikk = vi.fn();
@@ -158,10 +158,20 @@ describe("VAKTTEST 2026-11-28 (Kenneth: «styre stegene i mitt tempo», «gå ti
     expect(klikk).not.toHaveBeenCalled();
   });
 
-  it("mens agenten kjører er «Gå til start» ingen lenke", async () => {
+  it("mens agenten kjører er «Åpne stegets startside» ingen lenke", async () => {
     runde = lagRunde("venter_agent");
     await vis();
     expect(screen.queryByTestId("testpanel-ga-til-start")).toBeNull();
-    expect(screen.getByText("Gå til start").tagName).toBe("SPAN");
+    expect(screen.getByText("Åpne stegets startside").tagName).toBe("SPAN");
+  });
+
+  // Kenneth 2026-11-29 runde 14 steg 3: «Gå til start -> gå til start -> betyr det steg 1? eller
+  // start dette steget på nytt?». Lenken sier hva den gjør, og forveksles ikke med «Start steg» / steg 1.
+  it("lenken heter «Åpne stegets startside» — ikke «Gå til start», ikke «Start steg» eller steg 1", async () => {
+    await vis();
+    const lenke = screen.getByTestId("testpanel-ga-til-start");
+    expect(lenke.textContent).toBe("Åpne stegets startside");
+    expect(screen.queryByText("Gå til start")).toBeNull();
+    expect(lenke.textContent).not.toMatch(/start steg|steg 1|gå til start/i);
   });
 });
