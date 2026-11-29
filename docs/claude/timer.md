@@ -1070,7 +1070,7 @@ Hjemmel (Kenneth 2026-11-28): «3.ja. Men mange tillegg trenger ikke timerad ell
 - **Tester:** `tillegg-prosjektkrav.test.tsx` (web, 5) og `tillegg-utlegg-timerad.integration.test.ts` (+4, `sitedoc_w1`). Negativkontroll mot develop: web 4 av 5 røde, integrasjon 2 av 4 røde (de to grønne vokter uendret oppførsel).
 - **Tester, RETUR 1 (Kontrollør):** `timer/[id]/tillegg-prosjektkrav.test.tsx` +2 (prosjektkort-vakt: fra jobb og rediger i jobb, Lagre åpent og uten `fraDagskort`) og stjernen; `firma/timer/tillegg/tillegg-prosjektkrav.test.tsx` (web, 3: lagret verdi vises, valget sendes ved opprett og rediger); `apps/api/src/routes/timer/tillegg-prosjektkrav.integration.test.ts` (7: opprett/oppdater lagrer, utelatt = «prosjekt»/urørt, ukjent verdi avvises av Zod). Negativkontroll: T7, T10b, T12, T13, T14, T15 og T16 gir hver minst én rød.
 
-### Tillegg «Prosjekt og timerad», V1–V3: forvalgt timerad, byggeplass fra timeraden, hvorfor-tekst — 🟡 `fix/timer-tillegg-timerad`, ikke merget
+### Tillegg «Prosjekt og timerad», V1–V3: forvalgt timerad, byggeplass fra timeraden, hvorfor-tekst — ✅ merget `f1416e06` (2026-11-29), ikke deployet
 
 Hjemmel (Kenneth 2026-11-29, testrunde 14 steg 4): «det bør foreslå sist førte timerad» · «dersom timeraden er på feil prosjekt, må den flyttes og smusstillegg arver flyttingen» · forbedring steg 2: «Hvor forklarer vi brukerne hvorfor det er viktig å sette korekt verdi på tillegg» · «anbefalingen på alle 3 spørsmålene». SVAR V1 (Kenneth 2026-11-29): «Sist opprettet»; tillegget følger timeraden helt i alle stier (KLARSIGNAL V1–V3). Gjelder bare typen «Prosjekt og timerad» i dagskortets tilleggsvindu. «Prosjekt»-typen, prosjektkort-modus og telefonen er uendret. Leveranse B («Ingen») er ikke bygget.
 
