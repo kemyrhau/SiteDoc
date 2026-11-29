@@ -48,6 +48,7 @@ import {
 import { hentSkSedler, lesSlettetOgKorrigert } from "../../services/timer/slettetKorrigert";
 import {
   arvTimeradEcoForTilleggUtlegg,
+  byggeplassForTimeradTillegg,
   ecoForTimeradTilleggUtlegg,
 } from "../../services/timer/arvTimeradEcoTilleggUtlegg";
 import {
@@ -7915,6 +7916,10 @@ export const dagsseddelRouter = router({
       await krevByggeplasserIProsjekt([input]);
       await krevEcoerIProsjekt([input], sheet.organizationId);
       await krevTimeradVedFoering(ctx.prismaTimer, input, "Tillegget");
+      // V2 (vedtak punkt 10): «Prosjekt og timerad» står på timeradens byggeplass, ikke klientens.
+      // Timeraden er validert i samme prosjekt over, så byggeplassen hører til prosjektet.
+      const arvetBp = await byggeplassForTimeradTillegg(ctx.prismaTimer, input.tilleggId, input.sheetTimerId);
+      if (arvetBp !== undefined) input = { ...input, byggeplassId: arvetBp };
 
       const tillegg = await ctx.prismaTimer.tillegg.findFirst({
         where: { id: input.tilleggId, organizationId: sheet.organizationId },
@@ -8029,6 +8034,15 @@ export const dagsseddelRouter = router({
         sheetTimerId: input.sheetTimerId !== undefined ? input.sheetTimerId : rad.sheetTimerId,
         fraDagskort: input.fraDagskort,
       });
+      // V2 (vedtak punkt 10): «Prosjekt og timerad» står på timeradens byggeplass, ikke klientens.
+      const arvetBp = await byggeplassForTimeradTillegg(
+        ctx.prismaTimer,
+        input.tilleggId ?? rad.tilleggId,
+        input.sheetTimerId !== undefined ? input.sheetTimerId : rad.sheetTimerId,
+      );
+      if (arvetBp !== undefined) data.byggeplassId = arvetBp;
+      const nyByggeplass =
+        arvetBp !== undefined ? arvetBp : input.byggeplassId !== undefined ? input.byggeplassId : rad.byggeplassId;
 
       // Kort-id (spec § 4.3): uendret nøkkel → står; ellers regel 3 (sikreKortId etterpå).
       const kortKontekst = await lastSedelKortKontekst(ctx.prismaTimer, rad.sheetId);
@@ -8036,7 +8050,7 @@ export const dagsseddelRouter = router({
         lagret: rad,
         ny: {
           projectId: rad.projectId,
-          byggeplassId: input.byggeplassId !== undefined ? input.byggeplassId : rad.byggeplassId,
+          byggeplassId: nyByggeplass,
           externalCostObjectId:
             input.externalCostObjectId !== undefined ? input.externalCostObjectId : rad.externalCostObjectId,
         },

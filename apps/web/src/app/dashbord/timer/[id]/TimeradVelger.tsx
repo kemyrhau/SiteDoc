@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SokbarNedtrekk } from "@/components/timer/SokbarNedtrekk";
+import { sisteTimerad } from "@sitedoc/shared";
 
 /** Feltene velgeren trenger fra en timerad (sedelens `timer`-rader). */
 export type TimeradValgRad = {
@@ -13,6 +14,8 @@ export type TimeradValgRad = {
   timer: unknown;
   attestertStatus: string | null;
   erReise?: boolean;
+  /** Vedtak punkt 10, V1: forvalget er sist opprettede timerad (`sisteTimerad`). */
+  createdAt?: string | Date | null;
   /** Retur 1 runde 6: tillegg og utlegg arver timeradens underprosjekt. */
   externalCostObjectId?: string | null;
   /** Vedtak punkt 10 (Kenneth «1(1)»): tillegget foreslår timeradens byggeplass (null = sedelens). */
@@ -46,6 +49,11 @@ export function useTimeradValg(
   onKobleFra?: (ecoId: string | null) => void,
   /** Kalles når brukeren velger en timerad (ikke ved åpning). Tillegget foreslår da byggeplassen. */
   onVelgRad?: (rad: TimeradValgRad) => void,
+  /**
+   * Vedtak punkt 10, V1: forvelg siste timerad (`sisteTimerad`) så lenge brukeren ikke har valgt
+   * selv. Avledet, ikke lagret: slås forvalget av (typen byttes), står velgeren på «Ingen timerad».
+   */
+  forvalg = false,
 ) {
   const rader = useMemo(
     () =>
@@ -54,15 +62,18 @@ export function useTimeradValg(
         .sort((a, b) => (a.fraTid ?? "").localeCompare(b.fraTid ?? "")),
     [timerader, projectId],
   );
-  const [id, setIdRaw] = useState<string>(() =>
+  const [valgtId, setIdRaw] = useState<string>(() =>
     lagret && rader.some((r) => r.id === lagret) ? lagret : "",
   );
+  const [brukerValgt, setBrukerValgt] = useState(false);
+  const id = forvalg && !brukerValgt && !lagret ? (sisteTimerad(rader)?.id ?? "") : valgtId;
   const aktiv = timerader !== undefined && rader.length > 0;
   const valgt = rader.find((r) => r.id === id);
   const setId = (nyId: string) => {
     if (!nyId && valgt) onKobleFra?.(valgt.externalCostObjectId ?? null);
     const ny = nyId ? rader.find((r) => r.id === nyId) : undefined;
     if (ny) onVelgRad?.(ny);
+    setBrukerValgt(true);
     setIdRaw(nyId);
   };
   return {
@@ -75,6 +86,8 @@ export function useTimeradValg(
     payload: aktiv ? { sheetTimerId: valgt ? valgt.id : null } : {},
     /** Valgt timerads underprosjekt (null = uten); `undefined` = ingen rad valgt. */
     ecoId: valgt ? (valgt.externalCostObjectId ?? null) : undefined,
+    /** V2: valgt timerads byggeplass (null = sedelens); `undefined` = ingen rad valgt. */
+    byggeplassId: valgt ? (valgt.byggeplassId ?? null) : undefined,
   };
 }
 

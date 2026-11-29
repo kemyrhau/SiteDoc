@@ -6249,11 +6249,13 @@
   "timer.splitt.folgerMed.vareSynketOffline": "Die Ware wird versendet und bleibt offline auf Teil 1.",
   "timer.splitt.folgerMed.vareSynketDel1": "Die Ware wird verschickt. Teil 1 muss einige davon behalten.",
   "firma.timer.tillegg.foresMot": "Aufgenommen gegen",
-  "firma.timer.tillegg.foresMotHjelp": "Gilt für die Tageskarte. Bei «Projekt und Stundenzeile» kann der Nachtrag nicht ohne Stundenzeile gespeichert werden. Die Projektkarte bleibt unverändert.",
+  "firma.timer.tillegg.foresMotHjelp": "Gilt für die Tageskarte. Die Stundenzeile entscheidet über den Auftrag, das Teilprojekt und die Baustelle, für die der Zuschlag berechnet wird; „Projekt“ erfasst es ohne Zuordnung auf dem Projekt. Bei «Projekt und Stundenzeile» kann der Nachtrag nicht ohne Stundenzeile gespeichert werden. Die Projektkarte bleibt unverändert.",
   "firma.timer.tillegg.prosjektkrav.prosjekt": "Projekt",
   "firma.timer.tillegg.prosjektkrav.prosjekt_og_timerad": "Projekt- und Stundenzeile",
   "firma.timer.tillegg.hjelp.foresMot.tittel": "Aufgenommen gegen",
-  "firma.timer.tillegg.hjelp.foresMot.tekst": "Wählen Sie aus, wofür der Zuschlag auf der Tageskarte verbucht wird. „Projekt“: Der Zuschlag wird für das Projekt erfasst und die Stundenzeile ist optional. «Projekt- und Stundenzeile»: Der Mitarbeiter muss die Stundenzeile auswählen, zu der die Ergänzung gehört, bevor sie gespeichert werden kann. Die Projektkarte und das Telefon sind noch nicht betroffen.",
+  "firma.timer.tillegg.hjelp.foresMot.tekst": "Wählen Sie aus, wofür der Zuschlag auf der Tageskarte verbucht wird. Die Stundenzeile entscheidet über den Auftrag, das Teilprojekt und die Baustelle, für die der Zuschlag berechnet wird; „Projekt“ erfasst es ohne Zuordnung auf dem Projekt. „Projekt“: Der Zuschlag wird für das Projekt erfasst und die Stundenzeile ist optional. «Projekt- und Stundenzeile»: Der Mitarbeiter muss die Stundenzeile auswählen, zu der die Ergänzung gehört, bevor sie gespeichert werden kann. Die neueste Stundenzeile ist vorausgewählt, der Nachtrag liegt auf dem Baufeld der Stundenzeile und folgt beim Verschieben der Stundenzeile. Die Projektkarte und das Telefon sind noch nicht betroffen.",
   "timer.tillegg.timeradPaakrevd": "Dieser Zuschlag wird für eine Stundenzeile erfasst. Wählen Sie die Stundenzeile aus, zu der sie gehört.",
-  "timer.tillegg.timeradPaakrevdIngen": "Dieser Zuschlag wird für eine Stundenzeile erfasst. Registrieren Sie zunächst Stunden für das Projekt."
+  "timer.tillegg.timeradPaakrevdIngen": "Dieser Zuschlag wird für eine Stundenzeile erfasst. Registrieren Sie zunächst Stunden für das Projekt.",
+  "timer.tillegg.byggeplassFraTimerad": "Baustelle: {{navn}} (aus der Stundenreihe)",
+  "timer.tillegg.byggeplassFraTimeradHjelp": "Wenn sich die Stundenzeile auf dem falschen Baugrundstück befindet, verschieben Sie die Stundenzeile oder wählen Sie eine andere Stundenzeile."
 }
