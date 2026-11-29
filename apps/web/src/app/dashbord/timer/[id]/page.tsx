@@ -29,7 +29,7 @@ import { SlettDagModal } from "@/components/timer/SlettDagModal";
 import { BekreftSlettRad } from "@/components/timer/BekreftSlettRad";
 import { ForslagValgSeksjon } from "@/components/timer/ForslagValgSeksjon";
 import { SplittRadModal } from "@/components/timer/SplittRadModal";
-import { ProsjektRadVelger } from "@/components/timer/ProsjektRadVelger";
+import { NyProsjektDialog } from "@/components/timer/NyProsjektDialog";
 import { OppmoteSporsmaalModal } from "@/components/timer/OppmoteSporsmaalModal";
 import { useProsjekt } from "@/kontekst/prosjekt-kontekst";
 import { useFirma } from "@/kontekst/firma-kontekst";
@@ -7924,54 +7924,3 @@ function RedigerHeaderDialog({
   );
 }
 
-/* ------------------------------------------------------------------ */
-/*  NyProsjektDialog — velg et nytt prosjekt å legge til               */
-/* ------------------------------------------------------------------ */
-
-function NyProsjektDialog({
-  tittel,
-  ledigeProsjekter,
-  onVelg,
-  onLukk,
-}: {
-  tittel?: string;
-  ledigeProsjekter: Array<{ id: string; name: string; internalProjectNumber: string | null; type?: string }>;
-  onVelg: (id: string) => void;
-  onLukk: () => void;
-}) {
-  const { t } = useTranslation();
-  const [valgtId, setValgtId] = useState<string | null>(null);
-
-  return (
-    // Modal-malen (Kenneth 2026-11-28 «nytt prosjekt. modalen er alt for liten»): `stor`, og
-    // knapperaden står fast nederst. Prosjektlista flyter `fixed` og klippes ikke av vinduet.
-    <Modal
-      open={true}
-      onClose={onLukk}
-      title={tittel ?? t("timer.leggTilProsjekt")}
-      storrelse="stor"
-      bunn={
-        <>
-          <Button type="button" variant="secondary" onClick={onLukk}>
-            {t("handling.avbryt")}
-          </Button>
-          <KnappMedForklaring sperret={!valgtId} forklaring={t("sperret.velgProsjekt")}>
-            <Button
-              type="button"
-              onClick={() => valgtId && onVelg(valgtId)}
-              disabled={!valgtId}
-            >
-              {t("handling.leggTil")}
-            </Button>
-          </KnappMedForklaring>
-        </>
-      }
-    >
-      <ProsjektRadVelger
-        valgtId={valgtId}
-        onVelg={setValgtId}
-        prosjekter={ledigeProsjekter}
-      />
-    </Modal>
-  );
-}

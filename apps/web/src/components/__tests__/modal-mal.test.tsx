@@ -17,6 +17,7 @@ import { Modal, MODAL_BREDDE } from "@sitedoc/ui";
 import { beregnFlytendePlass, useFlytendeListe } from "@/hooks/useFlytendeListe";
 import { SokbarNedtrekk } from "@/components/timer/SokbarNedtrekk";
 import { ProsjektRadVelger, ordneForVelger } from "@/components/timer/ProsjektRadVelger";
+import { NyProsjektDialog } from "@/components/timer/NyProsjektDialog";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (k: string) => k, i18n: { language: "nb" } }),
@@ -183,13 +184,120 @@ describe("Nedtrekk i modal klippes ikke — position: fixed fra feltet", () => {
   });
 });
 
-describe("«Legg til prosjekt» bruker malen som stor", () => {
-  const kilde = readFileSync(resolve(__dirname, "../../app/dashbord/timer/[id]/page.tsx"), "utf-8");
-  const dialog = kilde.slice(kilde.indexOf("function NyProsjektDialog("));
-  const modal = dialog.slice(dialog.indexOf("<Modal"), dialog.indexOf("</Modal>"));
-  it("storrelse=stor og knapperaden (Avbryt + Legg til) i bunn", () => {
-    expect(modal).toMatch(/storrelse="stor"/);
-    expect(modal).toMatch(/bunn=\{[\s\S]*handling\.avbryt[\s\S]*handling\.leggTil[\s\S]*\}\s*>/);
+// RETUR 3 modalmal (Kenneth runde 13 steg 5, 29.11 «modalen er for lav. den viser ikke
+// prosjektlisten. scroll fungere heller ikke»): lista ligger ÅPEN i midtfeltet, ikke som nedtrekk.
+// jsdom har ingen layout — høyde og rulling vaktes på klassene (målt i Chromium i leveransen).
+describe("«Legg til prosjekt» — åpen prosjektliste i høy modal (RETUR 3)", () => {
+  const LEDIGE = [
+    { id: "i1", name: "Verksted/maskinvedlikehold", internalProjectNumber: null, type: "internt" },
+    { id: "k1", name: "Sitedoc Boligfelt B12", internalProjectNumber: "12345", type: "kunde" },
+    { id: "i2", name: "Internt arbeid", internalProjectNumber: null, type: "internt" },
+    { id: "k2", name: "Test prosjekt Røstbakken", internalProjectNumber: null, type: "kunde" },
+  ];
+  function visDialog(prosjekter = LEDIGE) {
+    const onVelg = vi.fn();
+    render(<NyProsjektDialog ledigeProsjekter={prosjekter} onVelg={onVelg} onLukk={() => {}} />);
+    const dialog = document.querySelector("dialog") as HTMLDialogElement;
+    const innhold = dialog.querySelector("[data-modal-innhold]") as HTMLElement;
+    const bunn = dialog.querySelector("[data-modal-bunn]") as HTMLElement;
+    return { onVelg, dialog, innhold, bunn };
+  }
+  const radIder = (el: HTMLElement) =>
+    Array.from(el.querySelectorAll("[data-prosjekt-id]")).map((b) => b.getAttribute("data-prosjekt-id"));
+
+  it("lista er synlig uten klikk, i midtfeltet; knappene i bunn", () => {
+    const { innhold, bunn } = visDialog();
+    expect(radIder(innhold)).toHaveLength(4);
+    expect(innhold.querySelector("[data-prosjekt-liste]")).not.toBeNull();
+    expect(bunn.textContent).toContain("handling.avbryt");
+    expect(bunn.textContent).toContain("handling.leggTil");
+    expect(innhold.textContent).not.toContain("handling.leggTil");
+  });
+
+  it("vakt mot den gamle feilen: ingen lukket nedtrekk eller flytende liste i modalen", () => {
+    const { dialog } = visDialog();
+    expect(dialog.querySelector("[data-flytende-liste]")).toBeNull();
+    expect(dialog.querySelector("[aria-expanded]")).toBeNull();
+    expect(dialog.querySelector("[data-prosjekt-liste]")?.closest(".fixed")).toBeNull();
+    expect(screen.queryByText("prosjektVelger.velgProsjekt")).toBeNull();
+    const kilde = readFileSync(resolve(__dirname, "../timer/NyProsjektDialog.tsx"), "utf-8");
+    expect(kilde).not.toMatch(/useFlytendeListe|<ProsjektRadVelger|<SokbarNedtrekk/);
+  });
+
+  it("søkefeltet står øverst i midtfeltet, også med 5 prosjekter eller færre", () => {
+    const { innhold } = visDialog(LEDIGE.slice(0, 2));
+    const sok = innhold.querySelector("[data-prosjekt-sok]") as HTMLElement;
+    expect(sok).not.toBeNull();
+    expect(innhold.firstElementChild).toBe(sok);
+    expect(sok.className).toMatch(/\bsticky\b/);
+    expect(sok.className).toMatch(/(^|\s)-top-2(\s|$)/);
+  });
+
+  it("søket filtrerer på navn og prosjektnummer", () => {
+    const { innhold } = visDialog();
+    const felt = screen.getByLabelText("prosjektVelger.sok");
+    fireEvent.change(felt, { target: { value: "røst" } });
+    expect(radIder(innhold)).toEqual(["k2"]);
+    fireEvent.change(felt, { target: { value: "123" } });
+    expect(radIder(innhold)).toEqual(["k1"]);
+  });
+
+  it("kundeprosjektene først, de interne under «Internt»", () => {
+    const { innhold } = visDialog();
+    const tekst = Array.from(innhold.querySelectorAll("[data-prosjekt-liste] > li")).map((li) =>
+      li.hasAttribute("data-prosjekt-gruppe") ? `# ${li.textContent}` : li.querySelector("[data-prosjekt-id]")?.getAttribute("data-prosjekt-id"),
+    );
+    expect(tekst).toEqual(["# prosjektVelger.alleProsjekter", "k1", "k2", "# timer.internt", "i1", "i2"]);
+  });
+
+  it("med 20 prosjekter ruller midtfeltet og knappene står fast; modalen er høy", () => {
+    const tjue = Array.from({ length: 20 }, (_, i) => ({ id: `p${i}`, name: `Prosjekt ${i}`, internalProjectNumber: null, type: "kunde" }));
+    const { dialog, innhold, bunn } = visDialog(tjue);
+    expect(radIder(innhold)).toHaveLength(20);
+    expect(innhold.className).toMatch(/\boverflow-auto\b/);
+    expect(innhold.className).toMatch(/\bflex-1\b/);
+    expect(innhold.contains(bunn)).toBe(false);
+    expect(bunn.className).toMatch(/\bshrink-0\b/);
+    expect(dialog.className).toMatch(/\bh-\[70vh\]/);
+    expect(dialog.className).toMatch(/max-h-\[min\(48rem,calc\(100dvh-2rem\)\)\]/);
+    expect(dialog.className).toMatch(/max-w-2xl/);
+  });
+
+  it("ett klikk velger og markerer; Legg til sender riktig projectId", () => {
+    const { onVelg, bunn } = visDialog();
+    // KnappMedForklaring bytter innpakning når sperringen opphører — hent knappen på nytt.
+    const leggTilKnapp = () =>
+      Array.from(bunn.querySelectorAll("button")).find((b) => b.textContent === "handling.leggTil") as HTMLButtonElement;
+    expect(leggTilKnapp().disabled).toBe(true);
+    const rad = document.querySelector('[data-prosjekt-id="k2"]') as HTMLButtonElement;
+    fireEvent.click(rad);
+    expect(onVelg).not.toHaveBeenCalled();
+    expect(rad.getAttribute("aria-pressed")).toBe("true");
+    expect(rad.className).toMatch(/bg-blue-50/);
+    expect(leggTilKnapp().disabled).toBe(false);
+    fireEvent.click(leggTilKnapp());
+    expect(onVelg).toHaveBeenCalledWith("k2");
+  });
+
+  it("dobbeltklikk eller Enter på en rad legger til direkte", () => {
+    const { onVelg } = visDialog();
+    fireEvent.doubleClick(document.querySelector('[data-prosjekt-id="k1"]') as HTMLElement);
+    expect(onVelg).toHaveBeenLastCalledWith("k1");
+    fireEvent.keyDown(document.querySelector('[data-prosjekt-id="i2"]') as HTMLElement, { key: "Enter" });
+    expect(onVelg).toHaveBeenLastCalledWith("i2");
+  });
+
+  it("ingen ledige prosjekter: tom-tekst i lista", () => {
+    const { innhold } = visDialog([]);
+    expect(innhold.querySelector("[data-prosjekt-tom]")?.textContent).toBe("prosjektVelger.ingen");
+    expect(radIder(innhold)).toHaveLength(0);
+  });
+
+  it("dagsseddelen sender kun prosjekter uten kort (ledigeProsjekter) til «+ Legg til prosjekt»", () => {
+    const kilde = readFileSync(resolve(__dirname, "../../app/dashbord/timer/[id]/page.tsx"), "utf-8");
+    expect(kilde).toMatch(/!aktivModal\.forJobb && \(\s*<NyProsjektDialog\s+ledigeProsjekter=\{ledigeProsjekter\}/);
+    expect(kilde).toMatch(/import \{ NyProsjektDialog \} from "@\/components\/timer\/NyProsjektDialog"/);
+    expect(kilde).not.toMatch(/function NyProsjektDialog\(/);
   });
 });
 
