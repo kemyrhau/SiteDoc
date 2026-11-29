@@ -336,6 +336,31 @@ describe("RU3 — oppdaterTimerRad: brukeren bestemmer ved lagring", () => {
     expect(await prismaTimer.sheetMachine.findUnique({ where: { id: m.id }, select: { sheetTimerId: true, projectId: true } }))
       .toEqual({ sheetTimerId: r, projectId: P1 });
   });
+  // RETUR 2 R3 (testfunn 4): målet er «Uten prosjekt» — teksten sier det, ikke «et annet prosjekt».
+  it("R3: koblet maskin ved bytte til «Uten prosjekt» — meldingen nevner «Uten prosjekt» og har i18n-nøkkel", async () => {
+    const sid = await nySedel();
+    const r = await reisePaaProsjekt(sid);
+    await prismaTimer.sheetMachine.create({
+      data: { sheetId: sid, sheetTimerId: r, vehicleId: randomUUID(), projectId: P1, timer: 1 },
+    });
+    const feil = await dag()
+      .oppdaterTimerRad({ id: r, projectId: null, fraTid: "06:00", tilTid: "07:00" } as never)
+      .catch((e: { code?: string; message?: string; cause?: { feilNokkel?: string; feilParam?: Record<string, unknown> } }) => e);
+    expect(feil).toMatchObject({ code: "BAD_REQUEST", message: expect.stringContaining("kan ikke flyttes til «Uten prosjekt»") });
+    expect((feil as { message?: string }).message).not.toContain("annet prosjekt");
+    expect((feil as { cause?: { feilNokkel?: string } }).cause?.feilNokkel).toBe("timer.reise.kobletHindrerUtenProsjekt");
+    expect(typeof (feil as { cause?: { feilParam?: { koblet?: unknown } } }).cause?.feilParam?.koblet).toBe("string");
+  });
+  it("R3 negativkontroll: bytte til et annet prosjekt med koblet maskin har fortsatt «et annet prosjekt»", async () => {
+    const sid = await nySedel();
+    const r = await reisePaaProsjekt(sid);
+    await prismaTimer.sheetMachine.create({
+      data: { sheetId: sid, sheetTimerId: r, vehicleId: randomUUID(), projectId: P1, timer: 1 },
+    });
+    await expect(
+      dag().oppdaterTimerRad({ id: r, projectId: P2, byggeplassId: null, fraTid: "06:00", tilTid: "07:00" } as never),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST", message: expect.stringContaining("kan ikke flyttes til et annet prosjekt") });
+  });
   // RETUR 1 T3: knytning i input forsvinner ikke uten melding.
   for (const felt of ["byggeplassId", "externalCostObjectId"] as const) {
     it(`T3: bytte til «Uten prosjekt» med ${felt} i input → BAD_REQUEST, ingenting skrevet`, async () => {
@@ -382,6 +407,21 @@ describe("RU4 — attestering (b): den som attesterer sedelen, pluss firma-admin
       await expect(dag(LEDER).attesterRader({ radIder: { timerIder: [radId] } })).rejects.toMatchObject({ code: "FORBIDDEN" });
     expect((await rad(r))?.attestertStatus).not.toBe("attestert");
     expect((await rad(f))?.attestertStatus).not.toBe("attestert");
+  });
+  // RETUR 2 R4 (testfunn 6): regelen står (T1), men meldingen for REISEraden sier at den er en reise.
+  it("R4: blandet sedel — avvisningen av reiseraden sier «reise uten prosjekt», fraværsraden «Fravær» som før", async () => {
+    const sid = await nySedel("sent");
+    await arbeid(sid, P1);
+    const r = await reiseUtenProsjekt(sid);
+    const f = await fravaer(sid);
+    const feilFor = (radId: string) =>
+      dag(LEDER)
+        .attesterRader({ radIder: { timerIder: [radId] } })
+        .catch((e: { code?: string; message?: string; cause?: { feilNokkel?: string } }) => e);
+    const reiseFeil = (await feilFor(r)) as { code?: string; message?: string; cause?: { feilNokkel?: string } };
+    expect(reiseFeil).toMatchObject({ code: "FORBIDDEN", message: expect.stringContaining("Raden er en reise uten prosjekt") });
+    expect(reiseFeil.cause?.feilNokkel).toBe("timer.attestering.reiseUtenProsjektMedFravaer");
+    expect(await feilFor(f)).toMatchObject({ code: "FORBIDDEN", message: "Fravær uten prosjekt attesteres av lønnsansvarlig" });
   });
   it("leder uten prosjekt på sedelen avvises — meldingen sier ikke «Fravær»", async () => {
     const sid = await nySedel("sent");

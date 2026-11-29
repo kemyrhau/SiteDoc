@@ -11,7 +11,8 @@
 > - `Arbeidsanker:` — bruks-aktiv (pågående arbeid, endres ofte)
 > - Hvis ingen av delene: kort fri beskrivelse (eller tom)
 
-**Sist oppdatert:** 2026-11-28
+**Sist oppdatert:** 2026-11-29
+- 2026-11-29 — **`timer.md` § Reise uten prosjekt: RETUR 2 (R1–R5) — «Uten prosjekt» i timervinduets redigering av en lagret reise (dagskort-modus), meldinger for koblet maskin/vare og for reise på sedel med fravær** (branch `fix/timer-reise-uten-prosjekt`, kode + docs, web-timer-w5). Tellingene er uendret.
 - 2026-11-28 — **`retningslinjer/ui-standarder.md` (ny underseksjon «Modalstørrelse») + `shared-pakker.md` (`Modal`-raden): modal-mal med `storrelse` (liten/middels/stor/ekstraStor) og `bunn`, aldri utenfor vinduet, midtfeltet ruller, nedtrekk `fixed` (klippes ikke); «Legg til prosjekt» som `stor`** (branch `fix/modal-mal`, kode + docs, web-timer-o13). Ingen fil opprettet eller slettet i docs/claude, så tellingene er uendret.
 - 2026-11-28 — **`timer.md` (ny seksjon «Reiseprosjekt kan byttes, B33-forvalg og beskrivelse i «Rett»»), `vedtak-timer-web.md` § Reisevinduet punkt 32 og 33, § Dagsvisningen i attesteringen punkt 7 (status)** (branch `fix/timer-reise-prosjekt`, kode + docs, web-timer-w5). Tellingene er uendret.
 - 2026-11-28 — **`timer.md` (ny seksjon «Reise uten prosjekt», linja om reise uten prosjekt i kort-id-migreringen rettet), `vedtak-timer-web.md` § Dagskort-modus punkt 4 (status 🔴 → 🟡): reise kan føres uten prosjekt i dagskort-modus** (Kenneth 2026-11-28; branch `fix/timer-reise-uten-prosjekt`, kode + docs, web-timer-w5). Ingen fil opprettet; tellingene uendret.

@@ -607,6 +607,18 @@ function utenProsjektArtForRader(
   return utenProsjekt.length > 0 && utenProsjekt.every((r) => r.erReise === true) ? "reise" : "fravaer";
 }
 
+/**
+ * RETUR 2 R4 (testfunn 6): raden som avvises, er en reise uten prosjekt, men sedelen har også fravær
+ * uten prosjekt — da gjelder fravær-regelen (T1), og meldingen sier at raden er en reise.
+ */
+function reiseMedFravaerAttesteringsFeil(): TRPCError {
+  return nokkelFeil(
+    "FORBIDDEN",
+    "Raden er en reise uten prosjekt. Sedelen har også fravær, så reisen attesteres av lønnsansvarlig",
+    "timer.attestering.reiseUtenProsjektMedFravaer",
+  );
+}
+
 /** Feilteksten når rad uten prosjekt ikke kan attesteres — «Uten prosjekt» for en reise, aldri «Fravær». */
 function utenProsjektAttesteringsFeil(art: UtenProsjektArt): string {
   return art === "reise"
@@ -627,6 +639,8 @@ async function krevAttesteringsrett(
     prosjekterPaaSedel?: readonly string[];
     /** Dagskort-modus punkt 4: `true` = reise uten prosjekt (regel (b)); mangler → fravær (F1). */
     erReise?: boolean | null;
+    /** RETUR 2 R4: raden ER en reise, men sedelens fravær gir F1 (`erReise` false) — bare meldingen. */
+    radErReise?: boolean;
   }[],
 ): Promise<void> {
   const prosjektIder = Array.from(
@@ -648,6 +662,7 @@ async function krevAttesteringsrett(
         fravaerSjekket.set(nokkel, ok);
       }
       if (!ok) {
+        if (art === "fravaer" && r.radErReise) throw reiseMedFravaerAttesteringsFeil();
         throw new TRPCError({ code: "FORBIDDEN", message: utenProsjektAttesteringsFeil(art) });
       }
       continue;
@@ -696,6 +711,7 @@ async function krevAttesteringsrettForRader(
       projectId: r.projectId,
       prosjekterPaaSedel: prosjekter.get(r.sheetId) ?? [],
       erReise: r.projectId === null ? r.erReise === true && artPerSedel.get(r.sheetId) === "reise" : r.erReise,
+      radErReise: r.projectId === null && r.erReise === true,
     })),
   );
 }
@@ -2839,6 +2855,8 @@ async function krevIngenKoblingVedProsjektbytte(
   ctx: Pick<InnloggetCtx, "prismaTimer" | "prismaMaskin" | "prismaVarelager">,
   sheetId: string,
   sheetTimerId: string,
+  /** RETUR 2 R3: målet for flyttingen — «Uten prosjekt» får sin egen tekst. Utelatt = prosjekt (som før). */
+  maal: "prosjekt" | "utenProsjekt" = "prosjekt",
 ): Promise<void> {
   const [maskiner, varer] = await Promise.all([
     ctx.prismaTimer.sheetMachine.findMany({
@@ -2861,6 +2879,16 @@ async function krevIngenKoblingVedProsjektbytte(
       : []),
     ...(varer.length > 0 ? [`${varer.length === 1 ? "varen" : "varene"} ${liste(varer.map((v) => v.vare.navn))}`] : []),
   ];
+  if (maal === "utenProsjekt") {
+    // RETUR 2 R3 (testfunn 4): målet er «Uten prosjekt», ikke et annet prosjekt. Parameteren er bare
+    // navnene, så teksten kan oversettes (`timer.reise.kobletHindrerUtenProsjekt`).
+    throw nokkelFeil(
+      "BAD_REQUEST",
+      `Reisen har ${deler.join(" og ")} koblet til seg og kan ikke flyttes til «Uten prosjekt». Flytt koblingen til en timerad i jobben, eller fjern den først.`,
+      "timer.reise.kobletHindrerUtenProsjekt",
+      { koblet: [...maskiner.map((m) => utstyr.navn.get(m.vehicleId) ?? m.vehicleId), ...varer.map((v) => v.vare.navn)].map((n) => `«${n}»`).join(", ") },
+    );
+  }
   throw new TRPCError({
     code: "BAD_REQUEST",
     message: `Reisen har ${deler.join(" og ")} koblet til seg og kan ikke flyttes til et annet prosjekt. Flytt koblingen til en timerad i jobben, eller fjern den først.`,
@@ -6652,7 +6680,7 @@ export const dagsseddelRouter = router({
         // CHECK-ens tredje form: ingen prosjekt, byggeplass, underprosjekt eller maskin. Knytning i
         // input avvises av sjekken «Rad uten prosjekt» under (én sjekk, før noe skrives); her nulles
         // radens egne felt, og koblet maskin/vare sperrer.
-        await krevIngenKoblingVedProsjektbytte(ctx, rad.sheetId, rad.id);
+        await krevIngenKoblingVedProsjektbytte(ctx, rad.sheetId, rad.id, "utenProsjekt");
         data.projectId = null;
         data.utenProsjekt = true;
         data.byggeplassId = null;

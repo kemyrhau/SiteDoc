@@ -2026,6 +2026,8 @@ export default function DagsseddelDetaljSide() {
           sedelByggeplassId={(sheet as { byggeplassId?: string | null }).byggeplassId ?? null}
           kortRaderUtenArbeid={kortRaderUtenArbeid}
           kortEier={kortEier}
+          // Dagskort-modus punkt 4, RETUR 2 R1: «Uten prosjekt» på en lagret reise — bare dagskort-visning.
+          tillatUtenProsjekt={!prosjektkortModus}
           kortNavn={prosjektkortModus ? kortNavnMap : undefined}
           // P1 (maskin-i-rad): sedelens maskin-rader + sedel-pause for den valgfrie
           // maskin-seksjonen (bucket-kapasitet, samme regel som MaskinRadDialog).
@@ -4514,12 +4516,19 @@ function TimerRadDialog({
   sedelByggeplassId,
   kortRaderUtenArbeid,
   kortEier,
+  tillatUtenProsjekt = false,
   onLukk,
 }: {
   sheetId: string;
   organizationId: string;
   projectId: string;
   prosjekter: ProsjektRef[];
+  /**
+   * Dagskort-modus punkt 4, RETUR 2 R1 (Kenneth 2026-11-29: «anbefalingen på alle 3 spørsmålene»):
+   * på en lagret reise har prosjektfeltet «Uten prosjekt» øverst, som reisevinduet. Bare
+   * dagskort-visning — prosjektkort-visningen røres ikke. Utelatt = som før.
+   */
+  tillatUtenProsjekt?: boolean;
   byggeplasser: readonly ByggeplassValg[] | undefined;
   defaultAktivitetId: string | null;
   defaultEcoId?: string | null;
@@ -4625,9 +4634,13 @@ function TimerRadDialog({
   // D2 (web-paritet): prosjekt velges i modalen (som mobil). Ved NY rad kan den
   // endres (raden opprettes under valgt prosjekt); ved redigering er den låst for
   // arbeid. w15f: på en reise kan prosjektet byttes (`oppdaterTimerRad` tar det imot).
-  const [valgtProjectId, setValgtProjectId] = useState<string>(
+  const [valgtProsjektEllerNull, setValgtProjectId] = useState<string | null>(
     rad?.projectId ?? projectId,
   );
+  // null = «Uten prosjekt». Kallene under fikk null ved kjøring også før (en rad uten prosjekt);
+  // typen sa string. Castet her, så kjøretidsatferden er uendret.
+  const valgtProjectId = valgtProsjektEllerNull as string;
+  const utenProsjektValgbar = tillatUtenProsjekt && !!rad && !!rad.erReise;
   const { data: ecoer } = trpc.eksternKostObjekt.list.useQuery(
     { projectId: valgtProjectId, organizationId: sedelFirmaId },
     // § 11.6: en fraværsrad uten prosjekt har ingen underprosjekter.
@@ -4793,15 +4806,25 @@ function TimerRadDialog({
   const prosjektApent = !!rad && !!rad.erReise;
   const prosjektByttet = !!rad && valgtProjectId !== rad.projectId;
   function byttProsjekt(id: string) {
-    setValgtProjectId(id);
+    // RETUR 2 R1: "" = «Uten prosjekt» (bare på en lagret reise i dagskort-visning).
+    const nytt = id === "" && utenProsjektValgbar ? null : id;
+    setValgtProjectId(nytt);
     setEcoId(null); // ECO tilhører gammelt prosjekt
     // w15f: på en reise foreslås byggeplassen på nytt for det nye prosjektet, som i reisevinduet.
+    // «Uten prosjekt» har ingen byggeplass.
     if (rad) {
       bp.setByggeplassId(
-        velgStandardByggeplass({ gjeldende: null, kandidater: byggeplasserForProsjekt(byggeplasser, id), toppbar: null }),
+        nytt
+          ? velgStandardByggeplass({ gjeldende: null, kandidater: byggeplasserForProsjekt(byggeplasser, nytt), toppbar: null })
+          : null,
       );
     }
   }
+  // RETUR 2 R1 (samme sperre som reisevinduet): en reise delt ved midnatt kan ikke stå uten prosjekt.
+  const utenProsjektMidnatt =
+    utenProsjektValgbar &&
+    valgtProsjektEllerNull === null &&
+    !!lesMidnattDel(rad?.reiseRegel);
   // w15f: bytter arbeideren lønnsarten bort fra reise etter et prosjektbytte, går prosjektet
   // og stedet tilbake til radens — arbeid bytter ikke prosjekt.
   useEffect(() => {
@@ -5327,6 +5350,8 @@ function TimerRadDialog({
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    // RETUR 2 R1: også Enter i skjemaet stoppes av midnattssperren (knappen er sperret).
+    if (utenProsjektMidnatt) return;
     const tNum = validerSkjema();
     if (tNum == null) return;
     if (autoOvertid) {
@@ -5651,12 +5676,14 @@ function TimerRadDialog({
             </Button>
             <KnappMedForklaring
               sperret={
-                (!lonnsartId || !aktivitetId || !timer || !fraTid || !tilTid || beskrivelseMangler) && !lagrer
+                (!lonnsartId || !aktivitetId || !timer || !fraTid || !tilTid || beskrivelseMangler || utenProsjektMidnatt) && !lagrer
               }
               forklaring={
                 !lonnsartId || !aktivitetId || !timer || !fraTid || !tilTid
                   ? t("sperret.timerRad")
-                  : t("sperret.beskrivelse")
+                  : utenProsjektMidnatt
+                    ? t("timer.reiseKort.sperre.utenProsjektMidnatt")
+                    : t("sperret.beskrivelse")
               }
             >
               <Button
@@ -5675,7 +5702,9 @@ function TimerRadDialog({
                   // w3b: en av jobbens maskiner eller den nye over «høyst».
                   kortOverHoyst ||
                   // Plan § 8.22 L2: «Hva gjorde du?» påkrevd i prosjektkort-modus.
-                  beskrivelseMangler
+                  beskrivelseMangler ||
+                  // RETUR 2 R1: reise delt ved midnatt kan ikke stå uten prosjekt.
+                  utenProsjektMidnatt
                 }
               >
                 {lagrer ? t("handling.lagrer") : t("handling.lagre")}
@@ -5696,8 +5725,10 @@ function TimerRadDialog({
             onChange={(e) => byttProsjekt(e.target.value)}
             disabled={prosjektApent ? false : !!rad || !!laastProsjekt}
             className="w-full rounded border border-gray-300 px-3 py-2 text-sm disabled:bg-gray-100 disabled:text-gray-500"
-            required
+            required={!utenProsjektValgbar}
           >
+            {/* RETUR 2 R1: «Uten prosjekt» øverst på en lagret reise i dagskort-visning (som ny reise). */}
+            {utenProsjektValgbar && <option value="">{t("timer.detalj.utenProsjekt")}</option>}
             {/* Punkt 32: på en lagret reise står dagens prosjekter først. */}
             {(prosjektApent ? dagensProsjekterForst(prosjekter, [rad?.projectId, ...alleTimerRader.map((r) => r.projectId)]) : prosjekter).map((p) => (
               <option key={p.id} value={p.id}>
