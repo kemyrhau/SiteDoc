@@ -1057,7 +1057,7 @@ Kenneth 2026-11-28: «4i.ja, kanskje han førte mot feil prosjekt» · «4.ii. J
 - **Beskrivelse i «Rett» (punkt 7).** `rettRadFelt` (timer) tar `beskrivelse` (trimmet, tom → null) og skriver via `utforRedigerSedelRader`/`planleggRedigering` med historikkpost; raden beholder id. `redigerSedelRader` sitt offentlige skjema er uendret. `LinjeRettVindu.tsx` har feltet «Hva gjorde du», forhåndsutfylt (`RegistreringPanel.tsx` `lagret.beskrivelse`), og sender det bare når det er endret. Test: `attestering-tabell.test.tsx` «punkt 7», `w15g-korrigert-av.integration.test.ts` «punkt 7».
 - **Ikke bygget (funn):** «Korrigert av»-merket teller ikke beskrivelse (`KORRIGERBARE_FELT` i `kortLeser.ts`, `FELT_NOKKEL` i `KorrigertMerke.tsx`; berører også mobilvisningen). Byggeplass endret alene i reisevinduets redigering sendes ikke (fra før).
 
-### Tillegg pr. type, leveranse A: «Føres mot: Prosjekt / Prosjekt og timerad» — 🟡 `fix/timer-tillegg-krav`, ikke merget
+### Tillegg pr. type, leveranse A: «Føres mot: Prosjekt / Prosjekt og timerad» — ✅ merget `565d2799` (2026-11-29), ikke deployet
 
 Hjemmel (Kenneth 2026-11-28): «3.ja. Men mange tillegg trenger ikke timerad eller prosjekt. Andre trenger prosjekt og timerad» · «1: prosjekt og byggeplass arves fra hvor tillegget bestilles fra. Underprosjekt velges fra nedtrekksmeny med søk og scroll» · «2: ja» (A på web og server, telefonen egen runde) · «1(1)» (byggeplass foreslås fra valgt timerad). [vedtak-timer-web.md § Dagskort-modus](vedtak-timer-web.md) punkt 10. Leveranse B («Ingen» = uten prosjekt) er ikke bygget.
 
