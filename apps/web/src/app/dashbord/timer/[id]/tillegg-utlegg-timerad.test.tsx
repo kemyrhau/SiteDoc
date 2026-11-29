@@ -263,3 +263,35 @@ describe("VAKTTEST 2026-11-28 (Kenneth: Godkjent steg 1, 2, 4, 5 og 7 i testpane
     expect(kall?.input).toMatchObject({ sheetTimerId: null, externalCostObjectId: "e1" });
   });
 });
+
+// RETUR 4 R9 (Kenneth 2026-11-29: «Ja, alle tre»): utlegg på en reise uten prosjekt. Vinduet har
+// ingen byggeplass/underprosjekt, reisen er påkrevd, og tillegg tilbys ikke (føres alltid på prosjekt).
+const UTEN_REISE: Rad = {
+  ...DAG7_SEDEL.timer[0]!, id: "ru", projectId: null, utenProsjekt: true, erReise: true, reiseKilde: "manuell",
+  reiseRetning: "retur", kortId: null, byggeplassId: null, externalCostObjectId: null, pauseMin: 0,
+  beskrivelse: null, fraTid: "16:00", tilTid: "17:00", timer: "1",
+} as Rad;
+const FRAVAER: Rad = { ...UTEN_REISE, id: "rf", erReise: false, reiseKilde: null, reiseRetning: null } as Rad;
+const utenProsjektSedel = (timer: Rad[]) => ({ sedel: { timer, maskiner: [], tillegg: [], utlegg: [], varer: [] } });
+
+describe("R9 — utlegg på reise uten prosjekt", () => {
+  it("🔴 utlegget lagres uten prosjekt på reisen, uten byggeplass og underprosjekt", () => {
+    rendre(utenProsjektSedel([UTEN_REISE]));
+    fireEvent.click(knapper("timer.detalj.leggTil")[0]!);
+    expect(within(dialog()).queryByText("Smusstillegg")).toBeNull();
+    fireEvent.click(within(dialog()).getByText("Parkering"));
+    expect(velger().value).toBe("ru");
+    expect(within(dialog()).queryByTestId("timerad-underprosjekt")).toBeNull();
+    fireEvent.click(lagre());
+    const kall = h.kall.find((k) => k.sti === "timer.dagsseddel.tilfoyUtleggRad");
+    expect(kall?.input).toMatchObject({ projectId: null, expenseCategoryId: "c1", sheetTimerId: "ru" });
+    const input = kall?.input as Record<string, unknown>;
+    expect(input.byggeplassId ?? null).toBeNull();
+    expect(input.externalCostObjectId ?? null).toBeNull();
+  });
+
+  it("negativkontroll: gruppen uten prosjekt med bare fravær har ingen «Legg til»", () => {
+    rendre(utenProsjektSedel([FRAVAER]));
+    expect(knapper("timer.detalj.leggTil")).toHaveLength(0);
+  });
+});

@@ -541,6 +541,39 @@ describe("TF4 — syncBatch, eldre klient", () => {
 });
 
 // ════════════════════════════════════════════════════════════════════════════
+// RETUR 4 R10 (Kenneth 2026-11-29: «Ja, alle tre»): serveren sender grunnen pr. sedel — klienten
+// regner aldri retten selv. «lonnsansvarlig» = raden uten prosjekt står igjen for denne brukeren.
+describe("R10 — utenProsjektAttesteresAv pr. sedel", () => {
+  const grunn = async (bruker: string, sid: string) => ({
+    detalj: (await dag(bruker).hentForAttestering({ id: sid })).utenProsjektAttesteresAv,
+    liste: (
+      (await dag(bruker).hentTilAttesteringFirma({ organizationId: ORG })).find((s) => s.id === sid) as
+        | { utenProsjektAttesteresAv?: string | null }
+        | undefined
+    )?.utenProsjektAttesteresAv,
+  });
+  it("firmavalget av: prosjektlederen får «lonnsansvarlig», firma-admin null", async () => {
+    await settFirmavalg(ORG, false);
+    const sid = await nySedel({ status: "sent" });
+    await arbeid(sid);
+    await fravaer(sid);
+    expect(await grunn(LEDER, sid)).toEqual({ detalj: "lonnsansvarlig", liste: "lonnsansvarlig" });
+    expect(await grunn(FADMIN, sid)).toEqual({ detalj: null, liste: null });
+  });
+  it("negativkontroll: firmavalget på gir null for lederen; sedel uten rad uten prosjekt gir null", async () => {
+    await settFirmavalg(ORG, true);
+    const sid = await nySedel({ status: "sent" });
+    await arbeid(sid, P1);
+    await fravaer(sid);
+    expect(await grunn(LEDER, sid)).toEqual({ detalj: null, liste: null });
+    await settFirmavalg(ORG, false);
+    const bare = await nySedel({ status: "sent" });
+    await arbeid(bare);
+    expect(await grunn(LEDER, bare)).toEqual({ detalj: null, liste: null });
+  });
+});
+
+// ════════════════════════════════════════════════════════════════════════════
 describe("TF5 — attesteringsrett F1", () => {
   it("firmavalget av: prosjektleder kan ikke attestere fravær uten prosjekt, firma-admin kan", async () => {
     await settFirmavalg(ORG, false);

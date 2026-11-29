@@ -94,10 +94,13 @@ export function useTimeradValg(
 export function TimeradVelger({
   valg,
   pakrevd = false,
+  pakrevdTekst,
 }: {
   valg: ReturnType<typeof useTimeradValg>;
   /** Vedtak punkt 10: tilleggstypen føres mot en timerad — feltet merkes og forklares. */
   pakrevd?: boolean;
+  /** RETUR 4 R9: utlegg uten prosjekt forklarer kravet selv (reise uten prosjekt), ikke tilleggets tekst. */
+  pakrevdTekst?: string;
 }) {
   const { t } = useTranslation();
   if (!valg.aktiv) {
@@ -105,7 +108,7 @@ export function TimeradVelger({
     if (!pakrevd) return null;
     return (
       <p className="text-sm text-amber-700" data-testid="timerad-pakrevd-ingen">
-        {t("timer.tillegg.timeradPaakrevdIngen")}
+        {pakrevdTekst ?? t("timer.tillegg.timeradPaakrevdIngen")}
       </p>
     );
   }
@@ -133,7 +136,7 @@ export function TimeradVelger({
       </SokbarNedtrekk>
       {pakrevd && !valg.id && (
         <p className="mt-1 text-xs text-amber-700" data-testid="timerad-pakrevd">
-          {t("timer.tillegg.timeradPaakrevd")}
+          {pakrevdTekst ?? t("timer.tillegg.timeradPaakrevd")}
         </p>
       )}
     </div>

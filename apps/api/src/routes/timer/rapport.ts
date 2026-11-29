@@ -533,7 +533,7 @@ export const rapportRouter = router({
         for (const r of s.timer) if (r.projectId) alleProsjektIder.add(r.projectId);
         for (const r of s.tillegg) alleProsjektIder.add(r.projectId);
         for (const r of s.maskiner) alleProsjektIder.add(r.projectId);
-        for (const r of s.utlegg) alleProsjektIder.add(r.projectId);
+        for (const r of s.utlegg) if (r.projectId) alleProsjektIder.add(r.projectId);
       }
       const ekstraIder = Array.from(alleProsjektIder).filter((id) => !prosjektMap.has(id));
       if (ekstraIder.length > 0) {
@@ -784,8 +784,10 @@ export const rapportRouter = router({
             dato: iso(s.dato),
             ansatt: ansatt(s.userId),
             ansattnr: ansattnummerMap.get(s.userId) ?? null,
-            prosjekt: prosjektNavn(r.projectId),
-            byggeplass: effektivByggeplass(s, r),
+            // RETUR 4 R9: utlegg uten prosjekt står alltid på en reise uten prosjekt (server +
+            // CHECK) — linjen heter «Uten prosjekt», aldri «Fravær», og arver ikke sedelens byggeplass.
+            prosjekt: prosjektNavn(r.projectId, r.projectId === null),
+            byggeplass: r.projectId === null ? null : effektivByggeplass(s, r),
             underprosjekt: underprosjektNavn(r.externalCostObjectId),
             kategori: r.expenseCategory?.navn ?? "(ukjent)",
             belop: r.belop === null ? null : Number(r.belop),

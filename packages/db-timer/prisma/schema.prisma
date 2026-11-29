@@ -502,7 +502,10 @@ model SheetTilleggVedlegg {
 model SheetUtlegg {
   id                String   @id @default(uuid())
   sheetId           String   @map("sheet_id")
-  projectId         String   @map("project_id") // svak FK → projects (kjernen, ingen @relation)
+  // RETUR 4 R9 (Kenneth 2026-11-29): NULL = utlegg på en reise uten prosjekt (møte/kurs). Da er
+  // byggeplass og underprosjekt tomme (CHECK sheet_utlegg_uten_prosjekt_chk); serveren krever
+  // at utlegget står på en reise uten prosjekt.
+  projectId         String?  @map("project_id") // svak FK → projects (kjernen, ingen @relation)
   // Utlegg på prosjektkortet (spec tillegg-utlegg-prosjektkort-spec.md § 2).
   // NULL = arver sedelens byggeplass (A.30). Ingen backfill (B2).
   byggeplassId         String?  @map("byggeplass_id")

@@ -221,10 +221,12 @@ describe("Dagskort-modus punkt 4, RETUR 2 — «Uten prosjekt» i Rediger", () =
     expect(oppdaterKall()).toHaveLength(0);
   });
 
-  it("vakt: en arbeidsrad i dagskortet får ikke «Uten prosjekt» (låst prosjekt som før)", () => {
+  // RETUR 4 R11 (Kenneth 2026-11-29: «Ja, alle tre»): arbeidsraden kan bytte prosjekt i dagskortet,
+  // så feltet er åpent — men «Uten prosjekt» er fortsatt bare for en reise.
+  it("vakt: en arbeidsrad i dagskortet får ikke «Uten prosjekt» (RETUR 4 R11: feltet er åpent for andre prosjekter)", () => {
     rendre([ARBEID1, P1REISE], "dagskort");
     const f = prosjektFelt(timervindu("07:00–15:00"));
-    expect(f.disabled).toBe(true);
+    expect(f.disabled).toBe(false);
     expect(utenValg(f)).toBeUndefined();
   });
 

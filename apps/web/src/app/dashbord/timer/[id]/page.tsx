@@ -1132,7 +1132,11 @@ export default function DagsseddelDetaljSide() {
               reise: reiseKnapp.lonnsart ?? undefined,
             })
         : null,
-      onLeggTil: () => setAktivModal({ type: "leggTil", projectId }),
+      // RETUR 4 R9: gruppen uten prosjekt fører bare utlegg på en reise uten prosjekt (aldri på fravær).
+      onLeggTil:
+        projectId !== null || timerRader.some((r) => r.projectId === null && r.erReise && r.attestertStatus !== "erstattet")
+          ? () => setAktivModal({ type: "leggTil", projectId })
+          : null,
       onRedigerTimer: (rad: TimerRad) =>
         setAktivModal({ type: "timer", projectId, rad }),
       onRedigerTillegg: (rad: TilleggRad) =>
@@ -3316,8 +3320,9 @@ function ProsjektGruppe({
   onTilfoyTimer: (ecoId: string | null, timerRaderIBucket: TimerRad[]) => void;
   // R7: «+ Reise» i dagskort-modus (null = firmaet har ikke én reise-lønnsart).
   onTilfoyReise?: ((ecoId: string | null) => void) | null;
-  // U3: unified «Legg til»-velger (tillegg + utlegg i ett).
-  onLeggTil: () => void;
+  // U3: unified «Legg til»-velger (tillegg + utlegg i ett). RETUR 4 R9: null = ingen knapp
+  // (gruppen «Uten prosjekt» uten reise — et utlegg uten prosjekt krever en reise uten prosjekt).
+  onLeggTil: (() => void) | null;
   onRedigerTimer: (rad: TimerRad) => void;
   onRedigerTillegg: (rad: TilleggRad) => void;
   onRedigerUtlegg: (rad: UtleggRad) => void;
@@ -3460,7 +3465,7 @@ function ProsjektGruppe({
             {t("timer.detalj.tilleggUtlegg")}
           </h3>
           {/* Runde 11: timeraden er valgfri — knappen står også i et prosjekt uten timer. */}
-          {erRedigerbar && !iKort && (
+          {erRedigerbar && !iKort && onLeggTil && (
             <Button variant="secondary" onClick={onLeggTil}>
               <Plus className="mr-1 h-3 w-3" />
               {t("timer.detalj.leggTil")}
@@ -4803,7 +4808,10 @@ function TimerRadDialog({
   // w15f (§ 4.15 del E): prosjektfeltet er åpent på en reise som finnes, låst for arbeid.
   // Reisevinduet punkt 32 (Kenneth 2026-11-28: «4i.ja, kanskje han førte mot feil prosjekt»): i begge
   // moduser — i dagskort-modus åpner pennen på en reise dette vinduet (`redigerReise`).
-  const prosjektApent = !!rad && !!rad.erReise;
+  // RETUR 4 R11 (Kenneth 2026-11-29: «Ja, alle tre»): i dagskort-visning kan også en arbeidsrad ført
+  // på feil prosjekt flyttes til et annet prosjekt (aldri «Uten prosjekt»). Prosjektkortet er låst
+  // («Ikke rør prosjektkort registreringen»); fravær uten prosjekt bytter aldri prosjekt.
+  const prosjektApent = !!rad && (!!rad.erReise || (!kortModus && !laastProsjekt && rad.projectId !== null));
   const prosjektByttet = !!rad && valgtProjectId !== rad.projectId;
   // RETUR 3 R6: reisens byggeplass pr. prosjekt så langt i vinduet — «forrige byggeplass» når
   // arbeideren bytter tilbake til et prosjekt reisen alt har stått på.
@@ -5409,6 +5417,8 @@ function TimerRadDialog({
           lonnsartId,
           ...f.normal,
           ...byggeplassPayload(bp),
+          // RETUR 4 R11: prosjektbyttet følger normal-delen (før gikk bare overtid-delen til nytt prosjekt).
+          ...prosjektPayload,
         });
         vareIkkeFlyttet = (svar as { vareIkkeFlyttet?: boolean } | null)?.vareIkkeFlyttet === true;
       } else {
@@ -6861,9 +6871,11 @@ function LeggTilVelger({
   const sedelFirmaId = useSedelFirma();
   const { data: tilleggKatalog } = trpc.timer.tillegg.list.useQuery({ organizationId: sedelFirmaId });
   const { data: utleggKatalog } = trpc.timer.expenseCategory.list.useQuery({
-    projectId,
+    projectId: projectId ?? undefined,
     organizationId: sedelFirmaId,
   });
+  // RETUR 4 R9: uten prosjekt føres bare utlegg (på reisen) — et tillegg føres alltid på et prosjekt.
+  const utenProsjekt = projectId === null;
 
   // Flat sekvens av valgbare rader (markøren indekserer disse; deaktiverte
   // sats-kategorier hoppes over).
@@ -6878,7 +6890,7 @@ function LeggTilVelger({
   };
   type Valg = TilleggValg | UtleggValg;
 
-  const tilleggRader: TilleggValg[] = (tilleggKatalog ?? [])
+  const tilleggRader: TilleggValg[] = (utenProsjekt ? [] : (tilleggKatalog ?? []))
     .filter((x) => x.aktiv)
     .map((x) => ({
       kind: "tillegg" as const,
@@ -7072,10 +7084,24 @@ function UtleggRadDialog({
   const { t } = useTranslation();
   const utils = trpc.useUtils();
   const sedelFirmaId = useSedelFirma();
-  const { data: katalog } = trpc.timer.expenseCategory.list.useQuery({ projectId, organizationId: sedelFirmaId });
+  // RETUR 4 R9 (Kenneth 2026-11-29: «Ja, alle tre»): gruppen «Uten prosjekt» (projectId null) fører
+  // utlegg på en reise uten prosjekt — firmaets standardordning, ingen byggeplass eller underprosjekt,
+  // og reisen er påkrevd (forvalgt). Fravær er aldri et valg.
+  const utenProsjekt = projectId === null;
+  const { data: katalog } = trpc.timer.expenseCategory.list.useQuery({
+    projectId: projectId ?? undefined,
+    organizationId: sedelFirmaId,
+  });
 
   const sted = useRadSted({ byggeplasser, projectId, rad, jobb });
-  const timerad = useTimeradValg(jobb ? undefined : timerader, projectId, rad?.sheetTimerId, sted.setEcoId);
+  const timerad = useTimeradValg(
+    jobb ? undefined : utenProsjekt ? timerader?.filter((r) => r.erReise) : timerader,
+    projectId,
+    rad?.sheetTimerId,
+    sted.setEcoId,
+    undefined,
+    utenProsjekt,
+  );
   const kategoriId = rad?.expenseCategoryId ?? expenseCategoryId ?? "";
   const kat = (katalog as UtleggKategori[] | undefined)?.find(
     (k) => k.id === kategoriId,
@@ -7198,22 +7224,23 @@ function UtleggRadDialog({
       belopVal = b;
     }
     const kommentarVal = kommentar.trim() || null;
+    const stedPayload = utenProsjekt ? {} : stedUtenEco(sted.payload, timerad);
     if (rad) {
       oppdater.mutate({
         id: rad.id,
         belop: belopVal,
         kommentar: kommentarVal,
-        ...stedUtenEco(sted.payload, timerad),
+        ...stedPayload,
         ...timerad.payload,
       });
     } else {
       tilfoy.mutate({
         sheetId,
-        projectId,
+        projectId: utenProsjekt ? null : projectId,
         expenseCategoryId: kategoriId,
         belop: belopVal,
         kommentar: kommentarVal,
-        ...stedUtenEco(sted.payload, timerad),
+        ...stedPayload,
         ...timerad.payload,
       });
     }
@@ -7229,8 +7256,12 @@ function UtleggRadDialog({
       title={rad ? t("timer.utleggReg.redigerUtlegg") : t("timer.detalj.leggTil")}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
-        <RadStedFelt sted={sted} timerad={timerad} />
-        <TimeradVelger valg={timerad} />
+        {!utenProsjekt && <RadStedFelt sted={sted} timerad={timerad} />}
+        <TimeradVelger
+          valg={timerad}
+          pakrevd={utenProsjekt}
+          pakrevdTekst={utenProsjekt ? t("timer.utlegg.utenProsjektKreverReise") : undefined}
+        />
         {/* Kategori-overskrift + ordnings-pille + kilde (8b). Aldri et valg. */}
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -7339,7 +7370,7 @@ function UtleggRadDialog({
             {t("handling.avbryt")}
           </Button>
           <KnappMedForklaring sperret={!kategoriId && !lagrer} forklaring={t("sperret.velgKategori")}>
-            <Button type="submit" disabled={lagrer || !kategoriId}>
+            <Button type="submit" disabled={lagrer || !kategoriId || (utenProsjekt && !timerad.id)}>
               {lagrer ? t("handling.lagrer") : t("handling.lagre")}
             </Button>
           </KnappMedForklaring>

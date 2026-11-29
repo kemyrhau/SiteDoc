@@ -106,6 +106,11 @@ export type AttSedel = {
    */
   attestertVisning?: boolean;
   fravaerKanAttesteres?: boolean;
+  /**
+   * RETUR 4 R10: serverens grunn til at radene uten prosjekt står igjen for brukeren
+   * («lonnsansvarlig»), null = hen kan attestere dem. Klienten regner aldri retten selv.
+   */
+  utenProsjektAttesteresAv?: "lonnsansvarlig" | null;
   /** D2h: kort-id-ene som får «↶ Angre del opp» (kort B fra «Del opp», regnet av serveren). */
   angreDelOppKort?: string[];
   /** w7 (B15): sedelen er attestantens egen og firmaet sier Nei — vises, men kan ikke attesteres/rettes. */
@@ -1166,4 +1171,27 @@ export function flyttMaal(kort: AttKort, dagensKort: readonly AttKort[], utenTek
     ut.push({ kortId, nokkel: k.nokkel, navn: [under, tid].filter(Boolean).join(" · "), harTimerad: arbeid.length > 0 });
   }
   return ut;
+}
+
+/**
+ * RETUR 4 R10 (Kenneth 2026-11-29: «Ja, alle tre»): ventende linjer uten prosjekt som står igjen fordi
+ * serveren sier at lønnsansvarlig attesterer dem (`utenProsjektAttesteresAv`). Bare linjer utenfor
+ * konteksten — har brukeren retten, er listen tom.
+ */
+export function linjerForLonnsansvarlig(
+  linjer: readonly AttLinje[],
+  sedelFor: (sheetId: string) => AttSedel | undefined,
+  prosjektKontekst?: ReadonlySet<string>,
+): AttLinje[] {
+  return linjer.filter((l) => {
+    const s = sedelFor(l.sheetId);
+    return (
+      !!s &&
+      s.utenProsjektAttesteresAv === "lonnsansvarlig" &&
+      l.projectId === null &&
+      l.harHandling &&
+      l.ventende &&
+      !linjeIKontekst(l, s, prosjektKontekst)
+    );
+  });
 }

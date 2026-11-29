@@ -12,6 +12,7 @@
 > - Hvis ingen av delene: kort fri beskrivelse (eller tom)
 
 **Sist oppdatert:** 2026-11-29
+- 2026-11-29 — **`timer.md` § Reise uten prosjekt: RETUR 4 (R8–R11) — tillegg sperrer flytting til «Uten prosjekt», utlegg på reise uten prosjekt (migrering), «Attesteres av lønnsansvarlig», arbeidsrad bytter prosjekt i dagskort-modus; pkt. 900/904 rettet** (branch `fix/timer-reise-uten-prosjekt`, kode + docs, web-timer-w5). Tellingene er uendret.
 - 2026-11-29 — **`timer.md` § Reise uten prosjekt: RETUR 3 (R6, R7) — byggeplass foreslås ved prosjektbytte på en lagret reise (forrige byggeplass, så dagens nærmeste rad), og serverens avvisning står ved Lagre i dagskort-visning** (branch `fix/timer-reise-uten-prosjekt`, web-timer-w5).
 - 2026-11-29 — **`timer.md` § Reise uten prosjekt: RETUR 2 (R1–R5) — «Uten prosjekt» i timervinduets redigering av en lagret reise (dagskort-modus), meldinger for koblet maskin/vare og for reise på sedel med fravær** (branch `fix/timer-reise-uten-prosjekt`, kode + docs, web-timer-w5). Tellingene er uendret.
 - 2026-11-28 — **`retningslinjer/ui-standarder.md` (ny underseksjon «Modalstørrelse») + `shared-pakker.md` (`Modal`-raden): modal-mal med `storrelse` (liten/middels/stor/ekstraStor) og `bunn`, aldri utenfor vinduet, midtfeltet ruller, nedtrekk `fixed` (klippes ikke); «Legg til prosjekt» som `stor`** (branch `fix/modal-mal`, kode + docs, web-timer-o13). Ingen fil opprettet eller slettet i docs/claude, så tellingene er uendret.

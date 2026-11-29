@@ -438,6 +438,35 @@ const treProsjekter = () =>
     ],
   });
 
+// RETUR 4 R10 (Kenneth 2026-11-29: «Ja, alle tre»): serveren sender grunnen pr. sedel; klienten regner ikke ut retten.
+const medUtenProsjekt = (grunn: "lonnsansvarlig" | null) =>
+  sedel({
+    utenProsjektAttesteresAv: grunn,
+    timer: [timer("t1"), timer("t2", { projectId: null, project: null, kortId: null, fraTid: null, tilTid: null })],
+  });
+
+describe("R10 — rader uten prosjekt attesteres av lønnsansvarlig", () => {
+  it("🔴 prosjektlederen ser merket, og Attester på dagen melder hvor mange som står igjen", () => {
+    const { container, getByRole, getByText } = visMed([medUtenProsjekt("lonnsansvarlig")], { prosjektKontekst: new Set(["pA"]) });
+    expect(container.querySelector('[data-testid="attesteres-av-lonnsansvarlig"]')).not.toBeNull();
+    fireEvent.click(getByRole("button", { name: /attesterDineProsjekter/ }));
+    expect(kallTil("attesterRader")[0]!.input).toEqual({ radIder: { timerIder: ["t1"], maskinIder: [], tilleggIder: [] } });
+    expect(getByText(/staarIgjenLonnsansvarlig/)).toBeTruthy();
+  });
+
+  it("negativkontroll: uten grunn fra serveren vises verken merket eller meldingen", () => {
+    const { container, getByRole, queryByText } = visMed([medUtenProsjekt(null)], { prosjektKontekst: new Set(["pA"]) });
+    expect(container.querySelector('[data-testid="attesteres-av-lonnsansvarlig"]')).toBeNull();
+    fireEvent.click(getByRole("button", { name: /attesterDineProsjekter/ }));
+    expect(queryByText(/staarIgjenLonnsansvarlig/)).toBeNull();
+  });
+
+  it("negativkontroll: firmaet (ingen kontekst) attesterer raden selv — intet merke", () => {
+    const { container } = visMed([medUtenProsjekt("lonnsansvarlig")]);
+    expect(container.querySelector('[data-testid="attesteres-av-lonnsansvarlig"]')).toBeNull();
+  });
+});
+
 describe("T30/R13 — prosjektlederen er låst til sine prosjekter", () => {
   it("🔴 mengde: linjene på pA og pB kan velges, pC står nedtonet; dagens Attester tar pA og pB", () => {
     const { container, getByRole } = visMed([treProsjekter()], { prosjektKontekst: new Set(["pA", "pB"]) });

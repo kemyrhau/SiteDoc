@@ -23,6 +23,9 @@ import { rapportRouter } from "./timer/rapport";
  * RU4 Attestering (b): den som attesterer sedelen, pluss firma-admin — uten firmavalget.
  * RU5 Rapport: reisen heter «Uten prosjekt», fraværet «Fravær».
  * RU6 syncBatch: telefonen sender reisen tilbake med flagget — sedelen avvises ikke.
+ * RETUR 4 (Kenneth 2026-11-29: «Ja, alle tre»):
+ * R8 Reise → «Uten prosjekt»: koblet tillegg avviser flyttingen; koblet utlegg følger med til null.
+ * R9 Utlegg uten prosjekt: bare på en reise uten prosjekt; firmaets standardordning; eksporten.
  */
 
 const id = (n: string) => `f0a7e600-0000-4000-8000-0000000000${n}`;
@@ -37,6 +40,8 @@ const BYGGEPLASS_1 = id("21");
 const ORD = id("41");
 const FRAV = id("42");
 const AKT = id("44");
+const TILLEGG = id("45");
+const KAT = id("46");
 const BRUKERE = [USER, LEDER, LEDER_P2, FADMIN];
 
 function ctx(userId: string) {
@@ -61,9 +66,9 @@ const dag = (userId = USER) => dagsseddelRouter.createCaller(ctx(userId));
 const rapport = (userId: string) => rapportRouter.createCaller(ctx(userId));
 
 let datoTeller = 0;
-/** Unik dato pr. sedel, i desember 2026 (RU5 spør på den perioden). */
+/** Unik dato pr. sedel, fra januar 2027 — RU5 og R9 bruker faste datoer i desember 2026. */
 function nyDato(): string {
-  return new Date(Date.UTC(2026, 11, 1) + datoTeller++ * 86_400_000).toISOString().slice(0, 10);
+  return new Date(Date.UTC(2027, 0, 1) + datoTeller++ * 86_400_000).toISOString().slice(0, 10);
 }
 
 async function nySedel(status = "draft", dato = nyDato()) {
@@ -145,6 +150,8 @@ async function ryddOpp() {
     }
     await prismaTimer.dailySheet.deleteMany({ where: { id: { in: sids } } });
   }
+  await prismaTimer.tillegg.deleteMany({ where: { id: TILLEGG } });
+  await prismaTimer.expenseCategory.deleteMany({ where: { id: KAT } });
   await prismaTimer.lonnsart.deleteMany({ where: { id: { in: [ORD, FRAV] } } });
   await prismaTimer.aktivitet.deleteMany({ where: { id: AKT } });
   await prisma.activity.deleteMany({ where: { actorUserId: { in: BRUKERE } } });
@@ -212,6 +219,8 @@ async function seed() {
     ],
   });
   await prismaTimer.aktivitet.create({ data: { id: AKT, organizationId: ORG, navn: "Kurs" } });
+  await prismaTimer.tillegg.create({ data: { id: TILLEGG, organizationId: ORG, navn: "Smusstillegg", type: "avhuking" } });
+  await prismaTimer.expenseCategory.create({ data: { id: KAT, organizationId: ORG, navn: "Parkering", ordning: "utlegg" } });
 }
 
 beforeAll(async () => {
@@ -504,5 +513,111 @@ describe("RU6 — syncBatch: telefonen knekker ikke på en reise uten prosjekt f
     });
     expect(svar.resultater[0]).toMatchObject({ resultat: "avvist", grunn: "utenProsjektKreverFravaer" });
     expect(await prismaTimer.dailySheet.count({ where: { clientUuid: cu } })).toBe(0);
+  });
+});
+
+// ════════════════════════════════════════════════════════════════════════════
+const utlegg = (uid: string) =>
+  prismaTimer.sheetUtlegg.findUnique({
+    where: { id: uid },
+    select: { projectId: true, byggeplassId: true, externalCostObjectId: true, kortId: true, sheetTimerId: true, ordningVedFoering: true },
+  });
+
+describe("R8 — reise flyttes til «Uten prosjekt» med koblet tillegg eller utlegg", () => {
+  it("koblet tillegg → flyttingen avvises med egen tekst og i18n-nøkkel, ingenting endres", async () => {
+    const sid = await nySedel();
+    const r = await reisePaaProsjekt(sid);
+    const t = await prismaTimer.sheetTillegg.create({
+      data: { sheetId: sid, sheetTimerId: r, tilleggId: TILLEGG, projectId: P1, antall: 1 },
+    });
+    const feil = await dag()
+      .oppdaterTimerRad({ id: r, projectId: null, fraTid: "06:00", tilTid: "07:00" } as never)
+      .catch((e: { code?: string; message?: string; cause?: { feilNokkel?: string; feilParam?: Record<string, unknown> } }) => e);
+    expect(feil).toMatchObject({ code: "BAD_REQUEST", message: expect.stringContaining("«Smusstillegg»") });
+    expect((feil as { cause?: { feilNokkel?: string } }).cause?.feilNokkel).toBe("timer.reise.tilleggHindrerUtenProsjekt");
+    expect((feil as { cause?: { feilParam?: { koblet?: unknown } } }).cause?.feilParam?.koblet).toBe("«Smusstillegg»");
+    expect(await rad(r)).toMatchObject({ projectId: P1, utenProsjekt: false, byggeplassId: BYGGEPLASS_1 });
+    expect(await prismaTimer.sheetTillegg.findUnique({ where: { id: t.id }, select: { sheetTimerId: true, projectId: true } }))
+      .toEqual({ sheetTimerId: r, projectId: P1 });
+  });
+  it("negativkontroll: tillegg koblet til en annen rad sperrer ikke", async () => {
+    const sid = await nySedel();
+    const r = await reisePaaProsjekt(sid);
+    const a = await arbeid(sid);
+    await prismaTimer.sheetTillegg.create({ data: { sheetId: sid, sheetTimerId: a, tilleggId: TILLEGG, projectId: P1, antall: 1 } });
+    await dag().oppdaterTimerRad({ id: r, projectId: null, fraTid: "06:00", tilTid: "07:00" } as never);
+    expect(await rad(r)).toMatchObject({ projectId: null, utenProsjekt: true });
+  });
+  it("koblet utlegg følger med til null — byggeplass, underprosjekt og kort nulles, koblingen står", async () => {
+    const sid = await nySedel();
+    const r = await reisePaaProsjekt(sid);
+    const u = await prismaTimer.sheetUtlegg.create({
+      data: { sheetId: sid, sheetTimerId: r, projectId: P1, byggeplassId: BYGGEPLASS_1, expenseCategoryId: KAT, belop: 50, ordningVedFoering: "utlegg" },
+    });
+    await dag().oppdaterTimerRad({ id: r, projectId: null, fraTid: "06:00", tilTid: "07:00" } as never);
+    expect(await rad(r)).toMatchObject({ projectId: null, utenProsjekt: true });
+    expect(await utlegg(u.id)).toMatchObject({ projectId: null, byggeplassId: null, externalCostObjectId: null, kortId: null, sheetTimerId: r });
+  });
+  it("tilbake til prosjekt: utlegget uten prosjekt følger reisen til prosjektet", async () => {
+    const sid = await nySedel();
+    const r = await reiseUtenProsjekt(sid);
+    const u = await prismaTimer.sheetUtlegg.create({
+      data: { sheetId: sid, sheetTimerId: r, projectId: null, expenseCategoryId: KAT, belop: 50, ordningVedFoering: "utlegg" },
+    });
+    await dag().oppdaterTimerRad({ id: r, projectId: P1, byggeplassId: BYGGEPLASS_1, fraTid: "10:00", tilTid: "11:00" } as never);
+    expect(await utlegg(u.id)).toMatchObject({ projectId: P1, sheetTimerId: r });
+  });
+});
+
+describe("R9 — utlegg på en reise uten prosjekt", () => {
+  it("CHECK: utlegg uten prosjekt med byggeplass avvises av databasen", async () => {
+    const sid = await nySedel();
+    await expect(
+      prismaTimer.sheetUtlegg.create({
+        data: { sheetId: sid, projectId: null, byggeplassId: BYGGEPLASS_1, expenseCategoryId: KAT, belop: 10, ordningVedFoering: "utlegg" },
+      }),
+    ).rejects.toThrow(/sheet_utlegg_uten_prosjekt_chk/);
+  });
+  it("tilfoyUtleggRad: på reisen uten prosjekt lagres utlegget uten prosjekt med firmaets standardordning", async () => {
+    const sid = await nySedel();
+    const r = await reiseUtenProsjekt(sid);
+    const ny = await dag().tilfoyUtleggRad({ sheetId: sid, projectId: null, expenseCategoryId: KAT, belop: 120, sheetTimerId: r });
+    expect(await utlegg(ny.id)).toMatchObject({ projectId: null, byggeplassId: null, kortId: null, sheetTimerId: r, ordningVedFoering: "utlegg" });
+  });
+  it("negativkontroll: uten prosjekt uten timerad, på fravær, på arbeid eller med byggeplass → avvist, ingenting skrevet", async () => {
+    const sid = await nySedel();
+    const r = await reiseUtenProsjekt(sid);
+    const f = await fravaer(sid);
+    const a = await arbeid(sid);
+    const grunn = { sheetId: sid, projectId: null, expenseCategoryId: KAT, belop: 10 };
+    for (const forsok of [{}, { sheetTimerId: f }, { sheetTimerId: a }]) {
+      await expect(dag().tilfoyUtleggRad({ ...grunn, ...forsok })).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+        cause: expect.objectContaining({ feilNokkel: "timer.utlegg.utenProsjektKreverReise" }),
+      });
+    }
+    await expect(dag().tilfoyUtleggRad({ ...grunn, sheetTimerId: r, byggeplassId: BYGGEPLASS_1 })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(await prismaTimer.sheetUtlegg.count({ where: { sheetId: sid } })).toBe(0);
+  });
+  it("oppdaterUtleggRad: beløpet kan endres; koblingen kan ikke tas bort", async () => {
+    const sid = await nySedel();
+    const r = await reiseUtenProsjekt(sid);
+    const ny = await dag().tilfoyUtleggRad({ sheetId: sid, projectId: null, expenseCategoryId: KAT, belop: 120, sheetTimerId: r });
+    await dag().oppdaterUtleggRad({ id: ny.id, belop: 80 });
+    expect(Number((await prismaTimer.sheetUtlegg.findUnique({ where: { id: ny.id } }))?.belop)).toBe(80);
+    await expect(dag().oppdaterUtleggRad({ id: ny.id, sheetTimerId: null })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(dag().oppdaterUtleggRad({ id: ny.id, byggeplassId: BYGGEPLASS_1 })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(await utlegg(ny.id)).toMatchObject({ projectId: null, byggeplassId: null, sheetTimerId: r });
+  });
+  it("detaljEksport: utleggslinjen heter «Uten prosjekt», aldri «Fravær», uten byggeplass", async () => {
+    const dato = "2026-12-29";
+    const sid = await nySedel("accepted", dato);
+    await prismaTimer.dailySheet.update({ where: { id: sid }, data: { byggeplassId: BYGGEPLASS_1 } });
+    const r = await reiseUtenProsjekt(sid);
+    await prismaTimer.sheetUtlegg.create({
+      data: { sheetId: sid, sheetTimerId: r, projectId: null, expenseCategoryId: KAT, belop: 75, ordningVedFoering: "utlegg" },
+    });
+    const detalj = await rapport(FADMIN).detaljEksport({ organizationId: ORG, fra: dato, til: dato, taMedUattesterte: true });
+    expect(detalj.utlegg.filter((u) => u.dato === dato).map((u) => [u.prosjekt, u.byggeplass, u.belop])).toEqual([["Uten prosjekt", null, 75]]);
   });
 });
