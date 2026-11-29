@@ -305,6 +305,48 @@ describe("RU3 — oppdaterTimerRad: brukeren bestemmer ved lagring", () => {
       message: "Fra- og til-tid er påkrevd på timer-rader",
     });
   });
+  // RETUR 1 K1: vedtaket gjelder en reise som FØRES uten prosjekt, ikke et fravær som gjøres om.
+  it("K1: fravær uten prosjekt kan ikke gjøres om til en reise — ingenting endres", async () => {
+    const sid = await nySedel();
+    const f = await fravaer(sid);
+    await expect(
+      dag().oppdaterTimerRad({ id: f, erReise: true, fraTid: "08:00", tilTid: "09:00" } as never),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST", message: "Fravær uten prosjekt kan ikke gjøres om til en reise. Før reisen som en ny rad." });
+    expect(await rad(f)).toMatchObject({ projectId: null, utenProsjekt: true, erReise: false });
+  });
+  it("K1/R13: fravær uten prosjekt som reise MED prosjekt avvises av prosjektbytte-sperren", async () => {
+    const sid = await nySedel();
+    const f = await fravaer(sid);
+    await expect(
+      dag().oppdaterTimerRad({ id: f, erReise: true, projectId: P1, fraTid: "08:00", tilTid: "09:00" } as never),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST", message: "Prosjektet kan bare byttes på en reise. Arbeid føres på en ny jobb." });
+    expect(await rad(f)).toMatchObject({ projectId: null, utenProsjekt: true, erReise: false });
+  });
+  // RETUR 1 T2: koblet maskin blir ikke stående på prosjektet mens reisen mister det.
+  it("T2: reise med koblet maskin → «Uten prosjekt» avvises, ingenting endres", async () => {
+    const sid = await nySedel();
+    const r = await reisePaaProsjekt(sid);
+    const m = await prismaTimer.sheetMachine.create({
+      data: { sheetId: sid, sheetTimerId: r, vehicleId: randomUUID(), projectId: P1, timer: 1 },
+    });
+    await expect(
+      dag().oppdaterTimerRad({ id: r, projectId: null, fraTid: "06:00", tilTid: "07:00" } as never),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST", message: expect.stringContaining("koblet til seg") });
+    expect(await rad(r)).toMatchObject({ projectId: P1, utenProsjekt: false, byggeplassId: BYGGEPLASS_1 });
+    expect(await prismaTimer.sheetMachine.findUnique({ where: { id: m.id }, select: { sheetTimerId: true, projectId: true } }))
+      .toEqual({ sheetTimerId: r, projectId: P1 });
+  });
+  // RETUR 1 T3: knytning i input forsvinner ikke uten melding.
+  for (const felt of ["byggeplassId", "externalCostObjectId"] as const) {
+    it(`T3: bytte til «Uten prosjekt» med ${felt} i input → BAD_REQUEST, ingenting skrevet`, async () => {
+      const sid = await nySedel();
+      const r = await reisePaaProsjekt(sid);
+      await expect(
+        dag().oppdaterTimerRad({ id: r, projectId: null, [felt]: randomUUID(), fraTid: "06:00", tilTid: "07:00" } as never),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      expect(await rad(r)).toMatchObject({ projectId: P1, utenProsjekt: false, byggeplassId: BYGGEPLASS_1 });
+    });
+  }
   it("negativkontroll: fravær uten prosjekt får ikke prosjekt", async () => {
     const sid = await nySedel();
     const f = await fravaer(sid);
@@ -328,6 +370,18 @@ describe("RU4 — attestering (b): den som attesterer sedelen, pluss firma-admin
     await arbeid(sid, P1);
     const f = await fravaer(sid);
     await expect(dag(LEDER).attesterRader({ radIder: { timerIder: [f] } })).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+  // RETUR 1 T1: F1 gjelder hele sedelen — én reise uten prosjekt løser ikke fraværet fra F1.
+  it("T1: blandet sedel (fravær + reise uten prosjekt) — prosjektlederen avvises", async () => {
+    const sid = await nySedel("sent");
+    await arbeid(sid, P1);
+    const r = await reiseUtenProsjekt(sid);
+    const f = await fravaer(sid);
+    expect((await dag(LEDER).hentForAttestering({ id: sid })).fravaerKanAttesteres).toBe(false);
+    for (const radId of [r, f])
+      await expect(dag(LEDER).attesterRader({ radIder: { timerIder: [radId] } })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect((await rad(r))?.attestertStatus).not.toBe("attestert");
+    expect((await rad(f))?.attestertStatus).not.toBe("attestert");
   });
   it("leder uten prosjekt på sedelen avvises — meldingen sier ikke «Fravær»", async () => {
     const sid = await nySedel("sent");

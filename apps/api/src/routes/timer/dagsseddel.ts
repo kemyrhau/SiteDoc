@@ -674,9 +674,20 @@ async function krevAttesteringsrettForRader(
     select: { id: true, organizationId: true },
   });
   const orgPerSedel = new Map(sedler.map((s) => [s.id, s.organizationId]));
-  const prosjekter = await prosjekterPaaSedler(
-    prismaTimer,
-    rader.filter((r) => r.projectId === null).map((r) => r.sheetId),
+  const sedlerUtenProsjekt = Array.from(new Set(rader.filter((r) => r.projectId === null).map((r) => r.sheetId)));
+  const prosjekter = await prosjekterPaaSedler(prismaTimer, sedlerUtenProsjekt);
+  // RETUR 1 T1: F1 gjelder hele sedelen. Regelen for radene uten prosjekt leses fra ALLE sedelens
+  // rader uten prosjekt (som `hentForAttestering` og sedel-veiene) — én fraværsrad gir F1 også for
+  // en reise uten prosjekt på samme sedel.
+  const utenProsjektRader =
+    sedlerUtenProsjekt.length > 0
+      ? await prismaTimer.sheetTimer.findMany({
+          where: { sheetId: { in: sedlerUtenProsjekt }, projectId: null, attestertStatus: { not: "erstattet" } },
+          select: { sheetId: true, projectId: true, erReise: true },
+        })
+      : [];
+  const artPerSedel = new Map(
+    sedlerUtenProsjekt.map((sid) => [sid, utenProsjektArtForRader(utenProsjektRader.filter((r) => r.sheetId === sid))]),
   );
   await krevAttesteringsrett(
     userId,
@@ -684,7 +695,7 @@ async function krevAttesteringsrettForRader(
       organizationId: orgPerSedel.get(r.sheetId) ?? "",
       projectId: r.projectId,
       prosjekterPaaSedel: prosjekter.get(r.sheetId) ?? [],
-      erReise: r.erReise,
+      erReise: r.projectId === null ? r.erReise === true && artPerSedel.get(r.sheetId) === "reise" : r.erReise,
     })),
   );
 }
@@ -6629,11 +6640,18 @@ export const dagsseddelRouter = router({
           });
         }
       }
+      // RETUR 1 K1: vedtaket gjelder en reise som FØRES uten prosjekt, ikke et fravær som gjøres om
+      // til en reise. Fravær uten prosjekt kan ikke få `erReise: true` (da ville det sluppet F1).
+      if (rad.utenProsjekt && !rad.erReise && reiseEtter) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Fravær uten prosjekt kan ikke gjøres om til en reise. Før reisen som en ny rad.",
+        });
+      }
       if (tilUtenProsjekt) {
-        // CHECK-ens tredje form: ingen prosjekt, byggeplass, underprosjekt eller maskin.
-        if (input.byggeplassId || input.externalCostObjectId || input.vehicleId) {
-          throw new TRPCError({ code: "BAD_REQUEST", message: UTEN_PROSJEKT_MELDING.utenProsjektMedKnytning });
-        }
+        // CHECK-ens tredje form: ingen prosjekt, byggeplass, underprosjekt eller maskin. Knytning i
+        // input avvises av sjekken «Rad uten prosjekt» under (én sjekk, før noe skrives); her nulles
+        // radens egne felt, og koblet maskin/vare sperrer.
         await krevIngenKoblingVedProsjektbytte(ctx, rad.sheetId, rad.id);
         data.projectId = null;
         data.utenProsjekt = true;

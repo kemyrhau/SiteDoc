@@ -1825,6 +1825,25 @@ describe("Dagskort-modus punkt 4 — reise uten prosjekt", () => {
     expect(input.projectId).toBe("pi");
   });
 
+  it("RETUR 1 T4: reise uten prosjekt over midnatt sperres (deling ikke bygget), lagres ikke", async () => {
+    const d = annet(rendre({ modus: "dagskort", internt: true }));
+    fireEvent.change(prosjekt(d), { target: { value: "" } });
+    fireEvent.change(start(d), { target: { value: "22:00" } });
+    fireEvent.change(slutt(d), { target: { value: "02:00" } });
+    // Forklaringen står i knappens tooltip (KnappMedForklaring), som tegnes i body.
+    expect(document.body.textContent).toContain("timer.reiseKort.sperre.utenProsjektMidnatt");
+    expect(lagreKnapp(d).disabled).toBe(true);
+    expect(await lagre(d)).toBeUndefined();
+  });
+
+  it("negativkontroll T4: samme tider på et prosjekt deles ved midnatt (ingen sperre)", () => {
+    const d = annet(rendre({ modus: "dagskort", internt: true }));
+    fireEvent.change(start(d), { target: { value: "22:00" } });
+    fireEvent.change(slutt(d), { target: { value: "02:00" } });
+    expect(document.body.textContent).not.toContain("timer.reiseKort.sperre.utenProsjektMidnatt");
+    expect(within(d).getByTestId("reise-midnatt-boks")).toBeTruthy();
+  });
+
   it("VAKT prosjektkort: ingen «Uten prosjekt»-valg (prosjektkort-registreringen røres ikke)", () => {
     const d = annet(rendre({ internt: true }));
     expect(Array.from(prosjekt(d).options).some((o) => o.value === "")).toBe(false);
