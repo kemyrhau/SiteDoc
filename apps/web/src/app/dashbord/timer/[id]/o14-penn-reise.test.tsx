@@ -651,3 +651,18 @@ describe("VAKTTEST 2026-11-27 (Kenneth: Godkjent steg 2–6 i testpanelet, runde
     expect(o[0]).toMatchObject({ id: "rh", tilTid: "19:00", reiseRetning: "retur" });
   });
 });
+
+describe("RETUR 6 punkt 8 (Kenneth 2026-11-30) — matpausen trekkes aldri fra en reiserad", () => {
+  it("🔴 dagskort: reise 06–07 før arbeid 07–15 uten pausebærer — reisen lagres med 0 min pause", () => {
+    const reise = arbeid({ id: "rm", lonnsartId: "lr", fraTid: "06:00", tilTid: "07:00", timer: "1", pauseMin: 0, beskrivelse: "Kjøring", erReise: true, reiseKilde: "manuell", reiseRetning: "ut", createdAt: "2026-11-05T06:00:00.000Z" });
+    rendre([reise, arbeid({ pauseMin: 0, timer: "8" })], "dagskort");
+    const penn = screen.getAllByTitle("handling.rediger").find((b) => b.parentElement?.parentElement?.textContent?.includes("1,0"));
+    fireEvent.click(penn!);
+    const d = screen.getByRole("dialog", { name: "timer.detalj.redigerTimerRad" });
+    expect((within(d).getAllByDisplayValue("06:00")).length).toBeGreaterThan(0);
+    // Steg 7: «Matpause trukket» står ikke som avkrysning på reiseraden.
+    expect(within(d).queryByText(/^timer\.matpause\./)).toBeNull();
+    fireEvent.click(within(d).getByRole("button", { name: "handling.lagre" }));
+    expect(kall("timer.dagsseddel.oppdaterTimerRad")[0]).toMatchObject({ id: "rm", pauseMin: 0 });
+  });
+});

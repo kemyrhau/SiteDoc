@@ -703,3 +703,49 @@ describe("Samkjøring w1 V4 + R8 — «Ingen»-tillegg er aldri koblet", () => {
     ).toEqual({ sheetTimerId: null, projectId: null, utenProsjekt: true });
   });
 });
+
+describe("RETUR 6 punkt 3 (alternativ A) — egen ✓ for «Ingen»-tillegget på en sedel med fravær", () => {
+  const ingenTillegg = async (sid: string) =>
+    (await prismaTimer.sheetTillegg.create({ data: { sheetId: sid, tilleggId: TILLEGG, projectId: null, utenProsjekt: true, antall: 1 } })).id;
+  type MedRett = { id: string; fravaerKanAttesteres?: boolean; tilleggUtenProsjektKanAttesteres?: boolean };
+  const iFirmalista = async (userId: string, sid: string) =>
+    ((await dag(userId).hentTilAttesteringFirma({ organizationId: ORG })) as unknown as MedRett[]).find((s) => s.id === sid);
+
+  it("🔴 prosjektlederen får retten for tillegget, ikke for fraværet — detalj og firmaliste sier det samme, og serveren godtar tillegget", async () => {
+    const sid = await nySedel("sent");
+    await arbeid(sid, P1);
+    await fravaer(sid);
+    const t = await ingenTillegg(sid);
+    const detalj = (await dag(LEDER).hentForAttestering({ id: sid })) as unknown as MedRett;
+    expect(detalj).toMatchObject({ fravaerKanAttesteres: false, tilleggUtenProsjektKanAttesteres: true });
+    expect(await iFirmalista(LEDER, sid)).toMatchObject({ fravaerKanAttesteres: false, tilleggUtenProsjektKanAttesteres: true });
+    await dag(LEDER).attesterRader({ radIder: { tilleggIder: [t] } });
+    expect((await prismaTimer.sheetTillegg.findUnique({ where: { id: t } }))?.attestertStatus).toBe("attestert");
+  });
+});
+
+describe("RETUR 6 punkt 7 — utlegg arver reisens byggeplass (Kenneth 2026-11-30 «følg anbefaling»)", () => {
+  const bp = async (id: string) => (await prismaTimer.sheetUtlegg.findUnique({ where: { id }, select: { byggeplassId: true } }))?.byggeplassId;
+  it("🔴 nytt utlegg på en reise med byggeplass står på reisens byggeplass, ikke null", async () => {
+    const sid = await nySedel();
+    const r = await reisePaaProsjekt(sid);
+    const ny = await dag().tilfoyUtleggRad({ sheetId: sid, projectId: P1, expenseCategoryId: KAT, belop: 120, sheetTimerId: r });
+    expect(await bp(ny.id)).toBe(BYGGEPLASS_1);
+  });
+  it("🔴 koblet utlegg uten byggeplass som redigeres, får reisens", async () => {
+    const sid = await nySedel();
+    const r = await reisePaaProsjekt(sid);
+    const u = await prismaTimer.sheetUtlegg.create({
+      data: { sheetId: sid, projectId: P1, expenseCategoryId: KAT, belop: 50, sheetTimerId: r, ordningVedFoering: "utlegg" },
+    });
+    await dag().oppdaterUtleggRad({ id: u.id, belop: 60 });
+    expect(await bp(u.id)).toBe(BYGGEPLASS_1);
+  });
+  it("negativkontroll: utlegg på en arbeidsrad beholder eget valg (null) — bare reisen arves", async () => {
+    const sid = await nySedel();
+    const a = await arbeid(sid, P1);
+    await prismaTimer.sheetTimer.update({ where: { id: a }, data: { byggeplassId: BYGGEPLASS_1 } });
+    const ny = await dag().tilfoyUtleggRad({ sheetId: sid, projectId: P1, expenseCategoryId: KAT, belop: 120, sheetTimerId: a });
+    expect(await bp(ny.id)).toBeNull();
+  });
+});

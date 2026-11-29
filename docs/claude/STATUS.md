@@ -11,7 +11,8 @@
 > - `Arbeidsanker:` — bruks-aktiv (pågående arbeid, endres ofte)
 > - Hvis ingen av delene: kort fri beskrivelse (eller tom)
 
-**Sist oppdatert:** 2026-11-29
+**Sist oppdatert:** 2026-11-30
+- 2026-11-30 — **`timer.md` § Reise uten prosjekt: RETUR 6 (runde 16) — «Uten prosjekt»-kort i attesteringen med egen ✓ for «Ingen»-tillegget, utleggsnavn og -etikett uten prosjekt, tilleggsfeil nullstilles, «Ingen timer-rader» skjules for tillegg/utlegg, utlegg arver reisens byggeplass, matpause aldri på reiserad** (branch `fix/timer-reise-uten-prosjekt-v4`, kode + docs, web-timer-w5). Tellingene er uendret.
 - 2026-11-29 — **`timer.md` § Reise uten prosjekt + § Tillegg «Ingen», V4: samkjøring av reise uten prosjekt og tillegg uten prosjekt (attesteringsart `tillegg`, felles «Uten prosjekt»-navn, begge sync-vern), «Ikke bygget» rettet i begge** (branch `fix/timer-reise-uten-prosjekt-v4`, web-timer-w5). Tellingene er uendret.
 - 2026-11-29 — **`timer.md` § Reise uten prosjekt: RETUR 5 (V1, V2) — telefon-sync beholder utlegg uten prosjekt på en reise uten prosjekt; «står igjen for lønnsansvarlig» teller bare timerlinjer** (branch `fix/timer-reise-uten-prosjekt`, kode + docs, web-timer-w5). Tellingene er uendret.
 - 2026-11-29 — **`timer.md` § Reise uten prosjekt: RETUR 4 (R8–R11) — tillegg sperrer flytting til «Uten prosjekt», utlegg på reise uten prosjekt (migrering), «Attesteres av lønnsansvarlig», arbeidsrad bytter prosjekt i dagskort-modus; pkt. 900/904 rettet** (branch `fix/timer-reise-uten-prosjekt`, kode + docs, web-timer-w5). Tellingene er uendret.

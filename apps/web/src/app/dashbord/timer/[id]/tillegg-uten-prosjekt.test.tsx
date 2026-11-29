@@ -6,13 +6,14 @@
  * «Prosjekt»-typen og prosjektkort-modus er uendret. Dag #7 (`testdata-dag7.ts`): t1 på p1.
  */
 import type { ReactNode } from "react";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DAG7_SEDEL, dag7Data } from "./testdata-dag7";
 
 const h = vi.hoisted(() => ({
   data: {} as Record<string, unknown>,
   kall: [] as Array<{ sti: string; input: unknown }>,
+  opts: {} as Record<string, { onError?: (e: { message: string }) => void } | undefined>,
 }));
 
 vi.mock("@/kontekst/firma-kontekst", () => ({ useFirma: () => ({ velgFirma: () => {} }) }));
@@ -56,7 +57,7 @@ vi.mock("@/lib/trpc", () => {
           });
         }
         if (navn === "useMutation") {
-          return () => ({
+          return (o?: { onError?: (e: { message: string }) => void }) => (h.opts[key] = o, {
             mutate: (input: unknown) => h.kall.push({ sti: key, input }),
             mutateAsync: async () => ({}),
             isPending: false,
@@ -232,5 +233,22 @@ describe("VAKTTEST 2026-11-29 — negativkontroll: «Prosjekt»-typen og prosjek
     fireEvent.click(lagre());
     expect(kall("oppdaterTilleggRad")).not.toHaveProperty("projectId");
     expect(kall("oppdaterTilleggRad")).not.toHaveProperty("fraDagskort");
+  });
+});
+
+describe("RETUR 6 punkt 5/6 (runde 16 steg 13)", () => {
+  it("punkt 5: den røde meldingen forsvinner når prosjektet rettes i Rediger tillegg", () => {
+    rendre({ krav: "prosjekt", tillegg: [UTEN] });
+    redigerTillegg();
+    fireEvent.click(lagre());
+    act(() => h.opts["timer.dagsseddel.oppdaterTilleggRad"]!.onError!({ message: "Krever prosjekt" }));
+    expect(within(dialog()).getByText("Krever prosjekt").className).toContain("text-red-600");
+    fireEvent.change(prosjekt()!, { target: { value: "p1" } });
+    expect(within(dialog()).queryByText("Krever prosjekt")).toBeNull();
+  });
+  it("punkt 6: «Uten prosjekt»-gruppen med bare tillegg får ikke «Ingen timer-rader»", () => {
+    rendre({ tillegg: [UTEN] });
+    expect(screen.queryAllByText("timer.detalj.utenProsjekt").length).toBeGreaterThan(0);
+    expect(screen.queryAllByText("timer.detalj.ingenTimer")).toHaveLength(0);
   });
 });

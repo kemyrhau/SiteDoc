@@ -54,8 +54,12 @@ vi.mock("@/lib/trpc", () => {
       get: (_m, navn: string) => {
         const key = sti.join(".");
         if (navn === "useQuery") {
-          return (_i: unknown, opt?: { enabled?: boolean }) => ({
-            data: opt?.enabled === false ? undefined : h.data[key],
+          return (i: unknown, opt?: { enabled?: boolean }) => ({
+            // Serveren avviser `projectId: ""` (Zod uuid) — da kommer ingen data (RETUR 6 punkt 1).
+            data:
+              opt?.enabled === false || (i as { projectId?: unknown } | undefined)?.projectId === ""
+                ? undefined
+                : h.data[key],
             error: null,
             isLoading: false,
             refetch: () => {},
@@ -293,5 +297,18 @@ describe("R9 — utlegg på reise uten prosjekt", () => {
   it("negativkontroll: gruppen uten prosjekt med bare fravær har ingen «Legg til»", () => {
     rendre(utenProsjektSedel([FRAVAER]));
     expect(knapper("timer.detalj.leggTil")).toHaveLength(0);
+  });
+});
+
+describe("RETUR 6 punkt 1 — utleggets navn uten prosjekt", () => {
+  const utlegg = {
+    id: "uu", projectId: null, expenseCategoryId: "c1", belop: "50", kommentar: null, ordningVedFoering: "utlegg",
+    attestertStatus: "pending", byggeplassId: null, externalCostObjectId: null, kortId: null, sheetTimerId: "ru",
+    createdAt: "2026-11-20T09:00:00.000Z",
+  };
+  it("🔴 utlegget på reisen uten prosjekt heter «Parkering», aldri «—»", () => {
+    rendre({ sedel: { timer: [UTEN_REISE], maskiner: [], tillegg: [], utlegg: [utlegg], varer: [] } });
+    expect(screen.getAllByText(/Parkering/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/^— ·/)).toBeNull();
   });
 });

@@ -48,6 +48,7 @@ import {
 import { hentSkSedler, lesSlettetOgKorrigert } from "../../services/timer/slettetKorrigert";
 import {
   arvTimeradEcoForTilleggUtlegg,
+  byggeplassForReiseUtlegg,
   byggeplassForTimeradTillegg,
   ecoForTimeradTilleggUtlegg,
 } from "../../services/timer/arvTimeradEcoTilleggUtlegg";
@@ -583,6 +584,12 @@ async function fravaerRettPrSedel(
     organizationId: string;
     timer: readonly { projectId: string | null; attestertStatus?: string | null; erReise?: boolean | null }[];
   }[],
+  /**
+   * RETUR 6 punkt 3 (orkestrator 2026-11-30, alternativ A): fast art i stedet for sedelens. «tillegg»
+   * gir retten for «Ingen»-tillegget — det følger ikke firmavalget for fravær, også når sedelen har
+   * fravær (`krevAttesteringsrett` med `tilleggUtenProsjekt`). Reisen følger sedelens art (T1).
+   */
+  fastArt?: UtenProsjektRettArt,
 ): Promise<Map<string, boolean>> {
   const ut = new Map<string, boolean>();
   const cache = new Map<string, boolean>();
@@ -594,7 +601,7 @@ async function fravaerRettPrSedel(
         ),
       ),
     ).sort();
-    const art = utenProsjektArtForRader(s.timer.filter((r) => r.attestertStatus !== "erstattet"));
+    const art = fastArt ?? utenProsjektArtForRader(s.timer.filter((r) => r.attestertStatus !== "erstattet"));
     const nokkel = `${s.organizationId}|${art}|${prosjekter.join(",")}`;
     let ok = cache.get(nokkel);
     if (ok === undefined) {
@@ -8762,6 +8769,9 @@ export const dagsseddelRouter = router({
         await verifiserProsjekterTilhørerFirma([projectId], sheet.organizationId);
         // Retur 1 runde 6: koblet utlegg får timeradens underprosjekt (utledes, avvises ikke).
         input = await medArvetTimeradEco(ctx.prismaTimer, input, input.sheetTimerId);
+        // RETUR 6 punkt 7: utlegg på en reise står på reisens byggeplass, ikke klientens.
+        const arvetBp = await byggeplassForReiseUtlegg(ctx.prismaTimer, input.sheetTimerId, projectId);
+        if (arvetBp !== undefined) input = { ...input, byggeplassId: arvetBp };
         // Prosjektkortet: byggeplass og underprosjekt må høre til radens prosjekt.
         await krevByggeplasserIProsjekt([{ ...input, projectId }]);
         await krevEcoerIProsjekt([{ ...input, projectId }], sheet.organizationId);
@@ -8874,6 +8884,13 @@ export const dagsseddelRouter = router({
         input,
         input.sheetTimerId !== undefined ? input.sheetTimerId : rad.sheetTimerId,
       );
+      // RETUR 6 punkt 7: koblet til en reise i samme prosjekt → reisens byggeplass.
+      const arvetBp = await byggeplassForReiseUtlegg(
+        ctx.prismaTimer,
+        input.sheetTimerId !== undefined ? input.sheetTimerId : rad.sheetTimerId,
+        rad.projectId,
+      );
+      if (arvetBp !== undefined) input = { ...input, byggeplassId: arvetBp };
 
       const sheet = await hentEgenDagsseddel(ctx.prismaTimer, ctx.userId, rad.sheetId);
       if (!erRedigerbar(sheet.status)) {
@@ -9476,6 +9493,7 @@ export const dagsseddelRouter = router({
 
       // F1: firma-admin har alltid rett; samme regel som serveren håndhever.
       const fravaerRett = await fravaerRettPrSedel(ctx.userId, sedler);
+      const tilleggUtenProsjektRett = await fravaerRettPrSedel(ctx.userId, sedler, "tillegg");
       // D2h: kortene som får «↶ Angre del opp» (serveren regner, klienten viser).
       const angreKort = await angreDelOppKort(ctx, sedler.map((s) => s.id));
       // w7 (B15): egne sedler vises, men kan ikke attesteres/rettes når firmaet sier Nei.
@@ -9557,6 +9575,8 @@ export const dagsseddelRouter = router({
           // prosjektlederen; dagstallene bare for dager hen ser (vilkår 1).
           uke: ukeFor(s),
           fravaerKanAttesteres: fravaerRett.get(s.id) ?? false,
+          // RETUR 6 punkt 3: retten for «Ingen»-tillegget (egen ✓ i gruppen «Uten prosjekt»).
+          tilleggUtenProsjektKanAttesteres: tilleggUtenProsjektRett.get(s.id) ?? false,
           utenProsjektAttesteresAv: utenProsjektAttesteresAv(s.timer, fravaerRett.get(s.id) ?? false),
           angreDelOppKort: angreKort.get(s.id) ?? [],
           // w7 (B15): sedelen er den innloggedes egen og firmaet sier Nei — PC/telefon skjuler knappene.
@@ -9985,6 +10005,9 @@ export const dagsseddelRouter = router({
         // Kort-id-spec § 11.4 (F1): serverens svar på om brukeren kan attestere
         // fraværsrader uten prosjekt på denne sedelen — klienten regner det aldri selv.
         fravaerKanAttesteres: fravaerRett.get(sheet.id) ?? false,
+        // RETUR 6 punkt 3: retten for «Ingen»-tillegget (egen ✓ i gruppen «Uten prosjekt»).
+        tilleggUtenProsjektKanAttesteres:
+          (await fravaerRettPrSedel(ctx.userId, [{ id: sheet.id, organizationId: sheet.organizationId, timer }], "tillegg")).get(sheet.id) ?? false,
         // RETUR 4 R10: grunnen radene uten prosjekt står igjen (null = brukeren kan attestere dem).
         utenProsjektAttesteresAv: utenProsjektAttesteresAv(timer, fravaerRett.get(sheet.id) ?? false),
         // D2h: kortene som får «↶ Angre del opp».

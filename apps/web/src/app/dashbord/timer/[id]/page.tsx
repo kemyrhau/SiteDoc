@@ -3610,8 +3610,10 @@ function EcoGruppe({
             </div>
           )}
         </div>
+        {/* RETUR 6 punkt 6: en gruppe som bare bærer tillegg/utlegg (f.eks. «Uten prosjekt») får ikke
+            «Ingen timer-rader» — sendingen krever en timerad på sedelen, ikke i hver gruppe. */}
         {timer.length === 0 && maskin.length === 0 ? (
-          <p className="text-xs italic text-gray-500">
+          harInnhold(ingen) ? null : <p className="text-xs italic text-gray-500">
             {t("timer.detalj.ingenTimer")}
           </p>
         ) : (
@@ -4631,6 +4633,9 @@ function TimerRadDialog({
     erReise: r.erReise ?? false,
   }));
   function beregnAutoPause(kFra: string | null, kTil: string | null): number {
+    // RETUR 6 punkt 8 (Kenneth 2026-11-30): matpausen hører til arbeidstiden — en reiserad bærer den
+    // aldri (samme vern som mobil, `TimerSeksjon.tsx` «ORDRE 36c del B»).
+    if (rad?.erReise) return 0;
     return avgjorRadPauseMin({
       alleRader: alleRaderForPause,
       radId: rad?.id ?? null,
@@ -4937,7 +4942,8 @@ function TimerRadDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [fraTid, tilTid, alleTimerRader, rad?.id, standardPauseMin, standardPauseEtterTimer, fastPauseFra],
   );
-  const radPauseMin = pauseOverstyrt ?? autoPauseMin;
+  // RETUR 6 punkt 8: en reiserad bærer aldri matpausen — heller ikke en eldre lagret med pause.
+  const radPauseMin = rad?.erReise ? 0 : (pauseOverstyrt ?? autoPauseMin);
 
   // R4 (T.5): tving picker-steg ≤ 30 min så minutt-selektoren vises selv ved
   // 60-min-runding (Chrome skjuler minutter ved step=3600). Default 15 min.
@@ -4976,7 +4982,8 @@ function TimerRadDialog({
     return pauseMinForDag(brutto + denne, standardPauseMin) > 0;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fraTid, tilTid, alleTimerRader, rad?.id, standardPauseMin]);
-  const visPauseRad = pauseRegelTrigget && dagKrysserPause;
+  // RETUR 6 punkt 8: ingen «Matpause trukket»-avkrysning på en reiserad.
+  const visPauseRad = !rad?.erReise && pauseRegelTrigget && dagKrysserPause;
   // Kun-én-pr.-dag: en ANNEN rad bærer alt pausen (web redigerer én rad av
   // gangen, så vi kan ikke flytte bæreren i samme skriving — da låses krysset).
   const annenRadBaerer = alleTimerRader.some(
@@ -5193,7 +5200,7 @@ function TimerRadDialog({
     setTilTid(r);
     if (fraTid && r) {
       const pf = beregnPauseFra(fraTid, r);
-      const pm = pauseOverstyrt ?? beregnAutoPause(fraTid, r);
+      const pm = rad?.erReise ? 0 : (pauseOverstyrt ?? beregnAutoPause(fraTid, r));
       setTimer(String(effektiveTimerFraSpenn(fraTid, r, pf, pm)));
     }
   }
@@ -6438,6 +6445,9 @@ function TilleggRadDialog({
     ? byggeplasser?.find((b) => b.id === timeradByggeplassId)?.name
     : undefined;
   const [feil, setFeil] = useState<string | null>(null);
+  // RETUR 6 punkt 5: meldingen fra forrige Lagre gjelder feltene slik de var — rettes prosjekt
+  // eller type, forsvinner den (ny sjekk ved neste Lagre).
+  useEffect(() => setFeil(null), [effektivtProsjekt, tilleggId]);
   // D4 (web-paritet): kvittering-opplasting (mobil har kamera/galleri).
   const [vedleggFeil, setVedleggFeil] = useState<string | null>(null);
   const [lasterOpp, setLasterOpp] = useState(false);
@@ -6833,14 +6843,19 @@ function RaderUtlegg({
   onRediger,
 }: {
   rader: UtleggRad[];
-  projectId: string;
+  /** null/tom = gruppen «Uten prosjekt» (RETUR 4 R9): firmaets katalog uten prosjektoverstyring. */
+  projectId: string | null;
   erRedigerbar: boolean;
   onRediger: (rad: UtleggRad) => void;
 }) {
   const { t } = useTranslation();
   const utils = trpc.useUtils();
   const sedelFirmaId = useSedelFirma();
-  const { data: katalog } = trpc.timer.expenseCategory.list.useQuery({ projectId, organizationId: sedelFirmaId });
+  // RETUR 6 punkt 1: uten prosjekt slås navnet opp i firmaets katalog («Parkering», aldri «—»).
+  const { data: katalog } = trpc.timer.expenseCategory.list.useQuery({
+    projectId: projectId || undefined,
+    organizationId: sedelFirmaId,
+  });
 
   const fjern = trpc.timer.dagsseddel.fjernUtleggRad.useMutation({
     onSuccess: () => void utils.timer.dagsseddel.hentMedId.invalidate(),

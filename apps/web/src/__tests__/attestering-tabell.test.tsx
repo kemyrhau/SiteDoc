@@ -2526,3 +2526,61 @@ describe("Samkjøring w1 V4 + reise — fravær og «Ingen»-tillegg på samme s
     expect(getByText(/staarIgjenLonnsansvarlig/).textContent).toContain('"count":1');
   });
 });
+
+describe("RETUR 6 punkt 2 — utlegg uten prosjekt er ikke fravær", () => {
+  const depsUten: AttDeps = { ...deps, tekst: { ...deps.tekst, utenProsjekt: "Uten prosjekt" } };
+  const reiseSedel = () =>
+    sedel({
+      utenProsjektAttesteresAv: "lonnsansvarlig",
+      timer: [timer("r1", { projectId: null, project: null, kortId: null, erReise: true } as Partial<AttTimer>)],
+      utlegg: [{ id: "u1", sheetTimerId: "r1", belop: "120", expenseCategory: { navn: "Parkering" }, kortId: null, projectId: null, project: null, vedlegg: [] }],
+    });
+  it("🔴 utleggslinja og gruppen står som «Uten prosjekt», aldri «Fravær»", () => {
+    const linjer = byggAttesteringModell([reiseSedel()], depsUten).flatMap((d) => d.kort.flatMap((k) => k.linjer));
+    const utlegg = linjer.find((l) => l.kilde.type === "utlegg")!;
+    expect(utlegg.linje.prosjekt).toBe("Uten prosjekt");
+    const { container } = render(<AttesteringTabell dager={byggAttesteringModell([reiseSedel()], depsUten)} orgId="org1" readOnly={false} verktoy={<span />} />);
+    expect(container.textContent).not.toContain("Fravær");
+    expect(container.textContent).toContain("Parkering");
+  });
+  it("negativkontroll: fravær uten prosjekt (ikke reise) heter fortsatt «Fravær»", () => {
+    const { container } = render(<AttesteringTabell dager={byggAttesteringModell([sedel({ timer: [timer("f1", { projectId: null, project: null, kortId: null })] })], depsUten)} orgId="org1" readOnly={false} verktoy={<span />} />);
+    expect(container.textContent).toContain("Fravær");
+  });
+});
+
+import { linjeIKontekst } from "@/components/attestering/attestering-tabell";
+
+describe("RETUR 6 punkt 3/4 (alternativ A) — «Ingen»-tillegg i gruppen «Uten prosjekt» med egen ✓", () => {
+  const depsUten: AttDeps = { ...deps, tekst: { ...deps.tekst, utenProsjekt: "Uten prosjekt" } };
+  const s = () =>
+    sedel({
+      fravaerKanAttesteres: false,
+      tilleggUtenProsjektKanAttesteres: true,
+      utenProsjektAttesteresAv: "lonnsansvarlig",
+      timer: [
+        timer("t1"),
+        timer("f1", { projectId: null, project: null, kortId: null, fraTid: null, tilTid: null }),
+        timer("r1", { projectId: null, project: null, kortId: null, erReise: true } as Partial<AttTimer>),
+      ],
+      tillegg: [{ id: "g9", tilleggId: "x", antall: "1", kortId: null, projectId: null, project: null, attestertStatus: "pending", externalCostObjectId: null, sheetTimerId: null } as never],
+      utlegg: [{ id: "u1", sheetTimerId: "r1", belop: "120", expenseCategory: { navn: "Parkering" }, kortId: null, projectId: null, project: null, vedlegg: [] }],
+    });
+  const kortet = (navn: string) => byggAttesteringModell([s()], depsUten)[0]!.kort.find((k) => k.prosjekt === navn)!;
+
+  it("🔴 tillegget, reisen og utlegget står samlet under «Uten prosjekt», ikke under fraværet", () => {
+    expect(kortet("Uten prosjekt").linjer.map((l) => l.linje.id).sort()).toEqual(["g9", "r1", "u1"]);
+    expect(kortet("Fravær").linjer.map((l) => l.linje.id)).toEqual(["f1"]);
+  });
+  it("🔴 Per (prosjektleder) får egen ✓ for «Ingen»-tillegget; reisen og fraværet følger F1 (T1)", () => {
+    const sed = s();
+    const kontekst = new Set(["pA"]);
+    const uten = kortet("Uten prosjekt").linjer.filter((l) => l.harHandling);
+    expect(uten.map((l) => [l.linje.id, linjeIKontekst(l, sed, kontekst)])).toEqual([["r1", false], ["g9", true]]);
+    expect(kortet("Fravær").linjer.map((l) => linjeIKontekst(l, sed, kontekst))).toEqual([false]);
+  });
+  it("punkt 4: tellingen er uendret — bare timerlinjene (fravær og reise) står igjen, ikke tillegget", () => {
+    const linjer = byggAttesteringModell([s()], depsUten)[0]!.kort.flatMap((k) => k.linjer);
+    expect(linjerForLonnsansvarlig(linjer, () => s(), new Set(["pA"])).map((l) => l.linje.id).sort()).toEqual(["f1", "r1"]);
+  });
+});
