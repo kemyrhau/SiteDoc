@@ -209,7 +209,7 @@ Kenneth 2026-11-27: «under vinduet til sitedoc lager vi et testvindu … Knappe
 - Filer uten `klar` virker som før: et steg som står i `venter_agent`, kjøres med en gang.
 
 **Gå til start (2026-11-28):** «en knapp som sier -> gå til start test … da kan jeg selv prøve dersom jeg ikke ser alt agenten gjør».
-- Har steget `startUrl`, står knappen **Gå til start** ved «Hva agenten tester». Den navigerer i appen med `next/link`, uten full omlasting.
+- Har steget `startUrl`, står knappen **Åpne stegets startside** ved «Hva agenten tester» (het «Gå til start» til 2026-11-29; Kenneth: «betyr det steg 1? eller start dette steget på nytt?»). Den åpner siden steget starter på. Den starter ikke steget, og den går ikke til steg 1. Den navigerer i appen med `next/link`, uten full omlasting.
 - Etterpå rammes `startMarkering` inn med samme amber ramme som `markering`. Det er det Kenneth skal klikke først. **Panelet klikker aldri selv.**
 - Rammen skjules når agenten tar over (`venter_agent`) eller steget byttes.
 - Mens agenten kjører, er knappen grå og ingen lenke, så siden ikke flyttes under agenten (`Testpanel.tsx`, test `__tests__/testpanel-start.test.tsx`).

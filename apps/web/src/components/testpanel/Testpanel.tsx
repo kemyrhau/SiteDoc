@@ -10,6 +10,13 @@ import { aktivtSteg, kanNeste, type Post, type Runde, type Vurdering } from "./s
 import { useVert } from "./Vert";
 
 /**
+ * Teksten på lenken til stegets `startUrl` (Kenneth 2026-11-29 «Gå til start -> gå til start ->
+ * betyr det steg 1? eller start dette steget på nytt?»). Sier at den åpner siden steget starter
+ * på — ikke steg 1, og ikke «Start steg» (som lar agenten kjøre steget).
+ */
+export const START_TEKST = "Åpne stegets startside";
+
+/**
  * Testpanel — fast rute nederst på lokal testflate (lokal-dev.md § 7). Utviklerverktøy,
  * bygges aldri inn i prod (se TestpanelPort), derfor faste norske strenger uten i18n.
  */
@@ -95,7 +102,7 @@ export function Testpanel() {
   const [feil, setFeil] = useState<string | null>(null);
   const [minimert, setMinimert] = useState(false);
   const [kladd, setKladd] = useState<Kladd>(TOM_KLADD);
-  // «Gå til start» trykket: vis `startMarkering` (rammen rundt det Kenneth skal klikke først).
+  // «Åpne stegets startside» trykket: vis `startMarkering` (rammen rundt det Kenneth skal klikke først).
   const [visStart, setVisStart] = useState(false);
   const { vurdering, merknad, forbedring } = kladd;
   const [sender, setSender] = useState(false);
@@ -386,12 +393,13 @@ export function Testpanel() {
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-semibold uppercase text-gray-500">Hva agenten tester</span>
                       {/* Kenneth 2026-11-28: «en knapp som sier -> gå til start test … da kan jeg selv prøve».
+                          Teksten: se START_TEKST (Kenneth 2026-11-29 «betyr det steg 1? eller start dette steget på nytt?»).
                           Navigerer i appen og rammer inn det som skal klikkes først; panelet klikker aldri selv.
                           Låst mens agenten kjører, så siden ikke flyttes under den. */}
                       {steg.startUrl &&
                         (venterAgent ? (
                           <span className="rounded border border-gray-300 px-2 py-0.5 text-xs text-gray-400">
-                            Gå til start
+                            {START_TEKST}
                           </span>
                         ) : (
                           <Link
@@ -400,7 +408,7 @@ export function Testpanel() {
                             data-testid="testpanel-ga-til-start"
                             className="rounded border border-amber-600 px-2 py-0.5 text-xs font-medium text-amber-800 hover:bg-amber-50"
                           >
-                            Gå til start
+                            {START_TEKST}
                           </Link>
                         ))}
                     </div>
