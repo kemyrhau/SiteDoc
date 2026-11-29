@@ -108,10 +108,13 @@ describe("VAKTTEST 2026-11-28 (Kenneth: Godkjent steg 1–5 i testpanelet, runde
     expect(les("./ProsjektRadVelger.tsx")).toMatch(/prosjekter\.length > SOK_TERSKEL &&/);
   });
 
-  it("«Rediger timer-rad»: knapperaden står fast nederst i vinduet", () => {
-    expect(les("../../app/dashbord/timer/[id]/page.tsx")).toMatch(
-      /data-testid="timerrad-knapper" className="sticky bottom-0[^"]*bg-white/,
-    );
+  // Retur 2 modalmal (2026-11-29): «fast nederst» = modalmalens bunn-spor utenfor rullefeltet,
+  // ikke sticky inne i det (feltene stakk fram under knappene). DOM-vakt i jobb-vinduer.test.tsx.
+  it("«Rediger timer-rad»: knapperaden står fast nederst i vinduet (modalens bunn)", () => {
+    const kilde = les("../../app/dashbord/timer/[id]/page.tsx");
+    expect(kilde).toMatch(/bunn=\{\s*<div data-testid="timerrad-knapper"/);
+    expect(kilde).toMatch(/type="submit"\s*form=\{skjemaId\}/);
+    expect(kilde).toMatch(/<form id=\{skjemaId\} onSubmit=\{handleSubmit\}/);
   });
 
   it("RedigerRadModal: dialogen ruller selv — ingen overflow-hidden eller indre høydetak", () => {

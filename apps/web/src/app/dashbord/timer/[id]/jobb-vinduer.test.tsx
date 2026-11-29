@@ -42,10 +42,11 @@ vi.mock("react-i18next", () => ({
 
 vi.mock("@sitedoc/ui", async (importActual) => ({
   ...(await importActual<Record<string, unknown>>()),
-  Modal: ({ open, title, children }: { open: boolean; title: string; children: ReactNode }) =>
+  Modal: ({ open, title, children, bunn }: { open: boolean; title: string; children: ReactNode; bunn?: ReactNode }) =>
     open ? (
       <div role="dialog" aria-label={title}>
         {children}
+        {bunn ? <div data-modal-bunn="">{bunn}</div> : null}
       </div>
     ) : null,
 }));
@@ -1013,6 +1014,33 @@ describe("O5 B — overtid deles automatisk ved lagring i prosjektkort-modus (§
     fireEvent.submit(dialog.querySelector("form")!);
     await vi.waitFor(() => expect(timerKall()).toHaveLength(1));
     expect(timerKall()[0]!.input).toMatchObject({ fraTid: "13:30", tilTid: "15:30", timer: 2, lonnsartId: "ot" });
+  });
+});
+
+// RETUR 2 modalmal (Kenneth 2026-11-29 «ved smale vinduer vises ikke alltid nødvendig
+// informasjon»): Avbryt/Lagre i malens faste bunn, utenfor rullefeltet — ikke sticky inne i det.
+describe("Retur 2 modalmal — «Rediger/Legg til timer-rad»: knappene i modalens bunn", () => {
+  afterEach(cleanup);
+  function sjekk(dialog: HTMLElement) {
+    const knapper = within(dialog).getByTestId("timerrad-knapper");
+    expect(knapper.closest("[data-modal-bunn]")).not.toBeNull();
+    expect(knapper.closest("[data-modal-innhold]")).toBeNull();
+    expect(knapper.className).not.toMatch(/sticky/);
+    const lagre = within(knapper).getByRole("button", { name: "handling.lagre" }) as HTMLButtonElement;
+    expect(lagre.form).toBe(dialog.querySelector("form"));
+    expect(lagre.form).not.toBeNull();
+  }
+  it("prosjektkort: blyanten på jobbens timerlinje", () => {
+    rendre();
+    const kort = screen.getAllByRole("button").find((b) => b.textContent?.includes("TILL-001"));
+    fireEvent.click(kort!);
+    fireEvent.click(screen.getAllByTitle("timer.jobbSkjema.aapneVinduHint")[0]!);
+    sjekk(screen.getByRole("dialog", { name: "timer.detalj.redigerTimerRad" }));
+  });
+  it("dagskort: «Legg til timer-rad»", () => {
+    rendre("dagskort");
+    fireEvent.click(screen.getAllByRole("button", { name: /timer\.detalj\.tilfoyTimer/ })[0]!);
+    sjekk(screen.getByRole("dialog"));
   });
 });
 

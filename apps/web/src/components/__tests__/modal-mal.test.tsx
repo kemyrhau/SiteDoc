@@ -118,8 +118,10 @@ describe("Nedtrekk i modal klippes ikke — position: fixed fra feltet", () => {
     const s = beregnFlytendePlass({ top: 100, bottom: 136, left: 200, width: 300 }, vindu, 288);
     expect(s).toMatchObject({ position: "fixed", top: 140, left: 200, minWidth: 300, maxHeight: 288 });
     expect(s.bottom).toBeUndefined();
-    const lav = beregnFlytendePlass({ top: 500, bottom: 536, left: 200, width: 300 }, vindu, 400);
-    expect(lav.maxHeight).toBe(800 - 536 - 12);
+    // Ingen av sidene har 500 px: siden med mest plass (under, 452) velges og høyden kappes.
+    const lav = beregnFlytendePlass({ top: 300, bottom: 336, left: 200, width: 300 }, vindu, 500);
+    expect(lav.top).toBe(340);
+    expect(lav.maxHeight).toBe(800 - 336 - 12);
   });
   it("over feltet når det er lite plass under og mer over", () => {
     const s = beregnFlytendePlass({ top: 700, bottom: 736, left: 200, width: 300 }, vindu, 288);
@@ -235,5 +237,84 @@ describe("useFlytendeListe — måler på nytt ved rulling i midtfeltet og ved r
     const ref = { current: document.createElement("div") };
     const hook = renderHook(() => useFlytendeListe(ref, false, 300));
     expect(hook.result.current).toBeUndefined();
+  });
+});
+
+// RETUR 2 modalmal (Kenneth 2026-11-29 «ved smale vinduer vises ikke alltid nødvendig
+// informasjon»): plass under = vinduets høyde − feltets bunn − `--sitedoc-bunn-dekket`
+// (testpanelet dekker bunnen). Målt i runde 13: vindu 1778×640, innvendig høyde 514.
+describe("useFlytendeListe — bunnDekket (testpanelet) og siden med mest plass", () => {
+  afterEach(() => {
+    cleanup();
+    document.documentElement.style.removeProperty("--sitedoc-bunn-dekket");
+  });
+  const VINDU = { bredde: 1778, hoyde: 514 };
+  const FELT = { top: 170, bottom: 200, left: 40, width: 200 };
+  /** Listas øvre og nedre kant i vinduet. */
+  function kanter(s: React.CSSProperties) {
+    const h = s.maxHeight as number;
+    if (s.top !== undefined) return { topp: s.top as number, bunn: (s.top as number) + h };
+    const bunn = VINDU.hoyde - (s.bottom as number);
+    return { topp: bunn - h, bunn };
+  }
+
+  it("bunnDekket 260 med lite plass under: åpner oppover og er helt synlig over panelet", () => {
+    const s = beregnFlytendePlass(FELT, VINDU, 300, Infinity, 260);
+    expect(s.top).toBeUndefined();
+    expect(s.bottom).toBe(514 - 170 + 4);
+    const k = kanter(s);
+    expect(k.topp).toBeGreaterThanOrEqual(8);
+    expect(k.bunn).toBeLessThanOrEqual(170);
+    expect(k.bunn).toBeLessThanOrEqual(514 - 260);
+  });
+
+  it("plass under (172) mindre enn lista (300) og mer over (288): oppover, ikke kappet under", () => {
+    const s = beregnFlytendePlass({ top: 300, bottom: 330, left: 40, width: 200 }, VINDU, 300);
+    expect(s.top).toBeUndefined();
+    expect(s.maxHeight).toBe(300 - 12);
+  });
+
+  it("uten bunnDekket: åpner nedover som før (plass nok under)", () => {
+    const s = beregnFlytendePlass(FELT, VINDU, 300);
+    expect(s.top).toBe(204);
+    expect(s.maxHeight).toBe(300);
+  });
+
+  it("ingen av sidene har plass: siden med mest plass, høyden kappes så hele lista er synlig", () => {
+    const opp = beregnFlytendePlass(FELT, VINDU, 400, Infinity, 260);
+    expect(opp.maxHeight).toBe(170 - 12);
+    expect(kanter(opp).topp).toBeGreaterThanOrEqual(8);
+    const ned = beregnFlytendePlass({ top: 100, bottom: 130, left: 40, width: 200 }, VINDU, 400, Infinity, 100);
+    expect(ned.top).toBe(134);
+    expect(ned.maxHeight).toBe(514 - 100 - 130 - 12);
+    expect(kanter(ned).bunn).toBeLessThanOrEqual(514 - 100);
+  });
+
+  function hookMedFelt(rekt: typeof FELT) {
+    const anker = document.createElement("button");
+    anker.getBoundingClientRect = () =>
+      ({ ...rekt, right: rekt.left + rekt.width, height: rekt.bottom - rekt.top, x: rekt.left, y: rekt.top, toJSON: () => ({}) }) as DOMRect;
+    document.body.appendChild(anker);
+    const ref = { current: anker };
+    const hook = renderHook(() => useFlytendeListe(ref, true, 300));
+    anker.remove();
+    return hook.result.current;
+  }
+
+  it("hooken leser --sitedoc-bunn-dekket fra documentElement (260px → oppover)", () => {
+    const hoyde = window.innerHeight;
+    document.documentElement.style.setProperty("--sitedoc-bunn-dekket", "260px");
+    const felt = { top: hoyde - 398, bottom: hoyde - 368, left: 40, width: 200 };
+    const s = hookMedFelt(felt);
+    expect(s).toEqual(beregnFlytendePlass(felt, { bredde: window.innerWidth, hoyde }, 300, Infinity, 260));
+    expect(s?.top).toBeUndefined();
+  });
+
+  it("variabelen mangler: samme resultat som uten panel (bunnDekket 0)", () => {
+    const hoyde = window.innerHeight;
+    const felt = { top: hoyde - 398, bottom: hoyde - 368, left: 40, width: 200 };
+    const s = hookMedFelt(felt);
+    expect(s).toEqual(beregnFlytendePlass(felt, { bredde: window.innerWidth, hoyde }, 300));
+    expect(s?.top).toBe(hoyde - 368 + 4);
   });
 });

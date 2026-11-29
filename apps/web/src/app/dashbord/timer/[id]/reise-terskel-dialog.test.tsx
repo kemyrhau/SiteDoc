@@ -50,12 +50,13 @@ vi.mock("react-i18next", () => ({
 
 vi.mock("@sitedoc/ui", async (importActual) => ({
   ...(await importActual<Record<string, unknown>>()),
-  Modal: ({ open, title, children, onClose }: { open: boolean; title: string; children: ReactNode; onClose?: () => void }) =>
+  Modal: ({ open, title, children, onClose, bunn }: { open: boolean; title: string; children: ReactNode; onClose?: () => void; bunn?: ReactNode }) =>
     open ? (
       <div role="dialog" aria-label={title}>
         {/* O12 R3: modalens X (onClose). */}
         <button type="button" aria-label="modal.x" onClick={onClose} />
         {children}
+        {bunn ? <div data-modal-bunn="">{bunn}</div> : null}
       </div>
     ) : null,
 }));

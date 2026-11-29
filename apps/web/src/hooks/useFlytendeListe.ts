@@ -15,22 +15,34 @@ export type Anker = { top: number; bottom: number; left: number; width: number }
 /** Avstand til vinduskanten og til feltet, px. */
 const MARG = 8;
 const LUFT = 4;
-/** Under denne plassen (px) under feltet åpner lista oppover hvis det er mer plass over. */
-const MIN_PLASS = 160;
+
+/** CSS-variabel (px) for flate som dekker bunnen av vinduet, f.eks. testpanelet. Mangler = 0. */
+export const BUNN_DEKKET_VAR = "--sitedoc-bunn-dekket";
+
+/** Leser `--sitedoc-bunn-dekket` fra `document.documentElement`; 0 når den mangler eller er ugyldig. */
+export function lesBunnDekket(): number {
+  if (typeof document === "undefined") return 0;
+  const verdi = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(BUNN_DEKKET_VAR));
+  return Number.isFinite(verdi) && verdi > 0 ? verdi : 0;
+}
 
 /**
- * Ren plassering: under feltet, eller over når det er for lite plass under og mer over. Høyden
- * kappes til plassen som finnes i vinduet; bredden minst feltets, aldri utenfor høyre kant.
+ * Ren plassering (Kenneth 2026-11-29 «ved smale vinduer vises ikke alltid nødvendig
+ * informasjon»): under feltet når lista får plass der; ellers siden med mest plass (over når
+ * det er mer plass over). Plass under = vinduets høyde − feltets bunn − `bunnDekket`
+ * (flate som dekker bunnen, f.eks. testpanelet). Høyden kappes til plassen, så hele lista er
+ * synlig (den ruller inni); bredden minst feltets, aldri utenfor høyre kant.
  */
 export function beregnFlytendePlass(
   anker: Anker,
   vindu: Vindu,
   onsketHoyde: number,
   maksBredde = Infinity,
+  bunnDekket = 0,
 ): CSSProperties {
-  const plassUnder = vindu.hoyde - anker.bottom - MARG - LUFT;
+  const plassUnder = vindu.hoyde - bunnDekket - anker.bottom - MARG - LUFT;
   const plassOver = anker.top - MARG - LUFT;
-  const oppover = plassUnder < Math.min(onsketHoyde, MIN_PLASS) && plassOver > plassUnder;
+  const oppover = plassUnder < onsketHoyde && plassOver > plassUnder;
   const plass = Math.max(0, oppover ? plassOver : plassUnder);
   const left = Math.max(MARG, Math.min(anker.left, vindu.bredde - MARG - anker.width));
   const stil: CSSProperties = {
@@ -72,6 +84,7 @@ export function useFlytendeListe(
           { bredde: window.innerWidth, hoyde: window.innerHeight },
           onsketHoyde,
           maksBredde,
+          lesBunnDekket(),
         ),
       );
     }

@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
@@ -5616,6 +5616,7 @@ function TimerRadDialog({
     oppdater.isPending ||
     oppdaterDel.isPending ||
     maskinTilfoy.isPending;
+  const skjemaId = useId();
 
   return (
     <Modal
@@ -5626,8 +5627,50 @@ function TimerRadDialog({
           ? t("timer.detalj.redigerTimerRad")
           : t("timer.detalj.tilfoyTimer")
       }
+      // Retur 2 modalmal (Kenneth 2026-11-29 «ved smale vinduer vises ikke alltid nødvendig
+      // informasjon»): Avbryt/Lagre i malens faste bunn, utenfor rullefeltet — ikke `sticky`
+      // inne i det, der feltene stakk fram under knappene. Runde 9 «Lagre står fast nederst» står.
+      bunn={
+          <div data-testid="timerrad-knapper" className="flex justify-end gap-3">
+            <Button type="button" variant="secondary" onClick={onLukk}>
+              {t("handling.avbryt")}
+            </Button>
+            <KnappMedForklaring
+              sperret={
+                (!lonnsartId || !aktivitetId || !timer || !fraTid || !tilTid || beskrivelseMangler) && !lagrer
+              }
+              forklaring={
+                !lonnsartId || !aktivitetId || !timer || !fraTid || !tilTid
+                  ? t("sperret.timerRad")
+                  : t("sperret.beskrivelse")
+              }
+            >
+              <Button
+                type="submit"
+                form={skjemaId}
+                disabled={
+                  lagrer ||
+                  !lonnsartId ||
+                  !aktivitetId ||
+                  !timer ||
+                  // Fra/til obligatorisk på timer-rader (2026-07-13) — reverserer a2.
+                  !fraTid ||
+                  !tilTid ||
+                  // w9 (2c): maskinen over jobbens «høyst».
+                  (!kortModus && maskinOverHoyst) ||
+                  // w3b: en av jobbens maskiner eller den nye over «høyst».
+                  kortOverHoyst ||
+                  // Plan § 8.22 L2: «Hva gjorde du?» påkrevd i prosjektkort-modus.
+                  beskrivelseMangler
+                }
+              >
+                {lagrer ? t("handling.lagrer") : t("handling.lagre")}
+              </Button>
+            </KnappMedForklaring>
+          </div>
+      }
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form id={skjemaId} onSubmit={handleSubmit} className="space-y-4">
         {/* D2: prosjekt i modalen (mobil-paritet). Låst ved redigering. w3a: skjult bare for ny rad
             fra jobben — ved redigering står feltene, så A7 kan nås fra kortet (gate 107). */}
         {!(jobb && !rad) && (<div>
@@ -6080,44 +6123,6 @@ function TimerRadDialog({
           </div>
         )}
         {feil && <p className="text-sm text-red-600">{feil}</p>}
-        {/* Runde 9 (Kenneth 2026-11-28): Lagre står fast nederst i vinduet, også når vinduet er høyere
-            enn skjermen (eller kappet over testpanelet) og ruller inni. */}
-        <div data-testid="timerrad-knapper" className="sticky bottom-0 z-10 flex justify-end gap-3 bg-white py-2">
-          <Button type="button" variant="secondary" onClick={onLukk}>
-            {t("handling.avbryt")}
-          </Button>
-          <KnappMedForklaring
-            sperret={
-              (!lonnsartId || !aktivitetId || !timer || !fraTid || !tilTid || beskrivelseMangler) && !lagrer
-            }
-            forklaring={
-              !lonnsartId || !aktivitetId || !timer || !fraTid || !tilTid
-                ? t("sperret.timerRad")
-                : t("sperret.beskrivelse")
-            }
-          >
-            <Button
-              type="submit"
-              disabled={
-                lagrer ||
-                !lonnsartId ||
-                !aktivitetId ||
-                !timer ||
-                // Fra/til obligatorisk på timer-rader (2026-07-13) — reverserer a2.
-                !fraTid ||
-                !tilTid ||
-                // w9 (2c): maskinen over jobbens «høyst».
-                (!kortModus && maskinOverHoyst) ||
-                // w3b: en av jobbens maskiner eller den nye over «høyst».
-                kortOverHoyst ||
-                // Plan § 8.22 L2: «Hva gjorde du?» påkrevd i prosjektkort-modus.
-                beskrivelseMangler
-              }
-            >
-              {lagrer ? t("handling.lagrer") : t("handling.lagre")}
-            </Button>
-          </KnappMedForklaring>
-        </div>
       </form>
     </Modal>
   );
