@@ -1559,6 +1559,22 @@ describe("w15g (pkt. 32) — kortet er tekst; ✎ på hver ventende linje åpner
     }
   });
 
+  it("VAKTTEST 2026-11-29 (Kenneth: Godkjent steg 10 i testpanelet, runde 13) — Dagsvisningen i attesteringen punkt 7 (Kenneth 2026-11-28: «5.ja»): beskrivelsen står forhåndsutfylt i vinduet og rettes med «Lagre»", () => {
+    const { container } = vis([sedel({ timer: [timer("t1", { beskrivelse: "Forskaling" })] })]);
+    const v = aapnePenn(aapne(container));
+    const felt = within(v).getByLabelText("timer.attestering.registrering.hvaGjordeDu") as HTMLTextAreaElement;
+    expect(felt.value).toBe("Forskaling");
+    fireEvent.change(felt, { target: { value: " Armering dekke " } });
+    lagreVindu();
+    expect(kallTil("rettRadFelt")[0]!.input).toEqual({ radType: "timer", radId: "t1", felter: { beskrivelse: "Armering dekke" } });
+  });
+
+  it("punkt 7: urørt beskrivelse sendes ikke; tømt beskrivelse sendes som null", () => {
+    const tl = { type: "timer" as const, radId: "t1", tittel: "", lagret: { fraTid: "07:00", tilTid: "15:00", pauseMin: 30, timer: 7.5, lonnsartId: "l1", beskrivelse: "Forskaling" }, timebasert: true, lonnsValg: [] };
+    expect(linjeRettKall(tl, { type: "uendret" }, { type: "uendret" }, "l1", "Forskaling")).toEqual({ type: "ingen" });
+    expect(linjeRettKall(tl, { type: "uendret" }, { type: "uendret" }, "l1", "  ")).toEqual({ type: "rett", felter: { beskrivelse: null } });
+  });
+
   it("linjeRettKall: urørt → ingenting; tid og lønnsart i ett kall; ugyldig tall → feil", () => {
     const tl = { type: "timer" as const, radId: "t1", tittel: "", lagret: { fraTid: "07:00", tilTid: "15:00", pauseMin: 30, timer: 7.5, lonnsartId: "l1" }, timebasert: true, lonnsValg: [] };
     expect(linjeRettKall(tl, { type: "uendret" }, { type: "uendret" }, "l1")).toEqual({ type: "ingen" });

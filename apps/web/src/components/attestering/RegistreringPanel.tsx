@@ -308,7 +308,7 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
             type: "timer",
             radId: r.id,
             tittel: [tidTekst, l.linje.betegnelse].filter(Boolean).join(" · "),
-            lagret: { fraTid: r.fraTid ?? null, tilTid: r.tilTid ?? null, pauseMin: r.pauseMin ?? 0, timer: l.linje.timer, lonnsartId: r.lonnsartId },
+            lagret: { fraTid: r.fraTid ?? null, tilTid: r.tilTid ?? null, pauseMin: r.pauseMin ?? 0, timer: l.linje.timer, lonnsartId: r.lonnsartId, beskrivelse: r.beskrivelse ?? null },
             timebasert: erTimebasertLonnsart(r.lonnsartId, lonnsarter),
             lonnsValg: tillatteLonnsarter(r, lonnsarter, reiseKtx, r.lonnsartId),
           })}

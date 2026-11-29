@@ -1736,3 +1736,52 @@ describe("VAKTTEST 2026-11-27 (Kenneth: Godkjent steg 2–6 i testpanelet, runde
     expect(tekster).toContain('timer.prosjektkort.reiseRute{"fra":"Bergen","til":"Kontor Tromsø"}');
   });
 });
+
+// Reisevinduet punkt 33 — FASIT Kenneth 2026-11-28: «4.ii. Ja, men hvis forslaget er feil, la arbeider
+// overstyre». Ny reise på web: tur → dagens første jobbs prosjekt, retur → siste. Åpnet fra en jobb står
+// prosjektet vinduet åpnes fra. Feltet kan alltid overstyres før lagring.
+describe("VAKTTEST 2026-11-29 (Kenneth: Godkjent steg 9 i testpanelet, runde 13) — Reisevinduet punkt 33 — B33-forvalg av prosjekt for ny reise", () => {
+  afterEach(cleanup);
+  const toJobber = () => [
+    arbeid({ id: "r1", projectId: "p1", kortId: "k1", fraTid: "07:00", tilTid: "11:00", timer: "4" }),
+    arbeid({
+      id: "r2",
+      projectId: "p2",
+      kortId: "k2",
+      byggeplassId: "b2",
+      externalCostObjectId: null,
+      fraTid: "11:00",
+      tilTid: "15:00",
+      timer: "4",
+      createdAt: "2026-11-05T11:00:00.000Z",
+    }),
+  ];
+  const prosjektFelt = (d: HTMLElement) => d.querySelector("#reise-prosjekt") as HTMLSelectElement;
+
+  it("Kenneth 2026-11-28 «4.ii. Ja, men hvis forslaget er feil, la arbeider overstyre»: dagskort — retur → siste jobbs prosjekt, tur → første", () => {
+    const d = rendre({ timer: toJobber(), modus: "dagskort" });
+    fireEvent.click(knapp(d, "timer.reiseKort.retur"));
+    expect(prosjektFelt(d).value).toBe("p2");
+    fireEvent.click(knapp(d, "timer.reiseKort.tur"));
+    expect(prosjektFelt(d).value).toBe("p1");
+  });
+
+  it("dagskort: forslaget kan overstyres, og lagringen bærer arbeiderens valg", async () => {
+    const d = rendre({ timer: toJobber(), modus: "dagskort" });
+    fireEvent.click(knapp(d, "timer.reiseKort.retur"));
+    expect(prosjektFelt(d).value).toBe("p2");
+    fireEvent.change(prosjektFelt(d), { target: { value: "p1" } });
+    expect(prosjektFelt(d).value).toBe("p1");
+    fireEvent.change(start(d), { target: { value: "15:00" } });
+    const input = (await lagre(d))!;
+    expect(input).toMatchObject({ projectId: "p1" });
+  });
+
+  it("prosjektkort: åpnet fra jobben (p1) beholder retur prosjektet vinduet åpnes fra", async () => {
+    const d = rendre({ timer: toJobber(), modus: "prosjektkort" });
+    fireEvent.click(knapp(d, "timer.reiseKort.retur"));
+    fireEvent.change(start(d), { target: { value: "15:00" } });
+    const input = (await lagre(d))!;
+    expect(input).toMatchObject({ projectId: "p1", kortId: "k1" });
+  });
+});

@@ -12,6 +12,7 @@
 > - Hvis ingen av delene: kort fri beskrivelse (eller tom)
 
 **Sist oppdatert:** 2026-11-28
+- 2026-11-28 — **`timer.md` (ny seksjon «Reiseprosjekt kan byttes, B33-forvalg og beskrivelse i «Rett»»), `vedtak-timer-web.md` § Reisevinduet punkt 32 og 33, § Dagsvisningen i attesteringen punkt 7 (status)** (branch `fix/timer-reise-prosjekt`, kode + docs, web-timer-w5). Tellingene er uendret.
 - 2026-11-28 — **`lokal-dev.md` § 7 Testpanel: status `klar` + «Start steg» (Kenneth styrer tempoet), «Gå til start» (`startUrl`, `startMarkering`), ny protokoll for testagenten** (godkjent av orkestrator; branch `fix/testpanel-forbedringer`, kode + docs, web-timer-w1). Tellingene er uendret.
 - 2026-11-28 — **`lokal-dev.md` § 7 Testpanel: kladden (vurdering, merknad, forbedring) står til den er lagret, og `forventet` står i fet skrift** (Kenneths forbedringer fra testpanelet; branch `fix/testpanel-forbedringer`, kode + docs, web-timer-w1). Tellingene er uendret.
 - 2026-11-28 — **`timer.md` (ny seksjon «Runde 12 timer», runde 3, 5 og 7 rettet), `vedtak-timer-web.md` § Dagskort-modus punkt 2: timeraden viser det som hører til den, «Ingen timerad» som egen gruppe, timerad-velger alltid i «Legg til vare»** (branch `fix/timer-runde12`, kode + docs, web-timer-w1). Tellingene er uendret.
