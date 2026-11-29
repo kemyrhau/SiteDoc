@@ -2963,8 +2963,17 @@ async function tilfoyTilleggUtenProsjekt(
     byggeplassId?: string | null;
     externalCostObjectId?: string | null;
     sheetTimerId?: string | null;
+    fraDagskort?: boolean;
   },
 ) {
+  // «Bare i dagskortet» (som ved prosjektbytte i `oppdaterTilleggRad`): prosjektkortet og
+  // telefonen fører aldri et tillegg uten prosjekt.
+  if (!input.fraDagskort) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "Et tillegg uten prosjekt kan bare føres i dagskortet.",
+    });
+  }
   if (!erRedigerbar(sheet.status)) {
     throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Dagsseddel er låst (status: ${sheet.status})` });
   }

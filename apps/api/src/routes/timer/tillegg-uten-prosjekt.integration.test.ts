@@ -27,6 +27,7 @@ const ADMIN = id("02");
 const ARB = id("03");
 const ATT = id("04");
 const P1 = id("11");
+const P2 = id("12");
 const B1 = id("21");
 const ORD = id("41");
 const AKT = id("43");
@@ -105,10 +106,10 @@ async function ryddOpp() {
   await prismaTimer.tillegg.deleteMany({ where: { id: { in: [T_PROSJEKT, T_INGEN] } } });
   await prisma.activity.deleteMany({ where: { actorUserId: { in: BRUKERE } } });
   await prisma.byggeplass.deleteMany({ where: { id: B1 } });
-  await prisma.projectModule.deleteMany({ where: { projectId: P1 } });
-  await prisma.projectMember.deleteMany({ where: { projectId: P1 } });
-  await prisma.projectOrganization.deleteMany({ where: { projectId: P1 } });
-  await prisma.project.deleteMany({ where: { id: P1 } });
+  await prisma.projectModule.deleteMany({ where: { projectId: { in: [P1, P2] } } });
+  await prisma.projectMember.deleteMany({ where: { projectId: { in: [P1, P2] } } });
+  await prisma.projectOrganization.deleteMany({ where: { projectId: { in: [P1, P2] } } });
+  await prisma.project.deleteMany({ where: { id: { in: [P1, P2] } } });
   await prisma.organizationSetting.deleteMany({ where: { organizationId: ORG } });
   await prisma.organizationModule.deleteMany({ where: { organizationId: ORG } });
   await prisma.organizationMember.deleteMany({ where: { organizationId: ORG } });
@@ -144,14 +145,23 @@ async function seed() {
     },
   });
   await prisma.project.create({ data: { id: P1, projectNumber: "V4-1", name: "v4 P1", primaryOrganizationId: ORG } });
-  await prisma.projectOrganization.create({ data: { projectId: P1, organizationId: ORG } });
+  await prisma.project.create({ data: { id: P2, projectNumber: "V4-2", name: "v4 P2", primaryOrganizationId: ORG } });
+  await prisma.projectOrganization.createMany({
+    data: [
+      { projectId: P1, organizationId: ORG },
+      { projectId: P2, organizationId: ORG },
+    ],
+  });
   await prisma.projectMember.createMany({
     data: [
       { userId: ARB, projectId: P1, role: "member" },
       { userId: ATT, projectId: P1, role: "member", kanAttestere: true },
+      { userId: ARB, projectId: P2, role: "member" },
     ],
   });
-  await prisma.projectModule.create({ data: { projectId: P1, moduleSlug: "timer", organizationId: ORG, status: "aktiv" } });
+  await prisma.projectModule.createMany({
+    data: [P1, P2].map((projectId) => ({ projectId, moduleSlug: "timer", organizationId: ORG, status: "aktiv" })),
+  });
   await prisma.byggeplass.create({ data: { id: B1, projectId: P1, name: "Meistervik" } });
   await prismaTimer.lonnsart.create({
     data: { id: ORD, organizationId: ORG, type: "ordinaer", navn: "Timelønn", erStandardvalg: true, aktiv: true },
@@ -180,6 +190,14 @@ describe("VAKTTEST 2026-11-29 (Kenneth: «direkte valg, som for reise») — fø
     expect(lagret).toMatchObject({
       projectId: null, utenProsjekt: true, byggeplassId: null, externalCostObjectId: null, sheetTimerId: null,
     });
+  });
+
+  it("uten prosjekt føres bare fra dagskortet: uten fraDagskort avvises, ingenting lagres", async () => {
+    const sid = await nySedel();
+    await expect(
+      dag().tilfoyTilleggRad({ sheetId: sid, projectId: null, utenProsjekt: true, tilleggId: T_INGEN, antall: 1 }),
+    ).rejects.toMatchObject(BAD);
+    expect(await prismaTimer.sheetTillegg.count({ where: { sheetId: sid } })).toBe(0);
   });
 
   it("«Prosjekt»-typen kan ikke føres uten prosjekt", async () => {
@@ -251,6 +269,13 @@ describe("VAKTTEST 2026-11-29 (Kenneth: «direkte valg, som for reise») — pro
     expect(await tillegg(tl.id)).toMatchObject({ projectId: P1, utenProsjekt: false });
   });
 
+  it("«Prosjekt»-typen kan ikke bytte prosjekt P1 → P2 i dagskortet", async () => {
+    const sid = await nySedel();
+    const tl = await dag().tilfoyTilleggRad({ sheetId: sid, projectId: P1, tilleggId: T_PROSJEKT, antall: 1, fraDagskort: true });
+    await expect(dag().oppdaterTilleggRad({ id: tl.id, projectId: P2, fraDagskort: true })).rejects.toMatchObject(BAD);
+    expect(await tillegg(tl.id)).toMatchObject({ projectId: P1, utenProsjekt: false });
+  });
+
   it("prosjektkort-veien (uten fraDagskort) kan ikke bytte prosjekt", async () => {
     const sid = await nySedel();
     const tl = await utenNytt(sid);
@@ -291,6 +316,25 @@ describe("VAKTTEST 2026-11-29 (vedtak punkt 10: attesteres av sedelens attestant
     ).rejects.toMatchObject(FORBUDT);
     await dag(ADMIN).attesterRader({ radIder: { timerIder: [], tilleggIder: [tl], maskinIder: [] } });
     expect((await tillegg(tl)).attestertStatus).toBe("attestert");
+  });
+
+  it("hel sedel med bare tillegg uten prosjekt: attester og gjenåpne — attestanten avvises, firma-admin får lov", async () => {
+    const sid = await nySedel("sent");
+    const tl = await raUten(sid);
+    await expect(dag(ATT).attester({ id: sid })).rejects.toMatchObject(FORBUDT);
+    expect((await tillegg(tl)).attestertStatus).toBe("pending");
+    await dag(ADMIN).attester({ id: sid });
+    expect((await tillegg(tl)).attestertStatus).toBe("attestert");
+    await expect(dag(ATT).gjenaapneAttestering({ sheetId: sid })).rejects.toMatchObject(FORBUDT);
+    expect((await prismaTimer.dailySheet.findUniqueOrThrow({ where: { id: sid } })).status).toBe("accepted");
+    await dag(ADMIN).gjenaapneAttestering({ sheetId: sid });
+    expect((await prismaTimer.dailySheet.findUniqueOrThrow({ where: { id: sid } })).status).not.toBe("accepted");
+  });
+
+  it("hentForAttestering på sedel med bare tillegg uten prosjekt: attestanten uten rett får FORBIDDEN", async () => {
+    const sid = await nySedel("sent");
+    await raUten(sid);
+    await expect(dag(ATT).hentForAttestering({ id: sid })).rejects.toMatchObject(FORBUDT);
   });
 
   it("firmakøen viser sedelen med bare tillegg uten prosjekt for firma-admin", async () => {

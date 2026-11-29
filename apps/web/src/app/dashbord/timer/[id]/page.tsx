@@ -6335,9 +6335,12 @@ function TilleggRadDialog({
         : erIngen
           ? null
           : projectId;
-  const prosjektValgbar = fraDagskort && (erIngen || !!rad?.utenProsjekt || rad?.projectId === null);
   const utenProsjektValgbar = erIngen || !!rad?.utenProsjekt;
   const utenProsjekt = effektivtProsjekt === null;
+  // W4: står tillegget uten prosjekt og typen byttes til en som krever prosjekt, blir nedtrekket
+  // stående til et prosjekt er valgt (ellers er Lagre sperret uten at brukeren kan velge).
+  const prosjektValgbar =
+    fraDagskort && (erIngen || !!rad?.utenProsjekt || rad?.projectId === null || utenProsjekt);
   const prosjektEndret = !!rad && effektivtProsjekt !== (rad.projectId ?? null);
   // Prosjekt uten «Ingen»-type og uten prosjekt: Lagre sperres (serveren avviser det samme).
   const manglerProsjekt = utenProsjekt && !erIngen && !(rad?.utenProsjekt && !prosjektEndret);
@@ -6548,7 +6551,11 @@ function TilleggRadDialog({
               className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
               data-testid="tillegg-prosjekt"
             >
-              {utenProsjektValgbar && <option value="">{t("timer.detalj.utenProsjekt")}</option>}
+              {(utenProsjektValgbar || utenProsjekt) && (
+                <option value="" disabled={!utenProsjektValgbar}>
+                  {t("timer.detalj.utenProsjekt")}
+                </option>
+              )}
               {prosjekter.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.internalProjectNumber ? `${p.internalProjectNumber} — ` : ""}

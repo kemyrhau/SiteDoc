@@ -74,7 +74,7 @@ import Side from "./page";
 
 type Rad = Record<string, unknown>;
 
-function rendre(over: { krav?: string; modus?: string; tillegg?: Rad[] } = {}) {
+function rendre(over: { krav?: string; modus?: string; tillegg?: Rad[]; medProsjektType?: boolean } = {}) {
   cleanup();
   h.kall = [];
   const data = dag7Data(over.modus ?? "dagskort");
@@ -83,6 +83,9 @@ function rendre(over: { krav?: string; modus?: string; tillegg?: Rad[] } = {}) {
     "timer.dagsseddel.hentMedId": { ...DAG7_SEDEL, ...(over.tillegg ? { tillegg: over.tillegg } : {}) },
     "timer.tillegg.list": [
       { id: "ti1", navn: "Smusstillegg", aktiv: true, enhet: "stk", type: "avhuking", prosjektkrav: over.krav ?? "ingen" },
+      ...(over.medProsjektType
+        ? [{ id: "ti2", navn: "Diett", aktiv: true, enhet: "stk", type: "avhuking", prosjektkrav: "prosjekt" }]
+        : []),
     ],
     "bygning.hentForFirma": [{ id: "b1", name: "Hus A", projectId: "p1" }],
   };
@@ -165,7 +168,43 @@ describe("VAKTTEST 2026-11-29 (Kenneth: «direkte valg, som for reise») — typ
   });
 });
 
+describe("W4 (Kontrollør 2026-11-29) — typebytte mens tillegget står uten prosjekt", () => {
+  it("«Ingen» satt uten prosjekt, typen byttes til «Prosjekt»: nedtrekket står, Lagre sperret til et prosjekt er valgt", () => {
+    rendre({ medProsjektType: true });
+    redigerTillegg();
+    fireEvent.change(prosjekt()!, { target: { value: "" } });
+    fireEvent.change(within(dialog()).getByDisplayValue("Smusstillegg"), { target: { value: "ti2" } });
+    expect(prosjekt()).not.toBeNull();
+    expect(prosjekt()!.value).toBe("");
+    const uten = Array.from(prosjekt()!.options).find((o) => o.value === "")!;
+    expect(uten.disabled).toBe(true);
+    expect(within(dialog()).getByTestId("tillegg-uten-prosjekt").textContent).toBe(
+      "timer.tillegg.tilleggUtenProsjektKreverIngen",
+    );
+    expect(lagre().disabled).toBe(true);
+    fireEvent.change(prosjekt()!, { target: { value: "p1" } });
+    expect(lagre().disabled).toBe(false);
+    fireEvent.click(lagre());
+    expect(kall("oppdaterTilleggRad")).toMatchObject({ id: "t1", tilleggId: "ti2" });
+    expect(kall("oppdaterTilleggRad")).not.toHaveProperty("utenProsjekt");
+  });
+});
+
 describe("VAKTTEST 2026-11-29 — negativkontroll: «Prosjekt»-typen og prosjektkort-modus er uendret", () => {
+  it("prosjektkort-modus, nytt «Ingen»-tillegg fra en jobb: ingen prosjektvelger, sendes med kortets prosjekt og uten utenProsjekt", () => {
+    rendre({ modus: "prosjektkort" });
+    const kort = screen.getAllByRole("button").find((b) => b.textContent?.includes("TILL-001"));
+    fireEvent.click(kort!);
+    fireEvent.click(screen.getByRole("button", { name: "timer.prosjektkort.leggTil" }));
+    fireEvent.click(within(dialog()).getByText("Smusstillegg"));
+    expect(prosjekt()).toBeNull();
+    expect(within(dialog()).queryByTestId("tillegg-uten-prosjekt")).toBeNull();
+    fireEvent.click(lagre());
+    expect(kall("tilfoyTilleggRad")).toMatchObject({ projectId: "p1", tilleggId: "ti1", kortId: "k2" });
+    expect(kall("tilfoyTilleggRad")).not.toHaveProperty("utenProsjekt");
+    expect(kall("tilfoyTilleggRad")).not.toHaveProperty("fraDagskort");
+  });
+
   it("«Prosjekt»: ingen prosjektvelger, sendes med gruppens prosjekt", () => {
     rendre({ krav: "prosjekt" });
     nyttTillegg();
