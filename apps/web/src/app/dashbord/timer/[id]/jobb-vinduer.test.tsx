@@ -950,18 +950,66 @@ describe("O5 B — overtid deles automatisk ved lagring i prosjektkort-modus (§
     });
   });
 
-  it("vakt: dagskort-modus har den gule boksen med «Del raden» og lagrer én rad uten knappen", async () => {
+  /** Dagskort-modus: «Legg til timer-rad» 13:30–15:30 på en dag med 6 t, på `art`. */
+  function dagskortLeggTil(art: string) {
     dag6t("dagskort");
     fireEvent.click(screen.getAllByRole("button", { name: /timer\.detalj\.tilfoyTimer/ })[0]!);
     const dialog = screen.getByRole("dialog");
-    fireEvent.change(valgMed(dialog, "l1"), { target: { value: "l1" } });
+    fireEvent.change(valgMed(dialog, art), { target: { value: art } });
     fireEvent.change(valgMed(dialog, "a1"), { target: { value: "a1" } });
     settTid(dialog, "13:30", "15:30");
-    expect(within(dialog).getByRole("button", { name: "timer.overtidForslag.delKnapp" })).toBeTruthy();
+    return dialog;
+  }
+
+  // Kenneth 2026-11-28 «A, del automatisk» (27.11: «dag med over dagsnorm, overtid ble ikke
+  // registrert»): dagskort-modus deler ved lagring som prosjektkortet. Før: gul boks med
+  // «Del raden», og «Lagre» lagret 13:30–15:30 som én Timelønn-rad.
+  it("VAKTTEST 2026-11-29 (Kenneth: Godkjent steg 1–4 i testpanelet, runde 13) — dagskort-modus: «Lagre» deler 13:30–15:30 i 1,5 t Timelønn + 0,5 t overtid, uten knapp", async () => {
+    const dialog = dagskortLeggTil("l1");
+    expect(within(dialog).getByTestId("overtid-ved-lagring").textContent).toContain("timer.overtidForslag.delesVedLagring");
+    expect(within(dialog).queryByRole("button", { name: "timer.overtidForslag.delKnapp" })).toBeNull();
+    fireEvent.submit(dialog.querySelector("form")!);
+    await vi.waitFor(() => expect(timerKall()).toHaveLength(2));
+    const [normal, overtid] = timerKall();
+    expect(normal!.input).toMatchObject({ fraTid: "13:30", tilTid: "15:00", timer: 1.5, lonnsartId: "l1" });
+    expect(overtid).toMatchObject({
+      sti: "timer.dagsseddel.tilfoyTimerRad",
+      input: { fraTid: "15:00", tilTid: "15:30", timer: 0.5, lonnsartId: "ot" },
+    });
+  });
+
+  // RETUR 2 overtid A (Kenneth 2026-11-28 «1 del altid, men la arbeideren bytte overtid til normert
+  // timelønn»): i dagskortet står et artsbytte på den delte overtidsraden når tiden er uendret.
+  // Negativkontroll X1: `tidEndret || !kortModus` (dagskortet deler alltid) gjør testen rød.
+  it("VAKTTEST 2026-11-29 (Kenneth: Godkjent steg 1–4 i testpanelet, runde 13) — dagskort-modus: overtidsdelen byttet til Timelønn på uendret tid lagres som én Timelønn-rad, uten ny deling", async () => {
+    dag6t("dagskort", [
+      { id: "r3", fraTid: "13:30", tilTid: "15:00", timer: "1.5", createdAt: "2026-11-20T13:30:00.000Z" },
+      { id: "r4", fraTid: "15:00", tilTid: "15:30", timer: "0.5", lonnsartId: "ot", createdAt: "2026-11-20T15:00:00.000Z" },
+    ]);
+    const penn = screen
+      .getAllByTitle("handling.rediger")
+      .find((b) => b.closest("tr, li")?.textContent?.includes("15:30"));
+    fireEvent.click(penn!);
+    const dialog = screen.getByRole("dialog", { name: "timer.detalj.redigerTimerRad" });
+    expect(dialog.querySelector<HTMLInputElement>('input[type="time"]')!.value).toBe("15:00");
+    fireEvent.change(valgMed(dialog, "l1"), { target: { value: "l1" } });
     expect(within(dialog).queryByTestId("overtid-ved-lagring")).toBeNull();
     fireEvent.submit(dialog.querySelector("form")!);
     await vi.waitFor(() => expect(timerKall()).toHaveLength(1));
-    expect(timerKall()[0]!.input).toMatchObject({ fraTid: "13:30", tilTid: "15:30", timer: 2, lonnsartId: "l1" });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(timerKall()).toHaveLength(1);
+    expect(timerKall()[0]).toMatchObject({
+      sti: "timer.dagsseddel.oppdaterTimerRad",
+      input: { id: "r4", fraTid: "15:00", tilTid: "15:30", lonnsartId: "l1" },
+    });
+  });
+
+  it("VAKTTEST 2026-11-29 (Kenneth: Godkjent steg 1–4 i testpanelet, runde 13) — dagskort-modus: arbeideren har valgt overtidsart selv — én rad på den arten, ingen deling", async () => {
+    const dialog = dagskortLeggTil("ot");
+    expect(within(dialog).queryByTestId("overtid-ved-lagring")).toBeNull();
+    fireEvent.submit(dialog.querySelector("form")!);
+    await vi.waitFor(() => expect(timerKall()).toHaveLength(1));
+    expect(timerKall()[0]!.input).toMatchObject({ fraTid: "13:30", tilTid: "15:30", timer: 2, lonnsartId: "ot" });
   });
 });
 

@@ -253,7 +253,8 @@ export {
   velgOvertidLonnsart,
 } from "./lonnsregel";
 export type { ArbeidstidSegment, DognRad, OvertidLonnsartKandidat } from "./lonnsregel";
-export { foreslaOvertidSplitt, vurderOvertidSplitt } from "./overtidForslag";
+export { foreslaOvertidSplitt, vurderOvertidSplitt, tidEndretForOvertid } from "./overtidForslag";
+export type { OvertidTidFelt } from "./overtidForslag";
 export { regnJobbTid, validerJobbTid, erGyldigHhmm } from "./jobbTid";
 export type { JobbTidLinje, JobbTidFeil, JobbTidResultat } from "./jobbTid";
 export { tolkKlokkeslett } from "./klokkeslett";
