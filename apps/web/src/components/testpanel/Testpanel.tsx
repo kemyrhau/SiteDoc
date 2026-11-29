@@ -140,6 +140,23 @@ export function Testpanel() {
     };
   }, [høyde]);
 
+  // Kontrakten `--sitedoc-bunn-dekket` (ordre 2026-11-29 T2): panelets synlige høyde i px, så
+  // sider (useFlytendeListe) kan holde innhold over panelet. Måles med ResizeObserver, så både
+  // minimering og annen høydeendring meldes; fjernes når panelet avmonteres.
+  const [panelEl, setPanelEl] = useState<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!panelEl) return;
+    const html = document.documentElement;
+    const meld = () => html.style.setProperty("--sitedoc-bunn-dekket", `${Math.round(panelEl.getBoundingClientRect().height)}px`);
+    meld();
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(meld);
+    ro?.observe(panelEl);
+    return () => {
+      ro?.disconnect();
+      html.style.removeProperty("--sitedoc-bunn-dekket");
+    };
+  }, [panelEl, høyde]);
+
   const steg = runde ? aktivtSteg(runde) : null;
   const nøkkel = runde && steg ? kladdNøkkel(runde, steg.nr) : null;
 
@@ -164,6 +181,9 @@ export function Testpanel() {
   const venterAgent = steg?.status === "venter_agent";
   // `klar`: agenten venter på «Start steg» (Kenneth 2026-11-28: «styre stegene i mitt tempo»).
   const klar = steg?.status === "klar";
+  // `låst` gjelder bare Godkjent/Avvik og Neste. Merknad og forbedring kan alltid skrives
+  // (Kenneth 2026-11-29: «merknadvinduet er ikke aktivt. jeg kan ikke skrive der»); kladden
+  // står til den er lagret.
   const låst = !steg || venterAgent || klar || sender;
 
   // Agenten tar over siden: startrammen skjules.
@@ -242,6 +262,7 @@ export function Testpanel() {
         onAv={tegnAv}
       />
       <div
+        ref={setPanelEl}
         data-testid="testpanel"
         className="fixed inset-x-0 bottom-0 z-[9999] flex flex-col border-t-2 border-amber-500 bg-white text-sm text-gray-900 shadow-[0_-2px_8px_rgba(0,0,0,0.12)]"
         style={{ height: høyde }}
@@ -451,20 +472,18 @@ export function Testpanel() {
                   <textarea
                     aria-label="Merknad"
                     placeholder={vurdering === "avvik" ? "Merknad (påkrevd ved avvik)" : "Merknad"}
-                    disabled={låst}
                     value={merknad}
                     onChange={(e) => setMerknad(e.target.value)}
                     rows={2}
-                    className="rounded border border-gray-300 px-2 py-1 disabled:bg-gray-50"
+                    className="rounded border border-gray-300 px-2 py-1"
                   />
                   <textarea
                     aria-label="Forbedring"
                     placeholder="Forbedring (valgfri)"
-                    disabled={!steg || sender}
                     value={forbedring}
                     onChange={(e) => setForbedring(e.target.value)}
                     rows={2}
-                    className="rounded border border-gray-300 px-2 py-1 disabled:bg-gray-50"
+                    className="rounded border border-gray-300 px-2 py-1"
                   />
                   <div className="flex items-start gap-2">
                     <button
