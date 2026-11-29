@@ -106,6 +106,11 @@ export type AttSedel = {
    */
   attestertVisning?: boolean;
   fravaerKanAttesteres?: boolean;
+  /**
+   * RETUR 4 R10: serverens grunn til at radene uten prosjekt står igjen for brukeren
+   * («lonnsansvarlig»), null = hen kan attestere dem. Klienten regner aldri retten selv.
+   */
+  utenProsjektAttesteresAv?: "lonnsansvarlig" | null;
   /** D2h: kort-id-ene som får «↶ Angre del opp» (kort B fra «Del opp», regnet av serveren). */
   angreDelOppKort?: string[];
   /** w7 (B15): sedelen er attestantens egen og firmaet sier Nei — vises, men kan ikke attesteres/rettes. */
@@ -148,7 +153,7 @@ export interface AttDeps {
     tilleggskrav: string;
     tilByggherre: string;
     fravaerUtenProsjekt: string;
-    /** V4: tillegg uten prosjekt — «Uten prosjekt», aldri «Fravær». Utelatt → fraværsteksten. */
+    /** «Uten prosjekt», aldri «Fravær»: reise uten prosjekt (dagskort-modus punkt 4) og tillegg uten prosjekt (V4). Utelatt → fravær-teksten. */
     utenProsjekt?: string;
     /** Rad på et prosjekt brukeren ikke har tilgang til (R13: navnet sendes ikke). */
     annetProsjekt: string;
@@ -360,14 +365,18 @@ function byggDag(s: AttSedel, deps: AttDeps): AttDag {
 
   // `prosjekt`: objektet = navn og nummer; `null` med projectId = annet prosjekt uten
   // tilgang (prosjektlista, R13); `undefined` = ikke oppgitt (vare).
-  const felles = (projectId: string | null | undefined, prosjekt: MedProsjektnummer["project"], beriket: Partial<Beriket> & { externalCostObjectId?: string | null }) => ({
+  const felles = (projectId: string | null | undefined, prosjekt: MedProsjektnummer["project"], beriket: Partial<Beriket> & { externalCostObjectId?: string | null; erReise?: boolean | null }) => ({
     dato,
     ansatt,
     ansattnr,
     prosjektnummer: visProsjektnummer(prosjekt ?? null) || null,
     prosjekt:
       prosjekt?.name ??
-      (projectId === null ? deps.tekst.fravaerUtenProsjekt : projectId && prosjekt === null ? deps.tekst.annetProsjekt : ""),
+      (projectId === null
+        ? beriket.erReise && deps.tekst.utenProsjekt
+          ? deps.tekst.utenProsjekt
+          : deps.tekst.fravaerUtenProsjekt
+        : projectId && prosjekt === null ? deps.tekst.annetProsjekt : ""),
     avdeling,
     byggeplass: beriket.byggeplassNavn ?? null,
     underprosjekt: beriket.externalCostObjectId ? underprosjektTekst(beriket, deps.tekst.tilByggherre) : null,
@@ -1163,4 +1172,30 @@ export function flyttMaal(kort: AttKort, dagensKort: readonly AttKort[], utenTek
     ut.push({ kortId, nokkel: k.nokkel, navn: [under, tid].filter(Boolean).join(" · "), harTimerad: arbeid.length > 0 });
   }
   return ut;
+}
+
+/**
+ * RETUR 4 R10 (Kenneth 2026-11-29: «Ja, alle tre»): ventende linjer uten prosjekt som står igjen fordi
+ * serveren sier at lønnsansvarlig attesterer dem (`utenProsjektAttesteresAv`). Bare linjer utenfor
+ * konteksten — har brukeren retten, er listen tom.
+ */
+export function linjerForLonnsansvarlig(
+  linjer: readonly AttLinje[],
+  sedelFor: (sheetId: string) => AttSedel | undefined,
+  prosjektKontekst?: ReadonlySet<string>,
+): AttLinje[] {
+  return linjer.filter((l) => {
+    const s = sedelFor(l.sheetId);
+    return (
+      !!s &&
+      s.utenProsjektAttesteresAv === "lonnsansvarlig" &&
+      // RETUR 5 V2: bare timerlinjer (fravær, reise). Tillegg uten prosjekt attesteres av
+      // sedelens attestant (w1 V4); utlegg følger kortet.
+      l.kilde.type === "timer" &&
+      l.projectId === null &&
+      l.harHandling &&
+      l.ventende &&
+      !linjeIKontekst(l, s, prosjektKontekst)
+    );
+  });
 }

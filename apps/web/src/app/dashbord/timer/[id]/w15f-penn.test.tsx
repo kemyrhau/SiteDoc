@@ -236,12 +236,60 @@ describe("w15f — pennen på reiselinja (del H pkt. 24)", () => {
     expect(oppdaterKall().at(-1)).toMatchObject({ id: "rr", projectId: "p2", externalCostObjectId: null });
   });
 
-  it("prosjektfeltet er låst for en arbeidsrad", () => {
+  it("VAKT prosjektkort-modus (Kenneth 2026-11-29: «Ikke rør prosjektkort registreringen»): prosjektfeltet er låst for en arbeidsrad", () => {
     rendre([ARBEID1]);
     aapneForste();
     // L3a: arbeidslinja står i jobbskjemaet — blyanten i skjemaets hode.
     fireEvent.click(screen.getAllByTitle("timer.jobbSkjema.aapneVinduHint")[0]!);
     const d = screen.getByRole("dialog", { name: "timer.detalj.redigerTimerRad" });
+    expect(prosjektFelt(d).disabled).toBe(true);
+  });
+
+  // RETUR 4 R11 (Kenneth 2026-11-29: «Ja, alle tre» — en arbeidsrad skal kunne flyttes til et annet
+  // prosjekt når den er ført feil): åpent i dagskort-visning; «Uten prosjekt» er fortsatt bare reise.
+  const pennenPaaArbeid = () => {
+    for (const b of screen.getAllByRole("button").filter((x) => x.getAttribute("aria-expanded") === "false")) fireEvent.click(b);
+    const penn = Array.from(document.querySelectorAll('[title="handling.rediger"]')).find((b) =>
+      (b.closest("li, tr, [data-reiselinje]")?.textContent ?? "").includes("07:00–15:00"),
+    ) as HTMLElement;
+    fireEvent.click(penn);
+    return screen.getByRole("dialog", { name: "timer.detalj.redigerTimerRad" });
+  };
+
+  it("🔴 RETUR 4 R11 (Kenneth 2026-11-29: «Ja, alle tre»): i dagskort-modus er prosjektfeltet åpent for en arbeidsrad; bytte sender prosjekt, byggeplass og underprosjekt", async () => {
+    rendre([ARBEID1], "dagskort");
+    const d = pennenPaaArbeid();
+    expect(prosjektFelt(d).disabled).toBe(false);
+    expect(Array.from(prosjektFelt(d).options).some((o) => o.value === "")).toBe(false);
+    fireEvent.change(prosjektFelt(d), { target: { value: "p2" } });
+    await lagre(d);
+    expect(oppdaterKall().at(-1)).toMatchObject({ id: ARBEID1.id, projectId: "p2", externalCostObjectId: null });
+  });
+
+  it("🔴 RETUR 4 R11: overtid-delingen tar prosjektbyttet med på begge delene", async () => {
+    rendre([ARBEID1], "dagskort");
+    h.data["timer.lonnsart.list"] = [
+      { id: "l1", navn: "Timelønn", type: "ordinaer", aktiv: true, satsEnhet: "time", overtidsnivaa: null, rekkefolge: 1 },
+      { id: "lo", navn: "Overtid 50%", type: "ordinaer", aktiv: true, satsEnhet: "time", overtidsnivaa: 50, rekkefolge: 2 },
+    ];
+    h.data["organisasjon.hentEffektivArbeidstid"] = { dagsnorm: 7.5, pauseReferanse: "ankomst", pauseEtterTimer: 4 };
+    cleanup();
+    render(<Side />);
+    const d = pennenPaaArbeid();
+    fireEvent.change(prosjektFelt(d), { target: { value: "p2" } });
+    const slutt = Array.from(d.querySelectorAll('input[type="time"]')).find((i) => (i as HTMLInputElement).value === "15:00") as HTMLInputElement;
+    fireEvent.change(slutt, { target: { value: "17:00" } });
+    await lagre(d);
+    await new Promise((r) => setTimeout(r, 0));
+    const ny = h.kall.filter((k) => k.sti === "timer.dagsseddel.tilfoyTimerRad").map((k) => k.input as Record<string, unknown>);
+    expect(ny.at(-1)).toMatchObject({ projectId: "p2", lonnsartId: "lo" });
+    expect(oppdaterKall().at(-1)).toMatchObject({ id: ARBEID1.id, projectId: "p2" });
+  });
+
+  it("negativkontroll R11: fravær uten prosjekt har låst prosjektfelt i dagskort-modus", () => {
+    const FRAVAER: Rad = { ...ARBEID1, id: "rf", projectId: null, utenProsjekt: true, kortId: null, byggeplassId: null, externalCostObjectId: null } as Rad;
+    rendre([FRAVAER], "dagskort");
+    const d = pennenPaaArbeid();
     expect(prosjektFelt(d).disabled).toBe(true);
   });
 

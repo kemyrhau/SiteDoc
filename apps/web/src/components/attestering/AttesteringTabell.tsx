@@ -47,6 +47,7 @@ import {
   filtrerModell,
   grupperModell,
   linjeIKontekst,
+  linjerForLonnsansvarlig,
   flyttMaal,
   linjeSpenn,
   linjeVarsel,
@@ -431,6 +432,7 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
     return (
       <span className="flex items-center gap-1">
         {s && egenMerke(s)}
+        {!laast(sedelFor(kort.sheetId)) && ventende.length === 0 && lonnsansvarligMerke(kort.linjer)}
         {!laast(sedelFor(kort.sheetId)) && ventende.length > 0 && (
           <>
             {handlingKnapp({ ikon: <Check className="h-4 w-4" />, tekst: t("timer.attestering.tabell.attesterKort"), tittel: sperre ?? undefined, disabled: opptatt || !!sperre, onClick: () => attester(slaaSammen(ventende)), farge: "text-green-700 hover:bg-green-50" })}
@@ -440,6 +442,19 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
         {kortGjenaapne(kort)}
         {/* «Etter prosjekt» har ingen dagsrad, så lenken til sedelen står på kortet. */}
         {gruppering === "prosjekt" && sedelLenke(kort.sheetId)}
+      </span>
+    );
+  }
+
+  /**
+   * RETUR 4 R10: der ✓ ellers står — nedtonet «Attesteres av lønnsansvarlig» når serveren sier at
+   * linjene uten prosjekt står igjen for brukeren.
+   */
+  function lonnsansvarligMerke(linjer: readonly AttLinje[]): ReactNode {
+    if (linjerForLonnsansvarlig(linjer, sedelFor, prosjektKontekst).length === 0) return null;
+    return (
+      <span className="whitespace-nowrap text-xs text-gray-400" data-testid="attesteres-av-lonnsansvarlig">
+        {t("timer.attestering.tabell.attesteresAvLonnsansvarlig")}
       </span>
     );
   }
@@ -471,13 +486,16 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
       const linjer = dag.kort.flatMap((k) => k.linjer);
       const egne = byggUtvalg(linjer, sedelFor, prosjektKontekst);
       const attesterte = slaaSammen(linjer.filter((l) => iKontekst(l) && l.harHandling && l.attestert));
+      // RETUR 4 R10: linjene uten prosjekt som lønnsansvarlig attesterer, meldes når dagen attesteres.
+      const igjen = linjerForLonnsansvarlig(linjer, sedelFor, prosjektKontekst).length;
       return (
         <span className="flex items-center gap-1">
           {slettetMerke?.(s.id)}
           {egenMerke(s)}
+          {!laast(s) && egne.antallLinjer === 0 && lonnsansvarligMerke(linjer)}
           {!laast(s) && egne.antallLinjer > 0 && (
             <>
-              <Button size="sm" className="whitespace-nowrap" onClick={() => attester(egne.radIder)} disabled={opptatt} title={t("timer.attestering.tabell.attesterDineProsjekter")} aria-label={t("timer.attestering.tabell.attesterDineProsjekter")}>
+              <Button size="sm" className="whitespace-nowrap" onClick={() => { attester(egne.radIder); setMelding(igjen > 0 ? t("timer.attestering.tabell.staarIgjenLonnsansvarlig", { count: igjen }) : null); }} disabled={opptatt} title={t("timer.attestering.tabell.attesterDineProsjekter")} aria-label={t("timer.attestering.tabell.attesterDineProsjekter")}>
                 <Check className="mr-1 h-3.5 w-3.5" />
                 {t("timer.attestering.attester")}
               </Button>

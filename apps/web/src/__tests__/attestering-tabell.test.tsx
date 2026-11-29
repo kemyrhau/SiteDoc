@@ -438,6 +438,35 @@ const treProsjekter = () =>
     ],
   });
 
+// RETUR 4 R10 (Kenneth 2026-11-29: «Ja, alle tre»): serveren sender grunnen pr. sedel; klienten regner ikke ut retten.
+const medUtenProsjekt = (grunn: "lonnsansvarlig" | null) =>
+  sedel({
+    utenProsjektAttesteresAv: grunn,
+    timer: [timer("t1"), timer("t2", { projectId: null, project: null, kortId: null, fraTid: null, tilTid: null })],
+  });
+
+describe("R10 — rader uten prosjekt attesteres av lønnsansvarlig", () => {
+  it("🔴 prosjektlederen ser merket, og Attester på dagen melder hvor mange som står igjen", () => {
+    const { container, getByRole, getByText } = visMed([medUtenProsjekt("lonnsansvarlig")], { prosjektKontekst: new Set(["pA"]) });
+    expect(container.querySelector('[data-testid="attesteres-av-lonnsansvarlig"]')).not.toBeNull();
+    fireEvent.click(getByRole("button", { name: /attesterDineProsjekter/ }));
+    expect(kallTil("attesterRader")[0]!.input).toEqual({ radIder: { timerIder: ["t1"], maskinIder: [], tilleggIder: [] } });
+    expect(getByText(/staarIgjenLonnsansvarlig/)).toBeTruthy();
+  });
+
+  it("negativkontroll: uten grunn fra serveren vises verken merket eller meldingen", () => {
+    const { container, getByRole, queryByText } = visMed([medUtenProsjekt(null)], { prosjektKontekst: new Set(["pA"]) });
+    expect(container.querySelector('[data-testid="attesteres-av-lonnsansvarlig"]')).toBeNull();
+    fireEvent.click(getByRole("button", { name: /attesterDineProsjekter/ }));
+    expect(queryByText(/staarIgjenLonnsansvarlig/)).toBeNull();
+  });
+
+  it("negativkontroll: firmaet (ingen kontekst) attesterer raden selv — intet merke", () => {
+    const { container } = visMed([medUtenProsjekt("lonnsansvarlig")]);
+    expect(container.querySelector('[data-testid="attesteres-av-lonnsansvarlig"]')).toBeNull();
+  });
+});
+
 describe("T30/R13 — prosjektlederen er låst til sine prosjekter", () => {
   it("🔴 mengde: linjene på pA og pB kan velges, pC står nedtonet; dagens Attester tar pA og pB", () => {
     const { container, getByRole } = visMed([treProsjekter()], { prosjektKontekst: new Set(["pA", "pB"]) });
@@ -2463,5 +2492,37 @@ describe("D2b — flytt en linje til et annet kort", () => {
     fireEvent.click(panel.querySelector("[data-tilleggslinje] [data-flytt-knapp]") as HTMLElement);
     act(() => kallTil("flyttLinjeTilKort")[0]!.opts!.onError!({ message: "Målkortet har linjer som ikke venter" }));
     expect(panel.textContent).toContain("Målkortet har linjer som ikke venter");
+  });
+});
+
+import { linjerForLonnsansvarlig, type AttLinje } from "@/components/attestering/attestering-tabell";
+
+describe("RETUR 5 V2 — lønnsansvarlig teller bare timerlinjer uten prosjekt", () => {
+  // Etter w1 V4 attesteres tillegg uten prosjekt av sedelens attestant — de står ikke igjen.
+  const s = { utenProsjektAttesteresAv: "lonnsansvarlig", egneTimer: false, fravaerKanAttesteres: false } as unknown as AttSedel;
+  const lin = (type: "timer" | "tillegg" | "utlegg", nokkel: string) =>
+    ({ nokkel, sheetId: "s1", projectId: null, harHandling: true, ventende: true, kilde: { type } }) as unknown as AttLinje;
+  const tell = (linjer: AttLinje[]) => linjerForLonnsansvarlig(linjer, () => s, new Set(["pA"])).map((l) => l.nokkel);
+
+  it("tillegg og utlegg uten prosjekt telles ikke", () => {
+    expect(tell([lin("tillegg", "tl"), lin("utlegg", "u")])).toEqual([]);
+  });
+  it("negativkontroll: timerlinjen (fravær/reise) uten prosjekt telles fortsatt", () => {
+    expect(tell([lin("timer", "t"), lin("tillegg", "tl"), lin("utlegg", "u")])).toEqual(["t"]);
+  });
+});
+
+describe("Samkjøring w1 V4 + reise — fravær og «Ingen»-tillegg på samme sedel", () => {
+  const blandet = () =>
+    sedel({
+      utenProsjektAttesteresAv: "lonnsansvarlig",
+      timer: [timer("t1"), timer("t2", { projectId: null, project: null, kortId: null, fraTid: null, tilTid: null })],
+      tillegg: [{ id: "g9", tilleggId: "x", antall: "1", kortId: null, projectId: null, project: null, attestertStatus: "pending", externalCostObjectId: null, sheetTimerId: null } as never],
+    });
+  it("🔴 «Ingen»-tillegget får aldri «Attesteres av lønnsansvarlig» — bare fraværet står igjen", () => {
+    const { getByRole, getByText } = visMed([blandet()], { prosjektKontekst: new Set(["pA"]) });
+    fireEvent.click(getByRole("button", { name: /attesterDineProsjekter/ }));
+    // Bare fraværsraden står igjen for lønnsansvarlig; tillegget teller ikke (V2).
+    expect(getByText(/staarIgjenLonnsansvarlig/).textContent).toContain('"count":1');
   });
 });

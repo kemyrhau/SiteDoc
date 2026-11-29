@@ -769,6 +769,8 @@ export type { ReiseKortJobb, ReiseKortReise, ReiseKortArbeidsrad } from "./reise
 // Fravær uten prosjekt (kort-id-spec § 11.2).
 export {
   validerUtenProsjekt,
+  utenProsjektArt,
+  type UtenProsjektArt,
   UTEN_PROSJEKT_MELDING,
   type UtenProsjektGrunn,
   type UtenProsjektRad,

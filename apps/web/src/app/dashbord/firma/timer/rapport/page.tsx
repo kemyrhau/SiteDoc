@@ -1477,7 +1477,7 @@ function Detaljvisning({
                 .slice()
                 .sort((a, b) => b.timer - a.timer)
                 .map((p) => (
-                  <tr key={p.prosjektId} className="border-t border-gray-100 first:border-t-0">
+                  <tr key={p.prosjektId ?? `uten:${p.prosjektNavn}`} className="border-t border-gray-100 first:border-t-0">
                     <td className="py-1 text-gray-700">
                       {p.prosjektNavn}
                       {p.internProsjektNummer && (

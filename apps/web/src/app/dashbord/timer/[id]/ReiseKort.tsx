@@ -222,6 +222,7 @@ export function ReiseKort({
   jobbKortId,
   jobbFordeling,
   kortModus = false,
+  tillatUtenProsjekt = false,
   rad,
   onAapneSted,
   onLukk,
@@ -230,7 +231,8 @@ export function ReiseKort({
   organizationId: string;
   /** Sedelens dato (YYYY-MM-DD). */
   dato: string;
-  projectId: string;
+  /** null = vinduet er åpnet fra gruppen uten prosjekt (Dagskort-modus punkt 4). */
+  projectId: string | null;
   /** w15b: prosjektene arbeideren kan føre timer på («Hvor kjørte du til?»). Runde 2 («Annet
    *  sted»): `type` «internt» og navnet «Internt arbeid» gir forslaget. */
   prosjekter: readonly { id: string; name?: string | null; type?: string | null }[];
@@ -267,6 +269,12 @@ export function ReiseKort({
   /** O12 pkt 3: vinduet er åpnet fra et prosjektkort (prosjektkort-visning). Prosjekt og
    *  byggeplass er kortets og vises som tekst; reisen lagres i kortet `jobbKortId`. */
   kortModus?: boolean;
+  /**
+   * Dagskort-modus punkt 4 (vedtak-timer-web.md, Kenneth 2026-11-28: «reise kan starte dersom man
+   * skal på kurs eller møte. Da er ikke prosjekt opprettet»): prosjektvelgeren har valget
+   * «Uten prosjekt». Bare dagskort-visning — prosjektkort-visningen røres ikke. Utelatt = som før.
+   */
+  tillatUtenProsjekt?: boolean;
   /** O14 pkt 2 (R2): reisen pennen åpnet — vinduet redigerer den i stedet for å føre en ny.
    *  Utelatt = ny reise (som før). */
   rad?: ReiseKortRedigerRad;
@@ -301,7 +309,13 @@ export function ReiseKort({
   // O14 pkt 4 (R5): «Hva gjorde du?» — påkrevd når reisen står alene i kortet.
   const [beskrivelse, setBeskrivelse] = useState(redigering?.beskrivelse ?? "");
   // w15b: «Hvor kjørte du til?» — fylt ut fra jobben, kan byttes.
-  const [prosjektId, setProsjektId] = useState(projectId);
+  // Dagskort-modus punkt 4: null = «Uten prosjekt». Åpnet fra et prosjekt → prosjektet foreslås.
+  const [prosjektId, setProsjektId] = useState<string | null>(projectId);
+  const utenProsjekt = tillatUtenProsjekt && prosjektId === null;
+  // Dagskort-modus punkt 4 (Kenneth: «Dersom reise startet fra innlogget prosjekt, foreslås prosjekt»):
+  // vinduet åpnet uten prosjekt foreslår «Uten prosjekt»; fra et prosjekt foreslås prosjektet.
+  const utenProsjektForslag = tillatUtenProsjekt && projectId === null;
+  const prosjektTekst = (id: string | null) => (id ? prosjektNavn(id) : t("timer.detalj.utenProsjekt"));
   // O16 pkt 1: kontoret i oppmøtested-feltet. null = dagens oppmøtested.
   const [annetKontorId, setAnnetKontorId] = useState<string | null>(null);
   // Runde 2 («Annet sted»): stedet arbeideren skriver, og «Fra» (undefined = dagens oppmøtested).
@@ -364,14 +378,18 @@ export function ReiseKort({
   // Forvalgt byggeplass fra jobben erstatter auto-forslaget (jobben er stedet).
   const bp = useRadByggeplass({
     byggeplasser,
-    projectId: prosjektId,
+    // Uten prosjekt: ingen byggeplass å velge (feltet skjules — 0 kandidater).
+    projectId: prosjektId ?? "",
     rad: redigering
       ? { byggeplassId: redigering.byggeplassId }
       : forvalgtByggeplassId !== undefined
         ? { byggeplassId: forvalgtByggeplassId }
         : undefined,
   });
-  const { data: ecoer } = trpc.eksternKostObjekt.list.useQuery({ projectId: reiseProsjektId, organizationId });
+  const { data: ecoer } = trpc.eksternKostObjekt.list.useQuery(
+    { projectId: reiseProsjektId ?? "", organizationId },
+    { enabled: !!reiseProsjektId },
+  );
 
   // O20/O21/O23: kortets rader slik kantflyttingen og følge-reglene ser dem.
   const kantRader = dagsrader.flatMap((r) =>
@@ -383,8 +401,9 @@ export function ReiseKort({
   // følger (O21/O23) og flytter (O20). Fra kortet: kortets jobb, som før. Fra dagskort (ingen
   // kort-id): dagens jobber i samme prosjekt, tidligste først. Redigering: ingen.
   // RETUR 1 R2-3: «Annet sted» følger dagens jobb uansett prosjekt (reisen får eget kort).
+  // Dagskort-modus punkt 4: en reise uten prosjekt står ikke i en jobb — ingen følge/flytting.
   const kandidatKort: string[] =
-    redigering
+    redigering || utenProsjekt
       ? []
       : iKort
         ? jobbKortId
@@ -554,7 +573,9 @@ export function ReiseKort({
       ? t("timer.reiseKort.sperre.paaKontor", {
           kontor: reise.kontorNavn(paaKontor.kontorId),
           tid: paaKontor.tilTid,
-          byggeplass: (byggeplasser ?? []).find((b) => b.id === bp.byggeplassId)?.name ?? prosjektNavn(prosjektId),
+          byggeplass:
+            (byggeplasser ?? []).find((b) => b.id === bp.byggeplassId)?.name ??
+            prosjektTekst(prosjektId),
         })
     : overlapp
       ? overlapp.projectId
@@ -605,7 +626,7 @@ export function ReiseKort({
     : null;
   // O12 pkt 12: linja «havner i» finnes ikke i prosjektkort-visning — reisen står i kortet.
   const havner =
-    !iKort && regelStatus === "klar" && resultat.spor && tid.fraTid
+    !iKort && !utenProsjekt && reiseProsjektId && regelStatus === "klar" && resultat.spor && tid.fraTid
       ? reiseHavnerI({
           rader: dagsrader,
           andreRader,
@@ -767,6 +788,8 @@ export function ReiseKort({
     !jobbManglerBeskrivelse([...kortRaderBeskrivelse, somRad("x")]);
   const beskrivelseMangler = beskrivelsePakrevd && beskrivelse.trim() === "";
 
+  // Dagskort-modus punkt 4: en reise uten prosjekt over midnatt deles ikke (ikke bygget) — sperre.
+  const utenProsjektMidnatt = utenProsjekt && !!deling;
   // O14 pkt 2: redigering lagrer radens tid; lønnsarten trengs bare når «Føres som» byttes.
   const kanLagreRedigering =
     !!redigering &&
@@ -788,6 +811,7 @@ export function ReiseKort({
     !kontorKonflikt &&
     !manglerKontor &&
     !manglerSted &&
+    !utenProsjektMidnatt &&
     !overforingMut.isPending &&
     !!aktivitetId &&
     !!resultat.spor &&
@@ -808,6 +832,7 @@ export function ReiseKort({
     !kontorKonflikt &&
     !manglerKontor &&
     !manglerSted &&
+    !utenProsjektMidnatt &&
     !overforingMut.isPending &&
     !!aktivitetId &&
     !!resultat.spor &&
@@ -859,6 +884,8 @@ export function ReiseKort({
             ? t("timer.reiseKort.sperre.velgKontor")
           : manglerSted
             ? t("timer.reiseKort.sperre.manglerSted")
+          : utenProsjektMidnatt
+            ? t("timer.reiseKort.sperre.utenProsjektMidnatt")
           : kontorKonflikt && kontorSperreTekst
             ? kontorSperreTekst
             : !aktivitetId
@@ -936,7 +963,8 @@ export function ReiseKort({
     }
     // O19 pkt 23–24: over midnatt → to rader, del 1 til 24:00 og del 2 fra 00:00.
     if (deling) {
-      if (!s.reiseKilde || !s.reiseRegel) return;
+      // Dagskort-modus punkt 4: en reise uten prosjekt over midnatt er ikke bygget (sperret i kanLagre).
+      if (!s.reiseKilde || !s.reiseRegel || !reiseProsjektId) return;
       tilfoyDelt.mutate({
         sheetId,
         vei: deling.vei,
@@ -964,6 +992,9 @@ export function ReiseKort({
       // O25: en ny rad fra reisevinduet er reise — også når lønnsarten er en arbeids-lønnsart.
       erReise: true,
       projectId: reiseProsjektId,
+      // Dagskort-modus punkt 4: «Uten prosjekt» — serveren håndhever regelen (ingen prosjekt,
+      // byggeplass, underprosjekt eller maskin; ingen kort).
+      ...(utenProsjekt ? { utenProsjekt: true } : {}),
       lonnsartId: resultat.klassifisering.lonnsartId,
       aktivitetId,
       timer: tid.timer,
@@ -1105,7 +1136,8 @@ export function ReiseKort({
     // Runde 2 («Annet sted»): forslaget er firmaets «Internt arbeid», uten byggeplass. Tilbake til
     // en annen retning gir prosjektet og byggeplassen vinduet ble åpnet med.
     if (v.type === "annetSted") {
-      setProsjektId(interntForslag ?? projectId);
+      // Dagskort-modus punkt 4: åpnet uten prosjekt → «Uten prosjekt» står (kurs/møte).
+      setProsjektId(utenProsjektForslag ? null : (interntForslag ?? projectId));
       setEcoId(null);
       bp.setByggeplassId(null);
       // Runde 4: mellom «Annet sted» og «Hjemreise fra {sted}» følger ikke stedet med.
@@ -1119,7 +1151,9 @@ export function ReiseKort({
       bp.setByggeplassId(
         forvalgtByggeplassId !== undefined
           ? forvalgtByggeplassId
-          : velgStandardByggeplass({ gjeldende: null, kandidater: byggeplasserForProsjekt(byggeplasser, projectId), toppbar: null }),
+          : projectId
+            ? velgStandardByggeplass({ gjeldende: null, kandidater: byggeplasserForProsjekt(byggeplasser, projectId), toppbar: null })
+            : null,
       );
     }
     // Reisevinduet punkt 33 (B33 A, Kenneth 2026-11-28: «4.ii. Ja, men hvis forslaget er feil, la arbeider
@@ -1156,12 +1190,13 @@ export function ReiseKort({
     nullstillDatoer();
     nullstillTider();
   }
-  function byttProsjekt(id: string) {
+  function byttProsjekt(id: string | null) {
     setProsjektId(id);
     // Underprosjektet hører til prosjektet; byggeplassen foreslås på nytt for det nye.
+    // Dagskort-modus punkt 4: «Uten prosjekt» (null) tømmer byggeplass og underprosjekt.
     setEcoId(null);
     bp.setByggeplassId(
-      velgStandardByggeplass({ gjeldende: null, kandidater: byggeplasserForProsjekt(byggeplasser, id), toppbar: null }),
+      id ? velgStandardByggeplass({ gjeldende: null, kandidater: byggeplasserForProsjekt(byggeplasser, id), toppbar: null }) : null,
     );
     // Punkt 32: en lagret reise beholder tidene sine når prosjektet byttes.
     if (!redigering) nullstillTider();
@@ -1188,11 +1223,15 @@ export function ReiseKort({
       </label>
       <SokbarNedtrekk
         id="reise-prosjekt"
-        value={prosjektId}
-        onChange={(e) => byttProsjekt(e.target.value)}
+        value={prosjektId ?? ""}
+        onChange={(e) => byttProsjekt(e.target.value || null)}
         className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
       >
-        {!prosjekter.some((p) => p.id === prosjektId) && <option value={prosjektId}>{prosjektNavn(prosjektId)}</option>}
+        {/* Dagskort-modus punkt 4: «Uten prosjekt» — bare i dagskort-visning (`tillatUtenProsjekt`). */}
+        {tillatUtenProsjekt && <option value="">{t("timer.detalj.utenProsjekt")}</option>}
+        {prosjektId !== null && !prosjekter.some((p) => p.id === prosjektId) && (
+          <option value={prosjektId}>{prosjektNavn(prosjektId)}</option>
+        )}
         {prosjektValg.map((p) => (
           <option key={p.id} value={p.id}>
             {prosjektNavn(p.id)}
@@ -1207,7 +1246,7 @@ export function ReiseKort({
     <div data-testid="reise-kort-sted">
       <p className="text-sm text-gray-800">
         {[
-          prosjektNavn(prosjektId),
+          prosjektTekst(prosjektId),
           bp.byggeplassId ? ((byggeplasser ?? []).find((b) => b.id === bp.byggeplassId)?.name ?? null) : null,
         ]
           .filter(Boolean)
@@ -1528,7 +1567,7 @@ export function ReiseKort({
         {erAnnetSted &&
           (redigering && !prosjektKanByttes ? (
             <p data-testid="reise-annet-prosjekt" className="text-sm text-gray-800">
-              {prosjektNavn(prosjektId)}
+              {prosjektTekst(prosjektId)}
             </p>
           ) : (
             prosjektFelt

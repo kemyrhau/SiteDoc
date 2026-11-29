@@ -648,11 +648,13 @@ describe("Kenneth 2026-11-27: «La den følge» — ukoblet førermaskin i attes
     expect((await prismaTimer.sheetTimer.findUniqueOrThrow({ where: { id: reise.id } })).projectId).toBe(P2);
   });
 
-  it("arbeiderens vei: arbeid kan ikke bytte prosjekt, og reise med koblet vare avvises (begge sperrer står)", async () => {
+  // RETUR 4 R11 (Kenneth 2026-11-29: «Ja, alle tre»): arbeid kan bytte prosjekt i dagskort-modus, men
+  // koblet maskin sperrer fortsatt — nå med arbeidsteksten, ikke «Prosjektet kan bare byttes på en reise».
+  it("arbeiderens vei: arbeid med koblet maskin kan ikke bytte prosjekt, og reise med koblet vare avvises (begge sperrer står)", async () => {
     const o = await oppsettA7b();
     await prismaTimer.dailySheet.update({ where: { id: o.sid }, data: { status: "draft" } });
     await expect(dag().oppdaterTimerRad({ id: o.r1, projectId: P2, byggeplassId: null, externalCostObjectId: null, fraTid: "07:00", tilTid: "11:00" }))
-      .rejects.toThrow("Prosjektet kan bare byttes på en reise");
+      .rejects.toThrow("Timeraden har maskinen");
     const reise = await prismaTimer.sheetTimer.create({
       data: {
         sheetId: o.sid, projectId: P1, lonnsartId: REISE, aktivitetId: AKT, fraTid: "16:00", tilTid: "17:00",
