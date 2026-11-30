@@ -1095,7 +1095,7 @@ Hjemmel (Kenneth 2026-11-29, KLARSIGNAL V4): «direkte valg, som for reise»; te
 - 🔴 **Ikke bygget**: telefonen (visning og føring av tillegg uten prosjekt; `hentEndringerSiden` sender `projectId: null`) og prosjektkort-modus. Reise uten prosjekt er bygget (§ Reise uten prosjekt under). Samkjøringen står der.
 - **Tester:** `tilleggProsjektkrav.test.ts` (shared, 5), `timer/[id]/tillegg-uten-prosjekt.test.tsx` (web, 11: også typebytte uten prosjekt og nytt «Ingen»-tillegg i prosjektkort-modus), `tillegg-uten-prosjekt.integration.test.ts` (24, `sitedoc_w1`: også føring uten `fraDagskort`, «Prosjekt» P1 → P2, `attester`/`gjenaapneAttestering` og `hentForAttestering` på sedel med bare tillegg uten prosjekt). `tillegg-prosjektkrav.integration.test.ts`: «ukjent verdi» bruker nå `timerad` (`ingen` er gyldig). Negativkontroll: seks mutanter (typesperre, tillegg-regel = fraværsregel, firmakø, sync-settet, `erIngen`, direkte valg) gir hver minst én rød. RETUR 1 (Kontrollør): S15, S16, S8, W2, `fraDagskort` ved føring, og W4 (to) gir hver én rød.
 
-### Tillegg «Valgfritt»: «Føres mot» i tilleggslisten — 🟡 branch `fix/timer-tillegg-valgfritt` (2026-11-30), ikke merget
+### Tillegg «Valgfritt»: «Føres mot» i tilleggslisten — ✅ merget `76559952` (2026-11-30, `fix/timer-tillegg-valgfritt` @ `d595cccb`), ikke deployet
 
 Hjemmel (Kenneth 2026-11-30): «i bilde #1 vises ikke valg gjort i #2. dette er et problem for bruker» · «ordet ingen -> det betyr egentlig at smusstillegg kan føres mot alt, også ingen prosjekt. misvisende ord» · «2 , med hover som forklarer». Bare web og server; mobil, prosjektkort-modus og reglene er uendret.
 
