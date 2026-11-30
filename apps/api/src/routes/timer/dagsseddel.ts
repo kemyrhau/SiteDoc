@@ -190,6 +190,7 @@ import {
   validerTilleggUtenProsjekt,
   tilleggSomSperrerUtenProsjekt,
   TILLEGG_UTEN_PROSJEKT_MELDING,
+  fordelPauseVedSplitt,
 } from "@sitedoc/shared";
 import {
   klassifiserSyncRader,
@@ -1848,62 +1849,9 @@ export function vurderRadTimer(args: {
   return { pauseMin: pauseMinAngitt ?? 0, teller: "avvik", kast: false };
 }
 
-/**
- * RETUR 1 (V20-S) — fordel bærerens pause ved SPLITT av en timer-rad. Originalens
- * `pauseMin` flyttes til den delraden som KRYSSER pausevinduet (størst overlapp;
- * uavgjort → første; krysser ingen → første). De øvrige får 0. Σ fordeling =
- * `originalPauseMin` (bæreren forsvinner ikke og dupliseres ikke), og timetallet
- * på delradene (klient-oppgitt, sum-validert mot originalen) røres aldri — kun
- * HVILKEN delrad som eier fradrags-markøren flyttes. Returnerer pauseMin pr.
- * delrad i samme rekkefølge som input.
- */
-export function fordelPauseVedSplitt(
-  nyeRader: readonly {
-    fraTid?: string | null;
-    tilTid?: string | null;
-    timer?: number;
-  }[],
-  originalPauseMin: number,
-  pauseVindu: string,
-): number[] {
-  const fordeling = new Array<number>(nyeRader.length).fill(0);
-  if (originalPauseMin <= 0 || nyeRader.length === 0) return fordeling;
-  // ORDRE 2026-11-13: delraden hvis timetall alt bærer HELE pausen
-  // (timer = spenn − pause) eier markøren — pausen ligger i raden, ikke i et
-  // klokkevindu. Ingen slik delrad → størst overlapp mot vinduet (gamle rader).
-  const baererIdx = nyeRader.findIndex((r) => {
-    if (!r.fraTid || !r.tilTid || r.timer === undefined) return false;
-    const spenn = hhmmTilMin(r.tilTid) - hhmmTilMin(r.fraTid);
-    return (
-      spenn > originalPauseMin &&
-      Math.abs(r.timer - (spenn - originalPauseMin) / 60) <= PAUSE_TOLERANSE
-    );
-  });
-  if (baererIdx >= 0) {
-    fordeling[baererIdx] = originalPauseMin;
-    return fordeling;
-  }
-  const pauseFraMin = hhmmTilMin(pauseVindu);
-  let beste = -1;
-  let besteOverlapp = 0;
-  for (let i = 0; i < nyeRader.length; i++) {
-    const r = nyeRader[i]!;
-    if (!r.fraTid || !r.tilTid) continue;
-    const ov = pauseOverlappMin(
-      hhmmTilMin(r.fraTid),
-      hhmmTilMin(r.tilTid),
-      pauseFraMin,
-      originalPauseMin,
-    );
-    if (ov > besteOverlapp) {
-      besteOverlapp = ov;
-      beste = i;
-    }
-  }
-  // Krysser ingen delrad vinduet → bæreren legges på første rad (RETUR punkt 1).
-  fordeling[beste >= 0 ? beste : 0] = originalPauseMin;
-  return fordeling;
-}
+// RETUR 1 (V20-S): `fordelPauseVedSplitt` bor i shared (`utils/splittPause.ts`) — samme regel
+// for klienten som regner delenes timer fra klokka. Re-eksporteres for testene.
+export { fordelPauseVedSplitt };
 
 /** PK4a — interaktiv avvisning når timetallet ikke stemmer med oppgitt pause. */
 /**
