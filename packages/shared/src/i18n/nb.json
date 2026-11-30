@@ -6249,13 +6249,18 @@
   "timer.splitt.folgerMed.vareSynketOffline": "Varen er sendt og blir på del 1 uten nett.",
   "timer.splitt.folgerMed.vareSynketDel1": "Varen er sendt. Del 1 må beholde noe av den.",
   "firma.timer.tillegg.foresMot": "Føres mot",
-  "firma.timer.tillegg.foresMotHjelp": "Gjelder dagskortet. Timeraden bestemmer jobben, underprosjektet og byggeplassen tillegget kostnadsføres på; «Prosjekt» fører det på prosjektet uten fordeling. Med «Prosjekt og timerad» kan tillegget ikke lagres uten en timerad. Prosjektkortet er uendret.",
+  "firma.timer.tillegg.foresMotHjelp": "Gjelder dagskortet. Timeraden bestemmer jobben, underprosjektet og byggeplassen tillegget kostnadsføres på; «Prosjekt» fører det på prosjektet uten fordeling, og «Ingen» fører det uten prosjekt. Med «Prosjekt og timerad» kan tillegget ikke lagres uten en timerad.",
   "firma.timer.tillegg.prosjektkrav.prosjekt": "Prosjekt",
   "firma.timer.tillegg.prosjektkrav.prosjekt_og_timerad": "Prosjekt og timerad",
   "firma.timer.tillegg.hjelp.foresMot.tittel": "Føres mot",
-  "firma.timer.tillegg.hjelp.foresMot.tekst": "Velg hva tillegget skal føres mot i dagskortet. Timeraden bestemmer jobben, underprosjektet og byggeplassen tillegget kostnadsføres på; «Prosjekt» fører det på prosjektet uten fordeling. «Prosjekt»: tillegget føres mot prosjektet, og timerad er valgfri. «Prosjekt og timerad»: arbeideren må velge timeraden tillegget hører til før det kan lagres. Siste timerad er forvalgt, og tillegget står på timeradens byggeplass og følger timeraden når den flyttes. Prosjektkortet og telefonen er ikke berørt ennå.",
+  "firma.timer.tillegg.hjelp.foresMot.tekst": "Velg hva tillegget skal føres mot i dagskortet. Timeraden bestemmer jobben, underprosjektet og byggeplassen tillegget kostnadsføres på; «Prosjekt» fører det på prosjektet uten fordeling. «Prosjekt»: tillegget føres mot prosjektet, og timerad er valgfri. «Prosjekt og timerad»: arbeideren må velge timeraden tillegget hører til før det kan lagres. Siste timerad er forvalgt, og tillegget står på timeradens byggeplass og følger timeraden når den flyttes. «Ingen»: tillegget føres uten prosjekt, for eksempel en kostnad på en reise uten prosjekt. Arbeideren kan likevel velge et prosjekt.",
   "timer.tillegg.timeradPaakrevd": "Dette tillegget føres mot en timerad. Velg timeraden det hører til.",
   "timer.tillegg.timeradPaakrevdIngen": "Dette tillegget føres mot en timerad. Registrer timer på prosjektet først.",
   "timer.tillegg.byggeplassFraTimerad": "Byggeplass: {{navn}} (fra timeraden)",
-  "timer.tillegg.byggeplassFraTimeradHjelp": "Står timeraden på feil byggeplass, flytt timeraden eller velg en annen timerad."
+  "timer.tillegg.byggeplassFraTimeradHjelp": "Står timeraden på feil byggeplass, flytt timeraden eller velg en annen timerad.",
+  "firma.timer.tillegg.prosjektkrav.ingen": "Ingen",
+  "timer.detalj.utenProsjekt": "Uten prosjekt",
+  "timer.tillegg.utenProsjektTekst": "Føres uten prosjekt.",
+  "timer.tillegg.tilleggUtenProsjektKreverIngen": "Dette tillegget føres mot et prosjekt. Velg prosjektet det hører til.",
+  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Et tillegg uten prosjekt kan ikke ha byggeplass, underprosjekt eller timerad."
 }

@@ -377,6 +377,7 @@ export default function TimerRapportSide() {
       prosjektId: valgtProsjektId || undefined,
       ansattId: valgtAnsattId || undefined,
       fravaerEtikett: t("timer.detalj.fravaerUtenProsjekt"),
+      utenProsjektEtikett: t("timer.detalj.utenProsjekt"),
     },
     { enabled: !!orgId && harTimer },
   );
@@ -394,6 +395,7 @@ export default function TimerRapportSide() {
         prosjektId: valgtProsjektId || undefined,
         ansattId: valgtAnsattId || undefined,
         fravaerEtikett: t("timer.detalj.fravaerUtenProsjekt"),
+        utenProsjektEtikett: t("timer.detalj.utenProsjekt"),
         // Skjermen viser alle rader (ordre (31) gjelder eksporten, ikke skjermen).
         taMedUattesterte: true,
       },
@@ -549,6 +551,7 @@ export default function TimerRapportSide() {
           prosjektId: valgtProsjektId || undefined,
           ansattId: valgtAnsattId || undefined,
           fravaerEtikett: t("timer.detalj.fravaerUtenProsjekt"),
+          utenProsjektEtikett: t("timer.detalj.utenProsjekt"),
           firmanavn: valgtFirma?.name ?? "firma",
           filnavn: `SiteDoc-${t("firma.timer.rapport.pdf.filnavn")}-${fra}-${til}.pdf`,
           footerGenerert: t("firma.timer.rapport.pdf.footerGenerert", {
@@ -588,6 +591,7 @@ export default function TimerRapportSide() {
         prosjektId: valgtProsjektId || undefined,
         ansattId: valgtAnsattId || undefined,
         fravaerEtikett: t("timer.detalj.fravaerUtenProsjekt"),
+        utenProsjektEtikett: t("timer.detalj.utenProsjekt"),
         kunEksporterbare: true,
         // Ordre (31): aggregat-arkene får SAMME radutvalg som detalj-arkene.
         taMedUattesterte: cfg.taMedUattesterte,
@@ -619,6 +623,7 @@ export default function TimerRapportSide() {
           prosjektId: valgtProsjektId || undefined,
           ansattId: valgtAnsattId || undefined,
           fravaerEtikett: t("timer.detalj.fravaerUtenProsjekt"),
+          utenProsjektEtikett: t("timer.detalj.utenProsjekt"),
           taMedUattesterte: cfg.taMedUattesterte,
         });
         await mod.eksporterXlsx(input, detalj, t, {

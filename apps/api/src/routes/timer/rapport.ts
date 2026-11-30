@@ -50,9 +50,12 @@ const periodeSchema = z.object({
   // Kort-id-spec § 11.4 (FM10): navnet på fravær uten prosjekt, oversatt fra
   // klienten (ingen server-i18n). Utelatt → «Fravær» (samme mønster som «(ukjent)»).
   fravaerEtikett: z.string().max(60).optional(),
+  // V4 (2026-11-29): navnet på et tillegg uten prosjekt («Uten prosjekt», aldri «Fravær»).
+  utenProsjektEtikett: z.string().max(60).optional(),
 });
 
 const FRAVAER_ETIKETT_STANDARD = "Fravær";
+const UTEN_PROSJEKT_ETIKETT_STANDARD = "Uten prosjekt";
 
 // Ordre (31), Kenneth-vedtak 2026-11-16: eksporten (Excel, CSV, PDF) tar som standard
 // bare attesterte rader. `taMedUattesterte: true` = avkryssingen «Ta med uattesterte»
@@ -91,6 +94,8 @@ function sedelUtvalgRapport(
     OR: [
       medProsjekt,
       { organizationId: orgId, timer: { some: { utenProsjekt: true, ...IKKE_ERSTATTET } } },
+      // V4: tillegg uten prosjekt — firma-isolert som fravær.
+      { organizationId: orgId, tillegg: { some: { utenProsjekt: true, ...IKKE_ERSTATTET } } },
     ],
   };
 }
@@ -522,7 +527,7 @@ export const rapportRouter = router({
       const alleProsjektIder = new Set<string>(prosjektIder);
       for (const s of sedler) {
         for (const r of s.timer) if (r.projectId) alleProsjektIder.add(r.projectId);
-        for (const r of s.tillegg) alleProsjektIder.add(r.projectId);
+        for (const r of s.tillegg) if (r.projectId) alleProsjektIder.add(r.projectId);
         for (const r of s.maskiner) alleProsjektIder.add(r.projectId);
         for (const r of s.utlegg) alleProsjektIder.add(r.projectId);
       }
@@ -755,6 +760,9 @@ export const rapportRouter = router({
           prosjekt: prosjektNavn(r.projectId),
           byggeplass: effektivByggeplass(s, r),
           underprosjekt: underprosjektNavn(r.externalCostObjectId),
+          ...(r.projectId === null
+            ? { prosjekt: input.utenProsjektEtikett ?? UTEN_PROSJEKT_ETIKETT_STANDARD }
+            : {}),
           tillegg: r.tillegg?.navn ?? "(ukjent)",
           antall: Number(r.antall),
           kommentar: r.kommentar,

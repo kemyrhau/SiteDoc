@@ -61,6 +61,7 @@ export function useAttesteringModell(
         tilleggskrav: t("timer.attestering.sedel.tilleggskrav"),
         tilByggherre: t("timer.gruppe.tilByggherre"),
         fravaerUtenProsjekt: t("timer.detalj.fravaerUtenProsjekt"),
+        utenProsjekt: t("timer.detalj.utenProsjekt"),
         annetProsjekt: t("timer.attestering.pivot.annetProsjekt"),
         reise: t("timer.attestering.tabell.type.reise"),
         utenUnderprosjekt: t("timer.attestering.registrering.uten"),

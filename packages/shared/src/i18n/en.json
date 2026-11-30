@@ -6249,13 +6249,18 @@
   "timer.splitt.folgerMed.vareSynketOffline": "The goods are sent and stay on part 1 while offline.",
   "timer.splitt.folgerMed.vareSynketDel1": "The goods are sent. Part 1 must keep some of them.",
   "firma.timer.tillegg.foresMot": "Recorded against",
-  "firma.timer.tillegg.foresMotHjelp": "Applies to the day card. The hour row decides the job, sub-project and building site the supplement is costed to; «Project» records it on the project without allocation. With «Project and hour row» the supplement cannot be saved without an hour row. The project card is unchanged.",
+  "firma.timer.tillegg.foresMotHjelp": "Applies to the day card. The hour row decides the job, sub-project and building site the supplement is costed to; «Project» records it on the project without allocation, and «None» records it without a project. With «Project and hour row» the supplement cannot be saved without an hour row.",
   "firma.timer.tillegg.prosjektkrav.prosjekt": "Project",
   "firma.timer.tillegg.prosjektkrav.prosjekt_og_timerad": "Project and hour row",
   "firma.timer.tillegg.hjelp.foresMot.tittel": "Recorded against",
-  "firma.timer.tillegg.hjelp.foresMot.tekst": "Choose what the supplement is recorded against on the day card. The hour row decides the job, sub-project and building site the supplement is costed to; «Project» records it on the project without allocation. «Project»: the supplement is recorded against the project, and the hour row is optional. «Project and hour row»: the worker must choose the hour row the supplement belongs to before it can be saved. The latest hour row is preselected, and the supplement is on the hour row's building site and follows the hour row when it is moved. The project card and the phone are not affected yet.",
+  "firma.timer.tillegg.hjelp.foresMot.tekst": "Choose what the supplement is recorded against on the day card. The hour row decides the job, sub-project and building site the supplement is costed to; «Project» records it on the project without allocation. «Project»: the supplement is recorded against the project, and the hour row is optional. «Project and hour row»: the worker must choose the hour row the supplement belongs to before it can be saved. The latest hour row is preselected, and the supplement is on the hour row's building site and follows the hour row when it is moved. «None»: the supplement is recorded without a project, for example a cost on a trip without a project. The worker can still choose a project.",
   "timer.tillegg.timeradPaakrevd": "This supplement is recorded against an hour row. Choose the hour row it belongs to.",
   "timer.tillegg.timeradPaakrevdIngen": "This supplement is recorded against an hour row. Register hours on the project first.",
   "timer.tillegg.byggeplassFraTimerad": "Building site: {{navn}} (from the hour row)",
-  "timer.tillegg.byggeplassFraTimeradHjelp": "If the hour row is on the wrong building site, move the hour row or choose another hour row."
+  "timer.tillegg.byggeplassFraTimeradHjelp": "If the hour row is on the wrong building site, move the hour row or choose another hour row.",
+  "firma.timer.tillegg.prosjektkrav.ingen": "None",
+  "timer.detalj.utenProsjekt": "Without project",
+  "timer.tillegg.utenProsjektTekst": "Recorded without a project.",
+  "timer.tillegg.tilleggUtenProsjektKreverIngen": "This supplement is recorded against a project. Choose the project it belongs to.",
+  "timer.tillegg.tilleggUtenProsjektMedKnytning": "A supplement without a project cannot have a building site, sub-project or hour row."
 }

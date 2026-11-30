@@ -148,6 +148,8 @@ export interface AttDeps {
     tilleggskrav: string;
     tilByggherre: string;
     fravaerUtenProsjekt: string;
+    /** V4: tillegg uten prosjekt — «Uten prosjekt», aldri «Fravær». Utelatt → fraværsteksten. */
+    utenProsjekt?: string;
     /** Rad på et prosjekt brukeren ikke har tilgang til (R13: navnet sendes ikke). */
     annetProsjekt: string;
     reise: string;
@@ -478,6 +480,7 @@ function byggDag(s: AttSedel, deps: AttDeps): AttDag {
         rettet: rettetMap(r),
         linje: tomLinje(r.id, "tillegg", {
           ...felles(r.projectId, r.project, r),
+          ...(r.projectId === null ? { prosjekt: deps.tekst.utenProsjekt ?? deps.tekst.fravaerUtenProsjekt } : {}),
           betegnelse: deps.tilleggNavn(r.tilleggId),
           antall: tall(r.antall),
           beskrivelse: r.kommentar,
