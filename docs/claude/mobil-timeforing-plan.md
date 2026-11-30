@@ -586,7 +586,11 @@ Detaljspec med bilder pr. vindu før bestilling, som M4 krever.
 **Ikke målt ennå.** Web-versjonen for arbeideren er under arbeid (w1). Når den er merget, måles § 9 mot den nye koden
 og legges fram sammen med B94–B98. Ordlyden i meldingen uten nett og hvilke knapper som blir grå, avgjøres da.
 
-**B103 — Hva skjer med eksisterende delte rader fra dagens rad-deling?** (åpent, måles når § 9 tas opp)
+**Én variant for web og telefon:** forslaget i [web § 4.21](web-timeforing/4-21-en-variant-oppdeling.md) (B104–B107)
+endrer ikke dette vedtaket. B107 gjelder «Del til eget kort» i Bekreft dag.
+
+**B103 — Hva skjer med eksisterende delte rader fra dagens rad-deling?** (målt i web § 4.21: de er vanlige rader
+uten markør; anbefaling «la stå». Spørsmålet stilles der)
 - *Skjermen i dag:* en rad delt på telefonen er to timerader i samme kort, med samme kort-id (MP15).
 - *Spørsmålet:* skal de stå som de er, kunne slås sammen eller vises som delt jobb? Svaret krever måling av hvordan
   delte rader ser ut i databasen mot `delJobb`, og legges fram med skjerm i dag / ved ja / ved nei.
