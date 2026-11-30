@@ -98,6 +98,7 @@ Kode, kommentarer, commits og chat på **norsk bokmål** med æ, ø, å — aldr
 
 ## Ufravikelige regler
 
+- **Meldinger til Kenneth** (Kenneth 2026-11-30): ingen små oppdateringer (agentstatus, «godkjent av Kontrollør», kvittering etter et ja). Bare en kort oppsummering av det viktigste: det Kenneth må ta stilling til, spørsmål agenten trenger svar på for å kode riktig, og kommandoer han skal kjøre — hvert spørsmål og hver kommando én gang, først når det kan besvares.
 - **Beskriv løsningen først** og få godkjenning fra bestilleren før kode; funksjonsendring krever hjemmel fra Kenneth ([SAMARBEIDSREGLER § 5](docs/claude/SAMARBEIDSREGLER.md)).
 - **Kode + docs i samme commit** — riktig fil per [DOC-MAP.md](docs/claude/DOC-MAP.md). Presens i docs krever kode-referanse eller status-markør ([dokumentasjons-standard.md](docs/claude/dokumentasjons-standard.md)). Status-dokumenter (STATUS-AKTUELT, FUNKSJONSENDRINGER, tavla) føres av orkestrator i docs-commit rett etter merge, aldri i en glemt oppfølger ([merge-og-gate.md § Merge-kjeden](docs/claude/merge-og-gate.md)). STATUS.md oppdateres (dato, tellinger, tagger) i samme commit som endrer fil-status.
 - **Prosjektisolering:** alle spørringer filtrerer på `projectId` (prosjektmoduler) eller `organizationId` (firmamoduler). Ingen data lekker mellom prosjekter eller firmaer. Sensitive felt som fra/til (innsjekk/utsjekk-tidspunkt) er firma-isolert uansett modul.
