@@ -303,7 +303,9 @@ describe("w3a — vinduene arver jobben", () => {
     });
   });
 
-  it("«+ Tillegg/Utlegg» → tillegg: stedet arves og kort-id sendes", () => {
+  // Prosjektkort-kobling (Kenneth 2026-11-30: «Ja, bestill runden»): tillegg og utlegg fra jobben
+  // kobles til jobbens første arbeidsrad (r2), som maskin og vare — uten velger.
+  it("«+ Tillegg/Utlegg» → tillegg: stedet arves, kort-id sendes og jobbens arbeidsrad kobles", () => {
     rendre();
     fraJobb2("timer.prosjektkort.leggTil");
     fireEvent.click(screen.getByText("Smusstillegg"));
@@ -313,9 +315,24 @@ describe("w3a — vinduene arver jobben", () => {
     expect(h.kall.at(-1)?.input).toMatchObject({
       projectId: "p1",
       kortId: "k2",
+      sheetTimerId: "r2",
       externalCostObjectId: "e1",
       byggeplassId: "b1",
     });
+  });
+
+  it("«+ Tillegg/Utlegg» → utlegg: kort-id sendes og jobbens arbeidsrad kobles, uten velger", () => {
+    rendre();
+    fraJobb2("timer.prosjektkort.leggTil");
+    fireEvent.click(screen.getByText("Parkering"));
+    const dialog = screen.getByRole("dialog");
+    utenStedsfelt(dialog);
+    fireEvent.change(dialog.querySelector('input[inputmode="decimal"], input[type="number"], input[type="text"]')!, {
+      target: { value: "120" },
+    });
+    fireEvent.submit(dialog.querySelector("form")!);
+    expect(h.kall.at(-1)?.sti).toBe("timer.dagsseddel.tilfoyUtleggRad");
+    expect(h.kall.at(-1)?.input).toMatchObject({ projectId: "p1", kortId: "k2", sheetTimerId: "r2" });
   });
 
   it("«+ Reise»: jobbens prosjekt og byggeplass står som tekst (O12 pkt 3), underprosjektet forvalgt (S6 A)", () => {
