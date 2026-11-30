@@ -6277,6 +6277,15 @@ function stedUtenEco<T extends { externalCostObjectId?: string | null }>(
   return rest;
 }
 
+/**
+ * Prosjektkort (Kenneth 2026-11-30: «Ja, bestill runden»): et tillegg eller utlegg som føres fra en
+ * jobb, kobles til jobbens første arbeidsrad (`jobb.sheetTimerId`) — samme regel som maskin og vare.
+ * Da følger raden prosjektbytte og «Del opp» på timeraden. Ingen velger vises; bare ny føring.
+ */
+function jobbKobling(jobb: { sheetTimerId: string | null } | undefined): { sheetTimerId?: string } {
+  return jobb?.sheetTimerId ? { sheetTimerId: jobb.sheetTimerId } : {};
+}
+
 /** V2: byggeplassen sendes ikke når den kommer fra timeraden (serveren lagrer timeradens). */
 function utenByggeplass<T extends { byggeplassId?: string | null }>(
   payload: T,
@@ -6609,7 +6618,7 @@ function TilleggRadDialog({
         : {};
       oppdater.mutate({ id: rad.id, ...data, ...stedPayload, ...prosjektPayload, ...timerad.payload });
     } else {
-      tilfoy.mutate({ sheetId, projectId: effektivtProsjekt as string, ...data, ...stedPayload, ...timerad.payload });
+      tilfoy.mutate({ sheetId, projectId: effektivtProsjekt as string, ...data, ...stedPayload, ...timerad.payload, ...jobbKobling(jobb) });
     }
   }
 
@@ -7370,6 +7379,7 @@ function UtleggRadDialog({
         kommentar: kommentarVal,
         ...stedPayload,
         ...timerad.payload,
+        ...(utenProsjekt ? {} : jobbKobling(jobb)),
       });
     }
   }
