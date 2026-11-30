@@ -3,11 +3,13 @@
 /**
  * «Del opp» og flytting mellom kort — delt av attesteringen (`RegistreringPanel`) og arbeiderens
  * prosjektkort (Kenneth 2026-11-30: «Personlig liker bedre oppdelingen i attestering vininduet»).
- * Komponentene er flyttet uendret hit; serveren avgjør hvem som får dele (`krevDelJobbTilgang`).
+ * Kenneth 2026-11-30: «denne burde utvikles som mal og gjenbrukes. Slik at vi bare lager en
+ * versjon» — knappen, vinduet, kortparet, flyttingen (med mengde for vare) og angringen finnes bare
+ * her; forskjellene styres med props. Serveren avgjør hvem som får dele (`krevDelJobbTilgang`).
  */
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Scissors } from "lucide-react";
+import { Scissors, Undo2 } from "lucide-react";
 import { Button } from "@sitedoc/ui";
 import { tolkKlokkeslett } from "@sitedoc/shared";
 import { trpc } from "@/lib/trpc";
@@ -240,6 +242,170 @@ export function VareFlyttSkjema({ vare, maalNavn, kildeNavn, tekst, opptatt, onT
           {t("timer.attestering.registrering.flytt.flytt")}
         </Button>
       </span>
+    </div>
+  );
+}
+
+/** Kort A og B etter en deling — står på skjermen til brukeren lukker paret. */
+export type DelPar = { a: string; b: string };
+export type ParRolle = "a" | "b";
+
+/** Rollen kortet har i paret som står åpent, eller null. */
+export function rolleIPar(par: DelPar | null, kortId: string | null | undefined): ParRolle | null {
+  if (!par || !kortId) return null;
+  return kortId === par.a ? "a" : kortId === par.b ? "b" : null;
+}
+
+/** Partneren i paret, eller null når kortet ikke står i et par. */
+export function partnerIPar(par: DelPar | null, kortId: string | null | undefined): string | null {
+  const rolle = rolleIPar(par, kortId);
+  return rolle === null || !par ? null : rolle === "a" ? par.b : par.a;
+}
+
+/**
+ * «✂ Del opp»-knappen som åpner `DelOppSkjema`. `aapen` når knappen står ved vinduet og lukker det
+ * igjen (attesteringen); uten står vinduet i knappens sted (prosjektkortet).
+ */
+export function DelOppKnapp({ aapen, onKlikk }: { aapen?: boolean; onKlikk: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <button
+      type="button"
+      data-del-opp-knapp=""
+      onClick={onKlikk}
+      {...(aapen !== undefined ? { "aria-expanded": aapen } : {})}
+      className="inline-flex items-center gap-1.5 rounded-md border border-gray-300 bg-white px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
+    >
+      <Scissors className="h-3.5 w-3.5" />
+      {t("timer.attestering.registrering.delOpp")}
+    </button>
+  );
+}
+
+/**
+ * D2h: «↶ Angre del opp» på kort B — vises bare når serveren sier at delingen kan angres
+ * (`angreDelOppKort`), så den står også etter omlasting. Uten `onFeil` vises feilen under knappen.
+ */
+export function AngreDelOppKnapp({ sheetId, kortId, onAngret, onFeil }: {
+  sheetId: string;
+  kortId: string;
+  onAngret: (kortIdA: string) => void;
+  onFeil?: (feil: string | null) => void;
+}) {
+  const { t } = useTranslation();
+  const [egenFeil, setEgenFeil] = useState<string | null>(null);
+  const settFeil = onFeil ?? setEgenFeil;
+  const angre = trpc.timer.dagsseddel.angreDelJobb.useMutation({
+    onSuccess: (d: { kortIdA: string }) => {
+      settFeil(null);
+      onAngret(d.kortIdA);
+    },
+    onError: (e: { message: string }) => settFeil(e.message),
+  });
+  return (
+    <span className="inline-flex flex-col items-start gap-1">
+      <button
+        type="button"
+        data-angre-del-opp=""
+        onClick={() => angre.mutate({ sheetId, kortId })}
+        disabled={angre.isPending}
+        title={t("timer.attestering.registrering.angreDelOppHjelp")}
+        className="inline-flex items-center gap-1.5 rounded-md border border-gray-300 bg-white px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+      >
+        <Undo2 className="h-3.5 w-3.5" />
+        {t("timer.attestering.registrering.angreDelOpp")}
+      </button>
+      {!onFeil && egenFeil && <span className="text-xs text-red-600">{egenFeil}</span>}
+    </span>
+  );
+}
+
+export type FlyttRadType = "maskin" | "tillegg" | "utlegg" | "reise" | "vare";
+type VareMengde = { antall: number | string | { toString(): string }; enhet?: string | null };
+
+/**
+ * D2b: flytting av én linje til et annet kort (`flyttLinjeTilKort`). `knapp` gir «→ …»-knappen
+ * (i paret «→ Kort B» / «← Kort A», ellers navn eller meny); vare spør om mengden i `vareSkjema`
+ * (forslag 1, eller hele når det er mindre); koblet tillegg og utlegg tilbys bare kort med timerad
+ * (Kenneth runde 6: «kan kun flyttes til en annen gyldig timerad» — serveren avviser det samme).
+ * Uten `onFeil` ligger feilen i `feil`.
+ */
+export function useLinjeFlytt({ sheetId, parRolle, onFlyttet, onFeil }: {
+  sheetId: string;
+  parRolle: ParRolle | null | undefined;
+  onFlyttet: () => void;
+  onFeil?: (feil: string | null) => void;
+}) {
+  const { t } = useTranslation();
+  const [egenFeil, setEgenFeil] = useState<string | null>(null);
+  const settFeil = onFeil ?? setEgenFeil;
+  const [vare, setVare] = useState<{ radId: string; vare: VareMengde; maal: FlyttMaal; tekst: string } | null>(null);
+  const mut = trpc.timer.dagsseddel.flyttLinjeTilKort.useMutation({
+    onSuccess: (_d: unknown) => {
+      settFeil(null);
+      setVare(null);
+      onFlyttet();
+    },
+    onError: (e: { message: string }) => settFeil(e.message),
+  });
+  const rolle = parRolle ?? undefined;
+  const kildeNavn = rolle === "a" ? t("timer.attestering.registrering.kortA")
+    : rolle === "b" ? t("timer.attestering.registrering.kortB")
+    : t("timer.attestering.registrering.flytt.detteKortet");
+  const knapp = (radType: FlyttRadType, radId: string, maal: readonly FlyttMaal[], valg: { koblet?: boolean; vare?: VareMengde } = {}) => (
+    <FlyttKnapp
+      maal={valg.koblet ? maal.filter((m) => m.harTimerad) : maal}
+      {...(rolle ? { parRolle: rolle } : {})}
+      disabled={mut.isPending}
+      onVelg={(m) =>
+        valg.vare
+          ? setVare({ radId, vare: valg.vare, maal: m, tekst: tallTekst(Math.min(1, Number(valg.vare.antall))) })
+          : mut.mutate({ sheetId, radType, radId, tilKortId: m.kortId })
+      }
+    />
+  );
+  const vareSkjema = (radId: string) =>
+    vare?.radId === radId ? (
+      <VareFlyttSkjema
+        vare={vare.vare}
+        maalNavn={maalTekst(vare.maal, rolle, t)}
+        kildeNavn={kildeNavn}
+        tekst={vare.tekst}
+        opptatt={mut.isPending}
+        onTekst={(tekst) => setVare({ ...vare, tekst })}
+        onAvbryt={() => setVare(null)}
+        onFlytt={(mengde) => mut.mutate({ sheetId, radType: "vare", radId, tilKortId: vare.maal.kortId, mengde })}
+      />
+    ) : null;
+  return { knapp, vareSkjema, opptatt: mut.isPending, feil: onFeil ? null : egenFeil };
+}
+
+/**
+ * Én linje med flytteknappen ved siden av og mengdefeltet under (for prosjektkortets linjer, som
+ * ikke har attesteringens kolonne for knapper). Ingen mål → bare linja.
+ */
+export function FlyttLinje({ sheetId, parRolle, maal, radType, radId, koblet = false, vare, onFlyttet, children }: {
+  sheetId: string;
+  parRolle: ParRolle | null;
+  maal: readonly FlyttMaal[];
+  radType: FlyttRadType;
+  radId: string;
+  koblet?: boolean;
+  vare?: VareMengde;
+  onFlyttet: () => void;
+  children: ReactNode;
+}) {
+  const flytt = useLinjeFlytt({ sheetId, parRolle, onFlyttet });
+  const synlige = koblet ? maal.filter((m) => m.harTimerad) : maal;
+  if (synlige.length === 0) return <>{children}</>;
+  return (
+    <div data-flytt-linje={`${radType}:${radId}`}>
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">{children}</div>
+        <span className="shrink-0 pt-1.5">{flytt.knapp(radType, radId, maal, { koblet, ...(vare ? { vare } : {}) })}</span>
+      </div>
+      {flytt.vareSkjema(radId)}
+      {flytt.feil && <p className="mt-1 text-xs text-red-600">{flytt.feil}</p>}
     </div>
   );
 }

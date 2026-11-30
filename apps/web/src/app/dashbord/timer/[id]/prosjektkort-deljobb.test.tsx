@@ -83,10 +83,16 @@ vi.mock("@/lib/trpc", () => {
           };
         }
         if (navn === "useUtils") return () => lag([]);
+        // `trpc.useQueries((tq) => [...])`: hver spørring gir dataene for stien sin.
+        if (navn === "useQueries") {
+          return (f: (tq: unknown) => { sti: string }[]) => f(spor([])).map((q) => ({ data: h.data[q.sti] }));
+        }
         return lag([...sti, navn]);
       },
       apply: () => undefined,
     });
+  const spor = (sti: string[]): unknown =>
+    new Proxy(() => {}, { get: (_m, navn: string) => spor([...sti, navn]), apply: () => ({ sti: sti.join(".") }) });
   return { trpc: lag([]) };
 });
 
@@ -117,7 +123,7 @@ const kortKnapp = () => screen.getAllByRole("button").find((b) => b.textContent?
 /** Åpner k2, trykker «Del opp», skriver 15:30 og utfører. */
 function delOpp() {
   fireEvent.click(kortKnapp());
-  const lenke = document.querySelector("[data-del-opp-lenke]") as HTMLElement;
+  const lenke = document.querySelector("[data-del-opp-knapp]") as HTMLElement;
   expect(lenke).not.toBeNull();
   fireEvent.click(lenke);
   const skjema = document.querySelector("[data-del-opp]") as HTMLElement;
@@ -215,15 +221,31 @@ describe("steg 2 — «Del opp» i prosjektkortet for arbeideren", () => {
   it("innsendt dag: ingen «Del opp»", () => {
     rendre("prosjektkort", "sent");
     fireEvent.click(kortKnapp());
-    expect(document.querySelector("[data-del-opp-lenke]")).toBeNull();
+    expect(document.querySelector("[data-del-opp-knapp]")).toBeNull();
   });
 
   it("vakt: dagskort-modus viser ingen «Del opp» og ingen flytt-knapper", () => {
     rendre("dagskort", "draft", ["k3"]);
     for (const b of screen.getAllByRole("button")) if (b.textContent?.includes("TILL-001")) fireEvent.click(b);
-    expect(document.querySelector("[data-del-opp-lenke]")).toBeNull();
+    expect(document.querySelector("[data-del-opp-knapp]")).toBeNull();
     expect(document.querySelector("[data-angre-del-opp]")).toBeNull();
     expect(document.querySelector("[data-flytt-linje]")).toBeNull();
     expect(screen.queryByText("timer.attestering.registrering.delOpp")).toBeNull();
+  });
+});
+
+describe("én versjon (Kenneth 2026-11-30: «Slik at vi bare lager en versjon»)", () => {
+  it("prosjektkortet og attesteringen henter del opp, flytt og angre fra den samme komponenten", async () => {
+    const { readFileSync, existsSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    const side = readFileSync(resolve(__dirname, "page.tsx"), "utf8");
+    const panel = readFileSync(resolve(__dirname, "../../../../components/attestering/RegistreringPanel.tsx"), "utf8");
+    expect(existsSync(resolve(__dirname, "ProsjektkortDelOpp.tsx"))).toBe(false);
+    expect(side).toMatch(/from "@\/components\/attestering\/DelOpp"/);
+    expect(panel).toMatch(/from "\.\/DelOpp"/);
+    // Ingen egne kopier av mutasjonene: de bor i DelOpp.tsx.
+    for (const kilde of [side, panel]) {
+      expect(kilde).not.toMatch(/flyttLinjeTilKort\.useMutation|angreDelJobb\.useMutation/);
+    }
   });
 });

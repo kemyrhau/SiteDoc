@@ -107,7 +107,9 @@ import { BeskrivelseHover, jobbensBeskrivelser } from "@/components/timer/Beskri
 import { ReiseKort } from "./ReiseKort";
 import { SlettDeltReise, midnattTekst } from "@/components/timer/SlettDeltReise";
 import { JobbSkjema } from "./JobbSkjema";
-import { AngreDelOppKnapp, DelOppIKort, MedFlytt, rolleIPar, type DelPar, type KortMaal } from "./ProsjektkortDelOpp";
+import { AngreDelOppKnapp, DelOppKnapp, DelOppSkjema, FlyttLinje, partnerIPar, rolleIPar, type DelPar } from "@/components/attestering/DelOpp";
+import { flyttMaalNavn, velgFlyttMaal, type FlyttMaal } from "@/components/attestering/attestering-tabell";
+import type { Eco } from "@/components/attestering/RegistreringPanel";
 import { TimeradVelger, useTimeradValg } from "./TimeradVelger";
 import { jobbSkjemaLinjer, nyJobbForslag, senesteTilTid, type SkjemaKilde } from "@/lib/jobbSkjema";
 import type { SkjemaLonnsart } from "./JobbSkjema";
@@ -1440,28 +1442,36 @@ export default function DagsseddelDetaljSide() {
     void utils.timer.dagsseddel.hentMedId.invalidate({ id: params.id });
     void utils.vareforbruk.hentMineForDato.invalidate();
   };
+  // Underprosjektene for prosjektene i dagens kort — navnet på flyttemålene og valget i «Del opp».
+  const kortProsjekter = prosjektkortModus && erRedigerbar && sheet?.organizationId ? [...new Set(jobbKort.map((k) => k.jobb.projectId))] : [];
+  const ecoSvar = trpc.useQueries((tq) =>
+    kortProsjekter.map((projectId) => tq.eksternKostObjekt.list({ projectId, organizationId: sheet?.organizationId ?? "" })),
+  ) as { data?: unknown }[] | undefined;
+  const ecoFor = (projectId: string): Eco[] => (ecoSvar?.[kortProsjekter.indexOf(projectId)]?.data ?? []) as Eco[];
   /**
-   * Kortene en linje i `jobb` kan flyttes til (som attesteringens `flyttMaal`, runde 21 retur 1): andre
-   * kort på samme prosjekt der alle linjene venter, og bare når alle linjene i kildekortet venter. I
-   * paret bare partneren. Utledes fra dataene, så flyttingen står også etter omlasting.
+   * Kortene en linje i `jobb` kan flyttes til — den samme regelen som attesteringen
+   * (`velgFlyttMaal`, runde 21 retur 1): andre kort på samme prosjekt der alle linjene venter, og
+   * bare når alle linjene i kildekortet venter. I paret bare partneren. Utledes fra dataene, så
+   * flyttingen står også etter omlasting.
    */
-  const flyttMaalFor = (jobb: JobbKontekst | undefined): KortMaal[] => {
+  const flyttMaalFor = (jobb: JobbKontekst | undefined): FlyttMaal[] => {
     if (!prosjektkortModus || !erRedigerbar || !jobb || !sheet) return [];
     const kilde = jobbKort.find((k) => k.jobb.kortId === jobb.kortId);
     if (!kilde || !alleLinjerVenter(kilde, sheet.status)) return [];
-    const rolle = rolleIPar(delPar, jobb.kortId);
-    const partner = rolle && delPar ? (rolle === "a" ? delPar.b : delPar.a) : null;
-    return jobbKort
-      .filter((k) => k.jobb.kortId !== jobb.kortId && k.jobb.projectId === jobb.projectId && alleLinjerVenter(k, sheet.status))
-      .filter((k) => partner === null || k.jobb.kortId === partner)
-      .map((k) => ({
+    const uten = t("timer.attestering.registrering.uten");
+    return velgFlyttMaal(
+      { kortId: jobb.kortId, nokkel: jobb.kortId, sheetId: sheet.id, projectId: jobb.projectId },
+      jobbKort.map((k) => ({
         kortId: k.jobb.kortId,
+        nokkel: k.jobb.kortId,
+        sheetId: sheet.id,
         projectId: k.jobb.projectId,
-        ecoId: k.jobb.ecoId,
-        fra: k.jobb.fra,
-        til: k.jobb.til,
+        alleVenter: alleLinjerVenter(k, sheet.status),
         harTimerad: k.timer.some((r) => !r.erReise && !erArbeidstidReise(r)),
-      }));
+        navn: flyttMaalNavn(ecoFor(k.jobb.projectId).find((e) => e.id === k.jobb.ecoId)?.proAdmId, uten, [k.jobb.fra], [k.jobb.til]),
+      })),
+      partnerIPar(delPar, jobb.kortId),
+    );
   };
   const iPar = (
     jobb: JobbKontekst | undefined,
@@ -1475,10 +1485,9 @@ export default function DagsseddelDetaljSide() {
     const maal = flyttMaalFor(jobb);
     if (maal.length === 0) return el;
     return (
-      <MedFlytt
+      <FlyttLinje
         key={nokkel}
         sheetId={params.id}
-        organizationId={sheet?.organizationId ?? undefined}
         parRolle={rolleIPar(delPar, jobb?.kortId)}
         maal={maal}
         radType={radType}
@@ -1488,7 +1497,7 @@ export default function DagsseddelDetaljSide() {
         onFlyttet={oppfriskDag}
       >
         {el}
-      </MedFlytt>
+      </FlyttLinje>
     );
   };
   const iParAktiv = (jobb: JobbKontekst | undefined) => flyttMaalFor(jobb).length > 0;
@@ -1942,9 +1951,9 @@ export default function DagsseddelDetaljSide() {
             erRedigerbar && sheet.organizationId
               ? {
                   sheetId: params.id,
-                  organizationId: sheet.organizationId,
                   par: delPar,
                   angreKort: sheet.angreDelOppKort ?? [],
+                  ecoFor,
                   onDelt: (kortIdA, kortIdB) => {
                     setDelPar({ a: kortIdA, b: kortIdB });
                     oppfriskDag();
@@ -2600,11 +2609,12 @@ function VarelagerLenke({ firmaId, className }: { firmaId: string; className: st
 /** «Del opp» for arbeideren i prosjektkort (Kenneth 2026-11-30): det kortlista trenger. */
 type DelOppOppsett = {
   sheetId: string;
-  organizationId: string;
   /** Kort A og B side om side etter delingen (bare på skjermen). */
   par: DelPar | null;
   /** Kortene serveren sier kan angres (`hentMedId.angreDelOppKort`). */
   angreKort: readonly string[];
+  /** Underprosjektene i prosjektet (valget i «Del opp»). */
+  ecoFor: (projectId: string) => Eco[];
   onDelt: (kortIdA: string, kortIdB: string) => void;
   onAngret: (kortIdA: string) => void;
   onLukkPar: () => void;
@@ -2711,6 +2721,8 @@ function ProsjektkortSamleside({
   onSend: () => void;
 }) {
   const { t } = useTranslation();
+  // Kortet der «Del opp»-vinduet står åpent.
+  const [delOppAapen, setDelOppAapen] = useState<string | null>(null);
 
   // «Send dagen (7,5 t · reise 2 t)»: arbeid og reise hver for seg (ordre
   // 2026-11-14 (6)). Bunnlinja: totalt = arbeid + reise (Kenneth
@@ -2913,16 +2925,22 @@ function ProsjektkortSamleside({
                   så slettingen står nederst i det åpne kortet. */}
               {delOpp && erRedigerbar && harArbeid && jobb.fra && jobb.til && (
                 <div className="mt-3">
-                  <DelOppIKort
-                    sheetId={delOpp.sheetId}
-                    organizationId={delOpp.organizationId}
-                    kortId={jobb.kortId}
-                    projectId={jobb.projectId}
-                    ecoId={jobb.ecoId}
-                    fra={jobb.fra}
-                    til={jobb.til}
-                    onDelt={(kortIdB) => delOpp.onDelt(jobb.kortId, kortIdB)}
-                  />
+                  {delOppAapen === jobb.kortId ? (
+                    <DelOppSkjema
+                      sheetId={delOpp.sheetId}
+                      kortId={jobb.kortId}
+                      tidsrom={{ fra: jobb.fra, til: jobb.til }}
+                      eco={delOpp.ecoFor(jobb.projectId)}
+                      naaEco={jobb.ecoId}
+                      onAvbryt={() => setDelOppAapen(null)}
+                      onDelt={(kortIdB) => {
+                        setDelOppAapen(null);
+                        delOpp.onDelt(jobb.kortId, kortIdB);
+                      }}
+                    />
+                  ) : (
+                    <DelOppKnapp onKlikk={() => setDelOppAapen(jobb.kortId)} />
+                  )}
                 </div>
               )}
               {erRedigerbar && (
