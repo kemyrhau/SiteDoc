@@ -4,7 +4,7 @@
 ### 4.21 «Del opp» i alle splitt-vinduer — innføring
 
 🔴 **VEDTATT 2026-11-30: attesteringens «Del opp» i alle splitt-vinduer, ikke bygget.** Web og telefon, arbeider og
-attestant. Ingen kode bestilt. Spørsmålene B103 og B105–B108 er åpne.
+attestant. Ingen kode bestilt. Spørsmålene B103 og B105–B108 er åpne. § E: én versjon som mal.
 
 > **Kenneth 2026-11-30, ordrett** (testpanel runde 21):
 > - steg 9: *«vi har to varianter av splitting av timer -> jeg ønsker en variant. en i attestering og en annen i
@@ -94,6 +94,72 @@ telefonens lokale «Del opp raden». Det ✂ kan og «Del opp» ikke kan, står 
 
 **Mobil-vedtaket § 9.6** står ved lag. Målingen endrer det bare på ett punkt: Bekreft dag har en lokal deling av et
 *forslag* (B107).
+
+#### E. Én versjon som mal — komponenter, felles regel og server (🔴 ikke bygget)
+
+> **Kenneth 2026-11-30, ordrett:** *«Denne er hentet i attestering på test-> denne burde utvikles som mal og
+> gjenbrukes. Slik at vi bare lager en versjon»*
+
+**Kravet:** «Del opp» bygges én gang og brukes overalt. Ingen kopier eller varianter. Forskjeller mellom bruksstedene
+styres med props.
+
+**Målt — der logikken er dobbel i dag** (w1 @ `19947f9c`, develop @ `1a577963`):
+
+| Det som skal finnes én gang | Attesteringen | Prosjektkortet (w1) |
+|---|---|---|
+| Vinduet | `DelOppSkjema` (`components/attestering/DelOpp.tsx:35`, flyttet dit på w1) | `DelOppIKort` (`ProsjektkortDelOpp.tsx:28`) pakker inn `DelOppSkjema`, med egen underprosjekt-spørring (`:40`) |
+| Flytt med mengde | `FlyttKnapp`, `VareFlyttSkjema` (`DelOpp.tsx:179, 211`) + egen mutasjon (`RegistreringPanel.tsx:232-238`) | `MedFlytt` med egen mutasjon og egen mengde-state (`ProsjektkortDelOpp.tsx:105-118`) |
+| Angre | Egen knapp og mutasjon (`RegistreringPanel.tsx:253-254, 347`) | `AngreDelOppKnapp` med egen mutasjon (`ProsjektkortDelOpp.tsx:71-74`) |
+| Paret A/B | `aapenKort.par` i sidens minne (`AttesteringTabell.tsx:229, 634`), side om side `:917` | `delPar` i sidens minne (`page.tsx:448`), `rolleIPar` (`ProsjektkortDelOpp.tsx:22`) |
+
+**Felles feil:** begge holder paret A/B bare i sidens minne. Etter omlasting forsvinner «→ Kort B / ← Kort A» og
+side-om-side, både i attesteringen og i prosjektkortet (runde 21 steg 6). Serveren kjenner paret (Activity `del_jobb`
+med `kortIdA` og `kortIdB`, `D:10658`; w1 `D:10737-10745`), men sender bare B-kortene (`angreDelOppKort`).
+
+**Web — én komponentfamilie i `apps/web/src/components/timer/del-opp/`** (ut av `attestering/`, fordi den brukes
+overalt):
+
+| Komponent | Erstatter | Props |
+|---|---|---|
+| `DelOppVindu` | `DelOppSkjema` og `DelOppIKort` | `sheetId`, `kortId`, `tidsrom: { fra, til }`, `projectId`, `eco` (nåværende underprosjekt), `rolle: "attestant" \| "eier"`, `onAvbryt`, `onDelt(kortIdB)`. Henter underprosjektene selv |
+| `DelOppKortPar` | Side-om-side i `AttesteringTabell.tsx:917` og prosjektkortets par | `par: { a, b }`, `kortA: ReactNode`, `kortB: ReactNode`, `oppsett: "side" \| "under"` (attesteringen: side om side fra ca. 1 280 px; prosjektkortet: Kenneth avgjør i testen). Viser merket «Kort A»/«Kort B» og `AngreDelOpp` på B |
+| `FlyttTilKort` | `FlyttKnapp`, `VareFlyttSkjema`, `MedFlytt` og mutasjonen i `RegistreringPanel.tsx:232-238` | `sheetId`, `radType`, `radId`, `parRolle: "a" \| "b"`, `tilKortId`, `vare?: { antall, enhet }`, `onFlyttet`. Én mutasjon (`flyttLinjeTilKort`) |
+| `AngreDelOpp` | Knappen i `RegistreringPanel.tsx:253-254, 347` og `AngreDelOppKnapp` | `sheetId`, `kortIdB`, `onAngret(kortIdA)`. Én mutasjon (`angreDelJobb`) |
+| `useDelOppPar(sedel)` | `aapenKort.par` og `delPar` i sidens minne | Leser paret fra serveren (`sedel.delOppPar`, under). Gir `rolleFor(kortId)` og `partner(kortId)` |
+
+- **`rolle`** styrer bare tekst og hvilke spørringer som oppdateres etterpå. Begge rollene bruker samme prosedyrer;
+  serveren avgjør tilgangen.
+- **Bruksstedene:** attesteringen (`RegistreringPanel`, `AttesteringTabell`), prosjektkortet og dagskortet (`[id]/page.tsx`)
+  bruker familien. Ingen egen innpakning med egen logikk.
+- **Fjernes når familien er på plass:** `ProsjektkortDelOpp.tsx` (hele), `DelOpp.tsx` i `attestering/` (flyttes),
+  den egne flytt- og angre-koden i `RegistreringPanel.tsx`, og `aapenKort.par`/`delPar`.
+
+**Felles regel — `packages/shared/src/utils/delOpp.ts`** (ny), brukt av server, web og telefon:
+- **Flyttes fra api:** `planleggJobbDeling` med typene `JobbTimerRad`, `JobbDeltRad`, `JobbDelingPlan`,
+  `JobbDelingFeil` (`apps/api/src/routes/timer/jobb-deling.ts:1-89`). Feilteksten `JOBB_DELING_FEILTEKST` (`:90`)
+  blir i18n-nøkler. Testene `jobb-deling.test.ts` flyttes med.
+- **Ny:** `delVareMengde(antall, mengde?)` → `{ tilB, blirIgjen } | feil`. Regelen står i dag inne i
+  `flyttLinjeTilKort` (`D:10819-10831`: avrunding til 2 desimaler, 0 < mengde ≤ antall, hel linje når mengden
+  mangler). Web og telefon bruker den til «1,00 av 3,00 m3 · 2,00 m3 blir i Kort A».
+- **Står allerede i shared og brukes som de er:** pausen (`fordelPauseVedSplitt`, `splittPause.ts:15`;
+  `pauseVinduForDag`, `pauseBeregning.ts:129`), maskinfordelingen (`foreslaMaskinDeling`, `erGyldigMaskinDeling`,
+  `maskinDeling.ts:23, 38`) og maskinvakten (`beregnJobbMaskinBrudd`, `maskinKapasitet.ts:144`). `delOpp.ts`
+  eksporterer dem samlet, så bruksstedene har én inngang.
+
+**Server — én prosedyre-familie** (som w1 har gjort): `delJobb`, `flyttLinjeTilKort` og `angreDelJobb` bak
+`krevDelJobbTilgang` (w1 `D:943`). Endringer:
+- `delJobb` importerer `planleggJobbDeling` fra shared, og `flyttLinjeTilKort` bruker `delVareMengde`.
+- **Nytt felt `delOppPar: { kortIdA, kortIdB }[]`** på sedelen, i `hentMedId` og i attesteringens liste. Det leses fra
+  Activity `del_jobb`, samme kilde som `angreDelOppKort` (`angreDelOpp.ts`, `delOppOpphav` `:118`). Det gir paret
+  etter omlasting. `angreDelOppKort` kan bli stående som i dag eller utledes av det nye feltet.
+
+**Telefonen** kan ikke bruke web-komponentene (React Native). Den får samme oppbygging og navn i
+`apps/mobile/src/components/timer/del-opp/` (`DelOppVindu`, `DelOppKortPar`, `FlyttTilKort`, `AngreDelOpp`,
+`useDelOppPar`), samme regel fra `delOpp.ts` og samme prosedyrer (§ 9.6). Vinduet har samme type som vare-vinduet.
+Kortene står under hverandre.
+
+**Rekkefølge:** shared-regelen og `delOppPar` først (server), så web-familien med attesteringen som første bruker,
+så prosjektkort og dagskort, så telefonen (M5). w1 sin retur bruker familien fullt ut (orkestrators ordre til w1).
 
 #### D. Spørsmål til Kenneth
 
