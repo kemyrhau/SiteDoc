@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { trpc } from "@/lib/trpc";
-import { Button, Input, Modal, Spinner } from "@sitedoc/ui";
+import { Button, Input, Modal, Spinner, Tooltip } from "@sitedoc/ui";
 import { KnappMedForklaring } from "@/components/KnappMedForklaring";
 import { Plus, Pencil } from "lucide-react";
 import { DeaktiverKnapp } from "@/components/deaktiver/DeaktiverKnapp";
@@ -29,6 +29,24 @@ type TilleggRad = {
   aktiv: boolean;
   seedNivaa: number | null;
 };
+
+/**
+ * «Føres mot» i tilleggslisten (Kenneth 2026-11-29: «i bilde #1 vises ikke valg gjort i #2»).
+ * Samme etikett som i nedtrekket; ukjent verdi leses som «Prosjekt», som på serveren. Bare
+ * «Valgfritt» (DB `ingen`) får hover (Kenneth: «2 , med hover som forklarer»).
+ */
+function ForesMotCelle({ prosjektkrav, t }: { prosjektkrav?: string; t: (k: string) => string }) {
+  const krav = lesTilleggProsjektkrav(prosjektkrav);
+  const etikett = t(`firma.timer.tillegg.prosjektkrav.${krav}`);
+  if (krav !== "ingen") return <>{etikett}</>;
+  return (
+    <Tooltip tekst={t("firma.timer.tillegg.prosjektkrav.ingenHjelp")} side="top">
+      <span tabIndex={0} className="cursor-help underline decoration-dotted underline-offset-2">
+        {etikett}
+      </span>
+    </Tooltip>
+  );
+}
 
 function nivaaTekst(seedNivaa: number | null, t: (k: string) => string): string {
   if (seedNivaa === 1) return t("firma.timer.nivaa.1");
@@ -117,6 +135,7 @@ export default function TilleggSide() {
                 <th className="px-3 py-3">{t("firma.timer.felt.kode")}</th>
                 <th className="px-3 py-3">{t("firma.timer.felt.navn")}</th>
                 <th className="px-3 py-3">{t("firma.timer.felt.type")}</th>
+                <th className="px-3 py-3">{t("firma.timer.tillegg.foresMot")}</th>
                 <th className="px-3 py-3">{t("firma.timer.felt.nivaa")}</th>
                 <th className="px-3 py-3 text-right">{t("firma.timer.felt.prisMotKunde")}</th>
                 <th className="px-3 py-3">{t("firma.timer.felt.eksport")}</th>
@@ -136,6 +155,9 @@ export default function TilleggSide() {
                   <td className="px-3 py-2 font-medium text-gray-900">{rad.navn}</td>
                   <td className="px-3 py-2 text-gray-600">
                     {t(`firma.timer.tilleggType.${rad.type}`)}
+                  </td>
+                  <td className="px-3 py-2 text-gray-600" data-testid="tillegg-fores-mot">
+                    <ForesMotCelle prosjektkrav={rad.prosjektkrav} t={t} />
                   </td>
                   <td className="px-3 py-2 text-gray-600">{nivaaTekst(rad.seedNivaa, t)}</td>
                   <td className="px-3 py-2 text-right text-gray-600">
