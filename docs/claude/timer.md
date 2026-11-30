@@ -1741,7 +1741,7 @@ Ellers `FORBIDDEN` («Timer attesteres av firmaet den ansatte jobber for»). Et 
 | Endepunkt | Vakt |
 |---|---|
 | ~~`hentTilAttestering`~~ (fjernet i w10b, § 4.10 DK7) | Firmagrensen bæres av `hentTilAttesteringFirma` (where `organizationId` = firmaet, omfang fra `attesteringsOmfang`); ansattnummer hentes fra sedelens firma. Test: `firmagrense-attestering.test.ts` |
-| `hentTilAttesteringFirma` (`:3605`) | where `organizationId = input.organizationId` (B sine sedler på A-prosjekt vises hos B, ikke hos A) |
+| `hentTilAttesteringFirma` | where `organizationId = input.organizationId` (B sine sedler på A-prosjekt vises hos B, ikke hos A). Omfang «alle» (firma-admin): firmaets prosjekter = eier ∪ deltaker (`prosjektTilhørerFirmaWhere`, samme regel som prosjektvelgeren og `verifiserProsjekterTilhørerFirma`) — før 2026-11-30 bare deltakerrad (`ProjectOrganization`), så «Internt arbeid» og «Verksted/maskinvedlikehold» fra `seedInterneProsjekter` (eid, uten deltakerrad) falt ut av køen. Firma-admin uten prosjekter får likevel sedler med bare «uten prosjekt» (ingen tidlig tom retur; den gjelder bare prosjektleder-omfang, som er uendret). Prosjekt eid av et annet firma uten deltakerrad for firmaet: ikke med. Test: `attestering-eierfirma.integration.test.ts` (E1–E4) |
 | `hentForAttestering` (`:3878`) | `krevAttesteringsrett` |
 | `flyttTimerRadEco` (`:4050`), `attesterRader` (`:4162`), `returnerRader` (`:4354`), `gjenaapneAttestering` (`:4461`), `attester` (`:5423`), `returner` (`:5586`) | `krevAttesteringsrett` (rad-nivå via `krevAttesteringsrettForRader`, som slår opp sedlenes firma) |
 
@@ -1751,7 +1751,7 @@ Ellers `FORBIDDEN` («Timer attesteres av firmaet den ansatte jobber for»). Et 
 
 `rapport.ts` (`firmaPeriodeRapport`) filtrerer nå dagssedler på **`dailySheet.organizationId == orgId`** i tillegg til prosjekt-tilhørighet. SHA/arbeidsgiver-modellen: hvert firma rapporterer **egne** timer, aldri prosjekteiers. Lukker cross-firma-lekkasje der en cross-org-invitert arbeiders sedel (annet org) med rad mot firmaets prosjekt tidligere dukket opp i rapporten — nå bevisst ekskludert.
 
-> **Kjent asymmetri (BACKLOG, ikke 1b):** `rapport.ts` henter «firmaets prosjekter» via `primaryOrganizationId` (kun eide), mens rad-grensen tillater deltatte (ProjectOrganization). En underentreprenørs egne timer på et deltatt-men-ikke-eid prosjekt vises derfor ikke i firmaets periode-rapport. Under-rapportering, ikke lekkasje — eget oppfølgings-punkt.
+> **Kjent asymmetri (BACKLOG, ikke 1b):** `rapport.ts` henter «firmaets prosjekter» via `primaryOrganizationId` (kun eide), mens rad-grensen tillater deltatte (ProjectOrganization). En underentreprenørs egne timer på et deltatt-men-ikke-eid prosjekt vises derfor ikke i firmaets periode-rapport. Under-rapportering, ikke lekkasje — eget oppfølgings-punkt. Målt 2026-11-30: gjelder `firmaPeriodeRapport`, `detaljEksport`, `hentFirmaProsjekterMedTimer` og `hentFirmaAnsatteMedTimer` (`primaryOrganizationId` alene); `hentFirmaAnsatteMedTimer` returnerer dessuten `[]` når firmaet ikke eier noen prosjekter, så en ansatt med bare fravær faller ut der. Ikke rettet — attesteringskøen bruker nå eier ∪ deltaker.
 
 ### PDF-eksport (fase 1) — `pdfEksport` (2026-08-26)
 
