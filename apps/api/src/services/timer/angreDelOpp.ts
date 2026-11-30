@@ -50,6 +50,8 @@ export type TimerTilstand = {
   parentRadId: string | null;
   attestertStatus: string | null;
   erReise: boolean;
+  /** Arbeidstid-reise (`erReise` false): flyttes som reise (RETUR 2026-12-01 punkt 4). */
+  arbeidReiseRetning?: string | null;
   projectId: string | null;
   lonnsartId: string | null;
   fraTid: string | null;
@@ -292,7 +294,7 @@ export function vurderAngre(
   };
   const innFlyttet: InnFlyttet[] = [];
   const iBUtenEgne: { radType: FlyttPost["radType"] | "timer"; id: string }[] = [
-    ...t.timer.filter((r) => iB(r.kortId)).map((r) => ({ radType: r.erReise ? ("reise" as const) : ("timer" as const), id: r.id })),
+    ...t.timer.filter((r) => iB(r.kortId)).map((r) => ({ radType: r.erReise || r.arbeidReiseRetning ? ("reise" as const) : ("timer" as const), id: r.id })),
     ...t.tillegg.filter((r) => iB(r.kortId)).map((r) => ({ radType: "tillegg" as const, id: r.id })),
     ...t.maskiner.filter((r) => iB(r.kortId)).map((r) => ({ radType: "maskin" as const, id: r.id })),
     ...t.utlegg.filter((r) => iB(r.kortId)).map((r) => ({ radType: "utlegg" as const, id: r.id })),
@@ -342,7 +344,7 @@ export async function lastAngreGrunnlag(k: Klienter, sheetIds: readonly string[]
     k.prismaTimer.sheetTimer.findMany({
       where: { sheetId: { in: medDeling }, ...ikkeErstattet },
       select: {
-        id: true, sheetId: true, kortId: true, parentRadId: true, attestertStatus: true, erReise: true, projectId: true,
+        id: true, sheetId: true, kortId: true, parentRadId: true, attestertStatus: true, erReise: true, arbeidReiseRetning: true, projectId: true,
         lonnsartId: true, fraTid: true, tilTid: true, timer: true, pauseMin: true,
       },
     }),

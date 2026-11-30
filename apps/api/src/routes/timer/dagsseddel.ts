@@ -1583,7 +1583,10 @@ async function flyttLinje(
     };
     let kilde: Kilde | null = null;
     if (input.radType === "reise") {
-      const r = await pt.sheetTimer.findFirst({ where: { id: input.radId, sheetId: sheet.id, erReise: true } });
+      // Vanlig reise og arbeidstid-reise (punkt 4, 2026-12-01); aldri en jobbrad.
+      const r = await pt.sheetTimer.findFirst({
+        where: { id: input.radId, sheetId: sheet.id, OR: [{ erReise: true }, { arbeidReiseRetning: { not: null } }] },
+      });
       if (r) kilde = { id: r.id, projectId: r.projectId, kortId: r.kortId, status: r.attestertStatus, venter: false, sheetTimerId: null };
     } else if (input.radType === "maskin") {
       const r = await pt.sheetMachine.findFirst({ where: { id: input.radId, sheetId: sheet.id } });
@@ -10641,10 +10644,14 @@ export const dagsseddelRouter = router({
         }),
         pt.sheetTillegg.findMany({ where: { sheetId: sheet.id, kortId: input.kortId, attestertStatus: { not: "erstattet" } }, select: { attestertStatus: true } }),
         pt.sheetMachine.findMany({ where: { sheetId: sheet.id, kortId: input.kortId, attestertStatus: { not: "erstattet" } } }),
-        // O15: kortets arbeid slik maskinregelen leser det — også arbeidstid-reisen, som blir i A.
+        // O15: kortets arbeid slik maskinregelen leser det — også arbeidstid-reisen, som følger
+        // tiden som vanlig reise (punkt 4, 2026-12-01).
         pt.sheetTimer.findMany({
           where: { sheetId: sheet.id, kortId: input.kortId, attestertStatus: { not: "erstattet" } },
-          select: { id: true, projectId: true, timer: true, erReise: true, attestertStatus: true },
+          select: {
+            id: true, projectId: true, timer: true, erReise: true, attestertStatus: true,
+            reiseRetning: true, arbeidReiseRetning: true, fraTid: true, createdAt: true,
+          },
         }),
       ]);
       const forsteRad = timer[0];
@@ -10703,6 +10710,20 @@ export const dagsseddelRouter = router({
         });
       const radIAFor = (m: { fraTid?: string | null; tilTid?: string | null }) =>
         velgTimeradForMaskin({ kortId: input.kortId, fraTid: m.fraTid, tilTid: m.tilTid }, raderIA);
+      // Jobbens to deler (punkt 2) og reisene i kortet. Arbeidstid-reisen (`erReise` false med
+      // `arbeidReiseRetning`) følger samme regel som vanlig reise, som i ✂ (`reiserForDelOpp`):
+      // Kenneth 2026-11-30 «så slipper brukere å lære ny måte i ulike vinduer». Retur → B, ut → A.
+      const timerSum = (ider: string[]) => timer.filter((r) => ider.includes(r.id)).reduce((s, r) => s + Number(r.timer), 0);
+      const sisteTil = timer.reduce<string | null>((t, r) => (r.tilTid && (!t || r.tilTid > t) ? r.tilTid : t), null);
+      const delA = { projectId, fraTid: forsteRad.fraTid, tilTid: input.kl, timer: timerSum(plan.paaA) + plan.delt.reduce((s, d) => s + d.timerA, 0) };
+      const delB = { projectId, fraTid: input.kl, tilTid: sisteTil, timer: timerSum(plan.tilB) + plan.delt.reduce((s, d) => s + d.timerB, 0) };
+      const folgReiser = kortTimer
+        .filter((r) => r.erReise || r.arbeidReiseRetning !== null)
+        .sort((a, b) => (a.fraTid ?? "").localeCompare(b.fraTid ?? "") || a.createdAt.getTime() - b.createdAt.getTime())
+        .map((r) => ({ id: r.id, retning: r.erReise ? r.reiseRetning : r.arbeidReiseRetning, fraTid: r.fraTid }));
+      const reiserTilB = new Set(
+        fordelVedDelJobb({ projectId, delA, delB, radDel: () => null, tillegg: [], utlegg: [], varer: [], reiser: folgReiser }).reiser,
+      );
       // O15 pkt 1 (plan § 4.16 «s2.ja», Kenneth 2026-11-22): maskintimene deles mellom A og B.
       // Forslaget fyller A opp til A sitt arbeid; resten går til B, som får sin egen maskinrad.
       const KORT_B = "__del_b__";
@@ -10718,7 +10739,7 @@ export const dagsseddelRouter = router({
         const a = arbeidFoer[i]!;
         const d = deltA.get(r.id);
         if (d) return [{ ...a, timer: d.timerA }, { ...a, kortId: KORT_B, timer: d.timerB }];
-        return [tilB.has(r.id) ? { ...a, kortId: KORT_B } : a];
+        return [tilB.has(r.id) || reiserTilB.has(r.id) ? { ...a, kortId: KORT_B } : a];
       });
       const utstyr = await hentUtstyrOppslag(ctx.prismaMaskin, maskiner.map((m) => m.vehicleId));
       const maskinNavn = (m: { vehicleId: string }) => utstyr.navn.get(m.vehicleId) ?? m.vehicleId;
@@ -10808,7 +10829,7 @@ export const dagsseddelRouter = router({
       }
 
       // Linjene som kan følge B (punkt 2), lest før skrivingen: koblingen de har nå.
-      const [folgTillegg, folgUtlegg, folgReiser, folgVarer] = await Promise.all([
+      const [folgTillegg, folgUtlegg, folgVarer] = await Promise.all([
         pt.sheetTillegg.findMany({
           where: { sheetId: sheet.id, kortId: input.kortId, attestertStatus: { not: "erstattet" } },
           select: { id: true, sheetTimerId: true },
@@ -10818,11 +10839,6 @@ export const dagsseddelRouter = router({
           where: { sheetId: sheet.id, kortId: input.kortId, projectId: { not: null } },
           select: { id: true, sheetTimerId: true },
           orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-        }),
-        pt.sheetTimer.findMany({
-          where: { sheetId: sheet.id, kortId: input.kortId, erReise: true, attestertStatus: { not: "erstattet" } },
-          select: { id: true, reiseRetning: true, fraTid: true },
-          orderBy: [{ fraTid: "asc" }, { createdAt: "asc" }],
         }),
         ctx.prismaVarelager.vareforbruk.findMany({
           where: { dagsseddelId: sheet.id, kortId: input.kortId },
@@ -10996,8 +11012,6 @@ export const dagsseddelRouter = router({
       }
 
       // Punkt 2: linjene som følger B, flyttes etter delingen (loggen etter `del_jobb`).
-      const timerSum = (ider: string[]) => timer.filter((r) => ider.includes(r.id)).reduce((s, r) => s + Number(r.timer), 0);
-      const sisteTil = timer.reduce<string | null>((t, r) => (r.tilTid && (!t || r.tilTid > t) ? r.tilTid : t), null);
       const radDel = (id: string) => {
         const d = deltA.get(id);
         if (d) return { timerA: d.timerA, timerB: d.timerB };
@@ -11007,13 +11021,13 @@ export const dagsseddelRouter = router({
       };
       const folger = fordelVedDelJobb({
         projectId,
-        delA: { projectId, fraTid: forsteRad.fraTid, tilTid: input.kl, timer: timerSum(plan.paaA) + plan.delt.reduce((s, d) => s + d.timerA, 0) },
-        delB: { projectId, fraTid: input.kl, tilTid: sisteTil, timer: timerSum(plan.tilB) + plan.delt.reduce((s, d) => s + d.timerB, 0) },
+        delA,
+        delB,
         radDel,
         tillegg: folgTillegg,
         utlegg: folgUtlegg,
         varer: folgVarer.filter((v) => v.attestertSnapshot === null).map((v) => ({ id: v.id, sheetTimerId: v.sheetTimerId, antall: Number(v.antall) })),
-        reiser: folgReiser.map((r) => ({ id: r.id, retning: r.reiseRetning, fraTid: r.fraTid })),
+        reiser: folgReiser,
       });
       const kobletFor = new Map<string, string | null>(
         [...folgTillegg, ...folgUtlegg, ...folgVarer].map((l) => [l.id, l.sheetTimerId] as const),
