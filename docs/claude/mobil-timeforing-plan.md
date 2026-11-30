@@ -1,6 +1,6 @@
 ---
 name: mobil-timeforing-plan
-description: Plan for timeføring på telefonen så den virker likt med timeføringen på web, og for GPS-veien («Start dag» → «Bekreft dagen») så den lager de samme kortene. «Likt» betyr at dagen deles i kort pr. prosjekt, byggeplass og underprosjekt, og at maskin, varer, tillegg og utlegg føres på rett kort. Fase 1, revisjon 2 — bygget rundt én eksempeldag med tre kort og tre aktiviteter (§ 1), målt mot koden (§ 2), manuell vei (§ 3), GPS-veien (§ 4), spørsmål B92–B93 (§ 5), rekkefølge (§ 6) og registreringsvinduene som vare-vinduet med spørsmål B94–B98 (§ 9). Ingen kode er bestilt.
+description: Plan for timeføring på telefonen så den virker likt med timeføringen på web, og for GPS-veien («Start dag» → «Bekreft dagen») så den lager de samme kortene. «Likt» betyr at dagen deles i kort pr. prosjekt, byggeplass og underprosjekt, og at maskin, varer, tillegg og utlegg føres på rett kort. Fase 1, revisjon 2 — bygget rundt én eksempeldag med tre kort og tre aktiviteter (§ 1), målt mot koden (§ 2), manuell vei (§ 3), GPS-veien (§ 4), spørsmål B92–B93 (§ 5), rekkefølge (§ 6) registreringsvinduene som vare-vinduet med spørsmål B94–B98 (§ 9) og «Del opp» = samme som web (vedtatt, § 9.6). Ingen kode er bestilt.
 sist_verifisert_mot_kode: 2026-11-30 (§ 9: develop @ `967c4fd2`; MP1–MP22 og MG1–MG8: develop @ `4a126ed2`; MP8, MP10 og MP11 rettet og MW1–MW8, MK1–MK10 og MG9–MG14 nye: develop @ `bcf29423`. Alt er lest, ikke kjørt)
 eier: fabel (plan) — orkestrator gater; Kenneth har besvart B89–B91 (2026-11-24) og svarer på B92–B93 (§ 5) og B94–B98 (§ 9)
 status: 🟡 2026-11-30, fase 1, revisjon 2 + § 9 (vinduene) — målt, FORSLAG. Kenneths dom over revisjon 1 («mangelfull») er rettet inn: planen er bygget rundt kort pr. prosjekt med kostnad på rett kort. Ingenting er bestilt eller bygget. «Mobil venter på web» (Kenneth 2026-11-20, `web-timeforing/9-rekkefolge.md`) står til Kenneth har godkjent timeføringen på PC.
@@ -370,7 +370,7 @@ Ingenting er bestilt. «Mobil venter på web» står til Kenneth har godkjent ti
 | **G1** | GPS-forslaget legger reisen i jobbens kort lokalt, med test for lik byggeplass | `apps/mobile` | M3 (samme filer). Migreringene i MG6 kjørt i prod | Ingen | OTA |
 | **M4** | **Kortet som skjema** (B89 ja), § 3.1 steg 1–14: ny dag med ett trykk og forhåndsutfylt kort 1 (MW1–MW3); «+ Registrer timer» for kort 2 og 3 med fra = forrige til og ny kort-id (MW4); feltene Fra, Til, Pause og Timer (MW5); underprosjekt i kortet; knappene «+ Reise», «+ Maskin», «+ Vare» og «+ Tillegg/utlegg» i hvert kort (MW6). Egen detaljspec med bilder før bestilling | `apps/mobile` | M3, M8 | Ingen | OTA |
 | **AK1** | **Kortets aktivitet** (B92 ja): aktiviteten i kortets hode på PC, telefon og i attesteringen; én aktivitet pr. kort, kontrollert på serveren | `apps/web`, `apps/api`, `apps/mobile` | **B92.** Telefondelen går med M4 | Ingen | OTA |
-| **M5** | «Del opp» og «Flytt til …» med web sine ord og vinduer; flytting tar med tillegg og utlegg | `apps/mobile` | M4 | Ingen | OTA |
+| **M5** | «Del opp» som web-attesteringen (`delJobb`, vedtatt § 9.6) og «Flytt til …» med web sine ord og vinduer; flytting tar med tillegg og utlegg; krever nett | `apps/mobile` | M4 | Ingen | OTA |
 | **M6** | Slett viser hva som blir slettet. Kladd i dagskort-modus legger slettemarkør (funn, MP19) | `apps/mobile` | M4 | Ingen | OTA |
 | **M7** | Varer uten nett: endre, slette og flytte legges i kø | `apps/mobile` | — | Ingen | OTA |
 | **G2** | **GPS-dagen som kort**, § 4.3: ett kort pr. besøk med besøkets prosjekt, byggeplass og tid (= L4-B); hvert kort i «Bekreft dagen» er M4-skjemaet med egne felt for prosjekt, byggeplass, underprosjekt og aktivitet og egne knapper for maskin, vare og tillegg/utlegg; «Del til eget kort» gir det nye kortet egne felt; et GPS-kort gjenbruker aldri et kort som står på dagen (MG13). Egen detaljspec med bilder før bestilling | `apps/mobile` | M4, G1 | Ingen | OTA |
@@ -559,3 +559,34 @@ er ikke antatt; det står som spørsmål B94–B98.
 
 Vinduene hører til **M4** (kortet som skjema, § 6) og bygges etter at B94–B98 er besvart. Ingen migrering; OTA.
 Detaljspec med bilder pr. vindu før bestilling, som M4 krever.
+
+### 9.6 «Del opp» = samme som web (VEDTAK 2026-11-30, 🔴 ikke bygget)
+
+> **Kenneth 2026-11-30, ordrett:** *«Ja samme som Webb. Dersom telefonen mangler tilgang til serveren, kan vi begrense
+> funksjoner mens vi venter på en tilkobling. Vi må i tilfelle da informere bruker om at nett er nødvendig»*
+>
+> Svar på: «Skal appen få samme «Del opp» som web, og erstatte dagens rad-deling i prosjektkortet?» Web-valget
+> bak: *«Personlig liker bedre oppdelingen i attestering vininduet»*.
+
+**Vedtatt:**
+- **Samme «Del opp» som web-attesteringen.** Serveren deler jobben (`delJobb`, `apps/api/src/routes/timer/dagsseddel.ts:10357`).
+  Den erstatter dagens rad-deling på timeraden i prosjektkortet (ORDRE 36b, `TD/TimerSeksjon.tsx:1071`,
+  `delOppLokal.ts`; MP15 i § 2.4).
+- **Ett klokkeslett:** jobben deles ved ett klokkeslett, og kort B blir et eget prosjektkort.
+- **Linjene følger med etter valg:** hver linje (maskin, vare, tillegg, utlegg og reise) får «→ Kort B» / «← Kort A».
+- **«Angre del opp»** er med.
+- **Kortene står under hverandre.**
+- **Vinduet** er av samme type som vare-vinduet (§ 9.1, `relay/bilder/mobil-vindu-design-2026-11-30/`).
+
+**Uten nett:**
+- «Del opp», flytting og angre krever server.
+- Uten tilkobling er funksjonen begrenset, og brukeren får beskjed om at nett er nødvendig.
+- Regelen flyttes **ikke** til shared for lokal deling. Telefonen deler aldri lokalt.
+
+**Ikke målt ennå.** Web-versjonen for arbeideren er under arbeid (w1). Når den er merget, måles § 9 mot den nye koden
+og legges fram sammen med B94–B98. Ordlyden i meldingen uten nett og hvilke knapper som blir grå, avgjøres da.
+
+**B103 — Hva skjer med eksisterende delte rader fra dagens rad-deling?** (åpent, måles når § 9 tas opp)
+- *Skjermen i dag:* en rad delt på telefonen er to timerader i samme kort, med samme kort-id (MP15).
+- *Spørsmålet:* skal de stå som de er, kunne slås sammen eller vises som delt jobb? Svaret krever måling av hvordan
+  delte rader ser ut i databasen mot `delJobb`, og legges fram med skjerm i dag / ved ja / ved nei.
