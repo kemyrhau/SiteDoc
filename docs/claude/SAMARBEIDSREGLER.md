@@ -48,7 +48,7 @@
 
 ## § 1 — Roller
 
-- **Orkestrator** (`SiteDoc` relay/lesing, `SiteDoc-merge`): kode-ordrer, Fabels plan mot kode før ordre, nudger, leveranser, merge/push av `develop`, tavla, STATUS-AKTUELT, FUNKSJONSENDRINGER, deploy-kommandoer. Aldri: plan/design · gate av egen kode · § 0b.5.
+- **Orkestrator** (`SiteDoc` relay/lesing, `SiteDoc-merge`): kodeordrer, Fabels plan mot kode, nudger/leveranser, merge/push `develop`, tavla, statusdokumentene, deploykommandoer. Se [orkestrator.md](orkestrator.md). Aldri: plan/design, egen kodegate, § 0b.5.
 - **Fabel** (`SiteDoc-fabel`): **eier plan og design** (modell, lagdeling, beslutningsliste, specs; 2026-10-01), mal-ordrer, malgate, egne docs-brancher. Aldri: merge · push av `develop` · kodegate.
 - **Kontrollør** (`SiteDoc-gate`): uavhengig kodegate mot koden før merge; stående ordre i `inbox-kontrollor.md`. Aldri: kode · merge.
 - **Redesign, Dokgen, 3D-web/-mobil** (`SiteDoc-redesign`, `SiteDoc-dokgen`; 3D: app-tre pr. ordre): én oppgave på egen branch, pusher den, leverer med SJEKKPUNKT. Aldri: push av `develop`/`main` · filer ordren ikke gir.

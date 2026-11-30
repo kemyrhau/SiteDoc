@@ -21,6 +21,7 @@ sist_verifisert_mot_kode: 2026-05-16
 | Presens-påstand skrives i docs (systemet «gjør» noe) / dokumentasjons-standard endres | `dokumentasjons-standard.md` (referanse eller markør kreves) |
 | Parallell-arbeid / worktree-koordinering / frossen sone endres | `parallell-arbeid-lock.md` |
 | Tvil om hvem gjør hva / meldingsflyt | `SAMARBEIDSREGLER.md` (kjernen) |
+| Orkestrators fremdrift: stillstand, BACKLOG-oppstart, tema ferdig, merge/push develop, deploy-kommandoer | `orkestrator.md` |
 | Ordre skrives, /clear-REGELEN, SJEKKPUNKT, funksjonsfredning, paritet, kjøreregler fra feilklasser, exit-spørsmål | `ordre-og-agent.md` |
 | Regel 9/10, merge-kjeden, gaten i kommandoen, rydding etter merge | `merge-og-gate.md` |
 | Kommando til Kenneth skrives (form, maskin, BSD-flagg) | `deploy-detaljer.md` § Kommandoer til Kenneth |
