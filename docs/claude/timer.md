@@ -1104,7 +1104,7 @@ Hjemmel (Kenneth 2026-11-30): «i bilde #1 vises ikke valg gjort i #2. dette er 
 - **R8-avvisningen** (`timer.reise.tilleggHindrerUtenProsjekt`) fikk ny tekst her; KØ V5 under rettet både tekst og regel (et «Valgfritt»-tillegg følger nå reisen).
 - **Tester:** `firma/timer/tillegg/tillegg-fores-mot.test.tsx` (web, 3: kolonnen, ukjent verdi, Tooltip bare på «Valgfritt»). Negativkontroll: kolonnen fjernet, Tooltip på feil verdi og lesing forbi `lesTilleggProsjektkrav` gir hver minst én rød.
 
-### KØ V5: «Valgfritt»-tillegg følger reisen til «Uten prosjekt» — branch `fix/timer-valgfritt-folger-reise`, ikke merget
+### KØ V5: «Valgfritt»-tillegg følger reisen til «Uten prosjekt» — ✅ merget `a4c9492d` (2026-11-30, `fix/timer-valgfritt-folger-reise` @ `0d8d5c0d`), ikke deployet
 
 Hjemmel (Kenneth 2026-11-30): «ja» (et «Valgfritt»-tillegg koblet til en reise følger reisen; «Prosjekt»/«Prosjekt og timerad» og blandet sperrer) og «b» (koblingen beholdes, med migrering, samme mønster som utlegg i R9). Bare web og server.
 
