@@ -1,0 +1,166 @@
+<!doctype html>
+<!--
+  Skisse: «+ Registrer timer» for en annen dato (web, prosjektkort-modus). Fabel 2026-11-30.
+  Forenklet skisse, ikke skjermbilde. Dagens skjerm tegnet etter
+  apps/web/src/components/timer/RegistrerTimerKnapp.tsx:177-233 og
+  apps/web/src/app/dashbord/timer/mine/page.tsx:293-318, 361-409, 550-600.
+  Kilde for teksten: web-timeforing/4-19-registrer-annen-dato.md.
+  Tegnes med:
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars \
+    --force-device-scale-factor=2 --window-size=1320,1180 --screenshot=annen-dato.png "file://$PWD/skisser-annen-dato.html"
+-->
+<html lang="nb"><head><meta charset="utf-8"><title>Registrer annen dato</title>
+<style>
+:root{--bg:#f3f4f6;--kant:#e5e7eb;--tekst:#111827;--demp:#6b7280;--primar:#2563eb;--primar-bg:#eff6ff;--gul-bg:#fef3c7;--gul:#92400e;--gronn:#16a34a;--gronn-bg:#ecfdf5;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tekst);font:13px/1.4 -apple-system,"Inter","Segoe UI",Helvetica,Arial,sans-serif}
+.ark{width:1320px;padding:22px 26px}
+h1{font-size:17px;margin:0 0 4px}
+.under{color:var(--demp);font-size:12px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.panel .tittel{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;margin-bottom:4px}
+.et{font-size:11px;font-weight:800;padding:2px 9px;border-radius:999px;background:#111827;color:#fff}
+.et.anb{background:var(--primar)}
+.klikk{font-size:11.5px;color:#1e3a8a;margin-bottom:8px}
+.klikk b{background:var(--primar-bg);border:1px solid #bfdbfe;border-radius:6px;padding:0 6px;margin-right:4px}
+.klikk b.d{background:var(--gul-bg);border-color:#fcd34d;color:var(--gul)}
+.pc{position:relative;background:#fff;border:1px solid #d1d5db;border-radius:10px;padding:14px 16px;box-shadow:0 8px 24px rgba(0,0,0,.08);height:440px;overflow:hidden}
+.hode{display:flex;justify-content:space-between;align-items:flex-start}
+.hode h2{font-size:18px;margin:0}
+.hode .bs{color:var(--demp);font-size:11.5px}
+.lenke{color:var(--primar);font-size:12px}
+.knapp{display:inline-flex;align-items:center;gap:4px;background:var(--primar);color:#fff;font-weight:600;font-size:12.5px;padding:6px 11px;border-radius:5px;white-space:nowrap}
+.knapp.pil{border-left:1px solid rgba(255,255,255,.35);border-radius:0 5px 5px 0;padding:6px 7px}
+.knapp.v{border-radius:5px 0 0 5px}
+.knapp.full{width:100%;justify-content:center;margin-top:8px}
+.felt{border:1px solid #d1d5db;border-radius:5px;padding:5px 8px;font-size:12.5px;display:flex;justify-content:space-between;align-items:center;gap:8px;background:#fff}
+.pop{position:absolute;right:16px;top:52px;width:280px;background:#fff;border:1px solid var(--kant);border-radius:9px;box-shadow:0 10px 28px rgba(0,0,0,.16);padding:11px;z-index:3}
+.pop .l{font-size:11.5px;font-weight:600;color:#374151;margin-bottom:3px}
+.pop .hint{font-size:10.5px;color:var(--demp);margin-top:6px}
+.markert{outline:2px dashed #2563eb;outline-offset:2px;border-radius:6px}
+.periode{display:flex;gap:6px;margin:12px 0 8px;border:1px solid var(--kant);border-radius:8px;padding:7px}
+.periode span{font-size:11.5px;padding:2px 9px;border-radius:4px;background:#f3f4f6;color:#374151}
+.periode span.a{background:var(--primar);color:#fff}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{font-size:10px;text-transform:uppercase;color:var(--demp);text-align:left;padding:5px 6px;border-bottom:1px solid var(--kant)}
+td{padding:5px 6px;border-bottom:1px solid #f3f4f6}
+td.r{text-align:right}
+tr.tom td{color:#9ca3af}
+tr.tom td.r a{color:var(--primar);font-weight:600}
+tr.hov{background:var(--primar-bg)}
+.st{font-size:10px;font-weight:700;padding:1px 7px;border-radius:999px;background:#f3f4f6;color:var(--demp)}
+.st.s{background:var(--gronn-bg);color:#166534}
+.kal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;font-size:11.5px}
+.kal .u{font-size:9.5px;color:var(--demp);font-weight:700}
+.kal .d{position:relative;padding:5px 0;border-radius:5px}
+.kal .d.f{color:#d1d5db}
+.kal .d.i{background:var(--primar);color:#fff;font-weight:700}
+.kal .d.h{background:var(--primar-bg);outline:1px solid #93c5fd}
+.kal .d .p{position:absolute;left:50%;bottom:1px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:#9ca3af}
+.kal .d .p.s{background:var(--gronn)}
+.kal .d.i .p{background:#fff}
+.mnd{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:12.5px;margin:6px 0}
+.mnd span{color:var(--demp);font-weight:400}
+.chips{display:flex;gap:5px;flex-wrap:wrap}
+.chip{font-size:11.5px;border:1px solid #d1d5db;border-radius:999px;padding:3px 9px;background:#fff}
+.chip.a{background:var(--primar);color:#fff;border-color:var(--primar);font-weight:700}
+.tegn{display:flex;gap:10px;font-size:10px;color:var(--demp);margin-top:5px}
+.tegn i{display:inline-block;width:6px;height:6px;border-radius:50%;background:#9ca3af;margin-right:3px}
+.tegn i.s{background:var(--gronn)}
+.merk{font-size:11px;color:#374151;margin-top:7px;line-height:1.45}
+.ukenav{display:flex;align-items:center;gap:8px;font-size:12px;margin:12px 0 6px}
+.ukenav b{font-weight:700}
+.datoknapp{display:inline-flex;align-items:center;gap:6px;border:1px solid #93c5fd;background:var(--primar-bg);color:#1e3a8a;border-radius:5px;padding:5px 9px;font-size:12.5px;font-weight:600}
+.fot{margin-top:16px;font-size:11.5px;color:#374151}
+</style></head><body><div class="ark">
+<h1>«+ Registrer timer» for en annen dato — dagens skjerm og tre forslag (web, prosjektkort-modus)</h1>
+<div class="under">FORSLAG, ikke bygget. «Mine timer» brukt som eksempel; prosjektets Timer-side har samme knapp. I dag = man. 30. nov. Arbeideren vil føre timer for fre. 27. nov. Stiplet blå ramme = det som trykkes.</div>
+<div class="grid">
+
+<!-- I DAG -->
+<div class="panel">
+ <div class="tittel"><span class="et">I DAG</span>Delt knapp: «+ Registrer timer» + pil «Velg dato»</div>
+ <div class="klikk"><b>I dag: 1 klikk</b><b class="d">27. nov: 4 klikk</b> pil → datofelt → dag i kalenderen → «Registrer timer fre. 27. nov.»</div>
+ <div class="pc">
+  <div class="hode"><div><h2>Mine timer</h2><div class="bs">Dine dagssedler</div></div>
+   <div style="display:flex;align-items:center;gap:8px"><span class="lenke">Slettet og korrigert</span><span style="display:inline-flex"><span class="knapp v">+ Registrer timer</span><span class="knapp pil markert">▾</span></span></div></div>
+  <div class="pop">
+   <div class="l">Dato</div>
+   <div class="felt markert"><span>27.11.2026</span><span>📅</span></div>
+   <div class="hint">Lager dagen hos deg, eller åpner den hvis den finnes. Dagen i dag røres ikke.</div>
+   <div class="knapp full markert">Registrer timer fre. 27. nov.</div>
+  </div>
+  <div class="periode"><span class="a">Denne uken</span><span>Forrige uke</span><span>Denne måneden</span><span>Egendefinert</span></div>
+  <table><tr><th>Dato</th><th>Prosjekt</th><th>Aktivitet</th><th class="r">Timer</th><th>Status</th><th></th></tr>
+   <tr><td>man. 30. nov.</td><td>Røstbakken</td><td>Graving</td><td class="r">7,5</td><td><span class="st">Kladd</span></td><td class="r lenke">Åpne</td></tr>
+  </table>
+  <div class="merk" style="position:absolute;left:16px;bottom:14px;width:520px">Kenneth: to innganger (knapp for i dag, pil for annen dato). Pilen er liten og ser ut som en nedtrekksmeny, ikke som «annen dato». Fire klikk for en annen dag.</div>
+ </div>
+</div>
+
+<!-- A -->
+<div class="panel">
+ <div class="tittel"><span class="et anb">A · ANBEFALT</span>Én knapp som åpner dagvelgeren, i dag forhåndsvalgt</div>
+ <div class="klikk"><b>I dag: 2 klikk</b><b>27. nov: 2 klikk</b> knapp → dagen. Forrige måned: 3 (‹ måned)</div>
+ <div class="pc">
+  <div class="hode"><div><h2>Mine timer</h2><div class="bs">Dine dagssedler</div></div>
+   <div style="display:flex;align-items:center;gap:8px"><span class="lenke">Slettet og korrigert</span><span class="knapp markert">+ Registrer timer</span></div></div>
+  <div class="pop" style="width:300px">
+   <div class="l">Hvilken dag?</div>
+   <div class="chips"><span class="chip a">I dag · man. 30. nov.</span><span class="chip">I går</span></div>
+   <div class="mnd"><span>‹</span>November 2026<span>›</span></div>
+   <div class="kal">
+    <div class="u">ma</div><div class="u">ti</div><div class="u">on</div><div class="u">to</div><div class="u">fr</div><div class="u">lø</div><div class="u">sø</div>
+    <div class="d"></div><div class="d"></div><div class="d"></div><div class="d"></div><div class="d"></div><div class="d"></div><div class="d">1</div>
+    <div class="d">2<i class="p s"></i></div><div class="d">3<i class="p s"></i></div><div class="d">4<i class="p s"></i></div><div class="d">5<i class="p s"></i></div><div class="d">6<i class="p s"></i></div><div class="d">7</div><div class="d">8</div>
+    <div class="d">9<i class="p s"></i></div><div class="d">10<i class="p s"></i></div><div class="d">11<i class="p s"></i></div><div class="d">12<i class="p s"></i></div><div class="d">13<i class="p s"></i></div><div class="d">14</div><div class="d">15</div>
+    <div class="d">16<i class="p s"></i></div><div class="d">17<i class="p s"></i></div><div class="d">18<i class="p s"></i></div><div class="d">19<i class="p s"></i></div><div class="d">20<i class="p s"></i></div><div class="d">21</div><div class="d">22</div>
+    <div class="d">23<i class="p s"></i></div><div class="d">24<i class="p s"></i></div><div class="d">25<i class="p"></i></div><div class="d">26</div><div class="d h markert">27</div><div class="d">28</div><div class="d">29</div>
+    <div class="d i">30<i class="p"></i></div><div class="d f">1</div><div class="d f">2</div><div class="d f">3</div><div class="d f">4</div><div class="d f">5</div><div class="d f">6</div>
+   </div>
+   <div class="tegn"><span><i class="s"></i>sendt</span><span><i></i>kladd</span><span>grå tall = etter i dag, kan ikke velges</span></div>
+   <div class="hint">Klikk en dag for å føre timer. Finnes dagen, åpnes den.</div>
+  </div>
+  <div class="merk" style="position:absolute;left:16px;bottom:14px;width:250px">Én inngang. Klikk på en dag starter med en gang — ingen egen «Registrer»-knapp. Prikkene viser hvilke dager som alt har timer, så hullet i uka (fre. 27.) synes. <b>Endring:</b> i dag går fra 1 til 2 klikk.</div>
+ </div>
+</div>
+
+<!-- B -->
+<div class="panel">
+ <div class="tittel"><span class="et">B</span>Klikk på en tom dag i ukelista</div>
+ <div class="klikk"><b>I dag: 1 klikk</b><b>27. nov: 1 klikk</b> «+ Før timer» på dagen. Eldre uke: «Forrige uke» + 1</div>
+ <div class="pc">
+  <div class="hode"><div><h2>Mine timer</h2><div class="bs">Dine dagssedler</div></div>
+   <div style="display:flex;align-items:center;gap:8px"><span class="lenke">Slettet og korrigert</span><span style="display:inline-flex"><span class="knapp v">+ Registrer timer</span><span class="knapp pil">▾</span></span></div></div>
+  <div class="periode"><span class="a">Denne uken</span><span>Forrige uke</span><span>Denne måneden</span><span>Egendefinert</span></div>
+  <table><tr><th>Dato</th><th>Prosjekt</th><th>Aktivitet</th><th class="r">Timer</th><th>Status</th><th></th></tr>
+   <tr><td>man. 30. nov.</td><td>Røstbakken</td><td>Graving</td><td class="r">7,5</td><td><span class="st">Kladd</span></td><td class="r lenke">Åpne</td></tr>
+   <tr class="tom"><td>søn. 29. nov.</td><td>—</td><td></td><td class="r"></td><td></td><td class="r"><a>+ Før timer</a></td></tr>
+   <tr class="tom"><td>lør. 28. nov.</td><td>—</td><td></td><td class="r"></td><td></td><td class="r"><a>+ Før timer</a></td></tr>
+   <tr class="tom hov"><td>fre. 27. nov.</td><td>—</td><td></td><td class="r"></td><td></td><td class="r"><a class="markert">+ Før timer</a></td></tr>
+   <tr><td>tor. 26. nov.</td><td>Røstbakken</td><td>Graving</td><td class="r">7,5</td><td><span class="st s">Sendt</span></td><td class="r lenke">Åpne</td></tr>
+   <tr><td>ons. 25. nov.</td><td>Storgata</td><td>Muring</td><td class="r">7,5</td><td><span class="st s">Sendt</span></td><td class="r lenke">Åpne</td></tr>
+   <tr><td>tir. 24. nov.</td><td>Storgata</td><td>Muring</td><td class="r">7,5</td><td><span class="st s">Sendt</span></td><td class="r lenke">Åpne</td></tr>
+  </table>
+  <div class="merk">Lista viser hver dag i uka, også dager uten timer. Knappen øverst blir som i dag, også pilen for dager utenfor uka. Gjelder periodene «Denne uken» og «Forrige uke»; en lengre periode får for mange tomme linjer. Lista endres — større bygg enn A.</div>
+ </div>
+</div>
+
+<!-- C -->
+<div class="panel">
+ <div class="tittel"><span class="et">C</span>Datofelt rett i knapperaden</div>
+ <div class="klikk"><b>I dag: 1 klikk</b><b class="d">27. nov: 3 klikk</b> datofeltet → dagen → «+ Registrer timer fre. 27. nov.»</div>
+ <div class="pc">
+  <div class="hode"><div><h2>Mine timer</h2><div class="bs">Dine dagssedler</div></div>
+   <div style="display:flex;align-items:center;gap:8px"><span class="datoknapp markert">📅 fre. 27. nov. ▾</span><span class="knapp markert">+ Registrer timer fre. 27. nov.</span></div></div>
+  <div class="periode"><span class="a">Denne uken</span><span>Forrige uke</span><span>Denne måneden</span><span>Egendefinert</span></div>
+  <table><tr><th>Dato</th><th>Prosjekt</th><th>Aktivitet</th><th class="r">Timer</th><th>Status</th><th></th></tr>
+   <tr><td>man. 30. nov.</td><td>Røstbakken</td><td>Graving</td><td class="r">7,5</td><td><span class="st">Kladd</span></td><td class="r lenke">Åpne</td></tr>
+  </table>
+  <div class="merk">Datoen står alltid synlig, i dag som standard. Er en annen dag valgt, står datoen i knappen. Mest likt telefonen og «Ny dagsseddel» (datofelt i skjemaet, i dag forhåndsvalgt). Ulempe: tre klikk (over P4), og en dato som står igjen fra sist kan gi timer på feil dag.</div>
+ </div>
+</div>
+
+</div>
+<div class="fot"><b>P4:</b> maks 2 klikk før utfylling, helst 1. A: 2 for alle dager i måneden. B: 1 for dager i uka som vises. C: 3 for annen dato. Dagens skjerm: 4. Kilde: web-timeforing/4-19-registrer-annen-dato.md.</div>
+</div></body></html>

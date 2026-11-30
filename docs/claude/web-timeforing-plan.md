@@ -200,6 +200,9 @@ Planen er delt i filer pr. seksjon 2026-11-24 (ordre DEL-PLANEN). Innholdet er u
 | § 4.17 innledning og del A–H | [4-17-attestering-del-a-h.md](web-timeforing/4-17-attestering-del-a-h.md) | Attesteringen: målt, bygget (A1–A4b, del A2), struktur, fokus, datagrunnlag, leveranser, tester, Bilde 6 |
 | § 4.17 del I–L | [4-17-attestering-del-i-l.md](web-timeforing/4-17-attestering-del-i-l.md) | «Del opp», enkel attestering, timer etter underprosjekt, helg/helligdag/overtid (del L) |
 | § 4.18 | [4-18-slettede-korrigerte-linjer.md](web-timeforing/4-18-slettede-korrigerte-linjer.md) | Slettede og korrigerte linjer: egen visning |
+| § 4.19 | [4-19-registrer-annen-dato.md](web-timeforing/4-19-registrer-annen-dato.md) | «+ Registrer timer» for en annen dato: B99 = A vedtatt (dagvelger, 🔴 ikke bygget), B100 åpen |
+| § 4.20 | [4-20-manedsoversikt-attestering.md](web-timeforing/4-20-manedsoversikt-attestering.md) | Månedsoversikt i attesteringen «Etter ansatt»: tre forslag med bilde, B101–B102 (FORSLAG) |
+| § 4.21 | [4-21-en-variant-oppdeling.md](web-timeforing/4-21-en-variant-oppdeling.md) | «Del opp» = kortene A og B overalt (punkt 1–6, arbeider og attestant, web og telefon): ENDELIG VEDTAK 2026-11-30, 🔴 ikke bygget — innføring pr. inngang med bilde, § E én versjon som mal; B103 og B107 åpne |
 | § 5–7 | [5-7-maskintimer-funn-inventar.md](web-timeforing/5-7-maskintimer-funn-inventar.md) | Maskintimer som del av arbeidstiden, funnene fra skjermbildene, funksjonsinventar |
 | § 8 åpne spørsmål | [8-apne-sporsmal.md](web-timeforing/8-apne-sporsmal.md) | Åpne spørsmål til Kenneth og lesninger som står |
 | § 8 besvarte spørsmål og § 8.1–8.19 | [8-besvart-arkiv.md](web-timeforing/8-besvart-arkiv.md) | Besvarte spørsmål slik de ble stilt, og Kenneths svar § 8.1–8.19 |

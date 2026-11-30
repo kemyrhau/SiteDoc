@@ -1,0 +1,190 @@
+<!doctype html>
+<!--
+  Skisse: én variant av oppdeling av timer (web + mobil). Fabel 2026-11-30.
+  Forenklet skisse, ikke skjermbilde. Dagens varianter er tegnet etter koden på origin/develop
+  (RegistreringPanel.tsx:393-402, 893-1019; SplittRadModal.tsx; AttesteringTabell.tsx:1260-1268;
+  [id]/page.tsx:2207-2280; apps/mobile SplittRadModal.tsx/delOppLokal.ts) og etter testrunde 21 steg 5–9.
+  Kilde for teksten: web-timeforing/4-21-en-variant-oppdeling.md.
+  Tegnes med:
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars \
+    --force-device-scale-factor=2 --window-size=1320,1110 --screenshot=delopp.png "file://$PWD/skisser-delopp.html"
+-->
+<html lang="nb"><head><meta charset="utf-8"><title>Én variant av oppdeling</title>
+<style>
+:root{--bg:#f3f4f6;--kant:#e5e7eb;--tekst:#111827;--demp:#6b7280;--primar:#2563eb;--primar-bg:#eff6ff;--gul-bg:#fef3c7;--gul:#92400e;--gronn:#16a34a;--gronn-bg:#ecfdf5;--rod:#dc2626;--rod-bg:#fef2f2}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tekst);font:12px/1.4 -apple-system,"Inter","Segoe UI",Helvetica,Arial,sans-serif}
+.ark{width:1320px;padding:20px 24px}
+h1{font-size:17px;margin:0 0 3px}
+.under{color:var(--demp);font-size:12px;margin-bottom:12px}
+h2{font-size:13px;margin:6px 0 8px;letter-spacing:.02em}
+.rad4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:16px}
+.rad3{display:grid;grid-template-columns:1.05fr 1fr .95fr;gap:16px}
+.tittel{display:flex;align-items:center;gap:7px;font-weight:700;font-size:13px;margin-bottom:3px}
+.et{font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;background:#111827;color:#fff;white-space:nowrap}
+.et.anb{background:var(--primar)}
+.sub{font-size:11px;color:#1e3a8a;margin-bottom:6px;min-height:30px}
+.pc{background:#fff;border:1px solid #d1d5db;border-radius:10px;padding:10px 12px;box-shadow:0 6px 18px rgba(0,0,0,.07);height:345px;overflow:hidden;position:relative}
+.pc.hoy{height:450px}
+.vt{font-weight:700;font-size:13px;margin-bottom:6px;display:flex;justify-content:space-between}
+.vt .x{color:var(--demp);font-weight:400}
+.lbl{font-size:10.5px;color:var(--demp);margin:6px 0 2px}
+.felt{border:1px solid #d1d5db;border-radius:5px;padding:3px 7px;font-size:11.5px;display:inline-block;min-width:54px;background:#fff}
+.felt.v{min-width:0}
+.boks{border:1px solid var(--kant);border-radius:7px;padding:6px 8px;margin-top:6px}
+.boks.a{border-left:3px solid #6b7280}
+.boks.b{border-left:3px solid var(--primar);background:var(--primar-bg)}
+.rw{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:11.5px;padding:2px 0}
+.rw .d{color:var(--demp)}
+.knapp{display:inline-block;background:var(--primar);color:#fff;border-radius:6px;padding:4px 12px;font-weight:600;font-size:11.5px}
+.knapp.s{background:#fff;color:#374151;border:1px solid #d1d5db}
+.lnk{color:var(--primar);font-size:11px}
+.ok{color:var(--gronn);font-size:11px;font-weight:600}
+.rod{color:var(--rod);font-weight:600}
+.merk{position:absolute;left:10px;right:10px;bottom:8px;font-size:10.5px;border-radius:6px;padding:5px 7px;background:var(--gul-bg);color:var(--gul)}
+.merk.g{background:var(--gronn-bg);color:#065f46}
+table{width:100%;border-collapse:collapse;font-size:11px}
+th{background:#f9fafb;font-size:10px;font-weight:600;color:#4b5563;padding:4px;text-align:left;border-bottom:1px solid var(--kant)}
+td{padding:4px;border-bottom:1px solid #f3f4f6;font-variant-numeric:tabular-nums;vertical-align:top}
+td.r{text-align:right}
+.mob{width:220px;margin:0 auto;border:2px solid #111827;border-radius:22px;padding:10px 9px;height:262px;overflow:hidden;background:#fff}
+.chip{display:inline-block;border:1px solid #d1d5db;border-radius:999px;padding:1px 7px;font-size:10.5px;margin-right:3px}
+.chip.on{background:var(--primar);color:#fff;border-color:var(--primar)}
+.kort{border:1px solid #d1d5db;border-radius:8px;padding:6px 8px;margin-bottom:7px}
+.kort .h{font-weight:700;font-size:11.5px;display:flex;justify-content:space-between}
+.kort .l{display:flex;justify-content:space-between;font-size:11px;padding:2px 0;border-top:1px dashed #eef0f3;margin-top:2px}
+.fjern{text-decoration:line-through;color:#9ca3af}
+</style></head><body><div class="ark">
+<h1>«Del opp» i alle splitt-vinduer — dagens fire innganger og den vedtatte varianten</h1>
+<div class="under">Eksempel fra testrunde 21: én jobb 07:00–15:00, pause 30 min, maskin Volvo EC220E 7,5 t og Smusstillegg, delt kl. 11:00. Vedtatt av Kenneth 2026-11-30: «Jeg ønsker den i alle splitt vinduer». Skisse etter koden, ikke skjermbilde.</div>
+
+<h2>I DAG</h2>
+<div class="rad4">
+  <div>
+    <div class="tittel"><span class="et">1</span> «Del opp» — attestering</div>
+    <div class="sub"><b>Valgt.</b> Attestant i dag; arbeideren får den (finnes på w1, ikke merget).</div>
+    <div class="pc">
+      <div class="vt">Del opp <span class="x">✕</span></div>
+      <div class="lbl">Del ved kl.</div><span class="felt">11:00</span>
+      <div class="boks a"><div class="rw"><b>Jobb A</b><span>07:00–11:00 · 4,0 t</span></div></div>
+      <div class="boks b"><div class="rw"><b>Jobb B</b><span>11:00–15:00 · 3,5 t</span></div>
+        <div class="rw"><span class="d">Underprosjekt</span><span class="felt v">Uten ▾</span></div></div>
+      <div class="lbl">Maskin</div>
+      <div class="rw"><span>Volvo EC220E</span><span>A <span class="felt v">4,0</span> B <span class="felt v">3,5</span></span></div>
+      <div style="margin-top:8px"><span class="knapp">Del opp</span> <span class="knapp s">Avbryt</span></div>
+      <div class="merk g">To kort. «→ Kort B / ← Kort A» pr. linje og «Angre del opp». Pausen på B (pausevinduet).</div>
+    </div>
+  </div>
+  <div>
+    <div class="tittel"><span class="et">2</span> ✂ «Splitt timer-rad»</div>
+    <div class="sub">Attestant og arbeider. <b>Fjernes → «Del opp».</b> Annet prosjekt: B106. Egen lønnsart: B108.</div>
+    <div class="pc">
+      <div class="vt">Splitt timer-rad <span class="x">✕</span></div>
+      <div class="d" style="font-size:10.5px;color:var(--demp)">Original: Agent-testprosjekt · Timelønn · 07:00–15:00 · 7,5 t</div>
+      <table style="margin-top:6px"><tr><th>Prosjekt</th><th>Lønnsart</th><th>Fra–til</th><th>t</th></tr>
+        <tr><td>Agent-test ▾</td><td>Timelønn ▾</td><td>07–11</td><td class="r rod">3,5</td></tr>
+        <tr><td>Agent-test ▾</td><td>Timelønn ▾</td><td>11–15</td><td class="r rod">4,0</td></tr></table>
+      <div class="lnk" style="margin-top:4px">+ Legg til rad</div>
+      <div class="ok" style="margin-top:4px">Sum matcher original ✓</div>
+      <div class="lbl">Følger med (bare arbeideren)</div>
+      <div class="rw"><span>Volvo EC220E</span><span class="felt v">Del 1 ▾</span></div>
+      <div class="merk">I attesteringen får del 1 pausen (3,5 / 4,0): vinduet får ikke pausevindu. Arbeideren får 4,0 / 3,5. Ingen angre. Samme kort.</div>
+    </div>
+  </div>
+  <div>
+    <div class="tittel"><span class="et">3</span> ✂ «Splitt maskin-rad»</div>
+    <div class="sub">Maskinen deles alene. <b>B105: fjernes</b> — maskinen følger timeraden.</div>
+    <div class="pc">
+      <div class="vt">Splitt maskin-rad <span class="x">✕</span></div>
+      <div style="font-size:10.5px;color:var(--demp)">Original (referanse)<br>Prosjekt: Agent-testprosjekt · Antall timer: 4,0 t</div>
+      <div class="lbl">Split-rader (1)</div>
+      <div class="boks"><div class="rw"><span>Agent-testprosjekt</span></div>
+        <div class="rw"><span>Volvo EC220E</span><span class="felt v">4</span></div>
+        <div class="rw"><span class="d">Mengde</span><span class="d">—</span></div>
+        <div class="lnk">Slett rad</div></div>
+      <div class="lnk" style="margin-top:4px">+ Legg til rad</div>
+      <div class="ok" style="margin-top:4px">Sum matcher original ✓</div>
+      <div class="merk">Kenneth runde 21: «bør ikke denne kun følge en timerad?» Ingen angre.</div>
+    </div>
+  </div>
+  <div>
+    <div class="tittel"><span class="et">4</span> Mobil «Del opp raden»</div>
+    <div class="sub">Bare lokalt. <b>Fjernes → «Del opp» via serveren</b> (§ 9.6, krever nett).</div>
+    <div class="pc">
+      <div class="mob">
+        <div class="vt" style="font-size:12px">Del opp raden <span class="x">✕</span></div>
+        <div class="boks"><div class="rw"><b>Del 1</b><span>07:00–15:00</span></div><div class="rw"><span class="d">Timer</span><span class="felt v">4,0</span></div></div>
+        <div class="boks"><div class="rw"><b>Del 2</b><span>07:00–15:00</span></div><div class="rw"><span class="d">Timer</span><span class="felt v">3,5</span></div></div>
+        <div class="lbl">Volvo EC220E</div><span class="chip on">Del 1</span><span class="chip">Del 2</span>
+        <div style="margin-top:8px"><span class="knapp">Lagre</span></div>
+      </div>
+      <div class="merk">Begge delene beholder 07–15. Pausen blir på del 1. Ingen angre, ingen spor i databasen. Bekreft dag har i tillegg «Del til eget kort».</div>
+    </div>
+  </div>
+</div>
+
+<h2>VEDTATT — attesteringens «Del opp» i alle splitt-vinduer (arbeider og attestant, web og telefon)</h2>
+<div class="rad3">
+  <div>
+    <div class="tittel"><span class="et anb">Vedtatt</span> Vinduet — samme innhold på web og telefon</div>
+    <div class="sub">Telefonen: samme type vindu som vare-vinduet. ✂ på timerad, maskin og tillegg fjernes.</div>
+    <div class="pc hoy">
+      <div class="vt">Del opp jobben <span class="x">✕</span></div>
+      <div style="font-size:10.5px;color:var(--demp)">Agent-testprosjekt · Timelønn · 07:00–15:00 · pause 30 · 7,5 t</div>
+      <div class="lbl">Del ved kl.</div><span class="felt">11:00</span>
+      <div class="boks a"><div class="rw"><b>Kort A</b><span>07:00–11:00 · <b>4,0 t</b></span></div></div>
+      <div class="boks b"><div class="rw"><b>Kort B</b><span>11:00–15:00 · <b>3,5 t</b> <span class="d">(pausen)</span></span></div>
+        <div class="rw"><span class="d">Prosjekt (ved ja på B106)</span><span class="felt v">Agent-testprosjekt ▾</span></div>
+        <div class="rw"><span class="d">Underprosjekt</span><span class="felt v">Uten ▾</span></div></div>
+      <div class="lbl">Følger med</div>
+      <div class="rw"><span>Volvo EC220E</span><span>A <span class="felt v">4,0</span> B <span class="felt v">3,5</span></span></div>
+      <div class="rw"><span>Smusstillegg</span><span><span class="chip on">A</span><span class="chip">B</span></span></div>
+      <div class="rw"><span class="d">Reise</span><span class="d">blir i A</span></div>
+      <div style="margin-top:10px"><span class="knapp">Del opp</span> <span class="knapp s">Avbryt</span></div>
+      <div class="merk g">Pausen følger pausevinduet overalt. Maskinen følger timeraden (B105). Uten nett: «Del opp krever nett».</div>
+    </div>
+  </div>
+  <div>
+    <div class="tittel"><span class="et anb">Vedtatt</span> Etter delingen — Kort A og Kort B</div>
+    <div class="sub">Web: side om side, som i attesteringen. Telefon: under hverandre. Flytt og angre hentes fra serveren.</div>
+    <div class="pc hoy">
+      <div class="kort"><div class="h"><span>Kort A · Agent-testprosjekt</span><span>4,0 t</span></div>
+        <div class="l"><span>Timelønn 07:00–11:00</span><span>4,0 t</span></div>
+        <div class="l"><span>Volvo EC220E 4,0 t</span><span class="lnk">→ Kort B</span></div>
+        <div class="l"><span>Smusstillegg</span><span class="lnk">→ Kort B</span></div>
+        <div class="l"><span>Bærelag 0-22 3,00 m3</span><span class="lnk">→ Kort B</span></div>
+        <div class="l" style="background:#f9fafb"><span>Til Kort B: <span class="felt v">1,00</span> av 3,00 m3</span><span class="knapp" style="padding:1px 8px">Flytt</span></div></div>
+      <div class="kort" style="border-color:var(--primar)"><div class="h"><span>Kort B · Agent-testprosjekt · Uten</span><span>3,5 t</span></div>
+        <div class="l"><span>Timelønn 11:00–15:00 · pause 30</span><span>3,5 t</span></div>
+        <div class="l"><span>Volvo EC220E 3,5 t</span><span class="lnk">← Kort A</span></div>
+        <div style="margin-top:5px"><span class="lnk">↶ Angre del opp</span></div></div>
+      <div class="lbl">Annen lønnsart på en del (i dag i ✂)</div>
+      <div style="font-size:11px">✏ på Lønnsart-linja i Kort B etterpå. Eller nedtrekk i vinduet ved ja på B108.</div>
+      <div class="lbl">Tre deler</div>
+      <div style="font-size:11px">Del kort B en gang til. Angre gjelder siste deling.</div>
+      <div class="merk">I dag på w1-branchen: flytt-knappene forsvinner ved omlasting (delPar i sidens minne, runde 21 steg 6).</div>
+    </div>
+  </div>
+  <div>
+    <div class="tittel"><span class="et anb">Vedtatt</span> Pausen og det som fjernes</div>
+    <div class="sub">07–15, pause 30, delt kl. 11:00. Pausevinduet starter 11:00.</div>
+    <div class="pc hoy">
+      <table><tr><th>Variant</th><th>A / del 1</th><th>B / del 2</th></tr>
+        <tr><td>1 «Del opp»</td><td class="r">4,0</td><td class="r">3,5</td></tr>
+        <tr><td>2 ✂ arbeider</td><td class="r">4,0</td><td class="r">3,5</td></tr>
+        <tr><td>2 ✂ attestering</td><td class="r rod">3,5</td><td class="r rod">4,0</td></tr>
+        <tr><td>4 mobil</td><td class="r">fritt</td><td class="r">fritt</td></tr>
+        <tr><td><b>Vedtatt</b></td><td class="r"><b>4,0</b></td><td class="r"><b>3,5</b></td></tr></table>
+      <div class="lbl" style="margin-top:10px">Fjernes (meldt)</div>
+      <div style="font-size:11px;line-height:1.6">
+        <span class="fjern">✂ Splitt timer-rad</span> (web, 3 steder)<br>
+        <span class="fjern">✂ Splitt maskin-rad / tillegg-rad</span> (B105)<br>
+        <span class="fjern">Mobil «Del opp raden» lokalt</span><br>
+        <span class="fjern">Del på et annet prosjekt i ✂</span> → kort B velger prosjekt (B106)<br>
+        <span class="fjern">Egen lønnsart pr. del i ✂</span> → B108
+      </div>
+      <div class="merk g">Eksisterende delte rader står som de er. Arbeiderens delte rader har ingen markør og er vanlige rader.</div>
+    </div>
+  </div>
+</div>
+</div></body></html>
