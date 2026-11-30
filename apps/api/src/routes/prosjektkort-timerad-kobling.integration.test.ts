@@ -232,8 +232,8 @@ describe("Prosjektkort: tillegg og utlegg ført fra en jobb følger jobbens time
     expect(ul.sheetTimerId).toBe(o.r1);
   });
 
-  // Rader ført før rettingen har ingen kobling og følger ikke. Hva som skjer med dem, ligger hos
-  // Kenneth (backfill eller ingenting); testen viser dagens tilstand.
+  // Rader ført før rettingen har ingen kobling og følger ikke. Ingen backfill — Kenneth 2026-11-30:
+  // «gamle sedler er testdata .»
   it("rader ført før rettingen (uten kobling) blir stående på P1 ved prosjektbytte", async () => {
     const o = await oppsett("sent", true);
     await dag(ADMIN).redigerSedelRader({
