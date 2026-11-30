@@ -34,13 +34,16 @@ export type TilleggUtenProsjektGrunn = "tilleggUtenProsjektKreverIngen" | "tille
 /** Feiltekster (nb) til serverens avvisning; web viser samme med `timer.tillegg.<grunn>`. */
 export const TILLEGG_UTEN_PROSJEKT_MELDING: Record<TilleggUtenProsjektGrunn, string> = {
   tilleggUtenProsjektKreverIngen: "Dette tillegget føres mot et prosjekt. Velg prosjektet det hører til.",
-  tilleggUtenProsjektMedKnytning: "Et tillegg uten prosjekt kan ikke ha byggeplass, underprosjekt eller timerad.",
+  tilleggUtenProsjektMedKnytning:
+    "Et tillegg uten prosjekt kan ikke ha byggeplass eller underprosjekt, og kan bare kobles til en reise uten prosjekt.",
 };
 
 /**
- * Leveranse B: et tillegg uten prosjekt er gyldig bare for typen «Ingen», og uten byggeplass,
- * underprosjekt og timerad (som CHECK `sheet_tillegg_uten_prosjekt_chk`). Et tillegg med prosjekt
- * er alltid gyldig her. Returnerer grunnen, eller null.
+ * Leveranse B: et tillegg uten prosjekt er gyldig bare for typen «Valgfritt» (`ingen`), og uten
+ * byggeplass og underprosjekt (CHECK `sheet_tillegg_uten_prosjekt_chk`). KØ V5 (Kenneth 2026-11-30:
+ * «b»): en timerad er tillatt bare når den er en reise uten prosjekt (`timerad`, slått opp av
+ * kalleren; utelatt = ukjent → avvises). Et tillegg med prosjekt er alltid gyldig her.
+ * Returnerer grunnen, eller null.
  */
 export function validerTilleggUtenProsjekt(
   rad: {
@@ -50,9 +53,20 @@ export function validerTilleggUtenProsjekt(
     sheetTimerId?: string | null;
   },
   prosjektkrav: unknown,
+  timerad?: { erReise?: boolean | null; utenProsjekt?: boolean | null } | null,
 ): TilleggUtenProsjektGrunn | null {
   if (!rad.utenProsjekt) return null;
   if (!tilleggKanStaaUtenProsjekt(prosjektkrav)) return "tilleggUtenProsjektKreverIngen";
-  if (rad.byggeplassId || rad.externalCostObjectId || rad.sheetTimerId) return "tilleggUtenProsjektMedKnytning";
+  if (rad.byggeplassId || rad.externalCostObjectId) return "tilleggUtenProsjektMedKnytning";
+  if (rad.sheetTimerId && !(timerad?.erReise && timerad.utenProsjekt)) return "tilleggUtenProsjektMedKnytning";
   return null;
+}
+
+/**
+ * KØ V5 (Kenneth 2026-11-30): en reise flyttes til «Uten prosjekt». Tillegg av typen «Valgfritt»
+ * følger med; ett eneste tillegg som føres mot et prosjekt («Prosjekt», «Prosjekt og timerad»),
+ * sperrer hele flyttingen (R8), også når typene er blandet. Returnerer tilleggene som sperrer.
+ */
+export function tilleggSomSperrerUtenProsjekt<T extends { prosjektkrav: unknown }>(tillegg: readonly T[]): T[] {
+  return tillegg.filter((t) => !tilleggKanStaaUtenProsjekt(t.prosjektkrav));
 }

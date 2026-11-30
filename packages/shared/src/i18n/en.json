@@ -6185,7 +6185,7 @@
   "timer.reiseKort.sperre.velgKontor": "Select the meeting point you drove to",
   "timer.reiseKort.sperre.utenProsjektMidnatt": "A trip without a project cannot cross midnight yet. Choose a project, or split the trip over two days yourself.",
   "timer.reise.kobletHindrerUtenProsjekt": "The trip has a machine or item linked to it ({{koblet}}) and cannot be moved to «Without project». Move the link to a time row in the job, or remove it first.",
-  "timer.reise.tilleggHindrerUtenProsjekt": "The trip has a supplement linked to it ({{koblet}}) and cannot be moved to «Without project». A supplement linked to an hour row stays on the hour row's project — move it to another hour row in the job, or remove it first.",
+  "timer.reise.tilleggHindrerUtenProsjekt": "The trip has supplements recorded against a project ({{koblet}}) and cannot be moved to «Without project». Move them to another hour row in the job, or remove them first. An «Optional» supplement follows the trip.",
   "timer.utlegg.utenProsjektKreverReise": "An expense without a project must be on a trip without a project.",
   "timer.arbeid.ikkeUtenProsjekt": "Work is always registered on a project. Choose another project.",
   "timer.arbeid.kobletHindrerProsjektbytte": "The time row has a machine or item linked to it ({{koblet}}) and cannot be moved to another project. Move the link to another time row, or remove it first.",
@@ -6289,5 +6289,5 @@
   "timer.detalj.utenProsjekt": "Without project",
   "timer.tillegg.utenProsjektTekst": "Recorded without a project.",
   "timer.tillegg.tilleggUtenProsjektKreverIngen": "This supplement is recorded against a project. Choose the project it belongs to.",
-  "timer.tillegg.tilleggUtenProsjektMedKnytning": "A supplement without a project cannot have a building site, sub-project or hour row."
+  "timer.tillegg.tilleggUtenProsjektMedKnytning": "A supplement without a project cannot have a building site or sub-project, and can only be linked to a trip without a project."
 }

@@ -6185,7 +6185,7 @@
   "timer.reiseKort.sperre.velgKontor": "Velg oppmøtestedet du kjørte til",
   "timer.reiseKort.sperre.utenProsjektMidnatt": "En reise uten prosjekt kan ikke gå over midnatt ennå. Velg prosjekt, eller del reisen selv på to dager.",
   "timer.reise.kobletHindrerUtenProsjekt": "Reisen har maskin eller vare koblet til seg ({{koblet}}) og kan ikke flyttes til «Uten prosjekt». Flytt koblingen til en timerad i jobben, eller fjern den først.",
-  "timer.reise.tilleggHindrerUtenProsjekt": "Reisen har tillegg koblet til seg ({{koblet}}) og kan ikke flyttes til «Uten prosjekt». Et tillegg som er koblet til en timerad, står på timeradens prosjekt — flytt det til en annen timerad i jobben, eller fjern det først.",
+  "timer.reise.tilleggHindrerUtenProsjekt": "Reisen har tillegg som føres mot et prosjekt ({{koblet}}), og kan ikke flyttes til «Uten prosjekt». Flytt dem til en annen timerad i jobben, eller fjern dem først. Et «Valgfritt»-tillegg følger reisen.",
   "timer.utlegg.utenProsjektKreverReise": "Et utlegg uten prosjekt må stå på en reise uten prosjekt.",
   "timer.arbeid.ikkeUtenProsjekt": "Arbeid føres alltid på et prosjekt. Velg et annet prosjekt.",
   "timer.arbeid.kobletHindrerProsjektbytte": "Timeraden har maskin eller vare koblet til seg ({{koblet}}) og kan ikke flyttes til et annet prosjekt. Flytt koblingen til en annen timerad, eller fjern den først.",
@@ -6289,5 +6289,5 @@
   "timer.detalj.utenProsjekt": "Uten prosjekt",
   "timer.tillegg.utenProsjektTekst": "Føres uten prosjekt.",
   "timer.tillegg.tilleggUtenProsjektKreverIngen": "Dette tillegget føres mot et prosjekt. Velg prosjektet det hører til.",
-  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Et tillegg uten prosjekt kan ikke ha byggeplass, underprosjekt eller timerad."
+  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Et tillegg uten prosjekt kan ikke ha byggeplass eller underprosjekt, og kan bare kobles til en reise uten prosjekt."
 }

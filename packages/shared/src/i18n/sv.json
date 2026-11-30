@@ -6185,7 +6185,7 @@
   "timer.reiseKort.sperre.velgKontor": "Välj mötesplatsen du körde till",
   "timer.reiseKort.sperre.utenProsjektMidnatt": "En resa utan projekt kan inte passera midnatt ännu. Välj ett projekt, eller dela upp resan på två dagar själv.",
   "timer.reise.kobletHindrerUtenProsjekt": "Resan har en maskin eller föremål kopplat till sig ({{koblet}}) och kan inte flyttas till «Utan projekt». Flytta länken till en tidsrad i jobbet, eller ta bort den först.",
-  "timer.reise.tilleggHindrerUtenProsjekt": "Resan har ett tillägg kopplat till sig ({{koblet}}) och kan inte flyttas till «Utan projekt». Ett tillägg kopplat till en timrad stannar på timradens projekt - flytta den till en annan timrad i jobbet, eller ta bort den först.",
+  "timer.reise.tilleggHindrerUtenProsjekt": "Resan har tillägg registrerade mot ett projekt ({{koblet}}) och kan inte flyttas till «Utan projekt». Flytta dem till en annan timmesrad i jobbet, eller ta bort dem först. Ett \"Valfritt\" tillägg följer efter resan.",
   "timer.utlegg.utenProsjektKreverReise": "En utgift utan projekt måste vara på en resa utan projekt.",
   "timer.arbeid.ikkeUtenProsjekt": "Arbete registreras alltid på ett projekt. Välj ett annat projekt.",
   "timer.arbeid.kobletHindrerProsjektbytte": "Tidsraden har en maskin eller ett objekt kopplat till sig ({{koblet}}) och kan inte flyttas till ett annat projekt. Flytta länken till en annan tidsrad eller ta bort den först.",
@@ -6288,5 +6288,5 @@
   "firma.timer.tillegg.prosjektkrav.ingenHjelp": "Tillägget kan spelas in med ett projekt, med ett projekt och timrad, eller utan ett projekt. Arbetaren väljer på dagkortet.",
   "timer.tillegg.utenProsjektTekst": "Inspelad utan projekt.",
   "timer.tillegg.tilleggUtenProsjektKreverIngen": "Detta tillägg bokförs mot ett projekt. Välj det projekt det tillhör.",
-  "timer.tillegg.tilleggUtenProsjektMedKnytning": "En komplettering utan projekt kan inte ha byggplats, delprojekt eller timrad."
+  "timer.tillegg.tilleggUtenProsjektMedKnytning": "En komplettering utan projekt kan inte ha en byggarbetsplats eller delprojekt, och kan endast kopplas till en resa utan projekt."
 }

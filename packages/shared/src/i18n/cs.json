@@ -6185,7 +6185,7 @@
   "timer.reiseKort.sperre.velgKontor": "Vyberte místo setkání, kam jste jeli",
   "timer.reiseKort.sperre.utenProsjektMidnatt": "Výlet bez projektu ještě nemůže překročit půlnoc. Vyberte si projekt nebo si cestu rozdělte do dvou dnů sami.",
   "timer.reise.kobletHindrerUtenProsjekt": "Cesta má připojený stroj nebo položku ({{koblet}}) a nelze ji přesunout do «Bez projektu». Přesuňte odkaz na časový řádek v úloze nebo jej nejprve odstraňte.",
-  "timer.reise.tilleggHindrerUtenProsjekt": "K výletu je připojen dodatek ({{koblet}}) a nelze jej přesunout do «Bez projektu». Dodatek propojený s hodinovým řádkem zůstane v projektu hodinového řádku – přesuňte jej na jiný hodinový řádek v úloze nebo jej nejprve odstraňte.",
+  "timer.reise.tilleggHindrerUtenProsjekt": "Cesta má nahrané doplňky k projektu ({{koblet}}) a nelze ji přesunout do «Bez projektu». Přesuňte je na jiný hodinový řádek v úloze nebo je nejprve odstraňte. Po cestě následuje „Volitelný“ doplněk.",
   "timer.utlegg.utenProsjektKreverReise": "Výdaj bez projektu musí být na výletě bez projektu.",
   "timer.arbeid.ikkeUtenProsjekt": "Práce je vždy evidována na projektu. Vyberte jiný projekt.",
   "timer.arbeid.kobletHindrerProsjektbytte": "Časový řádek má připojený stroj nebo položku ({{koblet}}) a nelze jej přesunout do jiného projektu. Přesuňte odkaz na jiný časový řádek nebo jej nejprve odstraňte.",
@@ -6288,5 +6288,5 @@
   "firma.timer.tillegg.prosjektkrav.ingenHjelp": "Doplněk lze zaznamenat s projektem, s projektem a hodinovou řadou nebo bez projektu. Pracovník si vybere na denní kartě.",
   "timer.tillegg.utenProsjektTekst": "Nahráno bez projektu.",
   "timer.tillegg.tilleggUtenProsjektKreverIngen": "Tento dodatek je zaúčtován proti projektu. Vyberte projekt, ke kterému patří.",
-  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Dodatek bez projektu nemůže mít staveniště, dílčí projekt nebo hodinovou řadu."
+  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Dodatek bez projektu nemůže mít staveniště nebo dílčí projekt a může být spojen pouze s cestou bez projektu."
 }
