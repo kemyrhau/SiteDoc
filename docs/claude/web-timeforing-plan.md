@@ -201,6 +201,7 @@ Planen er delt i filer pr. seksjon 2026-11-24 (ordre DEL-PLANEN). Innholdet er u
 | § 4.17 del I–L | [4-17-attestering-del-i-l.md](web-timeforing/4-17-attestering-del-i-l.md) | «Del opp», enkel attestering, timer etter underprosjekt, helg/helligdag/overtid (del L) |
 | § 4.18 | [4-18-slettede-korrigerte-linjer.md](web-timeforing/4-18-slettede-korrigerte-linjer.md) | Slettede og korrigerte linjer: egen visning |
 | § 4.19 | [4-19-registrer-annen-dato.md](web-timeforing/4-19-registrer-annen-dato.md) | «+ Registrer timer» for en annen dato: tre forslag med bilde, B99–B100 (FORSLAG) |
+| § 4.20 | [4-20-manedsoversikt-attestering.md](web-timeforing/4-20-manedsoversikt-attestering.md) | Månedsoversikt i attesteringen «Etter ansatt»: tre forslag med bilde, B101–B102 (FORSLAG) |
 | § 5–7 | [5-7-maskintimer-funn-inventar.md](web-timeforing/5-7-maskintimer-funn-inventar.md) | Maskintimer som del av arbeidstiden, funnene fra skjermbildene, funksjonsinventar |
 | § 8 åpne spørsmål | [8-apne-sporsmal.md](web-timeforing/8-apne-sporsmal.md) | Åpne spørsmål til Kenneth og lesninger som står |
 | § 8 besvarte spørsmål og § 8.1–8.19 | [8-besvart-arkiv.md](web-timeforing/8-besvart-arkiv.md) | Besvarte spørsmål slik de ble stilt, og Kenneths svar § 8.1–8.19 |
