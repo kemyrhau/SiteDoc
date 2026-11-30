@@ -4708,6 +4708,11 @@ function TimerRadDialog({
     !!defaultTilTid &&
     hhmmTilMin(defaultFraTid) < hhmmTilMin(defaultTilTid);
   const [timer, setTimer] = useState<string>(() => {
+    // RETUR 7b (punkt 8): en eldre reiserad lagret med pause får antall = spennet ved åpning,
+    // så den kan lagres uendret uten «timerAvvik» (reise bærer aldri matpausen).
+    if (rad?.erReise && rad.pauseMin > 0 && rad.fraTid && rad.tilTid && hhmmTilMin(rad.fraTid) < hhmmTilMin(rad.tilTid)) {
+      return String(effektiveTimerFraSpenn(rad.fraTid, rad.tilTid, beregnPauseFra(rad.fraTid, rad.tilTid), 0));
+    }
     if (rad) return String(tilTall(rad.timer));
     // B3: init antall fra prefill-spennet (pause-bevisst) — kun ved gyldig
     // prefill; ellers tom (ingen 0-rad). V20/PK1+PK2: pausen er radens
@@ -5191,7 +5196,7 @@ function TimerRadDialog({
       // PK5: vinduet kan flytte seg (ankomst). PK1/PK2: pause = overstyring
       // eller auto-bærer for det NYE spennet.
       const pf = beregnPauseFra(r, tilTid);
-      const pm = pauseOverstyrt ?? beregnAutoPause(r, tilTid);
+      const pm = rad?.erReise ? 0 : (pauseOverstyrt ?? beregnAutoPause(r, tilTid));
       setTimer(String(effektiveTimerFraSpenn(r, tilTid, pf, pm)));
     }
   }
