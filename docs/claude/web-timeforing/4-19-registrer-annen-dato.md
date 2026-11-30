@@ -1,8 +1,8 @@
 > Del av [Timeføring på web — plan med bilder](../web-timeforing-plan.md): § 4.19.
 
-### 4.19 «+ Registrer timer» for en annen dato — forslag med bilder
+### 4.19 «+ Registrer timer» for en annen dato — dagvelger (B99 = A)
 
-🟡 **FORSLAG 2026-11-30, ikke vedtatt, ikke bestilt.** Bare web. Ingen kode.
+🔴 **B99 VEDTATT 2026-11-30: A, ikke bygget.** Kenneth ordrett: *«datovelger-> A,»*. B100 er åpen. Bare web.
 
 > **Kenneth 2026-11-30, ordrett** (testpanel runde 20, steg 1, forbedring): *«+registrer timer -> jeg syns starten
 > på + registrer timer er lit rar når jeg skal starte en annen dato -> jeg må velge + registrer for i dag eller
@@ -34,9 +34,9 @@ skjermbilder.
 - **Dagskort-modus:** «+» åpner timer-raden.
 - **Mønsteret på telefonen:** én inngang. Datoen velges *i* skjemaet, ikke før det.
 
-#### B. Tre forslag, rangert
+#### B. Tre forslag — A vedtatt
 
-**A — Én knapp som åpner dagvelgeren, i dag forhåndsvalgt (anbefalt).**
+**A — Én knapp som åpner dagvelgeren, i dag forhåndsvalgt (VEDTATT, B99).**
 - **Knappen:** «+ Registrer timer» er én knapp uten pil. Den åpner et lite vindu «Hvilken dag?».
 - **Vinduet:** øverst står hurtigvalgene «I dag · man. 30. nov.» (uthevet) og «I går». Under dem er en månedskalender
   med i dag markert.
@@ -52,7 +52,7 @@ skjermbilder.
   trengs ingen serverendring.
 - **Funksjonsendring (meldt):** i dag går fra 1 til 2 klikk.
 
-**B — Klikk på en tom dag i ukelista.**
+**B — Klikk på en tom dag i ukelista (ikke valgt).**
 - **Lista:** viser hver dag i uka, også dager uten timer. Dager uten timer får «+ Før timer» på linja.
 - **Knappen:** «+ Registrer timer» øverst blir som i dag. Pilen «Velg dato» blir stående for dager utenfor uka.
 - **Klikk:** i dag: 1. En dag i uka som vises: 1. En eldre uke: «Forrige uke», og så 1.
@@ -61,7 +61,7 @@ skjermbilder.
 - **Kostnad:** lista må bygges om fra «sedler som finnes» til «dager i perioden». Det er større enn A.
 - **Kombinasjon:** B kan legges til senere oppå A.
 
-**C — Datofelt rett i knapperaden.**
+**C — Datofelt rett i knapperaden (ikke valgt).**
 - **Knappene:** `[📅 man. 30. nov. ▾] [+ Registrer timer]`. Datoen står alltid synlig, med i dag som standard. Når en
   annen dag er valgt, står datoen også i knappen («+ Registrer timer fre. 27. nov.»).
 - **Likhet:** mest likt telefonen og «+ Ny dagsseddel», der datoen står synlig med i dag forhåndsvalgt.
@@ -75,12 +75,24 @@ skjermbilder.
 | **B** | 1 | 1 (uka som vises) | uke-bla + 1 | ✅ for uka | Middels: lista i `MT` og `PT` |
 | **C** | 1 | 3 | 3 | ❌ annen dato | Lite: bare `K` |
 
-#### C. Anbefaling
+#### C. Vedtak
 
-**A.** Det er én inngang, slik Kenneth ba om, og samme antall klikk for i dag og for en annen dag i måneden. Prikkene
-svarer også på «hvilken dag mangler jeg?» uten at lista må bygges om. Prisen er ett klikk ekstra for i dag. B er god
-for den som fører en hel uke etterpå, og kan komme senere uten å stå i veien for A. C anbefales ikke: den gir tre
-klikk og risiko for feil dag.
+**A** (B99, Kenneth 2026-11-30). Det er én inngang, slik Kenneth ba om, og samme antall klikk for i dag og for en
+annen dag i måneden. Prikkene svarer også på «hvilken dag mangler jeg?» uten at lista må bygges om. Prisen er ett
+klikk ekstra for i dag (meldt). B er ikke valgt nå, men kan komme senere oppå A. C er ikke valgt: den gir tre klikk og
+risiko for feil dag.
+
+**Det som skal bygges (🔴 ikke bygget):**
+- **Knappen:** «+ Registrer timer» i prosjektkort-modus blir én knapp uten pil (`K:180-200`). Vinduet «Velg dato»
+  (`K:202-231`) erstattes av dagvelgeren.
+- **Dagvelgeren:** hurtigvalgene «I dag» (uthevet) og «I går», og under dem en månedskalender med ‹ › for måned.
+  Dager etter i dag er grå og kan ikke velges (`gyldigRegistrerDato`, `RT:128-134`).
+- **Klikk på en dag:** kaller `opprett` med den dagen (`K:143-173`). Finnes dagen, åpnes den.
+- **Prikkene:** grønn = sendt, grå = kladd. Hentes med `timer.dagsseddel.list` for måneden som vises (`fra`/`til`).
+- **Forhåndsvalgt måned:** følger `standardRegistrerDato` (`RT:104-118`), så prosjektets Timer på en eldre uke åpner
+  den uka sin måned.
+- **Kalenderen lages som egen komponent**, så § 4.20 kan bruke den (se der).
+- **Dagskort-modus:** uendret til B100 er besvart.
 
 **Forholdet til telefonen:**
 - **Felles:** begge har én inngang og i dag forhåndsvalgt.
@@ -94,15 +106,7 @@ prosjektkort-modus. Det er spørsmål B100.
 
 #### D. Spørsmål til Kenneth
 
-**B99 — Hvilken start for en annen dato: A, B eller C?**
-- *Skjermen i dag:* «+ Registrer timer» fører på i dag med 1 klikk. Pilen «Velg dato» krever 4 klikk for en annen
-  dag.
-- *Ved A:* én knapp åpner dagvelgeren med i dag uthevet, og klikk på en dag starter. Det gir 2 klikk for alle dager i
-  måneden, også i dag (1 → 2, meldt).
-- *Ved B:* knappen fører på i dag med 1 klikk, og ukelista får «+ Før timer» på tomme dager (1 klikk). En dag
-  utenfor uka trenger fortsatt en vei, så B alene fjerner ikke pilen.
-- *Ved C:* et datofelt står ved knappen. Det gir 1 klikk for i dag og 3 for en annen dato.
-- *Anbefaling:* A. B kan komme senere som tillegg.
+**B99 — besvart 2026-11-30: A** (*«datovelger-> A,»*). Se C. Vedtak.
 
 **B100 — Skal «+ Ny dagsseddel» i dagskort-modus få samme dagvelger?**
 - *Skjermen i dag:* «+ Ny dagsseddel» åpner skjemaet med datofeltet øverst og i dag forhåndsvalgt.

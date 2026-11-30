@@ -58,7 +58,7 @@ serverendring. En måned er 4–6 ganger så mye data som en uke. Svartiden er i
 - **Velgeren:** ansatt velges i et nedtrekk.
 - **Kalenderen** viser timer pr. dag, en statusprikk (grønn = attestert, grå = venter), røde hverdager uten timer og
   ukesum med ✓ i en egen kolonne.
-- **Samme kalender som dagvelgeren** i § 4.19 A (B99), hvis A velges der.
+- **Samme kalender som dagvelgeren** i § 4.19 A (vedtatt B99), med timer i stedet for prikker.
 - **Fordel:** god for å følge én person.
 - **Ulempe:** attestanten ser bare én ansatt om gangen og må bytte i nedtrekket.
 
@@ -66,24 +66,25 @@ serverendring. En måned er 4–6 ganger så mye data som en uke. Svartiden er i
 |---|---|---|---|---|---|
 | **A** | ✅ | ✅ i cellen | ved klikk på uka | ✅ | Lite: ny akse i `UO` + navigasjon i `AT` |
 | **B** | ✅ | ❌ | ✅ | ❌ rulling | Lite–middels: `UO` med 30 kolonner |
-| **C** | ❌ én om gangen | ✅ i ukekolonnen | ✅ | ✅ | Middels: ny kalenderkomponent (deles med § 4.19 A) |
+| **C** | ❌ én om gangen | ✅ i ukekolonnen | ✅ | ✅ | Lite–middels: gjenbruker kalenderen fra § 4.19 A |
 
 #### C. Anbefaling
 
 **A.** Attestanten arbeider pr. uke, fordi overtid og avvik regnes pr. uke (ukeregnestykket). Måneden som uker gir
 oversikten over måneden uten å miste avviket, og ett klikk fører rett til uka som skal attesteres.
 
-**C er et mulig tillegg senere**, særlig hvis § 4.19 A bygges:
+**C er et mulig tillegg senere.** § 4.19 A er vedtatt (B99), så kalenderen bygges uansett:
 - Kalenderen kan da gjenbrukes til «vis én ansatt».
 - Klikk på en ansatt i A kan åpne C for den personen.
 
 **B anbefales ikke:** tabellen blir for bred, og avviket forsvinner.
 
-**Forholdet til § 4.19 (B99):**
-- Dagvelgeren i § 4.19 A og månedsnavigasjonen her («‹ November 2026 ›») bør bruke samme månedsoverskrift og
-  pilknapper, så måned ser likt ut overalt.
-- Selve kalenderen deles bare i C.
-- Svaret på B99 binder ikke B101, og omvendt.
+**Forholdet til § 4.19 (B99 = A, vedtatt 2026-11-30):**
+- **Månedsnavigasjonen** her («‹ November 2026 ›») bruker samme månedsoverskrift og pilknapper som kalenderen i
+  dagvelgeren, så måned ser likt ut overalt.
+- **Selve kalenderen** deles bare i C. A og B trenger den ikke.
+- **Rekkefølge:** bygges § 4.19 A først, er kalenderen klar når C eventuelt bestilles.
+- **B99 binder ikke B101:** A her er anbefalt uavhengig av dagvelgeren.
 
 #### D. Spørsmål til Kenneth
 
@@ -92,7 +93,7 @@ oversikten over måneden uten å miste avviket, og ett klikk fører rett til uka
   mange bilder.
 - *Ved A:* «Uke | Måned». Måneden vises som uker, med avvik og ✓ pr. uke, og klikk på en uke åpner den.
 - *Ved B:* måneden vises som 30 dagkolonner med røde hull. Tabellen må rulles på en laptop, og avvik pr. uke vises ikke.
-- *Ved C:* månedskalender for én ansatt om gangen. Den kan dele kalender med § 4.19 A.
+- *Ved C:* månedskalender for én ansatt om gangen. Den gjenbruker kalenderen fra § 4.19 A (vedtatt).
 - *Anbefaling:* A. C kan komme senere.
 
 **B102 — Skal «Måned» også gjelde «Etter prosjekt»?**
