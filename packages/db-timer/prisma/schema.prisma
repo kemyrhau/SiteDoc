@@ -422,7 +422,8 @@ model SheetTillegg {
   // NULL bare når utenProsjekt = true (CHECK sheet_tillegg_uten_prosjekt_chk).
   projectId         String?  @map("project_id")
   // Leveranse B «Ingen» (2026-11-29): eksplisitt markør for tillegg uten prosjekt — da er
-  // byggeplass, underprosjekt og timerad NULL (CHECK). Samme mønster som SheetTimer § 11.2.
+  // byggeplass og underprosjekt NULL (CHECK). Samme mønster som SheetTimer § 11.2. KØ V5
+  // (2026-11-30): timerad tillatt, men serveren krever en reise uten prosjekt (som utlegg R9).
   utenProsjekt      Boolean  @default(false) @map("uten_prosjekt")
   // Tillegg/utlegg på prosjektkortet (spec tillegg-utlegg-prosjektkort-spec.md § 2).
   // NULL = arver sedelens byggeplass (A.30), som SheetTimer. Ingen backfill (B2).

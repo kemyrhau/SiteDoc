@@ -3,6 +3,7 @@ import {
   lesTilleggProsjektkrav,
   tilleggKanStaaUtenProsjekt,
   tilleggKreverTimerad,
+  tilleggSomSperrerUtenProsjekt,
   validerTilleggUtenProsjekt,
 } from "./tilleggProsjektkrav";
 
@@ -44,5 +45,30 @@ describe("VAKTTEST 2026-11-29 (Kenneth: «direkte valg, som for reise») — val
     expect(validerTilleggUtenProsjekt({ utenProsjekt: true, sheetTimerId: "t" }, "ingen")).toBe(
       "tilleggUtenProsjektMedKnytning",
     );
+  });
+});
+
+describe("VAKTTEST 2026-11-30 (Kenneth: «ja», «b») — KØ V5: «Valgfritt»-tillegg på en reise uten prosjekt", () => {
+  const reiseUten = { erReise: true, utenProsjekt: true };
+  it("uten prosjekt kan tillegget kobles til en reise uten prosjekt", () => {
+    expect(validerTilleggUtenProsjekt({ utenProsjekt: true, sheetTimerId: "r" }, "ingen", reiseUten)).toBeNull();
+  });
+  it("timerad som ikke er en reise uten prosjekt avvises fortsatt (fravær, arbeid, ukjent)", () => {
+    const k = { utenProsjekt: true, sheetTimerId: "t" };
+    expect(validerTilleggUtenProsjekt(k, "ingen", { erReise: false, utenProsjekt: true })).toBe("tilleggUtenProsjektMedKnytning");
+    expect(validerTilleggUtenProsjekt(k, "ingen", { erReise: true, utenProsjekt: false })).toBe("tilleggUtenProsjektMedKnytning");
+    expect(validerTilleggUtenProsjekt(k, "ingen", null)).toBe("tilleggUtenProsjektMedKnytning");
+  });
+  it("byggeplass og underprosjekt avvises også på reisen", () => {
+    expect(validerTilleggUtenProsjekt({ utenProsjekt: true, sheetTimerId: "r", byggeplassId: "b" }, "ingen", reiseUten)).toBe(
+      "tilleggUtenProsjektMedKnytning",
+    );
+  });
+  it("sperren: bare tillegg som føres mot et prosjekt sperrer; blandet sperrer", () => {
+    expect(tilleggSomSperrerUtenProsjekt([{ prosjektkrav: "ingen" }])).toEqual([]);
+    expect(tilleggSomSperrerUtenProsjekt([{ prosjektkrav: "ingen" }, { prosjektkrav: "prosjekt" }])).toEqual([
+      { prosjektkrav: "prosjekt" },
+    ]);
+    expect(tilleggSomSperrerUtenProsjekt([{ prosjektkrav: "prosjekt_og_timerad" }, { prosjektkrav: null }])).toHaveLength(2);
   });
 });

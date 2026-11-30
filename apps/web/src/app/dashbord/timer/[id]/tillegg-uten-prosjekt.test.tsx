@@ -252,3 +252,56 @@ describe("RETUR 6 punkt 5/6 (runde 16 steg 13)", () => {
     expect(screen.queryAllByText("timer.detalj.ingenTimer")).toHaveLength(0);
   });
 });
+
+// KØ V5: sedelen har en reise uten prosjekt (ru1) og et fravær (fr1) i gruppen «Uten prosjekt».
+const RU = {
+  ...DAG7_SEDEL.timer[0]!, id: "ru1", projectId: null, utenProsjekt: true, erReise: true, reiseKilde: "manuell",
+  fraTid: "06:00", tilTid: "06:30", timer: "0.5", pauseMin: 0, kortId: null, beskrivelse: "Kurs",
+};
+const FR = {
+  ...DAG7_SEDEL.timer[0]!, id: "fr1", projectId: null, utenProsjekt: true, erReise: false,
+  fraTid: null, tilTid: null, timer: "2", pauseMin: 0, kortId: null, beskrivelse: null,
+};
+function rendreMedReise(tillegg?: Rad[]) {
+  rendre(tillegg ? { tillegg } : {});
+  cleanup();
+  h.data = {
+    ...h.data,
+    "timer.dagsseddel.hentMedId": {
+      ...(h.data["timer.dagsseddel.hentMedId"] as Rad),
+      timer: [...DAG7_SEDEL.timer, RU, FR],
+    },
+  };
+  return render(<Side />);
+}
+const velger = () => within(dialog()).queryByTestId("timerad-velger") as HTMLSelectElement | null;
+const valg = () => Array.from(velger()!.querySelectorAll("option")).map((o) => o.value);
+
+describe("VAKTTEST 2026-11-30 (Kenneth: «b») — KØ V5: «Valgfritt»-tillegg uten prosjekt kobles til reisen", () => {
+  it("nytt tillegg uten prosjekt: velgeren viser bare reisen uten prosjekt (ikke fravær), «Ingen timerad» er forvalgt", () => {
+    rendreMedReise();
+    nyttTillegg();
+    expect(prosjekt()!.value).toBe("");
+    expect(valg()).toEqual(["", "ru1"]);
+    expect(velger()!.value).toBe("");
+    fireEvent.click(lagre());
+    expect(kall("tilfoyTilleggRad")).toMatchObject({ projectId: null, utenProsjekt: true, sheetTimerId: null });
+  });
+
+  it("valgt reise sendes som timerad", () => {
+    rendreMedReise();
+    nyttTillegg();
+    fireEvent.change(velger()!, { target: { value: "ru1" } });
+    fireEvent.click(lagre());
+    expect(kall("tilfoyTilleggRad")).toMatchObject({ projectId: null, utenProsjekt: true, sheetTimerId: "ru1" });
+  });
+
+  it("redigering: tillegget koblet til reisen viser koblingen og sender den", () => {
+    rendreMedReise([{ ...UTEN, sheetTimerId: "ru1" }]);
+    redigerTillegg();
+    expect(velger()!.value).toBe("ru1");
+    fireEvent.click(lagre());
+    expect(kall("oppdaterTilleggRad")).toMatchObject({ sheetTimerId: "ru1" });
+    expect(kall("oppdaterTilleggRad")).not.toHaveProperty("projectId");
+  });
+});

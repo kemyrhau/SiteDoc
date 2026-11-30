@@ -6185,7 +6185,7 @@
   "timer.reiseKort.sperre.velgKontor": "Sélectionnez le point de rendez-vous auquel vous êtes allé",
   "timer.reiseKort.sperre.utenProsjektMidnatt": "Un voyage sans projet ne peut pas encore dépasser minuit. Choisissez un projet ou divisez vous-même le voyage sur deux jours.",
   "timer.reise.kobletHindrerUtenProsjekt": "Le voyage est lié à une machine ou à un objet ({{koblet}}) et ne peut pas être déplacé vers « Sans projet ». Déplacez le lien vers une ligne temporelle du travail ou supprimez-le d'abord.",
-  "timer.reise.tilleggHindrerUtenProsjekt": "Le voyage est associé à un supplément ({{koblet}}) et ne peut être déplacé vers « Sans projet ». Un supplément lié à une ligne horaire reste sur le projet de la ligne horaire : déplacez-le vers une autre ligne horaire dans le travail ou supprimez-le d'abord.",
+  "timer.reise.tilleggHindrerUtenProsjekt": "Le voyage comporte des suppléments enregistrés par rapport à un projet ({{koblet}}) et ne peut pas être déplacé vers « Sans projet ». Déplacez-les vers une autre ligne horaire dans la tâche ou supprimez-les d'abord. Un supplément « Optionnel » suit le voyage.",
   "timer.utlegg.utenProsjektKreverReise": "Une dépense sans projet doit être un voyage sans projet.",
   "timer.arbeid.ikkeUtenProsjekt": "Le travail est toujours inscrit sur un projet. Choisissez un autre projet.",
   "timer.arbeid.kobletHindrerProsjektbytte": "La ligne temporelle est liée à une machine ou à un élément ({{koblet}}) et ne peut pas être déplacée vers un autre projet. Déplacez le lien vers une autre ligne temporelle ou supprimez-le d'abord.",
@@ -6288,5 +6288,5 @@
   "firma.timer.tillegg.prosjektkrav.ingenHjelp": "Le supplément peut être enregistré avec un projet, avec un projet et une ligne horaire, ou sans projet. Le travailleur choisit sur la carte journalière.",
   "timer.tillegg.utenProsjektTekst": "Enregistré sans projet.",
   "timer.tillegg.tilleggUtenProsjektKreverIngen": "Ce supplément est enregistré par rapport à un projet. Choisissez le projet auquel il appartient.",
-  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Un supplément sans projet ne peut pas avoir de chantier, de sous-projet ou de ligne d'heures."
+  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Un supplément sans projet ne peut avoir de chantier ou de sous-projet, et ne peut être lié qu'à un voyage sans projet."
 }

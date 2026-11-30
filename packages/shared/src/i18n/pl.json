@@ -6185,7 +6185,7 @@
   "timer.reiseKort.sperre.velgKontor": "Wybierz miejsce spotkania, do którego pojechałeś",
   "timer.reiseKort.sperre.utenProsjektMidnatt": "Wycieczka bez projektu nie może jeszcze przekroczyć północy. Wybierz projekt lub sam rozłóż wyjazd na dwa dni.",
   "timer.reise.kobletHindrerUtenProsjekt": "Z podróżą jest powiązana maszyna lub przedmiot ({{koblet}}) i nie można jej przenieść do „Bez projektu”. Przenieś łącze do wiersza czasu w zadaniu lub najpierw je usuń.",
-  "timer.reise.tilleggHindrerUtenProsjekt": "Wycieczka ma powiązany dodatek ({{koblet}}) i nie może zostać przeniesiona do kategorii „Bez projektu”. Dodatek powiązany z wierszem godzinowym pozostaje w projekcie wiersza godzinowego — przenieś go do innego wiersza godzinowego w zadaniu lub najpierw go usuń.",
+  "timer.reise.tilleggHindrerUtenProsjekt": "Do wyjazdu zapisano dodatki w ramach projektu ({{koblet}}) i nie można go przenieść do kategorii „Bez projektu”. Przenieś je do innego wiersza godzinowego na stanowisku lub najpierw je usuń. Po wycieczce pobierany jest dodatek „Opcjonalny”.",
   "timer.utlegg.utenProsjektKreverReise": "Wydatkiem bez projektu musi być wyjazd bez projektu.",
   "timer.arbeid.ikkeUtenProsjekt": "Praca jest zawsze rejestrowana w projekcie. Wybierz inny projekt.",
   "timer.arbeid.kobletHindrerProsjektbytte": "Wiersz czasu ma powiązaną z nim maszynę lub element ({{koblet}}) i nie można go przenieść do innego projektu. Przenieś link do innego wiersza czasu lub najpierw go usuń.",
@@ -6288,5 +6288,5 @@
   "firma.timer.tillegg.prosjektkrav.ingenHjelp": "Dodatek można księgować z projektem, z projektem i wierszem godzinowym lub bez projektu. Pracownik wybiera kartę dnia.",
   "timer.tillegg.utenProsjektTekst": "Nagrane bez projektu.",
   "timer.tillegg.tilleggUtenProsjektKreverIngen": "Dodatek ten jest rejestrowany w odniesieniu do projektu. Wybierz projekt, do którego należy.",
-  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Dodatek bez projektu nie może zawierać placu budowy, podprojektu ani wiersza godzinowego."
+  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Dodatek bez projektu nie może zawierać placu budowy ani podprojektu i może być powiązany jedynie z wycieczką bez projektu."
 }

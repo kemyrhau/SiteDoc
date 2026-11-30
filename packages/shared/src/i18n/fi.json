@@ -6185,7 +6185,7 @@
   "timer.reiseKort.sperre.velgKontor": "Valitse kohtaamispaikka, johon ajoit",
   "timer.reiseKort.sperre.utenProsjektMidnatt": "Matka ilman projektia ei voi vielä ylittää puolta yötä. Valitse projekti tai jaa matka kahdelle päivälle itse.",
   "timer.reise.kobletHindrerUtenProsjekt": "Matkaan on linkitetty kone tai esine ({{koblet}}), eikä sitä voi siirtää kohtaan «Ilman projektia». Siirrä linkki työn aikariville tai poista se ensin.",
-  "timer.reise.tilleggHindrerUtenProsjekt": "Matkaan on linkitetty lisäosa ({{koblet}}), eikä sitä voi siirtää «Ilman projektiin» -kansioon. Tuntiriviin linkitetty lisäosa pysyy tuntirivin projektissa – siirrä se työn toiselle tuntiriville tai poista se ensin.",
+  "timer.reise.tilleggHindrerUtenProsjekt": "Matkalla on lisäyksiä, jotka on tallennettu projektiin ({{koblet}}), eikä sitä voi siirtää \"Ilman projektia\" -kansioon. Siirrä ne työn toiselle tuntiriville tai poista ne ensin. Matkaa seuraa \"Valinnainen\" -lisä.",
   "timer.utlegg.utenProsjektKreverReise": "Kulun ilman projektia on oltava matkalla ilman projektia.",
   "timer.arbeid.ikkeUtenProsjekt": "Työt rekisteröidään aina projektiin. Valitse toinen projekti.",
   "timer.arbeid.kobletHindrerProsjektbytte": "Aikariville on linkitetty kone tai kohde ({{koblet}}), eikä sitä voi siirtää toiseen projektiin. Siirrä linkki toiselle aikariville tai poista se ensin.",
@@ -6288,5 +6288,5 @@
   "firma.timer.tillegg.prosjektkrav.ingenHjelp": "Liite voidaan tallentaa projektin kanssa, projekti- ja tuntirivillä tai ilman projektia. Työntekijä valitsee päiväkortista.",
   "timer.tillegg.utenProsjektTekst": "Äänitetty ilman projektia.",
   "timer.tillegg.tilleggUtenProsjektKreverIngen": "Tämä lisäys kirjataan projektiin. Valitse projekti, johon se kuuluu.",
-  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Täydennyksessä ilman hanketta ei voi olla rakennustyömaata, osaprojektia tai tuntiriviä."
+  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Täydennyksellä ilman projektia ei voi olla rakennustyömaata tai osaprojektia, ja se voidaan liittää vain matkaan ilman projektia."
 }

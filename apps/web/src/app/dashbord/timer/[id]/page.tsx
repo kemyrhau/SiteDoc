@@ -6430,9 +6430,11 @@ function TilleggRadDialog({
   // sedelens. Bare et forslag for «Prosjekt»: feltet står og kan rettes. Uten timerad gjelder
   // dagens forvalg. V1 (Kenneth 2026-11-29: «det bør foreslå sist førte timerad»): ny rad av
   // typen «Prosjekt og timerad» forvelger siste timerad.
+  // KØ V5 (Kenneth 2026-11-30: «b»): uten prosjekt kan tillegget kobles til en reise uten prosjekt
+  // (valgfritt), som utlegget — fravær er aldri et valg. Prosjekt-id null gir sedelens rader uten prosjekt.
   const timerad = useTimeradValg(
-    jobb ? undefined : timerader,
-    effektivtProsjekt ?? "",
+    jobb ? undefined : utenProsjekt ? timerader?.filter((r) => r.erReise) : timerader,
+    effektivtProsjekt as string,
     rad?.sheetTimerId,
     sted.setEcoId,
     (r) => {
@@ -6588,10 +6590,11 @@ function TilleggRadDialog({
       kommentar: kommentar.trim() || null,
       ...(fraDagskort ? { fraDagskort: true } : {}),
     };
-    // V4: uten prosjekt sendes ingen byggeplass, underprosjekt eller timerad (serveren nuller dem).
+    // V4: uten prosjekt sendes ingen byggeplass eller underprosjekt. KØ V5: timeraden (en reise uten
+    // prosjekt) sendes når velgeren vises.
     if (utenProsjekt) {
-      if (rad) oppdater.mutate({ id: rad.id, ...data, ...(prosjektEndret ? { projectId: null } : {}) });
-      else tilfoy.mutate({ sheetId, projectId: null, utenProsjekt: true, ...data });
+      if (rad) oppdater.mutate({ id: rad.id, ...data, ...(prosjektEndret ? { projectId: null } : {}), ...timerad.payload });
+      else tilfoy.mutate({ sheetId, projectId: null, utenProsjekt: true, ...data, ...timerad.payload });
       return;
     }
     const stedPayload = utenByggeplass(stedUtenEco(sted.payload, timerad), byggeplassFraTimerad);
@@ -6649,9 +6652,12 @@ function TilleggRadDialog({
           </div>
         )}
         {utenProsjekt && prosjektValgbar ? (
-          <p className="text-sm text-gray-600" data-testid="tillegg-uten-prosjekt">
-            {manglerProsjekt ? t("timer.tillegg.tilleggUtenProsjektKreverIngen") : t("timer.tillegg.utenProsjektTekst")}
-          </p>
+          <>
+            <p className="text-sm text-gray-600" data-testid="tillegg-uten-prosjekt">
+              {manglerProsjekt ? t("timer.tillegg.tilleggUtenProsjektKreverIngen") : t("timer.tillegg.utenProsjektTekst")}
+            </p>
+            {!manglerProsjekt && <TimeradVelger valg={timerad} />}
+          </>
         ) : (
           <>
             <RadStedFelt
@@ -6995,8 +7001,8 @@ function LeggTilVelger({
     projectId: projectId ?? undefined,
     organizationId: sedelFirmaId,
   });
-  // RETUR 4 R9: uten prosjekt føres bare utlegg (på reisen) her; et tillegg koblet til en timerad står
-  // på timeradens prosjekt (et «Valgfritt»-tillegg føres uten prosjekt fra dagskortets tilleggsvindu).
+  // RETUR 4 R9: uten prosjekt føres bare utlegg (på reisen) her. Et «Valgfritt»-tillegg føres uten
+  // prosjekt fra dagskortets tilleggsvindu, der det også kan kobles til reisen (KØ V5).
   const utenProsjekt = projectId === null;
 
   // Flat sekvens av valgbare rader (markøren indekserer disse; deaktiverte

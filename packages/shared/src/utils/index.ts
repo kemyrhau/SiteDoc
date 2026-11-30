@@ -807,6 +807,7 @@ export {
   tilleggKanStaaUtenProsjekt,
   tilleggKreverTimerad,
   validerTilleggUtenProsjekt,
+  tilleggSomSperrerUtenProsjekt,
 } from "./tilleggProsjektkrav";
 export type { TilleggUtenProsjektGrunn } from "./tilleggProsjektkrav";
 export type { TilleggProsjektkrav } from "./tilleggProsjektkrav";

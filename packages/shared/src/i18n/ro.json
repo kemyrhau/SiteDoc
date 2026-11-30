@@ -6185,7 +6185,7 @@
   "timer.reiseKort.sperre.velgKontor": "Selectați punctul de întâlnire către care ați condus",
   "timer.reiseKort.sperre.utenProsjektMidnatt": "O călătorie fără proiect nu poate depăși încă miezul nopții. Alegeți un proiect sau împărțiți singur călătoria în două zile.",
   "timer.reise.kobletHindrerUtenProsjekt": "Călătoria are o mașină sau un articol asociat ({{koblet}}) și nu poate fi mutată în „Fără proiect”. Mutați linkul la un rând de timp din lucrare sau eliminați-l mai întâi.",
-  "timer.reise.tilleggHindrerUtenProsjekt": "Călătoria are un supliment asociat ({{koblet}}) și nu poate fi mutată în «Fără proiect». Un supliment legat de un rând de oră rămâne pe proiectul rândului de oră - mutați-l pe un alt rând de oră din job sau eliminați-l mai întâi.",
+  "timer.reise.tilleggHindrerUtenProsjekt": "Călătoria are suplimente înregistrate pentru un proiect ({{koblet}}) și nu poate fi mutată în „Fără proiect”. Mutați-le pe un alt rând de oră în lucrare sau eliminați-le mai întâi. Un supliment „Opțional” urmează călătoriei.",
   "timer.utlegg.utenProsjektKreverReise": "O cheltuială fără proiect trebuie să fie într-o călătorie fără proiect.",
   "timer.arbeid.ikkeUtenProsjekt": "Munca este întotdeauna înregistrată pe un proiect. Alege alt proiect.",
   "timer.arbeid.kobletHindrerProsjektbytte": "Rândul de timp are o mașină sau un articol legat de acesta ({{koblet}}) și nu poate fi mutat într-un alt proiect. Mutați linkul la alt rând de timp sau eliminați-l mai întâi.",
@@ -6288,5 +6288,5 @@
   "firma.timer.tillegg.prosjektkrav.ingenHjelp": "Suplimentul poate fi înregistrat cu un proiect, cu un proiect și un rând de oră sau fără proiect. Lucrătorul alege pe cardul de zi.",
   "timer.tillegg.utenProsjektTekst": "Înregistrat fără proiect.",
   "timer.tillegg.tilleggUtenProsjektKreverIngen": "Acest supliment este înregistrat în raport cu un proiect. Alege proiectul căruia îi aparține.",
-  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Un supliment fără proiect nu poate avea șantier, subproiect sau rând de oră."
+  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Un supliment fără proiect nu poate avea un șantier sau un subproiect și poate fi legat doar de o călătorie fără proiect."
 }

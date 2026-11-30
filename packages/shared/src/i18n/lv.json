@@ -6185,7 +6185,7 @@
   "timer.reiseKort.sperre.velgKontor": "Atlasiet tikšanās vietu, uz kuru braucāt",
   "timer.reiseKort.sperre.utenProsjektMidnatt": "Ceļojums bez projekta vēl nevar pārsniegt pusnakti. Izvēlieties projektu vai sadaliet ceļojumu uz divām dienām pats.",
   "timer.reise.kobletHindrerUtenProsjekt": "Braucienam ir saistīta mašīna vai prece ({{koblet}}), un to nevar pārvietot uz \"Bez projekta\". Pārvietojiet saiti uz darba laika rindu vai vispirms noņemiet to.",
-  "timer.reise.tilleggHindrerUtenProsjekt": "Braucienam ir piesaistīts pielikums ({{koblet}}), un to nevar pārvietot uz \"Bez projekta\". Ar stundu rindu saistītais papildinājums paliek stundu rindas projektā — pārvietojiet to uz citu darba stundu rindu vai vispirms noņemiet to.",
+  "timer.reise.tilleggHindrerUtenProsjekt": "Ceļojumam ir pielikumi, kas ierakstīti saistībā ar projektu ({{koblet}}), un to nevar pārvietot uz \"Bez projekta\". Pārvietojiet tos uz citu darba stundu rindu vai vispirms noņemiet tos. Braucienam seko pielikums \"Pēc izvēles\".",
   "timer.utlegg.utenProsjektKreverReise": "Izdevumam bez projekta jābūt ceļojumā bez projekta.",
   "timer.arbeid.ikkeUtenProsjekt": "Darbs vienmēr tiek reģistrēts projektā. Izvēlieties citu projektu.",
   "timer.arbeid.kobletHindrerProsjektbytte": "Laika rindā ir ar to saistīta mašīna vai vienums ({{koblet}}), un to nevar pārvietot uz citu projektu. Pārvietojiet saiti uz citu laika rindu vai vispirms noņemiet to.",
@@ -6288,5 +6288,5 @@
   "firma.timer.tillegg.prosjektkrav.ingenHjelp": "Pielikumu var ierakstīt ar projektu, ar projektu un stundu rindu vai bez projekta. Strādnieks izvēlas dienas kartē.",
   "timer.tillegg.utenProsjektTekst": "Ierakstīts bez projekta.",
   "timer.tillegg.tilleggUtenProsjektKreverIngen": "Šis papildinājums ir ierakstīts saistībā ar projektu. Izvēlieties projektu, kuram tas pieder.",
-  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Pielikumā bez projekta nevar būt būvlaukums, apakšprojekts vai stundu rinda."
+  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Papildinājumam bez projekta nevar būt būvlaukums vai apakšprojekts, un to var saistīt tikai ar braucienu bez projekta."
 }

@@ -187,6 +187,7 @@ import {
   tilleggKreverTimerad,
   tilleggKanStaaUtenProsjekt,
   validerTilleggUtenProsjekt,
+  tilleggSomSperrerUtenProsjekt,
   TILLEGG_UTEN_PROSJEKT_MELDING,
 } from "@sitedoc/shared";
 import {
@@ -3044,10 +3045,11 @@ async function krevIngenKoblingVedProsjektbytte(
 }
 
 /**
- * RETUR 4 R8 (Kenneth 2026-11-29: «Ja, alle tre»): et tillegg koblet til en timerad står på timeradens
- * prosjekt, så en
- * reise med koblet tillegg kan ikke flyttes til «Uten prosjekt» — avvises med navnene, som
- * maskin/vare. Erstattede tillegg teller ikke. Utlegget følger med (`utleggFoelgerUtenProsjekt`).
+ * RETUR 4 R8 (Kenneth 2026-11-29: «Ja, alle tre»): en reise med koblet tillegg som føres mot et
+ * prosjekt («Prosjekt», «Prosjekt og timerad»), kan ikke flyttes til «Uten prosjekt» — avvises med
+ * navnene, som maskin/vare. KØ V5 (Kenneth 2026-11-30: «ja», «b»): «Valgfritt»-tillegg sperrer ikke,
+ * de følger reisen (`tilleggFoelgerUtenProsjekt`); blandet sperrer (`tilleggSomSperrerUtenProsjekt`).
+ * Erstattede tillegg teller ikke. Utlegget følger med (`utleggFoelgerUtenProsjekt`).
  */
 async function krevIngenTilleggVedUtenProsjekt(
   prismaTimer: PrismaTimerKlient,
@@ -3056,17 +3058,38 @@ async function krevIngenTilleggVedUtenProsjekt(
 ): Promise<void> {
   const tillegg = await prismaTimer.sheetTillegg.findMany({
     where: { sheetId, sheetTimerId, NOT: { attestertStatus: "erstattet" } },
-    select: { tillegg: { select: { navn: true } } },
+    select: { tillegg: { select: { navn: true, prosjektkrav: true } } },
     orderBy: { createdAt: "asc" },
   });
-  if (tillegg.length === 0) return;
-  const koblet = tillegg.map((t) => `«${t.tillegg.navn}»`).join(", ");
+  const sperrer = tilleggSomSperrerUtenProsjekt(tillegg.map((t) => t.tillegg));
+  if (sperrer.length === 0) return;
+  const koblet = sperrer.map((t) => `«${t.navn}»`).join(", ");
   throw nokkelFeil(
     "BAD_REQUEST",
-    `Reisen har ${tillegg.length === 1 ? "tillegget" : "tilleggene"} ${koblet} koblet til seg og kan ikke flyttes til «Uten prosjekt». Et tillegg som er koblet til en timerad, står på timeradens prosjekt — flytt det til en annen timerad i jobben, eller fjern det først.`,
+    `Reisen har tillegg som føres mot et prosjekt (${koblet}), og kan ikke flyttes til «Uten prosjekt». Flytt dem til en annen timerad i jobben, eller fjern dem først. Et «Valgfritt»-tillegg følger reisen.`,
     "timer.reise.tilleggHindrerUtenProsjekt",
     { koblet },
   );
+}
+
+/**
+ * KØ V5 (Kenneth 2026-11-30: «b»): reisen flyttes til «Uten prosjekt» → koblede «Valgfritt»-tillegg
+ * følger med og beholder koblingen; prosjekt, byggeplass, underprosjekt og kort-id nulles (CHECK
+ * `sheet_tillegg_uten_prosjekt_chk`). Andre typer har sperret før (`krevIngenTilleggVedUtenProsjekt`).
+ * Attestert og erstattet står på prosjektet og mister koblingen (S5, som `tilleggUtleggFoelgerProsjekt`).
+ */
+async function tilleggFoelgerUtenProsjekt(
+  tx: Prisma.TransactionClient,
+  a: { sheetId: string; sheetTimerId: string },
+): Promise<void> {
+  const hvor = { sheetId: a.sheetId, sheetTimerId: a.sheetTimerId, projectId: { not: null } };
+  const laast = ["attestert", "erstattet"];
+  await tx.sheetTillegg.updateMany({ where: { ...hvor, attestertStatus: { in: laast } }, data: { sheetTimerId: null } });
+  await tx.sheetTillegg.updateMany({
+    // NULL-status er åpen (som maskinen): `notIn` alene tar ikke med NULL.
+    where: { ...hvor, OR: [{ attestertStatus: null }, { attestertStatus: { notIn: laast } }] },
+    data: { projectId: null, utenProsjekt: true, byggeplassId: null, externalCostObjectId: null, kortId: null },
+  });
 }
 
 /**
@@ -3143,27 +3166,46 @@ async function krevTimeradForTilleggstype(
 /**
  * Vedtak punkt 10, leveranse B «Ingen» (Kenneth 2026-11-28: «Tillegg uten prosjekt kan være
  * knyttet til en kostnad på reise uten prosjekt»): et tillegg uten prosjekt må være av typen
- * «Ingen» og står uten byggeplass, underprosjekt og timerad (CHECK `sheet_tillegg_uten_prosjekt_chk`).
+ * «Valgfritt» (`ingen`) og står uten byggeplass og underprosjekt (CHECK `sheet_tillegg_uten_prosjekt_chk`).
+ * KØ V5: timerad bare når den er en reise uten prosjekt på sedelen.
  */
 async function krevGyldigTilleggUtenProsjekt(
   prismaTimer: PrismaTimerKlient,
   organizationId: string,
   tilleggId: string,
-  rad: { utenProsjekt: boolean; byggeplassId?: string | null; externalCostObjectId?: string | null; sheetTimerId?: string | null },
+  rad: {
+    utenProsjekt: boolean;
+    byggeplassId?: string | null;
+    externalCostObjectId?: string | null;
+    sheetTimerId?: string | null;
+    /** KØ V5: sedelen timeraden må stå på (påkrevd når `sheetTimerId` er satt). */
+    sheetId?: string;
+  },
 ): Promise<void> {
   if (!rad.utenProsjekt) return;
-  const type = await prismaTimer.tillegg.findFirst({
-    where: { id: tilleggId, organizationId },
-    select: { prosjektkrav: true },
-  });
-  const grunn = validerTilleggUtenProsjekt(rad, type?.prosjektkrav);
+  const [type, timerad] = await Promise.all([
+    prismaTimer.tillegg.findFirst({
+      where: { id: tilleggId, organizationId },
+      select: { prosjektkrav: true },
+    }),
+    // KØ V5 (Kenneth 2026-11-30: «b»): timeraden må være en reise uten prosjekt på samme sedel,
+    // ikke erstattet (som utlegg i R9).
+    rad.sheetTimerId && rad.sheetId
+      ? prismaTimer.sheetTimer.findFirst({
+          where: { id: rad.sheetTimerId, sheetId: rad.sheetId, attestertStatus: { not: "erstattet" } },
+          select: { erReise: true, utenProsjekt: true },
+        })
+      : null,
+  ]);
+  const grunn = validerTilleggUtenProsjekt(rad, type?.prosjektkrav, timerad);
   if (grunn) throw nokkelFeil("BAD_REQUEST", TILLEGG_UTEN_PROSJEKT_MELDING[grunn], `timer.tillegg.${grunn}`);
 }
 
 /**
  * Leveranse B «Ingen»: føring av et tillegg uten prosjekt fra dagskortets vindu. Samme sperrer
  * som med prosjekt (låst sedel, aktiv Timer-modul, aldersgrense, firmaets katalog); typen må være
- * «Ingen», og raden lagres uten prosjekt, byggeplass, underprosjekt og timerad.
+ * «Valgfritt», og raden lagres uten prosjekt, byggeplass og underprosjekt. KØ V5: timerad bare en
+ * reise uten prosjekt.
  */
 async function tilfoyTilleggUtenProsjekt(
   ctx: { prismaTimer: PrismaClientTimer },
@@ -3202,6 +3244,7 @@ async function tilfoyTilleggUtenProsjekt(
     byggeplassId: input.byggeplassId,
     externalCostObjectId: input.externalCostObjectId,
     sheetTimerId: input.sheetTimerId,
+    sheetId: input.sheetId,
   });
   const kortKontekst = await lastSedelKortKontekst(ctx.prismaTimer, input.sheetId);
   const [rad] = await ctx.prismaTimer.$transaction([
@@ -3213,6 +3256,8 @@ async function tilfoyTilleggUtenProsjekt(
         tilleggId: input.tilleggId,
         antall: input.antall,
         kommentar: input.kommentar ?? null,
+        // KØ V5: koblet til en reise uten prosjekt (validert over), ellers ingen timerad.
+        sheetTimerId: input.sheetTimerId ?? null,
       },
     }),
     touchSedel(ctx.prismaTimer, input.sheetId),
@@ -3391,13 +3436,14 @@ async function tilleggUtleggFoelgerProsjekt(
   tx: Prisma.TransactionClient,
   a: { sheetId: string; sheetTimerId: string; projectId: string; organizationId: string },
 ): Promise<void> {
-  const hvor = { sheetId: a.sheetId, sheetTimerId: a.sheetTimerId, projectId: { not: a.projectId } };
-  // RETUR 4 R9: `not` alene tar ikke med NULL — utlegg uten prosjekt følger reisen tilbake til prosjektet.
-  const hvorUtlegg = {
+  // RETUR 4 R9: `not` alene tar ikke med NULL — utlegg uten prosjekt følger reisen tilbake til
+  // prosjektet. KØ V5: tillegg uten prosjekt («Valgfritt» på reisen) likeså.
+  const hvor = {
     sheetId: a.sheetId,
     sheetTimerId: a.sheetTimerId,
     OR: [{ projectId: { not: a.projectId } }, { projectId: null }],
   };
+  const hvorUtlegg = hvor;
   const [tillegg, utlegg] = await Promise.all([
     tx.sheetTillegg.findMany({
       where: hvor,
@@ -3420,7 +3466,10 @@ async function tilleggUtleggFoelgerProsjekt(
   });
   for (const r of tillegg) {
     const laast = r.attestertStatus === "attestert" || r.attestertStatus === "erstattet";
-    await tx.sheetTillegg.update({ where: { id: r.id }, data: laast ? { sheetTimerId: null } : flytt(r) });
+    await tx.sheetTillegg.update({
+      where: { id: r.id },
+      data: laast ? { sheetTimerId: null } : { ...flytt(r), utenProsjekt: false },
+    });
   }
   for (const r of utlegg) {
     await tx.sheetUtlegg.update({ where: { id: r.id }, data: flytt(r) });
@@ -5348,9 +5397,9 @@ async function utforRedigerSedelRader(
       });
     }
     for (const n of plan.tillegg.opprett) {
-      // Runde 6: et erstattende tillegg arver timeraden til raden det erstatter.
-      // V4: et tillegg uten prosjekt har aldri timerad (CHECK).
-      const arvet = n.parentRadId && n.data.projectId !== null
+      // Runde 6: et erstattende tillegg arver timeraden til raden det erstatter. KØ V5: også uten
+      // prosjekt — `sikreTimeradKoblingEtterSync` under nuller den når den ikke er en reise uten prosjekt.
+      const arvet = n.parentRadId
         ? ((await tx.sheetTillegg.findUnique({ where: { id: n.parentRadId }, select: { sheetTimerId: true } }))
             ?.sheetTimerId ?? null)
         : null;
@@ -7276,9 +7325,11 @@ export const dagsseddelRouter = router({
           where: { id: input.id },
           data,
         });
-        // RETUR 4 R8: til «Uten prosjekt» følger utlegget med (tillegg har sperret over).
+        // RETUR 4 R8: til «Uten prosjekt» følger utlegget med. KØ V5: «Valgfritt»-tillegg også
+        // (andre typer har sperret over).
         if (tilUtenProsjekt) {
           await utleggFoelgerUtenProsjekt(tx, { sheetId: rad.sheetId, sheetTimerId: rad.id });
+          await tilleggFoelgerUtenProsjekt(tx, { sheetId: rad.sheetId, sheetTimerId: rad.id });
         }
         // Runde 6, svar 1: reisen som bytter prosjekt tar tillegg og utlegg med seg (maskin
         // og vare sperrer fortsatt, krevIngenKoblingVedProsjektbytte).
@@ -8544,8 +8595,14 @@ export const dagsseddelRouter = router({
       const nyttProsjekt = input.projectId !== undefined ? input.projectId : rad.projectId;
       const nyUten = nyttProsjekt === null;
       if (nyUten) {
-        // Uten prosjekt: ingen byggeplass, underprosjekt eller timerad (CHECK).
-        input = { ...input, byggeplassId: null, externalCostObjectId: null, sheetTimerId: null };
+        // Uten prosjekt: ingen byggeplass eller underprosjekt (CHECK). KØ V5: timeraden står bare
+        // når den er en reise uten prosjekt (sjekkes under); byttes prosjektet uten ny timerad, ingen.
+        input = {
+          ...input,
+          byggeplassId: null,
+          externalCostObjectId: null,
+          sheetTimerId: input.sheetTimerId !== undefined ? input.sheetTimerId : prosjektEndres ? null : rad.sheetTimerId,
+        };
       } else if (prosjektEndres) {
         input = {
           ...input,
@@ -8556,6 +8613,8 @@ export const dagsseddelRouter = router({
       }
       await krevGyldigTilleggUtenProsjekt(ctx.prismaTimer, sheet.organizationId, nyTypeId, {
         utenProsjekt: nyUten,
+        sheetTimerId: nyUten ? input.sheetTimerId : null,
+        sheetId: rad.sheetId,
       });
       // Retur 1 runde 6: koblet rad (ny eller lagret kobling) får timeradens underprosjekt.
       if (!nyUten) {
@@ -8598,7 +8657,7 @@ export const dagsseddelRouter = router({
       }
       if (input.sheetTimerId !== undefined) {
         data.sheetTimerId = nyUten
-          ? null
+          ? input.sheetTimerId
           : await timeradVedOppdatering(ctx.prismaTimer, radProsjekt, input.sheetTimerId, "Tillegget");
       }
       // Vedtak punkt 10: kravet gjelder raden slik den blir lagret (ny type, ny timerad).
@@ -13597,22 +13656,26 @@ export const dagsseddelRouter = router({
           const tilleggKandidater = lokal.tillegg
             .filter((tl) => !tl.projectId || tl.projectId === lokal.projectId)
             .map((tl) => tl.id);
-          const tilleggUtenProsjektIder = new Set(
+          const tilleggUtenProsjektLagret =
             tilleggKandidater.length === 0
               ? []
-              : (
-                  await ctx.prismaTimer.sheetTillegg.findMany({
-                    where: { id: { in: tilleggKandidater }, utenProsjekt: true, sheet: { userId: ctx.userId } },
-                    select: { id: true },
-                  })
-                ).map((r) => r.id),
-          );
+              : await ctx.prismaTimer.sheetTillegg.findMany({
+                  where: { id: { in: tilleggKandidater }, utenProsjekt: true, sheet: { userId: ctx.userId } },
+                  select: { id: true, sheetTimerId: true },
+                });
+          const tilleggUtenProsjektIder = new Set(tilleggUtenProsjektLagret.map((r) => r.id));
+          const tilleggLagretKobling = new Map(tilleggUtenProsjektLagret.map((r) => [r.id, r.sheetTimerId]));
           for (const tl of lokal.tillegg) {
             if (!tilleggUtenProsjektIder.has(tl.id)) continue;
             tl.projectId = undefined;
             tl.byggeplassId = null;
             tl.externalCostObjectId = null;
-            tl.sheetTimerId = null;
+            // KØ V5: koblingen til reisen uten prosjekt står når telefonen ikke sender en annen.
+            // Sender den ingen, blir `sheetTimerId` stående `undefined`: lagret kobling brukes
+            // (`lagretTimerad`) uten å telle som oppgitt, så `sikreTimeradKoblingEtterSync` nuller en
+            // ugyldig kobling i stedet for å avvise sedelen (RETUR KØ V5).
+            const kobling = tilleggLagretKobling.get(tl.id) ?? null;
+            if (tl.sheetTimerId !== undefined && tl.sheetTimerId !== kobling) tl.sheetTimerId = null;
           }
 
           // T7-3b1: verifiser medlemskap på alle unike per-rad-projectId.
@@ -14359,7 +14422,7 @@ export const dagsseddelRouter = router({
                       antall: tl.antall,
                       kommentar: tl.kommentar ?? null,
                       kortId: kortVedSync(tl.id, tl.kortId, uten),
-                      sheetTimerId: null,
+                      sheetTimerId: tl.sheetTimerId !== undefined ? tl.sheetTimerId : (lagretTimerad.get(tl.id) ?? null),
                     };
                   }
                   const kf = kortFeltVedSync(tl, radProsjekt(tl.projectId)!, vaskTell, vaskEco);

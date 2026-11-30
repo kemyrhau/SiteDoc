@@ -6185,7 +6185,7 @@
   "timer.reiseKort.sperre.velgKontor": "Pasirinkite susitikimo vietą, į kurią važiavote",
   "timer.reiseKort.sperre.utenProsjektMidnatt": "Kelionė be projekto dar negali kirsti vidurnakčio. Pasirinkite projektą arba patys pasidalykite kelionę į dvi dienas.",
   "timer.reise.kobletHindrerUtenProsjekt": "Kelionėje yra su juo susieta mašina arba daiktas ({{koblet}}) ir negali būti perkeltas į „Be projekto“. Perkelkite nuorodą į darbo laiko eilutę arba pirmiausia ją pašalinkite.",
-  "timer.reise.tilleggHindrerUtenProsjekt": "Kelionė turi su ja susietą priedą ({{koblet}}) ir negali būti perkelta į „Be projekto“. Su valandų eilute susietas priedas lieka valandų eilutės projekte – perkelkite jį į kitą darbo valandos eilutę arba pirmiausia pašalinkite.",
+  "timer.reise.tilleggHindrerUtenProsjekt": "Kelionėje yra priedų, įrašytų pagal projektą ({{koblet}}), todėl jos negalima perkelti į „Be projekto“. Perkelkite juos į kitą darbo valandos eilutę arba pirmiausia pašalinkite. Po kelionės pridedamas „Neprivalomas“ priedas.",
   "timer.utlegg.utenProsjektKreverReise": "Išlaidos be projekto turi būti kelionėje be projekto.",
   "timer.arbeid.ikkeUtenProsjekt": "Darbai visada registruojami projekte. Pasirinkite kitą projektą.",
   "timer.arbeid.kobletHindrerProsjektbytte": "Laiko eilutėje yra mašina arba elementas, susietas su juo ({{koblet}}), todėl jos negalima perkelti į kitą projektą. Perkelkite nuorodą į kitą laiko eilutę arba pirmiausia ją pašalinkite.",
@@ -6288,5 +6288,5 @@
   "firma.timer.tillegg.prosjektkrav.ingenHjelp": "Priedas gali būti įrašytas su projektu, su projektu ir valandų eilute arba be projekto. Darbuotojas pasirenka dienos kortelėje.",
   "timer.tillegg.utenProsjektTekst": "Įrašyta be projekto.",
   "timer.tillegg.tilleggUtenProsjektKreverIngen": "Šis priedas įrašytas į projektą. Pasirinkite projektą, kuriam jis priklauso.",
-  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Priedas be projekto negali turėti statybvietės, paprojekčio ar valandų eilutės."
+  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Priedas be projekto negali turėti statybvietės ar paprojekčio ir gali būti susietas tik su kelione be projekto."
 }

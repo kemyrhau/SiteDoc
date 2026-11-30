@@ -6185,7 +6185,7 @@
   "timer.reiseKort.sperre.velgKontor": "Wählen Sie den Treffpunkt aus, zu dem Sie gefahren sind",
   "timer.reiseKort.sperre.utenProsjektMidnatt": "Eine Reise ohne Projekt kann noch nicht über Mitternacht hinausgehen. Wählen Sie ein Projekt oder teilen Sie die Reise selbst auf zwei Tage auf.",
   "timer.reise.kobletHindrerUtenProsjekt": "Mit der Reise ist eine Maschine oder ein Artikel verknüpft ({{koblet}}) und sie kann nicht nach „Ohne Projekt“ verschoben werden. Verschieben Sie den Link in eine Zeitzeile im Job oder entfernen Sie ihn zuerst.",
-  "timer.reise.tilleggHindrerUtenProsjekt": "Mit der Reise ist eine Ergänzung verknüpft ({{koblet}}) und sie kann nicht auf „Ohne Projekt“ verschoben werden. Eine mit einer Stundenzeile verknüpfte Ergänzung bleibt im Projekt der Stundenzeile – verschieben Sie sie in eine andere Stundenzeile im Job oder entfernen Sie sie zuerst.",
+  "timer.reise.tilleggHindrerUtenProsjekt": "Für die Reise sind Ergänzungen zu einem Projekt ({{koblet}}) erfasst und sie kann nicht nach „Ohne Projekt“ verschoben werden. Verschieben Sie sie in eine andere Stundenzeile im Job oder entfernen Sie sie zuerst. Im Anschluss an die Reise gibt es einen „optionalen“ Zuschlag.",
   "timer.utlegg.utenProsjektKreverReise": "Eine Ausgabe ohne Projekt muss sich auf eine Reise ohne Projekt beziehen.",
   "timer.arbeid.ikkeUtenProsjekt": "Arbeit wird immer an einem Projekt registriert. Wählen Sie ein anderes Projekt.",
   "timer.arbeid.kobletHindrerProsjektbytte": "Mit der Zeitzeile ist eine Maschine oder ein Element verknüpft ({{koblet}}) und kann nicht in ein anderes Projekt verschoben werden. Verschieben Sie den Link in eine andere Zeitzeile oder entfernen Sie ihn zuerst.",
@@ -6288,5 +6288,5 @@
   "firma.timer.tillegg.prosjektkrav.ingenHjelp": "Der Nachtrag kann mit Projekt, mit Projekt- und Stundenzeile oder ohne Projekt erfasst werden. Der Arbeiter wählt auf der Tageskarte aus.",
   "timer.tillegg.utenProsjektTekst": "Ohne Projekt aufgenommen.",
   "timer.tillegg.tilleggUtenProsjektKreverIngen": "Dieser Zuschlag wird für ein Projekt erfasst. Wählen Sie das Projekt aus, zu dem es gehört.",
-  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Eine Ergänzung ohne Projekt kann keine Bauplatz-, Teilprojekt- oder Stundenzeile haben."
+  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Eine Ergänzung ohne Projekt kann keine Baustelle oder Unterprojekt haben und kann nur mit einer Reise ohne Projekt verknüpft werden."
 }

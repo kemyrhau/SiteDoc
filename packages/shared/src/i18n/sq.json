@@ -6185,7 +6185,7 @@
   "timer.reiseKort.sperre.velgKontor": "Zgjidhni pikën e takimit ku keni shkuar me makinë",
   "timer.reiseKort.sperre.utenProsjektMidnatt": "Një udhëtim pa projekt nuk mund të kalojë ende mesnatën. Zgjidhni një projekt ose ndani vetë udhëtimin në dy ditë.",
   "timer.reise.kobletHindrerUtenProsjekt": "Udhëtimi ka një makinë ose artikull të lidhur me të ({{koblet}}) dhe nuk mund të zhvendoset në \"Pa projekt\". Zhvendoseni lidhjen në një rresht kohor në punë ose hiqeni atë së pari.",
-  "timer.reise.tilleggHindrerUtenProsjekt": "Udhëtimi ka një shtesë të lidhur me të ({{koblet}}) dhe nuk mund të zhvendoset në \"Pa projekt\". Një shtesë e lidhur me një rresht orësh qëndron në projektin e rreshtit orësh — zhvendoseni në një rresht tjetër orësh në punë ose hiqeni fillimisht.",
+  "timer.reise.tilleggHindrerUtenProsjekt": "Udhëtimi ka suplemente të regjistruara për një projekt ({{koblet}}) dhe nuk mund të zhvendoset në \"Pa projekt\". Zhvendoseni ato në një rresht tjetër orësh në punë ose hiqni ato së pari. Një shtesë \"Opsionale\" pason udhëtimin.",
   "timer.utlegg.utenProsjektKreverReise": "Një shpenzim pa projekt duhet të jetë në një udhëtim pa projekt.",
   "timer.arbeid.ikkeUtenProsjekt": "Puna regjistrohet gjithmonë në një projekt. Zgjidhni një projekt tjetër.",
   "timer.arbeid.kobletHindrerProsjektbytte": "Rreshti kohor ka një makinë ose artikull të lidhur me të ({{koblet}}) dhe nuk mund të zhvendoset në një projekt tjetër. Zhvendoseni lidhjen në një rresht tjetër kohor ose hiqeni atë së pari.",
@@ -6288,5 +6288,5 @@
   "firma.timer.tillegg.prosjektkrav.ingenHjelp": "Shtesa mund të regjistrohet me projekt, me projekt dhe rresht orësh ose pa projekt. Punëtori zgjedh në kartën e ditës.",
   "timer.tillegg.utenProsjektTekst": "Regjistruar pa projekt.",
   "timer.tillegg.tilleggUtenProsjektKreverIngen": "Kjo shtesë është regjistruar kundrejt një projekti. Zgjidhni projektin të cilit i përket.",
-  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Një shtesë pa projekt nuk mund të ketë një kantier ndërtimi, nën-projekt ose rresht orësh."
+  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Një shtesë pa projekt nuk mund të ketë një kantier ose nënprojekt dhe mund të lidhet vetëm me një udhëtim pa projekt."
 }
