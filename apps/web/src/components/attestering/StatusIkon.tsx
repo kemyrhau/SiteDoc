@@ -4,18 +4,38 @@
 // prikker i dagsraden og en forklaringslinje over tabellen. Hvem/når står i hoverteksten; trykk på
 // ikonet viser samme tekst (mobil har ingen hover). Skisse: relay/attestering-status-forslag.html.
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { ArrowRight, Check } from "lucide-react";
-import type { JobbStatus, JobbStatusType } from "./attestering-tabell";
+import type { EnJobbStatus, JobbStatus, JobbStatusDel, JobbStatusType } from "./attestering-tabell";
 
 type IkonType = Exclude<JobbStatusType, "venterPaaMeg">;
 
 const toSiffer = (n: number) => String(n).padStart(2, "0");
 
-/** Tekst for hover og trykk: «Attestert av deg 30.11 kl. 14:02», «Attesteres av lønnsansvarlig». */
+const smaaForbokstav = (tekst: string) => tekst.charAt(0).toLocaleLowerCase() + tekst.slice(1);
+
+/** RETUR 8 punkt 2: delens navn — tillegget/lønnsarten, «Reise», ellers linjetypen. */
+function delNavn(d: JobbStatusDel, t: TFunction): string {
+  if (d.erReise) return t("timer.attestering.tabell.type.reise");
+  return d.betegnelse || t(`timer.attestering.tabell.type.${d.linjeType}`);
+}
+
+/**
+ * Tekst for hover og trykk: «Attestert av deg 30.11 kl. 14:02», «Attesteres av lønnsansvarlig».
+ * Blandet jobb (RETUR 8 punkt 2): «Smusstilleg: attestert av deg 30.11 kl. 09:01 · Reise: attesteres av lønnsansvarlig».
+ */
 export function statusTekst(s: JobbStatus, t: TFunction): string {
+  if (s.deler && s.deler.length > 0) {
+    const deler = s.deler.map((d) => `${delNavn(d, t)}: ${smaaForbokstav(enStatusTekst(d.status, t))}`);
+    return Array.from(new Set(deler)).join(" · ");
+  }
+  return enStatusTekst(s, t);
+}
+
+function enStatusTekst(s: EnJobbStatus, t: TFunction): string {
   const tid = (ved: Date | string | null) => {
     if (!ved) return null;
     const d = new Date(ved);
@@ -65,12 +85,34 @@ function Ikon({ type }: { type: IkonType }) {
   );
 }
 
-/** Jobbens ikon. Trykk viser teksten ved siden av (berøringsskjerm); `title` gir hoveren. */
+/**
+ * Jobbens ikon. Trykk viser teksten ved siden av (berøringsskjerm); `title` gir hoveren.
+ * RETUR 8 punkt 3 (runde 18): boblen tegnes i en portal på `document.body` med `position: fixed`,
+ * så raden under eller tabellens overflow aldri ligger over eller klipper den.
+ */
 export function StatusIkon({ status }: { status: JobbStatus }) {
   const { t } = useTranslation();
-  const [vis, setVis] = useState(false);
+  const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
+  const knapp = useRef<HTMLButtonElement>(null);
+  const vis = pos !== null;
+  useEffect(() => {
+    if (!vis) return;
+    // Lukk ved rulling eller endret størrelse — boblen står fast i vinduet, ikke i raden.
+    const lukk = () => setPos(null);
+    window.addEventListener("scroll", lukk, true);
+    window.addEventListener("resize", lukk);
+    return () => {
+      window.removeEventListener("scroll", lukk, true);
+      window.removeEventListener("resize", lukk);
+    };
+  }, [vis]);
   if (status.type === "venterPaaMeg") return null;
   const tekst = statusTekst(status, t);
+  const veksle = () => {
+    if (vis) return setPos(null);
+    const r = knapp.current?.getBoundingClientRect();
+    setPos({ top: (r?.bottom ?? 0) + 4, right: Math.max(8, window.innerWidth - (r?.right ?? 0)) });
+  };
   return (
     <span
       className="relative inline-flex items-center"
@@ -78,14 +120,22 @@ export function StatusIkon({ status }: { status: JobbStatus }) {
       data-testid={status.type === "sendesVidere" && status.attesteresAv === "lonnsansvarlig" ? "attesteres-av-lonnsansvarlig" : "jobb-status"}
       data-status={status.type}
     >
-      <button type="button" title={tekst} aria-label={tekst} aria-expanded={vis} onClick={(e) => { e.stopPropagation(); setVis((v) => !v); }} className="inline-flex cursor-help rounded-full">
+      <button ref={knapp} type="button" title={tekst} aria-label={tekst} aria-expanded={vis} onClick={(e) => { e.stopPropagation(); veksle(); }} className="inline-flex cursor-help rounded-full">
         <Ikon type={status.type} />
       </button>
-      {vis && (
-        <span role="status" data-status-tekst="" className="absolute right-0 top-full z-20 mt-1 whitespace-nowrap rounded border border-gray-200 bg-white px-2 py-1 text-xs text-gray-700 shadow">
-          {tekst}
-        </span>
-      )}
+      {pos &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <span
+            role="status"
+            data-status-tekst=""
+            style={{ position: "fixed", top: pos.top, right: pos.right, maxWidth: "calc(100vw - 16px)" }}
+            className="z-[1000] rounded border border-gray-200 bg-white px-2 py-1 text-xs text-gray-700 shadow"
+          >
+            {tekst}
+          </span>,
+          document.body,
+        )}
     </span>
   );
 }
@@ -104,7 +154,7 @@ export function StatusPrikker({ statuser }: { statuser: readonly (JobbStatus | n
   const vise = statuser.filter((s): s is JobbStatus => s !== null);
   if (vise.length === 0) return null;
   return (
-    <span className="ml-1.5 inline-flex items-center gap-[3px] align-middle" data-testid="jobb-prikker">
+    <span className="ml-1.5 inline-flex shrink-0 items-center gap-[3px] align-middle" data-testid="jobb-prikker">
       {vise.map((s, i) => (
         <i key={i} title={statusTekst(s, t)} data-status={s.type} className={`inline-block h-2 w-2 rounded-full ${PRIKK_KLASSE[s.type]}`} />
       ))}

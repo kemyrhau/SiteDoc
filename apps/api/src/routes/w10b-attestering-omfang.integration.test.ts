@@ -359,8 +359,19 @@ describe("O2/O3 — hvilke sedler lederen får", () => {
 });
 
 describe("O4 — navneskjul (R13) og serverens sperre", () => {
-  it("rad på prosjekt uten tilgang røper ikke navn, nummer, byggeplass eller underprosjekt", async () => {
-    const s = (await liste(LEDER)).find((x) => x.id === S_P1)!;
+  // RETUR 8 punkt 4 (Kenneth 2026-11-30, «2 ja»): navneskjulet gjelder nå prosjekt eid av et ANNET
+  // firma. P3 flyttes til ORG2 i testen for å måle skjulet; med ORG som eier ser lederen navnet.
+  const medP3Eier = async <T,>(eier: string, f: () => Promise<T>) => {
+    await prisma.project.update({ where: { id: P3 }, data: { primaryOrganizationId: eier } });
+    try {
+      return await f();
+    } finally {
+      await prisma.project.update({ where: { id: P3 }, data: { primaryOrganizationId: ORG } });
+    }
+  };
+
+  it("rad på et annet firmas prosjekt uten tilgang røper ikke navn, nummer, byggeplass eller underprosjekt", async () => {
+    const s = (await medP3Eier(ORG2, () => liste(LEDER))).find((x) => x.id === S_P1)!;
     const p3 = s.timer.find((r) => r.id === R_P3)!;
     expect(p3.projectId).toBe(P3);
     expect(p3.project).toBeNull();
@@ -370,14 +381,20 @@ describe("O4 — navneskjul (R13) og serverens sperre", () => {
     expect(JSON.stringify(s)).not.toContain(P3_NR);
   });
 
+  it("🔴 RETUR 8 punkt 4: prosjekt eid av sedelens firma — firmamedlem uten prosjekttilgang ser navnet", async () => {
+    const s = (await liste(LEDER)).find((x) => x.id === S_P1)!;
+    expect(s.timer.find((r) => r.id === R_P3)!.project?.name).toBe("Hemmelig bygg");
+    expect(s.utlegg.find((u) => u.id === U_P3)!.project).not.toBeNull();
+  });
+
   it("rad på prosjekt han har tilgang til (uten å lede) har navn", async () => {
     const s = (await liste(LEDER)).find((x) => x.id === S_P1)!;
     expect(s.timer.find((r) => r.id === R_P2)!.project?.name).toBe("Delt bygg");
     expect(s.timer.find((r) => r.id === R_P1)!.project?.name).toBe("Ledet bygg");
   });
 
-  it("utlegg: kort-id og prosjekt for lederen, med navneskjul (S2)", async () => {
-    const s = (await liste(LEDER)).find((x) => x.id === S_P1)!;
+  it("utlegg: kort-id og prosjekt for lederen, med navneskjul på et annet firmas prosjekt (S2)", async () => {
+    const s = (await medP3Eier(ORG2, () => liste(LEDER))).find((x) => x.id === S_P1)!;
     const u1 = s.utlegg.find((u) => u.id === U_P1)!;
     const u3 = s.utlegg.find((u) => u.id === U_P3)!;
     expect(u1.kortId).toBe("kort-p1");

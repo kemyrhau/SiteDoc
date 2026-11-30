@@ -476,6 +476,11 @@ async function kanAttestereFravaer(
  * (w10b): tilgang til prosjektet (`verifiserProsjektmedlem`). I tillegg ser firma-admin i sedelens firma
  * (lønnsansvarlig) navnene på alle sedelens rader — de står allerede i firmalista
  * (`hentTilAttesteringFirma`), så detaljen viser ikke mindre. Rad uten prosjekt (fravær): synlig.
+ *
+ * RETUR 8 punkt 4 (Kenneth 2026-11-30, «2 ja»): den som ser sedelen og er aktivt medlem av
+ * sedelens firma, ser også navnet når prosjektet eies av samme firma (`Project.primaryOrganizationId`),
+ * uten prosjektmedlemskap. Prosjekt eid av et annet firma (eller uten eier): som før. Gir ingen
+ * ny tilgang til sedler — kalleren har allerede sjekket at brukeren får se sedelen.
  */
 async function navnSynlighet(
   userId: string,
@@ -483,13 +488,28 @@ async function navnSynlighet(
   prosjektIder: Iterable<string>,
 ): Promise<(organizationId: string, projectId: string | null | undefined) => boolean> {
   const orgIder = Array.from(new Set(sedelOrgIder));
-  const [medTilgang, adminSvar] = await Promise.all([
-    prosjekterMedTilgang(userId, prosjektIder),
+  const unikeProsjekter = Array.from(new Set(prosjektIder));
+  const [medTilgang, adminSvar, medlemskap, eiere] = await Promise.all([
+    prosjekterMedTilgang(userId, unikeProsjekter),
     Promise.all(orgIder.map(async (org) => [org, await kanAttestereFravaer(userId, org, [])] as const)),
+    orgIder.length
+      ? prisma.organizationMember.findMany({
+          where: { userId, organizationId: { in: orgIder }, status: { not: "deaktivert" } },
+          select: { organizationId: true },
+        })
+      : Promise.resolve([]),
+    unikeProsjekter.length
+      ? prisma.project.findMany({ where: { id: { in: unikeProsjekter } }, select: { id: true, primaryOrganizationId: true } })
+      : Promise.resolve([]),
   ]);
   const adminI = new Set(adminSvar.filter(([, ok]) => ok).map(([org]) => org));
+  const medlemI = new Set(medlemskap.map((m) => m.organizationId));
+  const eier = new Map(eiere.map((p) => [p.id, p.primaryOrganizationId]));
   return (organizationId, projectId) =>
-    !projectId || adminI.has(organizationId) || medTilgang.has(projectId);
+    !projectId ||
+    adminI.has(organizationId) ||
+    medTilgang.has(projectId) ||
+    (medlemI.has(organizationId) && eier.get(projectId) === organizationId);
 }
 
 /** Vedlegget attestanten får åpne: signert URL (aldri rå `/uploads/`-sti, S1). */

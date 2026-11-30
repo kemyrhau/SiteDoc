@@ -2709,10 +2709,97 @@ describe("K3 (Kenneth 2026-11-30, alternativ B) — statusikon pr. jobb, prikker
     const { container } = visMed([s], { prosjektKontekst: kontekst });
     const ikon = container.querySelector('[data-status="attestertAvAndre"] button') as HTMLElement;
     expect(ikon.getAttribute("title")).toMatch(/^timer\.attestering\.status\.attestertAvAnnenVed.*"navn":"Kari A\."/);
-    expect(container.querySelector("[data-status-tekst]")).toBeNull();
+    expect(document.querySelector("[data-status-tekst]")).toBeNull();
     fireEvent.click(ikon);
-    expect(container.querySelector("[data-status-tekst]")!.textContent).toBe(ikon.getAttribute("title"));
+    expect(document.querySelector("[data-status-tekst]")!.textContent).toBe(ikon.getAttribute("title"));
     expect(container.querySelector("[data-registrering]")).toBeNull();
+    fireEvent.click(ikon);
+    expect(document.querySelector("[data-status-tekst]")).toBeNull();
+  });
+  it("🔴 RETUR 8 punkt 3: boblen tegnes i en portal på document.body, fast plassert over alt — ikke i tabellen", () => {
+    const s = sedel({
+      timer: [timer("t1"), timer("t2", { projectId: "pB", project: Q, kortId: "kB", attesteresAv: "prosjektleder" } as Partial<AttTimer>)],
+    });
+    const { container } = visMed([s], { prosjektKontekst: kontekst });
+    fireEvent.click(container.querySelector('[data-status="sendesVidere"] button') as HTMLElement);
+    const boble = document.querySelector("[data-status-tekst]") as HTMLElement;
+    expect(container.contains(boble)).toBe(false);
+    expect(boble.parentElement).toBe(document.body);
+    expect(boble.style.position).toBe("fixed");
+    expect(boble.className).toContain("z-[1000]");
+    fireEvent.scroll(window);
+    expect(document.querySelector("[data-status-tekst]")).toBeNull();
+  });
+  it("🔴 RETUR 8 punkt 1: prikkene står utenfor teksten som avkortes på dagsraden", () => {
+    const s = sedel({
+      timer: [timer("t1"), timer("t2", { projectId: "pB", project: Q, kortId: "kB", attesteresAv: "prosjektleder" } as Partial<AttTimer>)],
+    });
+    const { container } = visMed([s], { prosjektKontekst: kontekst });
+    const prikker = container.querySelector('[data-testid="jobb-prikker"]') as HTMLElement;
+    expect(prikker.closest(".truncate")).toBeNull();
+    expect(prikker.className).toContain("shrink-0");
+    const antall = container.querySelector("[data-antall-jobber]") as HTMLElement;
+    expect(antall.contains(prikker)).toBe(true);
+    expect(antall.querySelector(".truncate")!.textContent).not.toBe("");
+  });
+
+  describe("🔴 RETUR 8 punkt 2 — blandet jobb lister delene i hover/trykk-teksten", () => {
+    const depsUten: AttDeps = { ...deps, tekst: { ...deps.tekst, utenProsjekt: "Uten prosjekt" } };
+    const tt = ((k: string, o?: object) => (o ? k + JSON.stringify(o) : k)) as unknown as Parameters<typeof statusTekst>[1];
+    const blandet = (fravaerKanAttesteres: boolean) =>
+      sedel({
+        fravaerKanAttesteres,
+        tilleggUtenProsjektKanAttesteres: true,
+        utenProsjektAttesteresAv: fravaerKanAttesteres ? undefined : "lonnsansvarlig",
+        timer: [timer("t1"), timer("r1", { projectId: null, project: null, kortId: null, erReise: true, attesteresAv: "lonnsansvarlig" } as Partial<AttTimer>)],
+        tillegg: [
+          { id: "g9", tilleggId: "x", antall: "1", kortId: null, projectId: null, project: null, attestertStatus: "attestert", attestertAvDeg: !fravaerKanAttesteres, attestertAvNavn: "Per P.", attestertVed: "2026-11-30T08:01:00.000Z", externalCostObjectId: null, sheetTimerId: null } as never,
+        ],
+      } as Partial<AttSedel>);
+    const uten = (s: AttSedel) => byggAttesteringModell([s], depsUten)[0]!.kort.find((k) => k.prosjekt === "Uten prosjekt")!;
+
+    it("Per (prosjektleder): ikonet er jobbens, teksten nevner både tillegget (attestert av deg) og reisen (lønnsansvarlig)", () => {
+      const s = blandet(false);
+      const st = jobbStatus(uten(s), s, kontekst)!;
+      expect(st.type).toBe("sendesVidere");
+      expect(st.deler!.map((d) => [d.erReise, d.status.type])).toEqual([[true, "sendesVidere"], [false, "attestertAvDeg"]]);
+      const tekst = statusTekst(st, tt);
+      expect(tekst).toContain("timer.attestering.tabell.type.reise: timer.attestering.tabell.attesteresAvLonnsansvarlig");
+      expect(tekst).toContain("Smusstillegg: timer.attestering.status.attestertAvDegVed");
+      expect(tekst.split(" · ")).toHaveLength(2);
+    });
+    it("Kari (lønnsansvarlig): prikken på dagsraden bærer delene, også når reisen venter på henne", () => {
+      const s = blandet(true);
+      const st = jobbStatus(uten(s), s, new Set())!;
+      expect(st.type).toBe("venterPaaMeg");
+      expect(statusTekst(st, tt)).toContain("Smusstillegg: timer.attestering.status.attestertAvAnnenVed");
+      const { container } = visMed([s], { prosjektKontekst: new Set() });
+      const titler = Array.from(container.querySelectorAll('[data-testid="jobb-prikker"] i')).map((i) => i.getAttribute("title") ?? "");
+      expect(titler.some((tl) => tl.includes("Smusstillegg: ") && tl.includes(" · "))).toBe(true);
+    });
+    it("negativkontroll: linjer med samme status gir ingen deler — teksten er som før", () => {
+      const s = sedel({ timer: [timer("t1"), timer("t2", { fraTid: "15:00", tilTid: "16:00" })] });
+      expect(status(s, "kA")).toEqual({ type: "venterPaaMeg" });
+      expect(statusTekst({ type: "attestertAvDeg", ved: null }, tt)).toBe("timer.attestering.status.attestertAvDeg");
+      // Attestert av deg og av andre er samme gruppe: ingen deler (K3-nit står).
+      const s2 = sedel({
+        timer: [
+          timer("t1", { attestertStatus: "attestert", attestertAvDeg: true } as Partial<AttTimer>),
+          timer("t2", { fraTid: "15:00", tilTid: "16:00", attestertStatus: "attestert", attestertAvDeg: false, attestertAvNavn: "Kari A." } as Partial<AttTimer>),
+        ],
+      });
+      expect(status(s2, "kA")).not.toHaveProperty("deler");
+    });
+    it("delteksten bruker liten forbokstav etter kolon og fjerner like deler", () => {
+      const t2 = ((k: string) => ({ a: "Attestert av deg", b: "Attesteres av lønnsansvarlig" })[k] ?? k) as unknown as Parameters<typeof statusTekst>[1];
+      const d = (betegnelse: string, type: "attestertAvDeg" | "ikkeAttestert") =>
+        ({ betegnelse, erReise: false, linjeType: "tillegg", status: type === "attestertAvDeg" ? { type, ved: null } : { type, returnert: false } }) as const;
+      const st = { type: "ikkeAttestert", returnert: false, deler: [d("Smusstilleg", "attestertAvDeg"), d("Smusstilleg", "attestertAvDeg"), d("Kost", "ikkeAttestert")] } as const;
+      expect(statusTekst(st as never, ((k: string) => (k === "timer.attestering.status.attestertAvDeg" ? "Attestert av deg" : k === "timer.attestering.status.ikkeAttestert" ? "Ikke attestert" : k)) as never)).toBe(
+        "Smusstilleg: attestert av deg · Kost: ikke attestert",
+      );
+      void t2;
+    });
   });
   it("🔴 dagsraden har én prikk pr. jobb i ikonenes fargekode, og forklaringen står over tabellen", () => {
     const s = sedel({

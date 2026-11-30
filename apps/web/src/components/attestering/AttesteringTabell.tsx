@@ -828,9 +828,9 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
     // A2: hover på «N jobber» viser én blokk pr. jobb.
     return (
       <ProsjektHover jobber={dag.kort.map(hoverJobb)}>
-        <span data-antall-jobber="" className="block truncate font-normal text-gray-500">
-          {deler.join(" · ")}
-          {/* K3: én prikk pr. jobb i statusikonenes fargekode. */}
+        <span data-antall-jobber="" className="flex min-w-0 items-center font-normal text-gray-500">
+          <span className="truncate">{deler.join(" · ")}</span>
+          {/* K3: én prikk pr. jobb i statusikonenes fargekode. RETUR 8 punkt 1: utenfor det som avkortes. */}
           <StatusPrikker statuser={dag.kort.map(jobbStatusFor)} />
         </span>
       </ProsjektHover>
