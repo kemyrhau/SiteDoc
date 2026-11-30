@@ -46,6 +46,26 @@ export async function byggeplassForTimeradTillegg(
 }
 
 /**
+ * RETUR 6 punkt 7 (Kenneth 2026-11-30, «følg anbefaling»): et utlegg koblet til en REISE i samme
+ * prosjekt står på reisens byggeplass, slik tillegget står på timeradens (V2). Gir reisens
+ * `byggeplassId` (null = sedelens, som på reisen), eller `undefined` når det ikke arves (arbeidsrad,
+ * annet prosjekt, uten prosjekt, ingen kobling).
+ */
+export async function byggeplassForReiseUtlegg(
+  prismaTimer: Pick<EcoTx, "sheetTimer">,
+  sheetTimerId: string | null | undefined,
+  projectId: string | null,
+): Promise<string | null | undefined> {
+  if (!sheetTimerId || projectId === null) return undefined;
+  const t = await prismaTimer.sheetTimer.findUnique({
+    where: { id: sheetTimerId },
+    select: { projectId: true, byggeplassId: true, erReise: true },
+  });
+  if (!t || !t.erReise || t.projectId !== projectId) return undefined;
+  return t.byggeplassId ?? null;
+}
+
+/**
  * Gir alle koblede tillegg og utlegg på sedelen timeradens underprosjekt der det avviker.
  * V2 (vedtak punkt 10): et tillegg av typen «Prosjekt og timerad» får også timeradens byggeplass,
  * når det står i timeradens prosjekt. Alle stier som flytter en timerad, kaller denne.
@@ -68,13 +88,16 @@ export async function arvTimeradEcoForTilleggUtlegg(tx: EcoTx, sheetId: string):
         tillegg: { select: { prosjektkrav: true } },
       },
     }),
-    tx.sheetUtlegg.findMany({ where: koblet, select: { id: true, sheetTimerId: true, externalCostObjectId: true } }),
+    tx.sheetUtlegg.findMany({
+      where: koblet,
+      select: { id: true, sheetTimerId: true, projectId: true, byggeplassId: true, externalCostObjectId: true },
+    }),
   ]);
   const aapneTillegg = tillegg.filter((r) => r.attestertStatus !== "attestert" && r.attestertStatus !== "erstattet");
   if (aapneTillegg.length === 0 && utlegg.length === 0) return 0;
   const timer = await tx.sheetTimer.findMany({
     where: { id: { in: [...new Set([...aapneTillegg, ...utlegg].map((r) => r.sheetTimerId!))] } },
-    select: { id: true, projectId: true, byggeplassId: true, externalCostObjectId: true },
+    select: { id: true, projectId: true, byggeplassId: true, externalCostObjectId: true, erReise: true },
   });
   const timerad = new Map(timer.map((t) => [t.id, t]));
   const ecoPerRad = new Map(timer.map((t) => [t.id, t.externalCostObjectId ?? null]));
@@ -101,10 +124,23 @@ export async function arvTimeradEcoForTilleggUtlegg(tx: EcoTx, sheetId: string):
     });
     endret++;
   }
-  for (const r of utlegg.filter(avvik)) {
+  // RETUR 6 punkt 7: utlegg på en reise i samme prosjekt følger reisens byggeplass.
+  const reisensByggeplass = (r: (typeof utlegg)[number]): string | null | undefined => {
+    const t = timerad.get(r.sheetTimerId!);
+    if (!t || !t.erReise || r.projectId === null || t.projectId !== r.projectId) return undefined;
+    return t.byggeplassId ?? null;
+  };
+  for (const r of utlegg) {
+    const bp = reisensByggeplass(r);
+    const bpAvvik = bp !== undefined && (r.byggeplassId ?? null) !== bp;
+    if (!avvik(r) && !bpAvvik) continue;
     await tx.sheetUtlegg.update({
       where: { id: r.id },
-      data: { externalCostObjectId: ecoPerRad.get(r.sheetTimerId!) ?? null, kortId: null },
+      data: {
+        externalCostObjectId: ecoPerRad.get(r.sheetTimerId!) ?? null,
+        ...(bp !== undefined ? { byggeplassId: bp } : {}),
+        kortId: null,
+      },
     });
     endret++;
   }

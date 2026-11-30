@@ -106,6 +106,16 @@ export type AttSedel = {
    */
   attestertVisning?: boolean;
   fravaerKanAttesteres?: boolean;
+  /**
+   * RETUR 6 punkt 3 (alternativ A): serverens rett for «Ingen»-tillegget — sedelens attestant
+   * attesterer det uansett firmavalget for fravær. Reisen uten prosjekt følger `fravaerKanAttesteres` (T1).
+   */
+  tilleggUtenProsjektKanAttesteres?: boolean;
+  /**
+   * RETUR 4 R10: serverens grunn til at radene uten prosjekt står igjen for brukeren
+   * («lonnsansvarlig»), null = hen kan attestere dem. Klienten regner aldri retten selv.
+   */
+  utenProsjektAttesteresAv?: "lonnsansvarlig" | null;
   /** D2h: kort-id-ene som får «↶ Angre del opp» (kort B fra «Del opp», regnet av serveren). */
   angreDelOppKort?: string[];
   /** w7 (B15): sedelen er attestantens egen og firmaet sier Nei — vises, men kan ikke attesteres/rettes. */
@@ -148,7 +158,7 @@ export interface AttDeps {
     tilleggskrav: string;
     tilByggherre: string;
     fravaerUtenProsjekt: string;
-    /** V4: tillegg uten prosjekt — «Uten prosjekt», aldri «Fravær». Utelatt → fraværsteksten. */
+    /** «Uten prosjekt», aldri «Fravær»: reise uten prosjekt (dagskort-modus punkt 4) og tillegg uten prosjekt (V4). Utelatt → fravær-teksten. */
     utenProsjekt?: string;
     /** Rad på et prosjekt brukeren ikke har tilgang til (R13: navnet sendes ikke). */
     annetProsjekt: string;
@@ -360,14 +370,18 @@ function byggDag(s: AttSedel, deps: AttDeps): AttDag {
 
   // `prosjekt`: objektet = navn og nummer; `null` med projectId = annet prosjekt uten
   // tilgang (prosjektlista, R13); `undefined` = ikke oppgitt (vare).
-  const felles = (projectId: string | null | undefined, prosjekt: MedProsjektnummer["project"], beriket: Partial<Beriket> & { externalCostObjectId?: string | null }) => ({
+  const felles = (projectId: string | null | undefined, prosjekt: MedProsjektnummer["project"], beriket: Partial<Beriket> & { externalCostObjectId?: string | null; erReise?: boolean | null }) => ({
     dato,
     ansatt,
     ansattnr,
     prosjektnummer: visProsjektnummer(prosjekt ?? null) || null,
     prosjekt:
       prosjekt?.name ??
-      (projectId === null ? deps.tekst.fravaerUtenProsjekt : projectId && prosjekt === null ? deps.tekst.annetProsjekt : ""),
+      (projectId === null
+        ? beriket.erReise && deps.tekst.utenProsjekt
+          ? deps.tekst.utenProsjekt
+          : deps.tekst.fravaerUtenProsjekt
+        : projectId && prosjekt === null ? deps.tekst.annetProsjekt : ""),
     avdeling,
     byggeplass: beriket.byggeplassNavn ?? null,
     underprosjekt: beriket.externalCostObjectId ? underprosjektTekst(beriket, deps.tekst.tilByggherre) : null,
@@ -516,6 +530,9 @@ function byggDag(s: AttSedel, deps: AttDeps): AttDag {
       rettet: {},
       linje: tomLinje(u.id, "utlegg", {
         ...felles(u.projectId, u.project, {}),
+        // RETUR 6 punkt 2: et utlegg uten prosjekt står alltid på en reise uten prosjekt (R9) —
+        // «Uten prosjekt», aldri «Fravær».
+        ...(u.projectId === null ? { prosjekt: deps.tekst.utenProsjekt ?? deps.tekst.fravaerUtenProsjekt } : {}),
         betegnelse: u.expenseCategory?.navn ?? "",
         belop: tall(u.belop),
         status: "",
@@ -553,17 +570,34 @@ function byggDag(s: AttSedel, deps: AttDeps): AttDag {
 
   // Reise uten kort-id (skal ikke finnes etter w12-utfyllingen) står i egen blokk først, som
   // før — den skjules aldri (§ 4.11 C9). Reise med kort-id står sist i jobbens kort (C1).
-  if (gruppering.reise.length > 0) {
+  // RETUR 6 punkt 3 (alternativ A): reise uten prosjekt, utlegget på den (R9) og «Ingen»-tillegg står
+  // samlet i gruppen «Uten prosjekt» — aldri under fraværet, og utlegget følger reisen.
+  const reiseUtenProsjekt = gruppering.reise.filter((r) => (r.projectId ?? null) === null);
+  const reiseMedProsjekt = gruppering.reise.filter((r) => (r.projectId ?? null) !== null);
+  // RETUR 7 V1: serveren (`sikreKortId`) kan gi et «Ingen»-tillegg fraværets kort-id. Poster uten
+  // prosjekt (tillegg, utlegg, reise) tas ut av kortet også når de HAR kort-id.
+  const posterUtenProsjekt = [
+    ...gruppering.kort.flatMap((k) => k.linjer.filter(erPostUtenProsjekt)),
+    ...gruppering.utenKort.filter(erPostUtenProsjekt),
+  ];
+  const utenKort = gruppering.utenKort.filter((g) => !erPostUtenProsjekt(g));
+  if (reiseMedProsjekt.length > 0) {
     const nokkel = `${s.id}:reise`;
-    leggTilKort(nokkel, gruppering.reise.map((r, i) => lagLinje({ type: "reise", rad: r }, nokkel, i)));
+    leggTilKort(nokkel, reiseMedProsjekt.map((r, i) => lagLinje({ type: "reise", rad: r }, nokkel, i)));
+  }
+  if (reiseUtenProsjekt.length + posterUtenProsjekt.length > 0) {
+    const nokkel = `${s.id}:utenProsjekt`;
+    const grupper = [...reiseUtenProsjekt.map((r) => ({ type: "reise" as const, rad: r })), ...posterUtenProsjekt];
+    leggTilKort(nokkel, grupper.map((g, i) => lagLinje(g, nokkel, i)));
   }
   for (const k of gruppering.kort) {
     const nokkel = `${s.id}:${k.kortId}`;
-    leggTilKort(nokkel, k.linjer.map((g, i) => lagLinje(g, nokkel, i)));
+    const linjer = k.linjer.filter((g) => !erPostUtenProsjekt(g));
+    if (linjer.length > 0) leggTilKort(nokkel, linjer.map((g, i) => lagLinje(g, nokkel, i)));
   }
-  if (gruppering.utenKort.length > 0) {
+  if (utenKort.length > 0) {
     const nokkel = `${s.id}:utenKort`;
-    leggTilKort(nokkel, gruppering.utenKort.map((g, i) => lagLinje(g, nokkel, i)));
+    leggTilKort(nokkel, utenKort.map((g, i) => lagLinje(g, nokkel, i)));
   }
 
   return { sedel: s, dato, ansatt, ansattnr, sperre, kort };
@@ -927,6 +961,17 @@ export function slaaSammen(linjer: readonly AttLinje[]): RadIder {
   return ut;
 }
 
+/**
+ * RETUR 6 punkt 3 (orkestrator 2026-11-30, alternativ A): posten hører til gruppen «Uten prosjekt» —
+ * «Ingen»-tillegg, utlegg på reise uten prosjekt (R9) og reisen selv. Fravær uten prosjekt gjør det ikke.
+ */
+export function erPostUtenProsjekt(k: { type: string; rad: unknown }): boolean {
+  const rad = (k.rad ?? {}) as { projectId?: string | null; erReise?: boolean | null };
+  if ((rad.projectId ?? null) !== null) return false;
+  if (k.type === "tillegg" || k.type === "utlegg") return true;
+  return (k.type === "timer" || k.type === "reise") && rad.erReise === true;
+}
+
 export const antallRader = (r: RadIder) => r.timerIder.length + r.maskinIder.length + r.tilleggIder.length;
 
 /**
@@ -936,7 +981,8 @@ export const antallRader = (r: RadIder) => r.timerIder.length + r.maskinIder.len
  */
 export function linjeIKontekst(l: AttLinje, sedel: AttSedel, prosjektKontekst?: ReadonlySet<string>): boolean {
   if (sedel.egneTimer) return false;
-  return radIKontekst(l.projectId, prosjektKontekst, sedel.fravaerKanAttesteres);
+  const rett = l.kilde.type === "tillegg" && l.projectId === null ? sedel.tilleggUtenProsjektKanAttesteres : sedel.fravaerKanAttesteres;
+  return radIKontekst(l.projectId, prosjektKontekst, rett);
 }
 
 /**
@@ -1127,7 +1173,7 @@ export function byggUkeoversikt(dager: readonly AttDag[], akse: "ansatt" | "pros
 /** Kortets kort-id, eller null for reiseblokken og «uten kort» (de er ingen jobb å flytte til). */
 export function kortIdAv(kort: Pick<AttKort, "nokkel" | "sheetId">): string | null {
   const id = kort.nokkel.slice(kort.sheetId.length + 1);
-  return id === "" || id === "reise" || id === "utenKort" ? null : id;
+  return id === "" || id === "reise" || id === "utenKort" || id === "utenProsjekt" ? null : id;
 }
 
 /** `harTimerad`: kortet har arbeid (retur 3 runde 6 — koblet tillegg og utlegg flyttes bare dit). */
@@ -1163,4 +1209,30 @@ export function flyttMaal(kort: AttKort, dagensKort: readonly AttKort[], utenTek
     ut.push({ kortId, nokkel: k.nokkel, navn: [under, tid].filter(Boolean).join(" · "), harTimerad: arbeid.length > 0 });
   }
   return ut;
+}
+
+/**
+ * RETUR 4 R10 (Kenneth 2026-11-29: «Ja, alle tre»): ventende linjer uten prosjekt som står igjen fordi
+ * serveren sier at lønnsansvarlig attesterer dem (`utenProsjektAttesteresAv`). Bare linjer utenfor
+ * konteksten — har brukeren retten, er listen tom.
+ */
+export function linjerForLonnsansvarlig(
+  linjer: readonly AttLinje[],
+  sedelFor: (sheetId: string) => AttSedel | undefined,
+  prosjektKontekst?: ReadonlySet<string>,
+): AttLinje[] {
+  return linjer.filter((l) => {
+    const s = sedelFor(l.sheetId);
+    return (
+      !!s &&
+      s.utenProsjektAttesteresAv === "lonnsansvarlig" &&
+      // RETUR 5 V2: bare timerlinjer (fravær, reise). Tillegg uten prosjekt attesteres av
+      // sedelens attestant (w1 V4); utlegg følger kortet.
+      l.kilde.type === "timer" &&
+      l.projectId === null &&
+      l.harHandling &&
+      l.ventende &&
+      !linjeIKontekst(l, s, prosjektKontekst)
+    );
+  });
 }

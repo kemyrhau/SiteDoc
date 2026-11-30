@@ -231,7 +231,7 @@ export async function sikreKortId(
   const somR = (
     tabell: Tabell,
     type: R["type"],
-    r: (typeof timer)[number] | (typeof maskiner)[number] | (typeof tillegg)[number],
+    r: (typeof timer)[number] | (typeof maskiner)[number] | (typeof tillegg)[number] | (typeof utlegg)[number],
   ): R => ({
     tabell,
     type,
@@ -262,7 +262,8 @@ export async function sikreKortId(
   const arbeid = timer.filter((t) => !t.erReise && !erKortReiseArbeid(t)).map((t) => somR("sheet_timer", "timer", t));
   const mask = maskiner.map((m) => somR("sheet_machines", "maskin", m));
   const tl = tillegg.map((t) => somR("sheet_tillegg", "tillegg", t));
-  const ut = utlegg.map((u) => somR("sheet_utlegg", "utlegg", u));
+  // RETUR 4 R9: et utlegg uten prosjekt står på en reise uten prosjekt og har, som reisen, intet kort.
+  const ut = utlegg.filter((u) => u.projectId !== null).map((u) => somR("sheet_utlegg", "utlegg", u));
   const alle = [...arbeid, ...mask, ...tl, ...ut];
 
   // K6: koblet maskin følger timerraden når den hører til samme prosjekt (som backfill 2).

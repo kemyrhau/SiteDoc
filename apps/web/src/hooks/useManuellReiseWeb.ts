@@ -227,7 +227,8 @@ export function reiseHavnerI(args: {
  */
 export function oppmoteForReise(
   dato: string,
-  projectId: string,
+  /** null = reise uten prosjekt: ingen byggeplassperiode å regne fra. */
+  projectId: string | null,
   retning: "tur" | "retur",
   perioder: readonly OppmotePeriodeInput[],
   periodeOppmote: OppmoteResultat,
@@ -265,7 +266,8 @@ export function useManuellReiseWeb({
   organizationId: string;
   /** Sedelens dato (YYYY-MM-DD) — perioden som gjaldt da. */
   dato: string;
-  projectId: string;
+  /** null = «Uten prosjekt» (Dagskort-modus punkt 4, Kenneth 2026-11-28) — oppmøtestedet løses uten prosjekt. */
+  projectId: string | null;
   /** Byggeplassen reisen går til (kortets valg). null = ikke valgt. */
   byggeplassId: string | null;
   /** Dagens rader — dagsrammen regnes av ikke-reise-radene. */

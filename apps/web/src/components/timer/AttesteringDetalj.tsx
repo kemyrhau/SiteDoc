@@ -228,7 +228,10 @@ export function AttesteringDetalj({
           <p className="mt-1 text-sm text-gray-600">
             {sheet.prosjekt?.name ??
               (timerRader.length > 0 && timerRader.every((r) => r.projectId === null)
-                ? t("timer.detalj.fravaerUtenProsjekt")
+                ? // Dagskort-modus punkt 4: reise uten prosjekt heter «Uten prosjekt», aldri «Fravær».
+                  timerRader.some((r) => r.erReise)
+                  ? t("timer.detalj.utenProsjekt")
+                  : t("timer.detalj.fravaerUtenProsjekt")
                 : t("timer.detalj.ukjentProsjekt"))}
             {sheet.prosjekt?.internalProjectNumber
               ? ` (${sheet.prosjekt.internalProjectNumber})`

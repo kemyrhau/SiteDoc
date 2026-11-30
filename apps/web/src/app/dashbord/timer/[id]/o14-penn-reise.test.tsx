@@ -651,3 +651,50 @@ describe("VAKTTEST 2026-11-27 (Kenneth: Godkjent steg 2–6 i testpanelet, runde
     expect(o[0]).toMatchObject({ id: "rh", tilTid: "19:00", reiseRetning: "retur" });
   });
 });
+
+describe("RETUR 6 punkt 8 (Kenneth 2026-11-30) — matpausen trekkes aldri fra en reiserad", () => {
+  it("🔴 dagskort: reise 06–07 før arbeid 07–15 uten pausebærer — reisen lagres med 0 min pause", () => {
+    const reise = arbeid({ id: "rm", lonnsartId: "lr", fraTid: "06:00", tilTid: "07:00", timer: "1", pauseMin: 0, beskrivelse: "Kjøring", erReise: true, reiseKilde: "manuell", reiseRetning: "ut", createdAt: "2026-11-05T06:00:00.000Z" });
+    rendre([reise, arbeid({ pauseMin: 0, timer: "8" })], "dagskort");
+    const penn = screen.getAllByTitle("handling.rediger").find((b) => b.parentElement?.parentElement?.textContent?.includes("1,0"));
+    fireEvent.click(penn!);
+    const d = screen.getByRole("dialog", { name: "timer.detalj.redigerTimerRad" });
+    expect((within(d).getAllByDisplayValue("06:00")).length).toBeGreaterThan(0);
+    // Steg 7: «Matpause trukket» står ikke som avkrysning på reiseraden.
+    expect(within(d).queryByText(/^timer\.matpause\./)).toBeNull();
+    fireEvent.click(within(d).getByRole("button", { name: "handling.lagre" }));
+    expect(kall("timer.dagsseddel.oppdaterTimerRad")[0]).toMatchObject({ id: "rm", pauseMin: 0 });
+  });
+  // RETUR 7 V3: eldre reiserad lagret med 30 min pause (06–07, 0,5 t).
+  const eldreReise = () =>
+    arbeid({ id: "rg", lonnsartId: "lr", fraTid: "06:00", tilTid: "07:00", timer: "0.5", pauseMin: 30, beskrivelse: "Kjøring", erReise: true, reiseRetning: null, reiseKilde: "manuell", createdAt: "2026-11-05T06:00:00.000Z" });
+  const aapneEldre = () => {
+    // Arbeid 09–15, så 06–08 ikke overlapper.
+    rendre([eldreReise(), arbeid({ fraTid: "09:00", tilTid: "15:00", pauseMin: 0, timer: "6" })], "dagskort");
+    const penn = screen.getAllByTitle("handling.rediger").find((b) => b.parentElement?.parentElement?.textContent?.includes("0,5"));
+    fireEvent.click(penn!);
+    return screen.getByRole("dialog", { name: "timer.detalj.redigerTimerRad" });
+  };
+  it("🔴 P8b / 7b: eldre reiserad med 30 min pause åpnes med antall 1 og lagres uendret med pause 0, uten «timerAvvik»", () => {
+    const d = aapneEldre();
+    expect(within(d).getByDisplayValue("1")).toBeTruthy();
+    fireEvent.click(within(d).getByRole("button", { name: "handling.lagre" }));
+    expect(within(d).queryByText(/timer\.feil\.timerAvvik/)).toBeNull();
+    expect(kall("timer.dagsseddel.oppdaterTimerRad")[0]).toMatchObject({ id: "rg", fraTid: "06:00", tilTid: "07:00", pauseMin: 0 });
+    expect(Number(kall("timer.dagsseddel.oppdaterTimerRad")[0]?.timer)).toBe(1);
+  });
+  it("🔴 7b: endret fra-tid på eldre reiserad regner antall uten pause (05–07 → 2 t, pause 0)", () => {
+    const d = aapneEldre();
+    fireEvent.change(within(d).getAllByDisplayValue("06:00")[0]!, { target: { value: "05:00" } });
+    fireEvent.click(within(d).getByRole("button", { name: "handling.lagre" }));
+    expect(kall("timer.dagsseddel.oppdaterTimerRad")[0]).toMatchObject({ id: "rg", fraTid: "05:00", pauseMin: 0 });
+    expect(Number(kall("timer.dagsseddel.oppdaterTimerRad")[0]?.timer)).toBe(2);
+  });
+  it("🔴 P8d: endret til-tid på eldre reiserad regner antall uten pause (06–08 → 2 t, pause 0)", () => {
+    const d = aapneEldre();
+    fireEvent.change(within(d).getAllByDisplayValue("07:00")[0]!, { target: { value: "08:00" } });
+    fireEvent.click(within(d).getByRole("button", { name: "handling.lagre" }));
+    expect(kall("timer.dagsseddel.oppdaterTimerRad")[0]).toMatchObject({ id: "rg", tilTid: "08:00", pauseMin: 0 });
+    expect(Number(kall("timer.dagsseddel.oppdaterTimerRad")[0]?.timer)).toBe(2);
+  });
+});

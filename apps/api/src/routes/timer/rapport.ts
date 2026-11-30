@@ -50,12 +50,16 @@ const periodeSchema = z.object({
   // Kort-id-spec § 11.4 (FM10): navnet på fravær uten prosjekt, oversatt fra
   // klienten (ingen server-i18n). Utelatt → «Fravær» (samme mønster som «(ukjent)»).
   fravaerEtikett: z.string().max(60).optional(),
-  // V4 (2026-11-29): navnet på et tillegg uten prosjekt («Uten prosjekt», aldri «Fravær»).
+  // «Uten prosjekt», aldri «Fravær»: navnet på en REISE uten prosjekt (dagskort-modus punkt 4,
+  // Kenneth 2026-11-28) og på et tillegg uten prosjekt (V4, 2026-11-29). Oversatt fra klienten;
+  // utelatt → «Uten prosjekt».
   utenProsjektEtikett: z.string().max(60).optional(),
 });
 
 const FRAVAER_ETIKETT_STANDARD = "Fravær";
 const UTEN_PROSJEKT_ETIKETT_STANDARD = "Uten prosjekt";
+// Nøkkelen i perProsjekt-aggregatet for reise uten prosjekt (ut som prosjektId null).
+const REISE_UTEN_PROSJEKT_NOKKEL = "reise-uten-prosjekt";
 
 // Ordre (31), Kenneth-vedtak 2026-11-16: eksporten (Excel, CSV, PDF) tar som standard
 // bare attesterte rader. `taMedUattesterte: true` = avkryssingen «Ta med uattesterte»
@@ -273,7 +277,7 @@ export const rapportRouter = router({
         email: string;
         ansattnummer: string | null;
         totalTimer: number;
-        perProsjekt: Map<string | null, number>; // prosjektId → timer (null = fravær uten prosjekt)
+        perProsjekt: Map<string | null, number>; // prosjektId → timer (null = fravær uten prosjekt; REISE_UTEN_PROSJEKT_NOKKEL = reise uten prosjekt)
         perDag: Map<string, number>; // YYYY-MM-DD → timer
         statusFordeling: { kladd: number; sent: number; attestert: number };
         antallSedler: number;
@@ -324,10 +328,8 @@ export const rapportRouter = router({
           }
           const radTimer = Number(t.timer);
           sedelTimer += radTimer;
-          a.perProsjekt.set(
-            t.projectId,
-            (a.perProsjekt.get(t.projectId) ?? 0) + radTimer,
-          );
+          const nokkel = t.projectId === null && t.erReise ? REISE_UTEN_PROSJEKT_NOKKEL : t.projectId;
+          a.perProsjekt.set(nokkel, (a.perProsjekt.get(nokkel) ?? 0) + radTimer);
         }
         a.totalTimer += sedelTimer;
         totalTimer += sedelTimer;
@@ -358,10 +360,14 @@ export const rapportRouter = router({
         antallSedler: a.antallSedler,
         sistRegistrert: a.sistRegistrert,
         statusFordeling: a.statusFordeling,
-        perProsjekt: Array.from(a.perProsjekt.entries()).map(([pid, timer]) => ({
+        perProsjekt: Array.from(a.perProsjekt.entries()).map(([nokkel, timer]) => {
+          const pid = nokkel === REISE_UTEN_PROSJEKT_NOKKEL ? null : nokkel;
+          return {
           prosjektId: pid,
           prosjektNavn:
-            pid === null
+            nokkel === REISE_UTEN_PROSJEKT_NOKKEL
+              ? (input.utenProsjektEtikett ?? UTEN_PROSJEKT_ETIKETT_STANDARD)
+              : pid === null
               ? (input.fravaerEtikett ?? FRAVAER_ETIKETT_STANDARD)
               : (prosjektMap.get(pid)?.name ?? "(ukjent)"),
           // SD (prosjektNummer) beholdes for Excel-eksport (stabil, unik nøkkel
@@ -370,7 +376,8 @@ export const rapportRouter = router({
           internProsjektNummer:
             pid === null ? null : (prosjektMap.get(pid)?.internalProjectNumber ?? null),
           timer,
-        })),
+          };
+        }),
         perDag: Array.from(a.perDag.entries())
           .sort(([a1], [b1]) => a1.localeCompare(b1))
           .map(([dato, timer]) => ({ dato, timer })),
@@ -529,7 +536,7 @@ export const rapportRouter = router({
         for (const r of s.timer) if (r.projectId) alleProsjektIder.add(r.projectId);
         for (const r of s.tillegg) if (r.projectId) alleProsjektIder.add(r.projectId);
         for (const r of s.maskiner) alleProsjektIder.add(r.projectId);
-        for (const r of s.utlegg) alleProsjektIder.add(r.projectId);
+        for (const r of s.utlegg) if (r.projectId) alleProsjektIder.add(r.projectId);
       }
       const ekstraIder = Array.from(alleProsjektIder).filter((id) => !prosjektMap.has(id));
       if (ekstraIder.length > 0) {
@@ -540,9 +547,12 @@ export const rapportRouter = router({
         for (const p of ekstra) prosjektMap.set(p.id, p);
       }
       // FM10: navnet er alltid en streng — null-prosjekt = fravær uten prosjekt.
-      const prosjektNavn = (id: string | null): string =>
+      // Dagskort-modus punkt 4: en reise uten prosjekt heter «Uten prosjekt», aldri «Fravær».
+      const prosjektNavn = (id: string | null, erReise = false): string =>
         id === null
-          ? (input.fravaerEtikett ?? FRAVAER_ETIKETT_STANDARD)
+          ? erReise
+            ? (input.utenProsjektEtikett ?? UTEN_PROSJEKT_ETIKETT_STANDARD)
+            : (input.fravaerEtikett ?? FRAVAER_ETIKETT_STANDARD)
           : (prosjektMap.get(id)?.name ?? "(ukjent)");
 
       // Maskin-navn (kryss-modul → db-maskin). Samme navn-form som dagskortet.
@@ -655,7 +665,7 @@ export const rapportRouter = router({
           dato: iso(s.dato),
           ansatt: ansatt(s.userId),
           ansattnr: ansattnummerMap.get(s.userId) ?? null,
-          prosjekt: prosjektNavn(r.projectId),
+          prosjekt: prosjektNavn(r.projectId, r.erReise),
           byggeplass: effektivByggeplass(s, r),
           underprosjekt: underprosjektNavn(r.externalCostObjectId),
           lonnsart: r.lonnsart?.navn ?? "(ukjent)",
@@ -780,8 +790,10 @@ export const rapportRouter = router({
             dato: iso(s.dato),
             ansatt: ansatt(s.userId),
             ansattnr: ansattnummerMap.get(s.userId) ?? null,
-            prosjekt: prosjektNavn(r.projectId),
-            byggeplass: effektivByggeplass(s, r),
+            // RETUR 4 R9: utlegg uten prosjekt står alltid på en reise uten prosjekt (server +
+            // CHECK) — linjen heter «Uten prosjekt», aldri «Fravær», og arver ikke sedelens byggeplass.
+            prosjekt: prosjektNavn(r.projectId, r.projectId === null),
+            byggeplass: r.projectId === null ? null : effektivByggeplass(s, r),
             underprosjekt: underprosjektNavn(r.externalCostObjectId),
             kategori: r.expenseCategory?.navn ?? "(ukjent)",
             belop: r.belop === null ? null : Number(r.belop),
