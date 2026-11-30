@@ -78,3 +78,40 @@ export function radByggeplassLinje(args: {
   const fra = args.kortModus ? "timer.byggeplass.fraDagen" : "timer.byggeplass.fraDagskort";
   return { tekst: `${bp.name} (${args.t(fra)})`, arvet: true, ingen: false };
 }
+
+/**
+ * RETUR 3 R6 (Kenneth 2026-11-29, steg 9: «ageentens forslag er rett»): byttes prosjektet på en
+ * lagret reise i Rediger, foreslås byggeplassen i denne rekkefølgen:
+ *   1. reisens forrige byggeplass i målprosjektet, når den er kjent;
+ *   2. byggeplassen til dagens nærmeste rad i samme prosjekt — helst raden før reisen, ellers
+ *      raden etter. En rad uten egen byggeplass har sedelens, når den hører til prosjektet;
+ *   3. som før (`velgStandardByggeplass`): én kandidat velges automatisk, ellers tomt.
+ * Bare forvalg — arbeideren kan endre det før lagring.
+ */
+export function foreslaByggeplassVedProsjektbytte(args: {
+  kandidater: readonly { id: string }[];
+  /** Reisens forrige byggeplass i målprosjektet (null = ukjent). */
+  forrige: string | null;
+  /** Reisens fra-tid — skiller raden før fra raden etter. */
+  reiseFraTid: string | null;
+  /** Dagens øvrige rader i målprosjektet (uten reisen selv). */
+  rader: readonly { byggeplassId: string | null; fraTid: string | null }[];
+  sedelByggeplassId: string | null;
+}): string | null {
+  const { kandidater, forrige, reiseFraTid, rader, sedelByggeplassId } = args;
+  const finnes = (id: string | null): id is string => !!id && kandidater.some((k) => k.id === id);
+  if (finnes(forrige)) return forrige;
+  const medSted = rader
+    .map((r) => ({ fraTid: r.fraTid, bp: r.byggeplassId ?? sedelByggeplassId }))
+    .filter((r): r is { fraTid: string | null; bp: string } => finnes(r.bp));
+  const fra = reiseFraTid ?? "";
+  const foer = medSted
+    .filter((r) => r.fraTid != null && r.fraTid < fra)
+    .sort((a, b) => (a.fraTid! < b.fraTid! ? 1 : -1))[0];
+  if (foer) return foer.bp;
+  const etter = medSted
+    .filter((r) => r.fraTid == null || r.fraTid >= fra)
+    .sort((a, b) => (a.fraTid ?? "99:99") < (b.fraTid ?? "99:99") ? -1 : 1)[0];
+  if (etter) return etter.bp;
+  return velgStandardByggeplass({ gjeldende: null, kandidater, toppbar: null });
+}

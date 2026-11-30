@@ -8,6 +8,8 @@ import { useTranslation } from "react-i18next";
 import { trpc } from "@/lib/trpc";
 import { MaskinVelger } from "./MaskinVelger";
 import type { RedigerMaskinRadData, ProsjektValg } from "./rediger-types";
+import { SokbarNedtrekk } from "@/components/timer/SokbarNedtrekk";
+import { lesTallFelt } from "@/lib/tallFelt";
 
 type Props = {
   /** Sedelens firma. Uten den faller `equipment.list` tilbake på attestantens
@@ -19,6 +21,9 @@ type Props = {
   onSlett: () => void;
   /** T7-2c3: hvis satt, vis Splitt-knapp som kaller denne. */
   onSplitt?: () => void;
+  /** Runde 7 (Kenneth: «Del opp maskin» deler bare timer): ingen velger for underprosjekt —
+   *  delen beholder originalens, og serveren gir koblet del timeradens (begge moduser). */
+  utenUnderprosjekt?: boolean;
 };
 
 export function RedigerMaskinRad({
@@ -28,6 +33,7 @@ export function RedigerMaskinRad({
   onChange,
   onSlett,
   onSplitt,
+  utenUnderprosjekt = false,
 }: Props) {
   const { t } = useTranslation();
   const { data: equipmentRaw } = trpc.maskin.equipment.list.useQuery(
@@ -50,7 +56,7 @@ export function RedigerMaskinRad({
   // fra T7-4b.
   const { data: ecoer } = trpc.eksternKostObjekt.list.useQuery(
     { projectId: rad.projectId, organizationId },
-    { enabled: !!rad.projectId },
+    { enabled: !!rad.projectId && !utenUnderprosjekt },
   );
 
   // T7-2e: lokal string-state for timer-input (samme mønster som RedigerTimerRad).
@@ -62,7 +68,7 @@ export function RedigerMaskinRad({
   return (
     <div className="grid grid-cols-12 gap-2 rounded border border-gray-200 bg-gray-50 p-2 text-sm">
       {/* T7-4f-splitt: rad 1 = Prosjekt + Maskin (6+6) */}
-      <select
+      <SokbarNedtrekk
         value={rad.projectId}
         onChange={(e) => onChange({ projectId: e.target.value })}
         // § 8.22 L1: maskinlista står i full høyde ved siden av — nedtrekket skal ikke strekkes med.
@@ -73,7 +79,7 @@ export function RedigerMaskinRad({
             {p.name}
           </option>
         ))}
-      </select>
+      </SokbarNedtrekk>
 
       <div className="col-span-6">
         <MaskinVelger
@@ -91,7 +97,7 @@ export function RedigerMaskinRad({
         step="any"
         min="0"
         value={timerStr}
-        onChange={(e) => setTimerStr(e.target.value)}
+        onChange={(e) => setTimerStr(lesTallFelt(e))}
         onBlur={() => {
           const parsed = parseFloat(timerStr);
           if (!isNaN(parsed) && parsed >= 0) {
@@ -109,9 +115,10 @@ export function RedigerMaskinRad({
         step="0.01"
         min="0"
         value={rad.mengde ?? ""}
-        onChange={(e) =>
-          onChange({ mengde: e.target.value === "" ? null : Number(e.target.value) })
-        }
+        onChange={(e) => {
+          const tekst = lesTallFelt(e);
+          onChange({ mengde: tekst === "" ? null : Number(tekst) });
+        }}
         placeholder={t("timer.rediger.mengdePlaceholder")}
         className="col-span-4 rounded border border-gray-300 px-2 py-1 text-right text-xs font-mono"
       />
@@ -132,32 +139,36 @@ export function RedigerMaskinRad({
 
       {/* T7-4d: ECO-velger + action-knapper på samme rad for plass-effektivitet. */}
       <div className="col-span-12 -mt-1 flex items-center gap-2 pt-1">
-        <label className="text-xs font-medium text-gray-600">
-          {t("timer.felt.underprosjekt")}:
-        </label>
-        <select
-          value={rad.externalCostObjectId ?? ""}
-          onChange={(e) =>
-            onChange({ externalCostObjectId: e.target.value || null })
-          }
-          className="flex-1 rounded border border-gray-300 px-2 py-1 text-xs"
-        >
-          <option value="">—</option>
-          {ecoer?.map((eco) => (
-            <option key={eco.id} value={eco.id}>
-              {eco.proAdmId} · {eco.kortNavn}
-            </option>
-          ))}
-        </select>
-        {rad.externalCostObjectId && (
-          <button
-            type="button"
-            onClick={() => onChange({ externalCostObjectId: null })}
-            className="rounded p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-700"
-            title={t("handling.fjern")}
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
+        {!utenUnderprosjekt && (
+          <>
+            <label className="text-xs font-medium text-gray-600">
+              {t("timer.felt.underprosjekt")}:
+            </label>
+            <SokbarNedtrekk
+              value={rad.externalCostObjectId ?? ""}
+              onChange={(e) =>
+                onChange({ externalCostObjectId: e.target.value || null })
+              }
+              className="flex-1 rounded border border-gray-300 px-2 py-1 text-xs"
+            >
+              <option value="">—</option>
+              {ecoer?.map((eco) => (
+                <option key={eco.id} value={eco.id}>
+                  {eco.proAdmId} · {eco.kortNavn}
+                </option>
+              ))}
+            </SokbarNedtrekk>
+            {rad.externalCostObjectId && (
+              <button
+                type="button"
+                onClick={() => onChange({ externalCostObjectId: null })}
+                className="rounded p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-700"
+                title={t("handling.fjern")}
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </>
         )}
         {onSplitt && (
           <button

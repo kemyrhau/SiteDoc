@@ -66,7 +66,8 @@ vi.mock("@/components/SignertBilde", () => ({
 
 import { TIMER_TABELL_KOL_KEYS } from "@sitedoc/shared";
 import { AttesteringTabell } from "@/components/attestering/AttesteringTabell";
-import { byggAttesteringModell, filtrerModell, AVVIK_FILTER, type AttDeps, type AttSedel, type AttTimer } from "@/components/attestering/attestering-tabell";
+import { byggAttesteringModell, filtrerModell, jobbStatus, AVVIK_FILTER, type AttDeps, type AttSedel, type AttTimer } from "@/components/attestering/attestering-tabell";
+import { statusTekst } from "@/components/attestering/StatusIkon";
 
 const deps: AttDeps = {
   lonnsartNavn: () => "Ordinær",
@@ -377,11 +378,12 @@ describe("T49 — én verktøylinje, ingen nedtrekk utenfor tabellen", () => {
     // eneste nedtrekken — ingen filternedtrekk for prosjekt, ansatt eller avdeling (T49).
     // w10b (B6): firmavalget i sidehodet er ingen filternedtrekk — det velger firmaet siden
     // gjelder, og står bare når det er mer enn ett firma å velge.
-    const nedtrekk = side.match(/<select[\s\S]*?className/g) ?? [];
+    // Runde 9: firmavalget er `SokbarNedtrekk` (søk ved flere enn 5 firma) — fortsatt en nedtrekk.
+    const nedtrekk = side.match(/<(?:select|SokbarNedtrekk)[\s\S]*?className/g) ?? [];
     expect(nedtrekk).toHaveLength(2);
     expect(nedtrekk.filter((n) => /aria-label=\{t\("timer\.attestering\.uke\.aar"\)\}/.test(n))).toHaveLength(1);
     expect(nedtrekk.filter((n) => /aria-label=\{t\("firma\.velgFirma"\)\}/.test(n))).toHaveLength(1);
-    expect(side).toMatch(/\{firmaer\.length > 1 && \(\s*<select/);
+    expect(side).toMatch(/\{firmaer\.length > 1 && \(\s*<SokbarNedtrekk/);
     expect(side).not.toMatch(/<ProsjektPivot|<AnsattPivot|<ProsjektGruppe|<SeddelKort|attesterGruppe/);
     expect(side).toMatch(/gruppering=\{visning === "sedler" \? "dag" : visning\}/);
   });
@@ -436,6 +438,36 @@ const treProsjekter = () =>
       timer("t3", { projectId: "pC", project: R, kortId: "kC" }),
     ],
   });
+
+// RETUR 4 R10 (Kenneth 2026-11-29: «Ja, alle tre»): serveren sender grunnen pr. sedel; klienten regner ikke ut retten.
+const medUtenProsjekt = (grunn: "lonnsansvarlig" | null) =>
+  sedel({
+    utenProsjektAttesteresAv: grunn,
+    // RETUR K3 V1: radens mottaker kommer fra serveren (kanAttestereFravaer-regelen).
+    timer: [timer("t1"), timer("t2", { projectId: null, project: null, kortId: null, fraTid: null, tilTid: null, ...(grunn ? { attesteresAv: grunn } : {}) } as Partial<AttTimer>)],
+  });
+
+describe("R10 — rader uten prosjekt attesteres av lønnsansvarlig", () => {
+  it("🔴 prosjektlederen ser merket, og Attester på dagen melder hvor mange som står igjen", () => {
+    const { container, getByRole, getByText } = visMed([medUtenProsjekt("lonnsansvarlig")], { prosjektKontekst: new Set(["pA"]) });
+    expect(container.querySelector('[data-testid="attesteres-av-lonnsansvarlig"]')).not.toBeNull();
+    fireEvent.click(getByRole("button", { name: /attesterDineProsjekter/ }));
+    expect(kallTil("attesterRader")[0]!.input).toEqual({ radIder: { timerIder: ["t1"], maskinIder: [], tilleggIder: [] } });
+    expect(getByText(/staarIgjenLonnsansvarlig/)).toBeTruthy();
+  });
+
+  it("negativkontroll: uten grunn fra serveren vises verken merket eller meldingen", () => {
+    const { container, getByRole, queryByText } = visMed([medUtenProsjekt(null)], { prosjektKontekst: new Set(["pA"]) });
+    expect(container.querySelector('[data-testid="attesteres-av-lonnsansvarlig"]')).toBeNull();
+    fireEvent.click(getByRole("button", { name: /attesterDineProsjekter/ }));
+    expect(queryByText(/staarIgjenLonnsansvarlig/)).toBeNull();
+  });
+
+  it("negativkontroll: firmaet (ingen kontekst) attesterer raden selv — intet merke", () => {
+    const { container } = visMed([medUtenProsjekt("lonnsansvarlig")]);
+    expect(container.querySelector('[data-testid="attesteres-av-lonnsansvarlig"]')).toBeNull();
+  });
+});
 
 describe("T30/R13 — prosjektlederen er låst til sine prosjekter", () => {
   it("🔴 mengde: linjene på pA og pB kan velges, pC står nedtonet; dagens Attester tar pA og pB", () => {
@@ -981,8 +1013,10 @@ describe("w5b — dagsvisningen, alternativ A", () => {
     const [dag] = dagsrader(container);
     expect(within(dag!).getByRole("button", { name: /attesterDineProsjekter/ })).toBeTruthy();
     expect(jobbrader(container)).toHaveLength(2);
-    // Jobben på det andre prosjektet har ingen knapper.
-    expect(within(jobbrader(container)[1]!).queryAllByRole("button")).toHaveLength(0);
+    // Jobben på det andre prosjektet har ingen handlingsknapper — bare statusikonet (K3), som viser teksten ved trykk.
+    const knapper = within(jobbrader(container)[1]!).queryAllByRole("button");
+    expect(knapper.filter((b) => !b.closest("[data-status]"))).toHaveLength(0);
+    expect(within(jobbrader(container)[1]!).getByTestId("jobb-status").getAttribute("data-status")).toBe("ikkeAttestert");
   });
 
   it("klikk på dagsraden åpner registreringen inne i blokka (jobbens kant), og dagens luft står etter siste timerad", () => {
@@ -1556,6 +1590,22 @@ describe("w15g (pkt. 32) — kortet er tekst; ✎ på hver ventende linje åpner
       expect(aapne(container).querySelector("[data-linje-penn]")).toBeNull();
       unmount();
     }
+  });
+
+  it("VAKTTEST 2026-11-29 (Kenneth: Godkjent steg 10 i testpanelet, runde 13) — Dagsvisningen i attesteringen punkt 7 (Kenneth 2026-11-28: «5.ja»): beskrivelsen står forhåndsutfylt i vinduet og rettes med «Lagre»", () => {
+    const { container } = vis([sedel({ timer: [timer("t1", { beskrivelse: "Forskaling" })] })]);
+    const v = aapnePenn(aapne(container));
+    const felt = within(v).getByLabelText("timer.attestering.registrering.hvaGjordeDu") as HTMLTextAreaElement;
+    expect(felt.value).toBe("Forskaling");
+    fireEvent.change(felt, { target: { value: " Armering dekke " } });
+    lagreVindu();
+    expect(kallTil("rettRadFelt")[0]!.input).toEqual({ radType: "timer", radId: "t1", felter: { beskrivelse: "Armering dekke" } });
+  });
+
+  it("punkt 7: urørt beskrivelse sendes ikke; tømt beskrivelse sendes som null", () => {
+    const tl = { type: "timer" as const, radId: "t1", tittel: "", lagret: { fraTid: "07:00", tilTid: "15:00", pauseMin: 30, timer: 7.5, lonnsartId: "l1", beskrivelse: "Forskaling" }, timebasert: true, lonnsValg: [] };
+    expect(linjeRettKall(tl, { type: "uendret" }, { type: "uendret" }, "l1", "Forskaling")).toEqual({ type: "ingen" });
+    expect(linjeRettKall(tl, { type: "uendret" }, { type: "uendret" }, "l1", "  ")).toEqual({ type: "rett", felter: { beskrivelse: null } });
   });
 
   it("linjeRettKall: urørt → ingenting; tid og lønnsart i ett kall; ugyldig tall → feil", () => {
@@ -2385,6 +2435,18 @@ describe("D2b — flytt en linje til et annet kort", () => {
     expect(kallTil("flyttLinjeTilKort")[0]!.input).toEqual({ sheetId: "s1", radType: "maskin", radId: "m1", tilKortId: "kC" });
   });
 
+  it("VAKTTEST 2026-11-28 (Kenneth: Godkjent steg 7 i testpanelet, runde 6+7) — retur 3 runde 6: koblet tillegg tilbys bare kort med timerad; ukoblet får også kortet uten", () => {
+    // kC har bare et ukoblet tillegg (ingen timerad). kB har timeraden t2.
+    const kortC = tl({ id: "g9", kortId: "kC", externalCostObjectId: "eX" });
+    const koblet = vis([dag({ tillegg: [tl({ sheetTimerId: "t1" }), kortC] })]);
+    const k1 = aapneA(koblet.container).querySelector("[data-tilleggslinje] [data-flytt-knapp]") as HTMLElement;
+    expect(k1.textContent).toBe('timer.attestering.registrering.flytt.til{"navn":"TILL-001 · 11:00–15:00"}');
+    cleanup();
+    const ukoblet = vis([dag({ tillegg: [tl(), kortC] })]);
+    const k2 = aapneA(ukoblet.container).querySelector("[data-tilleggslinje] [data-flytt-knapp]") as HTMLElement;
+    expect(k2.textContent).toContain("timer.attestering.registrering.flytt.flyttTil");
+  });
+
   it("test 6: ingen mål — én jobb, annet prosjekt eller målkort som ikke venter — gir ingen knapp", () => {
     const en = vis([sedel({ tillegg: [tl()] })]);
     fireEvent.click(dagsrad(en.container));
@@ -2434,5 +2496,322 @@ describe("D2b — flytt en linje til et annet kort", () => {
     fireEvent.click(panel.querySelector("[data-tilleggslinje] [data-flytt-knapp]") as HTMLElement);
     act(() => kallTil("flyttLinjeTilKort")[0]!.opts!.onError!({ message: "Målkortet har linjer som ikke venter" }));
     expect(panel.textContent).toContain("Målkortet har linjer som ikke venter");
+  });
+});
+
+import { linjerForLonnsansvarlig, type AttLinje } from "@/components/attestering/attestering-tabell";
+
+describe("RETUR 5 V2 — lønnsansvarlig teller bare timerlinjer uten prosjekt", () => {
+  // Etter w1 V4 attesteres tillegg uten prosjekt av sedelens attestant — de står ikke igjen.
+  const s = { utenProsjektAttesteresAv: "lonnsansvarlig", egneTimer: false, fravaerKanAttesteres: false } as unknown as AttSedel;
+  const lin = (type: "timer" | "tillegg" | "utlegg", nokkel: string) =>
+    ({ nokkel, sheetId: "s1", projectId: null, harHandling: true, ventende: true, kilde: { type } }) as unknown as AttLinje;
+  const tell = (linjer: AttLinje[]) => linjerForLonnsansvarlig(linjer, () => s, new Set(["pA"])).map((l) => l.nokkel);
+
+  it("tillegg og utlegg uten prosjekt telles ikke", () => {
+    expect(tell([lin("tillegg", "tl"), lin("utlegg", "u")])).toEqual([]);
+  });
+  it("negativkontroll: timerlinjen (fravær/reise) uten prosjekt telles fortsatt", () => {
+    expect(tell([lin("timer", "t"), lin("tillegg", "tl"), lin("utlegg", "u")])).toEqual(["t"]);
+  });
+});
+
+describe("Samkjøring w1 V4 + reise — fravær og «Ingen»-tillegg på samme sedel", () => {
+  const blandet = () =>
+    sedel({
+      utenProsjektAttesteresAv: "lonnsansvarlig",
+      timer: [timer("t1"), timer("t2", { projectId: null, project: null, kortId: null, fraTid: null, tilTid: null })],
+      tillegg: [{ id: "g9", tilleggId: "x", antall: "1", kortId: null, projectId: null, project: null, attestertStatus: "pending", externalCostObjectId: null, sheetTimerId: null } as never],
+    });
+  it("🔴 «Ingen»-tillegget får aldri «Attesteres av lønnsansvarlig» — bare fraværet står igjen", () => {
+    const { getByRole, getByText } = visMed([blandet()], { prosjektKontekst: new Set(["pA"]) });
+    fireEvent.click(getByRole("button", { name: /attesterDineProsjekter/ }));
+    // Bare fraværsraden står igjen for lønnsansvarlig; tillegget teller ikke (V2).
+    expect(getByText(/staarIgjenLonnsansvarlig/).textContent).toContain('"count":1');
+  });
+});
+
+describe("RETUR 6 punkt 2 — utlegg uten prosjekt er ikke fravær", () => {
+  const depsUten: AttDeps = { ...deps, tekst: { ...deps.tekst, utenProsjekt: "Uten prosjekt" } };
+  const reiseSedel = () =>
+    sedel({
+      utenProsjektAttesteresAv: "lonnsansvarlig",
+      timer: [timer("r1", { projectId: null, project: null, kortId: null, erReise: true } as Partial<AttTimer>)],
+      utlegg: [{ id: "u1", sheetTimerId: "r1", belop: "120", expenseCategory: { navn: "Parkering" }, kortId: null, projectId: null, project: null, vedlegg: [] }],
+    });
+  it("🔴 utleggslinja og gruppen står som «Uten prosjekt», aldri «Fravær»", () => {
+    const linjer = byggAttesteringModell([reiseSedel()], depsUten).flatMap((d) => d.kort.flatMap((k) => k.linjer));
+    const utlegg = linjer.find((l) => l.kilde.type === "utlegg")!;
+    expect(utlegg.linje.prosjekt).toBe("Uten prosjekt");
+    const { container } = render(<AttesteringTabell dager={byggAttesteringModell([reiseSedel()], depsUten)} orgId="org1" readOnly={false} verktoy={<span />} />);
+    expect(container.textContent).not.toContain("Fravær");
+    expect(container.textContent).toContain("Parkering");
+  });
+  it("negativkontroll: fravær uten prosjekt (ikke reise) heter fortsatt «Fravær»", () => {
+    const { container } = render(<AttesteringTabell dager={byggAttesteringModell([sedel({ timer: [timer("f1", { projectId: null, project: null, kortId: null })] })], depsUten)} orgId="org1" readOnly={false} verktoy={<span />} />);
+    expect(container.textContent).toContain("Fravær");
+  });
+});
+
+import { linjeIKontekst } from "@/components/attestering/attestering-tabell";
+
+describe("RETUR 6 punkt 3/4 (alternativ A) — «Ingen»-tillegg i gruppen «Uten prosjekt» med egen ✓", () => {
+  const depsUten: AttDeps = { ...deps, tekst: { ...deps.tekst, utenProsjekt: "Uten prosjekt" } };
+  const s = () =>
+    sedel({
+      fravaerKanAttesteres: false,
+      tilleggUtenProsjektKanAttesteres: true,
+      utenProsjektAttesteresAv: "lonnsansvarlig",
+      timer: [
+        timer("t1"),
+        timer("f1", { projectId: null, project: null, kortId: null, fraTid: null, tilTid: null }),
+        timer("r1", { projectId: null, project: null, kortId: null, erReise: true } as Partial<AttTimer>),
+      ],
+      tillegg: [{ id: "g9", tilleggId: "x", antall: "1", kortId: null, projectId: null, project: null, attestertStatus: "pending", externalCostObjectId: null, sheetTimerId: null } as never],
+      utlegg: [{ id: "u1", sheetTimerId: "r1", belop: "120", expenseCategory: { navn: "Parkering" }, kortId: null, projectId: null, project: null, vedlegg: [] }],
+    });
+  const kortet = (navn: string) => byggAttesteringModell([s()], depsUten)[0]!.kort.find((k) => k.prosjekt === navn)!;
+
+  it("🔴 tillegget, reisen og utlegget står samlet under «Uten prosjekt», ikke under fraværet", () => {
+    expect(kortet("Uten prosjekt").linjer.map((l) => l.linje.id).sort()).toEqual(["g9", "r1", "u1"]);
+    expect(kortet("Fravær").linjer.map((l) => l.linje.id)).toEqual(["f1"]);
+  });
+  it("🔴 Per (prosjektleder) får egen ✓ for «Ingen»-tillegget; reisen og fraværet følger F1 (T1)", () => {
+    const sed = s();
+    const kontekst = new Set(["pA"]);
+    const uten = kortet("Uten prosjekt").linjer.filter((l) => l.harHandling);
+    expect(uten.map((l) => [l.linje.id, linjeIKontekst(l, sed, kontekst)])).toEqual([["r1", false], ["g9", true]]);
+    expect(kortet("Fravær").linjer.map((l) => linjeIKontekst(l, sed, kontekst))).toEqual([false]);
+  });
+  it("punkt 4: tellingen er uendret — bare timerlinjene (fravær og reise) står igjen, ikke tillegget", () => {
+    const linjer = byggAttesteringModell([s()], depsUten)[0]!.kort.flatMap((k) => k.linjer);
+    expect(linjerForLonnsansvarlig(linjer, () => s(), new Set(["pA"])).map((l) => l.linje.id).sort()).toEqual(["f1", "r1"]);
+  });
+});
+
+describe("RETUR 7 V1 — poster uten prosjekt med fraværets kort-id står likevel under «Uten prosjekt»", () => {
+  // `sikreKortId` på serveren gir «Ingen»-tillegget kortet til jobben uten prosjekt, altså fraværet.
+  const depsUten: AttDeps = { ...deps, tekst: { ...deps.tekst, utenProsjekt: "Uten prosjekt" } };
+  const s = () =>
+    sedel({
+      fravaerKanAttesteres: false,
+      tilleggUtenProsjektKanAttesteres: true,
+      utenProsjektAttesteresAv: "lonnsansvarlig",
+      timer: [
+        timer("t1"),
+        timer("f1", { projectId: null, project: null, kortId: "kF", fraTid: null, tilTid: null }),
+        timer("r1", { projectId: null, project: null, kortId: "kF", erReise: true } as Partial<AttTimer>),
+      ],
+      tillegg: [{ id: "g9", tilleggId: "x", antall: "1", kortId: "kF", projectId: null, project: null, attestertStatus: "pending", externalCostObjectId: null, sheetTimerId: null } as never],
+      utlegg: [{ id: "u1", sheetTimerId: "r1", belop: "120", expenseCategory: { navn: "Parkering" }, kortId: "kF", projectId: null, project: null, vedlegg: [] }],
+    });
+  const alleKort = () => byggAttesteringModell([s()], depsUten)[0]!.kort;
+
+  it("🔴 tillegg, utlegg og reise med kort-id «kF» står under «Uten prosjekt»; fraværskortet har bare fraværet", () => {
+    const uten = alleKort().find((k) => k.prosjekt === "Uten prosjekt")!;
+    expect(uten.linjer.map((l) => l.linje.id).sort()).toEqual(["g9", "r1", "u1"]);
+    const fravaer = alleKort().find((k) => k.nokkel.endsWith(":kF"))!;
+    expect(fravaer.linjer.map((l) => l.linje.id)).toEqual(["f1"]);
+  });
+  it("🔴 Per får egen ✓ for tillegget også når det har fraværets kort-id", () => {
+    const sed = s();
+    const uten = alleKort().find((k) => k.prosjekt === "Uten prosjekt")!;
+    const g9 = uten.linjer.find((l) => l.linje.id === "g9")!;
+    expect(linjeIKontekst(g9, sed, new Set(["pA"]))).toBe(true);
+  });
+});
+
+
+describe("K3 (Kenneth 2026-11-30, alternativ B) — statusikon pr. jobb, prikker i dagsraden, forklaring", () => {
+  const kontekst = new Set(["pA"]);
+  const kortFor = (s: AttSedel, kortId: string) => byggAttesteringModell([s], deps)[0]!.kort.find((k) => k.nokkel === `${s.id}:${kortId}`)!;
+  const status = (s: AttSedel, kortId: string, k: ReadonlySet<string> | undefined = kontekst) => jobbStatus(kortFor(s, kortId), s, k);
+  const attestert = (over: Partial<AttTimer> = {}) => ({ attestertStatus: "attestert", ...over }) as Partial<AttTimer>;
+
+  it("🔴 venter på meg: ventende linje i min kontekst (✓ og ↩ som før)", () => {
+    expect(status(sedel(), "kA")).toEqual({ type: "venterPaaMeg" });
+  });
+  it("🔴 sendes videre: ventende linje på et annet prosjekt går til prosjektlederen (serverens mottaker)", () => {
+    const s = sedel({ timer: [timer("t1"), timer("t2", { projectId: "pB", project: Q, kortId: "kB", attesteresAv: "prosjektleder" } as Partial<AttTimer>)] });
+    expect(status(s, "kB")).toMatchObject({ type: "sendesVidere", attesteresAv: "prosjektleder" });
+  });
+  it("🔴 sendes videre til lønnsansvarlig: fravær uten prosjekt når serveren sier det for raden", () => {
+    const s = sedel({
+      fravaerKanAttesteres: false,
+      utenProsjektAttesteresAv: "lonnsansvarlig",
+      timer: [timer("t1"), timer("f1", { projectId: null, project: null, kortId: "kF", fraTid: null, tilTid: null, attesteresAv: "lonnsansvarlig" } as Partial<AttTimer>)],
+    });
+    expect(status(s, "kF")).toMatchObject({ type: "sendesVidere", attesteresAv: "lonnsansvarlig", prosjekt: null });
+  });
+  it("🔴 RETUR K3 V1: radens mottaker vinner over den seerspesifikke R10-grunnen (reise uten prosjekt → prosjektleder)", () => {
+    // Seeren mangler retten (R10 sier «lonnsansvarlig» for seeren), men reisen går til prosjektlederen.
+    const s = sedel({
+      fravaerKanAttesteres: false,
+      utenProsjektAttesteresAv: "lonnsansvarlig",
+      timer: [timer("t1"), timer("r1", { projectId: null, project: null, kortId: "kR", erReise: true, attesteresAv: "prosjektleder" } as Partial<AttTimer>)],
+    });
+    expect(status(s, "utenProsjekt")).toEqual({ type: "sendesVidere", attesteresAv: "prosjektleder", prosjekt: null });
+  });
+  it("RETUR K3 V1: uten prosjekt nevner teksten ikke kortets navn", () => {
+    const tt = ((k: string, o?: object) => (o ? k + JSON.stringify(o) : k)) as unknown as Parameters<typeof statusTekst>[1];
+    expect(statusTekst({ type: "sendesVidere", attesteresAv: "prosjektleder", prosjekt: null }, tt)).toBe("timer.attestering.status.attesteresAvProsjektlederUtenNavn");
+    expect(statusTekst({ type: "sendesVidere", attesteresAv: "prosjektleder", prosjekt: "Prosjekt B" }, tt)).toBe('timer.attestering.status.attesteresAvProsjektleder{"prosjekt":"Prosjekt B"}');
+  });
+  it("negativkontroll: ventende uten kjent mottaker er «ikke attestert»", () => {
+    const s = sedel({ timer: [timer("t1"), timer("t2", { projectId: "pB", project: Q, kortId: "kB" })] });
+    expect(status(s, "kB")).toEqual({ type: "ikkeAttestert", returnert: false });
+  });
+  it("🔴 attestert av deg: alle linjer med handling, siste tidspunkt; utlegget teller ikke", () => {
+    const s = sedel({
+      timer: [
+        timer("t1", attestert({ attestertAvDeg: true, attestertVed: "2026-11-30T09:00:00.000Z" } as Partial<AttTimer>)),
+        timer("t2", attestert({ fraTid: "15:00", tilTid: "16:00", attestertAvDeg: true, attestertVed: "2026-11-30T13:02:00.000Z" } as Partial<AttTimer>)),
+      ],
+      utlegg: [{ id: "u1", belop: "100", expenseCategory: { navn: "Parkering" }, kortId: "kA", projectId: "pA", project: P, vedlegg: [] }],
+    });
+    expect(status(s, "kA")).toEqual({ type: "attestertAvDeg", ved: "2026-11-30T13:02:00.000Z" });
+  });
+  it("🔴 attestert av andre: navnet til den andre attestanten", () => {
+    const s = sedel({ timer: [timer("t1", attestert({ attestertAvDeg: false, attestertAvNavn: "Kari A.", attestertVed: "2026-11-30T13:02:00.000Z" } as Partial<AttTimer>))] });
+    expect(status(s, "kA")).toEqual({ type: "attestertAvAndre", navn: "Kari A.", ved: "2026-11-30T13:02:00.000Z" });
+  });
+  it("attestert av andre når jeg attesterte først: navnet til den andre (nit, tolkning 4)", () => {
+    const s = sedel({
+      timer: [
+        timer("t1", attestert({ attestertAvDeg: true, attestertAvNavn: "Meg", attestertVed: "2026-11-30T09:00:00.000Z" } as Partial<AttTimer>)),
+        timer("t2", attestert({ fraTid: "15:00", tilTid: "16:00", attestertAvDeg: false, attestertAvNavn: "Kari A.", attestertVed: "2026-11-30T13:02:00.000Z" } as Partial<AttTimer>)),
+      ],
+    });
+    expect(status(s, "kA")).toEqual({ type: "attestertAvAndre", navn: "Kari A.", ved: "2026-11-30T13:02:00.000Z" });
+  });
+  it("🔴 RETUR K3 V2: låst sedel og egen sedel viser ikonet på dagsraden (firmamodus, én jobb)", () => {
+    const laast = sedel({ id: "laast", attestertVisning: true, timer: [timer("t1", attestert({ attestertAvDeg: true }))] } as Partial<AttSedel>);
+    const egen = sedel({ id: "egen", egneTimer: true, timer: [timer("e1", { attesteresAv: "prosjektleder" } as Partial<AttTimer>)] });
+    const { container } = visMed([laast, egen]);
+    const typer = Array.from(container.querySelectorAll("[data-status] > button")).map((b) => b.parentElement!.getAttribute("data-status"));
+    expect(typer.sort()).toEqual(["attestertAvDeg", "sendesVidere"]);
+  });
+  it("negativkontroll V2: vanlig ventende sedel i firmamodus har ✓ på dagen og intet ikon", () => {
+    const { container } = visMed([sedel({ timer: [timer("t1")] })]);
+    expect(container.querySelector("[data-status] > button")).toBeNull();
+  });
+  it("returnert linje er «ikke attestert» med returnert-teksten", () => {
+    expect(status(sedel({ timer: [timer("t1", { attestertStatus: "returnert" })] }), "kA")).toEqual({ type: "ikkeAttestert", returnert: true });
+  });
+
+  it("🔴 jobbraden: ikonet bærer hvem/når i hoveren, og trykk viser samme tekst", () => {
+    const s = sedel({
+      timer: [
+        timer("t1"),
+        timer("t2", { projectId: "pB", project: Q, kortId: "kB", attestertStatus: "attestert", attestertAvNavn: "Kari A.", attestertAvDeg: false, attestertVed: "2026-11-30T13:02:00.000Z" } as Partial<AttTimer>),
+      ],
+    });
+    const { container } = visMed([s], { prosjektKontekst: kontekst });
+    const ikon = container.querySelector('[data-status="attestertAvAndre"] button') as HTMLElement;
+    expect(ikon.getAttribute("title")).toMatch(/^timer\.attestering\.status\.attestertAvAnnenVed.*"navn":"Kari A\."/);
+    expect(document.querySelector("[data-status-tekst]")).toBeNull();
+    fireEvent.click(ikon);
+    expect(document.querySelector("[data-status-tekst]")!.textContent).toBe(ikon.getAttribute("title"));
+    expect(container.querySelector("[data-registrering]")).toBeNull();
+    fireEvent.click(ikon);
+    expect(document.querySelector("[data-status-tekst]")).toBeNull();
+  });
+  it("🔴 RETUR 8 punkt 3: boblen tegnes i en portal på document.body, fast plassert over alt — ikke i tabellen", () => {
+    const s = sedel({
+      timer: [timer("t1"), timer("t2", { projectId: "pB", project: Q, kortId: "kB", attesteresAv: "prosjektleder" } as Partial<AttTimer>)],
+    });
+    const { container } = visMed([s], { prosjektKontekst: kontekst });
+    fireEvent.click(container.querySelector('[data-status="sendesVidere"] button') as HTMLElement);
+    const boble = document.querySelector("[data-status-tekst]") as HTMLElement;
+    expect(container.contains(boble)).toBe(false);
+    expect(boble.parentElement).toBe(document.body);
+    expect(boble.style.position).toBe("fixed");
+    expect(boble.className).toContain("z-[1000]");
+    fireEvent.scroll(window);
+    expect(document.querySelector("[data-status-tekst]")).toBeNull();
+  });
+  it("🔴 RETUR 8 punkt 1: prikkene står utenfor teksten som avkortes på dagsraden", () => {
+    const s = sedel({
+      timer: [timer("t1"), timer("t2", { projectId: "pB", project: Q, kortId: "kB", attesteresAv: "prosjektleder" } as Partial<AttTimer>)],
+    });
+    const { container } = visMed([s], { prosjektKontekst: kontekst });
+    const prikker = container.querySelector('[data-testid="jobb-prikker"]') as HTMLElement;
+    expect(prikker.closest(".truncate")).toBeNull();
+    expect(prikker.className).toContain("shrink-0");
+    const antall = container.querySelector("[data-antall-jobber]") as HTMLElement;
+    expect(antall.contains(prikker)).toBe(true);
+    expect(antall.querySelector(".truncate")!.textContent).not.toBe("");
+  });
+
+  describe("🔴 RETUR 8 punkt 2 — blandet jobb lister delene i hover/trykk-teksten", () => {
+    const depsUten: AttDeps = { ...deps, tekst: { ...deps.tekst, utenProsjekt: "Uten prosjekt" } };
+    const tt = ((k: string, o?: object) => (o ? k + JSON.stringify(o) : k)) as unknown as Parameters<typeof statusTekst>[1];
+    const blandet = (fravaerKanAttesteres: boolean) =>
+      sedel({
+        fravaerKanAttesteres,
+        tilleggUtenProsjektKanAttesteres: true,
+        utenProsjektAttesteresAv: fravaerKanAttesteres ? undefined : "lonnsansvarlig",
+        timer: [timer("t1"), timer("r1", { projectId: null, project: null, kortId: null, erReise: true, attesteresAv: "lonnsansvarlig" } as Partial<AttTimer>)],
+        tillegg: [
+          { id: "g9", tilleggId: "x", antall: "1", kortId: null, projectId: null, project: null, attestertStatus: "attestert", attestertAvDeg: !fravaerKanAttesteres, attestertAvNavn: "Per P.", attestertVed: "2026-11-30T08:01:00.000Z", externalCostObjectId: null, sheetTimerId: null } as never,
+        ],
+      } as Partial<AttSedel>);
+    const uten = (s: AttSedel) => byggAttesteringModell([s], depsUten)[0]!.kort.find((k) => k.prosjekt === "Uten prosjekt")!;
+
+    it("Per (prosjektleder): ikonet er jobbens, teksten nevner både tillegget (attestert av deg) og reisen (lønnsansvarlig)", () => {
+      const s = blandet(false);
+      const st = jobbStatus(uten(s), s, kontekst)!;
+      expect(st.type).toBe("sendesVidere");
+      expect(st.deler!.map((d) => [d.erReise, d.status.type])).toEqual([[true, "sendesVidere"], [false, "attestertAvDeg"]]);
+      const tekst = statusTekst(st, tt);
+      expect(tekst).toContain("timer.attestering.tabell.type.reise: timer.attestering.tabell.attesteresAvLonnsansvarlig");
+      expect(tekst).toContain("Smusstillegg: timer.attestering.status.attestertAvDegVed");
+      expect(tekst.split(" · ")).toHaveLength(2);
+    });
+    it("Kari (lønnsansvarlig): prikken på dagsraden bærer delene, også når reisen venter på henne", () => {
+      const s = blandet(true);
+      const st = jobbStatus(uten(s), s, new Set())!;
+      expect(st.type).toBe("venterPaaMeg");
+      expect(statusTekst(st, tt)).toContain("Smusstillegg: timer.attestering.status.attestertAvAnnenVed");
+      const { container } = visMed([s], { prosjektKontekst: new Set() });
+      const titler = Array.from(container.querySelectorAll('[data-testid="jobb-prikker"] i')).map((i) => i.getAttribute("title") ?? "");
+      expect(titler.some((tl) => tl.includes("Smusstillegg: ") && tl.includes(" · "))).toBe(true);
+    });
+    it("negativkontroll: linjer med samme status gir ingen deler — teksten er som før", () => {
+      const s = sedel({ timer: [timer("t1"), timer("t2", { fraTid: "15:00", tilTid: "16:00" })] });
+      expect(status(s, "kA")).toEqual({ type: "venterPaaMeg" });
+      expect(statusTekst({ type: "attestertAvDeg", ved: null }, tt)).toBe("timer.attestering.status.attestertAvDeg");
+      // Attestert av deg og av andre er samme gruppe: ingen deler (K3-nit står).
+      const s2 = sedel({
+        timer: [
+          timer("t1", { attestertStatus: "attestert", attestertAvDeg: true } as Partial<AttTimer>),
+          timer("t2", { fraTid: "15:00", tilTid: "16:00", attestertStatus: "attestert", attestertAvDeg: false, attestertAvNavn: "Kari A." } as Partial<AttTimer>),
+        ],
+      });
+      expect(status(s2, "kA")).not.toHaveProperty("deler");
+    });
+    it("delteksten bruker liten forbokstav etter kolon og fjerner like deler", () => {
+      const t2 = ((k: string) => ({ a: "Attestert av deg", b: "Attesteres av lønnsansvarlig" })[k] ?? k) as unknown as Parameters<typeof statusTekst>[1];
+      const d = (betegnelse: string, type: "attestertAvDeg" | "ikkeAttestert") =>
+        ({ betegnelse, erReise: false, linjeType: "tillegg", status: type === "attestertAvDeg" ? { type, ved: null } : { type, returnert: false } }) as const;
+      const st = { type: "ikkeAttestert", returnert: false, deler: [d("Smusstilleg", "attestertAvDeg"), d("Smusstilleg", "attestertAvDeg"), d("Kost", "ikkeAttestert")] } as const;
+      expect(statusTekst(st as never, ((k: string) => (k === "timer.attestering.status.attestertAvDeg" ? "Attestert av deg" : k === "timer.attestering.status.ikkeAttestert" ? "Ikke attestert" : k)) as never)).toBe(
+        "Smusstilleg: attestert av deg · Kost: ikke attestert",
+      );
+      void t2;
+    });
+  });
+  it("🔴 dagsraden har én prikk pr. jobb i ikonenes fargekode, og forklaringen står over tabellen", () => {
+    const s = sedel({
+      timer: [timer("t1"), timer("t2", { projectId: "pB", project: Q, kortId: "kB", attesteresAv: "prosjektleder" } as Partial<AttTimer>)],
+    });
+    const { container } = visMed([s], { prosjektKontekst: kontekst });
+    const prikker = Array.from(container.querySelectorAll('[data-testid="jobb-prikker"] i')).map((i) => i.getAttribute("data-status"));
+    expect(prikker).toEqual(["venterPaaMeg", "sendesVidere"]);
+    expect(container.querySelector('[data-testid="status-forklaring"]')!.textContent).toContain("forklaringSendesVidere");
+  });
+  it("negativkontroll: ingen dager → ingen forklaring", () => {
+    const { container } = visMed([]);
+    expect(container.querySelector('[data-testid="status-forklaring"]')).toBeNull();
   });
 });

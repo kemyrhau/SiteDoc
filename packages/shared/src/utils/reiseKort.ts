@@ -108,6 +108,18 @@ export function jobberFraArbeidsrader(rader: readonly ReiseKortArbeidsrad[]): Re
   return [...pr.values()];
 }
 
+/**
+ * B33 A (Reisevinduet punkt 33, Kenneth 2026-11-28: «4.ii. Ja, men hvis forslaget er feil, la arbeider
+ * overstyre»): forvalgt prosjekt for en ny reise — utreisen på dagens første jobbs prosjekt, returen på
+ * dagens siste. Rekkefølgen er `jobbRekkefolge`. `null` når dagen ikke har noen jobb med prosjekt.
+ * Bare et forvalg: serveren håndhever det ikke, og arbeideren kan bytte.
+ */
+export function b33Prosjekt(jobber: readonly ReiseKortJobb[], retning: "ut" | "retur"): string | null {
+  const ordnet = jobber.filter((j) => j.projectId !== null).sort(jobbRekkefolge);
+  const valgt = retning === "ut" ? ordnet[0] : ordnet[ordnet.length - 1];
+  return valgt?.projectId ?? null;
+}
+
 /** Kort-id-en reisen skal stå i, eller `null` når den skal ha eget kort. */
 export function velgReiseKort(reise: ReiseKortReise, jobber: readonly ReiseKortJobb[]): string | null {
   if (reise.projectId === null) return null;

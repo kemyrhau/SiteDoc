@@ -11,6 +11,8 @@ import {
   useRadByggeplass,
 } from "@/components/timer/RadByggeplassFelt";
 import type { ByggeplassValg } from "@/lib/timerByggeplass";
+import { SokbarNedtrekk } from "@/components/timer/SokbarNedtrekk";
+import { lesTallFelt } from "@/lib/tallFelt";
 
 /** Det vinduet trenger fra en timerad for å tilby den som kobling. */
 export type VareTimeradKandidat = {
@@ -21,6 +23,8 @@ export type VareTimeradKandidat = {
   timer: unknown;
   erReise?: boolean | null;
   attestertStatus?: string | null;
+  /** Runde 3: uten jobb følger varens underprosjekt den valgte timeraden. */
+  externalCostObjectId?: string | null;
 };
 
 /**
@@ -30,8 +34,8 @@ export type VareTimeradKandidat = {
  *
  * w1 (plan web-timeføring § 6 (g)): varen kobles også til jobbens timerad
  * (`sheetTimerId`), slik mobilens prosjektkort gjør, så den står på timeradens linje
- * i attesteringen. Første arbeidsrad er forvalgt; velgeren vises bare når jobben har
- * flere. Serveren godtar bare en rad på samme sedel og prosjekt (`gyldigVareRad`).
+ * i attesteringen. Første arbeidsrad er forvalgt. Runde 12: i dagskortet står velgeren alltid,
+ * med «Ingen timerad» øverst (da sendes varen uten timerad og uten `krevTimerad`). Serveren godtar bare en rad på samme sedel og prosjekt (`gyldigVareRad`).
  *
  * w3a: med `rad` retter vinduet mengden på en ført linje (`vareforbruk.oppdater`). Varen,
  * timeraden og byggeplassen står som de er — de følger jobben.
@@ -114,11 +118,16 @@ export function KortVareforbrukModal({
         vareId,
         antall: n,
         byggeplassId: jobb ? jobb.byggeplassId : bp.byggeplassId,
-        externalCostObjectId: jobb?.ecoId ?? null,
+        // Runde 3 (dagskortet, uten jobb): underprosjektet følger den valgte timeraden.
+        externalCostObjectId: jobb
+          ? jobb.ecoId
+          : (arbeidsrader.find((r) => r.id === sheetTimerId)?.externalCostObjectId ?? null),
         dagsseddelId,
         sheetTimerId: sheetTimerId || null,
       }),
-      ...(jobb ? { kortId: jobb.kortId } : {}),
+      // Runde 7: dagskortets vare (uten jobb) med valgt timerad krever at den finnes — serveren
+      // avviser i stedet for stille null. Runde 12: «Ingen timerad» er et uttrykkelig valg.
+      ...(jobb ? { kortId: jobb.kortId } : sheetTimerId ? { krevTimerad: true } : {}),
     });
   }
 
@@ -137,16 +146,20 @@ export function KortVareforbrukModal({
             <p className="text-sm text-gray-900">{prosjektNavn}</p>
           </div>
         )}
-        {!rad && !jobb && arbeidsrader.length > 1 && (
+        {/* Runde 12 (Kenneth 2026-11-28: «ja»): velgeren står alltid, med «Ingen timerad»;
+            første arbeidsrad er forvalgt. */}
+        {!rad && !jobb && (
           <div>
             <label className="mb-1 block text-sm font-medium text-gray-700">
               {t("timer.felt.timerad")}
             </label>
-            <select
+            <SokbarNedtrekk
               value={sheetTimerId}
               onChange={(e) => setSheetTimerId(e.target.value)}
               className="w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm"
+              data-testid="vare-timerad-velger"
             >
+              <option value="">{t("timer.timeradValg.ingen")}</option>
               {arbeidsrader.map((r) => (
                 <option key={r.id} value={r.id}>
                   {t("timer.maskinTimerad.valg", {
@@ -156,7 +169,7 @@ export function KortVareforbrukModal({
                   })}
                 </option>
               ))}
-            </select>
+            </SokbarNedtrekk>
           </div>
         )}
         {!rad && !jobb && (
@@ -185,7 +198,7 @@ export function KortVareforbrukModal({
             step="0.01"
             min="0"
             value={antall}
-            onChange={(e) => setAntall(e.target.value)}
+            onChange={(e) => setAntall(lesTallFelt(e))}
             className="w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm"
           />
         </div>

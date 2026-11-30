@@ -41,6 +41,9 @@ const REISE = id("42");
 const AKT = id("43");
 const MASKIN = id("51"); // døgn-maskin (krever ikke timerad)
 const VARE = id("61");
+const FORERMASKIN = id("52"); // timebasert (krever timerad)
+const TL = id("71");
+const KAT = id("72");
 
 const BRUKERE = [ARB, ATT, ATT1];
 
@@ -133,7 +136,9 @@ async function ryddOpp() {
   }
   await prismaVarelager.vareforbruk.deleteMany({ where: { registrertAvUserId: { in: BRUKERE } } });
   await prismaVarelager.vare.deleteMany({ where: { id: VARE } });
-  await prismaMaskin.equipment.deleteMany({ where: { id: MASKIN } });
+  await prismaMaskin.equipment.deleteMany({ where: { id: { in: [MASKIN, FORERMASKIN] } } });
+  await prismaTimer.tillegg.deleteMany({ where: { id: TL } });
+  await prismaTimer.expenseCategory.deleteMany({ where: { id: KAT } });
   await prismaTimer.lonnsart.deleteMany({ where: { id: { in: [ORD, REISE] } } });
   await prismaTimer.aktivitet.deleteMany({ where: { id: AKT } });
   await prisma.activity.deleteMany({ where: { actorUserId: { in: BRUKERE } } });
@@ -213,6 +218,11 @@ async function seed() {
     data: { id: MASKIN, organizationId: ORG, kategori: "anleggsmaskin", type: "brakke", merke: "Brakke", modell: "B12", utleieEnhet: "doegn" },
   });
   await prismaVarelager.vare.create({ data: { id: VARE, organizationId: ORG, navn: "Pukk 6-32", enhet: "tonn" } });
+  await prismaMaskin.equipment.create({
+    data: { id: FORERMASKIN, organizationId: ORG, kategori: "anleggsmaskin", type: "gravemaskin", merke: "Volvo", modell: "EC220", utleieEnhet: "time" },
+  });
+  await prismaTimer.tillegg.create({ data: { id: TL, organizationId: ORG, navn: "Smusstillegg", type: "avhuking" } });
+  await prismaTimer.expenseCategory.create({ data: { id: KAT, organizationId: ORG, navn: "Parkering" } });
 }
 
 beforeAll(async () => {
@@ -282,13 +292,13 @@ describe("w15f pkt. 20 — oppdaterTimerRad bytter prosjekt på en reise", () =>
 //  21 — pennen avviser
 // ════════════════════════════════════════════════════════════════════════════
 describe("w15f pkt. 21 — oppdaterTimerRad avviser prosjektbyttet", () => {
-  it("prosjekt på en arbeidsrad", async () => {
+  it("RETUR 4 R11 (Kenneth 2026-11-29: «Ja, alle tre» — arbeidsrad kan flyttes til et annet prosjekt når den er ført feil): arbeidsraden i dagskort-modus bytter prosjekt", async () => {
     const sid = await nySedel();
-    const jobb = await raArbeid(sid, { projectId: P1, fra: "07:00", til: "11:00" });
-    await expect(
-      dag().oppdaterTimerRad({ id: jobb.id, fraTid: "07:00", tilTid: "11:00", projectId: P2, byggeplassId: null, externalCostObjectId: null }),
-    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
-    expect((await rad(jobb.id)).projectId).toBe(P1);
+    const jobb = await raArbeid(sid, { projectId: P1, bp: BP1, eco: ECO1, fra: "07:00", til: "11:00" });
+    await dag().oppdaterTimerRad({ id: jobb.id, fraTid: "07:00", tilTid: "11:00", projectId: P2, byggeplassId: BP2, externalCostObjectId: ECO2 });
+    const etter = await rad(jobb.id);
+    expect(etter).toMatchObject({ projectId: P2, byggeplassId: BP2, externalCostObjectId: ECO2, erReise: false, utenProsjekt: false });
+    expect(etter.kortId).not.toBe(jobb.kortId);
   });
 
   it("reise som blir arbeid i samme kall, kan ikke bytte prosjekt (raden må være reise etter skrivingen)", async () => {
@@ -387,6 +397,101 @@ describe("w15f pkt. 21 — oppdaterTimerRad avviser prosjektbyttet", () => {
       dag().oppdaterTimerRad({ id: reise, ...tid, projectId: P2, byggeplassId: null, externalCostObjectId: null }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST", message: expect.stringContaining("Brakke B12") });
     expect((await rad(reise)).projectId).toBe(P1);
+  });
+});
+
+// ════════════════════════════════════════════════════════════════════════════
+//  RETUR 4 R11 — prosjektbytte på arbeidsrad (Kenneth 2026-11-29: «Ja, alle tre»)
+// ════════════════════════════════════════════════════════════════════════════
+describe("RETUR 4 R11 — arbeidsrad bytter prosjekt i dagskort-modus", () => {
+  const arbeidTid = { fraTid: "07:00", tilTid: "11:00" };
+  const settModus = (m: "prosjektkort" | "dagskort") =>
+    prisma.organizationSetting.update({ where: { organizationId: ORG }, data: { timerRegistreringsmodus: m } });
+
+  it("🔴 arbeid kan aldri flyttes til «Uten prosjekt»", async () => {
+    const sid = await nySedel();
+    const jobb = await raArbeid(sid, { projectId: P1, fra: "07:00", til: "11:00" });
+    await expect(
+      dag().oppdaterTimerRad({ id: jobb.id, ...arbeidTid, projectId: null, byggeplassId: null, externalCostObjectId: null }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect((await rad(jobb.id)).projectId).toBe(P1);
+  });
+
+  it("🔴 VAKT prosjektkort-modus (Kenneth: «Ikke rør prosjektkort registreringen»): arbeidsraden bytter ikke prosjekt", async () => {
+    await settModus("prosjektkort");
+    try {
+      const sid = await nySedel();
+      const jobb = await raArbeid(sid, { projectId: P1, fra: "07:00", til: "11:00" });
+      await expect(
+        dag().oppdaterTimerRad({ id: jobb.id, ...arbeidTid, projectId: P2, byggeplassId: null, externalCostObjectId: null }),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      expect((await rad(jobb.id)).projectId).toBe(P1);
+    } finally {
+      await settModus("dagskort");
+    }
+  });
+
+  it("attestert arbeidsrad: avvist", async () => {
+    const sid = await nySedel({ status: "returned" });
+    const jobb = await raArbeid(sid, { projectId: P1, fra: "07:00", til: "11:00" });
+    await prismaTimer.sheetTimer.update({ where: { id: jobb.id }, data: { attestertStatus: "attestert" } });
+    await expect(
+      dag().oppdaterTimerRad({ id: jobb.id, ...arbeidTid, projectId: P2, byggeplassId: null, externalCostObjectId: null }),
+    ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+    expect((await rad(jobb.id)).projectId).toBe(P1);
+  });
+
+  it("🔴 koblet maskin: avvist med egen tekst for arbeid (ikke «Reisen har …»)", async () => {
+    const sid = await nySedel();
+    const jobb = await raArbeid(sid, { projectId: P1, fra: "07:00", til: "11:00" });
+    await prismaTimer.sheetMachine.create({ data: { sheetId: sid, sheetTimerId: jobb.id, vehicleId: MASKIN, projectId: P1, timer: 1 } });
+    const feil = await dag()
+      .oppdaterTimerRad({ id: jobb.id, ...arbeidTid, projectId: P2, byggeplassId: null, externalCostObjectId: null })
+      .catch((e: unknown) => e as { code: string; message: string; cause?: { feilNokkel?: string } });
+    expect(feil).toMatchObject({ code: "BAD_REQUEST", message: expect.stringContaining("Brakke B12") });
+    expect((feil as { message: string }).message).not.toContain("Reisen");
+    expect((await rad(jobb.id)).projectId).toBe(P1);
+  });
+
+  it("koblet vare: avvist med varens navn", async () => {
+    const sid = await nySedel();
+    const jobb = await raArbeid(sid, { projectId: P1, fra: "07:00", til: "11:00" });
+    await prismaVarelager.vareforbruk.create({
+      data: { dato: nyDato(), projectId: P1, vareId: VARE, antall: 2, registrertAvUserId: ARB, dagsseddelId: sid, sheetTimerId: jobb.id },
+    });
+    await expect(
+      dag().oppdaterTimerRad({ id: jobb.id, ...arbeidTid, projectId: P2, byggeplassId: null, externalCostObjectId: null }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST", message: expect.stringContaining("Pukk 6-32") });
+    expect((await rad(jobb.id)).projectId).toBe(P1);
+  });
+
+  it("🔴 tillegg og utlegg på raden følger med til det nye prosjektet", async () => {
+    const sid = await nySedel();
+    const jobb = await raArbeid(sid, { projectId: P1, bp: BP1, fra: "07:00", til: "11:00" });
+    const tl = await prismaTimer.sheetTillegg.create({ data: { sheetId: sid, sheetTimerId: jobb.id, tilleggId: TL, projectId: P1, byggeplassId: BP1, antall: 1, kortId: jobb.kortId } });
+    const ut = await prismaTimer.sheetUtlegg.create({
+      data: { sheetId: sid, sheetTimerId: jobb.id, projectId: P1, byggeplassId: BP1, expenseCategoryId: KAT, belop: 120, ordningVedFoering: "utlegg", kortId: jobb.kortId },
+    });
+    await dag().oppdaterTimerRad({ id: jobb.id, ...arbeidTid, projectId: P2, byggeplassId: BP2, externalCostObjectId: null });
+    const [t2, u2] = [await prismaTimer.sheetTillegg.findUniqueOrThrow({ where: { id: tl.id } }), await prismaTimer.sheetUtlegg.findUniqueOrThrow({ where: { id: ut.id } })];
+    expect(t2).toMatchObject({ projectId: P2, sheetTimerId: jobb.id });
+    expect(u2).toMatchObject({ projectId: P2, sheetTimerId: jobb.id });
+  });
+
+  it("🔴 ukoblet førermaskin i kortet blir stående i det gamle prosjektet (kobles ikke inn etter sperren)", async () => {
+    const sid = await nySedel();
+    const jobb = await raArbeid(sid, { projectId: P1, bp: BP1, fra: "07:00", til: "11:00" });
+    // Jobbens andre arbeid bærer maskinen etter flyttingen (over-arbeid-vakten avviser ellers — riktig).
+    const annen = await raArbeid(sid, { projectId: P1, bp: BP1, fra: "11:00", til: "15:00" });
+    await prismaTimer.sheetTimer.update({ where: { id: annen.id }, data: { kortId: jobb.kortId } });
+    const m = await prismaTimer.sheetMachine.create({
+      data: { sheetId: sid, sheetTimerId: null, vehicleId: FORERMASKIN, projectId: P1, byggeplassId: BP1, timer: 2, kortId: jobb.kortId },
+    });
+    await dag().oppdaterTimerRad({ id: jobb.id, ...arbeidTid, projectId: P2, byggeplassId: BP2, externalCostObjectId: null });
+    expect(await prismaTimer.sheetMachine.findUniqueOrThrow({ where: { id: m.id } })).toMatchObject({
+      projectId: P1, byggeplassId: BP1,
+    });
+    expect((await rad(jobb.id)).projectId).toBe(P2);
   });
 });
 

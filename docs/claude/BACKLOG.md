@@ -28,6 +28,25 @@ Legenda: 🔴 ikke startet · 🟡 delvis · ⏸️ parkert · ❓ trenger avkla
 måle den mot kode først.** ⚠️ **Det gjelder også — særlig — når posten støtter konklusjonen du
 allerede har.**
 
+## 🔴 KRYSSFIRMA-PROSJEKT — GJENNOMGANG AV LEKKASJE, KONTROLL OG «GJEST»-VISNING (Kenneth 2026-11-30, ikke bestilt)
+
+**Hjemmel (Kenneth 2026-11-30):** «vi må se nøye gjennom dette» · «dette kan være en lekasje» · «eget firma mister kontroll over egen dokumentflyt selv om en har tilgang til annet firma» · «viser vi tydelig når bruker står i eget firma eller når han er "gjest" hos annet firma» · «Det er behov for å ta en grundig runde på disse spørsmål».
+
+**Utgangspunkt (målt i kode 2026-11-30, orkestrator):**
+- Et prosjekt har ett eierfirma (`Project.primaryOrganizationId`). Andre firma kobles på som deltakerfirma via `ProjectOrganization` (`packages/db/prisma/schema.prisma:357`).
+- Deltakerfirmaets ansatte kan føre timer på prosjektet (T.10, `verifiserProsjekterTilhørerFirma`); seddelen eies av deres eget firma.
+- Firma-admin-bypassen gjelder bare eierfirmaet ([arkitektur.md § Roller](arkitektur.md), [sikkerhet.md § 8g](sikkerhet.md)).
+- Navn på prosjekt/underprosjekt/byggeplass på en annens seddel vises bare ved prosjekttilgang eller firma-admin i seddelens firma (`navnSynlighet`, `apps/api/src/routes/timer/dagsseddel.ts:443`); ellers «Annet prosjekt».
+- Kryssorg-deling av dokumenter: `eksternDeling = false` som standard, kun push ([arkitektur.md § Kryssorg-deling](arkitektur.md)).
+
+**Spørsmål som skal besvares (mål hvert mot kode før svar):**
+1. **Lekkasje.** Hva ser en bruker fra deltakerfirma B av eierfirma A sine data, og omvendt — pr. modul (dokumentflyt, sjekklister, oppgaver, HMS/RUH, tegninger/3D, timer, maskin, økonomi, søk, kontakter, eksport/PDF)? Hvilke spørringer filtrerer på prosjekt alene der de også burde filtrere på firma? Firmasensitive felt (fra/til, lønnsart, sats) skal aldri krysse firmagrensen.
+2. **Kontroll over egen dokumentflyt.** Når firma B er deltaker på A sitt prosjekt: hvem eier og konfigurerer B sin faggruppe og flyt? Kan A (eier) endre, se eller stoppe B sin interne flyt? Kan B styre sin egen del uten admin-rett på prosjektet? Hva skjer med B sine dokumenter om koblingen fjernes?
+3. **Eget firma vs. «gjest».** Vises det tydelig i web og mobil når brukeren står i et prosjekt eget firma eier, og når han er gjest hos et annet firma? Gjelder også prosjektvelger, toppfelt, timeføring og attestering.
+4. **Prosjektnavn på seddelen (åpent fra RETUR 8 w5, punkt 4):** skal den som kan se seddelen alltid se prosjektnavnet, også når prosjektet eies av et annet firma? RETUR 8 bygger nå bare samme-firma-tilfellet.
+
+**Form:** én målerunde (lesing, ingen kode) som leverer en funnliste pr. spørsmål med fil:linje, dagens atferd og konsekvens; deretter legger orkestrator fram vedtakspunkter for Kenneth. Ingen retting før vedtak. Testdata: to testfirma i lokaltest, aldri prod.
+
 ## 🔴 FORTSATT EKTE — målt ikke bygget, to søkeformer hver
 
 **Blokkerer pilot i felt:**

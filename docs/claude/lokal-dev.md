@@ -177,7 +177,91 @@ P=/opt/homebrew/opt/postgresql@17/bin; $P/createdb sitedoc_<agent> && $P/pg_dump
 ```
 `pg_dump`-leddet er målt (2026-11-26, `--schema-only` mot `sitedoc_lokaltest`); `createdb`/`psql`-leddet er umålt.
 
+### Parallelle runder — ingen dødtid for Kenneth (Kenneth 2026-11-27)
+
+Kenneth: «kan du nå finne en måte å jobbe på slik at jeg slipper dødtid mens vi venter på koding» → «ja».
+
+- **To spor samtidig**, hvert med **én agent og ett tema** (maks 3 beslektede rettinger). Eksempel 2026-11-27: w1 = runde 3 (maskin/vare i dagskortet), w5 = runde 4 (hjemreise fra «Annet sted»).
+- **Filgrense i ordren:** hver ordre navngir delene den andre agenten eier (komponent/linjer) og sier «rør ikke; trenger du dem: STOPP og meld i løsningsforslaget».
+- **Løsning før kode:** agenten skriver løsningsforslag (målt fil:linje, før/etter for brukeren, hva som bevares) i `inbox-orkestrator.md`; orkestrator godkjenner på vedtatt innhold (hjemmel = Kenneths ord i FASIT) og nudger «kod».
+- **Kø til testflaten:** runden som **først** har Kontrollør-GODKJENT settes opp på 3100 (rutinen over) og Kenneth tester den; den andre står klar når han er ferdig. Aldri to temaer i samme testliste.
+- **Merge i den rekkefølgen Kenneth sier «virker».** Runden som merges sist: agenten rebaser på `origin/develop` og kjører regel 10 på nytt; konflikt = én ekstra agenttur, ikke Kenneth-tid. Deploy = siste lokalt godkjente merge (SAMARBEIDSREGLER § 3).
+- **Agenten jobber i SITT EGET worktree** (sesjonen er hook-låst dit). Ny runde = `git fetch && git switch -c <branch> origin/develop` i eget tre, etter `git status` rent. **Aldri** be agenten lage nytt worktree (2026-11-27: w1/w5 fikk hook-stopp i `web-timer-w1-r3`/`-w5-r4`). Etter merge slettes branchen, ikke agentens tre.
+- Trenger Kenneth to runder oppe samtidig: testflate nr. 2 (egen port + egen DB-kopi) settes opp først når én flate faktisk er flaskehalsen.
+
 **Dekker ikke:** mobil (telefonen peker mot test), prod-oppsett, opplastede filer.
+
+### Testpanel — strukturert testrunde nederst i lokal SiteDoc (Kenneth 2026-11-27)
+
+Kenneth 2026-11-27: «under vinduet til sitedoc lager vi et testvindu … Knappen neste er et signal på at jeg er klar å vurdere neste steg.» Merget 2026-11-27 (`d0edc410`).
+
+| Ting | Verdi |
+|------|-------|
+| **Vilkår** | `NODE_ENV=development` **og** `NEXT_PUBLIC_SITEDOC_TESTPANEL=1` (`apps/web/src/components/testpanel/TestpanelPort.tsx`). Prod-bygg: grenen er død kode, panel-chunken lages ikke; API-ruten svarer 404 (`apps/web/src/app/api/testpanel/route.ts`) |
+| **Mappe** | `SITEDOC_TESTPANEL_DIR` (server-env, i lokaltest-treets `apps/web/.env.local`) = `<hovedtre>/relay/testrunder`. `NEXT_PUBLIC_*` byttes inn ved start → start dev-serveren på nytt etter endring |
+| **Filer** | `aktiv.json` = `{ "fil": "<runde>.json" }` (kun `[a-z0-9-]+.json` i samme mappe). Runde-fila: `{ runde, hash, steg[], pause?, agentNaa? }`; steg: `nr, hvaTestes, handling, forventet, agentSa, agentVurdering (godkjent/avvik/null), status (klar/venter_agent/venter_kenneth/ferdig), kenneth { vurdering, merknad, forbedring, tid } \| null, markering? ({ tekst } \| { selektor } \| null), forbedringer? ([{ tekst, tid }]), startUrl? (sti i appen, `/…`, aldri `//` eller full URL), startMarkering? (som markering)`. Schema: `components/testpanel/schema.ts` (Zod). Panelets POST (`type`: `svar` / `pause` / `forbedring` / `start`) patcher rå JSON og bevarer alle andre felt, også felt utenfor schemaet (`lagring.ts`) |
+| **Plass** | Fast rute nederst (260 px, 32 px minimert). Mens den er montert krympes `body`, `.h-screen` og `.min-h-screen` med panelhøyden (`html[data-testpanel]`); sider med inline `100vh`/`100dvh` dekkes ikke. Et åpent SiteDoc-vindu (`dialog:modal`) får `bottom` = panelhøyden og `max-height` = plassen over panelet, så et høyt vindu ruller inni og Lagre ligger aldri bak panelet (Kenneth 2026-11-27: «modalen er så lang at den ligger bak testpanelet»; `BUNNMARG_CSS` i `Testpanel.tsx`, test `__tests__/testpanel-hoyde.test.tsx`). Overlegg som ikke er `<dialog>`, dekkes ikke. **Høydekontrakt:** panelet setter `--sitedoc-bunn-dekket` på `<html>` til sin synlige høyde i px (260/32, målt med ResizeObserver) og fjerner den når det avmonteres; brukes av `useFlytendeListe` (ordre 2026-11-29 T2; `Testpanel.tsx`, test `__tests__/testpanel-r13.test.tsx`) |
+
+**Statusflyt pr. steg:** `klar` (panelet viser «venter på deg» og knappen **Start steg**; vurdering og Neste låst, merknad og forbedring åpne) → Kenneth trykker Start steg (POST `start`, kun aktivt steg og kun fra `klar`, ellers 409; `lagreStart` i `lagring.ts`) → `venter_agent` (panelet viser «Agenten kjører steget …», Godkjent/Avvik og Neste låst) → agenten fyller `agentSa` + `agentVurdering` og setter `venter_kenneth` → Kenneth velger Godkjent/Avvik, skriver merknad (påkrevd ved Avvik) og ev. forbedring (valgfri) → **Neste** (grå til kravene er oppfylt) lagrer `kenneth` og setter `ferdig` → agenten ser `ferdig` og tar neste steg. Aktivt steg = laveste `nr` som ikke er `ferdig`. Panelet poller hvert 500 ms.
+
+**Kenneth styrer tempoet (2026-11-28, godkjent av orkestrator):** «jeg kunne tenke meg å styre stegene i mitt tempo» og «La meg få en startknapp for testen».
+- Agenten starter aldri et steg før Kenneth har trykket **Start steg**. Mellom stegene kan han gjøre noe annet. Pause står fortsatt som nødbrems inni et steg.
+- Filer uten `klar` virker som før: et steg som står i `venter_agent`, kjøres med en gang.
+
+**Gå til start (2026-11-28):** «en knapp som sier -> gå til start test … da kan jeg selv prøve dersom jeg ikke ser alt agenten gjør».
+- Har steget `startUrl`, står knappen **Åpne stegets startside** ved «Hva agenten tester» (het «Gå til start» til 2026-11-29; Kenneth: «betyr det steg 1? eller start dette steget på nytt?»). Den åpner siden steget starter på. Den starter ikke steget, og den går ikke til steg 1. Den navigerer i appen med `next/link`, uten full omlasting.
+- Etterpå rammes `startMarkering` inn med samme amber ramme som `markering`. Det er det Kenneth skal klikke først. **Panelet klikker aldri selv.**
+- Rammen skjules når agenten tar over (`venter_agent`) eller steget byttes.
+- Mens agenten kjører, er knappen grå og ingen lenke, så siden ikke flyttes under agenten (`Testpanel.tsx`, test `__tests__/testpanel-start.test.tsx`).
+
+**Underveis (RETUR 2, Kenneth 2026-11-27):**
+- **Pause/Fortsett** i toppstripa setter `pause` på runden.
+- **Lagre forbedring** kan brukes når som helst, også mens agenten kjører. Teksten legges i `steg.forbedringer[]`, og status endres ikke.
+- Det som står i forbedring-feltet når du trykker Neste, går som før til `kenneth.forbedring`.
+- Linjen «Agenten: …» viser `agentNaa`.
+- **Merknad og forbedring kan alltid skrives**, også under pause, før Start steg og mens agenten kjører (Kenneth 2026-11-29: «merknadvinduet er ikke aktivt. jeg kan ikke skrive der»). Bare Godkjent/Avvik og Neste låses til agenten er ferdig. Teksten står som kladd til Neste er lagret (`Testpanel.tsx` `låst`, test `__tests__/testpanel-r13.test.tsx`).
+- `handling` (selve testen agenten utfører) og `forventet` står i **fet** tekst; `hvaTestes` og «Agenten så» er normal tekst (Kenneth 2026-11-27 og 2026-11-28: «sette forventet tekst med bold skrift for å utheve forventet utfall», `Testpanel.tsx`, `data-testid="testpanel-forventet"`).
+- **Kladden står til den er lagret** (Kenneth 2026-11-28: «Mine kommentarer som jeg legger inn i merknad forsvinner mens jeg driver å tester forskjellige ting»).
+  - Det som er valgt og skrevet (vurdering, merknad, forbedring), lagres i nettleserens localStorage under `sitedoc-testpanel-kladd:<runde>:<hash>:<nr>` og leses inn igjen etter omlasting.
+  - Målt rotårsak: feltene lå bare i React-tilstand. En full omlasting tømte dem, for eksempel bytte av bruker (impersonering start og stopp setter `window.location.href`), Cmd+Shift+R eller dev-serverens omlasting. Et øyeblikk uten aktivt steg i pollingen tømte dem også.
+  - Kladden slettes når Neste er lagret. Står `aktiv.json` tom et øyeblikk, står feltene urørt (`Testpanel.tsx`, test `__tests__/testpanel-kladd.test.tsx`).
+- `markering` tegnes som en amber ramme rundt elementet. Rammen er et eget overlegg med `pointer-events: none` (`components/testpanel/Markering.tsx`), så siden under test endres ikke.
+- Oppslag skjer på synlig tekst, `aria-label` eller input-verdi blant knapper, lenker, faner og etiketter. `selektor` er reserve.
+- Finnes ikke elementet, viser panelet «Fant ikke «…»».
+
+**Tegning (TILLEGG 4, Kenneth 2026-11-27: «markere rett i sitedoc slik at jeg kan ta skjermbilde. markeringer lagres ikke»):**
+- **Tegn** i toppstripa slår tegning på. Verktøy: pil, linje, rektangel, ellipse, frihånd; farger rød/gul/blå/svart; **Angre** og **Tøm** (`components/testpanel/Tegning.tsx`).
+- Mens Tegn er på, fanger overlegget pekeren, og klikk når ikke SiteDoc. **Esc** eller Tegn igjen slår av; tegningen står (`pointer-events: none`) og SiteDoc kan brukes til du trykker Tøm.
+- **Lagres ikke:** figurene ligger kun i React-state — ingen fil, localStorage eller POST. De forsvinner ved Tøm, reload og stibytte (`usePathname`).
+- Skjermbildet tar du selv (Cmd+Shift+4). Tekst til tegningen skrives i forbedring eller merknad.
+- **Kjent grense:** overlegget følger viewporten, ikke siden. Ruller du, blir tegningen stående mens siden flytter seg.
+
+**Med SiteDoc-vindu åpent (retur 2026-11-27, Kenneth: «modalen deaktiverte testpanelet»):**
+- SiteDocs `Modal` åpner med native `dialog.showModal()`. Nettleseren gjør da alt utenfor vinduet inert, og et klikk på panelet traff vinduets backdrop (målt i Chromium; `popover` er også inert).
+- Panelet, tegnelaget og markeringen rendres derfor via portal i én fast vert som flyttes inn i det øverste åpne vinduet og tilbake til `body` når det lukkes (`components/testpanel/Vert.ts`, `useVert`). Verten flyttes, portalen byttes ikke, så merknad, vurdering og tegning står.
+- Klikk i panelet lukker ikke vinduet. Esc i et panelfelt med vindu åpent får `preventDefault` og lukker ikke vinduet; Esc slår fortsatt av Tegn.
+- Markering: med vindu åpent velges treff inni vinduet før treff bak det (`finnMarkert`).
+- **Kjent grense:** fokus mistes i øyeblikket vinduet åpnes eller lukkes (verten flyttes); teksten står.
+
+**Testagentens regler:**
+- **Planen skrives med alle steg i `status: "klar"`.** Hvert steg får `startUrl` (siden testen begynner på) og, der det finnes, `startMarkering` (det første som skal klikkes).
+- **Agenten setter aldri `klar` → `venter_agent` selv.** Den leser fila hvert sekund og starter steget først når Kenneth har trykket Start steg og status er `venter_agent`.
+- **Ny kjøring:** nullstill stegene til `klar` (ikke `venter_agent`). Tøm `agentSa`, `agentVurdering` og `kenneth`.
+- Skriver planen og egne felt (`agentSa`, `agentVurdering`, `status` → `venter_kenneth`, `markering`, `agentNaa`) direkte i fila, **atomisk** (skriv til tmp, så `rename`).
+  - **Les fila rett før hver skriving** og rør bare egne felt.
+  - Rør aldri `kenneth`, `pause` eller `forbedringer`, fordi de eies av panelet.
+- **For hver handling, også veien inn til testen:**
+  1. Les fila. Står `pause` på, vent og les på nytt.
+  2. Sett `agentNaa` (f.eks. «går til Timer → Mine timer») og `markering` til elementet du skal klikke.
+  3. **Vent 2 s.**
+  4. Klikk.
+  5. Tøm `markering`.
+  6. **Vent 2 s** før neste handling.
+- **Vindusstørrelse:** før agenten emulerer eller endrer vindusstørrelsen, skriver den det i `agentNaa` (f.eks. «Gjør vinduet lavt (514 px) — dette er en del av testen»). Etter steget setter den størrelsen tilbake (ordre 2026-11-29 T3).
+- Klikker og leser kun i appen.
+- Rapporten går til orkestrator.
+- Avvik + merknad blir retur.
+- Forbedring blir backlog-kandidat, som måles mot koden før noe bestilles.
 
 ## Historikk
 

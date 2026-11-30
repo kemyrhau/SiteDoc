@@ -4,7 +4,7 @@ Rapport- og kvalitetsstyringssystem for byggeprosjekter. Flerplattform (PC, mobi
 
 ## Sesjonstart
 
-- 🔴 **Orkestrator leser CLAUDE.md og hele [SAMARBEIDSREGLER.md](docs/claude/SAMARBEIDSREGLER.md) FØRST** — også etter compact/clear. Deretter tavla øverst i [STATUS-AKTUELT.md](docs/claude/STATUS-AKTUELT.md). En agent som nettopp er tømt, følger [ordre-og-agent.md](docs/claude/ordre-og-agent.md) § /clear-REGELEN punkt C.
+- 🔴 **Orkestrator leser CLAUDE.md, hele [SAMARBEIDSREGLER.md](docs/claude/SAMARBEIDSREGLER.md) og [orkestrator.md](docs/claude/orkestrator.md) FØRST** — også etter compact/clear. Deretter tavla øverst i [STATUS-AKTUELT.md](docs/claude/STATUS-AKTUELT.md). En agent som nettopp er tømt, følger [ordre-og-agent.md](docs/claude/ordre-og-agent.md) § /clear-REGELEN punkt C.
 - [SITEDOC-CLAUDE-VEILEDER.md](docs/claude/SITEDOC-CLAUDE-VEILEDER.md) vises ved sesjonstart. [BACKLOG.md](docs/claude/BACKLOG.md) leses kun ved strategisk planlegging.
 - **Ved «oppdater CLAUDE.md»:** oppdater detaljfila i `docs/claude/` ([DOC-MAP.md](docs/claude/DOC-MAP.md) sier hvilken), ikke denne — med mindre det gjelder tech stack, struktur, kommandoer, kodestil eller ufravikelige regler.
 
@@ -13,6 +13,7 @@ Rapport- og kvalitetsstyringssystem for byggeprosjekter. Flerplattform (PC, mobi
 | Fil | Innhold |
 |-----|---------|
 | [SAMARBEIDSREGLER.md](docs/claude/SAMARBEIDSREGLER.md) | 🔴 **Styrende kjerne:** Kenneths forventninger (§ 0), arbeidsform (§ 0b), roller, meldingsflyt, hull vs funksjon, hvem gater. Detaljer: [ordre-og-agent.md](docs/claude/ordre-og-agent.md) (/clear-REGELEN, ordre-anatomi, fredning, paritet, kjøreregler) · [merge-og-gate.md](docs/claude/merge-og-gate.md) (regel 9/10, merge-kjeden, rydding) |
+| [orkestrator.md](docs/claude/orkestrator.md) | Orkestrators ansvar og *når*: stillstand, BACKLOG (måles og venter på Kenneth), tema ferdig, merge/push develop, deploy-kommandoer |
 | [STATUS-AKTUELT.md](docs/claude/STATUS-AKTUELT.md) | Tavla (agentregister) + pågående arbeid, maks 3 aktive PR-er |
 | [FUNKSJONSENDRINGER.md](docs/claude/FUNKSJONSENDRINGER.md) | 🔴 Kenneths kontrollflate: merger som endret det brukeren ser |
 | [DOC-MAP.md](docs/claude/DOC-MAP.md) | **Indeksen:** hendelse → fil som oppdateres. Sjekk ved tvil |
@@ -98,6 +99,7 @@ Kode, kommentarer, commits og chat på **norsk bokmål** med æ, ø, å — aldr
 
 ## Ufravikelige regler
 
+- **Meldinger til Kenneth** (Kenneth 2026-11-30): ingen små oppdateringer (agentstatus, «godkjent av Kontrollør», kvittering etter et ja). Bare en kort oppsummering av det viktigste: det Kenneth må ta stilling til, spørsmål agenten trenger svar på for å kode riktig, og kommandoer han skal kjøre — hvert spørsmål og hver kommando én gang, først når det kan besvares.
 - **Beskriv løsningen først** og få godkjenning fra bestilleren før kode; funksjonsendring krever hjemmel fra Kenneth ([SAMARBEIDSREGLER § 5](docs/claude/SAMARBEIDSREGLER.md)).
 - **Kode + docs i samme commit** — riktig fil per [DOC-MAP.md](docs/claude/DOC-MAP.md). Presens i docs krever kode-referanse eller status-markør ([dokumentasjons-standard.md](docs/claude/dokumentasjons-standard.md)). Status-dokumenter (STATUS-AKTUELT, FUNKSJONSENDRINGER, tavla) føres av orkestrator i docs-commit rett etter merge, aldri i en glemt oppfølger ([merge-og-gate.md § Merge-kjeden](docs/claude/merge-og-gate.md)). STATUS.md oppdateres (dato, tellinger, tagger) i samme commit som endrer fil-status.
 - **Prosjektisolering:** alle spørringer filtrerer på `projectId` (prosjektmoduler) eller `organizationId` (firmamoduler). Ingen data lekker mellom prosjekter eller firmaer. Sensitive felt som fra/til (innsjekk/utsjekk-tidspunkt) er firma-isolert uansett modul.

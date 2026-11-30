@@ -6,11 +6,13 @@ import { useSession } from "next-auth/react";
 import { Button, Modal } from "@sitedoc/ui";
 import { trpc } from "@/lib/trpc";
 import { TallFelt, TidFelter, type TallRetting, type TidRetting } from "./RegistreringPanel";
+import { SokbarNedtrekk } from "@/components/timer/SokbarNedtrekk";
 
 /**
  * w15g (plan § 4.15 del F, F63) — vinduet bak ✎ på en linje i attesteringskortet. Kortet er
  * informasjonsstatus (tekst); her rettes det som før sto åpent i kortet:
- *  - timelinje: fra, til og pause (timebasert lønnsart) eller timer, og lønnsart;
+ *  - timelinje: fra, til og pause (timebasert lønnsart) eller timer, lønnsart og beskrivelsen
+ *    («Hva gjorde du?», Dagsvisningen i attesteringen punkt 7, Kenneth 2026-11-28: «5.ja»);
  *  - maskinlinje: timer, med «høyst X t» (w9 2c);
  *  - tilleggslinje: antall.
  * «Lagre» sender én `rettRadFelt` med feltene som er endret; «Avbryt» endrer ingenting. Avviser
@@ -22,7 +24,7 @@ export type LinjeRett =
       type: "timer";
       radId: string;
       tittel: string;
-      lagret: { fraTid: string | null; tilTid: string | null; pauseMin: number; timer: number | null; lonnsartId: string };
+      lagret: { fraTid: string | null; tilTid: string | null; pauseMin: number; timer: number | null; lonnsartId: string; beskrivelse?: string | null };
       /** Timebasert lønnsart → fra–til; ellers tallfelt for timer (`erTimebasertLonnsart`). */
       timebasert: boolean;
       lonnsValg: readonly { id: string; navn: string }[];
@@ -39,7 +41,13 @@ export type LinjeRettKall =
 const UGYLDIG_TALL = "timer.korrigert.vindu.ugyldigTall";
 
 /** Hva «Lagre» sender — rent, så testen kan måle det uten nettleser. */
-export function linjeRettKall(linje: LinjeRett, tid: TidRetting, tall: TallRetting, lonnsartId: string): LinjeRettKall {
+export function linjeRettKall(
+  linje: LinjeRett,
+  tid: TidRetting,
+  tall: TallRetting,
+  lonnsartId: string,
+  beskrivelse?: string,
+): LinjeRettKall {
   const felter: Record<string, string | number | null> = {};
   if (linje.type === "timer") {
     if (linje.timebasert) {
@@ -50,6 +58,11 @@ export function linjeRettKall(linje: LinjeRett, tid: TidRetting, tall: TallRetti
       if (tall.type === "ok") felter.timer = tall.verdi;
     }
     if (lonnsartId !== linje.lagret.lonnsartId) felter.lonnsartId = lonnsartId;
+    // Punkt 7: beskrivelsen sendes bare når den er endret; tom tekst lagres som null.
+    if (beskrivelse !== undefined) {
+      const ny = beskrivelse.trim() || null;
+      if (ny !== (linje.lagret.beskrivelse?.trim() || null)) felter.beskrivelse = ny;
+    }
   } else {
     if (tall.type === "feil") return { type: "feil", nokkel: UGYLDIG_TALL };
     if (tall.type === "over") return { type: "sperret" };
@@ -71,9 +84,10 @@ export function LinjeRettVindu({ linje, arbeiderNavn, tidsrunding = null, onLagr
   const [tid, setTid] = useState<TidRetting>({ type: "uendret" });
   const [tall, setTall] = useState<TallRetting>({ type: "uendret" });
   const [lonnsartId, setLonnsartId] = useState(linje.type === "timer" ? linje.lagret.lonnsartId : "");
+  const [beskrivelse, setBeskrivelse] = useState(linje.type === "timer" ? (linje.lagret.beskrivelse ?? "") : "");
   const [feil, setFeil] = useState<string | null>(null);
 
-  const kall = linjeRettKall(linje, tid, tall, lonnsartId);
+  const kall = linjeRettKall(linje, tid, tall, lonnsartId, linje.type === "timer" ? beskrivelse : undefined);
   const attestant = session?.user?.name ?? null;
 
   function lagre() {
@@ -101,9 +115,19 @@ export function LinjeRettVindu({ linje, arbeiderNavn, tidsrunding = null, onLagr
             )}
             <label className="block">
               <span className="mb-1 block font-medium text-gray-700">{t("timer.attestering.registrering.lonnsart")}</span>
-              <select aria-label={t("timer.attestering.registrering.lonnsart")} value={lonnsartId} onChange={(e) => setLonnsartId(e.target.value)} className={inp}>
+              <SokbarNedtrekk aria-label={t("timer.attestering.registrering.lonnsart")} value={lonnsartId} onChange={(e) => setLonnsartId(e.target.value)} className={inp}>
                 {linje.lonnsValg.map((x) => <option key={x.id} value={x.id}>{x.navn}</option>)}
-              </select>
+              </SokbarNedtrekk>
+            </label>
+            <label className="block">
+              <span className="mb-1 block font-medium text-gray-700">{t("timer.attestering.registrering.hvaGjordeDu")}</span>
+              <textarea
+                aria-label={t("timer.attestering.registrering.hvaGjordeDu")}
+                value={beskrivelse}
+                onChange={(e) => setBeskrivelse(e.target.value)}
+                rows={2}
+                className={inp}
+              />
             </label>
           </>
         )}

@@ -42,10 +42,11 @@ vi.mock("react-i18next", () => ({
 
 vi.mock("@sitedoc/ui", async (importActual) => ({
   ...(await importActual<Record<string, unknown>>()),
-  Modal: ({ open, title, children }: { open: boolean; title: string; children: ReactNode }) =>
+  Modal: ({ open, title, children, bunn }: { open: boolean; title: string; children: ReactNode; bunn?: ReactNode }) =>
     open ? (
       <div role="dialog" aria-label={title}>
         {children}
+        {bunn ? <div data-modal-bunn="">{bunn}</div> : null}
       </div>
     ) : null,
 }));
@@ -255,7 +256,7 @@ describe("w3a — vinduene arver jobben", () => {
     for (const felt of ["fraTid", "tilTid", "mengde", "enhet"]) expect(oppdater?.input).not.toHaveProperty(felt);
   });
 
-  it("§ 8.22 punkt 4: maskinvinduet uten jobb (dagskort) har ingen fra–til; lagrede fra–til sendes ikke, mengde står", () => {
+  it("§ 8.22 punkt 4 + retur 1 runde 3: maskinvinduet uten jobb (dagskort) har verken fra–til eller mengde/enhet; lagrede sendes ikke", () => {
     rendre("dagskort");
     const sedel = h.data["timer.dagsseddel.hentMedId"] as typeof DAG7_SEDEL;
     const lagret = { fraTid: "15:00", tilTid: "16:00", mengde: "12", enhet: "m3" };
@@ -270,8 +271,8 @@ describe("w3a — vinduene arver jobben", () => {
     expect(dialog.querySelectorAll('input[type="time"]')).toHaveLength(0);
     expect(dialog.textContent).not.toContain("timer.felt.startTid");
     expect(dialog.textContent).not.toContain("timer.felt.sluttTid");
-    // Negativkontroll: uten jobb står mengde og enhet.
-    expect(dialog.textContent).toContain("timer.felt.mengde");
+    // Retur 1 runde 3 (Kenneth 2026-11-27): heller ikke mengde og enhet i dagskortet.
+    expect(dialog.textContent).not.toContain("timer.felt.mengde");
     fireEvent.change(dialog.querySelector('input[type="number"]')!, { target: { value: "0.75" } });
     // Maskinen krever timerad (d2c-1): velg den første.
     const timerad = Array.from(dialog.querySelectorAll("select")).find((el) =>
@@ -280,8 +281,8 @@ describe("w3a — vinduene arver jobben", () => {
     fireEvent.change(timerad, { target: { value: timerad.options[1]!.value } });
     fireEvent.submit(dialog.querySelector("form")!);
     const oppdater = h.kall.find((k) => k.sti === "timer.dagsseddel.maskin.oppdater");
-    expect(oppdater?.input).toMatchObject({ timer: 0.75, mengde: 12, enhet: "m3" });
-    for (const felt of ["fraTid", "tilTid"]) expect(oppdater?.input).not.toHaveProperty(felt);
+    expect(oppdater?.input).toMatchObject({ timer: 0.75 });
+    for (const felt of ["fraTid", "tilTid", "mengde", "enhet"]) expect(oppdater?.input).not.toHaveProperty(felt);
   });
 
   it("«+ Vare»: ingen prosjekt/timerad/byggeplass, varen følger jobbens første arbeidsrad (S2 A)", () => {
@@ -355,7 +356,8 @@ describe("w3a — vinduene arver jobben", () => {
   });
 
   // O14 pkt 2 (R2): pennen på reisen åpner «Reise»-vinduet — stedet som tekst, underprosjektet står.
-  it("blyanten på jobbens reiselinje: «Reise» viser stedet som tekst, underprosjekt står (gate 107, B34 B)", () => {
+  // Reisevinduet punkt 32 (Kenneth 2026-11-28: «4i.ja, kanskje han førte mot feil prosjekt»): stedet er felt, ikke tekst.
+  it("blyanten på jobbens reiselinje: «Reise» viser prosjektfeltet, underprosjekt står (gate 107, B34 B)", () => {
     rendre();
     const sedel = h.data["timer.dagsseddel.hentMedId"] as typeof DAG7_SEDEL;
     const reise = {
@@ -389,9 +391,11 @@ describe("w3a — vinduene arver jobben", () => {
     expect(reiseBlyant).toBeDefined();
     fireEvent.click(reiseBlyant!);
     const dialog = screen.getByRole("dialog", { name: "timer.reiseKort.tittel" });
-    expect(within(dialog).getByTestId("reise-kort-sted").textContent).toContain("timer.reiseKort.foresIKortet");
+    expect(within(dialog).queryByTestId("reise-kort-sted")).toBeNull();
+    expect((dialog.querySelector("#reise-prosjekt") as HTMLSelectElement).value).toBe(reise.projectId);
     expect(dialog.textContent).toContain("timer.felt.underprosjekt");
-    expect(dialog.textContent).not.toContain("timer.felt.byggeplass");
+    // Punkt 32: byggeplassen er felt og foreslås på nytt ved prosjektbytte.
+    expect(dialog.textContent).toContain("timer.felt.byggeplass");
     // Det er reiseraden som redigeres.
     expect(Array.from(dialog.querySelectorAll("input")).some((i) => i.value === "16:30")).toBe(true);
   });
@@ -565,13 +569,13 @@ describe("w3b — maskindelen i «Legg til» og «Rediger timer-rad» (prosjektk
     for (const felt of ["fraTid", "tilTid", "mengde", "enhet"]) expect(maskin).not.toHaveProperty(felt);
   });
 
-  it("dagskort-modus: maskindelen er som før (ingen jobbens maskiner, Mengde og Enhet står)", () => {
+  it("dagskort-modus: maskindelen er som før (ingen jobbens maskiner), men uten Mengde og Enhet (retur 1 runde 3)", () => {
     medMaskinModul("dagskort");
     fireEvent.click(screen.getAllByRole("button", { name: /timer\.detalj\.tilfoyTimer/ })[0]!);
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).queryByTestId("kort-maskindel")).toBeNull();
     fireEvent.click(within(dialog).getByText("timer.maskinSeksjon.tittel"));
-    expect(dialog.textContent).toContain("timer.felt.mengde");
+    expect(dialog.textContent).not.toContain("timer.felt.mengde");
     expect(dialog.textContent).toContain("timer.maskinSeksjon.hint");
     expect(dialog.textContent).not.toContain("timer.maskinSeksjon.hintJobb");
   });
@@ -950,18 +954,93 @@ describe("O5 B — overtid deles automatisk ved lagring i prosjektkort-modus (§
     });
   });
 
-  it("vakt: dagskort-modus har den gule boksen med «Del raden» og lagrer én rad uten knappen", async () => {
+  /** Dagskort-modus: «Legg til timer-rad» 13:30–15:30 på en dag med 6 t, på `art`. */
+  function dagskortLeggTil(art: string) {
     dag6t("dagskort");
     fireEvent.click(screen.getAllByRole("button", { name: /timer\.detalj\.tilfoyTimer/ })[0]!);
     const dialog = screen.getByRole("dialog");
-    fireEvent.change(valgMed(dialog, "l1"), { target: { value: "l1" } });
+    fireEvent.change(valgMed(dialog, art), { target: { value: art } });
     fireEvent.change(valgMed(dialog, "a1"), { target: { value: "a1" } });
     settTid(dialog, "13:30", "15:30");
-    expect(within(dialog).getByRole("button", { name: "timer.overtidForslag.delKnapp" })).toBeTruthy();
+    return dialog;
+  }
+
+  // Kenneth 2026-11-28 «A, del automatisk» (27.11: «dag med over dagsnorm, overtid ble ikke
+  // registrert»): dagskort-modus deler ved lagring som prosjektkortet. Før: gul boks med
+  // «Del raden», og «Lagre» lagret 13:30–15:30 som én Timelønn-rad.
+  it("VAKTTEST 2026-11-29 (Kenneth: Godkjent steg 1–4 i testpanelet, runde 13) — dagskort-modus: «Lagre» deler 13:30–15:30 i 1,5 t Timelønn + 0,5 t overtid, uten knapp", async () => {
+    const dialog = dagskortLeggTil("l1");
+    expect(within(dialog).getByTestId("overtid-ved-lagring").textContent).toContain("timer.overtidForslag.delesVedLagring");
+    expect(within(dialog).queryByRole("button", { name: "timer.overtidForslag.delKnapp" })).toBeNull();
+    fireEvent.submit(dialog.querySelector("form")!);
+    await vi.waitFor(() => expect(timerKall()).toHaveLength(2));
+    const [normal, overtid] = timerKall();
+    expect(normal!.input).toMatchObject({ fraTid: "13:30", tilTid: "15:00", timer: 1.5, lonnsartId: "l1" });
+    expect(overtid).toMatchObject({
+      sti: "timer.dagsseddel.tilfoyTimerRad",
+      input: { fraTid: "15:00", tilTid: "15:30", timer: 0.5, lonnsartId: "ot" },
+    });
+  });
+
+  // RETUR 2 overtid A (Kenneth 2026-11-28 «1 del altid, men la arbeideren bytte overtid til normert
+  // timelønn»): i dagskortet står et artsbytte på den delte overtidsraden når tiden er uendret.
+  // Negativkontroll X1: `tidEndret || !kortModus` (dagskortet deler alltid) gjør testen rød.
+  it("VAKTTEST 2026-11-29 (Kenneth: Godkjent steg 1–4 i testpanelet, runde 13) — dagskort-modus: overtidsdelen byttet til Timelønn på uendret tid lagres som én Timelønn-rad, uten ny deling", async () => {
+    dag6t("dagskort", [
+      { id: "r3", fraTid: "13:30", tilTid: "15:00", timer: "1.5", createdAt: "2026-11-20T13:30:00.000Z" },
+      { id: "r4", fraTid: "15:00", tilTid: "15:30", timer: "0.5", lonnsartId: "ot", createdAt: "2026-11-20T15:00:00.000Z" },
+    ]);
+    const penn = screen
+      .getAllByTitle("handling.rediger")
+      .find((b) => b.closest("tr, li")?.textContent?.includes("15:30"));
+    fireEvent.click(penn!);
+    const dialog = screen.getByRole("dialog", { name: "timer.detalj.redigerTimerRad" });
+    expect(dialog.querySelector<HTMLInputElement>('input[type="time"]')!.value).toBe("15:00");
+    fireEvent.change(valgMed(dialog, "l1"), { target: { value: "l1" } });
     expect(within(dialog).queryByTestId("overtid-ved-lagring")).toBeNull();
     fireEvent.submit(dialog.querySelector("form")!);
     await vi.waitFor(() => expect(timerKall()).toHaveLength(1));
-    expect(timerKall()[0]!.input).toMatchObject({ fraTid: "13:30", tilTid: "15:30", timer: 2, lonnsartId: "l1" });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(timerKall()).toHaveLength(1);
+    expect(timerKall()[0]).toMatchObject({
+      sti: "timer.dagsseddel.oppdaterTimerRad",
+      input: { id: "r4", fraTid: "15:00", tilTid: "15:30", lonnsartId: "l1" },
+    });
+  });
+
+  it("VAKTTEST 2026-11-29 (Kenneth: Godkjent steg 1–4 i testpanelet, runde 13) — dagskort-modus: arbeideren har valgt overtidsart selv — én rad på den arten, ingen deling", async () => {
+    const dialog = dagskortLeggTil("ot");
+    expect(within(dialog).queryByTestId("overtid-ved-lagring")).toBeNull();
+    fireEvent.submit(dialog.querySelector("form")!);
+    await vi.waitFor(() => expect(timerKall()).toHaveLength(1));
+    expect(timerKall()[0]!.input).toMatchObject({ fraTid: "13:30", tilTid: "15:30", timer: 2, lonnsartId: "ot" });
+  });
+});
+
+// RETUR 2 modalmal (Kenneth 2026-11-29 «ved smale vinduer vises ikke alltid nødvendig
+// informasjon»): Avbryt/Lagre i malens faste bunn, utenfor rullefeltet — ikke sticky inne i det.
+describe("VAKTTEST 2026-11-29 (Kenneth: Godkjent steg 6 i testpanelet, runde 13) — Retur 2 modalmal — «Rediger/Legg til timer-rad»: knappene i modalens bunn", () => {
+  afterEach(cleanup);
+  function sjekk(dialog: HTMLElement) {
+    const knapper = within(dialog).getByTestId("timerrad-knapper");
+    expect(knapper.closest("[data-modal-bunn]")).not.toBeNull();
+    expect(knapper.closest("[data-modal-innhold]")).toBeNull();
+    expect(knapper.className).not.toMatch(/sticky/);
+    const lagre = within(knapper).getByRole("button", { name: "handling.lagre" }) as HTMLButtonElement;
+    expect(lagre.form).toBe(dialog.querySelector("form"));
+    expect(lagre.form).not.toBeNull();
+  }
+  it("prosjektkort: blyanten på jobbens timerlinje", () => {
+    rendre();
+    const kort = screen.getAllByRole("button").find((b) => b.textContent?.includes("TILL-001"));
+    fireEvent.click(kort!);
+    fireEvent.click(screen.getAllByTitle("timer.jobbSkjema.aapneVinduHint")[0]!);
+    sjekk(screen.getByRole("dialog", { name: "timer.detalj.redigerTimerRad" }));
+  });
+  it("dagskort: «Legg til timer-rad»", () => {
+    rendre("dagskort");
+    fireEvent.click(screen.getAllByRole("button", { name: /timer\.detalj\.tilfoyTimer/ })[0]!);
+    sjekk(screen.getByRole("dialog"));
   });
 });
 

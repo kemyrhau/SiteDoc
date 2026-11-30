@@ -3,6 +3,8 @@ import { TRPCError } from "@trpc/server";
 import { prisma } from "@sitedoc/db";
 import { router, protectedProcedure } from "../trpc/trpc";
 import { sikreKortId, vareKortIdForSkriving } from "../services/timer/kortId";
+import { ecoForTimerad } from "../services/timer/arvTimeradEco";
+import { nokkelFeil } from "../trpc/feilformat";
 import { lesVarerForSpor, skrivSlettespor } from "../services/timer/slettespor";
 import type { Context } from "../trpc/context";
 import {
@@ -86,6 +88,36 @@ export async function gyldigVareRad(
     select: { sheetId: true, projectId: true },
   });
   return rad && rad.sheetId === dagsseddelId && rad.projectId === projectId ? sheetTimerId : null;
+}
+
+/**
+ * Runde 5 (Kenneth 2026-11-27, vedtak A): varen kobles til maskinraden den er ført fra i
+ * maskinvinduet — men bare når maskinen ligger på samme sedel, samme (allerede validerte)
+ * timerad, samme prosjekt og samme underprosjekt. Ellers `null` (myk, som `gyldigVareRad`):
+ * linjen lagres likevel og vises i Varer-blokka. Firma er dekket av sedel- og prosjektsjekken.
+ */
+export async function gyldigVareMaskin(
+  prismaTimer: Pick<Context["prismaTimer"], "sheetMachine">,
+  sheetMachineId: string | null | undefined,
+  args: {
+    dagsseddelId: string | null;
+    sheetTimerId: string | null;
+    projectId: string;
+    externalCostObjectId: string | null;
+  },
+): Promise<string | null> {
+  if (!sheetMachineId || !args.dagsseddelId || !args.sheetTimerId) return null;
+  const m = await prismaTimer.sheetMachine.findUnique({
+    where: { id: sheetMachineId },
+    select: { sheetId: true, sheetTimerId: true, projectId: true, externalCostObjectId: true },
+  });
+  return m &&
+    m.sheetId === args.dagsseddelId &&
+    m.sheetTimerId === args.sheetTimerId &&
+    m.projectId === args.projectId &&
+    (m.externalCostObjectId ?? null) === args.externalCostObjectId
+    ? sheetMachineId
+    : null;
 }
 
 /**
@@ -356,6 +388,8 @@ export const vareforbrukRouter = router({
           dagsseddelId: true,
           // Radform (2026-11-12): dagsoversikten viser varen under sin timerrad.
           sheetTimerId: true,
+          // Runde 5: dagskortet viser varen under maskinraden den er ført fra.
+          sheetMachineId: true,
           // w3a: dagssiden legger varen i jobbens kort (kort-id) og sorterer som de andre linjene.
           kortId: true,
           createdAt: true,
@@ -475,9 +509,16 @@ export const vareforbrukRouter = router({
         // Radform (2026-11-12): timerraden varen er ført fra. Krever dagsseddelId,
         // og raden må ligge på den sedelen og ha samme prosjekt.
         sheetTimerId: z.string().uuid().nullable().optional(),
+        // Runde 5: maskinraden varen er ført fra (maskinvinduet). Må ligge på samme sedel,
+        // timerad, prosjekt og underprosjekt — ellers lagres varen uten maskin.
+        sheetMachineId: z.string().uuid().nullable().optional(),
         // Kort-id (prosjektkort-kortid-spec § 4.3): valgfri. Koblet vare får radens id;
         // uten sedel → NULL; ellers regel 3.
         kortId: z.string().uuid().nullable().optional(),
+        // Runde 7 (vedtak dagskort: «Varer … må knyttes til menneskets timer»): webens
+        // vinduer i dagskort-modus sender true — manglende/ugyldig timerad avvises da med
+        // melding. Utelatt (telefonens kø, eldre klienter): myk `null` som før.
+        krevTimerad: z.boolean().optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -550,6 +591,27 @@ export const vareforbrukRouter = router({
         input.projectId,
       );
 
+      if (input.krevTimerad && !sheetTimerId) {
+        throw nokkelFeil(
+          "BAD_REQUEST",
+          "Varen må stå på en timerad med arbeid i samme prosjekt på dagsseddelen.",
+          "vareforbruk.timeradPaakrevd",
+        );
+      }
+
+      // Runde 7 (Kenneth: «Ja, arv timeraden»): koblet vare får timeradens underprosjekt —
+      // utledes, avvises ikke (telefonens kø skal aldri miste en vare).
+      const arvetEco = await ecoForTimerad(ctx.prismaTimer, sheetTimerId);
+      const externalCostObjectId =
+        arvetEco !== undefined ? arvetEco : (input.externalCostObjectId ?? null);
+
+      const sheetMachineId = await gyldigVareMaskin(ctx.prismaTimer, input.sheetMachineId, {
+        dagsseddelId: input.dagsseddelId ?? null,
+        sheetTimerId,
+        projectId: input.projectId,
+        externalCostObjectId,
+      });
+
       const kortId = await vareKortIdForSkriving(ctx.prismaTimer, {
         dagsseddelId: input.dagsseddelId ?? null,
         sheetTimerId,
@@ -557,7 +619,7 @@ export const vareforbrukRouter = router({
         ny: {
           projectId: input.projectId,
           byggeplassId: input.byggeplassId ?? null,
-          externalCostObjectId: input.externalCostObjectId ?? null,
+          externalCostObjectId,
         },
       });
 
@@ -571,10 +633,11 @@ export const vareforbrukRouter = router({
             vareId: input.vareId,
             antall: input.antall,
             byggeplassId: input.byggeplassId ?? null,
-            externalCostObjectId: input.externalCostObjectId ?? null,
+            externalCostObjectId,
             kommentar: input.kommentar?.trim() || null,
             dagsseddelId: input.dagsseddelId ?? null,
             sheetTimerId,
+            sheetMachineId,
             kortId,
             registrertAvUserId: ctx.userId,
           },
@@ -726,12 +789,17 @@ export const vareforbrukRouter = router({
       // nye — uten eksplisitt verdi i input nullstilles de i stedet for å bli stående.
       const byggeplassId =
         input.byggeplassId !== undefined ? input.byggeplassId : byttProsjekt ? null : undefined;
+      // Runde 7 (Kenneth: «Ja, arv timeraden»): koblet vare i samme prosjekt har alltid
+      // timeradens underprosjekt — oppgitt verdi overskrives (utledes, avvises ikke).
+      const arvetEco = byttProsjekt ? undefined : await ecoForTimerad(ctx.prismaTimer, rad.sheetTimerId);
       const externalCostObjectId =
-        input.externalCostObjectId !== undefined
-          ? input.externalCostObjectId
-          : byttProsjekt
-            ? null
-            : undefined;
+        arvetEco !== undefined && (input.externalCostObjectId !== undefined || arvetEco !== (rad.externalCostObjectId ?? null))
+          ? arvetEco
+          : input.externalCostObjectId !== undefined
+            ? input.externalCostObjectId
+            : byttProsjekt
+              ? null
+              : undefined;
       // Kort-id (§ 4.3): uendret nøkkel → står; ellers koblet rad / regel 3.
       const kortId = await vareKortIdForSkriving(ctx.prismaTimer, {
         dagsseddelId: rad.dagsseddelId,

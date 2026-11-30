@@ -42,10 +42,11 @@ vi.mock("react-i18next", () => ({
 
 vi.mock("@sitedoc/ui", async (importActual) => ({
   ...(await importActual<Record<string, unknown>>()),
-  Modal: ({ open, title, children }: { open: boolean; title: string; children: ReactNode }) =>
+  Modal: ({ open, title, children, bunn }: { open: boolean; title: string; children: ReactNode; bunn?: ReactNode }) =>
     open ? (
       <div role="dialog" aria-label={title}>
         {children}
+        {bunn ? <div data-modal-bunn="">{bunn}</div> : null}
       </div>
     ) : null,
 }));
@@ -234,7 +235,8 @@ const kall = (key: string) => h.kall.filter((k) => k.key === key).map((k) => k.i
 describe("O14 pkt 2 — pennen på en reise åpner «Reise» i redigering", () => {
   afterEach(cleanup);
 
-  it("reisetid: feltene står fra raden; stedet er tekst; ingen «Annet kontor fra i dag»", () => {
+  // Reisevinduet punkt 32 (Kenneth 2026-11-28: «4i.ja, kanskje han førte mot feil prosjekt»): stedet er felt, ikke tekst.
+  it("reisetid: feltene står fra raden; prosjektet står i prosjektfeltet; ingen «Annet kontor fra i dag»", () => {
     rendre([arbeid(), REISETID]);
     pennenPaa("rr");
     expect(screen.queryByRole("dialog", { name: "timer.detalj.redigerTimerRad" })).toBeNull();
@@ -247,7 +249,8 @@ describe("O14 pkt 2 — pennen på en reise åpner «Reise» i redigering", () =
     expect(within(d).queryByRole("button", { name: "timer.reiseKort.arbeidstid" })).toBeNull();
     expect(within(d).queryByRole("button", { name: "timer.reisetid" })).toBeNull();
     expect((within(d).getByLabelText("timer.felt.underprosjekt") as HTMLSelectElement).value).toBe("eco1");
-    expect(within(d).getByTestId("reise-kort-sted").textContent).toContain("Sitedoc Boligfelt B12 · sommerfeldtsgt 65");
+    expect(within(d).queryByTestId("reise-kort-sted")).toBeNull();
+    expect((d.querySelector("#reise-prosjekt") as HTMLSelectElement).value).toBe(REISETID.projectId);
     // O16 pkt 5: oppmøtestedet er tekst i redigering — ingen nedtrekk, ingen periode, ingen tredje retning.
     expect(within(d).queryByLabelText("timer.reiseKort.oppmotested")).toBeNull();
     expect(within(d).getByTestId("reise-fra-til").textContent).toContain('timer.reiseKort.kontorFast{"navn":"Kontor Tromsø"}');
@@ -288,6 +291,16 @@ describe("O14 pkt 2 — pennen på en reise åpner «Reise» i redigering", () =
     const o = kall("timer.dagsseddel.oppdaterTimerRad");
     expect(o).toHaveLength(1);
     expect(o[0]).toMatchObject({ id: "ra", lonnsartId: "lr", reiseRetning: "ut", fraTid: "06:56", tilTid: "07:00" });
+  });
+
+  // Reisevinduet punkt 32 gjelder en lagret reisetid. En arbeidstid-reise (erReise=false) bytter ikke prosjekt
+  // — serveren avviser det i `oppdaterTimerRad` — så vinduet viser prosjektet som tekst, ikke som felt.
+  it("punkt 32: en lagret arbeidstid-reise (erReise=false) får ikke prosjektfelt i reisevinduet", () => {
+    rendre([ARBEIDSTIDREISE, arbeid()]);
+    pennenPaa("ra");
+    const d = reiseVindu();
+    expect(d.querySelector("#reise-prosjekt")).toBeNull();
+    expect(within(d).getByTestId("reise-kort-sted")).toBeTruthy();
   });
 
   it("uendret «Føres som» på en arbeidstid-reise: lønnsarten står, retningen sendes som reisemerke", () => {
@@ -509,6 +522,33 @@ describe("O19 pkt 23 — en reise delt ved midnatt på sedelen", () => {
     expect(kall("timer.dagsseddel.oppdaterTimerRad").map((x) => x.id)).toEqual(["rd"]);
   });
 
+  // Reisevinduet punkt 32 (Kenneth 2026-11-28: «4i.ja, kanskje han førte mot feil prosjekt»): prosjektet hører
+  // til hele reisen — byttes det på en delt rad, spør «Lagre» om den andre delen også.
+  it("punkt 32: nytt prosjekt på en delt reise spør «Rett også delen 06.11?» — Ja skriver prosjektet på begge", async () => {
+    // Delen har beskrivelse og ingen underprosjekt fra før: det eneste som endres, er prosjektet.
+    rendre([arbeid({ tilTid: "21:00" }), { ...DEL1, beskrivelse: "Hjem", externalCostObjectId: null }]);
+    h.data["timer.dagsseddel.finnReiseDel"] = partner();
+    h.data["prosjekt.hentForTimer"] = [
+      { id: "p1", name: "Sitedoc Boligfelt B12", internalProjectNumber: null },
+      { id: "p2", name: "Prosjekt 1050", internalProjectNumber: null },
+    ];
+    h.data["bygning.hentForFirma"] = [
+      { id: "b1", projectId: "p1", name: "sommerfeldtsgt 65" },
+      { id: "b2", projectId: "p2", name: "Byggeplass 1" },
+    ];
+    pennenPaa("rd");
+    const d = reiseVindu();
+    fireEvent.change(d.querySelector("#reise-prosjekt") as HTMLSelectElement, { target: { value: "p2" } });
+    fireEvent.click(knapp(d, "handling.lagre"));
+    expect(screen.getByTestId("reise-rett-del").textContent).toContain('timer.reiseKort.rettDel.tekst{"dato":"06.11"}');
+    fireEvent.click(within(screen.getByTestId("reise-rett-del")).getByRole("button", { name: "ja" }));
+    await new Promise((r) => setTimeout(r, 0));
+    const o = kall("timer.dagsseddel.oppdaterTimerRad");
+    expect(o.map((x) => x.id)).toEqual(["rd2", "rd"]);
+    expect(o[0]).toEqual({ id: "rd2", projectId: "p2", byggeplassId: "b2", externalCostObjectId: null });
+    expect(o[1]).toMatchObject({ id: "rd", projectId: "p2", byggeplassId: "b2" });
+  });
+
   it("negativkontroll: bare Start rettet → ingen spørsmål; låst partner → ingen spørsmål og en merknad", async () => {
     medPartner();
     pennenPaa("rd");
@@ -552,11 +592,109 @@ describe("O19 pkt 23 — en reise delt ved midnatt på sedelen", () => {
     expect(within(m).queryByRole("button", { name: "timer.reise.deltSlett.slettBegge" })).toBeNull();
   });
 
-  it("negativkontroll: vanlig reise slettes rett (som før), uten delt-modalen", () => {
+  it("negativkontroll: vanlig reise får ikke delt-modalen — runde 9: bekreftes i «Slette timeraden?»", () => {
     rendre([arbeid(), REISETID]);
     aapneKort();
     fireEvent.click(document.querySelector('[data-reiselinje="rr"]')!.querySelector('[title="handling.slett"]')!);
     expect(screen.queryByTestId("slett-delt-reise")).toBeNull();
+    // Runde 9 (Kenneth 2026-11-28, ui-standarder § Slett-bekreftelse): ingen sletting før bekreftelse.
+    expect(kall("timer.dagsseddel.fjernTimerRad")).toEqual([]);
+    fireEvent.click(screen.getByText("timer.fjernTimerRad.bekreftRad"));
     expect(kall("timer.dagsseddel.fjernTimerRad")).toEqual([{ id: "rr" }]);
+  });
+});
+
+// Runde 4 timer (Kenneth 2026-11-26: «annet sted, foreslå hjemmreise men ikke bloker annen
+// registrering»): en lagret hjemreise fra «Annet sted» vises «{sted} → {oppmøtested}» og beholder
+// retur når pennen lagrer.
+describe("VAKTTEST 2026-11-27 (Kenneth: Godkjent steg 2–6 i testpanelet, runde 4) — Runde 4 — pennen på en hjemreise fra «Annet sted»", () => {
+  afterEach(cleanup);
+  const HJEM = arbeid({
+    id: "rh",
+    lonnsartId: "lr",
+    byggeplassId: null,
+    externalCostObjectId: null,
+    fraTid: "15:30",
+    tilTid: "18:30",
+    timer: "3",
+    pauseMin: 0,
+    beskrivelse: "Kurs",
+    erReise: true,
+    reiseKilde: "manuell",
+    reiseRetning: "retur",
+    reiseOppmotestedId: "tromso",
+    reiseRegel: { annetSted: { sted: "Bergen" } },
+    kortId: "k9",
+    createdAt: "2026-11-05T15:30:00.000Z",
+  });
+
+  it("reiselinja viser «Bergen → Kontor Tromsø»", () => {
+    rendre([arbeid(), HJEM]);
+    aapneKort();
+    const linje = document.querySelector('[data-reiselinje="rh"]') as HTMLElement;
+    expect(linje.textContent).toContain('timer.prosjektkort.reiseRute{"fra":"Bergen","til":"Kontor Tromsø"}');
+  });
+
+  it("pennen åpner «Hjemreise fra Bergen» (Fra = Bergen, Til = Kontor Tromsø); Lagre beholder retur", () => {
+    rendre([arbeid(), HJEM]);
+    pennenPaa("rh");
+    const d = reiseVindu();
+    expect(knapp(d, 'timer.reiseKort.hjemreiseFra{"sted":"Bergen"}').getAttribute("aria-pressed")).toBe("true");
+    const ft = within(d).getByTestId("reise-fra-til");
+    const [fraKol, tilKol] = Array.from(ft.querySelectorAll(":scope > div")) as HTMLElement[];
+    expect(fraKol!.textContent).toContain("Bergen");
+    expect(tilKol!.textContent).toContain("Kontor Tromsø");
+    fireEvent.change(slutt(d), { target: { value: "19:00" } });
+    fireEvent.click(knapp(d, "handling.lagre"));
+    const o = kall("timer.dagsseddel.oppdaterTimerRad");
+    expect(o).toHaveLength(1);
+    expect(o[0]).toMatchObject({ id: "rh", tilTid: "19:00", reiseRetning: "retur" });
+  });
+});
+
+describe("RETUR 6 punkt 8 (Kenneth 2026-11-30) — matpausen trekkes aldri fra en reiserad", () => {
+  it("🔴 dagskort: reise 06–07 før arbeid 07–15 uten pausebærer — reisen lagres med 0 min pause", () => {
+    const reise = arbeid({ id: "rm", lonnsartId: "lr", fraTid: "06:00", tilTid: "07:00", timer: "1", pauseMin: 0, beskrivelse: "Kjøring", erReise: true, reiseKilde: "manuell", reiseRetning: "ut", createdAt: "2026-11-05T06:00:00.000Z" });
+    rendre([reise, arbeid({ pauseMin: 0, timer: "8" })], "dagskort");
+    const penn = screen.getAllByTitle("handling.rediger").find((b) => b.parentElement?.parentElement?.textContent?.includes("1,0"));
+    fireEvent.click(penn!);
+    const d = screen.getByRole("dialog", { name: "timer.detalj.redigerTimerRad" });
+    expect((within(d).getAllByDisplayValue("06:00")).length).toBeGreaterThan(0);
+    // Steg 7: «Matpause trukket» står ikke som avkrysning på reiseraden.
+    expect(within(d).queryByText(/^timer\.matpause\./)).toBeNull();
+    fireEvent.click(within(d).getByRole("button", { name: "handling.lagre" }));
+    expect(kall("timer.dagsseddel.oppdaterTimerRad")[0]).toMatchObject({ id: "rm", pauseMin: 0 });
+  });
+  // RETUR 7 V3: eldre reiserad lagret med 30 min pause (06–07, 0,5 t).
+  const eldreReise = () =>
+    arbeid({ id: "rg", lonnsartId: "lr", fraTid: "06:00", tilTid: "07:00", timer: "0.5", pauseMin: 30, beskrivelse: "Kjøring", erReise: true, reiseRetning: null, reiseKilde: "manuell", createdAt: "2026-11-05T06:00:00.000Z" });
+  const aapneEldre = () => {
+    // Arbeid 09–15, så 06–08 ikke overlapper.
+    rendre([eldreReise(), arbeid({ fraTid: "09:00", tilTid: "15:00", pauseMin: 0, timer: "6" })], "dagskort");
+    const penn = screen.getAllByTitle("handling.rediger").find((b) => b.parentElement?.parentElement?.textContent?.includes("0,5"));
+    fireEvent.click(penn!);
+    return screen.getByRole("dialog", { name: "timer.detalj.redigerTimerRad" });
+  };
+  it("🔴 P8b / 7b: eldre reiserad med 30 min pause åpnes med antall 1 og lagres uendret med pause 0, uten «timerAvvik»", () => {
+    const d = aapneEldre();
+    expect(within(d).getByDisplayValue("1")).toBeTruthy();
+    fireEvent.click(within(d).getByRole("button", { name: "handling.lagre" }));
+    expect(within(d).queryByText(/timer\.feil\.timerAvvik/)).toBeNull();
+    expect(kall("timer.dagsseddel.oppdaterTimerRad")[0]).toMatchObject({ id: "rg", fraTid: "06:00", tilTid: "07:00", pauseMin: 0 });
+    expect(Number(kall("timer.dagsseddel.oppdaterTimerRad")[0]?.timer)).toBe(1);
+  });
+  it("🔴 7b: endret fra-tid på eldre reiserad regner antall uten pause (05–07 → 2 t, pause 0)", () => {
+    const d = aapneEldre();
+    fireEvent.change(within(d).getAllByDisplayValue("06:00")[0]!, { target: { value: "05:00" } });
+    fireEvent.click(within(d).getByRole("button", { name: "handling.lagre" }));
+    expect(kall("timer.dagsseddel.oppdaterTimerRad")[0]).toMatchObject({ id: "rg", fraTid: "05:00", pauseMin: 0 });
+    expect(Number(kall("timer.dagsseddel.oppdaterTimerRad")[0]?.timer)).toBe(2);
+  });
+  it("🔴 P8d: endret til-tid på eldre reiserad regner antall uten pause (06–08 → 2 t, pause 0)", () => {
+    const d = aapneEldre();
+    fireEvent.change(within(d).getAllByDisplayValue("07:00")[0]!, { target: { value: "08:00" } });
+    fireEvent.click(within(d).getByRole("button", { name: "handling.lagre" }));
+    expect(kall("timer.dagsseddel.oppdaterTimerRad")[0]).toMatchObject({ id: "rg", tilTid: "08:00", pauseMin: 0 });
+    expect(Number(kall("timer.dagsseddel.oppdaterTimerRad")[0]?.timer)).toBe(2);
   });
 });

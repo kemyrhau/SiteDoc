@@ -76,6 +76,8 @@ describe("§ 8.22 L1 — MaskinVelger i full høyde", () => {
   it("med iVindu: lista i flyten, verken absolute eller max-h-64, alle maskinene vises", () => {
     const { liste, rader } = aapneListe(true);
     expect(liste.className).not.toMatch(/\babsolute\b/);
+    expect(liste.className).not.toMatch(/\bfixed\b/);
+    expect((liste as HTMLElement).style.position).toBe("");
     expect(rader.className).not.toMatch(/\bmax-h-64\b/);
     expect(rader.className).not.toMatch(/\boverflow-y-auto\b/);
     expect(rader.querySelectorAll("button")).toHaveLength(12);
@@ -83,7 +85,10 @@ describe("§ 8.22 L1 — MaskinVelger i full høyde", () => {
 
   it("vakt dagskort: uten iVindu er lista svevende med høydetak som før", () => {
     const { liste, rader } = aapneListe();
-    expect(liste.className).toMatch(/\babsolute\b/);
+    // Modal-malen (2026-11-28): svevende = `position: fixed` fra feltet (klippes aldri av en modal).
+    expect(liste.className).toMatch(/\bfixed\b/);
+    expect(liste.className).not.toMatch(/\babsolute\b/);
+    expect((liste as HTMLElement).style.position).toBe("fixed");
     expect(liste.className).toMatch(/\bz-30\b/);
     expect(rader.className).toMatch(/\bmax-h-64\b/);
     expect(rader.className).toMatch(/\boverflow-y-auto\b/);

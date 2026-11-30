@@ -69,7 +69,8 @@ const activityCreate = vi.fn().mockResolvedValue({});
 vi.mock("@sitedoc/db", () => ({
   prisma: {
     user: { findUnique: vi.fn().mockResolvedValue({ role: "sitedoc_admin" }) },
-    organizationSetting: { findUnique: vi.fn().mockResolvedValue(null) },
+    // Runde 6: testene gjelder prosjektkortet — dagskort krever timerad på tillegg/utlegg.
+    organizationSetting: { findUnique: vi.fn().mockResolvedValue({ timerRegistreringsmodus: "prosjektkort" }) },
     organizationReiseGrense: { findMany: vi.fn().mockResolvedValue([]) },
     reisetidMatrise: { findMany: vi.fn().mockResolvedValue([]) },
     oppmotested: { findMany: vi.fn().mockResolvedValue([]) },
@@ -133,7 +134,7 @@ function lagCtx(opts: { status?: string; originalTillegg?: Record<string, unknow
   );
   const ctx = {
     userId: USER,
-    req: { log: { info: vi.fn(), warn: vi.fn() } },
+    req: { log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } },
     prisma: {
       organizationSetting: {
         findUnique: vi.fn().mockResolvedValue({ tillattRedigerVedAttestering: true }),
@@ -164,6 +165,8 @@ function lagCtx(opts: { status?: string; originalTillegg?: Record<string, unknow
           id: RAD, sheetId: SHEET, projectId: PROSJEKT_A, expenseCategoryId: KATEGORI,
           belop: 100, ordningVedFoering: "utlegg", byggeplassId: null, externalCostObjectId: null,
         }),
+        // Retur 2 runde 6: arven i flyttTimerRadEco leser koblede utlegg.
+        findMany: vi.fn().mockResolvedValue([]),
         create: utleggCreate,
         update: utleggUpdate,
       },
@@ -174,7 +177,8 @@ function lagCtx(opts: { status?: string; originalTillegg?: Record<string, unknow
         findMany: vi.fn().mockResolvedValue([]),
         update: timerUpdate,
       },
-      sheetMachine: { findMany: vi.fn().mockResolvedValue([]) },
+      // Runde 7: flyttTimerRadEco flytter koblede maskiner med timeraden.
+      sheetMachine: { findMany: vi.fn().mockResolvedValue([]), updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
     },
   };
   return { ctx, sheet, transaction, tilleggCreate, tilleggUpdate, utleggCreate, utleggUpdate, timerUpdate };
@@ -275,9 +279,9 @@ function lagSyncCtx() {
       createMany: vi.fn().mockResolvedValue({ count: 0 }),
       aggregate: vi.fn().mockResolvedValue({ _sum: { pauseMin: 0 } }),
     },
-    sheetTillegg: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }), createMany: tilleggCreateMany },
+    sheetTillegg: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }), createMany: tilleggCreateMany, findMany: vi.fn().mockResolvedValue([]) },
     sheetMachine: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }), createMany: vi.fn().mockResolvedValue({ count: 0 }) },
-    sheetUtlegg: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }), createMany: utleggCreateMany },
+    sheetUtlegg: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }), createMany: utleggCreateMany, findMany: vi.fn().mockResolvedValue([]) },
     sheetTimerForslag: { deleteMany: vi.fn(), createMany: vi.fn() },
   };
   const ctx = {
@@ -294,6 +298,8 @@ function lagSyncCtx() {
       tillegg: { findMany: vi.fn().mockResolvedValue([{ id: TILLEGG }]) },
       expenseCategory: { findMany: vi.fn().mockResolvedValue([{ id: KATEGORI }]) },
       sheetTimer: { findMany: vi.fn().mockResolvedValue([]) },
+      // V4: syncBatch slår opp lagrede tillegg uten prosjekt (ingen her).
+      sheetTillegg: { findMany: vi.fn().mockResolvedValue([]) },
       $transaction: vi.fn((arg: unknown) =>
         typeof arg === "function"
           ? (arg as (tx: typeof txMock) => Promise<unknown>)(txMock)

@@ -160,7 +160,7 @@ function lagreVareFraVinduet(timerRader: typeof SEDEL_RADER, velgRad?: string): 
   const selects = v.getAllByRole("combobox") as HTMLSelectElement[];
   const vareSelect = selects.find((s) => Array.from(s.options).some((o) => o.value === "vare1"))!;
   fireEvent.change(vareSelect, { target: { value: "vare1" } });
-  if (velgRad) {
+  if (velgRad !== undefined) {
     const radSelect = selects.find((s) => Array.from(s.options).some((o) => o.value === "t1"))!;
     fireEvent.change(radSelect, { target: { value: velgRad } });
   }
@@ -188,6 +188,8 @@ describe("w1 (g) — varen ført fra jobben på PC står på timeradens linje", 
   it("vinduet sender timeraden (første arbeidsrad forvalgt) — og varen foldes på linja i attesteringen", () => {
     const input = lagreVareFraVinduet(SEDEL_RADER);
     expect(input).toMatchObject({ projectId: "pA", dagsseddelId: "s1", sheetTimerId: "t1", vareId: "vare1", antall: 4 });
+    // Runde 7 (Kenneth 2026-11-27: «Ja, arv timeraden»): vinduet uten jobb krever timerad på serveren.
+    expect(input).toMatchObject({ krevTimerad: true });
 
     const { container } = vis([sedel({ varer: [lagretVare(input)] })]);
     expect(linje(container, "s1:timer:t1")!.textContent).toContain("Betong");
@@ -202,9 +204,35 @@ describe("w1 (g) — varen ført fra jobben på PC står på timeradens linje", 
     expect(linje(container, "s1:timer:t1")!.textContent).not.toContain("Betong");
   });
 
-  it("én arbeidsrad: ingen velger, raden sendes likevel", () => {
+  it("én arbeidsrad: forvalgt, og raden sendes", () => {
     const input = lagreVareFraVinduet([SEDEL_RADER[1]!]);
     expect(input.sheetTimerId).toBe("t1");
+  });
+
+  it("runde 12 (Kenneth 2026-11-28: «ja»): velgeren står også med én arbeidsrad, «Ingen timerad» øverst", () => {
+    const v = render(
+      <KortVareforbrukModal
+        projectId="pA"
+        prosjektNavn="Prosjekt A"
+        dato="2026-11-17"
+        dagsseddelId="s1"
+        timerRader={[SEDEL_RADER[1]!]}
+        varer={[{ id: "vare1", navn: "Betong", varenummer: null, enhet: "m3" }]}
+        byggeplasser={undefined}
+        onClose={() => {}}
+      />,
+    );
+    const velger = v.getByTestId("vare-timerad-velger") as HTMLSelectElement;
+    expect(Array.from(velger.options).map((o) => o.value)).toEqual(["", "t1"]);
+    expect(velger.options[0]!.textContent).toBe("timer.timeradValg.ingen");
+    expect(velger.value).toBe("t1");
+    cleanup();
+  });
+
+  it("runde 12: «Ingen timerad» sender varen uten timerad og uten krevTimerad", () => {
+    const input = lagreVareFraVinduet(SEDEL_RADER, "");
+    expect(input.sheetTimerId ?? null).toBeNull();
+    expect(input).not.toHaveProperty("krevTimerad");
   });
 
   it("negativkontroll: uten kobling (gamle rader, H13) står varen som egen linje", () => {

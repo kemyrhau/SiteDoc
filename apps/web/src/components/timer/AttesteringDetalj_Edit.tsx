@@ -141,6 +141,12 @@ export function AttesteringDetaljEdit({
   );
   const erUtenProsjekt = (r: { projectId: string; originalId?: string | null }) =>
     !r.projectId && !!r.originalId && utenProsjektIder.has(r.originalId);
+  // V4: tillegg uten prosjekt bæres gjennom på samme måte og sendes tilbake som `projectId: null`.
+  const tilleggUtenProsjektIder = new Set(
+    pendingTillegg.filter((r) => r.projectId === null).map((r) => r.id),
+  );
+  const erTilleggUtenProsjekt = (r: { projectId: string; originalId?: string | null }) =>
+    !r.projectId && !!r.originalId && tilleggUtenProsjektIder.has(r.originalId);
 
   const initTimer: RedigerTimerRadData[] = pendingTimer.map((r) => ({
     key: r.id,
@@ -157,7 +163,7 @@ export function AttesteringDetaljEdit({
   const initTillegg: RedigerTilleggRadData[] = pendingTillegg.map((r) => ({
     key: r.id,
     originalId: r.id,
-    projectId: r.projectId,
+    projectId: r.projectId ?? "",
     tilleggId: r.tilleggId,
     antall: tilTall(r.antall),
     kommentar: r.kommentar,
@@ -347,7 +353,7 @@ export function AttesteringDetaljEdit({
       }
     }
     for (const r of editTillegg) {
-      if (!r.projectId || !r.tilleggId || r.antall <= 0) {
+      if ((!r.projectId && !erTilleggUtenProsjekt(r)) || !r.tilleggId || r.antall <= 0) {
         setFeil(t("timer.rediger.feil.tilleggInkomplett"));
         return;
       }
@@ -376,7 +382,7 @@ export function AttesteringDetaljEdit({
         })),
         tillegg: editTillegg.map((r) => ({
           originalId: r.originalId,
-          projectId: r.projectId,
+          projectId: erTilleggUtenProsjekt(r) ? null : r.projectId,
           tilleggId: r.tilleggId,
           antall: r.antall,
           kommentar: r.kommentar,
@@ -469,8 +475,14 @@ export function AttesteringDetaljEdit({
         prosjektRekkefolge.map((pid) => {
           const ecoKeys = prosjektEcoMap.get(pid) ?? [""];
           const ecoListe = ecoKeys.length > 0 ? ecoKeys : [""];
+          // Dagskort-modus punkt 4: med en reise uten prosjekt heter gruppen «Uten prosjekt».
           const prosjektNavn = !pid
-            ? t("timer.detalj.fravaerUtenProsjekt")
+            ? t(
+                editTillegg.some((r) => erTilleggUtenProsjekt(r)) ||
+                  timerRader.some((r) => r.projectId === null && r.erReise)
+                  ? "timer.detalj.utenProsjekt"
+                  : "timer.detalj.fravaerUtenProsjekt",
+              )
             : (prosjektValg.find((p) => p.id === pid)?.name ?? pid);
           return (
             <ProsjektSectionEdit

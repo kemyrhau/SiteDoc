@@ -31,10 +31,11 @@ vi.mock("react-i18next", () => ({
 // <dialog>.showModal finnes ikke i jsdom — innholdet er det som testes.
 vi.mock("@sitedoc/ui", async (importActual) => ({
   ...(await importActual<Record<string, unknown>>()),
-  Modal: ({ open, title, children }: { open: boolean; title: string; children: ReactNode }) =>
+  Modal: ({ open, title, children, bunn }: { open: boolean; title: string; children: ReactNode; bunn?: ReactNode }) =>
     open ? (
       <div role="dialog" aria-label={title}>
         {children}
+        {bunn ? <div data-modal-bunn="">{bunn}</div> : null}
       </div>
     ) : null,
 }));

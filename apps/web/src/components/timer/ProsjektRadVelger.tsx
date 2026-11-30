@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { SOK_TERSKEL } from "./SokbarNedtrekk";
+import { useFlytendeListe } from "@/hooks/useFlytendeListe";
 
 export interface ProsjektForVelger {
   id: string;
@@ -10,6 +12,18 @@ export interface ProsjektForVelger {
   internalProjectNumber: string | null;
   // Fase 2 / T.10: "internt" markeres med merke i velgeren (ikke-prosjekt-tid).
   type?: string;
+}
+
+/**
+ * Rekkefølgen i lista (Kenneth 2026-11-28 «nedtreksmenyen viser noe annet enn prosjekter»):
+ * kundeprosjektene først, de interne (`type="internt"`) nederst — ellers kom de interne først
+ * (serveren sorterer `type asc`). Rekkefølgen innen hver gruppe står som serveren ga den.
+ */
+export function ordneForVelger<P extends ProsjektForVelger>(prosjekter: P[]): { prosjekter: P[]; interne: P[] } {
+  return {
+    prosjekter: prosjekter.filter((p) => p.type !== "internt"),
+    interne: prosjekter.filter((p) => p.type === "internt"),
+  };
 }
 
 interface ProsjektRadVelgerProps {
@@ -23,7 +37,7 @@ interface ProsjektRadVelgerProps {
 /**
  * Lokal prosjekt-velger for timer-rad-modaler og dagsseddel-grupper.
  * Påvirker ikke global ProsjektKontekst eller toppbarens valgte prosjekt.
- * Søkbar når listen er > 7 elementer.
+ * Søkbar når listen har flere enn SOK_TERSKEL (5) elementer (runde 9, Kenneth 2026-11-28).
  */
 export function ProsjektRadVelger({
   valgtId,
@@ -36,6 +50,10 @@ export function ProsjektRadVelger({
   const [apen, setApen] = useState(false);
   const [sok, setSok] = useState("");
   const ref = useRef<HTMLDivElement>(null);
+  const knappRef = useRef<HTMLButtonElement>(null);
+  // Modal-malen (2026-11-28): lista flyter `fixed` fra feltet, så en modal aldri klipper den.
+  const flyt = useFlytendeListe(knappRef, apen && !disabled, 288);
+  const listeStil = flyt && { ...flyt, width: flyt.minWidth };
 
   useEffect(() => {
     function handleKlikk(e: MouseEvent) {
@@ -58,10 +76,13 @@ export function ProsjektRadVelger({
   }, [prosjekter, sok]);
 
   const valgt = prosjekter.find((p) => p.id === valgtId) ?? null;
+  const { prosjekter: kunde, interne } = ordneForVelger(filtrerte);
+  const medOverskrift = kunde.length > 0 && interne.length > 0;
 
   return (
     <div ref={ref} className="relative">
       <button
+        ref={knappRef}
         type="button"
         onClick={() => setApen(!apen)}
         disabled={disabled}
@@ -77,8 +98,12 @@ export function ProsjektRadVelger({
         <ChevronDown className="h-4 w-4 text-gray-400" />
       </button>
       {apen && !disabled && (
-        <div className="absolute z-50 mt-1 max-h-72 w-full overflow-y-auto rounded border border-gray-200 bg-white shadow-lg">
-          {prosjekter.length > 7 && (
+        <div
+          data-flytende-liste=""
+          style={listeStil}
+          className="fixed z-50 max-h-72 overflow-y-auto rounded border border-gray-200 bg-white shadow-lg"
+        >
+          {prosjekter.length > SOK_TERSKEL && (
             <div className="sticky top-0 border-b border-gray-100 bg-white p-2">
               <div className="relative">
                 <Search className="absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
@@ -99,7 +124,22 @@ export function ProsjektRadVelger({
             </div>
           ) : (
             <ul>
-              {filtrerte.map((p) => (
+              {[
+                { navn: t("prosjektVelger.alleProsjekter"), rader: kunde },
+                { navn: t("timer.internt"), rader: interne },
+              ].flatMap((g) => [
+                ...(medOverskrift && g.rader.length > 0
+                  ? [
+                      <li
+                        key={`gruppe-${g.navn}`}
+                        data-prosjekt-gruppe=""
+                        className="px-3 pb-1 pt-2 text-xs font-semibold uppercase text-gray-500"
+                      >
+                        {g.navn}
+                      </li>,
+                    ]
+                  : []),
+                ...g.rader.map((p) => (
                 <li key={p.id}>
                   <button
                     type="button"
@@ -127,7 +167,8 @@ export function ProsjektRadVelger({
                     )}
                   </button>
                 </li>
-              ))}
+                )),
+              ])}
             </ul>
           )}
         </div>

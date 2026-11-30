@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { utledKortId, utledReiseKortId } from "./kortId";
 import {
   arbeidsreiseKortId,
+  b33Prosjekt,
   egetReiseKort,
   jobberFraArbeidsrader,
   jobbRekkefolge,
@@ -253,5 +254,19 @@ describe("arbeidsreiseKortId", () => {
     expect(arbeidsreiseKortId(nokkel, [j1, j2], null)).toBeNull();
     expect(arbeidsreiseKortId(nokkel, [j1, j2], undefined)).toBeNull();
     expect(arbeidsreiseKortId(nokkel, [j1], "kB")).toBeNull();
+  });
+});
+
+describe("Reisevinduet punkt 33 — b33Prosjekt (Kenneth 2026-11-28: «4.ii. Ja, men hvis forslaget er feil, la arbeider overstyre»)", () => {
+  it("utreise → første jobbs prosjekt, retur → siste, etter jobbRekkefolge (ikke listerekkefølgen)", () => {
+    const jobber = [jobb({ kortId: "k2", projectId: "p2", forsteTid: "11:00", eldste: 2 }), jobb({ kortId: "k1", projectId: "p1", forsteTid: "07:00", eldste: 1 })];
+    expect(b33Prosjekt(jobber, "ut")).toBe("p1");
+    expect(b33Prosjekt(jobber, "retur")).toBe("p2");
+  });
+
+  it("jobber uten prosjekt teller ikke; ingen jobb gir null", () => {
+    expect(b33Prosjekt([jobb({ kortId: "k0", projectId: null, forsteTid: "06:00", eldste: 0 }), jobb({ kortId: "k1", projectId: "p1", forsteTid: "07:00", eldste: 1 })], "ut")).toBe("p1");
+    expect(b33Prosjekt([], "ut")).toBeNull();
+    expect(b33Prosjekt([], "retur")).toBeNull();
   });
 });

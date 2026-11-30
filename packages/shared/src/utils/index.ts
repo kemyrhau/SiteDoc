@@ -103,6 +103,8 @@ export {
   kontorReiseRute,
   annetStedTekst,
   løsAnnetStedKort,
+  løsAnnetStedHjemreise,
+  finnApenAnnetStedReise,
   finnDagsramme,
   klokkeTilMin,
   minTilKlokke,
@@ -135,6 +137,8 @@ export type {
   MidnattMerke,
   KantFlyttRad,
   KantFlytt,
+  AnnetStedReiseRad,
+  ApenAnnetStedReise,
 } from "./reiseManuell";
 export { løsOppmote, finnFastOppmotested, trengerOppmoteValg, tilIsoDato, finnPeriodeKonflikt, finnOverforinger, byggOverforingOppslag, leggTilDager, periodeDatoFraOverforing, planleggOverforing, erApenOverforing, erEgenOverforing, finnEgenOverforing, overforingKonflikt, kontorOverforingOppsett, kontorOverforingRetning, gjeldendeMidlertidig, gjelderFraForslag, sisteDagForslag, avsluttSisteDagForslag, planleggOppmoteBytte, planleggAvslutt } from "./oppmote";
 export type { OppmotePeriodeType, OppmotePeriodeInput, OppmoteResultat, Overforing, OverforingSted, DagsforslagOverforingOppslag, DagsforslagOverforingCelle, OverforingPeriode, OverforingPlan, KontorOverforingOppsett, OppmoteByttValg, OppmoteByttKall, OppmoteBytte } from "./oppmote";
@@ -249,7 +253,8 @@ export {
   velgOvertidLonnsart,
 } from "./lonnsregel";
 export type { ArbeidstidSegment, DognRad, OvertidLonnsartKandidat } from "./lonnsregel";
-export { foreslaOvertidSplitt, vurderOvertidSplitt } from "./overtidForslag";
+export { foreslaOvertidSplitt, vurderOvertidSplitt, tidEndretForOvertid } from "./overtidForslag";
+export type { OvertidTidFelt } from "./overtidForslag";
 export { regnJobbTid, validerJobbTid, erGyldigHhmm } from "./jobbTid";
 export type { JobbTidLinje, JobbTidFeil, JobbTidResultat } from "./jobbTid";
 export { tolkKlokkeslett } from "./klokkeslett";
@@ -758,12 +763,14 @@ export {
   type KortInvariantBrudd,
 } from "./kortId";
 // w12 (B32 B, B34 B), w15c (B43 B, B44, B48 A): hvilket kort en reiserad står i — én regel for server, web og SQL.
-export { velgReiseKort, jobberFraArbeidsrader, jobbRekkefolge, egetReiseKort, arbeidsreiseKortId } from "./reiseKort";
+export { velgReiseKort, jobberFraArbeidsrader, jobbRekkefolge, egetReiseKort, arbeidsreiseKortId, b33Prosjekt } from "./reiseKort";
 export type { ReiseKortJobb, ReiseKortReise, ReiseKortArbeidsrad } from "./reiseKort";
 
 // Fravær uten prosjekt (kort-id-spec § 11.2).
 export {
   validerUtenProsjekt,
+  utenProsjektArt,
+  type UtenProsjektArt,
   UTEN_PROSJEKT_MELDING,
   type UtenProsjektGrunn,
   type UtenProsjektRad,
@@ -784,3 +791,25 @@ export { erMeldbarHmsMal, type MeldHmsSubdomain } from "./meldHmsMal";
 export { SUBDOMAIN_FORM, formForSubdomain, type MalForm, type FormSubdomain } from "./subdomainForm";
 // A3 (web-timeforing-plan § 4.17 del D, B55): «Reise under terskel» i attesteringen.
 export { reiseUnderTerskel, type ReiseUnderTerskel, type ReiseUnderTerskelRad } from "./reiseUnderTerskel";
+// Runde 8 timer: arbeideren deler opp en timerad — forslag og summvakt for koblede rader.
+export {
+  foreslaDelOppFordeling,
+  fullforDelOppFordeling,
+  validerDelOppFordeling,
+  beregnDelOppFordeling,
+  reiserForDelOpp,
+} from "./delOppTimerad";
+export type { DelOppDel, DelOppKoblet, DelOppFordeling, DelOppFeil, DelOppSedelRad } from "./delOppTimerad";
+export {
+  TILLEGG_PROSJEKTKRAV,
+  TILLEGG_UTEN_PROSJEKT_MELDING,
+  lesTilleggProsjektkrav,
+  tilleggKanStaaUtenProsjekt,
+  tilleggKreverTimerad,
+  validerTilleggUtenProsjekt,
+  tilleggSomSperrerUtenProsjekt,
+} from "./tilleggProsjektkrav";
+export type { TilleggUtenProsjektGrunn } from "./tilleggProsjektkrav";
+export type { TilleggProsjektkrav } from "./tilleggProsjektkrav";
+export { sisteTimerad } from "./sisteTimerad";
+export type { SisteTimeradRad } from "./sisteTimerad";

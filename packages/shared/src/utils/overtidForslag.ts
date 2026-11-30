@@ -226,3 +226,22 @@ export function vurderOvertidSplitt<
   if (lonnsart || overRader.length === 0) return { forslag, manglerArt: null };
   return { forslag: [], manglerArt: { nivaa, radIder: overRader } };
 }
+
+/** Tiden på en timerrad slik raddialogen ser den (lagret rad eller feltene). */
+export type OvertidTidFelt = { fraTid: string | null; tilTid: string | null; pauseMin: number };
+
+/**
+ * Når raddialogen deler raden i normaltid + overtid ved lagring (O5 B, utvidet til dagskort
+ * 2026-11-28, Kenneth «A, del automatisk»): ny rad, eller endret Fra, Til eller matpause.
+ * Et bevisst bytte av lønnsart på uendret tid står (gate 129 V1), og en arbeider som selv
+ * velger en overtidsart får ikke forslag (`vurderOvertidSplitt`). Én regel for web og mobil,
+ * i begge modi.
+ */
+export function tidEndretForOvertid(foer: OvertidTidFelt | null, naa: OvertidTidFelt): boolean {
+  if (!foer) return true;
+  return (
+    (naa.fraTid ?? "") !== (foer.fraTid ?? "") ||
+    (naa.tilTid ?? "") !== (foer.tilTid ?? "") ||
+    naa.pauseMin > 0 !== foer.pauseMin > 0
+  );
+}

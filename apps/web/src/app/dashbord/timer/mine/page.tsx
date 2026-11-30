@@ -329,6 +329,9 @@ export default function MineTimerSide() {
               <p className="mt-2">{t("timer.mine.hjelp.reiseSluttIJobb")}</p>
               <p className="mt-2">{t("timer.mine.hjelp.reiseDagskort")}</p>
               <p className="mt-2">{t("timer.mine.hjelp.reiseAnnetSted")}</p>
+              <p className="mt-2">{t("timer.mine.hjelp.maskinVareDagskort")}</p>
+              <p className="mt-2">{t("timer.mine.hjelp.tilleggUtleggTimerad")}</p>
+              <p className="mt-2">{t("timer.mine.hjelp.reiseHjemreise")}</p>
               <p className="mt-2">{t("timer.mine.hjelp.korrigert")}</p>
             </HjelpFane>
           </HjelpKnapp>

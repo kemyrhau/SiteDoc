@@ -2,6 +2,11 @@
  * w3a vakt-test (Kenneths regel: dagskortet er isolert — endringer i prosjektkortet skal aldri
  * påvirke dagskortet). Dagskort-markupen for dagen fra #7 er låst som snapshot på develop
  * `b9f9ebe6`, før kortet pr. jobb ble bygget. Snapshotet skal aldri oppdateres i w3a.
+ *
+ * Runde 12 (2026-11-28) oppdaterte snapshotet med Kenneths hjemmel: «en timerad skal vise ->
+ * hvilke maskin(er)-> hvilke vare(r) -> og hvilket tillegg» og «jeg har ikke sakt at maskin og vare
+ * skal være knyttet til hverandre». Det som hører til en timerad står under den, resten i
+ * «Ingen timerad».
  */
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -52,6 +57,7 @@ vi.mock("@/lib/trpc", () => {
 
 import Side from "./page";
 import { dag7Data } from "./testdata-dag7";
+import { fjernRunde3 } from "./fjern-runde3";
 
 function rendre(modus: string | undefined) {
   h.data = dag7Data(modus);
@@ -60,12 +66,15 @@ function rendre(modus: string | undefined) {
 
 describe("w3a — vakt: dagskort-modus er uendret", () => {
   it("dagen fra #7 i dagskort-modus gir samme markup som før w3a", () => {
-    const html = rendre("dagskort");
+    // Runde 3 timer (variant A, 2026-11-27): «+ Maskin»/«+ Vare» og vare-blokken (`data-runde3`)
+    // fjernes før sammenligningen — snapshotet står urørt, resten av dagskortet er byte-likt.
+    const html = fjernRunde3(rendre("dagskort"));
     // Fornuftssjekk: snapshotet er av dagskortet med innhold, ikke en tom side.
     expect(html).toContain("timer.detalj.sendTilLeder");
     expect(html).toContain("Skole");
     expect(html).toContain("TILL-001");
-    expect(html).not.toContain("timer.prosjektkort.");
+    // Runde 12: varen står under timeraden med sitt «Vare»-merke (delt med prosjektkortet).
+    expect(html.replaceAll("timer.prosjektkort.vareMerke", "")).not.toContain("timer.prosjektkort.");
     expect(html).toMatchSnapshot();
   });
 

@@ -46,10 +46,11 @@ vi.mock("react-i18next", () => ({
 
 vi.mock("@sitedoc/ui", async (importActual) => ({
   ...(await importActual<Record<string, unknown>>()),
-  Modal: ({ open, title, children }: { open: boolean; title: string; children: ReactNode }) =>
+  Modal: ({ open, title, children, bunn }: { open: boolean; title: string; children: ReactNode; bunn?: ReactNode }) =>
     open ? (
       <div role="dialog" aria-label={title}>
         {children}
+        {bunn ? <div data-modal-bunn="">{bunn}</div> : null}
       </div>
     ) : null,
 }));
@@ -153,10 +154,15 @@ function rendre({
   modus = "prosjektkort",
   /** Runde 2 («Annet sted»): firmaets interne prosjekter finnes i prosjektlisten. */
   internt = false,
+  /** Runde 4: svaret fra `apenAnnetStedReise` (utreise uten hjemreise). Utelatt = ingen. */
+  apenUtreise = null as Rad | null,
+  /** Runde 4: oppslag som feiler. */
+  feilNokler = [] as string[],
 } = {}) {
   h.kall = [];
   h.utelat.clear();
   h.feil.clear();
+  for (const k of feilNokler) h.feil.add(k);
   h.avvis.clear();
   const steder = [
     { id: "tromso", navn: "Kontor Tromsø", lat: 0, lng: 0, radiusM: 100 },
@@ -226,6 +232,7 @@ function rendre({
       : {}),
     "timer.aktivitet.list": [{ id: "a1", navn: "Arbeid", aktiv: true }],
     "vareforbruk.hentMineForDato": [],
+    "timer.dagsseddel.apenAnnetStedReise": apenUtreise,
   };
   render(<Side />);
   // Første jobb: åpne kortet hvis det er lukket, og «+ Reise» der.
@@ -1639,5 +1646,233 @@ describe("VAKTTEST 2026-11-26 (Kenneth: «alt fungerer såvidt jeg kan se», run
     fireEvent.click(penner[penner.length - 1]!);
     const d = screen.getByRole("dialog", { name: "timer.detalj.redigerTimerRad" });
     expect(d.querySelector("form")!.checkValidity()).toBe(true);
+  });
+});
+
+// Runde 4 timer — hjemreise fra «Annet sted» (Kenneth 2026-11-26: «annet sted, foreslå hjemmreise
+// men ikke bloker annen registrering»). Forslaget er en egen knapp; Fra = stedet, Til = oppmøtestedet
+// utreisen startet fra, retning retur. Aldri forhåndsvalgt, aldri påkrevd.
+describe("VAKTTEST 2026-11-27 (Kenneth: Godkjent steg 2–6 i testpanelet, runde 4) — Runde 4 — hjemreise fra «Annet sted»", () => {
+  afterEach(cleanup);
+  const UTREISE: Rad = { sted: "Bergen", oppmotestedId: "tromso", projectId: "pi", externalCostObjectId: null, dato: "2026-11-03" };
+  const hjemKnapp = (d: HTMLElement) => within(d).queryByRole("button", { name: 'timer.reiseKort.hjemreiseFra{"sted":"Bergen"}' });
+  const sted = (d: HTMLElement) => within(d).getByLabelText("timer.reiseKort.annetStedFelt") as HTMLInputElement;
+
+  it("åpen utreise: knappen «Hjemreise fra Bergen» står, ikke valgt", () => {
+    const d = rendre({ internt: true, apenUtreise: UTREISE });
+    const k = hjemKnapp(d)!;
+    expect(k).toBeTruthy();
+    expect(k.getAttribute("aria-pressed")).toBe("false");
+    expect(knapp(d, "timer.reiseKort.tur").getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("ingen åpen utreise / spørringen feiler: ingen knapp, vinduet som før", () => {
+    expect(hjemKnapp(rendre({ internt: true }))).toBeNull();
+    cleanup();
+    expect(hjemKnapp(rendre({ internt: true, apenUtreise: UTREISE, feilNokler: ["timer.dagsseddel.apenAnnetStedReise"] }))).toBeNull();
+  });
+
+  it("ett klikk: Fra = Bergen, Til = utreisens oppmøtested, utreisens prosjekt, tidene tomme", () => {
+    const d = rendre({ internt: true, apenUtreise: UTREISE });
+    fireEvent.click(hjemKnapp(d)!);
+    expect(hjemKnapp(d)!.getAttribute("aria-pressed")).toBe("true");
+    expect(knapp(d, "timer.reiseKort.annetSted").getAttribute("aria-pressed")).toBe("false");
+    const ft = within(d).getByTestId("reise-fra-til");
+    const [fraKol, tilKol] = Array.from(ft.querySelectorAll(":scope > div"));
+    expect(within(fraKol as HTMLElement).getByLabelText("timer.reiseKort.annetStedFelt")).toBe(sted(d));
+    expect(sted(d).value).toBe("Bergen");
+    expect((within(tilKol as HTMLElement).getByLabelText("timer.reiseKort.oppmotested") as HTMLSelectElement).value).toBe("tromso");
+    expect((within(d).getByLabelText("timer.felt.prosjekt") as HTMLSelectElement).value).toBe("pi");
+    expect(start(d).value).toBe("");
+    expect(slutt(d).value).toBe("");
+  });
+
+  it("lagres som retur med stedet i sporet og oppmøtestedet som Til", async () => {
+    const d = rendre({ internt: true, apenUtreise: UTREISE });
+    fireEvent.click(hjemKnapp(d)!);
+    fireEvent.change(start(d), { target: { value: "15:00" } });
+    fireEvent.change(slutt(d), { target: { value: "18:30" } });
+    const input = (await lagre(d))!;
+    expect(input).toMatchObject({
+      erReise: true, projectId: "pi", byggeplassId: null, fraTid: "15:00", tilTid: "18:30", timer: 3.5,
+      reiseKilde: "manuell", reiseRetning: "retur", reiseOppmotestedId: "tromso",
+    });
+    expect((input.reiseRegel as { annetSted?: unknown }).annetSted).toEqual({ sted: "Bergen" });
+    expect(h.kall.some((k) => k.key === "oppmotePeriode.overforing")).toBe(false);
+  });
+
+  it("tilbake til «Annet sted»: stedet følger ikke med, retning ut", async () => {
+    const d = rendre({ internt: true, apenUtreise: UTREISE });
+    fireEvent.click(hjemKnapp(d)!);
+    fireEvent.click(knapp(d, "timer.reiseKort.annetSted"));
+    expect(sted(d).value).toBe("");
+    fireEvent.change(sted(d), { target: { value: "Oslo" } });
+    fireEvent.change(start(d), { target: { value: "13:00" } });
+    fireEvent.change(slutt(d), { target: { value: "15:00" } });
+    expect((await lagre(d))!.reiseRetning).toBe("ut");
+  });
+
+  it("VAKTTEST aldri sperre: med åpen utreise lagres en vanlig Tur som før", async () => {
+    const d = rendre({ apenUtreise: UTREISE });
+    expect(hjemKnapp(d)).toBeTruthy();
+    expect(lagreKnapp(d).disabled).toBe(false);
+    const input = (await lagre(d))!;
+    expect(input.reiseRetning).toBe("ut");
+    expect((input.reiseRegel as { annetSted?: unknown } | undefined)?.annetSted).toBeUndefined();
+  });
+
+  it("dagskortet: hjemreisen vises «Bergen → Kontor Tromsø»; utreisen «Til Bergen» som før", () => {
+    const rad = (over: Rad) =>
+      arbeid({ lonnsartId: "lr", erReise: true, byggeplassId: null, projectId: "pi", externalCostObjectId: null, reiseOppmotestedId: "tromso", reiseRegel: { annetSted: { sted: "Bergen" } }, ...over });
+    rendre({
+      internt: true,
+      modus: "dagskort",
+      timer: [
+        rad({ id: "u1", fraTid: "06:00", tilTid: "09:30", timer: "3.5", reiseRetning: "ut" }),
+        rad({ id: "h1", fraTid: "15:00", tilTid: "18:30", timer: "3.5", reiseRetning: "retur" }),
+      ],
+    });
+    const tekster = screen.getAllByTestId("reise-annet-sted").map((e) => e.textContent);
+    expect(tekster).toContain('timer.prosjektkort.reiseTil{"sted":"Bergen"}');
+    expect(tekster).toContain('timer.prosjektkort.reiseRute{"fra":"Bergen","til":"Kontor Tromsø"}');
+  });
+});
+
+// Reisevinduet punkt 33 — FASIT Kenneth 2026-11-28: «4.ii. Ja, men hvis forslaget er feil, la arbeider
+// overstyre». Ny reise på web: tur → dagens første jobbs prosjekt, retur → siste. Åpnet fra en jobb står
+// prosjektet vinduet åpnes fra. Feltet kan alltid overstyres før lagring.
+describe("VAKTTEST 2026-11-29 (Kenneth: Godkjent steg 9 i testpanelet, runde 13) — Reisevinduet punkt 33 — B33-forvalg av prosjekt for ny reise", () => {
+  afterEach(cleanup);
+  const toJobber = () => [
+    arbeid({ id: "r1", projectId: "p1", kortId: "k1", fraTid: "07:00", tilTid: "11:00", timer: "4" }),
+    arbeid({
+      id: "r2",
+      projectId: "p2",
+      kortId: "k2",
+      byggeplassId: "b2",
+      externalCostObjectId: null,
+      fraTid: "11:00",
+      tilTid: "15:00",
+      timer: "4",
+      createdAt: "2026-11-05T11:00:00.000Z",
+    }),
+  ];
+  const prosjektFelt = (d: HTMLElement) => d.querySelector("#reise-prosjekt") as HTMLSelectElement;
+
+  it("Kenneth 2026-11-28 «4.ii. Ja, men hvis forslaget er feil, la arbeider overstyre»: dagskort — retur → siste jobbs prosjekt, tur → første", () => {
+    const d = rendre({ timer: toJobber(), modus: "dagskort" });
+    fireEvent.click(knapp(d, "timer.reiseKort.retur"));
+    expect(prosjektFelt(d).value).toBe("p2");
+    fireEvent.click(knapp(d, "timer.reiseKort.tur"));
+    expect(prosjektFelt(d).value).toBe("p1");
+  });
+
+  it("dagskort: forslaget kan overstyres, og lagringen bærer arbeiderens valg", async () => {
+    const d = rendre({ timer: toJobber(), modus: "dagskort" });
+    fireEvent.click(knapp(d, "timer.reiseKort.retur"));
+    expect(prosjektFelt(d).value).toBe("p2");
+    fireEvent.change(prosjektFelt(d), { target: { value: "p1" } });
+    expect(prosjektFelt(d).value).toBe("p1");
+    fireEvent.change(start(d), { target: { value: "15:00" } });
+    const input = (await lagre(d))!;
+    expect(input).toMatchObject({ projectId: "p1" });
+  });
+
+  it("prosjektkort: åpnet fra jobben (p1) beholder retur prosjektet vinduet åpnes fra", async () => {
+    const d = rendre({ timer: toJobber(), modus: "prosjektkort" });
+    fireEvent.click(knapp(d, "timer.reiseKort.retur"));
+    fireEvent.change(start(d), { target: { value: "15:00" } });
+    const input = (await lagre(d))!;
+    expect(input).toMatchObject({ projectId: "p1", kortId: "k1" });
+  });
+});
+
+// Dagskort-modus punkt 4 (Kenneth 2026-11-28: «reise kan starte dersom man skal på kurs eller møte.
+// Da er ikke prosjekt opprettet. … Vi skal foreslå, la bruker fylle ut og bestemme ved lagring»).
+// «Uten prosjekt» er et valg i prosjektnedtrekket — bare i dagskort-visning. Prosjektkort røres ikke.
+describe("Dagskort-modus punkt 4 — reise uten prosjekt", () => {
+  afterEach(cleanup);
+  const prosjekt = (d: HTMLElement) => within(d).getByLabelText("timer.felt.prosjekt") as HTMLSelectElement;
+  const annet = (d: HTMLElement) => {
+    fireEvent.click(knapp(d, "timer.reiseKort.annetSted"));
+    fireEvent.change(within(d).getByLabelText("timer.reiseKort.annetStedFelt"), { target: { value: "Kurs, Bergen" } });
+    fireEvent.change(start(d), { target: { value: "16:00" } });
+    fireEvent.change(slutt(d), { target: { value: "18:00" } });
+    return d;
+  };
+
+  it("dagskort: «Uten prosjekt» finnes som valg; forslaget står på et prosjekt, brukeren bestemmer", async () => {
+    const d = annet(rendre({ modus: "dagskort", internt: true }));
+    const felt = prosjekt(d);
+    expect(Array.from(felt.options).map((o) => [o.value, o.textContent])[0]).toEqual(["", "timer.detalj.utenProsjekt"]);
+    expect(felt.value).not.toBe("");
+    fireEvent.change(felt, { target: { value: "" } });
+    expect(felt.value).toBe("");
+    // Prosjektbytte nullstiller tidene (som før) — arbeideren skriver dem igjen.
+    fireEvent.change(start(d), { target: { value: "16:00" } });
+    fireEvent.change(slutt(d), { target: { value: "18:00" } });
+    const input = (await lagre(d))!;
+    expect(input).toMatchObject({ erReise: true, utenProsjekt: true, projectId: null });
+    expect(input.byggeplassId ?? null).toBeNull();
+    expect(input.kortId ?? null).toBeNull();
+    expect(input.reiseIKort).toBeUndefined();
+  });
+
+  it("dagskort: med prosjekt valgt sendes ikke flagget (som før)", async () => {
+    const d = annet(rendre({ modus: "dagskort", internt: true }));
+    const input = (await lagre(d))!;
+    expect(input).not.toHaveProperty("utenProsjekt");
+    expect(input.projectId).toBe("pi");
+  });
+
+  it("RETUR 1 T4: reise uten prosjekt over midnatt sperres (deling ikke bygget), lagres ikke", async () => {
+    const d = annet(rendre({ modus: "dagskort", internt: true }));
+    fireEvent.change(prosjekt(d), { target: { value: "" } });
+    fireEvent.change(start(d), { target: { value: "22:00" } });
+    fireEvent.change(slutt(d), { target: { value: "02:00" } });
+    // Forklaringen står i knappens tooltip (KnappMedForklaring), som tegnes i body.
+    expect(document.body.textContent).toContain("timer.reiseKort.sperre.utenProsjektMidnatt");
+    expect(lagreKnapp(d).disabled).toBe(true);
+    expect(await lagre(d)).toBeUndefined();
+  });
+
+  it("negativkontroll T4: samme tider på et prosjekt deles ved midnatt (ingen sperre)", () => {
+    const d = annet(rendre({ modus: "dagskort", internt: true }));
+    fireEvent.change(start(d), { target: { value: "22:00" } });
+    fireEvent.change(slutt(d), { target: { value: "02:00" } });
+    expect(document.body.textContent).not.toContain("timer.reiseKort.sperre.utenProsjektMidnatt");
+    expect(within(d).getByTestId("reise-midnatt-boks")).toBeTruthy();
+  });
+
+  it("VAKT prosjektkort: ingen «Uten prosjekt»-valg (prosjektkort-registreringen røres ikke)", () => {
+    const d = annet(rendre({ internt: true }));
+    expect(Array.from(prosjekt(d).options).some((o) => o.value === "")).toBe(false);
+  });
+});
+
+describe("Dagskort-modus punkt 4 — dagssiden: gruppen heter «Uten prosjekt», ikke «Fravær»", () => {
+  afterEach(cleanup);
+  /** Sidens tekst uten reisevinduet (dialogen har sitt eget «Uten prosjekt»-valg). */
+  const sideTekst = () => {
+    const kopi = document.body.cloneNode(true) as HTMLElement;
+    kopi.querySelectorAll('[role="dialog"]').forEach((e) => e.remove());
+    return kopi.textContent ?? "";
+  };
+  const reiseUten = arbeid({ id: "ru", projectId: null, byggeplassId: null, externalCostObjectId: null, kortId: null, erReise: true, fraTid: "16:00", tilTid: "18:00", timer: "2", lonnsartId: "lr" });
+  const fravaerRad = arbeid({ id: "f1", projectId: null, byggeplassId: null, externalCostObjectId: null, kortId: null, fraTid: null, tilTid: null, timer: "3", lonnsartId: "lf" });
+
+  it("reise uten prosjekt: «Uten prosjekt»; aldri fravær-teksten", () => {
+    rendre({ timer: [arbeid(), reiseUten], modus: "dagskort" });
+
+    const side = sideTekst();
+    expect(side).toContain("timer.detalj.utenProsjekt");
+    expect(side).not.toContain("timer.detalj.fravaerUtenProsjekt");
+  });
+
+  it("negativkontroll: bare fravær uten prosjekt heter fortsatt «Fravær»", () => {
+    rendre({ timer: [arbeid(), fravaerRad], modus: "dagskort" });
+    const side = sideTekst();
+    expect(side).toContain("timer.detalj.fravaerUtenProsjekt");
+    expect(side).not.toContain("timer.detalj.utenProsjekt");
   });
 });
