@@ -767,3 +767,85 @@ describe("RETUR 7 V2 — utlegget følger reisen når reisen flyttes til en anne
     expect((await prismaTimer.sheetUtlegg.findUnique({ where: { id: u.id } }))?.byggeplassId).toBe(BYGGEPLASS_2);
   });
 });
+
+describe("K3 — serveren sier hvem som attesterte og hvem en ventende rad går til", () => {
+  type Felt = { id: string; attestertAvNavn: string | null; attestertAvDeg: boolean; attesteresAv: string };
+  const rad = (rader: Felt[], id: string) => rader.find((r) => r.id === id)!;
+  it("🔴 detaljen: prosjektlederen er «deg», firma-admin ser navnet; fraværet går til lønnsansvarlig", async () => {
+    const sid = await nySedel("sent");
+    const a = await arbeid(sid, P1);
+    const f = await fravaer(sid);
+    await dag(LEDER).attesterRader({ radIder: { timerIder: [a] } });
+    const somLeder = (await dag(LEDER).hentForAttestering({ id: sid })).timer as unknown as Felt[];
+    expect(rad(somLeder, a)).toMatchObject({ attestertAvNavn: "Leder P1", attestertAvDeg: true, attesteresAv: "prosjektleder" });
+    expect(rad(somLeder, f)).toMatchObject({ attestertAvNavn: null, attestertAvDeg: false, attesteresAv: "lonnsansvarlig" });
+    const somFirma = (await dag(FADMIN).hentForAttestering({ id: sid })).timer as unknown as Felt[];
+    expect(rad(somFirma, a)).toMatchObject({ attestertAvNavn: "Leder P1", attestertAvDeg: false });
+  });
+  it("🔴 firmalista har de samme feltene", async () => {
+    const dato = nyDato();
+    const sid = await nySedel("sent", dato);
+    const a = await arbeid(sid, P1);
+    await dag(LEDER).attesterRader({ radIder: { timerIder: [a] } });
+    const sedler = (await dag(FADMIN).hentTilAttesteringFirma({ organizationId: ORG, status: ["sent", "accepted"], fraOgMed: dato, tilOgMed: dato })) as unknown as { id: string; status: string; timer: Felt[] }[];
+    const s = sedler.find((x) => x.id === sid)!;
+    expect(rad(s.timer, a)).toMatchObject({ attestertAvNavn: "Leder P1", attestertAvDeg: false, attesteresAv: "prosjektleder" });
+  });
+});
+
+describe("RETUR K3 V1 — mottakeren følger kanAttestereFravaer, ikke seeren", () => {
+  type Felt = { id: string; attesteresAv: string };
+  const mottaker = async (sid: string, id: string, art: "timer" | "tillegg" = "timer", seer = FADMIN) =>
+    (((await dag(seer).hentForAttestering({ id: sid })) as unknown as Record<string, Felt[]>)[art] ?? []).find((r) => r.id === id)?.attesteresAv;
+  const settFirmavalg = (paa: boolean) =>
+    prisma.organizationSetting.update({ where: { organizationId: ORG }, data: { fravaerAttesteresAvProsjektleder: paa } });
+  const ingenTillegg = async (sid: string) =>
+    (await prismaTimer.sheetTillegg.create({ data: { sheetId: sid, tilleggId: TILLEGG, projectId: null, utenProsjekt: true, antall: 1 } })).id;
+
+  it("🔴 «Ingen»-tillegg → prosjektleder (også sett av den ansatte selv og av prosjektlederen)", async () => {
+    const sid = await nySedel("sent");
+    await arbeid(sid, P1);
+    const t = await ingenTillegg(sid);
+    expect(await mottaker(sid, t, "tillegg")).toBe("prosjektleder");
+    expect(await mottaker(sid, t, "tillegg", LEDER)).toBe("prosjektleder");
+  });
+  it("🔴 ren reise uten prosjekt → prosjektleder; uten prosjekt på sedelen → lønnsansvarlig", async () => {
+    const sid = await nySedel("sent");
+    await arbeid(sid, P1);
+    const r = await reiseUtenProsjekt(sid);
+    expect(await mottaker(sid, r)).toBe("prosjektleder");
+    const alene = await nySedel("sent");
+    const r2 = await reiseUtenProsjekt(alene);
+    expect(await mottaker(alene, r2)).toBe("lonnsansvarlig");
+  });
+  it("🔴 fravær: firmavalg av → lønnsansvarlig, på → prosjektleder", async () => {
+    const sid = await nySedel("sent");
+    await arbeid(sid, P1);
+    const f = await fravaer(sid);
+    try {
+      await settFirmavalg(false);
+      expect(await mottaker(sid, f)).toBe("lonnsansvarlig");
+      await settFirmavalg(true);
+      expect(await mottaker(sid, f)).toBe("prosjektleder");
+    } finally {
+      await settFirmavalg(false);
+    }
+  });
+  it("🔴 blandet sedel (T1): reisen følger fraværet → lønnsansvarlig; «Ingen»-tillegget går fortsatt til prosjektleder", async () => {
+    const sid = await nySedel("sent");
+    await arbeid(sid, P1);
+    await fravaer(sid);
+    const r = await reiseUtenProsjekt(sid);
+    const t = await ingenTillegg(sid);
+    expect(await mottaker(sid, r)).toBe("lonnsansvarlig");
+    expect(await mottaker(sid, t, "tillegg")).toBe("prosjektleder");
+  });
+  it("🔴 firmalista gir samme mottaker som detaljen", async () => {
+    const dato = nyDato();
+    const sid = await nySedel("sent", dato);
+    await arbeid(sid, P1);
+    const r = await reiseUtenProsjekt(sid);
+    const sedler = (await dag(FADMIN).hentTilAttesteringFirma({ organizationId: ORG, status: ["sent"], fraOgMed: dato, tilOgMed: dato })) as unknown as { id: string; timer: Felt[] }[];
+    expect(sedler.find((x) => x.id === sid)?.timer.find((x) => x.id === r)?.attesteresAv).toBe("prosjektleder");
+  });
+});

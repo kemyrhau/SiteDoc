@@ -33,6 +33,9 @@ const ECO = [
   { id: "eco-annet", kortNavn: "Hemmelig UP", proAdmId: "77" },
 ];
 const TILGANG: Record<string, string[]> = { [LEDER]: [P_EGET] };
+// RETUR 8 punkt 4: eierfirmaet (`Project.primaryOrganizationId`). P_ANNET eies av et annet firma.
+const ORG_B = "b0000000-0000-0000-0000-000000000002";
+const EIER: Record<string, string | null> = { [P_EGET]: ORG_A, [P_ANNET]: ORG_B };
 
 const lonnsart = { type: "ordinaer", fravaerNormtak: null, navn: "Timelønn" };
 const timerRad = (id: string, projectId: string, timer: number, sted: "eget" | "annet") => ({
@@ -120,7 +123,11 @@ vi.mock("@sitedoc/db", () => {
         ),
       }),
       project: modell({
-        findMany: vi.fn(async ({ where }: MedIn) => PROSJEKTER.filter((p) => where.id.in.includes(p.id))),
+        findMany: vi.fn(async ({ where, select }: MedIn & { select?: Record<string, boolean> }) =>
+          PROSJEKTER.filter((p) => where.id.in.includes(p.id)).map((p) =>
+            select?.primaryOrganizationId ? { id: p.id, primaryOrganizationId: EIER[p.id] ?? null } : p,
+          ),
+        ),
         findUnique: vi.fn(async ({ where }: { where: { id: string } }) => PROSJEKTER.find((p) => p.id === where.id) ?? null),
       }),
       byggeplass: modell({ findMany: vi.fn(async ({ where }: MedIn) => BYGGEPLASSER.filter((b) => where.id.in.includes(b.id))) }),
@@ -206,7 +213,8 @@ const rad = (s: Løs, liste: "timer" | "tillegg" | "maskiner" | "utlegg", id: st
   s[liste].find((r: Løs) => r.id === id);
 
 describe("d2b-3 — navn på andre prosjekter i attesteringen", () => {
-  it("🔴 detaljen: prosjektlederen uten tilgang får ingen navn på prosjekt, underprosjekt eller byggeplass", async () => {
+  // RETUR 8 punkt 4: P_ANNET eies av ORG_B — negativkontrollen for samme-firma-regelen.
+  it("🔴 detaljen: prosjektlederen uten tilgang får ingen navn på prosjekt, underprosjekt eller byggeplass (prosjekt eid av et annet firma)", async () => {
     const s = await detalj(LEDER);
     for (const [l, id] of [["timer", "t-annet"], ["tillegg", "ti-annet"], ["maskiner", "m-annet"]] as const) {
       expect(rad(s, l, id)).toMatchObject({ projectId: P_ANNET, project: null, byggeplassNavn: null, underprosjekt: null });
@@ -229,6 +237,30 @@ describe("d2b-3 — navn på andre prosjekter i attesteringen", () => {
         byggeplassNavn: "Synlig plass",
         underprosjekt: { proAdmId: "11", kortNavn: "Synlig UP", navn: "11 · Synlig UP" },
       });
+    }
+  });
+
+  it("🔴 RETUR 8 punkt 4: prosjekt eid av sedelens firma — medlem av firmaet ser navnene uten prosjekttilgang (detalj og liste)", async () => {
+    EIER[P_ANNET] = ORG_A;
+    try {
+      for (const s of [await detalj(LEDER), await liste(LEDER)]) {
+        expect(rad(s, "timer", "t-annet")).toMatchObject({
+          project: PROSJEKTER[1],
+          byggeplassNavn: "Hemmelig plass",
+          underprosjekt: { navn: "77 · Hemmelig UP" },
+        });
+      }
+    } finally {
+      EIER[P_ANNET] = ORG_B;
+    }
+  });
+
+  it("negativkontroll punkt 4: prosjekt uten eierfirma forblir skjult", async () => {
+    EIER[P_ANNET] = null;
+    try {
+      expect(rad(await detalj(LEDER), "timer", "t-annet")).toMatchObject({ project: null, byggeplassNavn: null, underprosjekt: null });
+    } finally {
+      EIER[P_ANNET] = ORG_B;
     }
   });
 

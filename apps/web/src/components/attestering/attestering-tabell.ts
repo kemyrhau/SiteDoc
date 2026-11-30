@@ -43,6 +43,11 @@ type Beriket = {
   byggeplassNavn?: string | null;
   underprosjekt?: { proAdmId: string | null; kortNavn: string | null; navn: string | null } | null;
   rettedeFelter?: Rettet[];
+  /** K3: serverens svar — hvem attesterte, om det var den innloggede, og hvem en ventende rad går til. */
+  attestertAvNavn?: string | null;
+  attestertAvDeg?: boolean;
+  attestertVed?: Date | string | null;
+  attesteresAv?: "prosjektleder" | "lonnsansvarlig";
 };
 type MedProsjektnummer = { project?: (NonNullable<RadProsjekt> & { projectNumber?: string | null }) | null };
 
@@ -983,6 +988,82 @@ export function linjeIKontekst(l: AttLinje, sedel: AttSedel, prosjektKontekst?: 
   if (sedel.egneTimer) return false;
   const rett = l.kilde.type === "tillegg" && l.projectId === null ? sedel.tilleggUtenProsjektKanAttesteres : sedel.fravaerKanAttesteres;
   return radIKontekst(l.projectId, prosjektKontekst, rett);
+}
+
+/**
+ * K3 (Kenneth 2026-11-30, alternativ B): jobbens status, ett ikon pr. jobb. Bare linjer med
+ * handling teller (utlegg og varer arver jobbens status). Rekkefølge: venter på meg (✓ og ↩ som
+ * før) → sendes videre (en ventende linje som ikke er min; serveren sier til hvem) → ikke attestert
+ * (ventende uten kjent mottaker, eller returnert) → attestert av deg / av andre. Klienten regner
+ * ikke retten: «min» er `linjeIKontekst`, som leser serverens flagg.
+ */
+export type JobbStatusType = "venterPaaMeg" | "sendesVidere" | "ikkeAttestert" | "attestertAvDeg" | "attestertAvAndre";
+export type EnJobbStatus =
+  | { type: "venterPaaMeg" }
+  | { type: "sendesVidere"; attesteresAv: "prosjektleder" | "lonnsansvarlig"; prosjekt: string | null }
+  | { type: "ikkeAttestert"; returnert: boolean }
+  | { type: "attestertAvDeg"; ved: Date | string | null }
+  | { type: "attestertAvAndre"; navn: string | null; ved: Date | string | null };
+/**
+ * RETUR 8 punkt 2 (runde 18): en blandet jobb (linjene har ulik status, f.eks. tillegg attestert
+ * og reise som venter på lønnsansvarlig) lister delene i hover/trykk-teksten. Ikonet er jobbens.
+ */
+export type JobbStatusDel = { betegnelse: string; erReise: boolean; linjeType: string; status: EnJobbStatus };
+export type JobbStatus = EnJobbStatus & { deler?: JobbStatusDel[] };
+
+type MedAttestant = { attestertAvNavn?: string | null; attestertAvDeg?: boolean; attestertVed?: Date | string | null; attesteresAv?: "prosjektleder" | "lonnsansvarlig"; attestertStatus?: string | null };
+const attestantAv = (l: AttLinje): MedAttestant => (l.kilde.type === "timer" || l.kilde.type === "maskin" || l.kilde.type === "tillegg" ? (l.kilde.rad as MedAttestant) : {});
+const sistVed = (ved: readonly (Date | string | null | undefined)[]): Date | string | null =>
+  ved.reduce<Date | string | null>((a, v) => (v && (!a || new Date(v).getTime() > new Date(a).getTime()) ? v : a), null);
+
+export function jobbStatus(
+  kort: Pick<AttKort, "linjer" | "prosjekt">,
+  sedel: AttSedel,
+  prosjektKontekst?: ReadonlySet<string>,
+): JobbStatus | null {
+  const handling = kort.linjer.filter((l) => l.harHandling);
+  if (handling.length === 0) return null;
+  const status = statusForLinjer(handling, kort.prosjekt, sedel, prosjektKontekst);
+  if (handling.length < 2) return status;
+  const deler: JobbStatusDel[] = handling.map((l) => ({
+    betegnelse: l.linje.betegnelse,
+    erReise: l.linje.erReise === true,
+    linjeType: l.linje.type,
+    status: statusForLinjer([l], kort.prosjekt, sedel, prosjektKontekst),
+  }));
+  // Blandet = noe er attestert og noe ikke, eller ventende deler går til ulike mottakere. Attestert
+  // av deg og av andre er samme gruppe (K3-nit: ikonet nevner da den andre, som før).
+  const nokkel = (d: EnJobbStatus) =>
+    d.type === "attestertAvDeg" || d.type === "attestertAvAndre" ? "attestert" : `${d.type}|${"attesteresAv" in d ? d.attesteresAv : ""}`;
+  return new Set(deler.map((d) => nokkel(d.status))).size > 1 ? { ...status, deler } : status;
+}
+
+function statusForLinjer(
+  handling: readonly AttLinje[],
+  prosjekt: string,
+  sedel: AttSedel,
+  prosjektKontekst?: ReadonlySet<string>,
+): EnJobbStatus {
+  const kort = { prosjekt };
+  const ventende = handling.filter((l) => l.ventende);
+  if (ventende.some((l) => linjeIKontekst(l, sedel, prosjektKontekst))) return { type: "venterPaaMeg" };
+  if (ventende.length > 0) {
+    // RETUR K3 V1: radens mottaker fra serveren (`kanAttestereFravaer`-regelen), aldri den
+    // seerspesifikke R10-grunnen. Uten prosjekt nevnes ikke kortets navn («Uten prosjekt»).
+    const forste = ventende.find((l) => attestantAv(l).attesteresAv != null);
+    const mottaker = forste ? attestantAv(forste).attesteresAv : undefined;
+    return mottaker && forste
+      ? { type: "sendesVidere", attesteresAv: mottaker, prosjekt: forste.projectId === null ? null : kort.prosjekt }
+      : { type: "ikkeAttestert", returnert: false };
+  }
+  if (!handling.every((l) => l.attestert)) {
+    return { type: "ikkeAttestert", returnert: handling.some((l) => attestantAv(l).attestertStatus === "returnert") };
+  }
+  const felt = handling.map(attestantAv);
+  const ved = sistVed(felt.map((f) => f.attestertVed));
+  if (felt.every((f) => f.attestertAvDeg === true)) return { type: "attestertAvDeg", ved };
+  const annen = felt.find((f) => f.attestertAvDeg !== true);
+  return { type: "attestertAvAndre", navn: annen?.attestertAvNavn ?? null, ved: sistVed(felt.filter((f) => f.attestertAvDeg !== true).map((f) => f.attestertVed)) };
 }
 
 /**

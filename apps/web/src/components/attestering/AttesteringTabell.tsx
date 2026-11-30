@@ -32,6 +32,7 @@ import { ProsjektHover, type ProsjektHoverJobb } from "./ProsjektHover";
 import type { ProsjektValg } from "@/components/timer/rediger-types";
 import { RedigerRadModal } from "./RedigerRadModal";
 import { Kvitteringer } from "./Kvitteringer";
+import { StatusForklaring, StatusIkon, StatusPrikker } from "./StatusIkon";
 import { RegistreringPanel, jobbensBeskrivelser } from "./RegistreringPanel";
 import { useBareOversikt } from "./useBareOversikt";
 import { dagKanTrekkes, ukeFor, ukeMerker, ukeTall, type AttUke, type UkeMerke, type UkeTekster } from "./ukelinje";
@@ -46,6 +47,7 @@ import {
   filterAlternativer,
   filtrerModell,
   grupperModell,
+  jobbStatus,
   linjeIKontekst,
   linjerForLonnsansvarlig,
   flyttMaal,
@@ -432,7 +434,7 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
     return (
       <span className="flex items-center gap-1">
         {s && egenMerke(s)}
-        {!laast(sedelFor(kort.sheetId)) && ventende.length === 0 && lonnsansvarligMerke(kort.linjer)}
+        {ventende.length === 0 && jobbIkon(kort)}
         {!laast(sedelFor(kort.sheetId)) && ventende.length > 0 && (
           <>
             {handlingKnapp({ ikon: <Check className="h-4 w-4" />, tekst: t("timer.attestering.tabell.attesterKort"), tittel: sperre ?? undefined, disabled: opptatt || !!sperre, onClick: () => attester(slaaSammen(ventende)), farge: "text-green-700 hover:bg-green-50" })}
@@ -447,16 +449,16 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
   }
 
   /**
-   * RETUR 4 R10: der ✓ ellers står — nedtonet «Attesteres av lønnsansvarlig» når serveren sier at
-   * linjene uten prosjekt står igjen for brukeren.
+   * K3 (alternativ B): jobbens statusikon der ✓ ellers står. Erstatter R10-merket «Attesteres av
+   * lønnsansvarlig» — teksten står nå i ikonets hover.
    */
-  function lonnsansvarligMerke(linjer: readonly AttLinje[]): ReactNode {
-    if (linjerForLonnsansvarlig(linjer, sedelFor, prosjektKontekst).length === 0) return null;
-    return (
-      <span className="whitespace-nowrap text-xs text-gray-400" data-testid="attesteres-av-lonnsansvarlig">
-        {t("timer.attestering.tabell.attesteresAvLonnsansvarlig")}
-      </span>
-    );
+  function jobbStatusFor(kort: AttKort) {
+    const s = sedelFor(kort.sheetId);
+    return s ? jobbStatus(kort, s, prosjektKontekst) : null;
+  }
+  function jobbIkon(kort: AttKort): ReactNode {
+    const status = jobbStatusFor(kort);
+    return status ? <StatusIkon status={status} /> : null;
   }
 
   /** Jobbens ↺: gjenåpner de attesterte linjene på kortet (innenfor prosjektkonteksten). */
@@ -492,7 +494,7 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
         <span className="flex items-center gap-1">
           {slettetMerke?.(s.id)}
           {egenMerke(s)}
-          {!laast(s) && egne.antallLinjer === 0 && lonnsansvarligMerke(linjer)}
+          {egne.antallLinjer === 0 && enKort && jobbIkon(enKort)}
           {!laast(s) && egne.antallLinjer > 0 && (
             <>
               <Button size="sm" className="whitespace-nowrap" onClick={() => { attester(egne.radIder); setMelding(igjen > 0 ? t("timer.attestering.tabell.staarIgjenLonnsansvarlig", { count: igjen }) : null); }} disabled={opptatt} title={t("timer.attestering.tabell.attesterDineProsjekter")} aria-label={t("timer.attestering.tabell.attesterDineProsjekter")}>
@@ -524,6 +526,7 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
             {handlingKnapp({ ikon: <CornerUpLeft className="h-4 w-4" />, tekst: t("timer.attestering.returner"), onClick: () => onReturnerDag?.(s.id) })}
           </>
         )}
+        {enKort && (laast(s) || egen) && jobbIkon(enKort)}
         {enKort && !s.attestertVisning && kortGjenaapne(enKort)}
         {laast(s) && !egen && (
           <Button size="sm" variant="secondary" className="whitespace-nowrap" onClick={() => setGjenaapneDag(s.id)} title={t("timer.attestering.tabell.gjenaapneDagen")} aria-label={t("timer.attestering.tabell.gjenaapneDagen")}>
@@ -825,7 +828,11 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
     // A2: hover på «N jobber» viser én blokk pr. jobb.
     return (
       <ProsjektHover jobber={dag.kort.map(hoverJobb)}>
-        <span data-antall-jobber="" className="block truncate font-normal text-gray-500">{deler.join(" · ")}</span>
+        <span data-antall-jobber="" className="flex min-w-0 items-center font-normal text-gray-500">
+          <span className="truncate">{deler.join(" · ")}</span>
+          {/* K3: én prikk pr. jobb i statusikonenes fargekode. RETUR 8 punkt 1: utenfor det som avkortes. */}
+          <StatusPrikker statuser={dag.kort.map(jobbStatusFor)} />
+        </span>
       </ProsjektHover>
     );
   };
@@ -1176,6 +1183,8 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
         </div>
       )}
 
+      {/* K3: forklaringen på statusikonene, over tabellen. */}
+      {dager.length > 0 && <StatusForklaring />}
       {dager.length === 0 ? (
         <div className="rounded-lg border border-gray-200 bg-white p-12 text-center text-sm text-gray-500">{t("timer.attestering.ingenSedler")}</div>
       ) : (

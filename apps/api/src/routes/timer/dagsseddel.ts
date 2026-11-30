@@ -3,6 +3,7 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { Prisma, type PrismaClient as PrismaClientTimer } from "@sitedoc/db-timer";
 import { prisma } from "@sitedoc/db";
+import { attestantFelt, hentAttestantNavn, mottakerUtenProsjekt, type AttesteresAv } from "../../services/timer/attestantStatus";
 import { router, protectedProcedure } from "../../trpc/trpc";
 import { NokkelFeil, nokkelFeil, type FeilParam } from "../../trpc/feilformat";
 import type { Context } from "../../trpc/context";
@@ -475,6 +476,11 @@ async function kanAttestereFravaer(
  * (w10b): tilgang til prosjektet (`verifiserProsjektmedlem`). I tillegg ser firma-admin i sedelens firma
  * (lønnsansvarlig) navnene på alle sedelens rader — de står allerede i firmalista
  * (`hentTilAttesteringFirma`), så detaljen viser ikke mindre. Rad uten prosjekt (fravær): synlig.
+ *
+ * RETUR 8 punkt 4 (Kenneth 2026-11-30, «2 ja»): den som ser sedelen og er aktivt medlem av
+ * sedelens firma, ser også navnet når prosjektet eies av samme firma (`Project.primaryOrganizationId`),
+ * uten prosjektmedlemskap. Prosjekt eid av et annet firma (eller uten eier): som før. Gir ingen
+ * ny tilgang til sedler — kalleren har allerede sjekket at brukeren får se sedelen.
  */
 async function navnSynlighet(
   userId: string,
@@ -482,13 +488,28 @@ async function navnSynlighet(
   prosjektIder: Iterable<string>,
 ): Promise<(organizationId: string, projectId: string | null | undefined) => boolean> {
   const orgIder = Array.from(new Set(sedelOrgIder));
-  const [medTilgang, adminSvar] = await Promise.all([
-    prosjekterMedTilgang(userId, prosjektIder),
+  const unikeProsjekter = Array.from(new Set(prosjektIder));
+  const [medTilgang, adminSvar, medlemskap, eiere] = await Promise.all([
+    prosjekterMedTilgang(userId, unikeProsjekter),
     Promise.all(orgIder.map(async (org) => [org, await kanAttestereFravaer(userId, org, [])] as const)),
+    orgIder.length
+      ? prisma.organizationMember.findMany({
+          where: { userId, organizationId: { in: orgIder }, status: { not: "deaktivert" } },
+          select: { organizationId: true },
+        })
+      : Promise.resolve([]),
+    unikeProsjekter.length
+      ? prisma.project.findMany({ where: { id: { in: unikeProsjekter } }, select: { id: true, primaryOrganizationId: true } })
+      : Promise.resolve([]),
   ]);
   const adminI = new Set(adminSvar.filter(([, ok]) => ok).map(([org]) => org));
+  const medlemI = new Set(medlemskap.map((m) => m.organizationId));
+  const eier = new Map(eiere.map((p) => [p.id, p.primaryOrganizationId]));
   return (organizationId, projectId) =>
-    !projectId || adminI.has(organizationId) || medTilgang.has(projectId);
+    !projectId ||
+    adminI.has(organizationId) ||
+    medTilgang.has(projectId) ||
+    (medlemI.has(organizationId) && eier.get(projectId) === organizationId);
 }
 
 /** Vedlegget attestanten får åpne: signert URL (aldri rå `/uploads/`-sti, S1). */
@@ -626,6 +647,39 @@ function utenProsjektAttesteresAv(
 ): UtenProsjektAttesteresAv {
   if (kanAttestere) return null;
   return timer.some((r) => r.projectId === null && r.attestertStatus !== "erstattet") ? "lonnsansvarlig" : null;
+}
+
+/**
+ * RETUR K3 V1: mottakeren for radene UTEN prosjekt pr. sedel — timerradene (fravær/reise, T1 via
+ * `utenProsjektArtForRader`) og «Ingen»-tillegget (alltid «tillegg», RETUR 6 punkt 3). Samme regel
+ * som `kanAttestereFravaer`, men for raden, ikke for seeren. Firmavalget leses fra SEDELENS firma.
+ */
+async function utenProsjektMottakerPrSedel(
+  sedler: readonly {
+    id: string;
+    organizationId: string;
+    timer: readonly { projectId: string | null; attestertStatus?: string | null; erReise?: boolean | null }[];
+  }[],
+): Promise<Map<string, { timer: AttesteresAv; tillegg: AttesteresAv }>> {
+  const orgIder = Array.from(new Set(sedler.map((s) => s.organizationId)));
+  const innst = orgIder.length
+    ? await prisma.organizationSetting.findMany({
+        where: { organizationId: { in: orgIder } },
+        select: { organizationId: true, fravaerAttesteresAvProsjektleder: true },
+      })
+    : [];
+  const valgPaa = new Set(innst.filter((i) => i.fravaerAttesteresAvProsjektleder).map((i) => i.organizationId));
+  const ut = new Map<string, { timer: AttesteresAv; tillegg: AttesteresAv }>();
+  for (const s of sedler) {
+    const aktive = s.timer.filter((r) => r.attestertStatus !== "erstattet");
+    const antall = new Set(aktive.flatMap((r) => (r.projectId ? [r.projectId] : []))).size;
+    const firmavalg = valgPaa.has(s.organizationId);
+    ut.set(s.id, {
+      timer: mottakerUtenProsjekt(utenProsjektArtForRader(aktive), antall, firmavalg),
+      tillegg: mottakerUtenProsjekt("tillegg", antall, firmavalg),
+    });
+  }
+  return ut;
 }
 
 /**
@@ -9526,6 +9580,11 @@ export const dagsseddelRouter = router({
         return { ...u, regnestykke: { ...u.regnestykke, dager: u.regnestykke.dager.filter((d) => sett.has(d.dato)) } };
       };
 
+      const attestantNavn = await hentAttestantNavn(
+        prisma,
+        sedler.flatMap((s) => [...s.timer, ...s.tillegg, ...s.maskiner]),
+      );
+      const mottakerPrSedel = await utenProsjektMottakerPrSedel(sedler);
       return sedler.map((s) => {
         // Første rad MED prosjekt (fravær uten prosjekt bærer ikke sedelens prosjekt).
         const projectId = s.timer.find((r) => r.projectId)?.projectId ?? null;
@@ -9547,17 +9606,22 @@ export const dagsseddelRouter = router({
           effektivDagsnormMap.get(isoDato) ?? 0,
         );
         const ukenorm = ukenormMap.get(mandagIso(s.dato)) ?? 0;
+        // K3: hvem attesterte / hvem raden går til (statusikonet).
+        const mottaker = mottakerPrSedel.get(s.id);
         const timerMedProsjekt = s.timer.map((r) => ({
           ...berikRad(kort, r, synlig(s.organizationId, r.projectId)),
           project: prosjektFor(r.projectId),
+          ...attestantFelt(r, attestantNavn, ctx.userId, mottaker?.timer),
         }));
         const tilleggMedProsjekt = s.tillegg.map((r) => ({
           ...berikRad(kort, r, synlig(s.organizationId, r.projectId)),
           project: prosjektFor(r.projectId),
+          ...attestantFelt(r, attestantNavn, ctx.userId, mottaker?.tillegg),
         }));
         const maskinerMedProsjekt = s.maskiner.map((r) => ({
           ...berikMaskinRad(kort, r, s.timer, synlig(s.organizationId, r.projectId)),
           project: prosjektFor(r.projectId),
+          ...attestantFelt(r, attestantNavn, ctx.userId),
         }));
         return {
           ...s,
@@ -9898,17 +9962,23 @@ export const dagsseddelRouter = router({
       );
       const prosjektFor = (pid: string | null) =>
         pid && navnSynlig(pid) ? (prosjektMap.get(pid) ?? utleggProsjektMap.get(pid) ?? null) : null;
+      // K3: hvem attesterte / hvem raden går til (statusikonet).
+      const attestantNavn = await hentAttestantNavn(prisma, [...timer, ...tillegg, ...maskiner]);
+      const mottaker = (await utenProsjektMottakerPrSedel([{ id: sheet.id, organizationId: sheet.organizationId, timer }])).get(sheet.id);
       const timerMedProsjekt = timer.map((r) => ({
         ...berikRad(kortBerikelse, r, navnSynlig(r.projectId)),
         project: prosjektFor(r.projectId),
+        ...attestantFelt(r, attestantNavn, ctx.userId, mottaker?.timer),
       }));
       const tilleggMedProsjekt = tillegg.map((r) => ({
         ...berikRad(kortBerikelse, r, navnSynlig(r.projectId)),
         project: prosjektFor(r.projectId),
+        ...attestantFelt(r, attestantNavn, ctx.userId, mottaker?.tillegg),
       }));
       const maskinerMedProsjekt = maskiner.map((r) => ({
         ...berikMaskinRad(kortBerikelse, r, timer, navnSynlig(r.projectId)),
         project: prosjektFor(r.projectId),
+        ...attestantFelt(r, attestantNavn, ctx.userId),
       }));
       // Ordre d2b-3 (d): kvitteringene, bare på rader brukeren kan attestere.
       const utleggVedlegg = await utleggVedleggForAttestant(
