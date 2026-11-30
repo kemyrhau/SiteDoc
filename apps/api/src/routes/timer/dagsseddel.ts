@@ -30,6 +30,7 @@ import {
   erFirmaAdmin,
   aktivtProsjektmedlemWhere,
   aktivtMedlemWhere,
+  prosjektTilhørerFirmaWhere,
 } from "../../trpc/tilgangskontroll";
 import { krevTimerAktivert, hentEffektivArbeidstid } from "../../services/timer";
 import {
@@ -9394,19 +9395,20 @@ export const dagsseddelRouter = router({
       const omfang = await krevAttesteringsOmfang(ctx.userId, input.organizationId);
       const leder = omfang.type === "prosjekter";
 
+      // Ordre 2026-11-30 (Kenneth «Ja, bestill»): firmaets prosjekter = eier ∪ deltaker
+      // (`prosjektTilhørerFirmaWhere`, samme regel som prosjektvelgeren). Kun deltakerraden slapp
+      // ut prosjekter firmaet eier uten `ProjectOrganization` — bl.a. «Internt arbeid» og
+      // «Verksted/maskinvedlikehold» fra `seedInterneProsjekter`.
       const prosjekter = await ctx.prisma.project.findMany({
         where:
           omfang.type === "prosjekter"
             ? { id: { in: omfang.prosjektIder } }
-            : {
-                projectOrganizations: {
-                  some: { organizationId: input.organizationId },
-                },
-              },
+            : prosjektTilhørerFirmaWhere(input.organizationId),
         select: { id: true, name: true, projectNumber: true, internalProjectNumber: true },
       });
       const prosjektIder = prosjekter.map((p) => p.id);
-      if (prosjektIder.length === 0) return [];
+      // Firma-admin uten prosjekter har likevel sedler med bare «uten prosjekt» (fravær, tillegg).
+      if (leder && prosjektIder.length === 0) return [];
 
       // T7-4f-3: dato-range-filter for uke-navigasjon. Bruker DateTime-instanser
       // med UTC for ren grense — DailySheet.dato lagres som timestamp.
