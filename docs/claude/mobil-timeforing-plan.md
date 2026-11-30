@@ -370,7 +370,7 @@ Ingenting er bestilt. «Mobil venter på web» står til Kenneth har godkjent ti
 | **G1** | GPS-forslaget legger reisen i jobbens kort lokalt, med test for lik byggeplass | `apps/mobile` | M3 (samme filer). Migreringene i MG6 kjørt i prod | Ingen | OTA |
 | **M4** | **Kortet som skjema** (B89 ja), § 3.1 steg 1–14: ny dag med ett trykk og forhåndsutfylt kort 1 (MW1–MW3); «+ Registrer timer» for kort 2 og 3 med fra = forrige til og ny kort-id (MW4); feltene Fra, Til, Pause og Timer (MW5); underprosjekt i kortet; knappene «+ Reise», «+ Maskin», «+ Vare» og «+ Tillegg/utlegg» i hvert kort (MW6). Egen detaljspec med bilder før bestilling | `apps/mobile` | M3, M8 | Ingen | OTA |
 | **AK1** | **Kortets aktivitet** (B92 ja): aktiviteten i kortets hode på PC, telefon og i attesteringen; én aktivitet pr. kort, kontrollert på serveren | `apps/web`, `apps/api`, `apps/mobile` | **B92.** Telefondelen går med M4 | Ingen | OTA |
-| **M5** | «Del opp» som web-attesteringen (`delJobb`, vedtatt § 9.6) og «Flytt til …» med web sine ord og vinduer; flytting tar med tillegg og utlegg; krever nett | `apps/mobile` | M4 | Ingen | OTA |
+| **M5** | «Del opp» som kortene A og B (§ 9.6, punkt 1–6), delt lokalt; bare synket vare krever nett. «Flytt til …» med web sine ord og vinduer; flytting tar med tillegg og utlegg | `apps/mobile` | M4 | Ingen | OTA |
 | **M6** | Slett viser hva som blir slettet. Kladd i dagskort-modus legger slettemarkør (funn, MP19) | `apps/mobile` | M4 | Ingen | OTA |
 | **M7** | Varer uten nett: endre, slette og flytte legges i kø | `apps/mobile` | — | Ingen | OTA |
 | **G2** | **GPS-dagen som kort**, § 4.3: ett kort pr. besøk med besøkets prosjekt, byggeplass og tid (= L4-B); hvert kort i «Bekreft dagen» er M4-skjemaet med egne felt for prosjekt, byggeplass, underprosjekt og aktivitet og egne knapper for maskin, vare og tillegg/utlegg; «Del til eget kort» gir det nye kortet egne felt; et GPS-kort gjenbruker aldri et kort som står på dagen (MG13). Egen detaljspec med bilder før bestilling | `apps/mobile` | M4, G1 | Ingen | OTA |
@@ -560,37 +560,52 @@ er ikke antatt; det står som spørsmål B94–B98.
 Vinduene hører til **M4** (kortet som skjema, § 6) og bygges etter at B94–B98 er besvart. Ingen migrering; OTA.
 Detaljspec med bilder pr. vindu før bestilling, som M4 krever.
 
-### 9.6 «Del opp» = samme som web (VEDTAK 2026-11-30, 🔴 ikke bygget)
+### 9.6 «Del opp» på telefonen = kortene A og B, delt lokalt (ENDELIG VEDTAK 2026-11-30, 🔴 ikke bygget)
 
-> **Kenneth 2026-11-30, ordrett:** *«Ja samme som Webb. Dersom telefonen mangler tilgang til serveren, kan vi begrense
-> funksjoner mens vi venter på en tilkobling. Vi må i tilfelle da informere bruker om at nett er nødvendig»*
->
-> Svar på: «Skal appen få samme «Del opp» som web, og erstatte dagens rad-deling i prosjektkortet?» Web-valget
-> bak: *«Personlig liker bedre oppdelingen i attestering vininduet»*.
+> **Kenneth 2026-11-30, ordrett (endelig):** *«det jeg liker med den andre varianten -> det er oversiktligheten på
+> radnivå. i dette splittvinduet er det vanskelig å holde styr på hva som er med hvor … timeradene er samlet oppe,
+> tillegsinformasjon er blandet under -> krever mer konsentrasjon»*. På «Skal kortene A og B med punkt 1–6 være malen
+> overalt?»: *«ja, jeg mener det -> så slipper brukere å lære ny måte i ulike vinduer»*. Om nett: *«Benytt lokal
+> variant dersom den dekker behovet»*.
 
-**Vedtatt:**
-- **Samme «Del opp» som web-attesteringen.** Serveren deler jobben (`delJobb`, `apps/api/src/routes/timer/dagsseddel.ts:10357`).
-  Den erstatter dagens rad-deling på timeraden i prosjektkortet (ORDRE 36b, `TD/TimerSeksjon.tsx:1071`,
-  `delOppLokal.ts`; MP15 i § 2.4).
-- **Ett klokkeslett:** jobben deles ved ett klokkeslett, og kort B blir et eget prosjektkort.
-- **Linjene følger med etter valg:** hver linje (maskin, vare, tillegg, utlegg og reise) får «→ Kort B» / «← Kort A».
-- **«Angre del opp»** er med.
-- **Kortene står under hverandre.**
-- **Vinduet** er av samme type som vare-vinduet (§ 9.1, `relay/bilder/mobil-vindu-design-2026-11-30/`).
+**Malen** er kortene A og B med punkt 1–6 i [web § 4.21 B](web-timeforing/4-21-en-variant-oppdeling.md), samme på web
+og telefon:
+- **Starten:** «Del opp» på kortets fra–til. Ett klokkeslett gir Kort A og Kort B; Kort B er et eget prosjektkort.
+- **Linjene** (maskin, vare, tillegg, utlegg, reise) står i kortet tiden deres hører til (`beregnDelOppFordeling`).
+  «→ Kort B» / «← Kort A» flytter det som er feil; vare spør om mengde.
+- **Prosjekt og byggeplass** byttes på hvert kort. Lønnsart rettes på kortets linje.
+- **Pause** fordeles med `splittPause`.
+- **«Angre del opp»** står igjen etter omlasting.
+- **Kortene står under hverandre.** Vinduet er av samme type som vare-vinduet (§ 9.1).
+- **Splitt-vinduet** (`SplittRadModal`, ✂ på timerad og maskinrad) fases ut.
 
-**Uten nett:**
-- «Del opp», flytting og angre krever server.
-- Uten tilkobling er funksjonen begrenset, og brukeren får beskjed om at nett er nødvendig.
-- Regelen flyttes **ikke** til shared for lokal deling. Telefonen deler aldri lokalt.
+**Uten nett:** det som kan bygges lokalt, bygges lokalt. Bare det som krever server, begrenses, og da får brukeren
+beskjed om at nett er nødvendig.
 
-**Ikke målt ennå.** Web-versjonen for arbeideren er under arbeid (w1). Når den er merget, måles § 9 mot den nye koden
-og legges fram sammen med B94–B98. Ordlyden i meldingen uten nett og hvilke knapper som blir grå, avgjøres da.
+**Målt — hva den lokale delingen har og mangler for kortene** (develop @ `6673b2a2`; `SR` =
+`apps/mobile/src/components/timer-detalj/SplittRadModal.tsx`):
 
-**Én variant for web og telefon:** [web § 4.21](web-timeforing/4-21-en-variant-oppdeling.md) (vedtatt 2026-11-30:
-«Del opp» i alle splitt-vinduer) endrer ikke dette vedtaket. B107 gjelder «Del til eget kort» i Bekreft dag.
+| Punkt | Lokalt i dag | Lokalt etter | Uten nett |
+|---|---|---|---|
+| 1 Kort A/B | Splitt-vindu med deler i samme kort (`SR:88-94`, `splittDelVerdier` `apps/mobile/src/utils/splittFravaer.ts:33`) | Del ved klokkeslett med `planleggJobbDeling` (flyttes til shared, § 4.21 E). Kort B får ny lokal kort-id | Virker |
+| 2 Linjer i riktig kort | `beregnDelOppFordeling` og `planleggDelOppLokalt` (`delOppLokal.ts`) brukes alt i splitt-vinduet | Samme regel og skriving, med Kort B sin kort-id | Virker, unntatt synket vare |
+| Flytt «→ Kort B» | Finnes ikke | Lokal skriving av linjens kort; vare med `delVareMengde` (shared, § 4.21 E) | Virker, unntatt synket vare |
+| 3 Prosjekt/byggeplass pr. kort | Delene arver radens (`SR:451-464`) | Velgerne finnes lokalt (`prosjektLocal`, `byggeplassLocal`, `externalCostObjectLocal`) | Virker |
+| 4 Pause | Blir på del 1 (`SR:438-448`) | `fordelPauseVedSplitt` (shared) med pausevinduet fra `matpauseKontekst` (`apps/mobile/src/services/matpause.ts:74`) | Virker |
+| 5 Angre etter omlasting | Finnes ikke | Telefonen lagrer paret og tilstanden før delingen i en ny lokal SQLite-tabell (ikke Prisma). «Angre del opp» setter den tilbake; deler som alt er sendt, slettes ved neste synk (`slettedeRaderLocal`) | Virker |
+| Synket vare | Rettes på nett før noe lagres (`SR:397-420`) | Som i dag | Blir i A, med beskjed (`timer.splitt.folgerMed.vareSynketOffline`) |
 
-**B103 — Hva skjer med eksisterende delte rader fra dagens rad-deling?** (målt i web § 4.21: de er vanlige rader
-uten markør; anbefaling «la stå». Spørsmålet stilles der)
-- *Skjermen i dag:* en rad delt på telefonen er to timerader i samme kort, med samme kort-id (MP15).
-- *Spørsmålet:* skal de stå som de er, kunne slås sammen eller vises som delt jobb? Svaret krever måling av hvordan
-  delte rader ser ut i databasen mot `delJobb`, og legges fram med skjerm i dag / ved ja / ved nei.
+**Det som krever server, er bare den synkede varen.** Resten virker uten nett.
+
+**B110 — Skal en deling gjort på telefonen vises som par (Kort A/B med «Angre del opp») også på web?**
+- *Skjermen i dag:* en deling på telefonen sendes som vanlige rader (`syncBatch`). Web ser to kort uten par og uten
+  angre.
+- *Ved ja:* synken tar med paret (Kort A og Kort B), og serveren logger det som web-delingen (Activity `del_jobb`).
+  Da viser attesteringen og prosjektkortet på web paret og «Angre del opp» (`delOppPar`, § 4.21 E). Serveren må utvides.
+- *Ved nei:* paret og angre finnes bare på telefonen som delte. På web er det to vanlige kort; linjer flyttes med
+  «Flytt til …».
+- *Anbefaling:* ja. Kenneth vil ha én måte i alle vinduer, og attestanten må kunne angre en feil deling uansett hvor
+  den ble gjort.
+
+**B103** (eksisterende delte rader): se [web § 4.21 D](web-timeforing/4-21-en-variant-oppdeling.md). Anbefaling
+«la stå».

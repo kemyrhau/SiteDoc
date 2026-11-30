@@ -3,8 +3,16 @@
 
 ### 4.21 «Del opp» i alle splitt-vinduer — innføring
 
-🔴 **VEDTATT 2026-11-30: attesteringens «Del opp» i alle splitt-vinduer, ikke bygget.** Web og telefon, arbeider og
-attestant. Ingen kode bestilt. Spørsmålene B103 og B105–B108 er åpne. § E: én versjon som mal.
+🔴 **ENDELIG VEDTAK 2026-11-30: malen er kortene A og B («Del opp») med punkt 1–6 (§ B), ikke bygget.** Web og
+telefon, arbeider og attestant. Splitt-vinduet (`SplittRadModal`) fases ut overalt. B105, B106 og B108 er avgjort av
+punkt 1–6 (§ D). B107 og B103 er åpne. Web-innføringen beskrives av w1; telefonen i
+[mobil-timeforing-plan.md § 9.6](../mobil-timeforing-plan.md).
+
+> **Kenneth 2026-11-30, ordrett (endelig):** *«det jeg liker med den andre varianten -> det er oversiktligheten på
+> radnivå. i dette splittvinduet er det vanskelig å holde styr på hva som er med hvor … timeradene er samlet oppe,
+> tillegsinformasjon er blandet under -> krever mer konsentrasjon»*. På «Skal kortene A og B med punkt 1–6 være malen
+> overalt?»: *«ja, jeg mener det -> så slipper brukere å lære ny måte i ulike vinduer»*. Det snur et mellomvedtak
+> samme dag om at splitt-vinduet med «Følger med» skulle være malen.
 
 > **Kenneth 2026-11-30, ordrett** (testpanel runde 21):
 > - steg 9: *«vi har to varianter av splitting av timer -> jeg ønsker en variant. en i attestering og en annen i
@@ -62,13 +70,24 @@ sidens minne (`delPar` i useState, `DS:449` på `19947f9c`, steg 6). Serveren ha
 settes ikke). De er vanlige rader og kan ikke skilles fra rader ført for hånd. Rader fra «Del opp» og attestantens ✂
 har `parentRadId` og historikk. Ingen variant-bytte trenger å røre noen av dem.
 
-#### B. Vedtatt variant — attesteringens «Del opp»
+#### B. Vedtatt variant — kortene A og B, punkt 1–6
 
-Det Kenneth så på test (`RP:393-402, 893-1019`, flytt `D:10690`, angre `D:10910`):
+**Punkt 1–6** (orkestrators ordre til w1, 2026-11-30, etter Kenneths endelige vedtak):
+1. **Struktur:** hver del er et eget kort med alle sine felt (fra–til, lønnsart, maskin, vare, reise, tillegg,
+   utlegg). Linjer flyttes med «→ Kort B» / «← Kort A», vare med mengde.
+2. **Riktig kort ved deling:** linjene plasseres i kortet der tiden deres hører hjemme, med `beregnDelOppFordeling`
+   (`packages/shared/src/utils/delOppTimerad.ts:236`, samme regel som «Følger med»). I dag blir alt i A
+   (`D:10618-10645`). Brukeren flytter bare det som er feil.
+3. **Prosjekt og byggeplass** kan byttes på hvert kort.
+4. **Pause** fordeles med `splittPause` (`ca9f12e7`).
+5. **«Angre del opp»** står igjen etter omlasting. Paret utledes fra data, ikke fra sidens minne.
+6. **Én komponent** for attestering, prosjektkort og dagskort. Splitt-vinduet fases ut overalt, også ✂ på maskinrad.
+
+**Det Kenneth så på test, og som punkt 1–6 bygger på** (`RP:393-402, 893-1019`, flytt `D:10690`, angre `D:10910`):
 - **Starten:** «Del opp» på kortets Fra–til-linje. Vinduet har ett klokkeslett, timer for Kort A og Kort B,
   underprosjekt for B og maskintimer A/B.
 - **Etter delingen:** Kort A og Kort B med de samme åtte linjene (Fra–til, Lønnsart, Hva gjorde du?, Maskiner, Varer,
-  Tillegg, Utlegg, Reise). Hver linje har «→ Kort B» / «← Kort A»; en vare spør om mengde («Til Kort B: 1,00 av 3,00
+  Tillegg, Utlegg, Reise). Linjene står i kortet tiden deres hører til (punkt 2). Hver linje har «→ Kort B» / «← Kort A»; en vare spør om mengde («Til Kort B: 1,00 av 3,00
   m3 · 2,00 m3 blir i Kort A»). Kort B har «Angre del opp».
 - **Plassering:** side om side på web, som i attesteringen. Under hverandre på telefonen (§ 9.6).
 - **Pausen:** én regel i alle innganger — delen med størst overlapp mot pausevinduet bærer pausen (`SP:46-59`,
@@ -81,19 +100,19 @@ Det Kenneth så på test (`RP:393-402, 893-1019`, flytt `D:10690`, angre `D:1091
 
 | Inngang i dag | Hvor | Erstattes av | Kan ikke erstattes i dag |
 |---|---|---|---|
-| ✂ «Splitt timer-rad», attestant (`splittRad`) | Lønnsart-linja i attesteringens kort (`RP:278-290`, `AT:1265`); gammel visning `AttesteringDetalj_Edit.tsx:550` | «Del opp» på Fra–til, som står i samme kort. ✂ fjernes | Del på **annet prosjekt** (B106). Del med **egen lønnsart** (B108). Flere enn to deler: del Kort B igjen |
-| ✂ «Splitt maskin-rad», attestant og arbeider | `AT:1266`; `DS:1492, 2261` | Maskintimer fordeles A/B i «Del opp», eller maskinen flyttes med «→ Kort B». ✂ fjernes (B105) | Dele maskinen uten å dele jobben (B105) |
-| ✂ på tilleggsrad, attestant | `AT:1267` | Tillegget flyttes med «→ Kort B». ✂ fjernes (B105) | Dele ett tillegg i to |
+| ✂ «Splitt timer-rad», attestant (`splittRad`) | Lønnsart-linja i attesteringens kort (`RP:278-290`, `AT:1265`); gammel visning `AttesteringDetalj_Edit.tsx:550` | «Del opp» på Fra–til, som står i samme kort. ✂ fjernes. Annet prosjekt eller byggeplass byttes på kortet (punkt 3); lønnsart rettes på kortets Lønnsart-linje (punkt 1) | Flere enn to deler: del Kort B igjen |
+| ✂ «Splitt maskin-rad», attestant og arbeider | `AT:1266`; `DS:1492, 2261` | Maskintimer fordeles A/B i «Del opp», eller maskinen flyttes med «→ Kort B». ✂ fjernes (punkt 6) | Dele maskinen uten å dele jobben; timene rettes på maskinraden (✏) |
+| ✂ på tilleggsrad, attestant | `AT:1267` | Tillegget flyttes med «→ Kort B». ✂ fjernes (punkt 6) | Dele ett tillegg i to |
 | ✂ «Splitt timer-rad», arbeider i dagskort (`splittRadEier`) | `DS:2207-2280`, ✂ `DS:3924, 4172, 4283, 4416` | «Del opp» for eieren på utkast/retur (`krevDelJobbTilgang`, finnes på w1). ✂ fjernes | Som første rad. **Ikke målt:** hvordan dagskortet viser Kort B i dagskort-modus; måles i ordren |
 | Prosjektkortet, w1 (`19947f9c`) | «Del opp» `DS:2864-2877` og ✂ `DS:1470-1595, 4307` | «Del opp» blir; ✂ fjernes. Flytt-knappene hentes fra serveren | — |
-| Telefon, «Del opp raden» (`SplittRadModal`, `delOppLokal`, ORDRE 36b) | `M/TimerSeksjon.tsx:519, 1071-1073`, `RadHandlinger.tsx:49` | «Del opp» via serveren, krever nett (§ 9.6). Lokal deling fjernes | Deling uten nett (vedtatt § 9.6: brukeren får beskjed) |
+| Telefon, «Del opp raden» (`SplittRadModal`, `delOppLokal`, ORDRE 36b) | `M/TimerSeksjon.tsx:519, 1071-1073`, `RadHandlinger.tsx:49` | Kortene A og B, delt lokalt (§ 9.6). Splitt-vinduet fjernes, den lokale delingen blir | Synket vare uten nett (blir i A, med beskjed) |
 | Telefon, «Del til eget kort» i Bekreft dag (`DelKortModal`) | `bekreft-dag.tsx:1613`, `kortIdForslag.ts:125` | B107 | Deler et forslag som ikke er lagret |
 
 **Fjernes (meldt):** ✂ «Splitt timer-rad» i attestering, dagskort og prosjektkort; ✂ på maskin- og tilleggsrad;
-telefonens lokale «Del opp raden». Det ✂ kan og «Del opp» ikke kan, står som B106 og B108.
+telefonens splitt-vindu («Del opp raden»). Det ✂ kunne (annet prosjekt, egen lønnsart) gjøres nå på kortet (punkt 1 og 3).
 
-**Mobil-vedtaket § 9.6** står ved lag. Målingen endrer det bare på ett punkt: Bekreft dag har en lokal deling av et
-*forslag* (B107).
+**Telefonen** ([§ 9.6](../mobil-timeforing-plan.md)): samme kort, delt lokalt. Bekreft dag har i tillegg en lokal deling
+av et *forslag* (B107).
 
 #### E. Én versjon som mal — komponenter, felles regel og server (🔴 ikke bygget)
 
@@ -132,7 +151,8 @@ overalt):
 - **Bruksstedene:** attesteringen (`RegistreringPanel`, `AttesteringTabell`), prosjektkortet og dagskortet (`[id]/page.tsx`)
   bruker familien. Ingen egen innpakning med egen logikk.
 - **Fjernes når familien er på plass:** `ProsjektkortDelOpp.tsx` (hele), `DelOpp.tsx` i `attestering/` (flyttes),
-  den egne flytt- og angre-koden i `RegistreringPanel.tsx`, og `aapenKort.par`/`delPar`.
+  den egne flytt- og angre-koden i `RegistreringPanel.tsx`, `aapenKort.par`/`delPar`, og `SplittRadModal` med alle ✂
+  (punkt 6).
 
 **Felles regel — `packages/shared/src/utils/delOpp.ts`** (ny), brukt av server, web og telefon:
 - **Flyttes fra api:** `planleggJobbDeling` med typene `JobbTimerRad`, `JobbDeltRad`, `JobbDelingPlan`,
@@ -149,56 +169,40 @@ overalt):
 **Server — én prosedyre-familie** (som w1 har gjort): `delJobb`, `flyttLinjeTilKort` og `angreDelJobb` bak
 `krevDelJobbTilgang` (w1 `D:943`). Endringer:
 - `delJobb` importerer `planleggJobbDeling` fra shared, og `flyttLinjeTilKort` bruker `delVareMengde`.
+- **Punkt 2:** `delJobb` plasserer maskin, vare, tillegg, utlegg og reise med `beregnDelOppFordeling` i stedet for å
+  la alt bli i A (`D:10618-10645`). Maskintimene i vinduet blir forslaget fra samme regel.
+- **Punkt 3:** prosjekt og byggeplass kan byttes på hvert kort etter delingen. I dag kan Kort B bare bytte
+  underprosjekt (`validerEcoForFlytt`, `D:10381`). w1 måler hvilken prosedyre som gjør det; attestanten må ha rett på
+  begge prosjektene.
 - **Nytt felt `delOppPar: { kortIdA, kortIdB }[]`** på sedelen, i `hentMedId` og i attesteringens liste. Det leses fra
   Activity `del_jobb`, samme kilde som `angreDelOppKort` (`angreDelOpp.ts`, `delOppOpphav` `:118`). Det gir paret
   etter omlasting. `angreDelOppKort` kan bli stående som i dag eller utledes av det nye feltet.
 
 **Telefonen** kan ikke bruke web-komponentene (React Native). Den får samme oppbygging og navn i
 `apps/mobile/src/components/timer/del-opp/` (`DelOppVindu`, `DelOppKortPar`, `FlyttTilKort`, `AngreDelOpp`,
-`useDelOppPar`), samme regel fra `delOpp.ts` og samme prosedyrer (§ 9.6). Vinduet har samme type som vare-vinduet.
-Kortene står under hverandre.
+`useDelOppPar`) og samme regel fra `delOpp.ts`, men deler lokalt (§ 9.6: «Benytt lokal variant dersom den dekker
+behovet»). Vinduet har samme type som vare-vinduet. Kortene står under hverandre.
 
 **Rekkefølge:** shared-regelen og `delOppPar` først (server), så web-familien med attesteringen som første bruker,
 så prosjektkort og dagskort, så telefonen (M5). w1 sin retur bruker familien fullt ut (orkestrators ordre til w1).
 
 #### D. Spørsmål til Kenneth
 
-**B105 — Skal ✂ på maskinrad (og tilleggsrad) bort?**
-- *Skjermen i dag:* ✂ på maskinraden deler maskinen alene i nye rader med egne timer (attestant og arbeider).
-  Tilleggsraden har ✂ i attesteringen.
-- *Ved ja:* ✂ forsvinner på maskin og tillegg (meldt). Maskinen følger timeraden: timene fordeles A/B når jobben
-  deles, eller maskinen flyttes med «→ Kort B». Skal timene på en maskin endres uten å dele jobben, redigeres
-  maskinraden (✏).
-- *Ved nei:* ✂ blir stående på maskin og tillegg ved siden av «Del opp». Da er det to splitt-vinduer igjen.
-- *Anbefaling:* ja. Maskinen hører til jobben den står på (maskin = antall timer etter skjønn, vedtak 2026-11-21), og
-  ja gir én variant.
-
-**B106 — Skal Kort B kunne være et annet prosjekt?**
-- *Skjermen i dag:* «Del opp» lar Kort B bytte bare underprosjekt (`validerEcoForFlytt`, `D:10381`). ✂ lar en del gå
-  til et annet prosjekt (`D:11973-11996`).
-- *Ved ja:* vinduet får nedtrekk for prosjekt på Kort B. Attestanten må ha attesteringsrett på begge prosjektene.
-  Serveren må utvides.
-- *Ved nei:* Kort B er alltid samme prosjekt. Feilført prosjekt rettes ved å endre prosjekt på raden.
-- *Anbefaling:* ja. Det er det ✂ brukes til ved feilført prosjekt i dag, og uten det forsvinner en funksjon.
-
-**B108 — Skal Kort B kunne få egen lønnsart i «Del opp»-vinduet?**
-- *Skjermen i dag:* ✂ har lønnsart pr. del, f.eks. 07–15 timelønn og 15–17 overtid 50 %. «Del opp» beholder
-  lønnsarten; den rettes på Lønnsart-linja i kortet etterpå (✏; attestant `rettRadFelt`, `D:11547`, felt
-  `lonnsartId` `D:11556`).
-- *Ved ja:* vinduet får et nedtrekk «Lønnsart» på Kort B. Ett steg.
-- *Ved nei:* del først, så ✏ på Lønnsart i Kort B. To steg, men vinduet er enklere.
-- *Anbefaling:* nei. Overtid regnes fra uka (ukeregnestykket), og lønnsart pr. del er sjelden. Retting på linja finnes
-  allerede i samme kort.
+**B105, B106 og B108 — avgjort av punkt 1–6 (2026-11-30):**
+- **B105** (✂ på maskin- og tilleggsrad bort): ja, punkt 6. Maskinen følger timeraden (punkt 2) eller flyttes med
+  «→ Kort B».
+- **B106** (Kort B annet prosjekt): ja, punkt 3. Prosjekt og byggeplass byttes på kortet, ikke i vinduet.
+- **B108** (egen lønnsart i vinduet): nei, punkt 1. Lønnsarten rettes på Kort B sin Lønnsart-linje.
 
 **B107 — Telefonen: skal «Del til eget kort» i Bekreft dag bli samme «Del opp»?**
 - *Skjermen i dag:* i Bekreft dag (GPS-veien) kan arbeideren dele et *forslag* i to kort ved et klokkeslett før noe er
   lagret. Det virker uten nett. «Slå sammen» angrer.
-- *Ved ja:* samme vindu og ord som «Del opp», men delingen gjelder forslaget og skjer lokalt. Den virker uten nett. Det
-  er et unntak fra «krever nett» i § 9.6, og gjelder bare det som ikke er lagret.
+- *Ved ja:* samme vindu og ord som «Del opp», men delingen gjelder forslaget og skjer lokalt. Den virker uten nett, som
+  «Del opp» ellers på telefonen (§ 9.6).
 - *Ved nei:* Bekreft dag beholder dagens «Del til eget kort» med eget vindu.
 - *Anbefaling:* ja. Samme vindu for brukeren; lokal fordi ingenting er lagret ennå.
 
-**B103 — Hva skjer med eksisterende delte rader?** (stilt i § 9.6, nå målt)
+**B103 — Hva skjer med eksisterende delte rader?** (w1 beskriver det også i sin løsningsbeskrivelse)
 - *Skjermen i dag:* rader fra arbeiderens ✂ og telefonens deling er vanlige rader uten markør. Rader fra «Del opp» og
   attestantens ✂ har `parentRadId` og historikk.
 - *Ved «la stå»:* ingenting endres. «Angre del opp» virker som før der den finnes.
