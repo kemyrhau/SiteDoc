@@ -586,8 +586,8 @@ Detaljspec med bilder pr. vindu før bestilling, som M4 krever.
 **Ikke målt ennå.** Web-versjonen for arbeideren er under arbeid (w1). Når den er merget, måles § 9 mot den nye koden
 og legges fram sammen med B94–B98. Ordlyden i meldingen uten nett og hvilke knapper som blir grå, avgjøres da.
 
-**Én variant for web og telefon:** forslaget i [web § 4.21](web-timeforing/4-21-en-variant-oppdeling.md) (B104–B107)
-endrer ikke dette vedtaket. B107 gjelder «Del til eget kort» i Bekreft dag.
+**Én variant for web og telefon:** [web § 4.21](web-timeforing/4-21-en-variant-oppdeling.md) (vedtatt 2026-11-30:
+«Del opp» i alle splitt-vinduer) endrer ikke dette vedtaket. B107 gjelder «Del til eget kort» i Bekreft dag.
 
 **B103 — Hva skjer med eksisterende delte rader fra dagens rad-deling?** (målt i web § 4.21: de er vanlige rader
 uten markør; anbefaling «la stå». Spørsmålet stilles der)

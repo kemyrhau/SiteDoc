@@ -55,14 +55,14 @@ td.r{text-align:right}
 .kort .l{display:flex;justify-content:space-between;font-size:11px;padding:2px 0;border-top:1px dashed #eef0f3;margin-top:2px}
 .fjern{text-decoration:line-through;color:#9ca3af}
 </style></head><body><div class="ark">
-<h1>Én variant av oppdeling av timer — dagens fire varianter og forslaget</h1>
-<div class="under">Eksempel fra testrunde 21: én jobb 07:00–15:00, pause 30 min, maskin Volvo EC220E 7,5 t og Smusstillegg, delt kl. 11:00. Skisse etter koden, ikke skjermbilde.</div>
+<h1>«Del opp» i alle splitt-vinduer — dagens fire innganger og den vedtatte varianten</h1>
+<div class="under">Eksempel fra testrunde 21: én jobb 07:00–15:00, pause 30 min, maskin Volvo EC220E 7,5 t og Smusstillegg, delt kl. 11:00. Vedtatt av Kenneth 2026-11-30: «Jeg ønsker den i alle splitt vinduer». Skisse etter koden, ikke skjermbilde.</div>
 
 <h2>I DAG</h2>
 <div class="rad4">
   <div>
     <div class="tittel"><span class="et">1</span> «Del opp» — attestering</div>
-    <div class="sub">Attestant, sendt dag. Prosjektkortet: samme vindu på w1-branchen (ikke merget).</div>
+    <div class="sub"><b>Valgt.</b> Attestant i dag; arbeideren får den (finnes på w1, ikke merget).</div>
     <div class="pc">
       <div class="vt">Del opp <span class="x">✕</span></div>
       <div class="lbl">Del ved kl.</div><span class="felt">11:00</span>
@@ -77,7 +77,7 @@ td.r{text-align:right}
   </div>
   <div>
     <div class="tittel"><span class="et">2</span> ✂ «Splitt timer-rad»</div>
-    <div class="sub">Attestant (sendt) og arbeider i dagskort og prosjektkort (utkast). Fri liste med deler.</div>
+    <div class="sub">Attestant og arbeider. <b>Fjernes → «Del opp».</b> Annet prosjekt: B106. Egen lønnsart: B108.</div>
     <div class="pc">
       <div class="vt">Splitt timer-rad <span class="x">✕</span></div>
       <div class="d" style="font-size:10.5px;color:var(--demp)">Original: Agent-testprosjekt · Timelønn · 07:00–15:00 · 7,5 t</div>
@@ -93,7 +93,7 @@ td.r{text-align:right}
   </div>
   <div>
     <div class="tittel"><span class="et">3</span> ✂ «Splitt maskin-rad»</div>
-    <div class="sub">Attestant og arbeider. Maskinen deles alene, uten timeraden.</div>
+    <div class="sub">Maskinen deles alene. <b>B105: fjernes</b> — maskinen følger timeraden.</div>
     <div class="pc">
       <div class="vt">Splitt maskin-rad <span class="x">✕</span></div>
       <div style="font-size:10.5px;color:var(--demp)">Original (referanse)<br>Prosjekt: Agent-testprosjekt · Antall timer: 4,0 t</div>
@@ -109,7 +109,7 @@ td.r{text-align:right}
   </div>
   <div>
     <div class="tittel"><span class="et">4</span> Mobil «Del opp raden»</div>
-    <div class="sub">Arbeider, dagskort og prosjektkort. Bare lokalt; deler timetallet, ikke klokka.</div>
+    <div class="sub">Bare lokalt. <b>Fjernes → «Del opp» via serveren</b> (§ 9.6, krever nett).</div>
     <div class="pc">
       <div class="mob">
         <div class="vt" style="font-size:12px">Del opp raden <span class="x">✕</span></div>
@@ -123,10 +123,10 @@ td.r{text-align:right}
   </div>
 </div>
 
-<h2>FORSLAG A — én «Del opp» overalt (attestant og arbeider, web og mobil)</h2>
+<h2>VEDTATT — attesteringens «Del opp» i alle splitt-vinduer (arbeider og attestant, web og telefon)</h2>
 <div class="rad3">
   <div>
-    <div class="tittel"><span class="et anb">A</span> Vinduet — samme innhold på web og telefon</div>
+    <div class="tittel"><span class="et anb">Vedtatt</span> Vinduet — samme innhold på web og telefon</div>
     <div class="sub">Telefonen: samme type vindu som vare-vinduet. ✂ på timerad, maskin og tillegg fjernes.</div>
     <div class="pc hoy">
       <div class="vt">Del opp jobben <span class="x">✕</span></div>
@@ -134,37 +134,39 @@ td.r{text-align:right}
       <div class="lbl">Del ved kl.</div><span class="felt">11:00</span>
       <div class="boks a"><div class="rw"><b>Kort A</b><span>07:00–11:00 · <b>4,0 t</b></span></div></div>
       <div class="boks b"><div class="rw"><b>Kort B</b><span>11:00–15:00 · <b>3,5 t</b> <span class="d">(pausen)</span></span></div>
-        <div class="rw"><span class="d">Prosjekt</span><span class="felt v">Agent-testprosjekt ▾</span></div>
+        <div class="rw"><span class="d">Prosjekt (ved ja på B106)</span><span class="felt v">Agent-testprosjekt ▾</span></div>
         <div class="rw"><span class="d">Underprosjekt</span><span class="felt v">Uten ▾</span></div></div>
       <div class="lbl">Følger med</div>
       <div class="rw"><span>Volvo EC220E</span><span>A <span class="felt v">4,0</span> B <span class="felt v">3,5</span></span></div>
       <div class="rw"><span>Smusstillegg</span><span><span class="chip on">A</span><span class="chip">B</span></span></div>
       <div class="rw"><span class="d">Reise</span><span class="d">blir i A</span></div>
       <div style="margin-top:10px"><span class="knapp">Del opp</span> <span class="knapp s">Avbryt</span></div>
-      <div class="merk g">Pausen følger pausevinduet overalt. Maskinen følger timeraden (timer fordeles her, aldri alene). Uten nett: «Del opp krever nett».</div>
+      <div class="merk g">Pausen følger pausevinduet overalt. Maskinen følger timeraden (B105). Uten nett: «Del opp krever nett».</div>
     </div>
   </div>
   <div>
-    <div class="tittel"><span class="et anb">A</span> Etter delingen — to kort under hverandre</div>
-    <div class="sub">Flytt og angre står på kortet og hentes fra serveren, så de overlever omlasting.</div>
+    <div class="tittel"><span class="et anb">Vedtatt</span> Etter delingen — Kort A og Kort B</div>
+    <div class="sub">Web: side om side, som i attesteringen. Telefon: under hverandre. Flytt og angre hentes fra serveren.</div>
     <div class="pc hoy">
       <div class="kort"><div class="h"><span>Kort A · Agent-testprosjekt</span><span>4,0 t</span></div>
         <div class="l"><span>Timelønn 07:00–11:00</span><span>4,0 t</span></div>
         <div class="l"><span>Volvo EC220E 4,0 t</span><span class="lnk">→ Kort B</span></div>
-        <div class="l"><span>Smusstillegg</span><span class="lnk">→ Kort B</span></div></div>
+        <div class="l"><span>Smusstillegg</span><span class="lnk">→ Kort B</span></div>
+        <div class="l"><span>Bærelag 0-22 3,00 m3</span><span class="lnk">→ Kort B</span></div>
+        <div class="l" style="background:#f9fafb"><span>Til Kort B: <span class="felt v">1,00</span> av 3,00 m3</span><span class="knapp" style="padding:1px 8px">Flytt</span></div></div>
       <div class="kort" style="border-color:var(--primar)"><div class="h"><span>Kort B · Agent-testprosjekt · Uten</span><span>3,5 t</span></div>
         <div class="l"><span>Timelønn 11:00–15:00 · pause 30</span><span>3,5 t</span></div>
         <div class="l"><span>Volvo EC220E 3,5 t</span><span class="lnk">← Kort A</span></div>
         <div style="margin-top:5px"><span class="lnk">↶ Angre del opp</span></div></div>
       <div class="lbl">Annen lønnsart på en del (i dag i ✂)</div>
-      <div style="font-size:11px">Rettes på raden i kort B etterpå, som annen retting (arbeider: rediger raden; attestant: retting ved attestering).</div>
+      <div style="font-size:11px">✏ på Lønnsart-linja i Kort B etterpå. Eller nedtrekk i vinduet ved ja på B108.</div>
       <div class="lbl">Tre deler</div>
       <div style="font-size:11px">Del kort B en gang til. Angre gjelder siste deling.</div>
       <div class="merk">I dag på w1-branchen: flytt-knappene forsvinner ved omlasting (delPar i sidens minne, runde 21 steg 6).</div>
     </div>
   </div>
   <div>
-    <div class="tittel"><span class="et anb">A</span> Pausen og det som forsvinner</div>
+    <div class="tittel"><span class="et anb">Vedtatt</span> Pausen og det som fjernes</div>
     <div class="sub">07–15, pause 30, delt kl. 11:00. Pausevinduet starter 11:00.</div>
     <div class="pc hoy">
       <table><tr><th>Variant</th><th>A / del 1</th><th>B / del 2</th></tr>
@@ -172,14 +174,14 @@ td.r{text-align:right}
         <tr><td>2 ✂ arbeider</td><td class="r">4,0</td><td class="r">3,5</td></tr>
         <tr><td>2 ✂ attestering</td><td class="r rod">3,5</td><td class="r rod">4,0</td></tr>
         <tr><td>4 mobil</td><td class="r">fritt</td><td class="r">fritt</td></tr>
-        <tr><td><b>Forslag A</b></td><td class="r"><b>4,0</b></td><td class="r"><b>3,5</b></td></tr></table>
-      <div class="lbl" style="margin-top:10px">Forsvinner ved A (meldt)</div>
+        <tr><td><b>Vedtatt</b></td><td class="r"><b>4,0</b></td><td class="r"><b>3,5</b></td></tr></table>
+      <div class="lbl" style="margin-top:10px">Fjernes (meldt)</div>
       <div style="font-size:11px;line-height:1.6">
         <span class="fjern">✂ Splitt timer-rad</span> (web, 3 steder)<br>
-        <span class="fjern">✂ Splitt maskin-rad / tillegg-rad</span><br>
+        <span class="fjern">✂ Splitt maskin-rad / tillegg-rad</span> (B105)<br>
         <span class="fjern">Mobil «Del opp raden» lokalt</span><br>
         <span class="fjern">Del på et annet prosjekt i ✂</span> → kort B velger prosjekt (B106)<br>
-        <span class="fjern">Annen lønnsart i samme vindu</span> → rettes på raden etterpå
+        <span class="fjern">Egen lønnsart pr. del i ✂</span> → B108
       </div>
       <div class="merk g">Eksisterende delte rader står som de er. Arbeiderens delte rader har ingen markør og er vanlige rader.</div>
     </div>

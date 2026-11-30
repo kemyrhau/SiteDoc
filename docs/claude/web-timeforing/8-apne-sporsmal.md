@@ -12,7 +12,7 @@ B53 (lesningen) og B79–B85 er besvart 2026-11-24 (§ 8.28).
 B65–B67 (konflikt ved «Del opp») og B86 og B87 (halvdag og firma-fri, dagskort-modus) er besvart 2026-11-24 (§ 8.29).
 B100 (dagvelger også i dagskort-modus) står i § 4.19 D, med bilde. Åpen 2026-11-30. B99 er besvart (A).
 
-B103–B107 (én variant av oppdeling av timer) står i § 4.21 D, med bilde. Åpne 2026-11-30.
+B103 og B105–B108 («Del opp» i alle splitt-vinduer) står i § 4.21 D, med bilde. Åpne 2026-11-30. Varianten er vedtatt (attesteringens «Del opp»).
 B101–B102 (månedsoversikt i attesteringen) står i § 4.20 D, med bilde. Åpne 2026-11-30.
 B88 (sperren mellom to kort attestanten selv kan rette) er besvart med ja 2026-11-24 (§ 8.30).
 B89–B91 (telefonen og GPS-veien) er besvart 2026-11-24 med ja, ja for alle fem regler og ja ([mobil-timeforing-plan.md § 5](../mobil-timeforing-plan.md)).
