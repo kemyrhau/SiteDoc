@@ -1129,7 +1129,7 @@ Kenneth 2026-11-28: «reise kan starte dersom man skal på kurs eller møte. Da 
 - **Ikke bygget:** reise uten prosjekt over midnatt (`tilfoyDeltReise` krever prosjekt), telefonens visning og føring. Arkivplass for kvitteringer på utlegg uten prosjekt (eget vedtak). Serveren sperrer ikke bytte til «Uten prosjekt» for en reise delt ved midnatt (bare webvinduene gjør det).
 - **Tester:** `utenProsjekt.test.ts` (16), `reise-uten-prosjekt.integration.test.ts` (RU1–RU6, krever migreringen), `fravaer-uten-prosjekt.integration.test.ts` TF1 (reise uten knytning er nå lov), `reisevindu.test.tsx` § Dagskort-modus punkt 4.
 
-### Statusikon pr. jobb i attesteringen (K3, alternativ B) — 🟡 `feat/attestering-statusikon`, ikke merget
+### Statusikon pr. jobb i attesteringen (K3, alternativ B) — ✅ merget `6cce078b` (2026-11-30, `feat/attestering-statusikon` @ `5128275a`), ikke deployet
 
 Kenneth 2026-11-30: «jeg liker alternativ b» (skisse `relay/attestering-status-forslag.html`). Dagens attesteringsregel gjelder: ingen firmavalg, ingen migrering.
 
