@@ -6995,7 +6995,8 @@ function LeggTilVelger({
     projectId: projectId ?? undefined,
     organizationId: sedelFirmaId,
   });
-  // RETUR 4 R9: uten prosjekt føres bare utlegg (på reisen) — et tillegg føres alltid på et prosjekt.
+  // RETUR 4 R9: uten prosjekt føres bare utlegg (på reisen) her; et tillegg koblet til en timerad står
+  // på timeradens prosjekt (et «Valgfritt»-tillegg føres uten prosjekt fra dagskortets tilleggsvindu).
   const utenProsjekt = projectId === null;
 
   // Flat sekvens av valgbare rader (markøren indekserer disse; deaktiverte

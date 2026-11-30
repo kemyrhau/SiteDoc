@@ -2990,7 +2990,8 @@ async function krevIngenKoblingVedProsjektbytte(
 }
 
 /**
- * RETUR 4 R8 (Kenneth 2026-11-29: «Ja, alle tre»): et tillegg føres alltid på et prosjekt, så en
+ * RETUR 4 R8 (Kenneth 2026-11-29: «Ja, alle tre»): et tillegg koblet til en timerad står på timeradens
+ * prosjekt, så en
  * reise med koblet tillegg kan ikke flyttes til «Uten prosjekt» — avvises med navnene, som
  * maskin/vare. Erstattede tillegg teller ikke. Utlegget følger med (`utleggFoelgerUtenProsjekt`).
  */
@@ -3008,7 +3009,7 @@ async function krevIngenTilleggVedUtenProsjekt(
   const koblet = tillegg.map((t) => `«${t.tillegg.navn}»`).join(", ");
   throw nokkelFeil(
     "BAD_REQUEST",
-    `Reisen har ${tillegg.length === 1 ? "tillegget" : "tilleggene"} ${koblet} koblet til seg og kan ikke flyttes til «Uten prosjekt». Et tillegg føres alltid på et prosjekt — flytt det til en timerad i jobben, eller fjern det først.`,
+    `Reisen har ${tillegg.length === 1 ? "tillegget" : "tilleggene"} ${koblet} koblet til seg og kan ikke flyttes til «Uten prosjekt». Et tillegg som er koblet til en timerad, står på timeradens prosjekt — flytt det til en annen timerad i jobben, eller fjern det først.`,
     "timer.reise.tilleggHindrerUtenProsjekt",
     { koblet },
   );
