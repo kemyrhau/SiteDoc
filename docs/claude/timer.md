@@ -1129,6 +1129,21 @@ Kenneth 2026-11-30: «er det noe i prosjektkort på web som må sjekkes mot dags
   - `prosjektkort-timerad-kobling.integration.test.ts` (4): føring kobles; (a) attestantens prosjektbytte flytter tillegg og utlegg; (b) «Del opp» lar dem stå på en del; en rad uten kobling står på det gamle prosjektet.
   - Før rettingen var føring, (a) og (b) røde. Negativkontroll: `jobbKobling` som alltid gir `{}` gir 2 røde, og utlegget uten koblingen gir 1 rød.
 
+### Funn 6: timer fra klokka i «Splitt rad»-vinduet — 🟡 `fix/splitt-timer-fra-klokka` (2026-11-30), ikke merget
+
+Kenneth 2026-11-30 (runde 20): delevinduet regnet ikke timer fra klokka. Del 2 sto på 0 til timene var skrevet for hånd. Orkestrator: «rettes for alle tre bruksstedene. Det er en regnefeil, ikke en funksjon.» Vinduet brukes i attestering (`AttesteringTabell`, `AttesteringDetalj_Edit` → `splittRad`) og hos arbeideren i dagskort og prosjektkortets linjevisning (`timer/[id]/page.tsx` → `splittRadEier`).
+
+- **Nå:** når Fra eller Til rettes i en del, regnes alle deler med klokke på nytt (`oppdaterTimer` i `SplittRadModal.tsx` → `timerForSplittDeler` i `packages/shared/src/utils/splittPause.ts`).
+  - Timer = spennet. Originalens pause trekkes fra på delen som krysser pausevinduet, etter serverens regel: `fordelPauseVedSplitt` er flyttet fra `dagsseddel.ts` til shared og re-eksporteres der.
+  - Pausen er `original.pauseMin`, og uten den utledes den av spennet minus timer.
+  - Arbeiderens side sender `pauseVindu` fra `pauseVinduForDag` (samme kilde som `splittRadEier`). Attesteringen sender ingen, og da bærer første del pausen. Serveren godtar bæreren fordi den gjenkjenner delen med timer = spenn − pause.
+  - Timer kan fortsatt rettes for hånd, og uten Fra/Til-endring røres ikke timer. Serveren avgjør fortsatt summen.
+- **Tester:**
+  - `apps/web/src/__tests__/splitt-timer-fra-klokka.test.tsx` (8). Vakt for attestering og dagskort: samme felt sendes som før, bare timetallet er nytt, og ingen fordeling på lederens vei.
+  - `splittPause.test.ts` (5).
+  - Serveren er uendret: `v20-pause-en-kilde.test.ts` og `jobb-deling.test.ts` er grønne.
+- **Negativkontroll** (hver gir rødt): ingen omregning; vinduet ignorert; pausen ikke utledet.
+
 ### Reise uten prosjekt (Dagskort-modus punkt 4, mekanisme A) — ✅ merget `1bb6fe62` (2026-11-30), ikke deployet
 
 Kenneth 2026-11-28: «reise kan starte dersom man skal på kurs eller møte. Da er ikke prosjekt opprettet. … Vi skal foreslå, la bruker fylle ut og bestemme ved lagring» og «3. dine anbefalinger» (attestering (b), bare dagskort, CHECK-utvidelse, telefonen egen runde).

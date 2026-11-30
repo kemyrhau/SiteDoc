@@ -15,7 +15,7 @@ import { RedigerTimerRad } from "./RedigerTimerRad";
 import { RedigerTilleggRad } from "./RedigerTilleggRad";
 import { RedigerMaskinRad } from "./RedigerMaskinRad";
 import { FolgerMedSeksjon, beregnFolgerMed, delEtikett, harFolgerMed } from "./FolgerMedSeksjon";
-import type { DelOppFordeling } from "@sitedoc/shared";
+import { hhmmTilMin, timerForSplittDeler, type DelOppFordeling } from "@sitedoc/shared";
 import type {
   RedigerTimerRadData,
   RedigerTilleggRadData,
@@ -37,6 +37,9 @@ type TimerRadOriginal = {
   timer: unknown;
   // RETUR 4 (1b) runde 8: delene får originalens beskrivelse forhåndsutfylt.
   beskrivelse?: string | null;
+  // Funn 6: originalens pause trekkes fra på delen som bærer den. Uten verdi utledes den av
+  // spennet minus timer.
+  pauseMin?: number | null;
 };
 // RETUR 4 (1b), Kenneth 2026-11-28 «splitt rader mangler visning av beskrivelse»: hver del har
 // sin beskrivelse, forhåndsutfylt med originalens og lagret pr. del.
@@ -71,6 +74,8 @@ type Props =
   | {
       radType: "timer";
       original: TimerRadOriginal;
+      /** Funn 6: dagens pausevindu (HH:MM) når det er kjent; ellers bærer første del pausen. */
+      pauseVindu?: string | null;
       sheetId: string;
       /** Sedelens firma — katalogene i redigeringsradene hentes for dette firmaet. */
       organizationId: string;
@@ -313,8 +318,20 @@ export function SplittRadModal(props: Props) {
     }
   }
 
+  // Funn 6 (Kenneth 2026-11-30; orkestrator: «rettes for alle tre bruksstedene»): rettes Fra
+  // eller Til, regnes alle deler med klokke på nytt — spennet minus originalens pause på delen
+  // som bærer den (`timerForSplittDeler`, samme regel som serveren). Timer kan rettes for hånd.
   function oppdaterTimer(key: string, felt: Partial<SplittTimerDel>) {
-    setSplitTimer((rader) => rader.map((r) => (r.key === key ? { ...r, ...felt } : r)));
+    setSplitTimer((rader) => {
+      const neste = rader.map((r) => (r.key === key ? { ...r, ...felt } : r));
+      if (props.radType !== "timer" || !("fraTid" in felt || "tilTid" in felt)) return neste;
+      const o = props.original;
+      const spennMin = o.fraTid && o.tilTid ? hhmmTilMin(o.tilTid) - hhmmTilMin(o.fraTid) : 0;
+      const pauseMin =
+        o.pauseMin ?? Math.max(0, Math.round(spennMin - tilTall(o.timer) * 60));
+      const timer = timerForSplittDeler(neste, pauseMin, props.pauseVindu ?? null);
+      return neste.map((r, i) => (timer[i] === null ? r : { ...r, timer: timer[i]! }));
+    });
   }
   function oppdaterTillegg(key: string, felt: Partial<RedigerTilleggRadData>) {
     setSplitTillegg((rader) => rader.map((r) => (r.key === key ? { ...r, ...felt } : r)));

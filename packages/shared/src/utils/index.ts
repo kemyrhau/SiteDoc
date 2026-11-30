@@ -800,6 +800,7 @@ export {
   reiserForDelOpp,
 } from "./delOppTimerad";
 export type { DelOppDel, DelOppKoblet, DelOppFordeling, DelOppFeil, DelOppSedelRad } from "./delOppTimerad";
+export { fordelPauseVedSplitt, timerForSplittDeler } from "./splittPause";
 export {
   TILLEGG_PROSJEKTKRAV,
   TILLEGG_UTEN_PROSJEKT_MELDING,

@@ -73,6 +73,7 @@ import {
   pauseMinForDag,
   pauseFraForRad,
   fastPauseFraFor,
+  pauseVinduForDag,
   utledArbeidstidFraRader,
   lesMidnattDel,
   avgjorRadPauseMin,
@@ -933,6 +934,18 @@ export default function DagsseddelDetaljSide() {
     )?.id ??
     velgbareLonnsarter[0]?.id ??
     null;
+  // Funn 6: dagens pausevindu for «Splitt rad» — samme delte `pauseVinduForDag` som serveren bruker
+  // i splittRadEier (tidligste fra-tid på sedelen, firmaets start og pausegrense). Delene regner
+  // timer fra klokka mot det; serveren avgjør fortsatt summen.
+  const splittPauseVindu = (): string =>
+    pauseVinduForDag(
+      timerRader.filter((a) => a.attestertStatus !== "erstattet"),
+      {
+        startTid: effektivStart,
+        pauseEtterTimer: arbeidstidDefaults?.standardPauseEtterTimer ?? DEFAULT_PAUSE_ETTER_TIMER,
+        pauseReferanse: effektivNorm?.pauseReferanse ?? "ankomst",
+      },
+    );
   const kanBrukeSkjema =
     prosjektkortModus && erRedigerbar && !!sedelLonnsarter && !!standardLonnsartId && !!sheetAktivitetId;
   const erOvertidsart = (id: string) =>
@@ -2208,7 +2221,9 @@ export default function DagsseddelDetaljSide() {
             tilTid: splittModal.rad.tilTid,
             timer: splittModal.rad.timer,
             beskrivelse: splittModal.rad.beskrivelse,
+            pauseMin: splittModal.rad.pauseMin,
           }}
+          pauseVindu={splittPauseVindu()}
           sheetId={sheet.id}
           organizationId={sheet.organizationId}
           prosjekter={prosjekterForVelger}
