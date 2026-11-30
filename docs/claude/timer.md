@@ -1080,7 +1080,7 @@ Hjemmel (Kenneth 2026-11-29, testrunde 14 steg 4): «det bør foreslå sist før
 - **V3 hvorfor-tekst**: `firma.timer.tillegg.foresMotHjelp` og `firma.timer.tillegg.hjelp.foresMot.tekst` sier at timeraden bestemmer jobben, underprosjektet og byggeplassen tillegget kostnadsføres på, og at «Prosjekt» fører det på prosjektet uten fordeling. ?-fanen nevner også forvalget og at tillegget følger timeraden. 15 språk; engelsk kilde bruker «building site» (ikke «site», som ble oversatt til nettsted).
 - **Tester:** `packages/shared/src/utils/sisteTimerad.test.ts` (5), `tillegg-timerad-v1v2.test.tsx` (web, 8), `tillegg-prosjektkrav.test.tsx` (første VAKTTEST endret med Kenneths ord: forvalgt timerad, sperren gjelder «Ingen timerad»), `tillegg-timerad-byggeplass.integration.test.ts` (15, `sitedoc_w1`: føring, endring, typebytte, hver flyttesti, attestert står, «Prosjekt» står, ukoblet står, prosjektkort-vakt, og tre målinger av attestantens retting mot forvalget). Negativkontroll: ni mutanter (forvalg av, omvendt rekkefølge, tekst av, byggeplass sendt, server-føring, server-endring, arv, typevakt i arv, typevakt ved føring) gir hver minst én rød.
 
-### Tillegg «Ingen», V4: tillegg uten prosjekt + H1 — 🟡 `fix/timer-tillegg-ingen`, ikke merget
+### Tillegg «Ingen», V4: tillegg uten prosjekt + H1 — ✅ merget `864ecbe3` (2026-11-30), ikke deployet
 
 Hjemmel (Kenneth 2026-11-29, KLARSIGNAL V4): «direkte valg, som for reise»; testrunde 15 steg 6: «…Bør ikke teksten fortelle hva denne instillingen gjør». Vedtak punkt 10 (attestering «3. b», «Uten prosjekt», aldri «Fravær»). Bare web og server.
 
@@ -1095,7 +1095,7 @@ Hjemmel (Kenneth 2026-11-29, KLARSIGNAL V4): «direkte valg, som for reise»; te
 - 🔴 **Ikke bygget**: telefonen (visning og føring av tillegg uten prosjekt; `hentEndringerSiden` sender `projectId: null`) og prosjektkort-modus. Reise uten prosjekt er bygget (§ Reise uten prosjekt under). Samkjøringen står der.
 - **Tester:** `tilleggProsjektkrav.test.ts` (shared, 5), `timer/[id]/tillegg-uten-prosjekt.test.tsx` (web, 11: også typebytte uten prosjekt og nytt «Ingen»-tillegg i prosjektkort-modus), `tillegg-uten-prosjekt.integration.test.ts` (24, `sitedoc_w1`: også føring uten `fraDagskort`, «Prosjekt» P1 → P2, `attester`/`gjenaapneAttestering` og `hentForAttestering` på sedel med bare tillegg uten prosjekt). `tillegg-prosjektkrav.integration.test.ts`: «ukjent verdi» bruker nå `timerad` (`ingen` er gyldig). Negativkontroll: seks mutanter (typesperre, tillegg-regel = fraværsregel, firmakø, sync-settet, `erIngen`, direkte valg) gir hver minst én rød. RETUR 1 (Kontrollør): S15, S16, S8, W2, `fraDagskort` ved føring, og W4 (to) gir hver én rød.
 
-### Reise uten prosjekt (Dagskort-modus punkt 4, mekanisme A) — 🟡 `fix/timer-reise-uten-prosjekt`, ikke merget
+### Reise uten prosjekt (Dagskort-modus punkt 4, mekanisme A) — ✅ merget `1bb6fe62` (2026-11-30), ikke deployet
 
 Kenneth 2026-11-28: «reise kan starte dersom man skal på kurs eller møte. Da er ikke prosjekt opprettet. … Vi skal foreslå, la bruker fylle ut og bestemme ved lagring» og «3. dine anbefalinger» (attestering (b), bare dagskort, CHECK-utvidelse, telefonen egen runde).
 
