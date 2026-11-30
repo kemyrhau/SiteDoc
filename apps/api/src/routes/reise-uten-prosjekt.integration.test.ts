@@ -988,3 +988,81 @@ describe("VAKTTEST 2026-11-30 (Kenneth: «ja», «b») — KØ V5: «Valgfritt»
     expect(await tl(t.id)).toMatchObject({ projectId: null, utenProsjekt: true, sheetTimerId: r });
   });
 });
+
+describe("VAKTTEST 2026-11-30 (Kenneth: «b») — RETUR KØ V5: serversperrene for koblingen uten prosjekt", () => {
+  const foer = (sheetId: string, sheetTimerId: string) =>
+    dag().tilfoyTilleggRad({
+      sheetId, projectId: null, utenProsjekt: true, tilleggId: TILLEGG_VALGFRITT, antall: 1, sheetTimerId, fraDagskort: true,
+    } as never);
+
+  it("V1: reise uten prosjekt på en annen sedel avvises, ingenting lagres", async () => {
+    const sid = await nySedel();
+    const annen = await nySedel();
+    const r = await reiseUtenProsjekt(annen);
+    await expect(foer(sid, r)).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(await prismaTimer.sheetTillegg.count({ where: { sheetId: { in: [sid, annen] } } })).toBe(0);
+  });
+
+  it("V1: erstattet reise uten prosjekt avvises, ingenting lagres", async () => {
+    const sid = await nySedel();
+    const r = await reiseUtenProsjekt(sid);
+    await prismaTimer.sheetTimer.update({ where: { id: r }, data: { attestertStatus: "erstattet" } });
+    await expect(foer(sid, r)).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(await prismaTimer.sheetTillegg.count({ where: { sheetId: sid } })).toBe(0);
+  });
+
+  it("V2: sync — et tillegg uten prosjekt som står på et fravær (ikke en reise), mister koblingen", async () => {
+    // `sikreTimeradKoblingEtterSync`: verken synken eller «Rediger sedel» lar en lagret reise bli
+    // fravær (`erReise` følger raden), så tilstanden lages i databasen — kontrollen skal rydde den.
+    const dato = nyDato();
+    const sid = await nySedel("draft", dato);
+    const f = await fravaer(sid);
+    const t = await prismaTimer.sheetTillegg.create({
+      data: { sheetId: sid, sheetTimerId: f, tilleggId: TILLEGG_VALGFRITT, projectId: null, utenProsjekt: true, antall: 1 },
+    });
+    const svar = await dag().syncBatch({
+      sedler: [
+        {
+          clientUuid: sid, projectId: null, aktivitetId: AKT, dato, status: "draft", pauseMin: 0,
+          timer: [{ id: f, lonnsartId: FRAV, aktivitetId: AKT, timer: 3, pauseMin: 0, utenProsjekt: true }],
+          tillegg: [{ id: t.id, tilleggId: TILLEGG_VALGFRITT, antall: 1 }],
+          maskiner: [], utlegg: [],
+        },
+      ] as never,
+    });
+    expect(svar.resultater[0]!.resultat).not.toBe("avvist");
+    expect(await tl(t.id)).toMatchObject({ projectId: null, utenProsjekt: true, sheetTimerId: null });
+  });
+
+  it("V3: «Rediger sedel» deler «Valgfritt»-tillegget — den nye delen arver koblingen til reisen uten prosjekt", async () => {
+    // Bare `pending`-rader redigeres; reisen er attestert og står, tillegget er til retting.
+    const sid = await nySedel("sent");
+    const r = await reiseUtenProsjekt(sid);
+    await prismaTimer.sheetTimer.update({ where: { id: r }, data: { attestertStatus: "attestert" } });
+    const t = await prismaTimer.sheetTillegg.create({
+      data: {
+        sheetId: sid, sheetTimerId: r, tilleggId: TILLEGG_VALGFRITT, projectId: null, utenProsjekt: true, antall: 3,
+        attestertStatus: "pending",
+      },
+    });
+    await dag(FADMIN).redigerSedelRader({
+      sheetId: sid,
+      nyeRader: {
+        timer: [],
+        tillegg: [
+          { originalId: t.id, projectId: null, tilleggId: TILLEGG_VALGFRITT, antall: 1, kommentar: null },
+          { originalId: t.id, projectId: null, tilleggId: TILLEGG_VALGFRITT, antall: 2, kommentar: null },
+        ],
+        maskin: [],
+      },
+    } as never);
+    const gjeldende = await prismaTimer.sheetTillegg.findMany({
+      where: { sheetId: sid, attestertStatus: { not: "erstattet" } },
+    });
+    expect(gjeldende).toHaveLength(2);
+    const ny = gjeldende.find((g) => g.id !== t.id);
+    expect(ny).toMatchObject({ projectId: null, utenProsjekt: true, parentRadId: t.id, sheetTimerId: r });
+    expect(Number(ny!.antall)).toBe(2);
+    expect(await tl(t.id)).toMatchObject({ sheetTimerId: r });
+  });
+});

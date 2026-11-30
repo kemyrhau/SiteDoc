@@ -13670,10 +13670,12 @@ export const dagsseddelRouter = router({
             tl.projectId = undefined;
             tl.byggeplassId = null;
             tl.externalCostObjectId = null;
-            // KØ V5: koblingen til reisen uten prosjekt står når telefonen ikke sender en annen
-            // (`sikreTimeradKoblingEtterSync` nuller den hvis reisen ikke lenger er uten prosjekt).
+            // KØ V5: koblingen til reisen uten prosjekt står når telefonen ikke sender en annen.
+            // Sender den ingen, blir `sheetTimerId` stående `undefined`: lagret kobling brukes
+            // (`lagretTimerad`) uten å telle som oppgitt, så `sikreTimeradKoblingEtterSync` nuller en
+            // ugyldig kobling i stedet for å avvise sedelen (RETUR KØ V5).
             const kobling = tilleggLagretKobling.get(tl.id) ?? null;
-            tl.sheetTimerId = tl.sheetTimerId === undefined || tl.sheetTimerId === kobling ? kobling : null;
+            if (tl.sheetTimerId !== undefined && tl.sheetTimerId !== kobling) tl.sheetTimerId = null;
           }
 
           // T7-3b1: verifiser medlemskap på alle unike per-rad-projectId.
@@ -14420,7 +14422,7 @@ export const dagsseddelRouter = router({
                       antall: tl.antall,
                       kommentar: tl.kommentar ?? null,
                       kortId: kortVedSync(tl.id, tl.kortId, uten),
-                      sheetTimerId: tl.sheetTimerId ?? null,
+                      sheetTimerId: tl.sheetTimerId !== undefined ? tl.sheetTimerId : (lagretTimerad.get(tl.id) ?? null),
                     };
                   }
                   const kf = kortFeltVedSync(tl, radProsjekt(tl.projectId)!, vaskTell, vaskEco);
