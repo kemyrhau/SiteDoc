@@ -30,6 +30,10 @@ allerede har.**
 
 ## 🔴 KRYSSFIRMA-PROSJEKT — GJENNOMGANG AV LEKKASJE, KONTROLL OG «GJEST»-VISNING (Kenneth 2026-11-30, ikke bestilt)
 
+> **Kenneth 2026-11-30 (ordrett):** «vi skal ikke registrere timer utenfor firmaets prosjekter. hvis en ansatt er invitert inn i et prosjekt et annet firma eier -> det skal vi løse i backlogg -> vi har en registrert sak på det. hvis vi er i et prosjekt utenfor firmaet og registrerer timer -> da varsler vi den ansatte og han må velge et av firmaets prosjekter for timeføring»
+>
+> **Konsekvens mot koden (målt, ikke bestilt):** i dag kan deltakerfirma føre timer på et prosjekt et annet firma eier (T.10, `verifiserProsjekterTilhørerFirma` godtar `ProjectOrganization`-deltaker). Regelen over endrer dette. Den skal inn i gjennomgangen her, og er ikke en egen retting.
+
 **Hjemmel (Kenneth 2026-11-30):** «vi må se nøye gjennom dette» · «dette kan være en lekasje» · «eget firma mister kontroll over egen dokumentflyt selv om en har tilgang til annet firma» · «viser vi tydelig når bruker står i eget firma eller når han er "gjest" hos annet firma» · «Det er behov for å ta en grundig runde på disse spørsmål».
 
 **Utgangspunkt (målt i kode 2026-11-30, orkestrator):**
