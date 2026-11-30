@@ -469,3 +469,12 @@ Koderen leverer løsning med skjermbilde før kode i hver av dem.
 - **«Flytt linje» sjekker også varer i målkortet:** et attestert vare i målkortet avviser flyttingen (`dagsseddel.ts:8788`).
 - Test: `apps/api/src/routes/d2h-angre-del-opp.integration.test.ts` (17 tester mot ekte Postgres). Skjermbilder: `relay/skisser/d2h-for-angre.png`, `relay/skisser/d2h-etter-angre.png`.
 - Dette er attestantens angring av egen deling, ikke sammenslåing av arbeiderens oppdeling (regelen om aldri å slå sammen registreringer gjelder fortsatt).
+
+#### Del I — «Del opp» for arbeideren i prosjektkortet (Kenneth 2026-11-30)
+
+🟡 `feat/prosjektkort-deljobb-eier`, ikke merget. FASIT: «Personlig liker bedre oppdelingen i attestering vininduet».
+
+- Samme vindu, samme par og samme flytt-/angre-knapper som attesteringen (Del G og H), nå i arbeiderens prosjektkort på egen sedel i utkast eller retur. Serveren: én port `krevDelJobbTilgang` (`apps/api/src/routes/timer/dagsseddel.ts:943`) i `delJobb`, `flyttLinjeTilKort` og `angreDelJobb`; ingen egne eier-kopier av prosedyrene.
+- Kort B blir et eget prosjektkort fordi delingen gir ny `kortId`; ingen migrering.
+- Vakter: lederen på egen innsendt sedel avvises i alle tre; dagskort-modus viser ikke «Del opp».
+- Detaljer og tester: [timer.md § «Del opp» for arbeideren](../timer.md).

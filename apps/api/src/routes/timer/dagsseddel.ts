@@ -936,6 +936,43 @@ async function krevIkkeEgenSedelPaaId(
 }
 
 /**
+ * «Del opp» for arbeideren (Kenneth 2026-11-30: «Personlig liker bedre oppdelingen i attestering
+ * vininduet»): porten til `delJobb`, `flyttLinjeTilKort` og `angreDelJobb`. Eieren deler eget
+ * utkast eller returnerte dag uten attesteringskrav (som `splittRadEier`); alle andre — også en
+ * leder på egen innsendt sedel — møter attesteringens fire krav uendret. `eier` sier hvilken vei:
+ * for eieren venter også en returnert linje (`venterFor`), og sedelen berøres for synk.
+ */
+async function krevDelJobbTilgang(
+  ctx: { prisma: Context["prisma"]; prismaTimer: PrismaTimerKlient; userId: string },
+  sheet: { id: string; userId: string; organizationId: string; status: string },
+  projectId: string,
+  feiltekstStatus: string,
+): Promise<{ eier: boolean }> {
+  if (sheet.userId === ctx.userId && erRedigerbar(sheet.status)) return { eier: true };
+  await krevRettingVedAttestering(ctx.prismaTimer, ctx.userId, sheet, [projectId]);
+  await krevIkkeEgenSedel(ctx.userId, [sheet]);
+  const setting = await ctx.prisma.organizationSetting.findUnique({
+    where: { organizationId: sheet.organizationId },
+    select: { tillattRedigerVedAttestering: true },
+  });
+  if (!setting?.tillattRedigerVedAttestering) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "Rediger ved attestering er ikke tillatt for dette firmaet. Slå på i innstillinger.",
+    });
+  }
+  if (sheet.status !== "sent") {
+    throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${feiltekstStatus} (status: ${sheet.status})` });
+  }
+  return { eier: false };
+}
+
+/** Linja venter: attesteringen krever «pending»; eieren på returnert dag også «returnert». */
+function venterFor(eier: boolean): (status: string | null) => boolean {
+  return (status) => status === "pending" || (eier && status === "returnert");
+}
+
+/**
  * Underprosjektet en rad eller jobb flyttes til: finnes, samme firma og prosjekt, aktivt og
  * åpent for timer. `null` (Uten) er alltid gyldig. Felles for `flyttTimerRadEco` og `delJobb`.
  */
@@ -2726,6 +2763,7 @@ async function lastKortBerikelse(
         ...s.tillegg.map((rad) => ({ type: "tillegg" as const, rad })),
         ...s.maskiner.map((rad) => ({ type: "maskin" as const, rad })),
       ]),
+      new Map(sedler.map((s) => [s.id, s.userId])),
     ),
     hentUkeAvvikRadIder(ctx.prismaTimer, sedler, frosset),
   ]);
@@ -6007,6 +6045,12 @@ export const dagsseddelRouter = router({
         // velger mellom PC og mobil (C-1); tomt array når ingen overlapp venter.
         forslag,
         korrigeringer,
+        // «Del opp» for arbeideren (2026-11-30): kortene eieren kan angre delingen på — bare på
+        // egen redigerbar dag (samme port som `angreDelJobb`); for alle andre tomt.
+        angreDelOppKort:
+          sheet.userId === ctx.userId && erRedigerbar(sheet.status)
+            ? ((await angreDelOppKort(ctx, [sheet.id], venterFor(true))).get(sheet.id) ?? [])
+            : [],
       };
     }),
 
@@ -10353,26 +10397,9 @@ export const dagsseddelRouter = router({
             : "Fravær uten prosjekt kan ikke deles på underprosjekter",
         });
       }
-      await krevRettingVedAttestering(pt, ctx.userId, sheet, [projectId]);
-      await krevIkkeEgenSedel(ctx.userId, [sheet]);
-
-      const setting = await ctx.prisma.organizationSetting.findUnique({
-        where: { organizationId: sheet.organizationId },
-        select: { tillattRedigerVedAttestering: true },
-      });
-      if (!setting?.tillattRedigerVedAttestering) {
-        throw new TRPCError({
-          code: "PRECONDITION_FAILED",
-          message: "Rediger ved attestering er ikke tillatt for dette firmaet. Slå på i innstillinger.",
-        });
-      }
-      if (sheet.status !== "sent") {
-        throw new TRPCError({
-          code: "PRECONDITION_FAILED",
-          message: `Kun innsendte dagssedler kan deles (status: ${sheet.status})`,
-        });
-      }
-      if ([...timer, ...tillegg, ...maskiner].some((r) => r.attestertStatus !== "pending")) {
+      const { eier } = await krevDelJobbTilgang(ctx, sheet, projectId, "Kun innsendte dagssedler kan deles");
+      const venter = venterFor(eier);
+      if ([...timer, ...tillegg, ...maskiner].some((r) => !venter(r.attestertStatus))) {
         throw new TRPCError({
           code: "PRECONDITION_FAILED",
           message: "Bare jobber der alle linjene venter på attestering kan deles. Gjenåpne linjene først.",
@@ -10526,6 +10553,8 @@ export const dagsseddelRouter = router({
       await pt.$transaction(async (tx) => {
         const raderIB: Parameters<typeof velgTimeradForMaskin>[1][number][] = [];
         const maskinFoer = await lesMaskinJobbTilstand(tx, ctx.prismaMaskin, sheet.id);
+        // Eierens deling endrer et utkast: sedelen berøres, så appen henter den på nytt (som `splittRadEier`).
+        if (eier) await touchSedel(tx, sheet.id);
         // Den opprinnelige jobben lagres i historikken (som ved retting i dag).
         await tx.sheetRadHistorikk.createMany({
           data: [...plan.delt.map((d) => d.id), ...plan.tilB].map((id) =>
@@ -10707,45 +10736,34 @@ export const dagsseddelRouter = router({
       if (!sheet) throw new TRPCError({ code: "NOT_FOUND" });
 
       // Linja (kilden), lest med feltene som avgjør kortet.
-      type Kilde = { id: string; projectId: string | null; kortId: string | null; venter: boolean; antall?: number };
+      // `status`: linjas attestert-status (null for utlegg og vare); om den venter, avgjøres etter porten.
+      type Kilde = { id: string; projectId: string | null; kortId: string | null; status: string | null; venter: boolean; antall?: number };
       let kilde: Kilde | null = null;
       if (input.radType === "reise") {
         const r = await pt.sheetTimer.findFirst({ where: { id: input.radId, sheetId: sheet.id, erReise: true } });
-        if (r) kilde = { id: r.id, projectId: r.projectId, kortId: r.kortId, venter: r.attestertStatus === "pending" };
+        if (r) kilde = { id: r.id, projectId: r.projectId, kortId: r.kortId, status: r.attestertStatus, venter: false };
       } else if (input.radType === "maskin") {
         const r = await pt.sheetMachine.findFirst({ where: { id: input.radId, sheetId: sheet.id } });
-        if (r) kilde = { id: r.id, projectId: r.projectId, kortId: r.kortId, venter: r.attestertStatus === "pending" };
+        if (r) kilde = { id: r.id, projectId: r.projectId, kortId: r.kortId, status: r.attestertStatus, venter: false };
       } else if (input.radType === "tillegg") {
         const r = await pt.sheetTillegg.findFirst({ where: { id: input.radId, sheetId: sheet.id } });
-        if (r) kilde = { id: r.id, projectId: r.projectId, kortId: r.kortId, venter: r.attestertStatus === "pending" };
+        if (r) kilde = { id: r.id, projectId: r.projectId, kortId: r.kortId, status: r.attestertStatus, venter: false };
       } else if (input.radType === "utlegg") {
         const r = await pt.sheetUtlegg.findFirst({ where: { id: input.radId, sheetId: sheet.id } });
         // Utlegg har ingen attestert-status: det venter når alle linjene i kortet venter (under).
-        if (r) kilde = { id: r.id, projectId: r.projectId, kortId: r.kortId, venter: true };
+        if (r) kilde = { id: r.id, projectId: r.projectId, kortId: r.kortId, status: null, venter: true };
       } else {
         const v = await ctx.prismaVarelager.vareforbruk.findFirst({ where: { id: input.radId, dagsseddelId: sheet.id } });
-        if (v) kilde = { id: v.id, projectId: v.projectId, kortId: v.kortId, venter: v.attestertSnapshot === null, antall: Number(v.antall) };
+        if (v) kilde = { id: v.id, projectId: v.projectId, kortId: v.kortId, status: null, venter: v.attestertSnapshot === null, antall: Number(v.antall) };
       }
       if (!kilde) throw new TRPCError({ code: "NOT_FOUND", message: "Linja finnes ikke på dagsseddelen. Last siden på nytt." });
       if (kilde.projectId === null) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Linjer uten prosjekt kan ikke flyttes til et annet kort" });
       }
 
-      await krevRettingVedAttestering(pt, ctx.userId, sheet, [kilde.projectId]);
-      await krevIkkeEgenSedel(ctx.userId, [sheet]);
-      const setting = await ctx.prisma.organizationSetting.findUnique({
-        where: { organizationId: sheet.organizationId },
-        select: { tillattRedigerVedAttestering: true },
-      });
-      if (!setting?.tillattRedigerVedAttestering) {
-        throw new TRPCError({
-          code: "PRECONDITION_FAILED",
-          message: "Rediger ved attestering er ikke tillatt for dette firmaet. Slå på i innstillinger.",
-        });
-      }
-      if (sheet.status !== "sent") {
-        throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Kun innsendte dagssedler kan rettes (status: ${sheet.status})` });
-      }
+      const { eier } = await krevDelJobbTilgang(ctx, sheet, kilde.projectId, "Kun innsendte dagssedler kan rettes");
+      const venter = venterFor(eier);
+      if (kilde.status !== null) kilde.venter = venter(kilde.status);
       if (kilde.kortId === input.tilKortId) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Linja står allerede i kortet" });
       }
@@ -10778,7 +10796,7 @@ export const dagsseddelRouter = router({
         where: { dagsseddelId: sheet.id, kortId: input.tilKortId },
         select: { attestertSnapshot: true },
       });
-      if (malLinjer.some((r) => r.attestertStatus !== "pending") || malVarer.some((v) => v.attestertSnapshot !== null)) {
+      if (malLinjer.some((r) => !venter(r.attestertStatus)) || malVarer.some((v) => v.attestertSnapshot !== null)) {
         throw new TRPCError({
           code: "PRECONDITION_FAILED",
           message: "Målkortet har linjer som ikke venter på attestering. Gjenåpne linjene først.",
@@ -10789,7 +10807,7 @@ export const dagsseddelRouter = router({
       }
       if (input.radType === "utlegg" && kilde.kortId) {
         const [kt, ktl, km] = await kortRader(kilde.kortId);
-        if ([...kt, ...ktl, ...km].some((r) => r.attestertStatus !== "pending")) {
+        if ([...kt, ...ktl, ...km].some((r) => !venter(r.attestertStatus))) {
           throw new TRPCError({
             code: "PRECONDITION_FAILED",
             message: "Utlegg flyttes bare når alle linjene i kortet venter på attestering. Gjenåpne linjene først.",
@@ -10924,22 +10942,8 @@ export const dagsseddelRouter = router({
       const forsteA = g.tilstand.timer.find((r) => r.kortId === o.kortIdA) ?? g.tilstand.timer.find((r) => r.kortId === o.kortIdB);
       const projectId = forsteA?.projectId ?? null;
       if (projectId === null) throw new TRPCError({ code: "NOT_FOUND", message: ANGRE_FEILTEKST.manglerA });
-      await krevRettingVedAttestering(pt, ctx.userId, sheet, [projectId]);
-      await krevIkkeEgenSedel(ctx.userId, [sheet]);
-      const setting = await ctx.prisma.organizationSetting.findUnique({
-        where: { organizationId: sheet.organizationId },
-        select: { tillattRedigerVedAttestering: true },
-      });
-      if (!setting?.tillattRedigerVedAttestering) {
-        throw new TRPCError({
-          code: "PRECONDITION_FAILED",
-          message: "Rediger ved attestering er ikke tillatt for dette firmaet. Slå på i innstillinger.",
-        });
-      }
-      if (sheet.status !== "sent") {
-        throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Kun innsendte dagssedler kan rettes (status: ${sheet.status})` });
-      }
-      const v = vurderAngre(o, g.tilstand, flyttPoster(g.poster, o.ved));
+      const { eier } = await krevDelJobbTilgang(ctx, sheet, projectId, "Kun innsendte dagssedler kan rettes");
+      const v = vurderAngre(o, g.tilstand, flyttPoster(g.poster, o.ved), venterFor(eier));
       if ("feil" in v) {
         throw new TRPCError({ code: v.feil === "manglerA" || v.feil === "manglerB" ? "NOT_FOUND" : "PRECONDITION_FAILED", message: ANGRE_FEILTEKST[v.feil] });
       }

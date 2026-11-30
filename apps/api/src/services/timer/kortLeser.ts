@@ -267,22 +267,26 @@ const normaliser = (v: unknown): string | number | null => {
  * historikkpost for den (originalRadId = radens id, eller forelderens id for
  * rader laget av den gamle rettemåten). Gjenåpninger hoppes over. En rad som
  * bare fikk post fordi en annen rad ble rettet, gir tom liste.
+ * `eierPrSedel`: poster eieren selv skrev (sin egen «Del opp» før innsending) er ingen retting —
+ * samme regel som merket «Korrigert av» (`lastKorrigeringsHendelser`).
  */
 export async function hentRettedeFelter(
   prismaTimer: TimerKlient,
   prisma: Pick<KjerneKlient, "user">,
   rader: ReadonlyArray<{ type: RadType; rad: RadForRetting }>,
+  eierPrSedel?: ReadonlyMap<string, string>,
 ): Promise<Map<string, RettetFelt[]>> {
   const resultat = new Map<string, RettetFelt[]>();
   if (rader.length === 0) return resultat;
   const nokler = unike(rader.flatMap(({ rad }) => [rad.id, rad.parentRadId ?? null]));
   const poster = await prismaTimer.sheetRadHistorikk.findMany({
     where: { originalRadId: { in: nokler } },
-    select: { radType: true, originalRadId: true, snapshot: true, erstattetAvUserId: true, erstattetVed: true },
+    select: { radType: true, originalRadId: true, sheetId: true, snapshot: true, erstattetAvUserId: true, erstattetVed: true },
     orderBy: { erstattetVed: "desc" },
   });
   const sistePr = new Map<string, (typeof poster)[number]>();
   for (const p of poster) {
+    if (eierPrSedel && p.erstattetAvUserId && p.erstattetAvUserId === eierPrSedel.get(p.sheetId)) continue;
     const snap = p.snapshot as Record<string, unknown> | null;
     if (snap && (snap.hendelse === HISTORIKK_HENDELSE_GJENAAPNET || snap.hendelse === HISTORIKK_HENDELSE_SLETTET)) continue;
     const nokkel = `${p.radType}:${p.originalRadId}`;

@@ -107,6 +107,7 @@ import { BeskrivelseHover, jobbensBeskrivelser } from "@/components/timer/Beskri
 import { ReiseKort } from "./ReiseKort";
 import { SlettDeltReise, midnattTekst } from "@/components/timer/SlettDeltReise";
 import { JobbSkjema } from "./JobbSkjema";
+import { AngreDelOppKnapp, DelOppIKort, MedFlytt, rolleIPar, type DelPar } from "./ProsjektkortDelOpp";
 import { TimeradVelger, useTimeradValg } from "./TimeradVelger";
 import { jobbSkjemaLinjer, nyJobbForslag, senesteTilTid, type SkjemaKilde } from "@/lib/jobbSkjema";
 import type { SkjemaLonnsart } from "./JobbSkjema";
@@ -443,6 +444,9 @@ export default function DagsseddelDetaljSide() {
   const [aapentKort, setAapentKort] = useState<string | null | undefined>(
     () => nyttProsjektParam ?? undefined,
   );
+  // «Del opp» for arbeideren (2026-11-30): etter delingen står kort A og B side om side, med
+  // «→ Kort B» / «← Kort A» på linjene (som attesteringen). Bare på skjermen.
+  const [delPar, setDelPar] = useState<DelPar | null>(null);
 
   // Plan § 8.22 L3a: jobbskjemaet. `skjemaKilde` gir gule felt og merket for jobben forslaget
   // kom til (nøkkel = kort-id, eller prosjekt-id for dagens første jobb). `nyJobbUtkast` er neste
@@ -1426,6 +1430,38 @@ export default function DagsseddelDetaljSide() {
       ? setAktivModal({ type: "reiseRediger", rad: r, jobb })
       : setAktivModal({ type: "timer", projectId: r.projectId, rad: r, jobb });
 
+  // «Del opp» for arbeideren: en linje i kort A eller B får flytteknappen til det andre kortet.
+  const oppfriskDag = () => {
+    void utils.timer.dagsseddel.hentMedId.invalidate({ id: params.id });
+    void utils.vareforbruk.hentMineForDato.invalidate();
+  };
+  const iPar = (
+    jobb: JobbKontekst | undefined,
+    radType: "maskin" | "tillegg" | "utlegg" | "reise" | "vare",
+    radId: string,
+    nokkel: string,
+    el: JSX.Element,
+    vare?: { antall: number; enhet?: string | null },
+  ): JSX.Element => {
+    const rolle = prosjektkortModus && erRedigerbar ? rolleIPar(delPar, jobb?.kortId) : null;
+    if (!rolle || !delPar) return el;
+    return (
+      <MedFlytt
+        key={nokkel}
+        sheetId={params.id}
+        parRolle={rolle}
+        tilKortId={rolle === "a" ? delPar.b : delPar.a}
+        radType={radType}
+        radId={radId}
+        {...(vare ? { vare } : {})}
+        onFlyttet={oppfriskDag}
+      >
+        {el}
+      </MedFlytt>
+    );
+  };
+  const iParAktiv = (jobb: JobbKontekst | undefined) => prosjektkortModus && erRedigerbar && rolleIPar(delPar, jobb?.kortId) !== null;
+
   // Linjene i et kort. Blyanten åpner vinduet med jobben (S7 A); samlekortet har ingen jobb.
   const renderLinjer = (linjer: KortLinje[], jobb: JobbKontekst | undefined) => (
     <div className="divide-y divide-gray-100">
@@ -1434,7 +1470,7 @@ export default function DagsseddelDetaljSide() {
         // w15d (F18): reisen har egen tegning — merket «Reise», stedet og klokka.
         if (l.type === "reise") {
           const rad = l.rad;
-          return (
+          return iPar(jobb, "reise", rad.id, nokkel,
             <ReiseLinje
               key={nokkel}
               rad={rad}
@@ -1445,7 +1481,7 @@ export default function DagsseddelDetaljSide() {
               erRedigerbar={erRedigerbar}
               onRediger={(r) => redigerReise(r, jobb)}
               onSplitt={(r) => setSplittModal({ type: "timer", rad: r })}
-            />
+            />,
           );
         }
         if (l.type === "timer") {
@@ -1481,32 +1517,61 @@ export default function DagsseddelDetaljSide() {
               )}
               {(l.maskiner.length > 0 || l.varer.length > 0) && (
                 <div className="mb-2 ml-3 border-l-2 border-gray-200 pl-3">
-                  {l.maskiner.length > 0 && (
-                    <RaderMaskinKompakt
-                      rader={l.maskiner}
-                      erRedigerbar={erRedigerbar}
-                      byggeplassNavn={byggeplassNavn}
-                      onRediger={(r) =>
-                        setAktivModal({ type: "maskin", projectId: r.projectId, rad: r, jobb })
-                      }
-                      onSplitt={(r) => setSplittModal({ type: "maskin", rad: r })}
-                    />
-                  )}
-                  {l.varer.length > 0 && (
-                    <RaderVare
-                      rader={l.varer}
-                      erRedigerbar={erRedigerbar}
-                      byggeplassNavn={byggeplassNavn}
-                      onRediger={(v) => setVareModal({ projectId: v.projectId, rad: v, jobb })}
-                    />
-                  )}
+                  {/* I paret (A og B side om side) står hver maskin og vare for seg med flytteknappen. */}
+                  {l.maskiner.length > 0 &&
+                    (iParAktiv(jobb) ? (
+                      l.maskiner.map((m) =>
+                        iPar(jobb, "maskin", m.id, `maskin:${m.id}`,
+                          <RaderMaskinKompakt
+                            rader={[m]}
+                            erRedigerbar={erRedigerbar}
+                            byggeplassNavn={byggeplassNavn}
+                            onRediger={(r) =>
+                              setAktivModal({ type: "maskin", projectId: r.projectId, rad: r, jobb })
+                            }
+                            onSplitt={(r) => setSplittModal({ type: "maskin", rad: r })}
+                          />,
+                        ),
+                      )
+                    ) : (
+                      <RaderMaskinKompakt
+                        rader={l.maskiner}
+                        erRedigerbar={erRedigerbar}
+                        byggeplassNavn={byggeplassNavn}
+                        onRediger={(r) =>
+                          setAktivModal({ type: "maskin", projectId: r.projectId, rad: r, jobb })
+                        }
+                        onSplitt={(r) => setSplittModal({ type: "maskin", rad: r })}
+                      />
+                    ))}
+                  {l.varer.length > 0 &&
+                    (iParAktiv(jobb) ? (
+                      l.varer.map((v) =>
+                        iPar(jobb, "vare", v.id, `vare:${v.id}`,
+                          <RaderVare
+                            rader={[v]}
+                            erRedigerbar={erRedigerbar}
+                            byggeplassNavn={byggeplassNavn}
+                            onRediger={(rv) => setVareModal({ projectId: rv.projectId, rad: rv, jobb })}
+                          />,
+                          { antall: v.antall, enhet: v.vare.enhet },
+                        ),
+                      )
+                    ) : (
+                      <RaderVare
+                        rader={l.varer}
+                        erRedigerbar={erRedigerbar}
+                        byggeplassNavn={byggeplassNavn}
+                        onRediger={(v) => setVareModal({ projectId: v.projectId, rad: v, jobb })}
+                      />
+                    ))}
                 </div>
               )}
             </div>
           );
         }
         if (l.type === "maskin") {
-          return (
+          return iPar(jobb, "maskin", l.rad.id, nokkel,
             <RaderMaskinKompakt
               key={nokkel}
               rader={[l.rad]}
@@ -1516,22 +1581,23 @@ export default function DagsseddelDetaljSide() {
                 setAktivModal({ type: "maskin", projectId: r.projectId, rad: r, jobb })
               }
               onSplitt={(r) => setSplittModal({ type: "maskin", rad: r })}
-            />
+            />,
           );
         }
         if (l.type === "vare") {
-          return (
+          return iPar(jobb, "vare", l.rad.id, nokkel,
             <RaderVare
               key={nokkel}
               rader={[l.rad]}
               erRedigerbar={erRedigerbar}
               byggeplassNavn={byggeplassNavn}
               onRediger={(v) => setVareModal({ projectId: v.projectId, rad: v, jobb })}
-            />
+            />,
+            { antall: l.rad.antall, enhet: l.rad.vare.enhet },
           );
         }
         if (l.type === "tillegg") {
-          return (
+          return iPar(jobb, "tillegg", l.rad.id, nokkel,
             <RaderTillegg
               key={nokkel}
               rader={[l.rad]}
@@ -1540,10 +1606,10 @@ export default function DagsseddelDetaljSide() {
                 setAktivModal({ type: "tillegg", projectId: r.projectId, rad: r, jobb })
               }
               onSplitt={(r) => setSplittModal({ type: "tillegg", rad: r })}
-            />
+            />,
           );
         }
-        return (
+        return iPar(jobb, "utlegg", l.rad.id, nokkel,
           <RaderUtlegg
             key={nokkel}
             rader={[l.rad]}
@@ -1552,7 +1618,7 @@ export default function DagsseddelDetaljSide() {
             onRediger={(r) =>
               setAktivModal({ type: "utlegg", projectId: r.projectId, rad: r, jobb })
             }
-          />
+          />,
         );
       })}
     </div>
@@ -1837,6 +1903,26 @@ export default function DagsseddelDetaljSide() {
             setSlettKortId(kortId);
           }}
           onSend={sendMedPauseSporsmaal}
+          delOpp={
+            erRedigerbar && sheet.organizationId
+              ? {
+                  sheetId: params.id,
+                  organizationId: sheet.organizationId,
+                  par: delPar,
+                  angreKort: sheet.angreDelOppKort ?? [],
+                  onDelt: (kortIdA, kortIdB) => {
+                    setDelPar({ a: kortIdA, b: kortIdB });
+                    oppfriskDag();
+                  },
+                  onAngret: (kortIdA) => {
+                    setDelPar(null);
+                    setAapentKort(kortIdA);
+                    oppfriskDag();
+                  },
+                  onLukkPar: () => setDelPar(null),
+                }
+              : null
+          }
         />
         </KorrigeringProvider>
       ) : aktiveProsjektIder.length === 0 ? (
@@ -2476,6 +2562,19 @@ function VarelagerLenke({ firmaId, className }: { firmaId: string; className: st
   );
 }
 
+/** «Del opp» for arbeideren i prosjektkort (Kenneth 2026-11-30): det kortlista trenger. */
+type DelOppOppsett = {
+  sheetId: string;
+  organizationId: string;
+  /** Kort A og B side om side etter delingen (bare på skjermen). */
+  par: DelPar | null;
+  /** Kortene serveren sier kan angres (`hentMedId.angreDelOppKort`). */
+  angreKort: readonly string[];
+  onDelt: (kortIdA: string, kortIdB: string) => void;
+  onAngret: (kortIdA: string) => void;
+  onLukkPar: () => void;
+};
+
 function ProsjektkortSamleside({
   jobbKort,
   tommeProsjektKort,
@@ -2515,7 +2614,10 @@ function ProsjektkortSamleside({
   onSlett,
   onSlettKort,
   onSend,
+  delOpp,
 }: {
+  /** «Del opp» for arbeideren (2026-11-30); null = ingen (f.eks. låst dag). */
+  delOpp: DelOppOppsett | null;
   jobbKort: JobbKortData[];
   /** Prosjekter lagt til på dagen uten jobb ennå — tomt kort med «+ Timer». */
   tommeProsjektKort: string[];
@@ -2676,22 +2778,10 @@ function ProsjektkortSamleside({
     ];
   };
 
-  return (
-    <section className="mb-6">
-      <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-        {t("timer.prosjektkort.overskrift", { antall: antallKort })}
-      </h2>
-
-      {antallKort === 0 && utenJobbLinjer.length === 0 && (
-        <div className="mb-3 rounded-lg border border-dashed border-gray-300 bg-white p-6 text-center text-sm text-gray-500">
-          {t("timer.prosjektkort.ingenKort")}
-        </div>
-      )}
-
-      <div className="space-y-3">
-        {jobbKort.map((k) => {
+  /** Ett jobbkort. `parRolle` = kortet står i paret etter «Del opp» (alltid åpent, merket A/B). */
+  const kortRamme = (k: JobbKortData, parRolle: "a" | "b" | null) => {
           const { jobb } = k;
-          const aapen = aapentKort === jobb.kortId;
+          const aapen = parRolle !== null || aapentKort === jobb.kortId;
           // w15d (B45 A + § 8.19): maskin og vare hører til en timerad — kortet med bare
           // reise har dem ikke før det får en. § 8.22: reise til annet kontor har ingen
           // særregel — alle kort får «+ Timer».
@@ -2710,9 +2800,22 @@ function ProsjektkortSamleside({
               byggeplassNavn={byggeplassNavn}
               byggeplasser={byggeplasser}
               aapen={aapen}
-              onVelg={() => onVelgKort(aapen ? null : jobb.kortId)}
+              onVelg={() => {
+                // Hodet på et kort i paret lukker paret; kortet blir stående åpent alene.
+                if (parRolle) {
+                  delOpp?.onLukkPar();
+                  onVelgKort(jobb.kortId);
+                  return;
+                }
+                onVelgKort(aapen ? null : jobb.kortId);
+              }}
               manglerBeskrivelse={manglerJobber.includes(jobb.kortId)}
             >
+              {parRolle && (
+                <p data-par-rolle={parRolle} className="mb-2 text-xs font-semibold uppercase tracking-wide text-blue-700">
+                  {t(parRolle === "a" ? "timer.attestering.registrering.kortA" : "timer.attestering.registrering.kortB")}
+                </p>
+              )}
               {skjema ? (
                 <>
                   <JobbSkjema {...skjema} rader47={rader47For(k, jobb)} />
@@ -2773,8 +2876,27 @@ function ProsjektkortSamleside({
               )}
               {/* Retur O8 tillegg 2 (b): kortets hode er selve knappen som åpner/lukker kortet,
                   så slettingen står nederst i det åpne kortet. */}
+              {delOpp && erRedigerbar && harArbeid && jobb.fra && jobb.til && (
+                <div className="mt-3">
+                  <DelOppIKort
+                    sheetId={delOpp.sheetId}
+                    organizationId={delOpp.organizationId}
+                    kortId={jobb.kortId}
+                    projectId={jobb.projectId}
+                    ecoId={jobb.ecoId}
+                    fra={jobb.fra}
+                    til={jobb.til}
+                    onDelt={(kortIdB) => delOpp.onDelt(jobb.kortId, kortIdB)}
+                  />
+                </div>
+              )}
               {erRedigerbar && (
-                <div className="mt-3 flex justify-end text-sm">
+                <div className="mt-3 flex items-start justify-end gap-3 text-sm">
+                  {delOpp?.angreKort.includes(jobb.kortId) && (
+                    <span className="mr-auto">
+                      <AngreDelOppKnapp sheetId={delOpp.sheetId} kortId={jobb.kortId} onAngret={delOpp.onAngret} />
+                    </span>
+                  )}
                   <button
                     type="button"
                     onClick={() => onSlettKort(jobb.kortId)}
@@ -2787,6 +2909,36 @@ function ProsjektkortSamleside({
               )}
             </JobbKortRamme>
           );
+  };
+
+  return (
+    <section className="mb-6">
+      <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
+        {t("timer.prosjektkort.overskrift", { antall: antallKort })}
+      </h2>
+
+      {antallKort === 0 && utenJobbLinjer.length === 0 && (
+        <div className="mb-3 rounded-lg border border-dashed border-gray-300 bg-white p-6 text-center text-sm text-gray-500">
+          {t("timer.prosjektkort.ingenKort")}
+        </div>
+      )}
+
+      <div className="space-y-3">
+        {jobbKort.map((k) => {
+          // «Del opp» (2026-11-30): kort A og B står side om side etter delingen, begge åpne.
+          const par = delOpp?.par ?? null;
+          const harA = !!par && jobbKort.some((x) => x.jobb.kortId === par.a);
+          if (par && harA && k.jobb.kortId === par.b) return null;
+          const partner = par && k.jobb.kortId === par.a ? jobbKort.find((x) => x.jobb.kortId === par.b) : undefined;
+          if (par && partner) {
+            return (
+              <div key={`par:${k.jobb.kortId}`} data-del-par="" className="grid gap-3 lg:grid-cols-2">
+                {kortRamme(k, "a")}
+                {kortRamme(partner, "b")}
+              </div>
+            );
+          }
+          return kortRamme(k, null);
         })}
 
         {tommeProsjektKort.map((projectId) => {

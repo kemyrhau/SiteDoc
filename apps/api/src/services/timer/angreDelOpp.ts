@@ -213,6 +213,8 @@ export function vurderAngre(
   o: DelOppOpphav,
   t: AngreTilstand,
   flytt: readonly FlyttPost[],
+  /** Når en linje venter. Attesteringen: «pending». Eieren på returnert dag: også «returnert». */
+  linjeVenter: (status: string | null) => boolean = (s) => s === "pending",
 ): { feil: AngreFeil } | { plan: AngrePlan } {
   const A = o.kortIdA;
   const B = o.kortIdB;
@@ -223,9 +225,9 @@ export function vurderAngre(
   if (!t.timer.some((r) => r.kortId === A)) return { feil: "manglerA" };
 
   const venter =
-    t.timer.filter((r) => iKort(r.kortId)).every((r) => r.attestertStatus === "pending") &&
-    t.tillegg.filter((r) => iKort(r.kortId)).every((r) => r.attestertStatus === "pending") &&
-    t.maskiner.filter((r) => iKort(r.kortId)).every((r) => r.attestertStatus === "pending") &&
+    t.timer.filter((r) => iKort(r.kortId)).every((r) => linjeVenter(r.attestertStatus)) &&
+    t.tillegg.filter((r) => iKort(r.kortId)).every((r) => linjeVenter(r.attestertStatus)) &&
+    t.maskiner.filter((r) => iKort(r.kortId)).every((r) => linjeVenter(r.attestertStatus)) &&
     t.varer.filter((r) => iKort(r.kortId)).every((r) => r.venter);
   if (!venter) return { feil: "venter" };
 
@@ -341,14 +343,18 @@ export async function lastAngreGrunnlag(k: Klienter, sheetIds: readonly string[]
 }
 
 /** Kort-id-ene som får «↶ Angre del opp» pr. sedel (lista og detaljen). */
-export async function angreDelOppKort(k: Klienter, sheetIds: readonly string[]): Promise<Map<string, string[]>> {
+export async function angreDelOppKort(
+  k: Klienter,
+  sheetIds: readonly string[],
+  linjeVenter?: (status: string | null) => boolean,
+): Promise<Map<string, string[]>> {
   const grunnlag = await lastAngreGrunnlag(k, sheetIds);
   const ut = new Map<string, string[]>();
   for (const [sheetId, g] of grunnlag) {
     const kort = [...new Set(g.opphav.map((o) => o.kortIdB))].filter((b) => {
       const { opphav } = finnAngreOpphav(g.opphav, b);
       if (!opphav) return false;
-      const v = vurderAngre(opphav, g.tilstand, flyttPoster(g.poster, opphav.ved));
+      const v = vurderAngre(opphav, g.tilstand, flyttPoster(g.poster, opphav.ved), linjeVenter);
       return !("feil" in v && SKJULER_KNAPP.has(v.feil));
     });
     if (kort.length > 0) ut.set(sheetId, kort);
