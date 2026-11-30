@@ -6,6 +6,7 @@ import { prismaMaskin } from "@sitedoc/db-maskin";
 import { prismaVarelager } from "@sitedoc/db-varelager";
 import { dagsseddelRouter } from "./timer/dagsseddel";
 import { sikreKortId } from "../services/timer/kortId";
+import { timerForSplittDeler } from "@sitedoc/shared";
 
 /**
  * «Del opp» for arbeideren i prosjektkort (Kenneth 2026-11-30: «Personlig liker bedre oppdelingen
@@ -136,7 +137,8 @@ async function seed() {
   });
   await prisma.organizationModule.create({ data: { organizationId: ORG, moduleSlug: "timer", status: "aktiv" } });
   // Firmaet sier Nei til egen attestering (standard): lederen kan ikke rette egen innsendt sedel.
-  await prisma.organizationSetting.create({ data: { organizationId: ORG, tillattRedigerVedAttestering: true } });
+  // Pausevinduet er eksplisitt: start 07:00 + 4 t → 11:00–11:30 (retur runde 21 punkt 4).
+  await prisma.organizationSetting.create({ data: { organizationId: ORG, tillattRedigerVedAttestering: true, standardStartTid: "07:00", standardPauseEtterTimer: 4, standardPauseMin: 30 } });
   await prisma.project.create({ data: { id: P1, projectNumber: "DJE-1", name: "deljobb-eier P1", primaryOrganizationId: ORG } });
   await prisma.projectMember.createMany({
     data: [
@@ -292,4 +294,20 @@ describe("4 — eierens egen deling er ingen retting", () => {
     const rader = (att as unknown as { timer: { rettedeFelter?: { felt: string }[] }[] }).timer;
     expect(rader.flatMap((r) => (r.rettedeFelter ?? []).map((f) => f.felt))).toContain("tilTid");
   });
+});
+
+describe("4 — pausevindu (retur runde 21): pausen havner på delen som krysser vinduet 11:00–11:30, som ✂", () => {
+  // ✂ etter ca9f12e7 regner delene med `timerForSplittDeler` (delt `splittPause`). «Del opp» skal gi
+  // samme pause og samme timer pr. del.
+  const somSaks = (kl: string) => timerForSplittDeler([{ fraTid: "07:00", tilTid: kl }, { fraTid: kl, tilTid: "15:30" }], 30, "11:00");
+
+  for (const [kl, baerer] of [["10:00", "b"], ["12:00", "a"], ["11:00", "b"], ["11:15", "a"]] as const) {
+    it(`del kl ${kl}: pausen på ${baerer.toUpperCase()}, timer som ✂ (${somSaks(kl).join(" + ")})`, async () => {
+      const d = await nyDag({ status: "draft" });
+      await del(ARB, d.sheetId, d.kortId, kl);
+      const [a, b] = await timerRader(d.sheetId);
+      expect([a!.pauseMin, b!.pauseMin]).toEqual(baerer === "a" ? [30, 0] : [0, 30]);
+      expect([Number(a!.timer), Number(b!.timer)]).toEqual(somSaks(kl));
+    });
+  }
 });

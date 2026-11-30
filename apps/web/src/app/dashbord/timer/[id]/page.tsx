@@ -107,7 +107,7 @@ import { BeskrivelseHover, jobbensBeskrivelser } from "@/components/timer/Beskri
 import { ReiseKort } from "./ReiseKort";
 import { SlettDeltReise, midnattTekst } from "@/components/timer/SlettDeltReise";
 import { JobbSkjema } from "./JobbSkjema";
-import { AngreDelOppKnapp, DelOppIKort, MedFlytt, rolleIPar, type DelPar } from "./ProsjektkortDelOpp";
+import { AngreDelOppKnapp, DelOppIKort, MedFlytt, rolleIPar, type DelPar, type KortMaal } from "./ProsjektkortDelOpp";
 import { TimeradVelger, useTimeradValg } from "./TimeradVelger";
 import { jobbSkjemaLinjer, nyJobbForslag, senesteTilTid, type SkjemaKilde } from "@/lib/jobbSkjema";
 import type { SkjemaLonnsart } from "./JobbSkjema";
@@ -1359,7 +1359,12 @@ export default function DagsseddelDetaljSide() {
           ...prosjekterFlat.map((p) => p.id),
         ].map((id) => ({ id, navn: kortNavn(id) })),
         byggeplasser: byggeplasser ?? [],
-        onFlyttet: (nyKortId) => setAapentKort(nyKortId),
+        onFlyttet: (nyKortId) => {
+          // Runde 21 funn 3: et lagret utkast som flyttes, får ny kort-id. Utkastet (gammelt
+          // prosjekt) skal ikke komme tilbake som tomt kort.
+          if (nyJobbUtkast?.kortId === k.jobb.kortId) setNyJobbUtkast(null);
+          setAapentKort(nyKortId);
+        },
         // O12 pkt 18: reisene i jobben (reisetid og arbeidstid merket som reise).
         reiser: k.timer
           .filter((r) => r.erReise || !!r.arbeidReiseRetning)
@@ -1435,6 +1440,29 @@ export default function DagsseddelDetaljSide() {
     void utils.timer.dagsseddel.hentMedId.invalidate({ id: params.id });
     void utils.vareforbruk.hentMineForDato.invalidate();
   };
+  /**
+   * Kortene en linje i `jobb` kan flyttes til (som attesteringens `flyttMaal`, runde 21 retur 1): andre
+   * kort på samme prosjekt der alle linjene venter, og bare når alle linjene i kildekortet venter. I
+   * paret bare partneren. Utledes fra dataene, så flyttingen står også etter omlasting.
+   */
+  const flyttMaalFor = (jobb: JobbKontekst | undefined): KortMaal[] => {
+    if (!prosjektkortModus || !erRedigerbar || !jobb || !sheet) return [];
+    const kilde = jobbKort.find((k) => k.jobb.kortId === jobb.kortId);
+    if (!kilde || !alleLinjerVenter(kilde, sheet.status)) return [];
+    const rolle = rolleIPar(delPar, jobb.kortId);
+    const partner = rolle && delPar ? (rolle === "a" ? delPar.b : delPar.a) : null;
+    return jobbKort
+      .filter((k) => k.jobb.kortId !== jobb.kortId && k.jobb.projectId === jobb.projectId && alleLinjerVenter(k, sheet.status))
+      .filter((k) => partner === null || k.jobb.kortId === partner)
+      .map((k) => ({
+        kortId: k.jobb.kortId,
+        projectId: k.jobb.projectId,
+        ecoId: k.jobb.ecoId,
+        fra: k.jobb.fra,
+        til: k.jobb.til,
+        harTimerad: k.timer.some((r) => !r.erReise && !erArbeidstidReise(r)),
+      }));
+  };
   const iPar = (
     jobb: JobbKontekst | undefined,
     radType: "maskin" | "tillegg" | "utlegg" | "reise" | "vare",
@@ -1442,17 +1470,20 @@ export default function DagsseddelDetaljSide() {
     nokkel: string,
     el: JSX.Element,
     vare?: { antall: number; enhet?: string | null },
+    koblet = false,
   ): JSX.Element => {
-    const rolle = prosjektkortModus && erRedigerbar ? rolleIPar(delPar, jobb?.kortId) : null;
-    if (!rolle || !delPar) return el;
+    const maal = flyttMaalFor(jobb);
+    if (maal.length === 0) return el;
     return (
       <MedFlytt
         key={nokkel}
         sheetId={params.id}
-        parRolle={rolle}
-        tilKortId={rolle === "a" ? delPar.b : delPar.a}
+        organizationId={sheet?.organizationId ?? undefined}
+        parRolle={rolleIPar(delPar, jobb?.kortId)}
+        maal={maal}
         radType={radType}
         radId={radId}
+        koblet={koblet}
         {...(vare ? { vare } : {})}
         onFlyttet={oppfriskDag}
       >
@@ -1460,7 +1491,7 @@ export default function DagsseddelDetaljSide() {
       </MedFlytt>
     );
   };
-  const iParAktiv = (jobb: JobbKontekst | undefined) => prosjektkortModus && erRedigerbar && rolleIPar(delPar, jobb?.kortId) !== null;
+  const iParAktiv = (jobb: JobbKontekst | undefined) => flyttMaalFor(jobb).length > 0;
 
   // Linjene i et kort. Blyanten åpner vinduet med jobben (S7 A); samlekortet har ingen jobb.
   const renderLinjer = (linjer: KortLinje[], jobb: JobbKontekst | undefined) => (
@@ -1607,6 +1638,8 @@ export default function DagsseddelDetaljSide() {
               }
               onSplitt={(r) => setSplittModal({ type: "tillegg", rad: r })}
             />,
+            undefined,
+            !!l.rad.sheetTimerId,
           );
         }
         return iPar(jobb, "utlegg", l.rad.id, nokkel,
@@ -1619,6 +1652,8 @@ export default function DagsseddelDetaljSide() {
               setAktivModal({ type: "utlegg", projectId: r.projectId, rad: r, jobb })
             }
           />,
+          undefined,
+          !!l.rad.sheetTimerId,
         );
       })}
     </div>

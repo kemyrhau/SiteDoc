@@ -4,7 +4,7 @@
  * «Del opp» for arbeideren i prosjektkort (Kenneth 2026-11-30: «Personlig liker bedre
  * oppdelingen i attestering vininduet»): samme vindu som attesteringen (`DelOppSkjema`), kort A
  * og B side om side etter delingen, «→ Kort B» / «← Kort A» på maskin, vare, tillegg, utlegg og
- * reise, og «↶ Angre del opp». Serveren avgjør hvem som får dele (`krevDelJobbTilgang`: eier på
+ * reise, og «↶ Angre del opp». Flytt og angre står også etter omlasting, som i attesteringen. Serveren avgjør hvem som får dele (`krevDelJobbTilgang`: eier på
  * utkast/returnert dag). Dagskort-visningen bruker ingenting herfra.
  */
 import { useState, type ReactNode } from "react";
@@ -98,65 +98,83 @@ export function AngreDelOppKnapp({ sheetId, kortId, onAngret }: { sheetId: strin
 
 type FlyttType = "maskin" | "tillegg" | "utlegg" | "reise" | "vare";
 
+/** Et kort en linje kan flyttes til: samme dag og prosjekt, alle linjene venter (som `flyttMaal` i attesteringen). */
+export type KortMaal = { kortId: string; projectId: string; ecoId: string | null; fra: string | null; til: string | null; harTimerad: boolean };
+
 /**
- * Én linje i et kort i paret, med «→ Kort B» / «← Kort A» ved siden av. Vare spør om mengden
- * (som attesteringen); resten flyttes hele.
+ * Én linje i et kort med «→ …»-knappen ved siden av, som i attesteringen: i paret bare partneren
+ * («→ Kort B» / «← Kort A»), ellers en meny med dagens andre kort på samme prosjekt (underprosjekt ·
+ * fra–til). Står også etter omlasting. Vare spør om mengden; resten flyttes hele. Koblet tillegg og
+ * utlegg tilbys bare kort med timerad (serveren avviser det samme).
  */
-export function MedFlytt({ sheetId, parRolle, tilKortId, radType, radId, vare, onFlyttet, children }: {
+export function MedFlytt({ sheetId, organizationId, parRolle, maal: alleMaal, radType, radId, koblet = false, vare, onFlyttet, children }: {
   sheetId: string;
-  parRolle: ParRolle;
-  tilKortId: string;
+  organizationId: string | undefined;
+  parRolle: ParRolle | null;
+  maal: readonly KortMaal[];
   radType: FlyttType;
   radId: string;
+  koblet?: boolean;
   vare?: { antall: number; enhet?: string | null };
   onFlyttet: () => void;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
   const [feil, setFeil] = useState<string | null>(null);
-  const [mengdeTekst, setMengdeTekst] = useState<string | null>(null);
+  const [vareMaal, setVareMaal] = useState<{ maal: FlyttMaal; tekst: string } | null>(null);
+  const projectId = alleMaal[0]?.projectId ?? "";
+  const { data: ecoer } = trpc.eksternKostObjekt.list.useQuery(
+    { projectId, organizationId: organizationId ?? "" },
+    { enabled: !parRolle && !!projectId && !!organizationId && alleMaal.some((m) => m.ecoId) },
+  );
   const flytt = trpc.timer.dagsseddel.flyttLinjeTilKort.useMutation({
     onSuccess: (_d: unknown) => {
       setFeil(null);
-      setMengdeTekst(null);
+      setVareMaal(null);
       onFlyttet();
     },
     onError: (e: { message: string }) => setFeil(e.message),
   });
-  const maal: FlyttMaal = {
-    kortId: tilKortId,
-    nokkel: `${sheetId}:${tilKortId}`,
-    navn: t(parRolle === "a" ? "timer.attestering.registrering.kortB" : "timer.attestering.registrering.kortA"),
-    harTimerad: true,
-  };
-  const kildeNavn = t(parRolle === "a" ? "timer.attestering.registrering.kortA" : "timer.attestering.registrering.kortB");
+  const uten = t("timer.attestering.registrering.uten");
+  const maal: FlyttMaal[] = (koblet ? alleMaal.filter((m) => m.harTimerad) : alleMaal).map((m) => {
+    const eco = m.ecoId ? (ecoer ?? []).find((e: { id: string }) => e.id === m.ecoId) as { proAdmId?: string } | undefined : undefined;
+    const tid = m.fra && m.til ? `${m.fra}–${m.til}` : null;
+    const navn = parRolle
+      ? t(parRolle === "a" ? "timer.attestering.registrering.kortB" : "timer.attestering.registrering.kortA")
+      : [eco?.proAdmId ?? uten, tid].filter(Boolean).join(" · ");
+    return { kortId: m.kortId, nokkel: `${sheetId}:${m.kortId}`, navn, harTimerad: m.harTimerad };
+  });
+  if (maal.length === 0) return <>{children}</>;
+  const kildeNavn = parRolle
+    ? t(parRolle === "a" ? "timer.attestering.registrering.kortA" : "timer.attestering.registrering.kortB")
+    : t("timer.attestering.registrering.flytt.detteKortet");
   return (
     <div data-flytt-linje={`${radType}:${radId}`}>
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">{children}</div>
         <span className="shrink-0 pt-1.5">
           <FlyttKnapp
-            maal={[maal]}
-            parRolle={parRolle}
+            maal={maal}
+            {...(parRolle ? { parRolle } : {})}
             disabled={flytt.isPending}
-            onVelg={() =>
+            onVelg={(m) =>
               vare
-                ? setMengdeTekst(tallTekst(Math.min(1, vare.antall)))
-                : flytt.mutate({ sheetId, radType, radId, tilKortId })
+                ? setVareMaal({ maal: m, tekst: tallTekst(Math.min(1, vare.antall)) })
+                : flytt.mutate({ sheetId, radType, radId, tilKortId: m.kortId })
             }
           />
         </span>
       </div>
-      {vare && mengdeTekst !== null && (
+      {vare && vareMaal && (
         <VareFlyttSkjema
           vare={vare}
-          maalNavn={maalTekst(maal, parRolle, t)}
+          maalNavn={maalTekst(vareMaal.maal, parRolle ?? undefined, t)}
           kildeNavn={kildeNavn}
-          tekst={mengdeTekst}
+          tekst={vareMaal.tekst}
           opptatt={flytt.isPending}
-          onTekst={setMengdeTekst}
-          onAvbryt={() => setMengdeTekst(null)}
-          onFlytt={(mengde) => flytt.mutate({ sheetId, radType: "vare", radId, tilKortId, mengde })}
+          onTekst={(tekst) => setVareMaal({ ...vareMaal, tekst })}
+          onAvbryt={() => setVareMaal(null)}
+          onFlytt={(mengde) => flytt.mutate({ sheetId, radType: "vare", radId, tilKortId: vareMaal.maal.kortId, mengde })}
         />
       )}
       {feil && <p className="mt-1 text-xs text-red-600">{feil}</p>}

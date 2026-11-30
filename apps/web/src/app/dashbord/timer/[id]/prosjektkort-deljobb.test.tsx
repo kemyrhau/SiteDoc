@@ -150,10 +150,50 @@ describe("steg 2 — «Del opp» i prosjektkortet for arbeideren", () => {
     expect(h.kall.find((k) => k.sti === "timer.dagsseddel.flyttLinjeTilKort")?.input).toEqual({ sheetId: "s1", radType: "tillegg", radId: "t1", tilKortId: "k3" });
   });
 
-  it("flytt-knappene står bare i paret, ikke i et kort som er åpent alene", () => {
+  it("retur 1 (runde 21): etter omlasting — uten par — har kortet flytt-meny til dagens andre kort på prosjektet", () => {
     rendre();
     fireEvent.click(kortKnapp());
-    expect(document.querySelector("[data-flytt-linje]")).toBeNull();
+    expect(document.querySelector("[data-del-par]")).toBeNull();
+    const linje = document.querySelector('[data-flytt-linje="tillegg:t1"]') as HTMLElement;
+    expect(linje).not.toBeNull();
+    fireEvent.click(linje.querySelector("[data-flytt-knapp]")!);
+    const valg = within(linje).getAllByRole("menuitem");
+    // k1 (07:00–15:00, uten underprosjekt) og k3 (15:30–16:00 på TILL-001).
+    expect(valg.map((v) => v.textContent)).toEqual(["timer.attestering.registrering.uten · 07:00–15:00", "TILL-001 · 15:30–16:00"]);
+    fireEvent.click(valg[1]!);
+    expect(h.kall.find((k) => k.sti === "timer.dagsseddel.flyttLinjeTilKort")?.input).toEqual({ sheetId: "s1", radType: "tillegg", radId: "t1", tilKortId: "k3" });
+  });
+
+  it("retur 1: «Angre del opp» står på kort B etter omlasting når serveren sier det", () => {
+    rendre("prosjektkort", "draft", ["k3"]);
+    const b = screen.getAllByRole("button").filter((x) => x.textContent?.includes("TILL-001"));
+    // To kort på TILL-001: k2 (A) og k3 (B). B er det siste.
+    fireEvent.click(b[b.length - 1]!);
+    expect(document.querySelector("[data-angre-del-opp]")).not.toBeNull();
+  });
+
+  it("retur 2: vare flyttes med mengde — «1 av 5 m3», resten blir i kort A", () => {
+    rendre();
+    delOpp();
+    const linje = document.querySelector('[data-flytt-linje="vare:f1"]') as HTMLElement;
+    expect(linje).not.toBeNull();
+    fireEvent.click(linje.querySelector("[data-flytt-knapp]")!);
+    const skjema = linje.querySelector("[data-vare-flytt]") as HTMLElement;
+    expect(skjema).not.toBeNull();
+    expect(skjema.textContent).toContain('timer.attestering.registrering.flytt.vareTil{"maal":"timer.attestering.registrering.kortB"}');
+    expect(skjema.textContent).toContain('timer.attestering.registrering.flytt.vareBlir{"rest":"4,00","enhet":"m3","kilde":"timer.attestering.registrering.kortA"}');
+    fireEvent.click(within(skjema).getByRole("button", { name: "timer.attestering.registrering.flytt.flytt" }));
+    expect(h.kall.find((k) => k.sti === "timer.dagsseddel.flyttLinjeTilKort")?.input).toEqual({ sheetId: "s1", radType: "vare", radId: "f1", tilKortId: "k3", mengde: 1 });
+  });
+
+  it("negativkontroll: attestert linje i målkortet — ingen flytt-knapp (som attesteringens flyttMaal)", () => {
+    rendre();
+    const s = h.data["timer.dagsseddel.hentMedId"] as ReturnType<typeof sedel>;
+    h.data["timer.dagsseddel.hentMedId"] = { ...s, timer: s.timer.map((r) => (r.kortId === "k2" ? r : { ...r, attestertStatus: "accepted" })) };
+    cleanup();
+    render(<Side />);
+    fireEvent.click(kortKnapp());
+    expect(document.querySelector('[data-flytt-linje="tillegg:t1"]')).toBeNull();
   });
 
   it("«Angre del opp» vises når serveren sier k3 kan angres, og sender angreDelJobb", () => {

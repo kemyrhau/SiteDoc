@@ -477,4 +477,5 @@ Koderen leverer løsning med skjermbilde før kode i hver av dem.
 - Samme vindu, samme par og samme flytt-/angre-knapper som attesteringen (Del G og H), nå i arbeiderens prosjektkort på egen sedel i utkast eller retur. Serveren: én port `krevDelJobbTilgang` (`apps/api/src/routes/timer/dagsseddel.ts:943`) i `delJobb`, `flyttLinjeTilKort` og `angreDelJobb`; ingen egne eier-kopier av prosedyrene.
 - Kort B blir et eget prosjektkort fordi delingen gir ny `kortId`; ingen migrering.
 - Vakter: lederen på egen innsendt sedel avvises i alle tre; dagskort-modus viser ikke «Del opp».
+- Retur runde 21 (Kenneth: «Jeg liker denne splitt varianten. Jeg ønsker den i alle splitt vinduer»): flytt («→»-meny til dagens andre kort på prosjektet) og «↶ Angre del opp» står også etter omlasting, som i attesteringen; paret side om side er skjermtilstand i begge. Vare flyttes med mengde. Pausen havner på delen som krysser pausevinduet, likt med ✂. Andre splitt-vinduer spesifiseres av Fabel og er ikke rørt her.
 - Detaljer og tester: [timer.md § «Del opp» for arbeideren](../timer.md).
