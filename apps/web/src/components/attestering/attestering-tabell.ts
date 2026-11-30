@@ -574,7 +574,12 @@ function byggDag(s: AttSedel, deps: AttDeps): AttDag {
   // samlet i gruppen «Uten prosjekt» — aldri under fraværet, og utlegget følger reisen.
   const reiseUtenProsjekt = gruppering.reise.filter((r) => (r.projectId ?? null) === null);
   const reiseMedProsjekt = gruppering.reise.filter((r) => (r.projectId ?? null) !== null);
-  const posterUtenProsjekt = gruppering.utenKort.filter(erPostUtenProsjekt);
+  // RETUR 7 V1: serveren (`sikreKortId`) kan gi et «Ingen»-tillegg fraværets kort-id. Poster uten
+  // prosjekt (tillegg, utlegg, reise) tas ut av kortet også når de HAR kort-id.
+  const posterUtenProsjekt = [
+    ...gruppering.kort.flatMap((k) => k.linjer.filter(erPostUtenProsjekt)),
+    ...gruppering.utenKort.filter(erPostUtenProsjekt),
+  ];
   const utenKort = gruppering.utenKort.filter((g) => !erPostUtenProsjekt(g));
   if (reiseMedProsjekt.length > 0) {
     const nokkel = `${s.id}:reise`;
@@ -587,7 +592,8 @@ function byggDag(s: AttSedel, deps: AttDeps): AttDag {
   }
   for (const k of gruppering.kort) {
     const nokkel = `${s.id}:${k.kortId}`;
-    leggTilKort(nokkel, k.linjer.map((g, i) => lagLinje(g, nokkel, i)));
+    const linjer = k.linjer.filter((g) => !erPostUtenProsjekt(g));
+    if (linjer.length > 0) leggTilKort(nokkel, linjer.map((g, i) => lagLinje(g, nokkel, i)));
   }
   if (utenKort.length > 0) {
     const nokkel = `${s.id}:utenKort`;

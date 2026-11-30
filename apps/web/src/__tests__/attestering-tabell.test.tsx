@@ -2584,3 +2584,35 @@ describe("RETUR 6 punkt 3/4 (alternativ A) — «Ingen»-tillegg i gruppen «Ute
     expect(linjerForLonnsansvarlig(linjer, () => s(), new Set(["pA"])).map((l) => l.linje.id).sort()).toEqual(["f1", "r1"]);
   });
 });
+
+describe("RETUR 7 V1 — poster uten prosjekt med fraværets kort-id står likevel under «Uten prosjekt»", () => {
+  // `sikreKortId` på serveren gir «Ingen»-tillegget kortet til jobben uten prosjekt, altså fraværet.
+  const depsUten: AttDeps = { ...deps, tekst: { ...deps.tekst, utenProsjekt: "Uten prosjekt" } };
+  const s = () =>
+    sedel({
+      fravaerKanAttesteres: false,
+      tilleggUtenProsjektKanAttesteres: true,
+      utenProsjektAttesteresAv: "lonnsansvarlig",
+      timer: [
+        timer("t1"),
+        timer("f1", { projectId: null, project: null, kortId: "kF", fraTid: null, tilTid: null }),
+        timer("r1", { projectId: null, project: null, kortId: "kF", erReise: true } as Partial<AttTimer>),
+      ],
+      tillegg: [{ id: "g9", tilleggId: "x", antall: "1", kortId: "kF", projectId: null, project: null, attestertStatus: "pending", externalCostObjectId: null, sheetTimerId: null } as never],
+      utlegg: [{ id: "u1", sheetTimerId: "r1", belop: "120", expenseCategory: { navn: "Parkering" }, kortId: "kF", projectId: null, project: null, vedlegg: [] }],
+    });
+  const alleKort = () => byggAttesteringModell([s()], depsUten)[0]!.kort;
+
+  it("🔴 tillegg, utlegg og reise med kort-id «kF» står under «Uten prosjekt»; fraværskortet har bare fraværet", () => {
+    const uten = alleKort().find((k) => k.prosjekt === "Uten prosjekt")!;
+    expect(uten.linjer.map((l) => l.linje.id).sort()).toEqual(["g9", "r1", "u1"]);
+    const fravaer = alleKort().find((k) => k.nokkel.endsWith(":kF"))!;
+    expect(fravaer.linjer.map((l) => l.linje.id)).toEqual(["f1"]);
+  });
+  it("🔴 Per får egen ✓ for tillegget også når det har fraværets kort-id", () => {
+    const sed = s();
+    const uten = alleKort().find((k) => k.prosjekt === "Uten prosjekt")!;
+    const g9 = uten.linjer.find((l) => l.linje.id === "g9")!;
+    expect(linjeIKontekst(g9, sed, new Set(["pA"]))).toBe(true);
+  });
+});

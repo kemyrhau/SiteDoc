@@ -37,6 +37,7 @@ const FADMIN = id("07"); // firma-admin
 const P1 = id("11");
 const P2 = id("12");
 const BYGGEPLASS_1 = id("21");
+const BYGGEPLASS_2 = id("22"); // RETUR 7 V2: reisen flyttes hit
 const ORD = id("41");
 const FRAV = id("42");
 const AKT = id("44");
@@ -155,7 +156,7 @@ async function ryddOpp() {
   await prismaTimer.lonnsart.deleteMany({ where: { id: { in: [ORD, FRAV] } } });
   await prismaTimer.aktivitet.deleteMany({ where: { id: AKT } });
   await prisma.activity.deleteMany({ where: { actorUserId: { in: BRUKERE } } });
-  await prisma.byggeplass.deleteMany({ where: { id: BYGGEPLASS_1 } });
+  await prisma.byggeplass.deleteMany({ where: { id: { in: [BYGGEPLASS_1, BYGGEPLASS_2] } } });
   await prisma.projectOrganization.deleteMany({ where: { projectId: { in: [P1, P2] } } });
   await prisma.projectModule.deleteMany({ where: { projectId: { in: [P1, P2] } } });
   await prisma.projectMember.deleteMany({ where: { projectId: { in: [P1, P2] } } });
@@ -211,7 +212,12 @@ async function seed() {
   await prisma.projectModule.createMany({
     data: [P1, P2].map((p) => ({ projectId: p, moduleSlug: "timer", organizationId: ORG, status: "aktiv" })),
   });
-  await prisma.byggeplass.create({ data: { id: BYGGEPLASS_1, projectId: P1, name: "Reise B1" } });
+  await prisma.byggeplass.createMany({
+    data: [
+      { id: BYGGEPLASS_1, projectId: P1, name: "Reise B1" },
+      { id: BYGGEPLASS_2, projectId: P1, name: "Reise B2" },
+    ],
+  });
   await prismaTimer.lonnsart.createMany({
     data: [
       { id: ORD, organizationId: ORG, type: "ordinaer", navn: "Timelønn", erStandardvalg: true, aktiv: true },
@@ -747,5 +753,17 @@ describe("RETUR 6 punkt 7 — utlegg arver reisens byggeplass (Kenneth 2026-11-3
     await prismaTimer.sheetTimer.update({ where: { id: a }, data: { byggeplassId: BYGGEPLASS_1 } });
     const ny = await dag().tilfoyUtleggRad({ sheetId: sid, projectId: P1, expenseCategoryId: KAT, belop: 120, sheetTimerId: a });
     expect(await bp(ny.id)).toBeNull();
+  });});
+
+describe("RETUR 7 V2 — utlegget følger reisen når reisen flyttes til en annen byggeplass", () => {
+  it("🔴 reisen flyttes fra B1 til B2 → utlegget på reisen står på B2", async () => {
+    const sid = await nySedel();
+    const r = await reisePaaProsjekt(sid);
+    const u = await prismaTimer.sheetUtlegg.create({
+      data: { sheetId: sid, projectId: P1, byggeplassId: BYGGEPLASS_1, expenseCategoryId: KAT, belop: 50, sheetTimerId: r, ordningVedFoering: "utlegg" },
+    });
+    await dag().oppdaterTimerRad({ id: r, byggeplassId: BYGGEPLASS_2, fraTid: "06:00", tilTid: "07:00" } as never);
+    expect((await prismaTimer.sheetTimer.findUnique({ where: { id: r } }))?.byggeplassId).toBe(BYGGEPLASS_2);
+    expect((await prismaTimer.sheetUtlegg.findUnique({ where: { id: u.id } }))?.byggeplassId).toBe(BYGGEPLASS_2);
   });
 });
