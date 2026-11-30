@@ -3,6 +3,7 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { Prisma, type PrismaClient as PrismaClientTimer } from "@sitedoc/db-timer";
 import { prisma } from "@sitedoc/db";
+import { attestantFelt, hentAttestantNavn } from "../../services/timer/attestantStatus";
 import { router, protectedProcedure } from "../../trpc/trpc";
 import { NokkelFeil, nokkelFeil, type FeilParam } from "../../trpc/feilformat";
 import type { Context } from "../../trpc/context";
@@ -9526,6 +9527,10 @@ export const dagsseddelRouter = router({
         return { ...u, regnestykke: { ...u.regnestykke, dager: u.regnestykke.dager.filter((d) => sett.has(d.dato)) } };
       };
 
+      const attestantNavn = await hentAttestantNavn(
+        prisma,
+        sedler.flatMap((s) => [...s.timer, ...s.tillegg, ...s.maskiner]),
+      );
       return sedler.map((s) => {
         // Første rad MED prosjekt (fravær uten prosjekt bærer ikke sedelens prosjekt).
         const projectId = s.timer.find((r) => r.projectId)?.projectId ?? null;
@@ -9547,17 +9552,21 @@ export const dagsseddelRouter = router({
           effektivDagsnormMap.get(isoDato) ?? 0,
         );
         const ukenorm = ukenormMap.get(mandagIso(s.dato)) ?? 0;
+        // K3: hvem attesterte / hvem raden går til (statusikonet).
         const timerMedProsjekt = s.timer.map((r) => ({
           ...berikRad(kort, r, synlig(s.organizationId, r.projectId)),
           project: prosjektFor(r.projectId),
+          ...attestantFelt(r, attestantNavn, ctx.userId),
         }));
         const tilleggMedProsjekt = s.tillegg.map((r) => ({
           ...berikRad(kort, r, synlig(s.organizationId, r.projectId)),
           project: prosjektFor(r.projectId),
+          ...attestantFelt(r, attestantNavn, ctx.userId),
         }));
         const maskinerMedProsjekt = s.maskiner.map((r) => ({
           ...berikMaskinRad(kort, r, s.timer, synlig(s.organizationId, r.projectId)),
           project: prosjektFor(r.projectId),
+          ...attestantFelt(r, attestantNavn, ctx.userId),
         }));
         return {
           ...s,
@@ -9898,17 +9907,22 @@ export const dagsseddelRouter = router({
       );
       const prosjektFor = (pid: string | null) =>
         pid && navnSynlig(pid) ? (prosjektMap.get(pid) ?? utleggProsjektMap.get(pid) ?? null) : null;
+      // K3: hvem attesterte / hvem raden går til (statusikonet).
+      const attestantNavn = await hentAttestantNavn(prisma, [...timer, ...tillegg, ...maskiner]);
       const timerMedProsjekt = timer.map((r) => ({
         ...berikRad(kortBerikelse, r, navnSynlig(r.projectId)),
         project: prosjektFor(r.projectId),
+        ...attestantFelt(r, attestantNavn, ctx.userId),
       }));
       const tilleggMedProsjekt = tillegg.map((r) => ({
         ...berikRad(kortBerikelse, r, navnSynlig(r.projectId)),
         project: prosjektFor(r.projectId),
+        ...attestantFelt(r, attestantNavn, ctx.userId),
       }));
       const maskinerMedProsjekt = maskiner.map((r) => ({
         ...berikMaskinRad(kortBerikelse, r, timer, navnSynlig(r.projectId)),
         project: prosjektFor(r.projectId),
+        ...attestantFelt(r, attestantNavn, ctx.userId),
       }));
       // Ordre d2b-3 (d): kvitteringene, bare på rader brukeren kan attestere.
       const utleggVedlegg = await utleggVedleggForAttestant(

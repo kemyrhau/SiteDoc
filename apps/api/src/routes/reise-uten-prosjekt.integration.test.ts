@@ -767,3 +767,28 @@ describe("RETUR 7 V2 — utlegget følger reisen når reisen flyttes til en anne
     expect((await prismaTimer.sheetUtlegg.findUnique({ where: { id: u.id } }))?.byggeplassId).toBe(BYGGEPLASS_2);
   });
 });
+
+describe("K3 — serveren sier hvem som attesterte og hvem en ventende rad går til", () => {
+  type Felt = { id: string; attestertAvNavn: string | null; attestertAvDeg: boolean; attesteresAv: string };
+  const rad = (rader: Felt[], id: string) => rader.find((r) => r.id === id)!;
+  it("🔴 detaljen: prosjektlederen er «deg», firma-admin ser navnet; fraværet går til lønnsansvarlig", async () => {
+    const sid = await nySedel("sent");
+    const a = await arbeid(sid, P1);
+    const f = await fravaer(sid);
+    await dag(LEDER).attesterRader({ radIder: { timerIder: [a] } });
+    const somLeder = (await dag(LEDER).hentForAttestering({ id: sid })).timer as unknown as Felt[];
+    expect(rad(somLeder, a)).toMatchObject({ attestertAvNavn: "Leder P1", attestertAvDeg: true, attesteresAv: "prosjektleder" });
+    expect(rad(somLeder, f)).toMatchObject({ attestertAvNavn: null, attestertAvDeg: false, attesteresAv: "lonnsansvarlig" });
+    const somFirma = (await dag(FADMIN).hentForAttestering({ id: sid })).timer as unknown as Felt[];
+    expect(rad(somFirma, a)).toMatchObject({ attestertAvNavn: "Leder P1", attestertAvDeg: false });
+  });
+  it("🔴 firmalista har de samme feltene", async () => {
+    const dato = nyDato();
+    const sid = await nySedel("sent", dato);
+    const a = await arbeid(sid, P1);
+    await dag(LEDER).attesterRader({ radIder: { timerIder: [a] } });
+    const sedler = (await dag(FADMIN).hentTilAttesteringFirma({ organizationId: ORG, status: ["sent", "accepted"], fraOgMed: dato, tilOgMed: dato })) as unknown as { id: string; status: string; timer: Felt[] }[];
+    const s = sedler.find((x) => x.id === sid)!;
+    expect(rad(s.timer, a)).toMatchObject({ attestertAvNavn: "Leder P1", attestertAvDeg: false, attesteresAv: "prosjektleder" });
+  });
+});
