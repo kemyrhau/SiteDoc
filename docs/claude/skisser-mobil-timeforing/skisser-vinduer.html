@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<title>Skisse — registreringsvinduene på telefonen (vare-vinduet som mal)</title>
+<!--
+  FORSLAG (Fabel 2026-11-30), ikke bygget. Kilde for vinduer.png (mobil-timeforing-plan.md § 9).
+  Forenklet skisse, ikke skjermbilde. Malen er Kenneths bilde 2 (relay/bilder/mobil-vindu-design-2026-11-30/
+  2-vare-vindu-fasit.png, KortVareforbrukModal på telefonen). Feltene er målt mot develop @ 967c4fd2:
+  maskin MaskinRadDialog (page.tsx) / maskin.tilfoy; tillegg TilleggRadDialog / tilfoyTilleggRad;
+  utlegg UtleggRadDialog / tilfoyUtleggRad; reise ReiseKort.tsx (web) / tilfoyTimerRad.
+  Navn, tider og tall er eksempler. Tegnet med Chrome uten vindu:
+    "Google Chrome" --headless=new --hide-scrollbars --force-device-scale-factor=2 \
+      --window-size=1260,1560 --screenshot=vinduer.png "file://…/skisser-vinduer.html"
+-->
+<link rel="stylesheet" href="skisser.css">
+<style>
+  .rad { flex-wrap:nowrap; }
+  .kol { width:290px; }
+  .tlf { min-height:0; background:#9ca3af; padding:10px 8px 16px; }
+  .tlf.lys { min-height:560px; }
+  .tlf.lys { background:#fff; }
+  .vindu { background:#fff; border-radius:16px; padding:12px 12px 10px; box-shadow:0 10px 30px rgba(0,0,0,.25); margin-top:8px; }
+  .vindu .tt { font-weight:800; font-size:14px; margin-bottom:6px; }
+  .laast { background:#f3f4f6; border-radius:8px; padding:6px 8px; margin-top:4px; font-size:12px; }
+  .laast .o { font-size:10px; font-weight:700; color:var(--demp); }
+  .laast .s { color:var(--demp); font-size:11px; }
+  .sok { border:1px solid #d1d5db; border-radius:8px; padding:6px 8px; color:#9ca3af; margin-top:4px; }
+  .liste { border:1px solid var(--kant); border-radius:8px; margin-top:5px; }
+  .liste .l { display:flex; justify-content:space-between; padding:6px 8px; border-top:1px solid #f3f4f6; font-size:12px; }
+  .liste .l:first-child { border-top:0; }
+  .liste .l .h { color:var(--demp); font-size:11px; }
+  .liste .l.valgt { background:var(--primar-bg); font-weight:700; }
+  .knapper { display:flex; justify-content:flex-end; gap:10px; align-items:center; margin-top:10px; }
+  .knapper .av { color:#374151; font-weight:600; }
+  .knapper .for { background:var(--primar); color:#fff; border-radius:9px; padding:8px 12px; font-weight:700; }
+  .hj { font-size:10px; color:var(--demp); margin-top:3px; }
+  .ny { outline:2px dashed #2563eb; outline-offset:2px; border-radius:6px; }
+  .nyord { color:var(--primar); font-weight:700; }
+  .valg { display:flex; gap:4px; flex-wrap:wrap; margin-top:4px; }
+  .valg span { border:1px solid var(--kant); border-radius:999px; padding:2px 8px; font-size:11px; }
+  .valg span.p { background:var(--primar); border-color:var(--primar); color:#fff; font-weight:700; }
+  .foto { border:1px dashed #9ca3af; border-radius:8px; padding:8px; text-align:center; color:var(--demp); margin-top:4px; font-size:11px; }
+</style>
+</head>
+<body><div class="ark">
+<h1>Registreringsvinduene på telefonen — samme vindu som «Registrer vareforbruk»</h1>
+<div class="under">FORSLAG, ikke bygget. Prosjektkort-modus. Det som kommer fra kortet, står låst (grå boks) og velges ikke på nytt. Stiplet blå ramme = nytt på telefonen (finnes på web). Dagskort-modus: se merknadene under hvert vindu og spørsmålene B94–B98.</div>
+
+<div class="rad">
+  <div class="kol">
+    <div class="steg"><span class="n">0</span>Kortet: knappene der kostnaden hører hjemme. Reise under DAGEN, som i dag.</div>
+    <div class="tlf lys">
+      <div class="topp"><span class="t">man. 30. nov.</span><span class="st">Utkast</span></div>
+      <div class="kort">
+        <div class="h"><span>Røstbakken</span><span>7,5 t</span></div>
+        <div class="u">Storgata Nord</div>
+        <div class="linje"><span>07:00–15:00 · Timelønn</span><span class="v">7,5 t</span></div>
+        <div class="linje kost"><span><span class="ty">MASKIN</span> Volvo EC220E</span><span class="v">5,0 t</span></div>
+        <div class="linje kost"><span><span class="ty">VARE</span> Bærelag 0-22</span><span class="v">20 tonn</span></div>
+        <div class="linje kost"><span><span class="ty">TILLEGG</span> Diett</span><span class="v">1</span></div>
+        <div class="chips">
+          <span class="chip ny">+ Maskin</span><span class="chip">+ Vare</span><span class="chip ny">+ Tillegg</span><span class="chip ny">+ Utlegg</span>
+        </div>
+      </div>
+      <div class="legg">+ Nytt prosjektkort</div>
+      <div class="legg">+ Fravær</div>
+      <div class="etikett">DAGEN</div>
+      <div class="kort"><div class="legg" style="margin-top:0">+ Reise</div></div>
+      <div class="sum">Sum i dag 7,5 t · Norm 7,5 t</div>
+    </div>
+  </div>
+
+  <div class="kol">
+    <div class="steg"><span class="n">1</span>Vare — malen (bilde 2), som i dag</div>
+    <div class="tlf">
+      <div class="vindu">
+        <div class="tt">▢ Registrer vareforbruk</div>
+        <div class="laast"><div class="o">Prosjekt</div>Røstbakken</div>
+        <div class="etikett">Vare</div>
+        <div class="sok">Søk</div>
+        <div class="liste">
+          <div class="l"><span>Altaskifer (47)</span><span class="h">m2</span></div>
+          <div class="l valgt"><span>Bærelag 0-22</span><span class="h">tonn</span></div>
+          <div class="l"><span>Betong</span><span class="h">sekk</span></div>
+        </div>
+        <div class="etikett">Antall (tonn)</div>
+        <div class="felt">20</div>
+        <div class="knapper"><span class="av">Avbryt</span><span class="for">Før på kortet</span></div>
+      </div>
+    </div>
+    <div class="kilde">Timerad = linja «+ Vare» ble trykket på, ellers ingen. Dagskort-modus: telefonen fører ikke varer i dag (B96).</div>
+  </div>
+
+  <div class="kol">
+    <div class="steg"><span class="n">2</span>Maskin — antall timer, aldri fra–til</div>
+    <div class="tlf">
+      <div class="vindu">
+        <div class="tt">▢ Registrer maskinbruk</div>
+        <div class="laast"><div class="o">Prosjekt</div>Røstbakken<div class="s">Storgata Nord · timerad 07:00–15:00</div></div>
+        <div class="etikett">Maskin</div>
+        <div class="sok">Søk</div>
+        <div class="liste">
+          <div class="l"><span>Sist brukt</span><span class="h"></span></div>
+          <div class="l valgt"><span>Volvo EC220E (EQ-042)</span><span class="h">time</span></div>
+          <div class="l"><span>Brakkerigg 1</span><span class="h">døgn</span></div>
+        </div>
+        <div class="etikett">Antall timer</div>
+        <div class="felt">5,0</div>
+        <div class="hj">Høyst 7,5 t — jobbens arbeidstimer</div>
+        <div class="ny">
+          <div class="etikett">Vare på maskinen (valgfritt)</div>
+          <div class="felt tom"><span>Velg vare</span><span class="e">Antall</span></div>
+          <div class="legg">+ Vare</div>
+        </div>
+        <div class="knapper"><span class="av">Avbryt</span><span class="for">Før på kortet</span></div>
+      </div>
+    </div>
+    <div class="kilde">Har kortet flere timerader, blir «timerad» et valg med kortets rader (forvalg: siste). Døgnmaskin: timerad valgfri. Fra–til og mengde/enhet tas bort (B98).</div>
+  </div>
+</div>
+
+<div class="rad">
+  <div class="kol">
+    <div class="steg"><span class="n">3</span>Tillegg — type fra firmaets liste</div>
+    <div class="tlf">
+      <div class="vindu">
+        <div class="tt">▢ Registrer tillegg</div>
+        <div class="laast"><div class="o">Prosjekt</div>Røstbakken<div class="s">Storgata Nord</div></div>
+        <div class="etikett">Tillegg</div>
+        <div class="sok">Søk</div>
+        <div class="liste">
+          <div class="l valgt"><span>Diett</span><span class="h">stk</span></div>
+          <div class="l"><span>Smusstillegg</span><span class="h">avhuking</span></div>
+          <div class="l"><span>Overnatting</span><span class="h">natt</span></div>
+        </div>
+        <div class="etikett">Antall</div>
+        <div class="felt">1</div>
+        <div class="hj">Skjules for tillegg med avhuking</div>
+        <div class="etikett">Kommentar (valgfritt)</div>
+        <div class="felt tom">Skriv her</div>
+        <div class="foto ny">📷 Legg ved bilde (valgfritt)</div>
+        <div class="knapper"><span class="av">Avbryt</span><span class="for">Før på kortet</span></div>
+      </div>
+    </div>
+    <div class="kilde">Dagskort-modus i tillegg: «Timerad» (Ingen timerad / rader / reiser), påkrevd når tillegget er «Prosjekt og timerad»; «Uten prosjekt» for tillegg med «Ingen» (B94, B97).</div>
+  </div>
+
+  <div class="kol">
+    <div class="steg"><span class="n">4</span>Utlegg — kategori, beløp, kvittering</div>
+    <div class="tlf">
+      <div class="vindu">
+        <div class="tt">▢ Registrer utlegg</div>
+        <div class="laast"><div class="o">Prosjekt</div>Røstbakken<div class="s">Storgata Nord</div></div>
+        <div class="etikett">Kategori</div>
+        <div class="sok">Søk</div>
+        <div class="liste">
+          <div class="l valgt"><span>Verktøy</span><span class="h">Utlegg</span></div>
+          <div class="l ny"><span>Drivstoff</span><span class="h">Fakturert</span></div>
+          <div class="l"><span>Parkering</span><span class="h">Utlegg</span></div>
+        </div>
+        <div class="etikett">Beløp (kr)</div>
+        <div class="felt">249</div>
+        <div class="etikett">Kvittering</div>
+        <div class="foto">📷 Ta bilde · Velg fra galleri</div>
+        <div class="etikett">Kommentar (valgfritt)</div>
+        <div class="felt tom">Skriv her</div>
+        <div class="knapper"><span class="av">Avbryt</span><span class="for">Før på kortet</span></div>
+      </div>
+    </div>
+    <div class="kilde">«Fakturert» skjuler beløp. Kvittering før lagring som i dag (B95). Dagskort-modus i tillegg: «Timerad», og utlegg uten prosjekt bare på en reise uten prosjekt (B94).</div>
+  </div>
+
+  <div class="kol">
+    <div class="steg"><span class="n">5</span>Reise — fra DAGEN; prosjekt er et valg</div>
+    <div class="tlf">
+      <div class="vindu">
+        <div class="tt">▢ Registrer reise</div>
+        <div class="valg"><span class="p">Til byggeplass</span><span>Fra byggeplass</span><span class="ny">Annet kontor</span><span class="ny">Annet sted</span></div>
+        <div class="etikett">Prosjekt</div>
+        <div class="felt"><span>Røstbakken · Storgata Nord</span><span class="e">▾</span></div>
+        <div class="hj">Forslag: kortet du jobber på. Føres i det kortet.</div>
+        <div class="laast"><div class="o">Fra → Til</div>Kontor Tromsø → Storgata Nord<div class="s">Kjøretid 34 min · 28 km</div></div>
+        <div class="to ny">
+          <div><div class="etikett">Start</div><div class="felt">06:26</div></div>
+          <div><div class="etikett">Slutt</div><div class="felt">07:00</div></div>
+          <div><div class="etikett">Timer</div><div class="felt">0,6</div></div>
+        </div>
+        <div class="laast"><div class="o">Lønnsart</div>Reise/transport til prosjekter</div>
+        <div class="etikett ny">Hva gjorde du? (påkrevd når reisen står alene)</div>
+        <div class="knapper"><span class="av">Avbryt</span><span class="for">Før reisen</span></div>
+      </div>
+    </div>
+    <div class="kilde">Underprosjekt valgfritt når prosjektet har det. Under terskel: «Før som reisetid likevel». Over midnatt: blå boks som på web. Dagskort-modus: «Uten prosjekt» i nedtrekket (B97).</div>
+  </div>
+</div>
+
+<div class="fot"><b>Felles:</b> sentrert vindu, tittel med ikon, låst boks for det kortet gir, søk + liste med enhet eller ordning til høyre, tallfelt, «Avbryt» og «Før på kortet» (sperret til vinduet er gyldig). Lagres lokalt og synkes, virker uten nett. <b>Kilde:</b> mobil-timeforing-plan.md § 9.</div>
+</div></body>
+</html>

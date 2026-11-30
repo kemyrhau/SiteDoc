@@ -1,9 +1,9 @@
 ---
 name: mobil-timeforing-plan
-description: Plan for timeføring på telefonen så den virker likt med timeføringen på web, og for GPS-veien («Start dag» → «Bekreft dagen») så den lager de samme kortene. «Likt» betyr at dagen deles i kort pr. prosjekt, byggeplass og underprosjekt, og at maskin, varer, tillegg og utlegg føres på rett kort. Fase 1, revisjon 2 — bygget rundt én eksempeldag med tre kort og tre aktiviteter (§ 1), målt mot koden (§ 2), manuell vei (§ 3), GPS-veien (§ 4), spørsmål B92–B93 (§ 5) og rekkefølge (§ 6). Ingen kode er bestilt.
-sist_verifisert_mot_kode: 2026-11-24 (MP1–MP22 og MG1–MG8: develop @ `4a126ed2`; MP8, MP10 og MP11 rettet og MW1–MW8, MK1–MK10 og MG9–MG14 nye: develop @ `bcf29423`. Alt er lest, ikke kjørt)
-eier: fabel (plan) — orkestrator gater; Kenneth har besvart B89–B91 (2026-11-24) og svarer på B92–B93 (§ 5)
-status: 🟡 2026-11-24, fase 1, revisjon 2 — målt, FORSLAG. Kenneths dom over revisjon 1 («mangelfull») er rettet inn: planen er bygget rundt kort pr. prosjekt med kostnad på rett kort. Ingenting er bestilt eller bygget. «Mobil venter på web» (Kenneth 2026-11-20, `web-timeforing/9-rekkefolge.md`) står til Kenneth har godkjent timeføringen på PC.
+description: Plan for timeføring på telefonen så den virker likt med timeføringen på web, og for GPS-veien («Start dag» → «Bekreft dagen») så den lager de samme kortene. «Likt» betyr at dagen deles i kort pr. prosjekt, byggeplass og underprosjekt, og at maskin, varer, tillegg og utlegg føres på rett kort. Fase 1, revisjon 2 — bygget rundt én eksempeldag med tre kort og tre aktiviteter (§ 1), målt mot koden (§ 2), manuell vei (§ 3), GPS-veien (§ 4), spørsmål B92–B93 (§ 5), rekkefølge (§ 6) og registreringsvinduene som vare-vinduet med spørsmål B94–B98 (§ 9). Ingen kode er bestilt.
+sist_verifisert_mot_kode: 2026-11-30 (§ 9: develop @ `967c4fd2`; MP1–MP22 og MG1–MG8: develop @ `4a126ed2`; MP8, MP10 og MP11 rettet og MW1–MW8, MK1–MK10 og MG9–MG14 nye: develop @ `bcf29423`. Alt er lest, ikke kjørt)
+eier: fabel (plan) — orkestrator gater; Kenneth har besvart B89–B91 (2026-11-24) og svarer på B92–B93 (§ 5) og B94–B98 (§ 9)
+status: 🟡 2026-11-30, fase 1, revisjon 2 + § 9 (vinduene) — målt, FORSLAG. Kenneths dom over revisjon 1 («mangelfull») er rettet inn: planen er bygget rundt kort pr. prosjekt med kostnad på rett kort. Ingenting er bestilt eller bygget. «Mobil venter på web» (Kenneth 2026-11-20, `web-timeforing/9-rekkefolge.md`) står til Kenneth har godkjent timeføringen på PC.
 ---
 
 # Timeføring på telefonen — likt med web, og GPS-veien som lager kort (FORSLAG, fase 1, revisjon 2)
@@ -422,3 +422,140 @@ krever nett (MP22; forslag i M7).
 **Funn utenfor ordren, ikke rettet:** `apps/mobile/src/db/CLAUDE.md:24-26` sier «last-write-wins» for timer; koden
 har versjon pr. rad og forsoning (`timerSync.ts:551-739`). PC-en har ingen føring av fravær (MP17).
 `timer-gps-lag3-4-spec.md` § 3.5 er ikke oppdatert etter at maskin og varer ble ført pr. kort (MG11).
+
+## 9. Registreringsvinduene — samme vindu som vare (Kenneth 2026-11-30)
+
+> **Kenneth 2026-11-30, ordrett:** *«Bilde nummer en viser dagskort. bilde nummer to viser varer registrering, startet
+> direkte i prosjekt kortet. Jeg liker denne design veldig bra. Jeg ønsker det samme for maskin, tillegg og utlegg,
+> samt reise. Fabel har startet på en redesign av mobil appen i forhold til nye funksjoner. Det er derfor viktig at han
+> får denne informasjonen.»*
+>
+> Bildene: `relay/bilder/mobil-vindu-design-2026-11-30/` (1–4, prosjektkort-modus, test-OTA `967c4fd2`).
+> **Skisse:** [skisser-mobil-timeforing/vinduer.png](skisser-mobil-timeforing/vinduer.png) (kilde
+> `skisser-vinduer.html`). FORSLAG, ikke bygget, ingen kode bestilt. Målt mot develop @ `967c4fd2`, lest, ikke kjørt.
+> Ekstra forkortelse: `WR` = `apps/web/src/app/dashbord/timer/[id]/ReiseKort.tsx`.
+
+### 9.1 Mønsteret fra bilde 2
+
+Vare-vinduet (`TD/KortVareforbrukModal.tsx:164-295`) er malen. Det skiller seg fra dagens maskin-, tillegg-, utlegg-
+og reisevindu (alle `presentationStyle="pageSheet"`, helside: `TD/MaskinSeksjon.tsx:804`,
+`TD/TilleggSeksjon.tsx:603`, `TD/UtleggSeksjon.tsx:674`, `TD/ReiseKort.tsx:222`) slik:
+
+1. **Sentrert vindu over kortet** (`transparent`, `fade`), ikke helside. Kortet ses bak.
+2. **Tittel med ikon** («Registrer vareforbruk»).
+3. **Låst boks for det kortet gir** — prosjekt, byggeplass, underprosjekt og timerad — grå, uten valg.
+4. **Søk + liste** med enhet (eller ordning) til høyre; valgt linje blå.
+5. **Ett tallfelt** med enheten i ledeteksten («Antall (tonn)»).
+6. **«Avbryt» og «Før på kortet»**; knappen er sperret til vinduet er gyldig (vare: `disabled={!kanLagre}`, linje 282).
+7. **Lagres lokalt og synkes**, virker uten nett (som i dag for alle fem).
+
+**Startpunkt:** «+ Maskin», «+ Vare», «+ Tillegg» og «+ Utlegg» som chips nederst på kortet, der kostnaden hører
+hjemme. «+ Reise» under DAGEN, som i dag. Trykkes en knapp på en timerad (`onNyVare(jobb)`-mønsteret, web
+`P:1818`), er timeraden låst; ellers velges den (maskin) eller står tom (tillegg/utlegg i prosjektkort-modus, B94).
+
+### 9.2 Hva hvert vindu skal inneholde
+
+«Låst» = vises i den grå boksen, kan ikke endres i vinduet. «Web har, telefonen mangler» skal inn; ingenting web har,
+skal tapes. «Fjernes» er meldt som funksjonsfjerning (Kenneth: bevar funksjoner, meld fjerning).
+
+**Vare** — uendret (bilde 2). Prosjekt låst; byggeplassvalg finnes (`TD/KortVareforbrukModal.tsx:199-225`); søk og
+liste; antall. Web: `C/KortVareforbrukModal.tsx`. Telefonen fører i dag varer bare i prosjektkort-modus (MP13); web
+viser «+ Vare» også på prosjektgruppa i dagskort-modus (`P:1155-1170`, runde 12). Se B96.
+
+**Maskin** (skisse 2)
+
+| Felt | Kilde | Regel | Web / server | Telefon i dag |
+|---|---|---|---|---|
+| Prosjekt, byggeplass, underprosjekt | Låst fra kortet | Maskinen arver timeradens underprosjekt (vedtak pkt 7, begge moduser) | `P:7518-8063` (`MaskinRadDialog`) | Prosjekt låst (`TD/MaskinSeksjon.tsx:826-833`); underprosjekt er et eget valg (linje 929-940). **Byggeplass vises ikke** |
+| Timerad | Låst når «+ Maskin» trykkes på en rad; ellers valg blant kortets rader (forvalg: siste) | Påkrevd unntatt døgnleie: `maskinKreverTimerad` (`SK/maskinKobling.ts:20`) | `P:7868` (i `MaskinRadDialog`) | Valg finnes (linje 861-873) |
+| Maskin | Søk + liste, «Sist brukt» øverst, enhet time/døgn til høyre | — | Bilde 4 | Egen helside-velger (linje 1144-1250) |
+| Antall timer | Tallfelt | Aldri fra–til (vedtak 2026-11-21); «Høyst N t» = jobbens arbeidstimer | `P:5182`, `P:6115-6164` | Finnes, med «høyst» (linje 879-895) |
+| Vare på maskinen (valgfritt) | «+ Vare»-linjer i vinduet | Varen arver maskinens timerad og underprosjekt (pkt 7) | `P:7611`, `P:8024` (`leggTilVareLinje`) | **Mangler** |
+| ~~Fra–til~~ | — | — | Web sender det ikke | **Fjernes (meldt):** `FraTilTidFelt` linje 921-927 og B2-kontrollen linje 775-789. B98 |
+| ~~Mengde + enhet~~ | — | — | Web sender det ikke | **Fjernes (meldt):** linje 898-917. B98 |
+
+**Tillegg** (skisse 3)
+
+| Felt | Kilde | Regel | Web / server | Telefon i dag |
+|---|---|---|---|---|
+| Prosjekt, byggeplass, underprosjekt | Låst fra kortet | Tillegget hører til kortet (M8, MK5) | `P:6358-6809` (`TilleggRadDialog`); sted `P:6663` (`RadStedFelt`) | Prosjekt låst + `KortLaasFelt` (`TD/TilleggSeksjon.tsx:625-633`) |
+| Timerad | Dagskort: valg «Ingen timerad» / kortets rader / reiser. Prosjektkort: se B94 | `prosjektkrav` `prosjekt` / `prosjekt_og_timerad` / `ingen` (`SK/tilleggProsjektkrav.ts:14`); server `krevTimeradForTilleggstype` (`D:3148`, brukt `D:8509`, `D:8664`) gjelder dagskort | `P:6438`, `P:6584`, `P:6792` | **Mangler** |
+| Uten prosjekt | Bare tillegg med `prosjektkrav = ingen` | `validerUtenProsjekt` (`SK/utenProsjekt.ts:47`, `D:3542`); vedtak pkt 10, dagskort | — | **Mangler.** B97 |
+| Tillegg | Søk + liste, enhet eller «avhuking» til høyre | — | — | Egen helside-velger (linje 761-818) |
+| Antall | Tallfelt | Skjules for avhuking | — | Alltid vist (linje 648) |
+| Kommentar, bilde | Valgfritt | Bilde etter lagring på web; i kø på telefonen | `P:6458` | Finnes (linje 661-700) |
+
+**Utlegg** (skisse 4)
+
+| Felt | Kilde | Regel | Web / server | Telefon i dag |
+|---|---|---|---|---|
+| Prosjekt, byggeplass, underprosjekt | Låst fra kortet | Som tillegg | `P:7192-7517` (`UtleggRadDialog`) | Prosjekt låst (`TD/UtleggSeksjon.tsx:524`) |
+| Timerad | Dagskort: valg som for tillegg. Prosjektkort: B94 | Vedtak pkt 3: prosjekt påkrevd, timerad valgfri | `P:7225-7228` | **Mangler** |
+| Uten prosjekt | Bare når utlegget står på en reise uten prosjekt | Vedtak pkt 4; web viser da bare reiseradene (`P:7226`) | `P:7226` | **Mangler.** B97 |
+| Kategori | Søk + liste, ordning (Utlegg / Fakturert) til høyre | Ordningen stemples ved føring og kan ikke endres (`TD/UtleggSeksjon.tsx:59, 124-125`) | — | Finnes, med ordningspille (linje 87-99) |
+| Beløp | Tallfelt; skjules for «Fakturert» | `krevesBelop` | — | Finnes (linje 606-613) |
+| Kvittering | «Ta bilde · Velg fra galleri» | `kreverKvittering` (`SK/utleggOrdning.ts:86`). Telefon: påkrevd før lagring; web: etter; server: ikke kontrollert | `P:6458` | Finnes (linje 446-480, 615-616). B95 |
+| Kommentar | Valgfritt | — | — | Finnes |
+
+**Reise** (skisse 5) — startes fra DAGEN, ikke fra kortet; derfor er prosjektet et valg.
+
+| Felt | Kilde | Regel | Web / server | Telefon i dag |
+|---|---|---|---|---|
+| Retning | Chips: Til byggeplass · Fra byggeplass · Annet kontor · Annet sted | — | `WR:298-299` (annet sted) | Tur, retur, overføring og annet kontor (`TD/ReiseKort.tsx:233-262`). **«Annet sted» mangler** |
+| Prosjekt | Nedtrekk, forslag = kortet du jobber på; føres i det kortet | Dagskort: «Uten prosjekt» lov (`WR:314-318`, vedtak pkt 4) | `WR:314-318` | **Ikke et valg**; følger kortet. B97 |
+| Fra → Til, kjøretid | Låst, regnet ut | — | — | Finnes (linje 265-335) |
+| Start, slutt, timer | Redigerbare | Over midnatt: deles ved 24:00 (`WR:98-102, 132`) | `WR:146` | **Bare resultat, ikke redigerbart; ingen midnattsdeling** |
+| Lønnsart | Låst («Føres som») | Under terskel: «Før som reisetid likevel» | `WR` (`timer.reiseKort.foresSom`, `forSomReisetidLikevel`) | **Mangler** |
+| Underprosjekt | Valgfritt når prosjektet har det | Endres det på en delt reise, spør «Lagre» om den andre dagen | `WR:101-102` | **Mangler** |
+| «Hva gjorde du?» | Tekst; påkrevd når reisen står alene | `WR:115-116, 168, 310` | — | **Mangler** |
+
+**Ikke i noe vindu, verken web eller telefon:** kjøretøy (`vehicleId`) og moms. Ikke foreslått her.
+
+### 9.3 Forskjell mellom modusene
+
+Skissene viser prosjektkort-modus (bildene er derfra). I dagskort-modus er `kortLaas` null
+(`TD/prosjektkortKontekst.ts`), så «låst» blir «forslag fra prosjektgruppa» der web gjør det samme. Det som er ulikt,
+er ikke antatt; det står som spørsmål B94–B98.
+
+### 9.4 Spørsmål til Kenneth
+
+**B94 — Skal tillegg og utlegg vise «Timerad» i prosjektkort-modus?**
+- *Skjermen i dag:* telefonen har ingen timerad i tillegg- eller utleggsvinduet. Web har valget i dagskort-modus
+  («Ingen timerad», kortets rader, reiser), påkrevd for tillegg med «Prosjekt og timerad».
+- *Ved ja:* samme valg i begge moduser; vinduet får én linje til.
+- *Ved nei:* prosjektkort-modus fører tillegget på kortet (kortet er koblingen); dagskort-modus får valget som web.
+- *Anbefaling:* nei — i prosjektkort-modus er kortet allerede koblingen.
+
+**B95 — Skal kvittering være påkrevd før «Før på kortet» for ordningen «Utlegg»?**
+- *Skjermen i dag:* telefonen sperrer lagring til bildet er tatt; web lagrer og merker «mangler kvittering»;
+  serveren kontrollerer ikke.
+- *Ved ja:* telefonen beholder sperren; web og telefon er ulike.
+- *Ved nei:* telefonen lagrer uten bilde og merker «mangler kvittering» som web.
+- *Anbefaling:* ja — kvitteringen tas på stedet, og det er telefonen som har kameraet.
+
+**B96 — Skal telefonens dagskort-modus få «+ Maskin», «+ Vare», «+ Tillegg» og «+ Utlegg» på prosjektgruppa, som web?**
+- *Skjermen i dag:* telefonen fører varer bare i prosjektkort-modus; web har «+ Vare» på prosjektgruppa i
+  dagskort-modus (`P:1155-1170`).
+- *Ved ja:* samme fire vinduer i begge moduser; prosjekt, byggeplass og underprosjekt foreslås fra gruppa.
+- *Ved nei:* dagskort-modus beholder dagens vei; varer føres bare i prosjektkort-modus på telefonen.
+- *Anbefaling:* ja — vedtak pkt 7 gjelder begge moduser, og telefonen skal ikke miste noe web har.
+
+**B97 — Reise og tillegg uten prosjekt: bare dagskort-modus, eller også prosjektkort-modus?**
+- *Skjermen i dag:* web tillater «Uten prosjekt» bare i dagskort-modus (vedtak pkt 4 og 10). Telefonen har det ikke.
+- *Ved ja (også prosjektkort):* reisevinduet får «Uten prosjekt» i nedtrekket i begge moduser; det trengs en plass
+  for slike linjer utenfor kortene.
+- *Ved nei:* bare dagskort-modus, som web.
+- *Anbefaling:* nei — følg vedtaket; i prosjektkort-modus hører alt til et kort.
+
+**B98 — Fjerne fra–til og mengde/enhet fra maskinvinduet på telefonen? (funksjonsfjerning, meldt)**
+- *Skjermen i dag:* vinduet for en maskin har Fra, Til, Mengde og Enhet; Til før Fra og avvik mot timer stoppes
+  (`TD/MaskinSeksjon.tsx:775-789, 898-927`). Web sender ingen av dem.
+- *Ved ja:* vinduet har bare antall timer med «høyst» (vedtak 2026-11-21). Eksisterende verdier ligger igjen i
+  databasen, men vises ikke.
+- *Ved nei:* telefonen beholder feltene; web og telefon er ulike.
+- *Anbefaling:* ja — følger vedtaket «maskin = antall timer, aldri fra–til».
+
+### 9.5 Leveranse
+
+Vinduene hører til **M4** (kortet som skjema, § 6) og bygges etter at B94–B98 er besvart. Ingen migrering; OTA.
+Detaljspec med bilder pr. vindu før bestilling, som M4 krever.
