@@ -2463,7 +2463,7 @@ describe("D2b — flytt en linje til et annet kort", () => {
     const { container } = vis([dag({ varer: [va()] })]);
     const panel = aapneA(container);
     fireEvent.click(panel.querySelector("[data-varelinje] [data-flytt-knapp]") as HTMLElement);
-    const skjema = panel.querySelector("[data-vare-flytt]") as HTMLElement;
+    const skjema = panel.querySelector("[data-mengde-flytt]") as HTMLElement;
     const felt = within(skjema).getByLabelText("timer.attestering.registrering.flytt.mengde") as HTMLInputElement;
     expect(felt.value).toBe("1,00");
     expect(skjema.textContent).toContain('flytt.vareAv{"antall":"3,00","enhet":"sekk"}');
@@ -2474,7 +2474,7 @@ describe("D2b — flytt en linje til et annet kort", () => {
     fireEvent.click(within(skjema).getByRole("button", { name: "timer.attestering.registrering.flytt.flytt" }));
     expect(kallTil("flyttLinjeTilKort")[0]!.input).toEqual({ sheetId: "s1", radType: "vare", radId: "v1", tilKortId: "kB", mengde: 1.5 });
     fireEvent.click(within(skjema).getByRole("button", { name: "handling.avbryt" }));
-    expect(panel.querySelector("[data-vare-flytt]")).toBeNull();
+    expect(panel.querySelector("[data-mengde-flytt]")).toBeNull();
   });
 
   it("test 8: attestert vare og utlegg i kort med attestert linje har ingen knapp; uten «rediger ved attestering» ingen knapper", () => {

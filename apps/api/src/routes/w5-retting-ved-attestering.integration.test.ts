@@ -15,7 +15,8 @@ import { dagsseddelRouter } from "./timer/dagsseddel";
  *      rette med innstillingen på og avvises med den av. Annet firma og annet prosjekt avvises.
  * Hele jobben: `flyttTimerRadEco` med `helJobb` gir alle radene på kortet nytt underprosjekt.
  * Del opp: `delJobb` forhåndsviser uten å skrive, og deler jobben ved klokkeslettet i to kort.
- *   Maskin, varer, tillegg, utlegg og reise blir i A (§ 8.22, Kenneth 2026-11-21).
+ *   Maskin følger vinduet; varer, tillegg, utlegg og reise følger tiden (punkt 2, Kenneth
+ *   2026-11-30 — opphever § 8.22).
  *
  * All data lages her med faste id-er (prefiks c0d1e5f5) og ryddes i afterAll.
  */
@@ -289,7 +290,7 @@ describe("w5 — «Del opp» ved klokkeslett", () => {
     historikk: await prismaTimer.sheetRadHistorikk.count({ where: { sheetId: j.sheetId } }),
   });
 
-  it("maskin og vare koblet til en rad som går til B, blir i A og kobles til en rad i A (§ 8.22)", async () => {
+  it("maskin på en rad som går til B følger vinduet (A); varen følger raden til B (punkt 2)", async () => {
     const j = await nyJobb();
     // Maskin 12:00–14:00 og en vare, begge koblet til raden 11–15 som går helt til B ved kl. 11:00.
     // Maskinen går også over et klokkeslett — det avvises ikke lenger (maskinen deles ikke).
@@ -312,7 +313,7 @@ describe("w5 — «Del opp» ved klokkeslett", () => {
     const maskin = await prismaTimer.sheetMachine.findUniqueOrThrow({ where: { id: j.maskin } });
     expect([maskin.kortId, maskin.sheetTimerId, maskin.externalCostObjectId]).toEqual([j.kortId, j.r1, null]);
     const vare = await prismaVarelager.vareforbruk.findUniqueOrThrow({ where: { id: v.id } });
-    expect([vare.kortId, vare.sheetTimerId, vare.externalCostObjectId]).toEqual([j.kortId, j.r1, null]);
+    expect([vare.kortId, vare.sheetTimerId, vare.externalCostObjectId]).toEqual([svar.kortIdB, j.r2, ECO_1]);
   });
 
   it("maskin over klokkeslettet på en rad som deles, blir i A; ingen avvisning", async () => {
@@ -393,7 +394,7 @@ describe("w5 — «Del opp» ved klokkeslett", () => {
     expect(await tilstand(j)).toEqual(for_);
   });
 
-  it("O15 (s3.nei, vakttest): vare, tillegg og reise blir i A når maskinen deles", async () => {
+  it("punkt 2 (vakttest): vare på raden i B og hjemreisen følger B; maskinraden blir i A når maskinen deles", async () => {
     const j = await nyJobb();
     await prismaTimer.sheetMachine.update({ where: { id: j.maskin }, data: { fraTid: null, tilTid: null, timer: 3.5 } });
     const v = await prismaVarelager.vareforbruk.create({
@@ -407,8 +408,8 @@ describe("w5 — «Del opp» ved klokkeslett", () => {
     });
     const svar = await dag(ATT).delJobb({ sheetId: j.sheetId, kortId: j.kortId, kl: "10:00", externalCostObjectIdB: ECO_1 });
     expect(svar.kortIdB).not.toBe(j.kortId);
-    expect((await prismaVarelager.vareforbruk.findUniqueOrThrow({ where: { id: v.id } })).kortId).toBe(j.kortId);
-    expect((await prismaTimer.sheetTimer.findUniqueOrThrow({ where: { id: reise.id } })).kortId).toBe(j.kortId);
+    expect((await prismaVarelager.vareforbruk.findUniqueOrThrow({ where: { id: v.id } })).kortId).toBe(svar.kortIdB);
+    expect((await prismaTimer.sheetTimer.findUniqueOrThrow({ where: { id: reise.id } })).kortId).toBe(svar.kortIdB);
     // Bare maskinens B-del står i B; maskinraden selv blir i A.
     expect((await prismaTimer.sheetMachine.findUniqueOrThrow({ where: { id: j.maskin } })).kortId).toBe(j.kortId);
   });

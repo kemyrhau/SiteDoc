@@ -6018,6 +6018,10 @@
   "timer.attestering.registrering.maskinTimerA": "Machine hours in job A for {{maskin}}",
   "timer.attestering.registrering.maskinTimerB": "Machine hours in job B for {{maskin}}",
   "timer.attestering.registrering.maskinDelingSum": "The machine “{{maskin}}” has {{timer}} h. Job A and job B must add up to {{timer}} h.",
+  "timer.delOpp.feil.manglerKlokkeslett": "The job can only be split at a time of day when every time row has a from and a to",
+  "timer.delOpp.feil.klUtenforJobben": "The time of day must lie between the job's start and end",
+  "timer.delOpp.feil.tomDel": "The time of day leaves one part without hours",
+  "timer.delOpp.feil.mengdeUtenfor": "The quantity to move must be above 0 and at most {{maks}}",
   "timer.attestering.registrering.somFor": "Subproject unchanged",
   "timer.attestering.registrering.kortA": "Card A",
   "timer.attestering.registrering.kortB": "Card B",
@@ -6286,7 +6290,6 @@
   "timer.tillegg.byggeplassFraTimeradHjelp": "If the hour row is on the wrong building site, move the hour row or choose another hour row.",
   "firma.timer.tillegg.prosjektkrav.ingen": "Optional",
   "firma.timer.tillegg.prosjektkrav.ingenHjelp": "The supplement can be recorded with a project, with a project and hour row, or without a project. The worker chooses on the day card.",
-  "timer.detalj.utenProsjekt": "Without project",
   "timer.tillegg.utenProsjektTekst": "Recorded without a project.",
   "timer.tillegg.tilleggUtenProsjektKreverIngen": "This supplement is recorded against a project. Choose the project it belongs to.",
   "timer.tillegg.tilleggUtenProsjektMedKnytning": "A supplement without a project cannot have a building site or sub-project, and can only be linked to a trip without a project."

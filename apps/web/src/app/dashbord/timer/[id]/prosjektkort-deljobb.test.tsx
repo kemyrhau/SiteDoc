@@ -99,7 +99,7 @@ vi.mock("@/lib/trpc", () => {
 import Side from "./page";
 
 /** Dagen etter en deling kl. 15:30: k2 15:00–15:30 (A, med tillegget) og k3 15:30–16:00 (B). */
-function sedel(status = "draft", angre: string[] = []) {
+function sedel(status = "draft", angre: string[] = [], par = false) {
   const [r1, r2] = DAG7_SEDEL.timer;
   return {
     ...DAG7_SEDEL,
@@ -107,14 +107,16 @@ function sedel(status = "draft", angre: string[] = []) {
     timer: [r1!, { ...r2!, tilTid: "15:30", timer: "0.5" }, { ...r2!, id: "r3", fraTid: "15:30", tilTid: "16:00", timer: "0.5", kortId: "k3", createdAt: "2026-11-20T15:30:00.000Z" }],
     tillegg: [{ ...DAG7_SEDEL.tillegg[0]!, kortId: "k2" }],
     angreDelOppKort: angre,
+    // Paret serveren leser av loggen (`delOppPar`, Activity `del_jobb`).
+    delOppPar: par ? [{ kortIdA: "k2", kortIdB: "k3" }] : [],
   };
 }
 
-function rendre(modus = "prosjektkort", status = "draft", angre: string[] = []) {
+function rendre(modus = "prosjektkort", status = "draft", angre: string[] = [], par = false) {
   h.kall = [];
   h.feil = {};
   h.svar = { "timer.dagsseddel.delJobb": { kortIdB: "k3" }, "timer.dagsseddel.angreDelJobb": { kortIdA: "k2" } };
-  h.data = { ...dag7Data(modus), "timer.dagsseddel.hentMedId": sedel(status, angre) };
+  h.data = { ...dag7Data(modus), "timer.dagsseddel.hentMedId": sedel(status, angre, par) };
   return render(<Side />);
 }
 
@@ -135,21 +137,40 @@ function delOpp() {
 describe("steg 2 — «Del opp» i prosjektkortet for arbeideren", () => {
   afterEach(cleanup);
 
-  it("utkast: kortet har «Del opp»; delingen sender delJobb og viser kort A og B side om side", () => {
-    rendre();
+  it("utkast: kortet har «Del opp»; delingen sender delJobb, og paret fra serveren står side om side", () => {
+    const { rerender } = rendre();
     expect(document.querySelector("[data-del-par]")).toBeNull();
     delOpp();
     const utfort = h.kall.filter((k) => k.sti === "timer.dagsseddel.delJobb" && !k.input.forhandsvis);
     expect(utfort).toHaveLength(1);
     expect(utfort[0]!.input).toMatchObject({ sheetId: "s1", kortId: "k2", kl: "15:30" });
+    // Dagen hentes på nytt; serveren sender paret.
+    h.data["timer.dagsseddel.hentMedId"] = sedel("draft", [], true);
+    rerender(<Side />);
     const par = document.querySelector("[data-del-par]") as HTMLElement;
     expect(par).not.toBeNull();
     expect(Array.from(par.querySelectorAll("[data-par-rolle]")).map((e) => e.getAttribute("data-par-rolle"))).toEqual(["a", "b"]);
   });
 
-  it("i paret flytter «→ Kort B» tillegget til k3 med flyttLinjeTilKort", () => {
+  it("vakt: paret står etter omlasting — det kommer fra serveren, ikke fra sidens minne", () => {
+    rendre("prosjektkort", "draft", [], true);
+    const par = document.querySelector("[data-del-par]") as HTMLElement;
+    expect(par).not.toBeNull();
+    expect(Array.from(par.querySelectorAll("[data-par-rolle]")).map((e) => e.getAttribute("data-par-rolle"))).toEqual(["a", "b"]);
+    cleanup();
+    // Negativkontroll: uten `delOppPar` fra serveren står kortene hver for seg.
     rendre();
-    delOpp();
+    expect(document.querySelector("[data-del-par]")).toBeNull();
+  });
+
+  it("hodet på et kort i paret lukker paret på skjermen", () => {
+    rendre("prosjektkort", "draft", [], true);
+    fireEvent.click(kortKnapp());
+    expect(document.querySelector("[data-del-par]")).toBeNull();
+  });
+
+  it("i paret flytter «→ Kort B» tillegget til k3 med flyttLinjeTilKort", () => {
+    rendre("prosjektkort", "draft", [], true);
     const linje = document.querySelector('[data-flytt-linje="tillegg:t1"]') as HTMLElement;
     expect(linje).not.toBeNull();
     fireEvent.click(linje.querySelector("[data-flytt-knapp]")!);
@@ -179,17 +200,49 @@ describe("steg 2 — «Del opp» i prosjektkortet for arbeideren", () => {
   });
 
   it("retur 2: vare flyttes med mengde — «1 av 5 m3», resten blir i kort A", () => {
-    rendre();
-    delOpp();
+    rendre("prosjektkort", "draft", [], true);
     const linje = document.querySelector('[data-flytt-linje="vare:f1"]') as HTMLElement;
     expect(linje).not.toBeNull();
     fireEvent.click(linje.querySelector("[data-flytt-knapp]")!);
-    const skjema = linje.querySelector("[data-vare-flytt]") as HTMLElement;
+    const skjema = linje.querySelector("[data-mengde-flytt]") as HTMLElement;
     expect(skjema).not.toBeNull();
     expect(skjema.textContent).toContain('timer.attestering.registrering.flytt.vareTil{"maal":"timer.attestering.registrering.kortB"}');
     expect(skjema.textContent).toContain('timer.attestering.registrering.flytt.vareBlir{"rest":"4,00","enhet":"m3","kilde":"timer.attestering.registrering.kortA"}');
     fireEvent.click(within(skjema).getByRole("button", { name: "timer.attestering.registrering.flytt.flytt" }));
     expect(h.kall.find((k) => k.sti === "timer.dagsseddel.flyttLinjeTilKort")?.input).toEqual({ sheetId: "s1", radType: "vare", radId: "f1", tilKortId: "k3", mengde: 1 });
+  });
+
+  it("flytt y enh: tillegg med antall 4 — «2» går til kort B med mengde", () => {
+    rendre("prosjektkort", "draft", [], true);
+    const s = h.data["timer.dagsseddel.hentMedId"] as ReturnType<typeof sedel>;
+    h.data["timer.dagsseddel.hentMedId"] = { ...s, tillegg: s.tillegg.map((x) => ({ ...x, antall: "4" })) };
+    cleanup();
+    render(<Side />);
+    const linje = document.querySelector('[data-flytt-linje="tillegg:t1"]') as HTMLElement;
+    fireEvent.click(linje.querySelector("[data-flytt-knapp]")!);
+    const skjema = linje.querySelector("[data-mengde-flytt]") as HTMLElement;
+    expect(skjema).not.toBeNull();
+    fireEvent.change(within(skjema).getByRole("textbox"), { target: { value: "2" } });
+    fireEvent.click(within(skjema).getByRole("button", { name: "timer.attestering.registrering.flytt.flytt" }));
+    expect(h.kall.find((k) => k.sti === "timer.dagsseddel.flyttLinjeTilKort")?.input).toEqual({ sheetId: "s1", radType: "tillegg", radId: "t1", tilKortId: "k3", mengde: 2 });
+  });
+
+  it("flytt y enh: maskintimer — 0,5 av 1 t går til kort B", () => {
+    rendre("prosjektkort", "draft", [], true);
+    const linje = document.querySelector('[data-flytt-linje="maskin:m1"]') as HTMLElement;
+    expect(linje).not.toBeNull();
+    fireEvent.click(linje.querySelector("[data-flytt-knapp]")!);
+    const skjema = linje.querySelector("[data-mengde-flytt]") as HTMLElement;
+    fireEvent.change(within(skjema).getByRole("textbox"), { target: { value: "0,5" } });
+    fireEvent.click(within(skjema).getByRole("button", { name: "timer.attestering.registrering.flytt.flytt" }));
+    expect(h.kall.find((k) => k.sti === "timer.dagsseddel.flyttLinjeTilKort")?.input).toEqual({ sheetId: "s1", radType: "maskin", radId: "m1", tilKortId: "k3", mengde: 0.5 });
+  });
+
+  it("avhukingstillegg (antall 1) flyttes helt, uten mengdeskjema", () => {
+    rendre("prosjektkort", "draft", [], true);
+    const linje = document.querySelector('[data-flytt-linje="tillegg:t1"]') as HTMLElement;
+    fireEvent.click(linje.querySelector("[data-flytt-knapp]")!);
+    expect(linje.querySelector("[data-mengde-flytt]")).toBeNull();
   });
 
   it("negativkontroll: attestert linje i målkortet — ingen flytt-knapp (som attesteringens flyttMaal)", () => {
@@ -203,13 +256,11 @@ describe("steg 2 — «Del opp» i prosjektkortet for arbeideren", () => {
   });
 
   it("«Angre del opp» vises når serveren sier k3 kan angres, og sender angreDelJobb", () => {
-    rendre("prosjektkort", "draft", ["k3"]);
-    delOpp();
+    rendre("prosjektkort", "draft", ["k3"], true);
     const angre = document.querySelector("[data-angre-del-opp]") as HTMLElement;
     expect(angre).not.toBeNull();
     fireEvent.click(angre);
     expect(h.kall.find((k) => k.sti === "timer.dagsseddel.angreDelJobb")?.input).toEqual({ sheetId: "s1", kortId: "k3" });
-    expect(document.querySelector("[data-del-par]")).toBeNull();
   });
 
   it("uten angre-liste fra serveren: ingen «Angre del opp»", () => {
@@ -241,9 +292,11 @@ describe("én versjon (Kenneth 2026-11-30: «Slik at vi bare lager en versjon»)
     const side = readFileSync(resolve(__dirname, "page.tsx"), "utf8");
     const panel = readFileSync(resolve(__dirname, "../../../../components/attestering/RegistreringPanel.tsx"), "utf8");
     expect(existsSync(resolve(__dirname, "ProsjektkortDelOpp.tsx"))).toBe(false);
-    expect(side).toMatch(/from "@\/components\/attestering\/DelOpp"/);
-    expect(panel).toMatch(/from "\.\/DelOpp"/);
-    // Ingen egne kopier av mutasjonene: de bor i DelOpp.tsx.
+    expect(existsSync(resolve(__dirname, "../../../../components/attestering/DelOpp.tsx"))).toBe(false);
+    expect(side).toMatch(/from "@\/components\/timer\/del-opp"/);
+    expect(panel).toMatch(/from "@\/components\/timer\/del-opp"/);
+    // Ingen egne kopier av mutasjonene eller av paret: de bor i familien (components/timer/del-opp).
+    expect(side).not.toMatch(/useState<DelPar/);
     for (const kilde of [side, panel]) {
       expect(kilde).not.toMatch(/flyttLinjeTilKort\.useMutation|angreDelJobb\.useMutation/);
     }

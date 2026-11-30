@@ -107,7 +107,7 @@ import { BeskrivelseHover, jobbensBeskrivelser } from "@/components/timer/Beskri
 import { ReiseKort } from "./ReiseKort";
 import { SlettDeltReise, midnattTekst } from "@/components/timer/SlettDeltReise";
 import { JobbSkjema } from "./JobbSkjema";
-import { AngreDelOppKnapp, DelOppKnapp, DelOppSkjema, FlyttLinje, partnerIPar, rolleIPar, type DelPar } from "@/components/attestering/DelOpp";
+import { AngreDelOpp, DelOppKnapp, DelOppKortPar, DelOppVindu, FlyttTilKort, KortRolleMerke, useDelOppPar, type DelOppParTilstand, type FlyttMengde, type ParRolle } from "@/components/timer/del-opp";
 import { flyttMaalNavn, velgFlyttMaal, type FlyttMaal } from "@/components/attestering/attestering-tabell";
 import type { Eco } from "@/components/attestering/RegistreringPanel";
 import { TimeradVelger, useTimeradValg } from "./TimeradVelger";
@@ -447,8 +447,9 @@ export default function DagsseddelDetaljSide() {
     () => nyttProsjektParam ?? undefined,
   );
   // «Del opp» for arbeideren (2026-11-30): etter delingen står kort A og B side om side, med
-  // «→ Kort B» / «← Kort A» på linjene (som attesteringen). Bare på skjermen.
-  const [delPar, setDelPar] = useState<DelPar | null>(null);
+  // «→ Kort B» / «← Kort A» på linjene (som attesteringen). Paret leses fra serveren
+  // (`delOppPar`), så det står også etter omlasting; lukkes bare på skjermen.
+  const delPar = useDelOppPar(sheet);
 
   // Plan § 8.22 L3a: jobbskjemaet. `skjemaKilde` gir gule felt og merket for jobben forslaget
   // kom til (nøkkel = kort-id, eller prosjekt-id for dagens første jobb). `nyJobbUtkast` er neste
@@ -1470,7 +1471,7 @@ export default function DagsseddelDetaljSide() {
         harTimerad: k.timer.some((r) => !r.erReise && !erArbeidstidReise(r)),
         navn: flyttMaalNavn(ecoFor(k.jobb.projectId).find((e) => e.id === k.jobb.ecoId)?.proAdmId, uten, [k.jobb.fra], [k.jobb.til]),
       })),
-      partnerIPar(delPar, jobb.kortId),
+      delPar.partner(jobb.kortId),
     );
   };
   const iPar = (
@@ -1479,25 +1480,25 @@ export default function DagsseddelDetaljSide() {
     radId: string,
     nokkel: string,
     el: JSX.Element,
-    vare?: { antall: number; enhet?: string | null },
+    mengde?: FlyttMengde,
     koblet = false,
   ): JSX.Element => {
     const maal = flyttMaalFor(jobb);
     if (maal.length === 0) return el;
     return (
-      <FlyttLinje
+      <FlyttTilKort
         key={nokkel}
         sheetId={params.id}
-        parRolle={rolleIPar(delPar, jobb?.kortId)}
+        parRolle={delPar.rolleFor(jobb?.kortId)}
         maal={maal}
         radType={radType}
         radId={radId}
         koblet={koblet}
-        {...(vare ? { vare } : {})}
+        {...(mengde ? { mengde } : {})}
         onFlyttet={oppfriskDag}
       >
         {el}
-      </FlyttLinje>
+      </FlyttTilKort>
     );
   };
   const iParAktiv = (jobb: JobbKontekst | undefined) => flyttMaalFor(jobb).length > 0;
@@ -1571,6 +1572,7 @@ export default function DagsseddelDetaljSide() {
                             }
                             onSplitt={(r) => setSplittModal({ type: "maskin", rad: r })}
                           />,
+                          { antall: String(m.timer), enhet: t("timer.tEnhet") },
                         ),
                       )
                     ) : (
@@ -1622,6 +1624,7 @@ export default function DagsseddelDetaljSide() {
               }
               onSplitt={(r) => setSplittModal({ type: "maskin", rad: r })}
             />,
+            { antall: String(l.rad.timer), enhet: t("timer.tEnhet") },
           );
         }
         if (l.type === "vare") {
@@ -1647,7 +1650,9 @@ export default function DagsseddelDetaljSide() {
               }
               onSplitt={(r) => setSplittModal({ type: "tillegg", rad: r })}
             />,
-            undefined,
+            // «flytt y enh → Kort B»: et tillegg med antall over 1 spør om mengden; et
+            // avhukingstillegg (antall 1) flyttes helt uten skjema.
+            Number(l.rad.antall) > 1 ? { antall: String(l.rad.antall), enhet: null } : undefined,
             !!l.rad.sheetTimerId,
           );
         }
@@ -1954,16 +1959,11 @@ export default function DagsseddelDetaljSide() {
                   par: delPar,
                   angreKort: sheet.angreDelOppKort ?? [],
                   ecoFor,
-                  onDelt: (kortIdA, kortIdB) => {
-                    setDelPar({ a: kortIdA, b: kortIdB });
-                    oppfriskDag();
-                  },
+                  onDelt: () => oppfriskDag(),
                   onAngret: (kortIdA) => {
-                    setDelPar(null);
                     setAapentKort(kortIdA);
                     oppfriskDag();
                   },
-                  onLukkPar: () => setDelPar(null),
                 }
               : null
           }
@@ -2609,15 +2609,14 @@ function VarelagerLenke({ firmaId, className }: { firmaId: string; className: st
 /** «Del opp» for arbeideren i prosjektkort (Kenneth 2026-11-30): det kortlista trenger. */
 type DelOppOppsett = {
   sheetId: string;
-  /** Kort A og B side om side etter delingen (bare på skjermen). */
-  par: DelPar | null;
+  /** Kortparene etter «Del opp» (fra serveren, `useDelOppPar`). */
+  par: DelOppParTilstand;
   /** Kortene serveren sier kan angres (`hentMedId.angreDelOppKort`). */
   angreKort: readonly string[];
   /** Underprosjektene i prosjektet (valget i «Del opp»). */
   ecoFor: (projectId: string) => Eco[];
   onDelt: (kortIdA: string, kortIdB: string) => void;
   onAngret: (kortIdA: string) => void;
-  onLukkPar: () => void;
 };
 
 function ProsjektkortSamleside({
@@ -2826,7 +2825,7 @@ function ProsjektkortSamleside({
   };
 
   /** Ett jobbkort. `parRolle` = kortet står i paret etter «Del opp» (alltid åpent, merket A/B). */
-  const kortRamme = (k: JobbKortData, parRolle: "a" | "b" | null) => {
+  const kortRamme = (k: JobbKortData, parRolle: ParRolle | null) => {
           const { jobb } = k;
           const aapen = parRolle !== null || aapentKort === jobb.kortId;
           // w15d (B45 A + § 8.19): maskin og vare hører til en timerad — kortet med bare
@@ -2850,7 +2849,7 @@ function ProsjektkortSamleside({
               onVelg={() => {
                 // Hodet på et kort i paret lukker paret; kortet blir stående åpent alene.
                 if (parRolle) {
-                  delOpp?.onLukkPar();
+                  delOpp?.par.lukk(jobb.kortId);
                   onVelgKort(jobb.kortId);
                   return;
                 }
@@ -2858,11 +2857,7 @@ function ProsjektkortSamleside({
               }}
               manglerBeskrivelse={manglerJobber.includes(jobb.kortId)}
             >
-              {parRolle && (
-                <p data-par-rolle={parRolle} className="mb-2 text-xs font-semibold uppercase tracking-wide text-blue-700">
-                  {t(parRolle === "a" ? "timer.attestering.registrering.kortA" : "timer.attestering.registrering.kortB")}
-                </p>
-              )}
+              {parRolle && <KortRolleMerke rolle={parRolle} />}
               {skjema ? (
                 <>
                   <JobbSkjema {...skjema} rader47={rader47For(k, jobb)} />
@@ -2926,7 +2921,7 @@ function ProsjektkortSamleside({
               {delOpp && erRedigerbar && harArbeid && jobb.fra && jobb.til && (
                 <div className="mt-3">
                   {delOppAapen === jobb.kortId ? (
-                    <DelOppSkjema
+                    <DelOppVindu
                       sheetId={delOpp.sheetId}
                       kortId={jobb.kortId}
                       tidsrom={{ fra: jobb.fra, til: jobb.til }}
@@ -2947,7 +2942,7 @@ function ProsjektkortSamleside({
                 <div className="mt-3 flex items-start justify-end gap-3 text-sm">
                   {delOpp?.angreKort.includes(jobb.kortId) && (
                     <span className="mr-auto">
-                      <AngreDelOppKnapp sheetId={delOpp.sheetId} kortId={jobb.kortId} onAngret={delOpp.onAngret} />
+                      <AngreDelOpp sheetId={delOpp.sheetId} kortId={jobb.kortId} onAngret={delOpp.onAngret} />
                     </span>
                   )}
                   <button
@@ -2979,16 +2974,14 @@ function ProsjektkortSamleside({
       <div className="space-y-3">
         {jobbKort.map((k) => {
           // «Del opp» (2026-11-30): kort A og B står side om side etter delingen, begge åpne.
-          const par = delOpp?.par ?? null;
-          const harA = !!par && jobbKort.some((x) => x.jobb.kortId === par.a);
-          if (par && harA && k.jobb.kortId === par.b) return null;
-          const partner = par && k.jobb.kortId === par.a ? jobbKort.find((x) => x.jobb.kortId === par.b) : undefined;
-          if (par && partner) {
+          // Paret vises ved A; B tegnes der. Mangler A i lista, står B alene.
+          const rolle = delOpp?.par.rolleFor(k.jobb.kortId) ?? null;
+          const partnerId = delOpp?.par.partner(k.jobb.kortId) ?? null;
+          const partner = partnerId ? jobbKort.find((x) => x.jobb.kortId === partnerId) : undefined;
+          if (rolle === "b" && partner) return null;
+          if (rolle === "a" && partner) {
             return (
-              <div key={`par:${k.jobb.kortId}`} data-del-par="" className="grid gap-3 lg:grid-cols-2">
-                {kortRamme(k, "a")}
-                {kortRamme(partner, "b")}
-              </div>
+              <DelOppKortPar key={`par:${k.jobb.kortId}`} kortA={kortRamme(k, "a")} kortB={kortRamme(partner, "b")} />
             );
           }
           return kortRamme(k, null);

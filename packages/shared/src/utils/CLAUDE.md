@@ -345,6 +345,10 @@ Fasit: `tegningNedlasting.test.ts`.
 
 Kenneth 2026-11-28 «Ja, begge». `foreslaDelOppFordeling` (maskin/vare forholdsmessig etter timene, bare deler i timeradens prosjekt; tillegg/utlegg til delen med flest timer; reise ut → første del, hjem → siste), `fullforDelOppFordeling` (rader klienten ikke sendte får forslaget), `validerDelOppFordeling` (summvakten) og `beregnDelOppFordeling` (vinduet; valg som ikke passer antallet deler faller bort). Server (`splittRadEier`), web og mobil bruker samme regel. Fasit: `delOppTimerad.test.ts`.
 
+### «Del opp» av en jobb (`delOpp.ts`, Kenneth 2026-11-30 «kortene A/B er malen»)
+
+Én regel for server, web og senere mobil. `planleggJobbDeling(rader, kl, fordelPause)` → plan (`paaA`/`tilB`/`delt`) eller feil (`manglerKlokkeslett`/`klUtenforJobben`/`tomDel`; tekst i `JOBB_DELING_FEILTEKST`, nøkkel i `JOBB_DELING_FEILNOKKEL`). `fordelVedDelJobb(input)` → linjene som går til B (punkt 2): koblet linje følger timeradens deler, ukoblet jobbens; vare forholdsmessig (`mengde` når bare en del går), tillegg/utlegg hele til delen med flest timer (A ved likhet), reise ut → A, retur → B. `delMengde(antall, mengde?)` → `{ tilB, blirIgjen, hel }` eller `{ feil: "utenfor", maks }` («flytt y enh → Kort B»; `tilB + blirIgjen = antall`). Re-eksporterer `fordelPauseVedSplitt`/`timerForSplittDeler` og `beregnDelOppFordeling`/`foreslaDelOppFordeling`. Fasit: `delOpp.test.ts`.
+
 ## Fallgruver
 
 - `gpsTilTegning` clamper til 0-100 — bruk `erInnenforTegning` for å sjekke gyldighet først

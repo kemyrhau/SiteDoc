@@ -13,7 +13,7 @@ import { ReiseRettVindu } from "./ReiseRettVindu";
 import { LinjeRettVindu, type LinjeRett } from "./LinjeRettVindu";
 import type { AttKort, AttLinje, AttMaskin, AttSedel, AttTimer, AttVare, FlyttMaal } from "./attestering-tabell";
 import { jobbensBeskrivelser } from "../timer/BeskrivelseHover";
-import { AngreDelOppKnapp, DelOppKnapp, DelOppSkjema, useLinjeFlytt } from "./DelOpp";
+import { AngreDelOpp, DelOppKnapp, DelOppVindu, useFlyttTilKort } from "@/components/timer/del-opp";
 
 /**
  * Registreringen åpnet under linja (web-timeføring w5, bilde 7 og 8). Viser jobben (kortet)
@@ -227,8 +227,8 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
   const alleVenter = kort.linjer.every((l) => !l.harHandling || l.ventende);
 
   // D2b: flytt én linje til et annet kort i samme prosjekt.
-  // Den delte flyttingen (`useLinjeFlytt`, samme som prosjektkortet); feilen står i panelet.
-  const linjeFlytt = useLinjeFlytt({ sheetId: kort.sheetId, parRolle, onFlyttet: onEndret, onFeil: setFeil });
+  // Den delte flyttingen (`useFlyttTilKort`, samme som prosjektkortet); feilen står i panelet.
+  const linjeFlytt = useFlyttTilKort({ sheetId: kort.sheetId, parRolle, onFlyttet: onEndret, onFeil: setFeil });
   const flyttKnapp = (radType: "maskin" | "tillegg" | "utlegg" | "reise", radId: string, koblet = false) =>
     linjeFlytt.knapp(radType, radId, flyttMaal, { koblet });
   // Eldre rader uten kortId er ingen jobb — serveren avviser «hele jobben» og del opp for dem.
@@ -326,7 +326,7 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
         </div>
         <span className="flex shrink-0 items-center gap-2">
           {kanAngre && jobbId && (
-            <AngreDelOppKnapp
+            <AngreDelOpp
               sheetId={kort.sheetId}
               kortId={jobbId}
               onFeil={setFeil}
@@ -381,7 +381,7 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
       </Del>
 
       {delOpp && tidsrom && kort.projectId !== null && forste?.kortId && (
-        <DelOppSkjema
+        <DelOppVindu
           sheetId={kort.sheetId}
           kortId={forste.kortId}
           tidsrom={tidsrom}
@@ -457,10 +457,10 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
                   <span className="w-48 truncate">{v.navn ?? "—"}</span>
                   <span className="tabular-nums">{formaterNorsk(Number(v.antall))} {v.enhet ?? ""}</span>
                   <span className="ml-auto flex items-center gap-1.5">
-                    {kanRette && !v.attestert && linjeFlytt.knapp("vare", v.id, flyttMaal, { vare: v })}
+                    {kanRette && !v.attestert && linjeFlytt.knapp("vare", v.id, flyttMaal, { mengde: v })}
                   </span>
                 </div>
-                {linjeFlytt.vareSkjema(v.id)}
+                {linjeFlytt.mengdeSkjema(v.id)}
               </div>
             ))}
           </div>

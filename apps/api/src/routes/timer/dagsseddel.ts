@@ -8,7 +8,6 @@ import { router, protectedProcedure } from "../../trpc/trpc";
 import { NokkelFeil, nokkelFeil, type FeilParam } from "../../trpc/feilformat";
 import type { Context } from "../../trpc/context";
 import { signerHvisPrivat } from "../../utils/hmac";
-import { planleggJobbDeling, JOBB_DELING_FEILTEKST } from "./jobb-deling";
 import {
   lesMaskinJobbTilstand,
   krevIngenNyeMaskinBrudd,
@@ -56,7 +55,7 @@ import {
 } from "../../services/timer/arvTimeradEcoTilleggUtlegg";
 import {
   lastAngreGrunnlag,
-  angreDelOppKort,
+  delOppKortInfo,
   finnAngreOpphav,
   flyttPoster,
   vurderAngre,
@@ -64,6 +63,7 @@ import {
   ANGRE_FEILTEKST,
   ANGRE_IKKE_SISTE,
   ANGRE_IKKE_DELT,
+  type InnFlyttet,
 } from "../../services/timer/angreDelOpp";
 import {
   HISTORIKK_HENDELSE_GJENAAPNET,
@@ -191,6 +191,11 @@ import {
   tilleggSomSperrerUtenProsjekt,
   TILLEGG_UTEN_PROSJEKT_MELDING,
   fordelPauseVedSplitt,
+  planleggJobbDeling,
+  JOBB_DELING_FEILTEKST,
+  JOBB_DELING_FEILNOKKEL,
+  delMengde,
+  fordelVedDelJobb,
 } from "@sitedoc/shared";
 import {
   klassifiserSyncRader,
@@ -1541,6 +1546,254 @@ async function loggFlytting(
   } catch {
     // Ikke-blokkerende.
   }
+}
+
+/** «Flytt til kort»: input som `flyttLinjeTilKort`. */
+type FlyttLinjeInput = {
+  sheetId: string;
+  radType: "maskin" | "tillegg" | "utlegg" | "reise" | "vare";
+  radId: string;
+  tilKortId: string;
+  mengde?: number;
+};
+
+/**
+ * Kroppen i `flyttLinjeTilKort`, også brukt av `delJobb` (punkt 2) for linjene som følger del B.
+ * `valg.kobleTil`: timeraden i målkortet linja kobles til (ellers størst overlapp / flest timer).
+ * `valg.fraSheetTimerId`: koblingen som logges som «før» (ellers linjas egen).
+ */
+async function flyttLinje(
+  ctx: InnloggetCtx,
+  input: FlyttLinjeInput,
+  valg: { kobleTil?: string; fraSheetTimerId?: string | null } = {},
+): Promise<{ tilKortId: string; nyId: string | null }> {
+    const pt = ctx.prismaTimer;
+    const sheet = await pt.dailySheet.findUnique({
+      where: { id: input.sheetId },
+      select: { id: true, organizationId: true, status: true, userId: true },
+    });
+    if (!sheet) throw new TRPCError({ code: "NOT_FOUND" });
+
+    // Linja (kilden), lest med feltene som avgjør kortet.
+    // `status`: linjas attestert-status (null for utlegg og vare); om den venter, avgjøres etter porten.
+    // `antall`: det som kan deles («flytt y enh») — vare og tillegg sitt antall, maskinens timer.
+    type Kilde = {
+      id: string; projectId: string | null; kortId: string | null; status: string | null; venter: boolean;
+      antall?: number; sheetTimerId: string | null;
+    };
+    let kilde: Kilde | null = null;
+    if (input.radType === "reise") {
+      const r = await pt.sheetTimer.findFirst({ where: { id: input.radId, sheetId: sheet.id, erReise: true } });
+      if (r) kilde = { id: r.id, projectId: r.projectId, kortId: r.kortId, status: r.attestertStatus, venter: false, sheetTimerId: null };
+    } else if (input.radType === "maskin") {
+      const r = await pt.sheetMachine.findFirst({ where: { id: input.radId, sheetId: sheet.id } });
+      if (r) kilde = { id: r.id, projectId: r.projectId, kortId: r.kortId, status: r.attestertStatus, venter: false, antall: Number(r.timer), sheetTimerId: r.sheetTimerId };
+    } else if (input.radType === "tillegg") {
+      const r = await pt.sheetTillegg.findFirst({ where: { id: input.radId, sheetId: sheet.id } });
+      if (r) kilde = { id: r.id, projectId: r.projectId, kortId: r.kortId, status: r.attestertStatus, venter: false, antall: Number(r.antall), sheetTimerId: r.sheetTimerId };
+    } else if (input.radType === "utlegg") {
+      const r = await pt.sheetUtlegg.findFirst({ where: { id: input.radId, sheetId: sheet.id } });
+      // Utlegg har ingen attestert-status: det venter når alle linjene i kortet venter (under).
+      if (r) kilde = { id: r.id, projectId: r.projectId, kortId: r.kortId, status: null, venter: true, sheetTimerId: r.sheetTimerId };
+    } else {
+      const v = await ctx.prismaVarelager.vareforbruk.findFirst({ where: { id: input.radId, dagsseddelId: sheet.id } });
+      if (v) kilde = { id: v.id, projectId: v.projectId, kortId: v.kortId, status: null, venter: v.attestertSnapshot === null, antall: Number(v.antall), sheetTimerId: v.sheetTimerId };
+    }
+    if (!kilde) throw new TRPCError({ code: "NOT_FOUND", message: "Linja finnes ikke på dagsseddelen. Last siden på nytt." });
+    if (kilde.projectId === null) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "Linjer uten prosjekt kan ikke flyttes til et annet kort" });
+    }
+
+    // «flytt y enh → Kort B» (Kenneth 2026-11-30): vare, tillegg og maskin kan flyttes delvis;
+    // utlegg og reise har ikke antall og flyttes hele.
+    if (input.mengde !== undefined && kilde.antall === undefined) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "Linja har ikke antall og flyttes hel" });
+    }
+    const deling = delMengde(kilde.antall ?? 0, input.mengde);
+    if (kilde.antall !== undefined && "feil" in deling) {
+      const maks = tallNb(deling.maks);
+      throw nokkelFeil("BAD_REQUEST", `Mengden som flyttes må være over 0 og høyst ${maks}`, "timer.delOpp.feil.mengdeUtenfor", { maks });
+    }
+    const delvis = !("feil" in deling) && !deling.hel ? deling : null;
+    // «Del opp» (punkt 2) flytter en linje på vegne av delingen: den kobles til raden delingen
+    // valgte, og loggen får koblingen linja hadde før delingen.
+    const fraSheetTimerId = valg.fraSheetTimerId !== undefined ? valg.fraSheetTimerId : kilde.sheetTimerId;
+    const { eier } = await krevDelJobbTilgang(ctx, sheet, kilde.projectId, "Kun innsendte dagssedler kan rettes");
+    const venter = venterFor(eier);
+    if (kilde.status !== null) kilde.venter = venter(kilde.status);
+    if (kilde.kortId === input.tilKortId) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "Linja står allerede i kortet" });
+    }
+
+    // Kortene på sedelen: kilde- og målkortets linjer (timer-basen).
+    const ikkeErstattet = { attestertStatus: { not: "erstattet" } } as const;
+    const kortRader = (kortId: string) =>
+      Promise.all([
+        pt.sheetTimer.findMany({
+          where: { sheetId: sheet.id, kortId, ...ikkeErstattet },
+          orderBy: [{ fraTid: "asc" }, { createdAt: "asc" }],
+        }),
+        pt.sheetTillegg.findMany({ where: { sheetId: sheet.id, kortId, ...ikkeErstattet } }),
+        pt.sheetMachine.findMany({ where: { sheetId: sheet.id, kortId, ...ikkeErstattet } }),
+        pt.sheetUtlegg.findMany({ where: { sheetId: sheet.id, kortId } }),
+      ]);
+    const [malTimer, malTillegg, malMaskin, malUtlegg] = await kortRader(input.tilKortId);
+    const malLinjer = [...malTimer, ...malTillegg, ...malMaskin];
+    // Kortets nøkkel: arbeid først (jobbens underprosjekt), ellers tillegg, maskin, utlegg, reise.
+    const malArbeid = malTimer.filter((r) => !r.erReise && !r.arbeidReiseRetning);
+    const malNokkel = malArbeid[0] ?? malTillegg[0] ?? malMaskin[0] ?? malUtlegg[0] ?? malTimer[0];
+    if (!malNokkel) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "Målkortet finnes ikke på dagsseddelen. Last siden på nytt." });
+    }
+    if (malNokkel.projectId !== kilde.projectId) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "Linja kan bare flyttes til et kort på samme prosjekt" });
+    }
+    // D2h: også en attestert vare i målkortet stopper flyttingen (varen har ingen status-kolonne).
+    const malVarer = await ctx.prismaVarelager.vareforbruk.findMany({
+      where: { dagsseddelId: sheet.id, kortId: input.tilKortId },
+      select: { attestertSnapshot: true },
+    });
+    if (malLinjer.some((r) => !venter(r.attestertStatus)) || malVarer.some((v) => v.attestertSnapshot !== null)) {
+      throw new TRPCError({
+        code: "PRECONDITION_FAILED",
+        message: "Målkortet har linjer som ikke venter på attestering. Gjenåpne linjene først.",
+      });
+    }
+    if (!kilde.venter) {
+      throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Bare linjer som venter på attestering kan flyttes. Gjenåpne linja først." });
+    }
+    if (input.radType === "utlegg" && kilde.kortId) {
+      const [kt, ktl, km] = await kortRader(kilde.kortId);
+      if ([...kt, ...ktl, ...km].some((r) => !venter(r.attestertStatus))) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: "Utlegg flyttes bare når alle linjene i kortet venter på attestering. Gjenåpne linjene først.",
+        });
+      }
+    }
+    const mal = {
+      kortId: input.tilKortId,
+      externalCostObjectId: malNokkel.externalCostObjectId ?? null,
+      byggeplassId: malNokkel.byggeplassId ?? null,
+    };
+    // Timeraden en maskin eller vare kobles til i målkortet (størst overlapp, ellers flest timer).
+    const malRader = malArbeid.map((r) => ({
+      id: r.id, kortId: r.kortId, projectId: r.projectId, timer: Number(r.timer), erReise: false,
+      attestertStatus: r.attestertStatus, fraTid: r.fraTid, tilTid: r.tilTid,
+    }));
+    // Retur 3 runde 6: et koblet tillegg eller utlegg flyttes bare til et kort med gyldig timerad.
+    const timeradIMaal = (hva: "tillegget" | "utlegget"): string => {
+      const id = valg.kobleTil ?? velgTimeradForMaskin({ kortId: mal.kortId }, malRader);
+      if (!id) throw new TRPCError({ code: "BAD_REQUEST", message: `Kortet har ingen timerad å knytte ${hva} til.` });
+      return id;
+    };
+
+    // Vare: bare varelager-basen skrives, i én transaksjon der — ingen halv tilstand mellom basene.
+    if (input.radType === "vare") {
+      const mengde = delvis ? delvis.tilB : (kilde.antall ?? 0);
+      const v = await ctx.prismaVarelager.vareforbruk.findUniqueOrThrow({ where: { id: kilde.id } });
+      const sheetTimerId = valg.kobleTil ?? velgTimeradForMaskin({ kortId: mal.kortId }, malRader);
+      let nyId: string | null = null;
+      await ctx.prismaVarelager.$transaction(async (vtx) => {
+        if (!delvis) {
+          await vtx.vareforbruk.update({ where: { id: v.id }, data: { ...mal, sheetTimerId } });
+          return;
+        }
+        await vtx.vareforbruk.update({ where: { id: v.id }, data: { antall: delvis.blirIgjen } });
+        const ny = await vtx.vareforbruk.create({
+          data: {
+            dato: v.dato,
+            projectId: v.projectId,
+            vareId: v.vareId,
+            antall: mengde,
+            // Delt linje er retting, ikke en ny linje: den arver hvem som førte den.
+            registrertAvUserId: v.registrertAvUserId,
+            kommentar: v.kommentar,
+            dagsseddelId: v.dagsseddelId,
+            ...mal,
+            sheetTimerId,
+          },
+        });
+        nyId = ny.id;
+      });
+      await touchSedel(pt, sheet.id);
+      await loggFlytting(ctx, sheet, kilde.projectId, { radType: "vare", radId: kilde.id, fraKortId: kilde.kortId, tilKortId: mal.kortId, mengde, nyId, fraSheetTimerId });
+      return { tilKortId: mal.kortId, nyId };
+    }
+
+    const naa = new Date();
+    const etterPrRad: Record<string, Record<string, string | number | null>> = {};
+    let nyId: string | null = null;
+    await pt.$transaction(async (tx) => {
+      const maskinFoer = await lesMaskinJobbTilstand(tx, ctx.prismaMaskin, sheet.id);
+      if (input.radType === "maskin") {
+        const o = await tx.sheetMachine.findUniqueOrThrow({ where: { id: kilde.id } });
+        await tx.sheetRadHistorikk.create({ data: byggHistorikkPost("maskin", o, ctx.userId, naa) });
+        const sheetTimerId = valg.kobleTil ?? velgTimeradForMaskin({ kortId: mal.kortId, fraTid: o.fraTid, tilTid: o.tilTid }, malRader);
+        if (delvis) {
+          // Maskintimene deles; mengde og enhet blir i A (som «Del opp», beslutning b).
+          const a = await tx.sheetMachine.update({ where: { id: o.id }, data: { timer: delvis.blirIgjen } });
+          etterPrRad[a.id] = korrigerbareVerdier("maskin", a);
+          const b = await tx.sheetMachine.create({
+            data: {
+              sheetId: o.sheetId, vehicleId: o.vehicleId, projectId: o.projectId, fraTid: o.fraTid, tilTid: o.tilTid,
+              timer: delvis.tilB, attestertStatus: o.attestertStatus, parentRadId: o.id, ...mal, sheetTimerId,
+            },
+          });
+          etterPrRad[b.id] = korrigerbareVerdier("maskin", b);
+          nyId = b.id;
+        } else {
+          const ny = await tx.sheetMachine.update({ where: { id: o.id }, data: { ...mal, sheetTimerId } });
+          etterPrRad[ny.id] = korrigerbareVerdier("maskin", ny);
+        }
+      } else if (input.radType === "tillegg") {
+        const o = await tx.sheetTillegg.findUniqueOrThrow({ where: { id: kilde.id } });
+        await tx.sheetRadHistorikk.create({ data: byggHistorikkPost("tillegg", o, ctx.userId, naa) });
+        // Retur 2 runde 6 (vilkår 2): koblet tillegg kobles om til en timerad i målkortet,
+        // ellers drar neste arv det tilbake til den gamle timeradens underprosjekt. Retur 3
+        // (Kenneth: «kan kun flyttes til en annen gyldig timerad»): uten timerad i målkortet
+        // avvises flyttet. Ukoblet (prosjektkort, eldre rad) forblir ukoblet.
+        const data = o.sheetTimerId ? { ...mal, sheetTimerId: timeradIMaal("tillegget") } : mal;
+        if (delvis) {
+          const a = await tx.sheetTillegg.update({ where: { id: o.id }, data: { antall: delvis.blirIgjen } });
+          etterPrRad[a.id] = korrigerbareVerdier("tillegg", a);
+          const b = await tx.sheetTillegg.create({
+            data: {
+              sheetId: o.sheetId, tilleggId: o.tilleggId, projectId: o.projectId, utenProsjekt: o.utenProsjekt,
+              antall: delvis.tilB, kommentar: o.kommentar, attestertStatus: o.attestertStatus, parentRadId: o.id,
+              sheetTimerId: o.sheetTimerId, ...data,
+            },
+          });
+          etterPrRad[b.id] = korrigerbareVerdier("tillegg", b);
+          nyId = b.id;
+        } else {
+          const ny = await tx.sheetTillegg.update({ where: { id: o.id }, data });
+          etterPrRad[ny.id] = korrigerbareVerdier("tillegg", ny);
+        }
+      } else if (input.radType === "reise") {
+        const o = await tx.sheetTimer.findUniqueOrThrow({ where: { id: kilde.id } });
+        await tx.sheetRadHistorikk.create({ data: byggHistorikkPost("timer", o, ctx.userId, naa) });
+        const ny = await tx.sheetTimer.update({ where: { id: o.id }, data: mal });
+        etterPrRad[ny.id] = korrigerbareVerdier("timer", ny);
+      } else {
+        // Utlegg: «Korrigert av» på utlegg kommer i D2f (leseren tar ikke radtypen ennå).
+        // Retur 2 runde 6 (vilkår 2): som tillegget — koblet utlegg kobles om i målkortet.
+        const o = await tx.sheetUtlegg.findUniqueOrThrow({ where: { id: kilde.id }, select: { sheetTimerId: true } });
+        await tx.sheetUtlegg.update({
+          where: { id: kilde.id },
+          data: o.sheetTimerId ? { ...mal, sheetTimerId: timeradIMaal("utlegget") } : mal,
+        });
+      }
+      await sikreKortId(tx, sheet.id);
+      // Maskin høyst jobbens arbeidstimer (DO15) i målkortet: brudd ruller tilbake.
+      await krevIngenNyeMaskinBrudd(tx, ctx.prismaMaskin, sheet.id, maskinFoer);
+    });
+    await touchSedel(pt, sheet.id);
+    await loggFlytting(ctx, sheet, kilde.projectId, {
+      radType: input.radType, radId: kilde.id, fraKortId: kilde.kortId, tilKortId: mal.kortId, etterPrRad,
+      fraSheetTimerId, ...(delvis ? { mengde: delvis.tilB, nyId } : {}),
+    });
+    return { tilKortId: mal.kortId, nyId };
 }
 
 /**
@@ -6032,6 +6285,10 @@ export const dagsseddelRouter = router({
               { id: sheet.id, userId: sheet.userId, organizationId: sheet.organizationId, timer, tillegg, maskiner },
             )
           : { timer: {}, tillegg: {}, maskin: {} };
+      // «Del opp»: parene for alle som ser dagen; «↶ Angre» bare for eieren på redigerbar dag.
+      const delOppInfo = await delOppKortInfo(ctx, [sheet.id], venterFor(true));
+      const eierRedigerer = sheet.userId === ctx.userId && erRedigerbar(sheet.status);
+      const delOpp = { par: delOppInfo.par, angre: eierRedigerer ? delOppInfo.angre : new Map<string, string[]>() };
       return {
         ...sheet,
         aktivitet,
@@ -6047,10 +6304,9 @@ export const dagsseddelRouter = router({
         korrigeringer,
         // «Del opp» for arbeideren (2026-11-30): kortene eieren kan angre delingen på — bare på
         // egen redigerbar dag (samme port som `angreDelJobb`); for alle andre tomt.
-        angreDelOppKort:
-          sheet.userId === ctx.userId && erRedigerbar(sheet.status)
-            ? ((await angreDelOppKort(ctx, [sheet.id], venterFor(true))).get(sheet.id) ?? [])
-            : [],
+        angreDelOppKort: delOpp.angre.get(sheet.id) ?? [],
+        // Kortparene fra «Del opp» (A/B), lest fra loggen — vises også etter omlasting.
+        delOppPar: delOpp.par.get(sheet.id) ?? [],
       };
     }),
 
@@ -9603,7 +9859,8 @@ export const dagsseddelRouter = router({
       const fravaerRett = await fravaerRettPrSedel(ctx.userId, sedler);
       const tilleggUtenProsjektRett = await fravaerRettPrSedel(ctx.userId, sedler, "tillegg");
       // D2h: kortene som får «↶ Angre del opp» (serveren regner, klienten viser).
-      const angreKort = await angreDelOppKort(ctx, sedler.map((s) => s.id));
+      const delOpp = await delOppKortInfo(ctx, sedler.map((s) => s.id));
+      const angreKort = delOpp.angre;
       // w7 (B15): egne sedler vises, men kan ikke attesteres/rettes når firmaet sier Nei.
       const egne = await egneSperredeSedler(sedler, ctx.userId);
       const kort = await lastKortBerikelse(ctx, sedler);
@@ -9697,6 +9954,7 @@ export const dagsseddelRouter = router({
           tilleggUtenProsjektKanAttesteres: tilleggUtenProsjektRett.get(s.id) ?? false,
           utenProsjektAttesteresAv: utenProsjektAttesteresAv(s.timer, fravaerRett.get(s.id) ?? false),
           angreDelOppKort: angreKort.get(s.id) ?? [],
+          delOppPar: delOpp.par.get(s.id) ?? [],
           // w7 (B15): sedelen er den innloggedes egen og firmaet sier Nei — PC/telefon skjuler knappene.
           egneTimer: egne.has(s.id),
           timer: timerMedProsjekt,
@@ -10135,7 +10393,10 @@ export const dagsseddelRouter = router({
         // RETUR 4 R10: grunnen radene uten prosjekt står igjen (null = brukeren kan attestere dem).
         utenProsjektAttesteresAv: utenProsjektAttesteresAv(timer, fravaerRett.get(sheet.id) ?? false),
         // D2h: kortene som får «↶ Angre del opp».
-        angreDelOppKort: (await angreDelOppKort(ctx, [sheet.id])).get(sheet.id) ?? [],
+        ...(await (async () => {
+          const d = await delOppKortInfo(ctx, [sheet.id]);
+          return { angreDelOppKort: d.angre.get(sheet.id) ?? [], delOppPar: d.par.get(sheet.id) ?? [] };
+        })()),
         // w7 (B15): sedelen er den innloggedes egen og firmaet sier Nei — lesing er lov (B18 A).
         egneTimer: (await egneSperredeSedler([sheet], ctx.userId)).has(sheet.id),
         // B10: tallene bak «Egenmelding 7,5 t + arbeid 2,0 t = 9,5 t — over dagsnormen 7,5 t»; null = intet brudd.
@@ -10414,13 +10675,15 @@ export const dagsseddelRouter = router({
         (deler, pauseMin) => fordelPauseVedSplitt(deler, pauseMin, pauseVindu),
       );
       if ("feil" in plan) {
-        throw new TRPCError({ code: "BAD_REQUEST", message: JOBB_DELING_FEILTEKST[plan.feil] });
+        throw nokkelFeil("BAD_REQUEST", JOBB_DELING_FEILTEKST[plan.feil], JOBB_DELING_FEILNOKKEL[plan.feil]);
       }
 
-      // § 8.22 (Kenneth 2026-11-21): maskin, varer, tillegg, utlegg og reise blir i del A. Maskin og
-      // vare koblet til en rad som går til B, kobles om til en rad som blir i A — ellers drar K6
-      // (`sikreKortId`) og `sikreVareKortId` dem etter raden til B. Raden velges som for en maskin
-      // uten gyldig kobling (`velgTimeradForMaskin`): størst overlapp, ellers flest timer i A.
+      // Punkt 2 (Kenneth 2026-11-30 «1 ja») opphever § 8.22: tillegg, utlegg, vare og reise følger
+      // tiden (`fordelVedDelJobb`), maskin følger vinduet. Skrivingen skjer i to steg: delingen kobler
+      // først linjene på rader som går til B om til en rad i A (som før — ellers drar K6 og
+      // `sikreVareKortId` dem til B uten logg), og deretter flyttes linjene som følger B med
+      // `flyttLinje`, som logger hvert flytt. Da angrer «↶ Angre del opp» dem som andre flytt.
+      // Raden i A velges som for en maskin uten gyldig kobling (`velgTimeradForMaskin`).
       const tilB = new Set(plan.tilB);
       const deltA = new Map(plan.delt.map((d) => [d.id, d] as const));
       const raderIA = timer
@@ -10544,9 +10807,35 @@ export const dagsseddelRouter = router({
         };
       }
 
+      // Linjene som kan følge B (punkt 2), lest før skrivingen: koblingen de har nå.
+      const [folgTillegg, folgUtlegg, folgReiser, folgVarer] = await Promise.all([
+        pt.sheetTillegg.findMany({
+          where: { sheetId: sheet.id, kortId: input.kortId, attestertStatus: { not: "erstattet" } },
+          select: { id: true, sheetTimerId: true },
+          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        }),
+        pt.sheetUtlegg.findMany({
+          where: { sheetId: sheet.id, kortId: input.kortId, projectId: { not: null } },
+          select: { id: true, sheetTimerId: true },
+          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        }),
+        pt.sheetTimer.findMany({
+          where: { sheetId: sheet.id, kortId: input.kortId, erReise: true, attestertStatus: { not: "erstattet" } },
+          select: { id: true, reiseRetning: true, fraTid: true },
+          orderBy: [{ fraTid: "asc" }, { createdAt: "asc" }],
+        }),
+        ctx.prismaVarelager.vareforbruk.findMany({
+          where: { dagsseddelId: sheet.id, kortId: input.kortId },
+          select: { id: true, sheetTimerId: true, antall: true, attestertSnapshot: true },
+          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        }),
+      ]);
+
       const nyKortId = randomUUID();
       const naa = new Date();
       const originaler = new Map(timer.map((r) => [r.id, r]));
+      // Del B av hver delte rad — en linje koblet til den delte raden kobles hit når den følger B.
+      const bDelFor = new Map<string, string>();
       // w15g (RETUR, gate 120): verdiene hver rad fikk, pr. rad-id — «etter» i arbeiderens merke.
       const etterPrRad: Record<string, Record<string, string | number | null>> = {};
       const maskinDelt: { id: string; timerA: number; timerB: number; nyId: string | null }[] = [];
@@ -10590,6 +10879,7 @@ export const dagsseddelRouter = router({
             },
           });
           etterPrRad[delB.id] = korrigerbareVerdier("timer", delB);
+          bDelFor.set(o.id, delB.id);
           raderIB.push({ id: delB.id, kortId: nyKortId, projectId: delB.projectId, timer: d.timerB, erReise: false, attestertStatus: "pending", fraTid: delB.fraTid, tilTid: delB.tilTid });
         }
         if (plan.tilB.length > 0) {
@@ -10704,6 +10994,39 @@ export const dagsseddelRouter = router({
       } catch {
         // Ikke-blokkerende — delingen er allerede lagret.
       }
+
+      // Punkt 2: linjene som følger B, flyttes etter delingen (loggen etter `del_jobb`).
+      const timerSum = (ider: string[]) => timer.filter((r) => ider.includes(r.id)).reduce((s, r) => s + Number(r.timer), 0);
+      const sisteTil = timer.reduce<string | null>((t, r) => (r.tilTid && (!t || r.tilTid > t) ? r.tilTid : t), null);
+      const radDel = (id: string) => {
+        const d = deltA.get(id);
+        if (d) return { timerA: d.timerA, timerB: d.timerB };
+        const r = originaler.get(id);
+        if (!r) return null;
+        return tilB.has(id) ? { timerA: 0, timerB: Number(r.timer) } : { timerA: Number(r.timer), timerB: 0 };
+      };
+      const folger = fordelVedDelJobb({
+        projectId,
+        delA: { projectId, fraTid: forsteRad.fraTid, tilTid: input.kl, timer: timerSum(plan.paaA) + plan.delt.reduce((s, d) => s + d.timerA, 0) },
+        delB: { projectId, fraTid: input.kl, tilTid: sisteTil, timer: timerSum(plan.tilB) + plan.delt.reduce((s, d) => s + d.timerB, 0) },
+        radDel,
+        tillegg: folgTillegg,
+        utlegg: folgUtlegg,
+        varer: folgVarer.filter((v) => v.attestertSnapshot === null).map((v) => ({ id: v.id, sheetTimerId: v.sheetTimerId, antall: Number(v.antall) })),
+        reiser: folgReiser.map((r) => ({ id: r.id, retning: r.reiseRetning, fraTid: r.fraTid })),
+      });
+      const kobletFor = new Map<string, string | null>(
+        [...folgTillegg, ...folgUtlegg, ...folgVarer].map((l) => [l.id, l.sheetTimerId] as const),
+      );
+      const flytt = async (radType: FlyttLinjeInput["radType"], radId: string, mengde?: number) => {
+        const fra = kobletFor.get(radId) ?? null;
+        const kobleTil = fra ? (tilB.has(fra) ? fra : bDelFor.get(fra)) : undefined;
+        await flyttLinje(ctx, { sheetId: sheet.id, radType, radId, tilKortId: nyKortId, mengde }, { kobleTil, fraSheetTimerId: fra });
+      };
+      for (const id of folger.tillegg) await flytt("tillegg", id);
+      for (const id of folger.utlegg) await flytt("utlegg", id);
+      for (const id of folger.reiser) await flytt("reise", id);
+      for (const v of folger.varer) await flytt("vare", v.id, v.mengde);
       return { kortIdB: nyKortId, delt: plan.delt.length, flyttet: plan.tilB.length, forhandsvisning: null };
     }),
 
@@ -10713,8 +11036,9 @@ export const dagsseddelRouter = router({
    * opp» og i et kort som åpnes alene. Samme krav som «Del opp» (DO9): attesteringsrett på
    * prosjektet, ikke egen sedel, «rediger ved attestering» på, dagen sendt og linja venter.
    * Målkortet må vente helt (et attestert kort gjenåpnes først). Linja får målkortets kort-id,
-   * underprosjekt og byggeplass; maskin og vare kobles til en timerad i målkortet. En vare kan
-   * deles (`mengde`): resten blir stående, den nye linja står i målkortet.
+   * underprosjekt og byggeplass; maskin og vare kobles til en timerad i målkortet. Vare, tillegg
+   * og maskin kan deles (`mengde`, Kenneth 2026-11-30 «flytt y enh → Kort B»): resten blir
+   * stående, den nye linja står i målkortet.
    */
   flyttLinjeTilKort: protectedProcedure
     .input(
@@ -10723,199 +11047,11 @@ export const dagsseddelRouter = router({
         radType: z.enum(["maskin", "tillegg", "utlegg", "reise", "vare"]),
         radId: z.string().uuid(),
         tilKortId: z.string().min(1),
-        // Bare vare: mengden som flyttes. Mangler den, flyttes hele linja.
+        // Vare/tillegg (antall) og maskin (timer): mengden som flyttes. Mangler den, flyttes hele linja.
         mengde: z.number().positive().optional(),
       }),
     )
-    .mutation(async ({ ctx, input }) => {
-      const pt = ctx.prismaTimer;
-      const sheet = await pt.dailySheet.findUnique({
-        where: { id: input.sheetId },
-        select: { id: true, organizationId: true, status: true, userId: true },
-      });
-      if (!sheet) throw new TRPCError({ code: "NOT_FOUND" });
-
-      // Linja (kilden), lest med feltene som avgjør kortet.
-      // `status`: linjas attestert-status (null for utlegg og vare); om den venter, avgjøres etter porten.
-      type Kilde = { id: string; projectId: string | null; kortId: string | null; status: string | null; venter: boolean; antall?: number };
-      let kilde: Kilde | null = null;
-      if (input.radType === "reise") {
-        const r = await pt.sheetTimer.findFirst({ where: { id: input.radId, sheetId: sheet.id, erReise: true } });
-        if (r) kilde = { id: r.id, projectId: r.projectId, kortId: r.kortId, status: r.attestertStatus, venter: false };
-      } else if (input.radType === "maskin") {
-        const r = await pt.sheetMachine.findFirst({ where: { id: input.radId, sheetId: sheet.id } });
-        if (r) kilde = { id: r.id, projectId: r.projectId, kortId: r.kortId, status: r.attestertStatus, venter: false };
-      } else if (input.radType === "tillegg") {
-        const r = await pt.sheetTillegg.findFirst({ where: { id: input.radId, sheetId: sheet.id } });
-        if (r) kilde = { id: r.id, projectId: r.projectId, kortId: r.kortId, status: r.attestertStatus, venter: false };
-      } else if (input.radType === "utlegg") {
-        const r = await pt.sheetUtlegg.findFirst({ where: { id: input.radId, sheetId: sheet.id } });
-        // Utlegg har ingen attestert-status: det venter når alle linjene i kortet venter (under).
-        if (r) kilde = { id: r.id, projectId: r.projectId, kortId: r.kortId, status: null, venter: true };
-      } else {
-        const v = await ctx.prismaVarelager.vareforbruk.findFirst({ where: { id: input.radId, dagsseddelId: sheet.id } });
-        if (v) kilde = { id: v.id, projectId: v.projectId, kortId: v.kortId, status: null, venter: v.attestertSnapshot === null, antall: Number(v.antall) };
-      }
-      if (!kilde) throw new TRPCError({ code: "NOT_FOUND", message: "Linja finnes ikke på dagsseddelen. Last siden på nytt." });
-      if (kilde.projectId === null) {
-        throw new TRPCError({ code: "BAD_REQUEST", message: "Linjer uten prosjekt kan ikke flyttes til et annet kort" });
-      }
-
-      const { eier } = await krevDelJobbTilgang(ctx, sheet, kilde.projectId, "Kun innsendte dagssedler kan rettes");
-      const venter = venterFor(eier);
-      if (kilde.status !== null) kilde.venter = venter(kilde.status);
-      if (kilde.kortId === input.tilKortId) {
-        throw new TRPCError({ code: "BAD_REQUEST", message: "Linja står allerede i kortet" });
-      }
-
-      // Kortene på sedelen: kilde- og målkortets linjer (timer-basen).
-      const ikkeErstattet = { attestertStatus: { not: "erstattet" } } as const;
-      const kortRader = (kortId: string) =>
-        Promise.all([
-          pt.sheetTimer.findMany({
-            where: { sheetId: sheet.id, kortId, ...ikkeErstattet },
-            orderBy: [{ fraTid: "asc" }, { createdAt: "asc" }],
-          }),
-          pt.sheetTillegg.findMany({ where: { sheetId: sheet.id, kortId, ...ikkeErstattet } }),
-          pt.sheetMachine.findMany({ where: { sheetId: sheet.id, kortId, ...ikkeErstattet } }),
-          pt.sheetUtlegg.findMany({ where: { sheetId: sheet.id, kortId } }),
-        ]);
-      const [malTimer, malTillegg, malMaskin, malUtlegg] = await kortRader(input.tilKortId);
-      const malLinjer = [...malTimer, ...malTillegg, ...malMaskin];
-      // Kortets nøkkel: arbeid først (jobbens underprosjekt), ellers tillegg, maskin, utlegg, reise.
-      const malArbeid = malTimer.filter((r) => !r.erReise && !r.arbeidReiseRetning);
-      const malNokkel = malArbeid[0] ?? malTillegg[0] ?? malMaskin[0] ?? malUtlegg[0] ?? malTimer[0];
-      if (!malNokkel) {
-        throw new TRPCError({ code: "BAD_REQUEST", message: "Målkortet finnes ikke på dagsseddelen. Last siden på nytt." });
-      }
-      if (malNokkel.projectId !== kilde.projectId) {
-        throw new TRPCError({ code: "BAD_REQUEST", message: "Linja kan bare flyttes til et kort på samme prosjekt" });
-      }
-      // D2h: også en attestert vare i målkortet stopper flyttingen (varen har ingen status-kolonne).
-      const malVarer = await ctx.prismaVarelager.vareforbruk.findMany({
-        where: { dagsseddelId: sheet.id, kortId: input.tilKortId },
-        select: { attestertSnapshot: true },
-      });
-      if (malLinjer.some((r) => !venter(r.attestertStatus)) || malVarer.some((v) => v.attestertSnapshot !== null)) {
-        throw new TRPCError({
-          code: "PRECONDITION_FAILED",
-          message: "Målkortet har linjer som ikke venter på attestering. Gjenåpne linjene først.",
-        });
-      }
-      if (!kilde.venter) {
-        throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Bare linjer som venter på attestering kan flyttes. Gjenåpne linja først." });
-      }
-      if (input.radType === "utlegg" && kilde.kortId) {
-        const [kt, ktl, km] = await kortRader(kilde.kortId);
-        if ([...kt, ...ktl, ...km].some((r) => !venter(r.attestertStatus))) {
-          throw new TRPCError({
-            code: "PRECONDITION_FAILED",
-            message: "Utlegg flyttes bare når alle linjene i kortet venter på attestering. Gjenåpne linjene først.",
-          });
-        }
-      }
-      const mal = {
-        kortId: input.tilKortId,
-        externalCostObjectId: malNokkel.externalCostObjectId ?? null,
-        byggeplassId: malNokkel.byggeplassId ?? null,
-      };
-      // Timeraden en maskin eller vare kobles til i målkortet (størst overlapp, ellers flest timer).
-      const malRader = malArbeid.map((r) => ({
-        id: r.id, kortId: r.kortId, projectId: r.projectId, timer: Number(r.timer), erReise: false,
-        attestertStatus: r.attestertStatus, fraTid: r.fraTid, tilTid: r.tilTid,
-      }));
-      // Retur 3 runde 6: et koblet tillegg eller utlegg flyttes bare til et kort med gyldig timerad.
-      const timeradIMaal = (hva: "tillegget" | "utlegget"): string => {
-        const id = velgTimeradForMaskin({ kortId: mal.kortId }, malRader);
-        if (!id) throw new TRPCError({ code: "BAD_REQUEST", message: `Kortet har ingen timerad å knytte ${hva} til.` });
-        return id;
-      };
-
-      // Vare: bare varelager-basen skrives, i én transaksjon der — ingen halv tilstand mellom basene.
-      if (input.radType === "vare") {
-        const antall = kilde.antall ?? 0;
-        const mengde = input.mengde === undefined ? antall : Math.round(input.mengde * 100) / 100;
-        if (mengde <= 0 || mengde > antall) {
-          throw new TRPCError({ code: "BAD_REQUEST", message: `Mengden må være mellom 0 og ${tallNb(antall)}` });
-        }
-        const v = await ctx.prismaVarelager.vareforbruk.findUniqueOrThrow({ where: { id: kilde.id } });
-        const sheetTimerId = velgTimeradForMaskin({ kortId: mal.kortId }, malRader);
-        let nyId: string | null = null;
-        await ctx.prismaVarelager.$transaction(async (vtx) => {
-          if (mengde >= antall) {
-            await vtx.vareforbruk.update({ where: { id: v.id }, data: { ...mal, sheetTimerId } });
-            return;
-          }
-          await vtx.vareforbruk.update({ where: { id: v.id }, data: { antall: Math.round((antall - mengde) * 100) / 100 } });
-          const ny = await vtx.vareforbruk.create({
-            data: {
-              dato: v.dato,
-              projectId: v.projectId,
-              vareId: v.vareId,
-              antall: mengde,
-              // Delt linje er retting, ikke en ny linje: den arver hvem som førte den.
-              registrertAvUserId: v.registrertAvUserId,
-              kommentar: v.kommentar,
-              dagsseddelId: v.dagsseddelId,
-              ...mal,
-              sheetTimerId,
-            },
-          });
-          nyId = ny.id;
-        });
-        await touchSedel(pt, sheet.id);
-        await loggFlytting(ctx, sheet, kilde.projectId, { radType: "vare", radId: kilde.id, fraKortId: kilde.kortId, tilKortId: mal.kortId, mengde, nyId });
-        return { tilKortId: mal.kortId, nyId };
-      }
-
-      const naa = new Date();
-      const etterPrRad: Record<string, Record<string, string | number | null>> = {};
-      await pt.$transaction(async (tx) => {
-        const maskinFoer = await lesMaskinJobbTilstand(tx, ctx.prismaMaskin, sheet.id);
-        if (input.radType === "maskin") {
-          const o = await tx.sheetMachine.findUniqueOrThrow({ where: { id: kilde.id } });
-          await tx.sheetRadHistorikk.create({ data: byggHistorikkPost("maskin", o, ctx.userId, naa) });
-          const ny = await tx.sheetMachine.update({
-            where: { id: o.id },
-            data: { ...mal, sheetTimerId: velgTimeradForMaskin({ kortId: mal.kortId, fraTid: o.fraTid, tilTid: o.tilTid }, malRader) },
-          });
-          etterPrRad[ny.id] = korrigerbareVerdier("maskin", ny);
-        } else if (input.radType === "tillegg") {
-          const o = await tx.sheetTillegg.findUniqueOrThrow({ where: { id: kilde.id } });
-          await tx.sheetRadHistorikk.create({ data: byggHistorikkPost("tillegg", o, ctx.userId, naa) });
-          // Retur 2 runde 6 (vilkår 2): koblet tillegg kobles om til en timerad i målkortet,
-          // ellers drar neste arv det tilbake til den gamle timeradens underprosjekt. Retur 3
-          // (Kenneth: «kan kun flyttes til en annen gyldig timerad»): uten timerad i målkortet
-          // avvises flyttet. Ukoblet (prosjektkort, eldre rad) forblir ukoblet.
-          const ny = await tx.sheetTillegg.update({
-            where: { id: o.id },
-            data: o.sheetTimerId ? { ...mal, sheetTimerId: timeradIMaal("tillegget") } : mal,
-          });
-          etterPrRad[ny.id] = korrigerbareVerdier("tillegg", ny);
-        } else if (input.radType === "reise") {
-          const o = await tx.sheetTimer.findUniqueOrThrow({ where: { id: kilde.id } });
-          await tx.sheetRadHistorikk.create({ data: byggHistorikkPost("timer", o, ctx.userId, naa) });
-          const ny = await tx.sheetTimer.update({ where: { id: o.id }, data: mal });
-          etterPrRad[ny.id] = korrigerbareVerdier("timer", ny);
-        } else {
-          // Utlegg: «Korrigert av» på utlegg kommer i D2f (leseren tar ikke radtypen ennå).
-          // Retur 2 runde 6 (vilkår 2): som tillegget — koblet utlegg kobles om i målkortet.
-          const o = await tx.sheetUtlegg.findUniqueOrThrow({ where: { id: kilde.id }, select: { sheetTimerId: true } });
-          await tx.sheetUtlegg.update({
-            where: { id: kilde.id },
-            data: o.sheetTimerId ? { ...mal, sheetTimerId: timeradIMaal("utlegget") } : mal,
-          });
-        }
-        await sikreKortId(tx, sheet.id);
-        // Maskin høyst jobbens arbeidstimer (DO15) i målkortet: brudd ruller tilbake.
-        await krevIngenNyeMaskinBrudd(tx, ctx.prismaMaskin, sheet.id, maskinFoer);
-      });
-      await touchSedel(pt, sheet.id);
-      await loggFlytting(ctx, sheet, kilde.projectId, {
-        radType: input.radType, radId: kilde.id, fraKortId: kilde.kortId, tilKortId: mal.kortId, etterPrRad,
-      });
-      return { tilKortId: mal.kortId, nyId: null };
-    }),
+    .mutation(async ({ ctx, input }) => flyttLinje(ctx, input)),
 
   /**
    * D2h (plan § 4.16 del H, Kenneth 2026-11-25): «↶ Angre del opp» på kort B. Kort B slås sammen
@@ -11034,23 +11170,55 @@ export const dagsseddelRouter = router({
           if (til !== m.sheetTimerId) await tx.sheetMachine.update({ where: { id: m.id }, data: { sheetTimerId: til } });
         }
 
-        // Linjer flyttet fra A til B etter delingen: tilbake til A (varene under, sist).
+        // Linjer flyttet fra A til B etter delingen: tilbake til A (varene under, sist). Koblingen
+        // linja hadde før flyttet settes tilbake når raden står i A; ellers velges en rad i A.
+        const kobling = (l: InnFlyttet, ellers: string | null) =>
+          l.fraSheetTimerId && aIder.has(l.fraSheetTimerId) ? l.fraSheetTimerId : ellers;
+        // Maskin delt av vinduet: del A har alt fått timene fra før delingen (over).
+        const vinduDelt = new Set(o.maskinDelt.filter((m) => m.nyId).map((m) => m.id));
         for (const l of v.plan.innFlyttet) {
-          if (l.radType === "maskin") {
+          if (l.radType === "maskin" && l.slaaSammenMed) {
+            // Delvis flyttet (Kenneth 2026-11-30): timene legges tilbake på kilden, den nye raden slettes.
+            const b = await tx.sheetMachine.findUniqueOrThrow({ where: { id: l.id } });
+            slettet.push({ radType: "maskin", snapshot: JSON.parse(JSON.stringify(b)) as unknown });
+            if (!vinduDelt.has(l.slaaSammenMed)) {
+              const k = await tx.sheetMachine.findUniqueOrThrow({ where: { id: l.slaaSammenMed } });
+              await hist("maskin", k);
+              const ny = await tx.sheetMachine.update({ where: { id: k.id }, data: { timer: Math.round((Number(k.timer) + Number(b.timer)) * 100) / 100 } });
+              etterPrRad[ny.id] = korrigerbareVerdier("maskin", ny);
+            }
+            await tx.sheetMachine.delete({ where: { id: l.id } });
+          } else if (l.radType === "maskin") {
             const m = await tx.sheetMachine.findUniqueOrThrow({ where: { id: l.id } });
             await hist("maskin", m);
-            const ny = await tx.sheetMachine.update({ where: { id: m.id }, data: { ...aMal, sheetTimerId: radIA(m) } });
+            const ny = await tx.sheetMachine.update({ where: { id: m.id }, data: { ...aMal, sheetTimerId: kobling(l, radIA(m)) } });
             etterPrRad[ny.id] = korrigerbareVerdier("maskin", ny);
+          } else if (l.radType === "tillegg" && l.slaaSammenMed) {
+            const b = await tx.sheetTillegg.findUniqueOrThrow({ where: { id: l.id } });
+            const k = await tx.sheetTillegg.findUniqueOrThrow({ where: { id: l.slaaSammenMed } });
+            slettet.push({ radType: "tillegg", snapshot: JSON.parse(JSON.stringify(b)) as unknown });
+            await hist("tillegg", k);
+            const ny = await tx.sheetTillegg.update({ where: { id: k.id }, data: { antall: Math.round((Number(k.antall) + Number(b.antall)) * 100) / 100 } });
+            etterPrRad[ny.id] = korrigerbareVerdier("tillegg", ny);
+            await tx.sheetTillegg.delete({ where: { id: l.id } });
           } else if (l.radType === "tillegg") {
-            await hist("tillegg", await tx.sheetTillegg.findUniqueOrThrow({ where: { id: l.id } }));
-            const ny = await tx.sheetTillegg.update({ where: { id: l.id }, data: aMal });
+            const t = await tx.sheetTillegg.findUniqueOrThrow({ where: { id: l.id } });
+            await hist("tillegg", t);
+            const ny = await tx.sheetTillegg.update({
+              where: { id: l.id },
+              data: { ...aMal, ...(t.sheetTimerId || l.fraSheetTimerId ? { sheetTimerId: kobling(l, radIA({})) } : {}) },
+            });
             etterPrRad[ny.id] = korrigerbareVerdier("tillegg", ny);
           } else if (l.radType === "reise") {
             await hist("timer", await tx.sheetTimer.findUniqueOrThrow({ where: { id: l.id } }));
             const ny = await tx.sheetTimer.update({ where: { id: l.id }, data: aMal });
             etterPrRad[ny.id] = korrigerbareVerdier("timer", ny);
           } else if (l.radType === "utlegg") {
-            await tx.sheetUtlegg.update({ where: { id: l.id }, data: aMal });
+            const u = await tx.sheetUtlegg.findUniqueOrThrow({ where: { id: l.id }, select: { sheetTimerId: true } });
+            await tx.sheetUtlegg.update({
+              where: { id: l.id },
+              data: { ...aMal, ...(u.sheetTimerId || l.fraSheetTimerId ? { sheetTimerId: kobling(l, radIA({})) } : {}) },
+            });
           }
         }
         await synkroniserHodePause(tx, sheet.id);
@@ -11078,7 +11246,7 @@ export const dagsseddelRouter = router({
           } else {
             await tx.$executeRaw`UPDATE "varelager"."vareforbruk"
               SET "kort_id" = ${o.kortIdA}, "external_cost_object_id" = ${aMal.externalCostObjectId},
-                  "byggeplass_id" = ${aMal.byggeplassId}, "sheet_timer_id" = ${vareRad}, "updated_at" = now()
+                  "byggeplass_id" = ${aMal.byggeplassId}, "sheet_timer_id" = ${kobling(l, vareRad)}, "updated_at" = now()
               WHERE "id" = ${l.id}`;
           }
         }
