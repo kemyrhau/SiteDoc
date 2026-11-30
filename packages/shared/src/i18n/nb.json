@@ -5171,6 +5171,7 @@
   "timer.attestering.status.attestertAvAnnenVed": "Attestert av {{navn}} {{dato}} kl. {{tid}}",
   "timer.attestering.status.attestertAvUkjent": "Attestert av andre",
   "timer.attestering.status.attesteresAvProsjektleder": "Attesteres av prosjektleder {{prosjekt}}",
+  "timer.attestering.status.attesteresAvProsjektlederUtenNavn": "Attesteres av prosjektleder",
   "timer.attestering.status.ikkeAttestert": "Ikke attestert",
   "timer.attestering.status.returnert": "Returnert til den ansatte",
   "timer.attestering.status.venterPaaDeg": "Venter på deg",

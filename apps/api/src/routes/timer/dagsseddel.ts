@@ -3,7 +3,7 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { Prisma, type PrismaClient as PrismaClientTimer } from "@sitedoc/db-timer";
 import { prisma } from "@sitedoc/db";
-import { attestantFelt, hentAttestantNavn } from "../../services/timer/attestantStatus";
+import { attestantFelt, hentAttestantNavn, mottakerUtenProsjekt, type AttesteresAv } from "../../services/timer/attestantStatus";
 import { router, protectedProcedure } from "../../trpc/trpc";
 import { NokkelFeil, nokkelFeil, type FeilParam } from "../../trpc/feilformat";
 import type { Context } from "../../trpc/context";
@@ -627,6 +627,39 @@ function utenProsjektAttesteresAv(
 ): UtenProsjektAttesteresAv {
   if (kanAttestere) return null;
   return timer.some((r) => r.projectId === null && r.attestertStatus !== "erstattet") ? "lonnsansvarlig" : null;
+}
+
+/**
+ * RETUR K3 V1: mottakeren for radene UTEN prosjekt pr. sedel — timerradene (fravær/reise, T1 via
+ * `utenProsjektArtForRader`) og «Ingen»-tillegget (alltid «tillegg», RETUR 6 punkt 3). Samme regel
+ * som `kanAttestereFravaer`, men for raden, ikke for seeren. Firmavalget leses fra SEDELENS firma.
+ */
+async function utenProsjektMottakerPrSedel(
+  sedler: readonly {
+    id: string;
+    organizationId: string;
+    timer: readonly { projectId: string | null; attestertStatus?: string | null; erReise?: boolean | null }[];
+  }[],
+): Promise<Map<string, { timer: AttesteresAv; tillegg: AttesteresAv }>> {
+  const orgIder = Array.from(new Set(sedler.map((s) => s.organizationId)));
+  const innst = orgIder.length
+    ? await prisma.organizationSetting.findMany({
+        where: { organizationId: { in: orgIder } },
+        select: { organizationId: true, fravaerAttesteresAvProsjektleder: true },
+      })
+    : [];
+  const valgPaa = new Set(innst.filter((i) => i.fravaerAttesteresAvProsjektleder).map((i) => i.organizationId));
+  const ut = new Map<string, { timer: AttesteresAv; tillegg: AttesteresAv }>();
+  for (const s of sedler) {
+    const aktive = s.timer.filter((r) => r.attestertStatus !== "erstattet");
+    const antall = new Set(aktive.flatMap((r) => (r.projectId ? [r.projectId] : []))).size;
+    const firmavalg = valgPaa.has(s.organizationId);
+    ut.set(s.id, {
+      timer: mottakerUtenProsjekt(utenProsjektArtForRader(aktive), antall, firmavalg),
+      tillegg: mottakerUtenProsjekt("tillegg", antall, firmavalg),
+    });
+  }
+  return ut;
 }
 
 /**
@@ -9531,6 +9564,7 @@ export const dagsseddelRouter = router({
         prisma,
         sedler.flatMap((s) => [...s.timer, ...s.tillegg, ...s.maskiner]),
       );
+      const mottakerPrSedel = await utenProsjektMottakerPrSedel(sedler);
       return sedler.map((s) => {
         // Første rad MED prosjekt (fravær uten prosjekt bærer ikke sedelens prosjekt).
         const projectId = s.timer.find((r) => r.projectId)?.projectId ?? null;
@@ -9553,15 +9587,16 @@ export const dagsseddelRouter = router({
         );
         const ukenorm = ukenormMap.get(mandagIso(s.dato)) ?? 0;
         // K3: hvem attesterte / hvem raden går til (statusikonet).
+        const mottaker = mottakerPrSedel.get(s.id);
         const timerMedProsjekt = s.timer.map((r) => ({
           ...berikRad(kort, r, synlig(s.organizationId, r.projectId)),
           project: prosjektFor(r.projectId),
-          ...attestantFelt(r, attestantNavn, ctx.userId),
+          ...attestantFelt(r, attestantNavn, ctx.userId, mottaker?.timer),
         }));
         const tilleggMedProsjekt = s.tillegg.map((r) => ({
           ...berikRad(kort, r, synlig(s.organizationId, r.projectId)),
           project: prosjektFor(r.projectId),
-          ...attestantFelt(r, attestantNavn, ctx.userId),
+          ...attestantFelt(r, attestantNavn, ctx.userId, mottaker?.tillegg),
         }));
         const maskinerMedProsjekt = s.maskiner.map((r) => ({
           ...berikMaskinRad(kort, r, s.timer, synlig(s.organizationId, r.projectId)),
@@ -9909,15 +9944,16 @@ export const dagsseddelRouter = router({
         pid && navnSynlig(pid) ? (prosjektMap.get(pid) ?? utleggProsjektMap.get(pid) ?? null) : null;
       // K3: hvem attesterte / hvem raden går til (statusikonet).
       const attestantNavn = await hentAttestantNavn(prisma, [...timer, ...tillegg, ...maskiner]);
+      const mottaker = (await utenProsjektMottakerPrSedel([{ id: sheet.id, organizationId: sheet.organizationId, timer }])).get(sheet.id);
       const timerMedProsjekt = timer.map((r) => ({
         ...berikRad(kortBerikelse, r, navnSynlig(r.projectId)),
         project: prosjektFor(r.projectId),
-        ...attestantFelt(r, attestantNavn, ctx.userId),
+        ...attestantFelt(r, attestantNavn, ctx.userId, mottaker?.timer),
       }));
       const tilleggMedProsjekt = tillegg.map((r) => ({
         ...berikRad(kortBerikelse, r, navnSynlig(r.projectId)),
         project: prosjektFor(r.projectId),
-        ...attestantFelt(r, attestantNavn, ctx.userId),
+        ...attestantFelt(r, attestantNavn, ctx.userId, mottaker?.tillegg),
       }));
       const maskinerMedProsjekt = maskiner.map((r) => ({
         ...berikMaskinRad(kortBerikelse, r, timer, navnSynlig(r.projectId)),

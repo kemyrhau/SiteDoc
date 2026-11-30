@@ -27,7 +27,9 @@ export function statusTekst(s: JobbStatus, t: TFunction): string {
     case "sendesVidere":
       return s.attesteresAv === "lonnsansvarlig"
         ? t("timer.attestering.tabell.attesteresAvLonnsansvarlig")
-        : t("timer.attestering.status.attesteresAvProsjektleder", { prosjekt: s.prosjekt });
+        : s.prosjekt
+          ? t("timer.attestering.status.attesteresAvProsjektleder", { prosjekt: s.prosjekt })
+          : t("timer.attestering.status.attesteresAvProsjektlederUtenNavn");
     case "ikkeAttestert":
       return t(s.returnert ? "timer.attestering.status.returnert" : "timer.attestering.status.ikkeAttestert");
     case "attestertAvDeg": {

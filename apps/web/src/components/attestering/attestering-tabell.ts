@@ -1000,7 +1000,7 @@ export function linjeIKontekst(l: AttLinje, sedel: AttSedel, prosjektKontekst?: 
 export type JobbStatusType = "venterPaaMeg" | "sendesVidere" | "ikkeAttestert" | "attestertAvDeg" | "attestertAvAndre";
 export type JobbStatus =
   | { type: "venterPaaMeg" }
-  | { type: "sendesVidere"; attesteresAv: "prosjektleder" | "lonnsansvarlig"; prosjekt: string }
+  | { type: "sendesVidere"; attesteresAv: "prosjektleder" | "lonnsansvarlig"; prosjekt: string | null }
   | { type: "ikkeAttestert"; returnert: boolean }
   | { type: "attestertAvDeg"; ved: Date | string | null }
   | { type: "attestertAvAndre"; navn: string | null; ved: Date | string | null };
@@ -1020,11 +1020,13 @@ export function jobbStatus(
   const ventende = handling.filter((l) => l.ventende);
   if (ventende.some((l) => linjeIKontekst(l, sedel, prosjektKontekst))) return { type: "venterPaaMeg" };
   if (ventende.length > 0) {
-    // Uten prosjekt: serverens grunn pr. sedel (R10) først, så radens.
-    const mottaker = ventende
-      .map((l) => (l.projectId === null ? (sedel.utenProsjektAttesteresAv ?? attestantAv(l).attesteresAv) : attestantAv(l).attesteresAv))
-      .find((m) => m != null);
-    return mottaker ? { type: "sendesVidere", attesteresAv: mottaker, prosjekt: kort.prosjekt } : { type: "ikkeAttestert", returnert: false };
+    // RETUR K3 V1: radens mottaker fra serveren (`kanAttestereFravaer`-regelen), aldri den
+    // seerspesifikke R10-grunnen. Uten prosjekt nevnes ikke kortets navn («Uten prosjekt»).
+    const forste = ventende.find((l) => attestantAv(l).attesteresAv != null);
+    const mottaker = forste ? attestantAv(forste).attesteresAv : undefined;
+    return mottaker && forste
+      ? { type: "sendesVidere", attesteresAv: mottaker, prosjekt: forste.projectId === null ? null : kort.prosjekt }
+      : { type: "ikkeAttestert", returnert: false };
   }
   if (!handling.every((l) => l.attestert)) {
     return { type: "ikkeAttestert", returnert: handling.some((l) => attestantAv(l).attestertStatus === "returnert") };

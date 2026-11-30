@@ -6,8 +6,9 @@ import type { prisma } from "@sitedoc/db";
  *
  * - `attestertAvNavn`: navnet på den som attesterte (null = ikke attestert eller ukjent bruker).
  * - `attestertAvDeg`: den innloggede attesterte raden.
- * - `attesteresAv`: hvem raden går til etter dagens regel — prosjektleder for en rad med prosjekt,
- *   lønnsansvarlig (firma-admin) for en rad uten. Vises bare der raden ikke er brukerens.
+ * - `attesteresAv`: hvem raden går til etter dagens regel — prosjektleder for en rad med prosjekt;
+ *   for en rad uten prosjekt samme regel som `kanAttestereFravaer` (`mottakerUtenProsjekt`). Gjelder
+ *   raden, aldri seeren. Vises bare der raden ikke er brukerens. Gir ingen attesteringsrett.
  */
 export type AttesteresAv = "prosjektleder" | "lonnsansvarlig";
 
@@ -30,11 +31,34 @@ export async function hentAttestantNavn(
   return new Map(brukere.map((b) => [b.id, b.name ?? b.email]));
 }
 
-export function attestantFelt(r: RadMedAttestant, navn: ReadonlyMap<string, string>, userId: string): AttestantFelt {
+/**
+ * RETUR K3 V1: hvem som attesterer en rad UTEN prosjekt — samme regel som `kanAttestereFravaer`
+ * (`routes/timer/dagsseddel.ts`), uavhengig av hvem som ser. «tillegg» og «reise» attesteres av den
+ * som attesterer sedelen (prosjektleder på et prosjekt sedelen har), «fravaer» bare når firmavalget
+ * `fravaerAttesteresAvProsjektleder` er på. Uten prosjekt på sedelen: bare lønnsansvarlig.
+ * På en blandet sedel følger reisen fraværet (T1) — kalleren gir da `art = "fravaer"`.
+ */
+export function mottakerUtenProsjekt(
+  art: "fravaer" | "reise" | "tillegg",
+  antallProsjekterPaaSedel: number,
+  fravaerAttesteresAvProsjektleder: boolean,
+): AttesteresAv {
+  if (antallProsjekterPaaSedel === 0) return "lonnsansvarlig";
+  if (art === "fravaer" && !fravaerAttesteresAvProsjektleder) return "lonnsansvarlig";
+  return "prosjektleder";
+}
+
+export function attestantFelt(
+  r: RadMedAttestant,
+  navn: ReadonlyMap<string, string>,
+  userId: string,
+  /** Mottaker for en rad uten prosjekt (`mottakerUtenProsjekt`); mangler → lønnsansvarlig. */
+  utenProsjekt: AttesteresAv = "lonnsansvarlig",
+): AttestantFelt {
   const av = r.attestertAvUserId ?? null;
   return {
     attestertAvNavn: av ? (navn.get(av) ?? null) : null,
     attestertAvDeg: av !== null && av === userId,
-    attesteresAv: r.projectId === null ? "lonnsansvarlig" : "prosjektleder",
+    attesteresAv: r.projectId === null ? utenProsjekt : "prosjektleder",
   };
 }
