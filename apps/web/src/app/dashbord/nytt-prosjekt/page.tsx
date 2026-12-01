@@ -8,6 +8,7 @@ import { trpc } from "@/lib/trpc";
 import { Card, Button, Input, Textarea } from "@sitedoc/ui";
 import { Building2 } from "lucide-react";
 import { useFirma } from "@/kontekst/firma-kontekst";
+import { tilgangSok } from "@/lib/prosjekt-tilgang-linje";
 
 // w14 (leveranse 2): siden leser `?retur` (useSearchParams) og er statisk — Next 14 krever Suspense-grense.
 export default function NyttProsjektSide() {
@@ -41,8 +42,11 @@ function NyttProsjektSideInnhold() {
   // utløses av Zod-required-felter på createProjectSchema (CLAUDE.md § tRPC).
   const opprettMutation = trpc.prosjekt.opprett.useMutation({
     onSuccess: (_data: unknown) => {
-      const prosjekt = _data as { id: string };
-      router.push(`/dashbord/${prosjekt.id}`);
+      const prosjekt = _data as {
+        id: string;
+        tilgang?: { lagtTil: number; avdelingBehandletSomManuell: number };
+      };
+      router.push(`/dashbord/${prosjekt.id}${tilgangSok(prosjekt.tilgang)}`);
     },
   });
 

@@ -14,6 +14,7 @@ import { SonetonetSidehode } from "@/components/layout/SonetonetSidehode";
 import { DashbordPanel } from "@/components/paneler/DashbordPanel";
 import { useToppbarFiltre } from "@/hooks/useToppbarFiltre";
 import { prosjektOnboardingWizard } from "@/lib/onboarding-wizard";
+import { lesTilgang, type TilgangEtterOpprett } from "@/lib/prosjekt-tilgang-linje";
 
 export default function ProsjektOversikt() {
   useToppbarFiltre({ byggeplass: false });
@@ -34,6 +35,16 @@ export default function ProsjektOversikt() {
       void utils.prosjekt.hentMedId.invalidate({ id: params.prosjektId });
     },
   });
+
+  // Linja etter prosjektopprettelse: tallene kommer i adressen fra nytt-prosjekt, vises
+  // én gang og fjernes fra adressen (ingen toast/banner, ingen linje ved 0).
+  const [tilgangEtterOpprett, setTilgangEtterOpprett] = useState<TilgangEtterOpprett | null>(null);
+  useEffect(() => {
+    const lest = lesTilgang(window.location.search);
+    if (!lest) return;
+    setTilgangEtterOpprett(lest);
+    router.replace(`/dashbord/${params.prosjektId}`);
+  }, [params.prosjektId, router]);
 
   const [merMenyAapen, setMerMenyAapen] = useState(false);
   const merRef = useRef<HTMLDivElement>(null);
@@ -299,6 +310,18 @@ export default function ProsjektOversikt() {
         {prosjekt.members.length > 0 && (
           <Card>
             <h3 className="mb-3 text-sm font-medium text-gray-500">{t("dashbord.medlemmer")}</h3>
+            {tilgangEtterOpprett && (
+              <p className="-mt-2 mb-3 text-xs text-gray-500">
+                {[
+                  tilgangEtterOpprett.lagtTil > 0 &&
+                    t("prosjekt.tilgangEtterOpprett.lagtTil", { count: tilgangEtterOpprett.lagtTil }),
+                  tilgangEtterOpprett.avdeling > 0 &&
+                    t("prosjekt.tilgangEtterOpprett.avdeling", { count: tilgangEtterOpprett.avdeling }),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            )}
             <div className="divide-y divide-gray-100">
               {(prosjekt.members as Array<{
                 id: string;
