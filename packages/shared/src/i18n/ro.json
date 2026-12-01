@@ -6298,5 +6298,16 @@
   "timer.tillegg.tilleggUtenProsjektKreverIngen": "Acest supliment este înregistrat în raport cu un proiect. Alege proiectul căruia îi aparține.",
   "timer.tillegg.tilleggUtenProsjektMedKnytning": "Un supliment fără proiect nu poate avea un șantier sau un subproiect și poate fi legat doar de o călătorie fără proiect.",
   "timer.kortMal.nyttTillegg": "+ Indemnizație",
-  "timer.kortMal.nyttUtlegg": "+ Cheltuieli"
+  "timer.kortMal.nyttUtlegg": "+ Cheltuieli",
+  "timer.korrigert.lagtTilAvMedTid": "Adăugat de {{navn}} {{tid}}",
+  "timer.korrigert.lagtTilVedAttesteringMedTid": "Adăugat în timpul aprobării {{tid}}",
+  "timer.attestering.leggTil.velg": "Alege",
+  "timer.attestering.leggTil.antall": "Cantitate",
+  "timer.attestering.leggTil.belop": "Sumă (NOK)",
+  "timer.attestering.leggTil.timer": "Ore",
+  "timer.attestering.leggTil.fra": "Din",
+  "timer.attestering.leggTil.til": "La",
+  "timer.attestering.leggTil.leggTil": "Adăuga",
+  "timer.attestering.leggTil.merknad": "Linia așteaptă aprobarea. {{navn}} vede „Adăugat de” pe linie din Orele mele.",
+  "timer.attestering.leggTil.arbeideren": "Muncitorul"
 }

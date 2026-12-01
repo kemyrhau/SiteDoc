@@ -6298,5 +6298,16 @@
   "timer.tillegg.tilleggUtenProsjektKreverIngen": "Tämä lisäys kirjataan projektiin. Valitse projekti, johon se kuuluu.",
   "timer.tillegg.tilleggUtenProsjektMedKnytning": "Täydennyksellä ilman projektia ei voi olla rakennustyömaata tai osaprojektia, ja se voidaan liittää vain matkaan ilman projektia.",
   "timer.kortMal.nyttTillegg": "+ Korvaus",
-  "timer.kortMal.nyttUtlegg": "+ Kulut"
+  "timer.kortMal.nyttUtlegg": "+ Kulut",
+  "timer.korrigert.lagtTilAvMedTid": "Lisännyt {{navn}} {{tid}}",
+  "timer.korrigert.lagtTilVedAttesteringMedTid": "Lisätty hyväksynnän aikana {{tid}}",
+  "timer.attestering.leggTil.velg": "Valita",
+  "timer.attestering.leggTil.antall": "Määrä",
+  "timer.attestering.leggTil.belop": "Summa (NOK)",
+  "timer.attestering.leggTil.timer": "Tuntia",
+  "timer.attestering.leggTil.fra": "From",
+  "timer.attestering.leggTil.til": "Vastaanottaja",
+  "timer.attestering.leggTil.leggTil": "Lisätä",
+  "timer.attestering.leggTil.merknad": "Linja odottaa hyväksyntää. {{navn}} näkee Omat aukioloajat -rivillä \"Lisätty\".",
+  "timer.attestering.leggTil.arbeideren": "Työntekijä"
 }

@@ -686,3 +686,49 @@ export async function hentKorrigertAvPrDag(
   }
   return ut;
 }
+
+// ---------------------------------------------------------------------------
+//  «Lagt til av» (runde 22 (c2b), Kenneth 01.12)
+// ---------------------------------------------------------------------------
+
+/** En linje en annen enn eieren la til: hvem og når. Nøkkelen er `${radType}:${radId}`. */
+export interface LagtTil {
+  /** Navnet til den som la til linja; null = ukjent. */
+  avNavn: string | null;
+  /** Tidspunktet (ISO). */
+  ved: string;
+}
+
+/**
+ * Merket «Lagt til av {navn} {tid}»: aktivitetspostene `linje_lagt_til` for sedlene, pr. sedel og
+ * `${radType}:${radId}`. To spørringer uansett antall sedler. Kalleren sender bare sedler brukeren
+ * har rett til å se, og filtrerer på linjene brukeren ser (`synlige`).
+ */
+export async function hentLagtTil(
+  prisma: Pick<Context["prisma"], "activity" | "user">,
+  sheetIder: readonly string[],
+  synlige?: ReadonlySet<string>,
+): Promise<Map<string, Record<string, LagtTil>>> {
+  const ut = new Map<string, Record<string, LagtTil>>();
+  if (sheetIder.length === 0) return ut;
+  const poster = await prisma.activity.findMany({
+    where: { targetType: "DailySheet", targetId: { in: [...sheetIder] }, action: "linje_lagt_til" },
+    select: { targetId: true, actorUserId: true, createdAt: true, payload: true },
+    orderBy: { createdAt: "asc" },
+  });
+  if (poster.length === 0) return ut;
+  const aktorer = unike(poster.map((p) => p.actorUserId));
+  const brukere = aktorer.length
+    ? await prisma.user.findMany({ where: { id: { in: aktorer } }, select: { id: true, name: true } })
+    : [];
+  const navn = new Map(brukere.map((b) => [b.id, b.name]));
+  for (const p of poster) {
+    const pl = p.payload as { radType?: unknown; radId?: unknown } | null;
+    if (!p.targetId || typeof pl?.radType !== "string" || typeof pl.radId !== "string") continue;
+    if (synlige && !synlige.has(pl.radId)) continue;
+    const pr = ut.get(p.targetId) ?? {};
+    pr[`${pl.radType}:${pl.radId}`] = { avNavn: navn.get(p.actorUserId ?? "") ?? null, ved: p.createdAt.toISOString() };
+    ut.set(p.targetId, pr);
+  }
+  return ut;
+}

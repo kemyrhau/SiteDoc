@@ -111,7 +111,7 @@ import type { Eco } from "@/components/attestering/RegistreringPanel";
 import { TimeradVelger, useTimeradValg } from "./TimeradVelger";
 import { jobbSkjemaLinjer, nyJobbForslag, senesteTilTid, type SkjemaKilde } from "@/lib/jobbSkjema";
 import type { SkjemaLonnsart } from "./JobbSkjema";
-import { KorrigeringProvider, KorrigertMerke, type KorrigeringerPrRad } from "@/components/timer/KorrigertMerke";
+import { KorrigeringProvider, KorrigertMerke, LagtTilMerke, LagtTilProvider, type KorrigeringerPrRad, type LagtTilPrRad } from "@/components/timer/KorrigertMerke";
 import { reiseHavnerI, useReiseKjoretidOppslag, type ReiseHavnerAnnenRad } from "@/hooks/useManuellReiseWeb";
 import { annetStedRuteTekst, kontorReiseTekst, useKontorNavn } from "@/hooks/useKontorReiseTekst";
 import { formaterBelop, formaterTimer } from "@/lib/tallformat";
@@ -1958,6 +1958,8 @@ export default function DagsseddelDetaljSide() {
       {prosjektkortModus ? (
         // w15g: merket «Korrigert av» gis bare i prosjektkort-modus (dagskortet er urørt).
         <KorrigeringProvider korrigeringer={(sheet as { korrigeringer?: KorrigeringerPrRad }).korrigeringer}>
+        {/* Runde 22 (c2b): merket «Lagt til av» på linjene attestanten la til — samme modus som «Korrigert av». */}
+        <LagtTilProvider lagtTil={(sheet as { lagtTil?: LagtTilPrRad }).lagtTil}>
         <ProsjektkortSamleside
           jobbKort={jobbKort}
           tommeProsjektKort={tommeProsjektKort}
@@ -2037,6 +2039,7 @@ export default function DagsseddelDetaljSide() {
           onSend={sendMedPauseSporsmaal}
           delOpp={delOppOppsett}
         />
+        </LagtTilProvider>
         </KorrigeringProvider>
       ) : aktiveProsjektIder.length === 0 ? (
         <section className="mb-6 rounded-lg border border-dashed border-gray-300 bg-white p-6 text-center text-sm text-gray-500">
@@ -3460,6 +3463,8 @@ function RaderVare({
               {v.byggeplassId && byggeplassNavn.get(v.byggeplassId)
                 ? ` · ${byggeplassNavn.get(v.byggeplassId)}`
                 : ""}
+              {/* (c2b): inne i <p>, så markupen er uendret uten post (dagskortet deler RaderVare). */}
+              <LagtTilMerke type="vare" radId={v.id} />
             </p>
             <div className="flex items-center gap-3">
               <span className="font-mono text-sm text-gray-900">
@@ -4183,6 +4188,7 @@ function ReiseLinje({
             )}
             {under && <p className="mt-0.5 text-xs text-gray-500">{under}</p>}
             <KorrigertMerke type="timer" radId={rad.id} />
+            <LagtTilMerke type="reise" radId={rad.id} />
           </div>
           <div className="flex items-center gap-3">
             <span className="font-mono text-sm text-gray-900">
@@ -4520,6 +4526,7 @@ function RaderTillegg({
                 </div>
               )}
               <KorrigertMerke type="tillegg" radId={rad.id} />
+              <LagtTilMerke type="tillegg" radId={rad.id} />
             </div>
             <div className="flex items-center gap-3">
               <span className="font-mono text-sm text-gray-900">
@@ -4648,6 +4655,7 @@ function RaderMaskinKompakt({
                   </p>
                 )}
                 <KorrigertMerke type="maskin" radId={rad.id} />
+                <LagtTilMerke type="maskin" radId={rad.id} />
               </div>
               <div className="flex items-center gap-3">
                 <span className="font-mono text-sm text-gray-900">
@@ -7427,6 +7435,7 @@ function RaderUtlegg({
                 </span>
               </div>
               <p className="text-[11px] text-gray-400">{kildeTekst}</p>
+              <LagtTilMerke type="utlegg" radId={rad.id} />
               {rad.kommentar && (
                 <p className="text-xs text-gray-500">{rad.kommentar}</p>
               )}

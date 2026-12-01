@@ -37,6 +37,14 @@ vi.mock("../trpc/tilgangskontroll", () => ({
   verifiserOrganisasjonTilgang: vi.fn(),
   erFirmaAdmin: vi.fn(),
 }));
+// (c2b): attestantgrenen (annens sendte sedel, ikke admin) — her uten attesteringsrett.
+vi.mock("./timer/dagsseddel", async () => {
+  const { TRPCError } = await import("@trpc/server");
+  return {
+    krevAttestantNyLinje: vi.fn().mockRejectedValue(new TRPCError({ code: "FORBIDDEN", message: "Ingen attesteringsrett" })),
+    loggLinjeLagtTil: vi.fn(),
+  };
+});
 vi.mock("../services/varelager/moduleGate", () => ({
   krevVarelagerAktivert: vi.fn(),
   erVarelagerAktivert: vi.fn(),

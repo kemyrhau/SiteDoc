@@ -6298,5 +6298,16 @@
   "timer.tillegg.tilleggUtenProsjektKreverIngen": "Цей додаток записується до проекту. Виберіть проект, до якого він належить.",
   "timer.tillegg.tilleggUtenProsjektMedKnytning": "Додаток без проекту не може мати будівельний майданчик чи підпроект і може бути пов’язаний лише з поїздкою без проекту.",
   "timer.kortMal.nyttTillegg": "+ Надбавка",
-  "timer.kortMal.nyttUtlegg": "+ Витрати"
+  "timer.kortMal.nyttUtlegg": "+ Витрати",
+  "timer.korrigert.lagtTilAvMedTid": "Додав {{navn}} {{tid}}",
+  "timer.korrigert.lagtTilVedAttesteringMedTid": "Додано під час схвалення {{tid}}",
+  "timer.attestering.leggTil.velg": "Виберіть",
+  "timer.attestering.leggTil.antall": "Кількість",
+  "timer.attestering.leggTil.belop": "Сума (NOK)",
+  "timer.attestering.leggTil.timer": "години",
+  "timer.attestering.leggTil.fra": "Від",
+  "timer.attestering.leggTil.til": "до",
+  "timer.attestering.leggTil.leggTil": "додати",
+  "timer.attestering.leggTil.merknad": "Лінія очікує на затвердження. {{navn}} бачить «Додав» у рядку «Мої години».",
+  "timer.attestering.leggTil.arbeideren": "Робітник"
 }

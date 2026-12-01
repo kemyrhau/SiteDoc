@@ -6298,5 +6298,16 @@
   "timer.tillegg.tilleggUtenProsjektKreverIngen": "See lisa on kirjendatud projekti alla. Valige projekt, kuhu see kuulub.",
   "timer.tillegg.tilleggUtenProsjektMedKnytning": "Ilma projektita lisal ei saa olla ehitusplatsi ega alamprojekti ning seda saab siduda ainult projektita reisiga.",
   "timer.kortMal.nyttTillegg": "+ Toetus",
-  "timer.kortMal.nyttUtlegg": "+ Kulud"
+  "timer.kortMal.nyttUtlegg": "+ Kulud",
+  "timer.korrigert.lagtTilAvMedTid": "Lisas {{navn}} {{tid}}",
+  "timer.korrigert.lagtTilVedAttesteringMedTid": "Lisatud kinnitamise ajal {{tid}}",
+  "timer.attestering.leggTil.velg": "Vali",
+  "timer.attestering.leggTil.antall": "Kogus",
+  "timer.attestering.leggTil.belop": "Summa (NOK)",
+  "timer.attestering.leggTil.timer": "Tundi",
+  "timer.attestering.leggTil.fra": "Alates",
+  "timer.attestering.leggTil.til": "To",
+  "timer.attestering.leggTil.leggTil": "Lisa",
+  "timer.attestering.leggTil.merknad": "Liin ootab heakskiitu. {{navn}} näeb Minu lahtiolekuaegade real \"Lisas\".",
+  "timer.attestering.leggTil.arbeideren": "Töötaja"
 }

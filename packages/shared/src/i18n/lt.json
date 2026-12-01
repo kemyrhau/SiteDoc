@@ -6298,5 +6298,16 @@
   "timer.tillegg.tilleggUtenProsjektKreverIngen": "Šis priedas įrašytas į projektą. Pasirinkite projektą, kuriam jis priklauso.",
   "timer.tillegg.tilleggUtenProsjektMedKnytning": "Priedas be projekto negali turėti statybvietės ar paprojekčio ir gali būti susietas tik su kelione be projekto.",
   "timer.kortMal.nyttTillegg": "+ Pašalpa",
-  "timer.kortMal.nyttUtlegg": "+ Išlaidos"
+  "timer.kortMal.nyttUtlegg": "+ Išlaidos",
+  "timer.korrigert.lagtTilAvMedTid": "Pridėjo {{navn}} {{tid}}",
+  "timer.korrigert.lagtTilVedAttesteringMedTid": "Pridėta patvirtinimo metu {{tid}}",
+  "timer.attestering.leggTil.velg": "Pasirinkite",
+  "timer.attestering.leggTil.antall": "Kiekis",
+  "timer.attestering.leggTil.belop": "Suma (NOK)",
+  "timer.attestering.leggTil.timer": "Valandos",
+  "timer.attestering.leggTil.fra": "Iš",
+  "timer.attestering.leggTil.til": "Į",
+  "timer.attestering.leggTil.leggTil": "Pridėti",
+  "timer.attestering.leggTil.merknad": "Linija laukia patvirtinimo. {{navn}} mano valandų eilutėje mato „Pridėjo“.",
+  "timer.attestering.leggTil.arbeideren": "Darbininkas"
 }

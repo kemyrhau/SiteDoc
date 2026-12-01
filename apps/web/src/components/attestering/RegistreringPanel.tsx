@@ -14,6 +14,8 @@ import { LinjeRettVindu, type LinjeRett } from "./LinjeRettVindu";
 import type { AttKort, AttLinje, AttMaskin, AttSedel, AttTimer, AttVare, FlyttMaal } from "./attestering-tabell";
 import { jobbensBeskrivelser } from "../timer/BeskrivelseHover";
 import { KortRad } from "@/components/timer/kort";
+import { LagtTilMerke, LagtTilProvider } from "@/components/timer/KorrigertMerke";
+import { LeggTilLinje, type LeggTilJobb, type LeggTilType } from "./LeggTilLinje";
 import { AngreDelOpp, DelOppKnapp, DelOppVindu, DeltLinjeFelt, DeltMerke, StedVelger, finnDelt, useFlyttTilKort, type DeltOppslag, type DeltRadType } from "@/components/timer/del-opp";
 
 /**
@@ -367,11 +369,33 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
   };
 
   const tom = <span className="text-gray-400">—</span>;
+  // Runde 22 (c2b) (Kenneth steg 9): attestantens «+» i radene 4–8 — samme port som flyttingen
+  // (kanRette: firmavalget og jobben venter), i jobbens kort og sted. Maskin og vare krever arbeid.
+  const leggTilJobb: LeggTilJobb | null =
+    kanRette && !sedel.egneTimer && kort.projectId !== null && jobbId !== null
+      ? {
+          sheetId: kort.sheetId,
+          orgId,
+          projectId: kort.projectId,
+          kortId: jobbId,
+          byggeplassId: forste?.byggeplassId ?? null,
+          externalCostObjectId: naaEco,
+          sheetTimerId: forste?.id ?? null,
+          aktivitetId: forste?.aktivitetId ?? null,
+          dato: sedel.dato,
+          arbeiderNavn: sedel.ansatt?.name ?? null,
+        }
+      : null;
+  const leggTil = (type: LeggTilType) =>
+    leggTilJobb && (forste || (type !== "maskin" && type !== "vare")) ? (
+      <LeggTilLinje type={type} jobb={leggTilJobb} lonnsarter={lonnsarter} reiseKtx={reiseKtx} onLagret={onEndret} />
+    ) : null;
   // D2a: del 8 står alltid når kortet kan rettes, så en reise kan flyttes inn.
   const visReise = reiseLinjer.length > 0 || kanRette;
   const tittel = tittelTekst(kort);
 
   return (
+    <LagtTilProvider lagtTil={sedel.lagtTil}>
     <div
       data-registrering={kort.nokkel}
       {...(parRolle ? { "data-par-rolle": parRolle } : {})}
@@ -529,11 +553,13 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
                     })}
                   </span>
                   {deltFelt("maskin", m.id, m.timer == null ? null : Number(m.timer), t("timer.tEnhet"), kan)}
+                  <span className="basis-full empty:hidden"><LagtTilMerke type="maskin" radId={m.id} /></span>
                 </div>
               );
             })}
           </div>
         )}
+        {leggTil("maskin")}
       </KortRad>
 
       <KortRad nr={5} navn={t("timer.attestering.registrering.varer")}>
@@ -550,10 +576,12 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
                 </div>
                 {deltFelt("vare", v.id, Number(v.antall), v.enhet ?? null, kanRette && !v.attestert)}
                 {linjeFlytt.mengdeSkjema(v.id)}
+                <span className="empty:hidden"><LagtTilMerke type="vare" radId={v.id} /></span>
               </div>
             ))}
           </div>
         )}
+        {leggTil("vare")}
       </KortRad>
 
       <KortRad nr={6} navn={t("timer.attestering.registrering.tillegg")}>
@@ -574,28 +602,32 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
                     })}
                   </span>
                   {l.kilde.type === "tillegg" && deltFelt("tillegg", l.kilde.rad.id, l.linje.antall, null, kanRette && l.ventende)}
+                  {l.kilde.type === "tillegg" && <span className="basis-full empty:hidden"><LagtTilMerke type="tillegg" radId={l.kilde.rad.id} /></span>}
                 </div>
               );
             })}
           </div>
         )}
+        {leggTil("tillegg")}
       </KortRad>
 
       <KortRad nr={7} navn={t("timer.attestering.registrering.utlegg")} sist={!visReise}>
         {utlegg.length === 0 ? tom : (
           <div className="flex flex-col gap-1">
             {utlegg.map((l) => (
-              <div key={l.nokkel} data-utleggslinje={l.nokkel} className="flex items-center gap-3">
+              <div key={l.nokkel} data-utleggslinje={l.nokkel} className="flex flex-wrap items-center gap-3">
                 <span className="w-48 truncate">{l.linje.betegnelse}</span>
                 <span className="tabular-nums">{l.linje.belop == null ? "—" : `${formaterNorsk(l.linje.belop)} kr`}</span>
                 {/* w10a (A8, B31 B): kvitteringen også i kortet, samme komponent som på linja. */}
                 {l.kilde.type === "utlegg" && <span className="flex items-center gap-1"><Kvitteringer vedlegg={l.kilde.rad.vedlegg ?? []} /></span>}
                 {/* Lesning 3: utlegg flyttes bare når alle linjene i kortet venter. */}
                 {kanRette && alleVenter && l.kilde.type === "utlegg" && <span className="ml-auto flex items-center gap-1.5">{flyttKnapp("utlegg", l.kilde.rad.id, !!l.kilde.rad.sheetTimerId)}</span>}
+                {l.kilde.type === "utlegg" && <span className="basis-full empty:hidden"><LagtTilMerke type="utlegg" radId={l.kilde.rad.id} /></span>}
               </div>
             ))}
           </div>
         )}
+        {leggTil("utlegg")}
       </KortRad>
 
       {visReise && (
@@ -619,6 +651,7 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
               return (
                 <div key={l.nokkel} data-reiselinje={l.nokkel} className="flex flex-col gap-1.5">
                   <ReiseRadMerke rad={r} sedelDato={sedel.dato} />
+                  <span className="empty:hidden"><LagtTilMerke type="reise" radId={r.id} /></span>
                   <div className="flex flex-wrap items-center gap-3">
                     <span data-reise-tekst="" className="tabular-nums text-gray-900">{tekst}</span>
                     <span className="ml-auto flex items-center gap-1.5">
@@ -641,6 +674,7 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
             })}
           </div>
           )}
+          {leggTil("reise")}
         </KortRad>
       )}
 
@@ -677,6 +711,7 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
         <p className="border-t border-gray-100 px-4 py-2 text-xs text-gray-500">{t("timer.attestering.egneTimer.forklaring")}</p>
       )}
     </div>
+    </LagtTilProvider>
   );
 }
 

@@ -6298,5 +6298,16 @@
   "timer.tillegg.tilleggUtenProsjektKreverIngen": "Šis papildinājums ir ierakstīts saistībā ar projektu. Izvēlieties projektu, kuram tas pieder.",
   "timer.tillegg.tilleggUtenProsjektMedKnytning": "Papildinājumam bez projekta nevar būt būvlaukums vai apakšprojekts, un to var saistīt tikai ar braucienu bez projekta.",
   "timer.kortMal.nyttTillegg": "+ Pabalsts",
-  "timer.kortMal.nyttUtlegg": "+ Izdevumi"
+  "timer.kortMal.nyttUtlegg": "+ Izdevumi",
+  "timer.korrigert.lagtTilAvMedTid": "Pievienoja {{navn}} {{tid}}",
+  "timer.korrigert.lagtTilVedAttesteringMedTid": "Pievienots apstiprināšanas laikā {{tid}}",
+  "timer.attestering.leggTil.velg": "Izvēlieties",
+  "timer.attestering.leggTil.antall": "Daudzums",
+  "timer.attestering.leggTil.belop": "Summa (NOK)",
+  "timer.attestering.leggTil.timer": "Stundas",
+  "timer.attestering.leggTil.fra": "No",
+  "timer.attestering.leggTil.til": "Uz",
+  "timer.attestering.leggTil.leggTil": "Pievienot",
+  "timer.attestering.leggTil.merknad": "Līnija gaida apstiprinājumu. {{navn}} sadaļā Mans darbalaiks ir redzams uzraksts “Pievienoja”.",
+  "timer.attestering.leggTil.arbeideren": "Strādnieks"
 }

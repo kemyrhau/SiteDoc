@@ -80,6 +80,7 @@ import {
   type SedelVare,
   type UtstyrOppslag,
   hentKorrigeringer,
+  hentLagtTil,
   hentKorrigertAvPrDag,
   korrigerbareVerdier,
 } from "../../services/timer/kortLeser";
@@ -973,6 +974,84 @@ async function krevDelJobbTilgang(
     throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${feiltekstStatus} (status: ${sheet.status})` });
   }
   return { eier: false };
+}
+
+/**
+ * Runde 22 (c2b) (Kenneth steg 9: «mangler å kunne legge til varer, tillegg, utlegg og reise»):
+ * porten for en NY linje. Eieren — og admin på en annens åpne sedel — går som før
+ * (`hentEgenDagsseddel` + åpen sedel). Er sedelen en annens og sendt, legger attestanten til under
+ * de samme fire kravene som flytting i attesteringen (`krevDelJobbTilgang`); linja skrives da
+ * ventende. Linje uten prosjekt kan bare eieren legge til.
+ */
+export async function sedelForNyLinje(
+  ctx: { prisma: Context["prisma"]; prismaTimer: PrismaTimerKlient; userId: string },
+  sheetId: string,
+  projectId: string | null | undefined,
+): Promise<{ sheet: Awaited<ReturnType<typeof hentEgenDagsseddel>>; attestant: boolean }> {
+  const pt = ctx.prismaTimer as typeof import("@sitedoc/db-timer").prismaTimer;
+  const funnet =
+    (await pt.dailySheet.findUnique({ where: { id: sheetId } })) ??
+    (await pt.dailySheet.findUnique({ where: { clientUuid: sheetId } }));
+  if (funnet && projectId && funnet.userId !== ctx.userId && !erRedigerbar(funnet.status)) {
+    await krevDelJobbTilgang(ctx, funnet, projectId, "Linjer kan bare legges til mens dagen venter på attestering");
+    return { sheet: funnet, attestant: true };
+  }
+  const sheet = await hentEgenDagsseddel(ctx.prismaTimer, ctx.userId, sheetId);
+  if (!erRedigerbar(sheet.status)) {
+    throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Dagsseddel er låst (status: ${sheet.status})` });
+  }
+  return { sheet, attestant: false };
+}
+
+/** Attestantens vei for vare (`vareforbruk.opprett`): de samme fire kravene som `sedelForNyLinje`. */
+export async function krevAttestantNyLinje(
+  ctx: { prisma: Context["prisma"]; prismaTimer: PrismaTimerKlient; userId: string },
+  sheet: { id: string; userId: string; organizationId: string; status: string },
+  projectId: string,
+): Promise<void> {
+  await krevDelJobbTilgang(ctx, sheet, projectId, "Linjer kan bare legges til mens dagen venter på attestering");
+}
+
+export type LagtTilType = "tillegg" | "utlegg" | "vare" | "maskin" | "reise";
+
+/** (c2b): merkene for linjene som faktisk leveres (radId i en av listene). */
+function lagtTilFor(
+  merker: Record<string, { avNavn: string | null; ved: string }> | undefined,
+  lister: readonly (readonly { id: string }[])[],
+): Record<string, { avNavn: string | null; ved: string }> {
+  if (!merker) return {};
+  const ider = new Set(lister.flatMap((l) => l.map((r) => r.id)));
+  return Object.fromEntries(Object.entries(merker).filter(([n]) => ider.has(n.slice(n.indexOf(":") + 1))));
+}
+
+/**
+ * (c2b) Merket «Lagt til av {navn} {tid}» (Kenneth 01.12, svar på (c2b)): en linje en annen enn
+ * eieren legger til på sedelen, får en aktivitetspost som `hentLagtTil` leser. Eierens egne
+ * linjer får ingen. Ikke-blokkerende, som `loggFlytting`.
+ */
+export async function loggLinjeLagtTil(
+  ctx: { userId: string },
+  sheet: { id: string; organizationId: string; userId: string },
+  projectId: string | null,
+  radType: LagtTilType,
+  radId: string,
+): Promise<void> {
+  if (sheet.userId === ctx.userId) return;
+  try {
+    await prisma.activity.create({
+      data: {
+        actorUserId: ctx.userId,
+        organizationId: sheet.organizationId,
+        projectId,
+        targetType: "DailySheet",
+        targetId: sheet.id,
+        action: "linje_lagt_til",
+        payload: { sedelEier: sheet.userId, radType, radId } as Prisma.InputJsonValue,
+      },
+    });
+  } catch {
+    // Ikke-blokkerende.
+  }
 }
 
 /** Linja venter: attesteringen krever «pending»; eieren på returnert dag også «returnert». */
@@ -6399,6 +6478,9 @@ export const dagsseddelRouter = router({
               { id: sheet.id, userId: sheet.userId, organizationId: sheet.organizationId, timer, tillegg, maskiner },
             )
           : { timer: {}, tillegg: {}, maskin: {} };
+      // (c2b): merket «Lagt til av» — linjene attestanten la til, bare til eieren (som korrigeringene).
+      const lagtTil =
+        sheet.userId === ctx.userId ? ((await hentLagtTil(ctx.prisma, [sheet.id])).get(sheet.id) ?? {}) : {};
       // «Del opp»: parene for alle som ser dagen; «↶ Angre» bare for eieren på redigerbar dag.
       const delOppInfo = await delOppKortInfo(ctx, [sheet.id], venterFor(true));
       const eierRedigerer = sheet.userId === ctx.userId && erRedigerbar(sheet.status);
@@ -6416,6 +6498,7 @@ export const dagsseddelRouter = router({
         // velger mellom PC og mobil (C-1); tomt array når ingen overlapp venter.
         forslag,
         korrigeringer,
+        lagtTil,
         // «Del opp» for arbeideren (2026-11-30): kortene eieren kan angre delingen på — bare på
         // egen redigerbar dag (samme port som `angreDelJobb`); for alle andre tomt.
         angreDelOppKort: delOpp.angre.get(sheet.id) ?? [],
@@ -6717,13 +6800,10 @@ export const dagsseddelRouter = router({
         });
       }
 
-      const sheet = await hentEgenDagsseddel(ctx.prismaTimer, ctx.userId, input.sheetId);
-      if (!erRedigerbar(sheet.status)) {
-        throw new TRPCError({
-          code: "PRECONDITION_FAILED",
-          message: `Dagsseddel er låst (status: ${sheet.status})`,
-        });
-      }
+      // (c2b): attestanten kan legge til en reise på en sendt dag (`sedelForNyLinje`) — bare en ny
+      // reise; arbeid, ny jobb og flytting av andre rader er eierens. Ellers som før.
+      const nyReise = (input.erReise ?? input.reiseKilde != null) && !input.flyttRad && !input.flyttKortId && !input.somJobb;
+      const { sheet } = await sedelForNyLinje(ctx, input.sheetId, nyReise ? input.projectId : null);
       // Funn 2 (modul-resolver): NYE rader krever aktiv Timer-firmatak. Slår
       // firmaet av Timer, kan ingen nye rader føres. Redigering/fjerning av rader
       // som alt finnes gates IKKE — en påbegynt dagsseddel skal aldri bli ulagrbar
@@ -7013,6 +7093,7 @@ export const dagsseddelRouter = router({
           ctx.req.log.error({ err, sheetId: input.sheetId }, "tilfoyTimerRad/flyttRad: vare ble ikke flyttet til linje 1");
         }
       }
+      if (nyReise) await loggLinjeLagtTil(ctx, sheet, nyRad.projectId, "reise", nyRad.id);
       return nyRad;
     }),
 
@@ -8853,15 +8934,13 @@ export const dagsseddelRouter = router({
       }),
     )
     .mutation(async ({ ctx, input: inn }) => {
-      const sheet = await hentEgenDagsseddel(ctx.prismaTimer, ctx.userId, inn.sheetId);
-      if (inn.utenProsjekt) return tilfoyTilleggUtenProsjekt(ctx, sheet, inn);
-      let input = { ...inn, projectId: inn.projectId as string };
-      if (!erRedigerbar(sheet.status)) {
-        throw new TRPCError({
-          code: "PRECONDITION_FAILED",
-          message: `Dagsseddel er låst (status: ${sheet.status})`,
-        });
+      if (inn.utenProsjekt) {
+        const egen = await hentEgenDagsseddel(ctx.prismaTimer, ctx.userId, inn.sheetId);
+        return tilfoyTilleggUtenProsjekt(ctx, egen, inn);
       }
+      // (c2b): eieren som før, eller attestanten på en sendt dag (`sedelForNyLinje`).
+      const { sheet } = await sedelForNyLinje(ctx, inn.sheetId, inn.projectId);
+      let input = { ...inn, sheetId: sheet.id, projectId: inn.projectId as string };
       // Funn 2 (modul-resolver): NYE rader krever aktiv Timer-firmatak. Redigering/
       // fjerning av eksisterende rader gates IKKE — arbeid i gang skal aldri låses.
       await krevTimerAktivert(sheet.organizationId);
@@ -8920,6 +8999,7 @@ export const dagsseddelRouter = router({
         touchSedel(ctx.prismaTimer, input.sheetId),
       ]);
       const { kortIdFor } = await sikreKortId(ctx.prismaTimer, input.sheetId, { kontekst: kortKontekst });
+      await loggLinjeLagtTil(ctx, sheet, input.projectId, "tillegg", rad.id);
       return { ...rad, kortId: kortIdFor.get(rad.id) ?? rad.kortId ?? null };
     }),
 
@@ -9243,14 +9323,10 @@ export const dagsseddelRouter = router({
         sheetTimerId: z.string().uuid().nullable().optional(),
       }),
     )
-    .mutation(async ({ ctx, input }) => {
-      const sheet = await hentEgenDagsseddel(ctx.prismaTimer, ctx.userId, input.sheetId);
-      if (!erRedigerbar(sheet.status)) {
-        throw new TRPCError({
-          code: "PRECONDITION_FAILED",
-          message: `Dagsseddel er låst (status: ${sheet.status})`,
-        });
-      }
+    .mutation(async ({ ctx, input: inn }) => {
+      // (c2b): eieren som før, eller attestanten på en sendt dag (`sedelForNyLinje`).
+      const { sheet } = await sedelForNyLinje(ctx, inn.sheetId, inn.projectId);
+      let input = { ...inn, sheetId: sheet.id };
       // Funn 2 (modul-resolver): NYE rader krever aktiv Timer-firmatak. Redigering/
       // fjerning av eksisterende rader gates IKKE — arbeid i gang skal aldri låses.
       await krevTimerAktivert(sheet.organizationId);
@@ -9351,6 +9427,7 @@ export const dagsseddelRouter = router({
         touchSedel(ctx.prismaTimer, input.sheetId),
       ]);
       const { kortIdFor } = await sikreKortId(ctx.prismaTimer, input.sheetId, { kontekst: kortKontekst });
+      await loggLinjeLagtTil(ctx, sheet, input.projectId, "utlegg", rad.id);
       return { ...rad, kortId: kortIdFor.get(rad.id) ?? rad.kortId ?? null };
     }),
 
@@ -9994,6 +10071,8 @@ export const dagsseddelRouter = router({
       // D2h: kortene som får «↶ Angre del opp» (serveren regner, klienten viser).
       const delOpp = await delOppKortInfo(ctx, sedler.map((s) => s.id));
       const angreKort = delOpp.angre;
+      // (c2b): merket «Lagt til av» — filtreres pr. sedel på linjene som leveres under.
+      const lagtTilPrSedel = await hentLagtTil(ctx.prisma, sedler.map((s) => s.id));
       // w7 (B15): egne sedler vises, men kan ikke attesteres/rettes når firmaet sier Nei.
       const egne = await egneSperredeSedler(sedler, ctx.userId);
       const kort = await lastKortBerikelse(ctx, sedler);
@@ -10089,6 +10168,7 @@ export const dagsseddelRouter = router({
           angreDelOppKort: angreKort.get(s.id) ?? [],
           delOppPar: delOpp.par.get(s.id) ?? [],
           deltLinjer: delOpp.delt.get(s.id) ?? [],
+          lagtTil: lagtTilFor(lagtTilPrSedel.get(s.id), [s.timer, s.tillegg, s.maskiner, s.utlegg, kort.varer.get(s.id) ?? []]),
           // w7 (B15): sedelen er den innloggedes egen og firmaet sier Nei — PC/telefon skjuler knappene.
           egneTimer: egne.has(s.id),
           timer: timerMedProsjekt,
@@ -10526,6 +10606,21 @@ export const dagsseddelRouter = router({
           (await fravaerRettPrSedel(ctx.userId, [{ id: sheet.id, organizationId: sheet.organizationId, timer }], "tillegg")).get(sheet.id) ?? false,
         // RETUR 4 R10: grunnen radene uten prosjekt står igjen (null = brukeren kan attestere dem).
         utenProsjektAttesteresAv: utenProsjektAttesteresAv(timer, fravaerRett.get(sheet.id) ?? false),
+        // (c2b): merket «Lagt til av» på linjene attestanten ser.
+        lagtTil:
+          (
+            await hentLagtTil(
+              ctx.prisma,
+              [sheet.id],
+              new Set([
+                ...timerMedProsjekt.map((r) => r.id),
+                ...tilleggMedProsjekt.map((r) => r.id),
+                ...maskinerMedProsjekt.map((r) => r.id),
+                ...utlegg.map((r) => r.id),
+                ...(kortBerikelse.varer.get(sheet.id) ?? []).map((r) => r.id),
+              ]),
+            )
+          ).get(sheet.id) ?? {},
         // D2h: kortene som får «↶ Angre del opp».
         ...(await (async () => {
           const d = await delOppKortInfo(ctx, [sheet.id]);
@@ -15115,18 +15210,10 @@ export const dagsseddelRouter = router({
           sheetTimerId: z.string().uuid().nullable().optional(),
         }).superRefine(refineFraForTil),
       )
-      .mutation(async ({ ctx, input: inn }) => {
-        const sheet = await hentEgenDagsseddel(
-          ctx.prismaTimer,
-          ctx.userId,
-          inn.sheetId,
-        );
-        if (!erRedigerbar(sheet.status)) {
-          throw new TRPCError({
-            code: "PRECONDITION_FAILED",
-            message: `Dagsseddel er låst (status: ${sheet.status})`,
-          });
-        }
+      .mutation(async ({ ctx, input: inn0 }) => {
+        // (c2b): eieren som før, eller attestanten på en sendt dag (`sedelForNyLinje`).
+        const { sheet } = await sedelForNyLinje(ctx, inn0.sheetId, inn0.projectId);
+        const inn = { ...inn0, sheetId: sheet.id };
         await sjekkAldersgrense(sheet.organizationId, sheet.status, sheet.dato);
 
         // w3a (A7, S4 C): føring fra jobben (kall med kort-id) lagres med timeradens sted —
@@ -15199,6 +15286,7 @@ export const dagsseddelRouter = router({
             kortId: kortIdFor.get(ny.id) ?? ny.kortId ?? null,
           };
         });
+        await loggLinjeLagtTil(ctx, sheet, input.projectId, "maskin", rad.id);
         return rad;
       }),
 

@@ -6298,5 +6298,16 @@
   "timer.tillegg.tilleggUtenProsjektKreverIngen": "Эта добавка записывается в счет проекта. Выберите проект, которому он принадлежит.",
   "timer.tillegg.tilleggUtenProsjektMedKnytning": "Дополнение без проекта не может иметь строительную площадку или подпроект и может быть связано только с поездкой без проекта.",
   "timer.kortMal.nyttTillegg": "+ пособие",
-  "timer.kortMal.nyttUtlegg": "+ Расход"
+  "timer.kortMal.nyttUtlegg": "+ Расход",
+  "timer.korrigert.lagtTilAvMedTid": "Добавил {{navn}} {{tid}}",
+  "timer.korrigert.lagtTilVedAttesteringMedTid": "Добавлено во время утверждения {{tid}}",
+  "timer.attestering.leggTil.velg": "Выбирать",
+  "timer.attestering.leggTil.antall": "Количество",
+  "timer.attestering.leggTil.belop": "Сумма (НОР)",
+  "timer.attestering.leggTil.timer": "Часы",
+  "timer.attestering.leggTil.fra": "От",
+  "timer.attestering.leggTil.til": "К",
+  "timer.attestering.leggTil.leggTil": "Добавлять",
+  "timer.attestering.leggTil.merknad": "Линия ожидает одобрения. {{navn}} видит «Добавлено» в строке «Мои часы».",
+  "timer.attestering.leggTil.arbeideren": "Рабочий"
 }

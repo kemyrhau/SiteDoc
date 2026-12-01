@@ -6298,5 +6298,16 @@
   "timer.tillegg.tilleggUtenProsjektKreverIngen": "Detta tillägg bokförs mot ett projekt. Välj det projekt det tillhör.",
   "timer.tillegg.tilleggUtenProsjektMedKnytning": "En komplettering utan projekt kan inte ha en byggarbetsplats eller delprojekt, och kan endast kopplas till en resa utan projekt.",
   "timer.kortMal.nyttTillegg": "+ Ersättning",
-  "timer.kortMal.nyttUtlegg": "+ Kostnad"
+  "timer.kortMal.nyttUtlegg": "+ Kostnad",
+  "timer.korrigert.lagtTilAvMedTid": "Tillagt av {{navn}} {{tid}}",
+  "timer.korrigert.lagtTilVedAttesteringMedTid": "Lades till under godkännande {{tid}}",
+  "timer.attestering.leggTil.velg": "Välja",
+  "timer.attestering.leggTil.antall": "Kvantitet",
+  "timer.attestering.leggTil.belop": "Belopp (NOK)",
+  "timer.attestering.leggTil.timer": "Timmar",
+  "timer.attestering.leggTil.fra": "Från",
+  "timer.attestering.leggTil.til": "Till",
+  "timer.attestering.leggTil.leggTil": "Tillägga",
+  "timer.attestering.leggTil.merknad": "Linjen väntar på godkännande. {{navn}} ser \"Tillagt av\" på raden i Mina öppettider.",
+  "timer.attestering.leggTil.arbeideren": "Arbetaren"
 }

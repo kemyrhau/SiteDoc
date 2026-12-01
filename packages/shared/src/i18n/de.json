@@ -6298,5 +6298,16 @@
   "timer.tillegg.tilleggUtenProsjektKreverIngen": "Dieser Zuschlag wird für ein Projekt erfasst. Wählen Sie das Projekt aus, zu dem es gehört.",
   "timer.tillegg.tilleggUtenProsjektMedKnytning": "Eine Ergänzung ohne Projekt kann keine Baustelle oder Unterprojekt haben und kann nur mit einer Reise ohne Projekt verknüpft werden.",
   "timer.kortMal.nyttTillegg": "+ Zulage",
-  "timer.kortMal.nyttUtlegg": "+ Kosten"
+  "timer.kortMal.nyttUtlegg": "+ Kosten",
+  "timer.korrigert.lagtTilAvMedTid": "Hinzugefügt von {{navn}} {{tid}}",
+  "timer.korrigert.lagtTilVedAttesteringMedTid": "Während der Genehmigung hinzugefügt {{tid}}",
+  "timer.attestering.leggTil.velg": "Wählen",
+  "timer.attestering.leggTil.antall": "Menge",
+  "timer.attestering.leggTil.belop": "Betrag (NOK)",
+  "timer.attestering.leggTil.timer": "Std",
+  "timer.attestering.leggTil.fra": "Aus",
+  "timer.attestering.leggTil.til": "Zu",
+  "timer.attestering.leggTil.leggTil": "Hinzufügen",
+  "timer.attestering.leggTil.merknad": "Die Linie wartet auf Genehmigung. {{navn}} sieht „Hinzugefügt von“ in der Zeile „Meine Stunden“.",
+  "timer.attestering.leggTil.arbeideren": "Der Arbeiter"
 }

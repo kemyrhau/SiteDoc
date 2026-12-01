@@ -6298,5 +6298,16 @@
   "timer.tillegg.tilleggUtenProsjektKreverIngen": "Ce supplément est enregistré par rapport à un projet. Choisissez le projet auquel il appartient.",
   "timer.tillegg.tilleggUtenProsjektMedKnytning": "Un supplément sans projet ne peut avoir de chantier ou de sous-projet, et ne peut être lié qu'à un voyage sans projet.",
   "timer.kortMal.nyttTillegg": "+ Allocation",
-  "timer.kortMal.nyttUtlegg": "+ Dépense"
+  "timer.kortMal.nyttUtlegg": "+ Dépense",
+  "timer.korrigert.lagtTilAvMedTid": "Ajouté par {{navn}} {{tid}}",
+  "timer.korrigert.lagtTilVedAttesteringMedTid": "Ajouté lors de l'approbation {{tid}}",
+  "timer.attestering.leggTil.velg": "Choisir",
+  "timer.attestering.leggTil.antall": "Quantité",
+  "timer.attestering.leggTil.belop": "Montant (NOK)",
+  "timer.attestering.leggTil.timer": "Heures",
+  "timer.attestering.leggTil.fra": "Depuis",
+  "timer.attestering.leggTil.til": "À",
+  "timer.attestering.leggTil.leggTil": "Ajouter",
+  "timer.attestering.leggTil.merknad": "La ligne attend l'approbation. {{navn}} voit « Ajouté par » sur la ligne dans Mes heures.",
+  "timer.attestering.leggTil.arbeideren": "Le travailleur"
 }

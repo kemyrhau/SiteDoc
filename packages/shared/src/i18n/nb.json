@@ -6298,5 +6298,16 @@
   "timer.tillegg.tilleggUtenProsjektKreverIngen": "Dette tillegget føres mot et prosjekt. Velg prosjektet det hører til.",
   "timer.tillegg.tilleggUtenProsjektMedKnytning": "Et tillegg uten prosjekt kan ikke ha byggeplass eller underprosjekt, og kan bare kobles til en reise uten prosjekt.",
   "timer.kortMal.nyttTillegg": "+ Tillegg",
-  "timer.kortMal.nyttUtlegg": "+ Utlegg"
+  "timer.kortMal.nyttUtlegg": "+ Utlegg",
+  "timer.korrigert.lagtTilAvMedTid": "Lagt til av {{navn}} {{tid}}",
+  "timer.korrigert.lagtTilVedAttesteringMedTid": "Lagt til ved attestering {{tid}}",
+  "timer.attestering.leggTil.velg": "Velg",
+  "timer.attestering.leggTil.antall": "Antall",
+  "timer.attestering.leggTil.belop": "Beløp (kr)",
+  "timer.attestering.leggTil.timer": "Timer",
+  "timer.attestering.leggTil.fra": "Fra",
+  "timer.attestering.leggTil.til": "Til",
+  "timer.attestering.leggTil.leggTil": "Legg til",
+  "timer.attestering.leggTil.merknad": "Linja venter på attestering. {{navn}} ser «Lagt til av» på linja i Mine timer.",
+  "timer.attestering.leggTil.arbeideren": "Arbeideren"
 }

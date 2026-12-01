@@ -127,6 +127,8 @@ export type AttSedel = {
   delOppPar?: { kortIdA: string; kortIdB: string }[];
   /** Runde 22 (c1): de delte linjene (fra loggen, `deltLinjerFra`) — «Kort A [x] · Kort B y» og «Delt». */
   deltLinjer?: { radType: "vare" | "tillegg" | "maskin" | "timer"; aId: string; bId: string }[];
+  /** Runde 22 (c2b): merket «Lagt til av» pr. `${radType}:${radId}` (aktivitetsposten `linje_lagt_til`). */
+  lagtTil?: Record<string, { avNavn: string | null; ved: Date | string }>;
   /** w7 (B15): sedelen er attestantens egen og firmaet sier Nei — vises, men kan ikke attesteres/rettes. */
   egneTimer?: boolean;
   /** w10a (A6): dagens «Kommentar» (`DailySheet.beskrivelse`), vist i kortet som «Kommentar til dagen». */

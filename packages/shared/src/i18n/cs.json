@@ -6298,5 +6298,16 @@
   "timer.tillegg.tilleggUtenProsjektKreverIngen": "Tento dodatek je zaúčtován proti projektu. Vyberte projekt, ke kterému patří.",
   "timer.tillegg.tilleggUtenProsjektMedKnytning": "Dodatek bez projektu nemůže mít staveniště nebo dílčí projekt a může být spojen pouze s cestou bez projektu.",
   "timer.kortMal.nyttTillegg": "+ Příspěvek",
-  "timer.kortMal.nyttUtlegg": "+ Výdaj"
+  "timer.kortMal.nyttUtlegg": "+ Výdaj",
+  "timer.korrigert.lagtTilAvMedTid": "Přidáno uživatelem {{navn}} {{tid}}",
+  "timer.korrigert.lagtTilVedAttesteringMedTid": "Přidáno během schvalování {{tid}}",
+  "timer.attestering.leggTil.velg": "Vybrat",
+  "timer.attestering.leggTil.antall": "Množství",
+  "timer.attestering.leggTil.belop": "Částka (NOK)",
+  "timer.attestering.leggTil.timer": "hodiny",
+  "timer.attestering.leggTil.fra": "Z",
+  "timer.attestering.leggTil.til": "Na",
+  "timer.attestering.leggTil.leggTil": "Přidat",
+  "timer.attestering.leggTil.merknad": "Linka čeká na schválení. {{navn}} vidí v řádku Moje otevírací dobu text „Přidal“.",
+  "timer.attestering.leggTil.arbeideren": "Dělník"
 }

@@ -6298,5 +6298,16 @@
   "timer.tillegg.tilleggUtenProsjektKreverIngen": "Kjo shtesë është regjistruar kundrejt një projekti. Zgjidhni projektin të cilit i përket.",
   "timer.tillegg.tilleggUtenProsjektMedKnytning": "Një shtesë pa projekt nuk mund të ketë një kantier ose nënprojekt dhe mund të lidhet vetëm me një udhëtim pa projekt.",
   "timer.kortMal.nyttTillegg": "+ Kompensimi",
-  "timer.kortMal.nyttUtlegg": "+ Shpenzime"
+  "timer.kortMal.nyttUtlegg": "+ Shpenzime",
+  "timer.korrigert.lagtTilAvMedTid": "Shtuar nga {{navn}} {{tid}}",
+  "timer.korrigert.lagtTilVedAttesteringMedTid": "Shtuar gjatë miratimit {{tid}}",
+  "timer.attestering.leggTil.velg": "Zgjidhni",
+  "timer.attestering.leggTil.antall": "Sasia",
+  "timer.attestering.leggTil.belop": "Shuma (NOK)",
+  "timer.attestering.leggTil.timer": "orët",
+  "timer.attestering.leggTil.fra": "Nga",
+  "timer.attestering.leggTil.til": "te",
+  "timer.attestering.leggTil.leggTil": "Shtoni",
+  "timer.attestering.leggTil.merknad": "Linja pret miratimin. {{navn}} shikon \"Shtuar nga\" në linjë në Orari i mia.",
+  "timer.attestering.leggTil.arbeideren": "Punëtori"
 }

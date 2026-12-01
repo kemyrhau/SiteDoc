@@ -6298,5 +6298,16 @@
   "timer.tillegg.tilleggUtenProsjektKreverIngen": "Dodatek ten jest rejestrowany w odniesieniu do projektu. Wybierz projekt, do którego należy.",
   "timer.tillegg.tilleggUtenProsjektMedKnytning": "Dodatek bez projektu nie może zawierać placu budowy ani podprojektu i może być powiązany jedynie z wycieczką bez projektu.",
   "timer.kortMal.nyttTillegg": "+ Zasiłek",
-  "timer.kortMal.nyttUtlegg": "+ Wydatek"
+  "timer.kortMal.nyttUtlegg": "+ Wydatek",
+  "timer.korrigert.lagtTilAvMedTid": "Added by {{navn}} {{tid}}",
+  "timer.korrigert.lagtTilVedAttesteringMedTid": "Added during approval {{tid}}",
+  "timer.attestering.leggTil.velg": "Choose",
+  "timer.attestering.leggTil.antall": "Quantity",
+  "timer.attestering.leggTil.belop": "Amount (NOK)",
+  "timer.attestering.leggTil.timer": "Hours",
+  "timer.attestering.leggTil.fra": "From",
+  "timer.attestering.leggTil.til": "To",
+  "timer.attestering.leggTil.leggTil": "Add",
+  "timer.attestering.leggTil.merknad": "The line awaits approval. {{navn}} sees “Added by” on the line in My hours.",
+  "timer.attestering.leggTil.arbeideren": "The worker"
 }

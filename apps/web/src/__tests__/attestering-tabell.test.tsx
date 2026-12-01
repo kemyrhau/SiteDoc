@@ -2908,3 +2908,25 @@ describe("runde 22 (c1) — stedfeilen på attestantens side", () => {
     expect((within(panel).getByRole("combobox", { name: "timer.felt.prosjekt" }) as HTMLSelectElement).value).toBe("pA");
   });
 });
+
+describe("Runde 22 (c2b) — attestantens «+» i radene 4–8", () => {
+  const aapne = (c: HTMLElement) => { fireEvent.click(dagsrad(c)); return c.querySelector("[data-registrering]") as HTMLElement; };
+  const plusser = (panel: HTMLElement) =>
+    Array.from(panel.querySelectorAll("[data-kort-legg-til^='att-']")).map((e) => e.getAttribute("data-kort-legg-til"));
+
+  it("med «rediger ved attestering» står «+» for maskin, vare, tillegg, utlegg og reise; merket står på linja", () => {
+    const { container } = vis([sedel({
+      tillegg: [{ id: "tl9", tilleggId: "x", antall: "1", attestertStatus: "pending", kortId: "kA", projectId: "pA", sheetTimerId: "t1", tillegg: { navn: "Smuss" } } as never],
+      lagtTil: { "tillegg:tl9": { avNavn: "Kari Leder", ved: "2026-11-30T13:32:00.000Z" } },
+    })]);
+    const panel = aapne(container);
+    expect(plusser(panel)).toEqual(["att-maskin", "att-vare", "att-tillegg", "att-utlegg", "att-reise"]);
+    const merke = panel.querySelector('[data-lagt-til-merke="tillegg:tl9"]');
+    expect(merke?.textContent).toContain('"navn":"Kari Leder"');
+  });
+
+  it("uten «rediger ved attestering» står ingen «+»", () => {
+    const { container } = vis([sedel({ redigerTillatt: false })]);
+    expect(plusser(aapne(container))).toEqual([]);
+  });
+});
