@@ -122,6 +122,8 @@ const LENKER = [
   "timer.prosjektkort.nyVareKort",
   "timer.prosjektkort.nyReise",
   "timer.prosjektkort.leggTil",
+  "timer.kortMal.nyttTillegg",
+  "timer.kortMal.nyttUtlegg",
 ];
 const synligeLenker = () =>
   LENKER.filter((n) => screen.queryAllByRole("button", { name: n }).length > 0);
@@ -149,10 +151,10 @@ describe("w15d — kortet med bare reise (B45 A)", () => {
     ]);
   });
 
-  it("med en timerad har kortet alle fem (§ 8.19)", () => {
+  it("med en timerad har kortet alle (§ 8.19) — runde 22 (c2): «+ Tillegg» og «+ Utlegg» i hver sin rad", () => {
     rendre([TUR, { ...ARBEID1, id: "ra", kortId: "k3", fraTid: "15:00", tilTid: "16:00", timer: "1", pauseMin: 0 }]);
     aapneForste();
-    expect(synligeLenker()).toEqual(LENKER);
+    expect(synligeLenker()).toEqual(LENKER.filter((n) => n !== "timer.prosjektkort.leggTil"));
   });
 
   it("§ 8.22 punkt 2: reise til annet kontor alene har ingen særregel — «+ Timer» står", () => {

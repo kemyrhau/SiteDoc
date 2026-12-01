@@ -327,10 +327,10 @@ describe("w3a — ett kort pr. jobb (dagen fra #7)", () => {
     }
   });
 
-  it("L3a: lenkene står i skjemaets rader — + Maskin (4), + Vare (5), Legg til (7), så + Timer under skjemaet", () => {
+  it("L3a + runde 22 (c2): lenkene står i kortmalens rader — + Maskin (4), + Vare (5), + Tillegg (6), + Utlegg (7), så + Timer under skjemaet", () => {
     const html = dag7(kunJobb2);
-    const plass = ["nyMaskin", "nyVareKort", "leggTil", "nyTimer"].map((k) =>
-      html.indexOf(`timer.prosjektkort.${k}<`),
+    const plass = ["prosjektkort.nyMaskin", "prosjektkort.nyVareKort", "kortMal.nyttTillegg", "kortMal.nyttUtlegg", "prosjektkort.nyTimer"].map((k) =>
+      html.indexOf(`timer.${k}<`),
     );
     expect(plass.every((p) => p > -1)).toBe(true);
     expect([...plass].sort((a, b) => a - b)).toEqual(plass);

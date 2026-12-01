@@ -6296,5 +6296,7 @@
   "firma.timer.tillegg.prosjektkrav.ingenHjelp": "Tillegget kan føres med prosjekt, med prosjekt og timerad, eller uten prosjekt. Arbeideren velger i dagskortet.",
   "timer.tillegg.utenProsjektTekst": "Føres uten prosjekt.",
   "timer.tillegg.tilleggUtenProsjektKreverIngen": "Dette tillegget føres mot et prosjekt. Velg prosjektet det hører til.",
-  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Et tillegg uten prosjekt kan ikke ha byggeplass eller underprosjekt, og kan bare kobles til en reise uten prosjekt."
+  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Et tillegg uten prosjekt kan ikke ha byggeplass eller underprosjekt, og kan bare kobles til en reise uten prosjekt.",
+  "timer.kortMal.nyttTillegg": "+ Tillegg",
+  "timer.kortMal.nyttUtlegg": "+ Utlegg"
 }

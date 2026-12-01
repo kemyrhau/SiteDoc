@@ -6296,5 +6296,7 @@
   "firma.timer.tillegg.prosjektkrav.ingenHjelp": "Doplněk lze zaznamenat s projektem, s projektem a hodinovou řadou nebo bez projektu. Pracovník si vybere na denní kartě.",
   "timer.tillegg.utenProsjektTekst": "Nahráno bez projektu.",
   "timer.tillegg.tilleggUtenProsjektKreverIngen": "Tento dodatek je zaúčtován proti projektu. Vyberte projekt, ke kterému patří.",
-  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Dodatek bez projektu nemůže mít staveniště nebo dílčí projekt a může být spojen pouze s cestou bez projektu."
+  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Dodatek bez projektu nemůže mít staveniště nebo dílčí projekt a může být spojen pouze s cestou bez projektu.",
+  "timer.kortMal.nyttTillegg": "+ Příspěvek",
+  "timer.kortMal.nyttUtlegg": "+ Výdaj"
 }

@@ -6296,5 +6296,7 @@
   "firma.timer.tillegg.prosjektkrav.ingenHjelp": "Lisa saab salvestada projektiga, projekti ja tunnireaga või ilma projektita. Töötaja valib päevakaardil.",
   "timer.tillegg.utenProsjektTekst": "Salvestatud ilma projektita.",
   "timer.tillegg.tilleggUtenProsjektKreverIngen": "See lisa on kirjendatud projekti alla. Valige projekt, kuhu see kuulub.",
-  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Ilma projektita lisal ei saa olla ehitusplatsi ega alamprojekti ning seda saab siduda ainult projektita reisiga."
+  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Ilma projektita lisal ei saa olla ehitusplatsi ega alamprojekti ning seda saab siduda ainult projektita reisiga.",
+  "timer.kortMal.nyttTillegg": "+ Toetus",
+  "timer.kortMal.nyttUtlegg": "+ Kulud"
 }

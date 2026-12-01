@@ -17,6 +17,7 @@
  * `tilFraAntall`); endres Til eller pause, regnes timer på nytt. Fra/Til er klokkefelt
  * (`type="time"`) med timevinduets steg, rundes ved blur som timevinduet; feilmelding først ved blur.
  */
+import { KORT_RADER, KortEtikett } from "@/components/timer/kort";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Pencil } from "lucide-react";
@@ -457,7 +458,8 @@ export function JobbSkjema({
   const visTidFeil = !skriver && ((visFeil && !!tidFeil) || tilMangler);
   const feilFelt = (feil: boolean) => !skriver && feil;
   const etikett = "w-28 shrink-0 text-xs font-medium text-gray-500";
-  const rad = "flex flex-wrap items-start gap-2 py-2";
+  // Runde 22 (c2): radene har kortmalens nummermerke og etikett (`KortEtikett`), som attesteringen.
+  const rad = "flex flex-wrap items-start gap-3 py-2";
   const tom = <span className="text-sm text-gray-400">—</span>;
 
   return (
@@ -581,7 +583,7 @@ export function JobbSkjema({
       )}
 
       <div className={rad}>
-        <span className={etikett}>1 · {t("timer.jobbSkjema.fraTil")}</span>
+        <KortEtikett nr={KORT_RADER.fraTil} navn={t("timer.jobbSkjema.fraTil")} />
         <div className="flex flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
             <input
@@ -642,7 +644,7 @@ export function JobbSkjema({
       </div>
 
       <div className={rad}>
-        <span className={etikett}>2 · {t("timer.jobbSkjema.lonnsart")}</span>
+        <KortEtikett nr={KORT_RADER.lonnsart} navn={t("timer.jobbSkjema.lonnsart")} />
         {tilMangler || !regnet?.ok ? (
           <span className="text-sm text-gray-400">{tilMangler ? t("timer.jobbSkjema.kommerNaarTil") : "—"}</span>
         ) : (
@@ -725,7 +727,7 @@ export function JobbSkjema({
       </div>
 
       <div className={rad}>
-        <span className={etikett}>3 · {t("timer.jobbSkjema.hvaGjorde")} *</span>
+        <KortEtikett nr={KORT_RADER.hvaGjorde} navn={`${t("timer.jobbSkjema.hvaGjorde")} *`} />
         <textarea
           aria-label={t("timer.jobbSkjema.hvaGjorde")}
           value={beskrivelse}
@@ -742,9 +744,7 @@ export function JobbSkjema({
 
       {rader47.map((r) => (
         <div key={r.nr} className={rad}>
-          <span className={etikett}>
-            {r.nr} · {r.etikett}
-          </span>
+          <KortEtikett nr={r.nr} navn={r.etikett} />
           <div className="min-w-0 flex-1">{l1 ? r.innhold : tom}</div>
         </div>
       ))}

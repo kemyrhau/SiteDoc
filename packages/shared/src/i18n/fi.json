@@ -6296,5 +6296,7 @@
   "firma.timer.tillegg.prosjektkrav.ingenHjelp": "Liite voidaan tallentaa projektin kanssa, projekti- ja tuntirivillä tai ilman projektia. Työntekijä valitsee päiväkortista.",
   "timer.tillegg.utenProsjektTekst": "Äänitetty ilman projektia.",
   "timer.tillegg.tilleggUtenProsjektKreverIngen": "Tämä lisäys kirjataan projektiin. Valitse projekti, johon se kuuluu.",
-  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Täydennyksellä ilman projektia ei voi olla rakennustyömaata tai osaprojektia, ja se voidaan liittää vain matkaan ilman projektia."
+  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Täydennyksellä ilman projektia ei voi olla rakennustyömaata tai osaprojektia, ja se voidaan liittää vain matkaan ilman projektia.",
+  "timer.kortMal.nyttTillegg": "+ Korvaus",
+  "timer.kortMal.nyttUtlegg": "+ Kulut"
 }

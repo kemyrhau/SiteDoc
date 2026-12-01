@@ -6296,5 +6296,7 @@
   "firma.timer.tillegg.prosjektkrav.ingenHjelp": "Shtesa mund të regjistrohet me projekt, me projekt dhe rresht orësh ose pa projekt. Punëtori zgjedh në kartën e ditës.",
   "timer.tillegg.utenProsjektTekst": "Regjistruar pa projekt.",
   "timer.tillegg.tilleggUtenProsjektKreverIngen": "Kjo shtesë është regjistruar kundrejt një projekti. Zgjidhni projektin të cilit i përket.",
-  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Një shtesë pa projekt nuk mund të ketë një kantier ose nënprojekt dhe mund të lidhet vetëm me një udhëtim pa projekt."
+  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Një shtesë pa projekt nuk mund të ketë një kantier ose nënprojekt dhe mund të lidhet vetëm me një udhëtim pa projekt.",
+  "timer.kortMal.nyttTillegg": "+ Kompensimi",
+  "timer.kortMal.nyttUtlegg": "+ Shpenzime"
 }

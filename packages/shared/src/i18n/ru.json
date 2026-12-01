@@ -6296,5 +6296,7 @@
   "firma.timer.tillegg.prosjektkrav.ingenHjelp": "Дополнение может записываться с проектом, с проектом и часовым рядом или без проекта. Работник выбирает на дневной карте.",
   "timer.tillegg.utenProsjektTekst": "Записано без проекта.",
   "timer.tillegg.tilleggUtenProsjektKreverIngen": "Эта добавка записывается в счет проекта. Выберите проект, которому он принадлежит.",
-  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Дополнение без проекта не может иметь строительную площадку или подпроект и может быть связано только с поездкой без проекта."
+  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Дополнение без проекта не может иметь строительную площадку или подпроект и может быть связано только с поездкой без проекта.",
+  "timer.kortMal.nyttTillegg": "+ пособие",
+  "timer.kortMal.nyttUtlegg": "+ Расход"
 }

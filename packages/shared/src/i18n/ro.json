@@ -6296,5 +6296,7 @@
   "firma.timer.tillegg.prosjektkrav.ingenHjelp": "Suplimentul poate fi înregistrat cu un proiect, cu un proiect și un rând de oră sau fără proiect. Lucrătorul alege pe cardul de zi.",
   "timer.tillegg.utenProsjektTekst": "Înregistrat fără proiect.",
   "timer.tillegg.tilleggUtenProsjektKreverIngen": "Acest supliment este înregistrat în raport cu un proiect. Alege proiectul căruia îi aparține.",
-  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Un supliment fără proiect nu poate avea un șantier sau un subproiect și poate fi legat doar de o călătorie fără proiect."
+  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Un supliment fără proiect nu poate avea un șantier sau un subproiect și poate fi legat doar de o călătorie fără proiect.",
+  "timer.kortMal.nyttTillegg": "+ Indemnizație",
+  "timer.kortMal.nyttUtlegg": "+ Cheltuieli"
 }

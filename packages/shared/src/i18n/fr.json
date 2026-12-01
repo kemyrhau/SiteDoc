@@ -6296,5 +6296,7 @@
   "firma.timer.tillegg.prosjektkrav.ingenHjelp": "Le supplément peut être enregistré avec un projet, avec un projet et une ligne horaire, ou sans projet. Le travailleur choisit sur la carte journalière.",
   "timer.tillegg.utenProsjektTekst": "Enregistré sans projet.",
   "timer.tillegg.tilleggUtenProsjektKreverIngen": "Ce supplément est enregistré par rapport à un projet. Choisissez le projet auquel il appartient.",
-  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Un supplément sans projet ne peut avoir de chantier ou de sous-projet, et ne peut être lié qu'à un voyage sans projet."
+  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Un supplément sans projet ne peut avoir de chantier ou de sous-projet, et ne peut être lié qu'à un voyage sans projet.",
+  "timer.kortMal.nyttTillegg": "+ Allocation",
+  "timer.kortMal.nyttUtlegg": "+ Dépense"
 }

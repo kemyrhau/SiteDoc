@@ -367,14 +367,22 @@ describe("valg 2 — «Del opp» i dagskortet", () => {
     expect(h.kall.find((k) => k.sti === "timer.dagsseddel.delJobb" && !k.input.forhandsvis)?.input).toMatchObject({ sheetId: "s1", kortId: "k2", kl: "15:30" });
   });
 
-  it("med par: kort B står i egen boks rett etter A, med merket «Kort A» / «Kort B»", () => {
+  it("med par: A og B står side om side i kortmalen (rad 1–8), med merket «Kort A» / «Kort B»", () => {
     rendre("dagskort", "draft", [], true);
     const roller = Array.from(document.querySelectorAll("[data-par-rolle]")).map((e) => e.getAttribute("data-par-rolle"));
     expect(roller).toEqual(["a", "b"]);
-    // B-boksen har bare k3-raden (15:30–16:00); A-boksen har k2 (15:00–15:30).
-    const boksB = document.querySelector('[data-par-rolle="b"]')!.closest(".rounded.border") as HTMLElement;
-    const boksA = document.querySelector('[data-par-rolle="a"]')!.closest(".rounded.border") as HTMLElement;
+    // Runde 22 (c2): B-kortet har bare k3-raden (15:30–16:00); A-kortet har k2 (15:00–15:30).
+    const boksB = document.querySelector('[data-par-rolle="b"]')!.closest("[data-kort-mal]") as HTMLElement;
+    const boksA = document.querySelector('[data-par-rolle="a"]')!.closest("[data-kort-mal]") as HTMLElement;
+    expect(boksA.getAttribute("data-dagskort-par-kort")).toBe("k2");
+    expect(boksB.getAttribute("data-dagskort-par-kort")).toBe("k3");
+    expect(boksA.parentElement!.hasAttribute("data-kort-par")).toBe(true);
     expect(boksA.nextElementSibling).toBe(boksB);
+    for (const boks of [boksA, boksB]) {
+      expect(Array.from(boks.querySelectorAll("[data-kort-etikett]")).map((e) => e.getAttribute("data-kort-etikett"))).toEqual(
+        ["1", "2", "3", "4", "5", "6", "7", "8"],
+      );
+    }
     expect(boksB.textContent).toContain("15:30");
     expect(boksB.textContent).toContain("16:00");
     expect(boksA.textContent).not.toContain("16:00");
@@ -382,6 +390,50 @@ describe("valg 2 — «Del opp» i dagskortet", () => {
     // Negativkontroll: uten par fra serveren står k3 i samme boks som k2 (som i dag).
     rendre("dagskort");
     expect(document.querySelector("[data-par-rolle]")).toBeNull();
+  });
+
+  it("med par: «+ Tillegg» (rad 6) i kort B fører tillegget i kort B (k3), ikke i A", () => {
+    rendre("dagskort", "draft", [], true);
+    const boksB = document.querySelector('[data-dagskort-par-kort="k3"]') as HTMLElement;
+    fireEvent.click(within(boksB).getByRole("button", { name: "timer.kortMal.nyttTillegg" }));
+    const velger = screen.getByRole("dialog");
+    // Velgeren fra rad 6 viser bare tilleggene.
+    expect(within(velger).queryByText("Parkering")).toBeNull();
+    fireEvent.click(within(velger).getByText("Smusstillegg"));
+    fireEvent.submit(screen.getByRole("dialog").querySelector("form")!);
+    expect(h.kall.at(-1)?.sti).toBe("timer.dagsseddel.tilfoyTilleggRad");
+    expect(h.kall.at(-1)?.input).toMatchObject({ projectId: "p1", kortId: "k3" });
+  });
+
+  it("med par: «+ Utlegg» (rad 7) i kort B fører utlegget i kort B (k3)", () => {
+    rendre("dagskort", "draft", [], true);
+    const boksB = document.querySelector('[data-dagskort-par-kort="k3"]') as HTMLElement;
+    fireEvent.click(within(boksB).getByRole("button", { name: "timer.kortMal.nyttUtlegg" }));
+    const velger = screen.getByRole("dialog");
+    expect(within(velger).queryByText("Smusstillegg")).toBeNull();
+    fireEvent.click(within(velger).getByText("Parkering"));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.change(dialog.querySelector('input[inputmode="decimal"], input[type="number"], input[type="text"]')!, {
+      target: { value: "120" },
+    });
+    fireEvent.submit(dialog.querySelector("form")!);
+    expect(h.kall.at(-1)?.sti).toBe("timer.dagsseddel.tilfoyUtleggRad");
+    expect(h.kall.at(-1)?.input).toMatchObject({ projectId: "p1", kortId: "k3" });
+  });
+
+  it("med par: hvert kort har sine egne «+»-lenker (maskin, tillegg, utlegg)", () => {
+    rendre("dagskort", "draft", [], true);
+    for (const k of ["k2", "k3"]) {
+      const boks = document.querySelector(`[data-dagskort-par-kort="${k}"]`) as HTMLElement;
+      const lenker = Array.from(boks.querySelectorAll("[data-kort-legg-til]")).map((e) => e.getAttribute("data-kort-legg-til"));
+      expect(lenker).toEqual(expect.arrayContaining(["maskin", "tillegg", "utlegg"]));
+    }
+  });
+
+  it("innsendt dag med par: som før (c1) — ingen kortmal og ingen «+»-lenker", () => {
+    rendre("dagskort", "sent", [], true);
+    expect(document.querySelector("[data-dagskort-par-kort]")).toBeNull();
+    expect(document.querySelector("[data-kort-legg-til]")).toBeNull();
   });
 
   it("flytt y enh: 4 tillegg → 2 til kort B (2+2) med mengde", () => {

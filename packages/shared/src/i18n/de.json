@@ -6296,5 +6296,7 @@
   "firma.timer.tillegg.prosjektkrav.ingenHjelp": "Der Nachtrag kann mit Projekt, mit Projekt- und Stundenzeile oder ohne Projekt erfasst werden. Der Arbeiter wählt auf der Tageskarte aus.",
   "timer.tillegg.utenProsjektTekst": "Ohne Projekt aufgenommen.",
   "timer.tillegg.tilleggUtenProsjektKreverIngen": "Dieser Zuschlag wird für ein Projekt erfasst. Wählen Sie das Projekt aus, zu dem es gehört.",
-  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Eine Ergänzung ohne Projekt kann keine Baustelle oder Unterprojekt haben und kann nur mit einer Reise ohne Projekt verknüpft werden."
+  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Eine Ergänzung ohne Projekt kann keine Baustelle oder Unterprojekt haben und kann nur mit einer Reise ohne Projekt verknüpft werden.",
+  "timer.kortMal.nyttTillegg": "+ Zulage",
+  "timer.kortMal.nyttUtlegg": "+ Kosten"
 }

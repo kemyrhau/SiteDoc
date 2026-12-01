@@ -27,7 +27,7 @@ import {
   type TimerRadTabellRad,
   type TimerRadTabellSortering,
 } from "@/components/timer/TimerRadTabell";
-import { useDelOppPar } from "@/components/timer/del-opp";
+import { DelOppKortPar, useDelOppPar } from "@/components/timer/del-opp";
 import { ProsjektHover, type ProsjektHoverJobb } from "./ProsjektHover";
 import { RedigerRadModal } from "./RedigerRadModal";
 import { Kvitteringer } from "./Kvitteringer";
@@ -918,10 +918,12 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
           kind: "panel",
           nokkel: `p:${kort.nokkel}`,
           innhold: partner ? (
-            <div data-kort-par="" className="mx-3 my-2 grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 632px), 1fr))" }}>
-              {registrering(kortA, s, "a", kortB)}
-              {kortB && registrering(kortB, s, "b", kortA)}
-            </div>
+            <DelOppKortPar
+              merke="data-kort-par"
+              className="mx-3 my-2"
+              kortA={registrering(kortA, s, "a", kortB)}
+              kortB={kortB && registrering(kortB, s, "b", kortA)}
+            />
           ) : registrering(kort, s),
           blokk: { kant },
         });

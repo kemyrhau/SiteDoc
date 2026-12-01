@@ -6296,5 +6296,7 @@
   "firma.timer.tillegg.prosjektkrav.ingenHjelp": "Додаток може бути записаний з проектом, з проектно-годинним рядком або без проекту. Працівник вибирає на картці дня.",
   "timer.tillegg.utenProsjektTekst": "Запис без проекту.",
   "timer.tillegg.tilleggUtenProsjektKreverIngen": "Цей додаток записується до проекту. Виберіть проект, до якого він належить.",
-  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Додаток без проекту не може мати будівельний майданчик чи підпроект і може бути пов’язаний лише з поїздкою без проекту."
+  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Додаток без проекту не може мати будівельний майданчик чи підпроект і може бути пов’язаний лише з поїздкою без проекту.",
+  "timer.kortMal.nyttTillegg": "+ Надбавка",
+  "timer.kortMal.nyttUtlegg": "+ Витрати"
 }

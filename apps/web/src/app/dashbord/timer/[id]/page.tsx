@@ -104,6 +104,7 @@ import { BeskrivelseHover, jobbensBeskrivelser } from "@/components/timer/Beskri
 import { ReiseKort } from "./ReiseKort";
 import { SlettDeltReise, midnattTekst } from "@/components/timer/SlettDeltReise";
 import { JobbSkjema } from "./JobbSkjema";
+import { KORT_RADER, KortLeggTil, KortMal, KortRad, KortTom, useKortEtikett } from "@/components/timer/kort";
 import { AngreDelOpp, DelOppKnapp, DelOppKortPar, DelOppVindu, FlyttTilKort, KortRolleMerke, DeltMerke, useDelOppPar, type DelOppParTilstand, type FlyttMengde, type ParRolle, type DeltOppslag, type DeltLinjeServer, finnDelt } from "@/components/timer/del-opp";
 import { flyttMaalNavn, velgFlyttMaal, type FlyttMaal } from "@/components/attestering/attestering-tabell";
 import type { Eco } from "@/components/attestering/RegistreringPanel";
@@ -507,7 +508,7 @@ export default function DagsseddelDetaljSide() {
     | { type: "reiseRediger"; rad: TimerRad; jobb?: JobbKontekst }
     // U3: unified velger — «Legg til på dagsseddelen» (8a). Ruter til
     // tillegg-dialog (laastTilleggId) eller utlegg-dialog etter valg.
-    | { type: "leggTil"; projectId: string; jobb?: JobbKontekst }
+    | { type: "leggTil"; projectId: string; jobb?: JobbKontekst; gruppe?: LeggTilGruppe }
     // laastTilleggId: kategori valgt i velgeren (add-via-velger) → vises
     // read-only i dialogen. rad: redigering (uendret sats-flyt).
     | { type: "tillegg"; projectId: string; rad?: TilleggRad; laastTilleggId?: string; jobb?: JobbKontekst }
@@ -1215,6 +1216,34 @@ export default function DagsseddelDetaljSide() {
       delOpp: delOppOppsett,
       jobbFor,
       flytt: dagFlytt,
+      // Runde 22 (c2): «+ Maskin/Vare/Tillegg/Utlegg/Reise» i hvert kort i paret — linja føres i kortet
+      // (jobbens kort-id), samme vinduer som prosjektkortet.
+      leggTilIKort: {
+        maskin: aapneMaskinForJobb,
+        vare:
+          vareKatalog &&
+          visVareforbrukKnapp({
+            prosjektIderMedVarelager: vareKatalog.prosjektIderMedVarelager,
+            projectId,
+            erRedigerbar,
+          })
+            ? (jobb: JobbKontekst) => setVareModal({ projectId: jobb.projectId, jobb })
+            : null,
+        tillegg: (jobb: JobbKontekst) =>
+          setAktivModal({ type: "leggTil", projectId: jobb.projectId, jobb, gruppe: "tillegg" }),
+        utlegg: (jobb: JobbKontekst) =>
+          setAktivModal({ type: "leggTil", projectId: jobb.projectId, jobb, gruppe: "utlegg" }),
+        reise: reiseKnapp?.lonnsart
+          ? (jobb: JobbKontekst) =>
+              setAktivModal({
+                type: "timer",
+                projectId: jobb.projectId,
+                defaultEcoId: jobb.ecoId,
+                reise: reiseKnapp.lonnsart ?? undefined,
+                jobb,
+              })
+          : null,
+      } satisfies DagskortLeggTil,
     };
   };
 
@@ -1729,7 +1758,8 @@ export default function DagsseddelDetaljSide() {
   return (
     <SedelFirmaKontekst.Provider value={sheet.organizationId ?? undefined}>
     <SedelDatoKontekst.Provider value={new Date(sheet.dato).toISOString().slice(0, 10)}>
-    <div className="max-w-3xl p-6">
+    {/* Runde 22 (c2): med et kortpar åpent bruker siden hele bredden, så A og B står side om side. */}
+    <div className={delPar.par.length > 0 ? "p-6" : "max-w-3xl p-6"}>
       {/* w2: skjemaet hoppes over i prosjektkort-modus — spørsmålet følger med hit. */}
       {fraRegistrer && <OppmoteSporsmaalModal organizationId={sheet.organizationId ?? null} />}
       <TilbakeLenke
@@ -1991,8 +2021,8 @@ export default function DagsseddelDetaljSide() {
             })
           }
           onNyMaskin={aapneMaskinForJobb}
-          onLeggTil={(jobb) =>
-            setAktivModal({ type: "leggTil", projectId: jobb.projectId, jobb })
+          onLeggTil={(jobb, gruppe) =>
+            setAktivModal({ type: "leggTil", projectId: jobb.projectId, jobb, gruppe })
           }
           varelagerProsjekter={vareKatalog?.prosjektIderMedVarelager}
           varelagerLenkeFirmaId={visVarelagerLenke ? (sheet?.organizationId ?? undefined) : undefined}
@@ -2264,6 +2294,7 @@ export default function DagsseddelDetaljSide() {
       {aktivModal?.type === "leggTil" && (
         <LeggTilVelger
           projectId={aktivModal.projectId}
+          gruppe={aktivModal.gruppe}
           onValgTillegg={(tilleggId) =>
             setAktivModal({
               type: "tillegg",
@@ -2681,7 +2712,7 @@ function ProsjektkortSamleside({
   visReiseHint: "ingen" | "flere" | null;
   onNyReise: (jobb: JobbKontekst, lonnsart: { id: string; navn: string }) => void;
   onNyMaskin: (jobb: JobbKontekst) => void;
-  onLeggTil: (jobb: JobbKontekst) => void;
+  onLeggTil: (jobb: JobbKontekst, gruppe?: LeggTilGruppe) => void;
   varelagerProsjekter: readonly string[] | undefined;
   /** w3b (B37 A): satt (sedelens firma-id) når firmaet ikke har Varelager og brukeren er
    *  firmaadministrator for sedelens firma. */
@@ -2746,7 +2777,9 @@ function ProsjektkortSamleside({
     const reise = k.linjer.flatMap((l): KortLinje[] =>
       l.type === "reise" ? [l] : l.type === "timer" && erArbeidstidReise(l.rad) ? [{ type: "reise", rad: l.rad }] : [],
     );
-    const tilleggUtlegg = k.linjer.filter((l) => l.type === "tillegg" || l.type === "utlegg");
+    // Runde 22 (c2): kortmalens rader — 6 Tillegg og 7 Utlegg hver for seg, 8 Reise sist.
+    const tillegg = k.linjer.filter((l) => l.type === "tillegg");
+    const utlegg = k.linjer.filter((l) => l.type === "utlegg");
     const blokk = (linjer: KortLinje[], lenkeTekst: string | null, onLenke: () => void) => (
       <>
         {linjer.length > 0 && renderLinjer(linjer, jobb)}
@@ -2763,9 +2796,9 @@ function ProsjektkortSamleside({
       erRedigerbar,
     });
     return [
-      { nr: 4, etikett: t("timer.jobbSkjema.maskiner"), innhold: blokk(maskiner, t("timer.prosjektkort.nyMaskin"), () => onNyMaskin(jobb)) },
+      { nr: KORT_RADER.maskiner, etikett: t("timer.jobbSkjema.maskiner"), innhold: blokk(maskiner, t("timer.prosjektkort.nyMaskin"), () => onNyMaskin(jobb)) },
       {
-        nr: 5,
+        nr: KORT_RADER.varer,
         etikett: t("timer.jobbSkjema.varer"),
         innhold: (
           <>
@@ -2774,8 +2807,10 @@ function ProsjektkortSamleside({
           </>
         ),
       },
+      { nr: KORT_RADER.tillegg, etikett: t("timer.attestering.registrering.tillegg"), innhold: blokk(tillegg, t("timer.kortMal.nyttTillegg"), () => onLeggTil(jobb, "tillegg")) },
+      { nr: KORT_RADER.utlegg, etikett: t("timer.attestering.registrering.utlegg"), innhold: blokk(utlegg, t("timer.kortMal.nyttUtlegg"), () => onLeggTil(jobb, "utlegg")) },
       {
-        nr: 6,
+        nr: KORT_RADER.reise,
         etikett: t("timer.jobbSkjema.reise"),
         innhold: (
           <>
@@ -2795,7 +2830,6 @@ function ProsjektkortSamleside({
           </>
         ),
       },
-      { nr: 7, etikett: t("timer.jobbSkjema.tilleggUtlegg"), innhold: blokk(tilleggUtlegg, t("timer.prosjektkort.leggTil"), () => onLeggTil(jobb)) },
     ];
   };
 
@@ -3504,6 +3538,7 @@ function ProsjektGruppe({
   delOpp = null,
   jobbFor,
   flytt,
+  leggTilIKort,
 }: {
   // Prosjektkort L1: innhold i et åpent kort — kortet bærer ramme, overskrift
   // og «+ Tillegg/Utlegg», så gruppa tegner bare bøttene og radene.
@@ -3549,10 +3584,40 @@ function ProsjektGruppe({
   delOpp?: DelOppOppsett | null;
   jobbFor?: (kortId: string | null | undefined) => JobbKontekst | undefined;
   flytt?: DagFlytt;
+  // Runde 22 (c2): «+ …» i hvert kort i paret.
+  leggTilIKort?: DagskortLeggTil;
 }) {
   const { t } = useTranslation();
+  // Runde 22 (c2): et kort i et par tegnes i kortmalen, A og B side om side; resten står i bøttene
+  // som før. Uten par er alt uendret (samme lister, samme markup).
+  const allePar = delOpp && !iKort ? delOpp.par.par : [];
+  const harKort = (k: string) =>
+    [...tillegg, ...utlegg, ...varer, ...ecoBuckets.flatMap((b) => [...b.timer, ...b.maskin, ...b.tillegg, ...b.utlegg])].some(
+      (r) => r.kortId === k,
+    );
+  const parIGruppe = allePar.filter((p) => harKort(p.a) || harKort(p.b));
+  const iPar = new Set(parIGruppe.flatMap((p) => [p.a, p.b]));
+  const avPar = <R extends { kortId?: string | null }>(rs: R[]): R[] =>
+    iPar.size === 0 ? rs : rs.filter((r) => !r.kortId || !iPar.has(r.kortId));
+  const iKortet = <R extends { kortId?: string | null }>(rs: R[], k: string): R[] => rs.filter((r) => r.kortId === k);
+  const parKilde = parIGruppe.length > 0
+    ? {
+        timer: ecoBuckets.flatMap((b) => b.timer),
+        maskin: ecoBuckets.flatMap((b) => b.maskin),
+        tillegg: [...tillegg, ...ecoBuckets.flatMap((b) => b.tillegg)],
+        utlegg: [...utlegg, ...ecoBuckets.flatMap((b) => b.utlegg)],
+      }
+    : null;
+  if (iPar.size > 0) {
+    ecoBuckets = ecoBuckets
+      .map((b) => ({ ...b, timer: avPar(b.timer), maskin: avPar(b.maskin), tillegg: avPar(b.tillegg), utlegg: avPar(b.utlegg) }))
+      .filter((b) => b.timer.length + b.maskin.length + b.tillegg.length + b.utlegg.length > 0);
+    tillegg = avPar(tillegg);
+    utlegg = avPar(utlegg);
+  }
+  const varerUtenPar = avPar(varer);
   // Runde 12: det som hører til en timerad står under den; resten i «Ingen timerad».
-  const fordeling = fordelPaaTimerad({ bottene: ecoBuckets, tillegg, utlegg, varer });
+  const fordeling = fordelPaaTimerad({ bottene: ecoBuckets, tillegg, utlegg, varer: varerUtenPar });
   const alleTimer = ecoBuckets.flatMap((b) => b.timer);
   const innholdHandlinger = {
     erRedigerbar,
@@ -3602,6 +3667,32 @@ function ProsjektGruppe({
 
       {/* ECO-bukets (hoved først, deretter ECO-er) */}
       <div className="space-y-3">
+        {parKilde &&
+          delOpp &&
+          parIGruppe.map((p) => {
+            const kort = (kortId: string, rolle: ParRolle) => (
+              <DagskortParKort
+                key={kortId}
+                kortId={kortId}
+                rolle={rolle}
+                timer={iKortet(parKilde.timer, kortId)}
+                maskin={iKortet(parKilde.maskin, kortId)}
+                varer={iKortet(varer, kortId)}
+                tillegg={iKortet(parKilde.tillegg, kortId)}
+                utlegg={iKortet(parKilde.utlegg, kortId)}
+                maskinIProsjekt={parKilde.maskin}
+                innholdHandlinger={innholdHandlinger}
+                erRedigerbar={erRedigerbar}
+                pauseVisning={pauseVisning}
+                radLinje={radLinje}
+                onRedigerTimer={onRedigerTimer}
+                delOpp={delOpp}
+                jobbFor={jobbFor}
+                leggTil={leggTilIKort}
+              />
+            );
+            return <DelOppKortPar key={p.a} merke="data-kort-par" kortA={kort(p.a, "a")} kortB={kort(p.b, "b")} />;
+          })}
         {ecoBuckets.map((bucket) => (
           <EcoGruppe
             key={botteNokkel(bucket.ecoId, bucket.kortB) || "hoved"}
@@ -4686,6 +4777,140 @@ function InnholdLister({ innhold, h }: { innhold: DagskortInnhold; h: InnholdHan
           (x) => !!x.sheetTimerId,
         )}
     </>
+  );
+}
+
+/** Runde 22 (c2): «+ …» i et kort i paret — jobben (kort-id) følger med, så linja føres i kortet. */
+type DagskortLeggTil = {
+  maskin: (jobb: JobbKontekst) => void;
+  vare: ((jobb: JobbKontekst) => void) | null;
+  tillegg: (jobb: JobbKontekst) => void;
+  utlegg: (jobb: JobbKontekst) => void;
+  reise: ((jobb: JobbKontekst) => void) | null;
+};
+
+/**
+ * Runde 22 (c2), Kenneth 01.12 «kortmal ja» · «mangler å kunne legge til varer, tillegg, utlegg og
+ * reise»: ett kort i et dagskort-par, tegnet med kortmalen (radene 1–8). Hodet er bøttas hode
+ * (merket, «Del opp», «Angre del opp»); linjene står med flytteknappen og delt-feltet som før.
+ */
+function DagskortParKort({
+  kortId,
+  rolle,
+  timer,
+  maskin,
+  varer,
+  tillegg,
+  utlegg,
+  maskinIProsjekt,
+  innholdHandlinger,
+  erRedigerbar,
+  pauseVisning,
+  radLinje,
+  onRedigerTimer,
+  delOpp,
+  jobbFor,
+  leggTil,
+}: {
+  kortId: string;
+  rolle: ParRolle;
+  timer: TimerRad[];
+  maskin: MaskinRad[];
+  varer: KortVare[];
+  tillegg: TilleggRad[];
+  utlegg: UtleggRad[];
+  maskinIProsjekt: MaskinRad[];
+  innholdHandlinger: InnholdHandlinger;
+  erRedigerbar: boolean;
+  pauseVisning: PauseVisning;
+  radLinje: RadLinjeKontekst;
+  onRedigerTimer: (rad: TimerRad) => void;
+  delOpp: DelOppOppsett;
+  jobbFor?: (kortId: string | null | undefined) => JobbKontekst | undefined;
+  leggTil?: DagskortLeggTil;
+}) {
+  const { t } = useTranslation();
+  const etikett = useKortEtikett();
+  const sedelFirmaId = useSedelFirma();
+  const { data: lonnsarter } = trpc.timer.lonnsart.list.useQuery({ organizationId: sedelFirmaId });
+  const jobb = erRedigerbar ? jobbFor?.(kortId) : undefined;
+  const reise = timer.filter((r) => r.erReise);
+  const arbeid = timer.filter((r) => !r.erReise);
+  const gjeldende = arbeid.filter((r) => r.attestertStatus !== "erstattet");
+  const lonnsartNavn = [
+    ...new Set(gjeldende.map((r) => lonnsarter?.find((l) => l.id === r.lonnsartId)?.navn).filter((n): n is string => !!n)),
+  ];
+  const beskrivelser = [...new Set(gjeldende.map((r) => r.beskrivelse?.trim()).filter((b): b is string => !!b))];
+  const harArbeid = arbeidOgReise(timer).arbeid > 0;
+  const tom = { maskin: [], varer: [], tillegg: [], utlegg: [] };
+  const lister = (innhold: Partial<DagskortInnhold>) => <InnholdLister innhold={{ ...tom, ...innhold }} h={innholdHandlinger} />;
+  const lenke = (tekst: string, onKlikk: ((j: JobbKontekst) => void) | null | undefined, testId: string) =>
+    jobb && onKlikk ? <KortLeggTil tekst={tekst} onKlikk={() => onKlikk(jobb)} testId={testId} /> : null;
+  const hodeBotte: EcoBucket = {
+    ecoId: jobb?.ecoId ?? timer[0]?.externalCostObjectId ?? null,
+    kortB: rolle === "b" ? kortId : null,
+    timer,
+    maskin,
+    tillegg,
+    utlegg,
+  };
+  return (
+    <KortMal
+      data-dagskort-par-kort={kortId}
+      hode={<DagskortKortHode bucket={hodeBotte} delOpp={delOpp} jobbFor={jobbFor} erRedigerbar={erRedigerbar} />}
+    >
+      <KortRad nr={KORT_RADER.fraTil} navn={etikett("fraTil")}>
+        {arbeid.length > 0 ? (
+          <RaderTimer
+            rader={arbeid}
+            maskinIProsjekt={maskinIProsjekt}
+            erRedigerbar={erRedigerbar}
+            pauseVisning={pauseVisning}
+            radLinje={radLinje}
+            onRediger={onRedigerTimer}
+          />
+        ) : (
+          <KortTom />
+        )}
+      </KortRad>
+      <KortRad nr={KORT_RADER.lonnsart} navn={etikett("lonnsart")}>
+        {lonnsartNavn.length > 0 ? lonnsartNavn.join(", ") : <KortTom />}
+      </KortRad>
+      <KortRad nr={KORT_RADER.hvaGjorde} navn={etikett("hvaGjorde")}>
+        {beskrivelser.length > 0 ? <span className="whitespace-pre-line">{beskrivelser.join("\n")}</span> : <KortTom />}
+      </KortRad>
+      <KortRad nr={KORT_RADER.maskiner} navn={etikett("maskiner")}>
+        {maskin.length > 0 ? lister({ maskin }) : <KortTom />}
+        {harArbeid && lenke(t("timer.prosjektkort.nyMaskin"), leggTil?.maskin, "maskin")}
+      </KortRad>
+      <KortRad nr={KORT_RADER.varer} navn={etikett("varer")}>
+        {varer.length > 0 ? lister({ varer }) : <KortTom />}
+        {harArbeid && lenke(t("timer.prosjektkort.nyVareKort"), leggTil?.vare, "vare")}
+      </KortRad>
+      <KortRad nr={KORT_RADER.tillegg} navn={etikett("tillegg")}>
+        {tillegg.length > 0 ? lister({ tillegg }) : <KortTom />}
+        {lenke(t("timer.kortMal.nyttTillegg"), leggTil?.tillegg, "tillegg")}
+      </KortRad>
+      <KortRad nr={KORT_RADER.utlegg} navn={etikett("utlegg")}>
+        {utlegg.length > 0 ? lister({ utlegg }) : <KortTom />}
+        {lenke(t("timer.kortMal.nyttUtlegg"), leggTil?.utlegg, "utlegg")}
+      </KortRad>
+      <KortRad nr={KORT_RADER.reise} navn={etikett("reise")} sist>
+        {reise.length > 0 ? (
+          <RaderTimer
+            rader={reise}
+            maskinIProsjekt={maskinIProsjekt}
+            erRedigerbar={erRedigerbar}
+            pauseVisning={pauseVisning}
+            radLinje={radLinje}
+            onRediger={onRedigerTimer}
+          />
+        ) : (
+          <KortTom />
+        )}
+        {lenke(t("timer.prosjektkort.nyReise"), leggTil?.reise, "reise")}
+      </KortRad>
+    </KortMal>
   );
 }
 
@@ -7274,13 +7499,18 @@ function RaderUtlegg({
  * settes manuelt) bæres av lønnstillegg og vises deaktivert her (ingen
  * lønnsart-bro i U1) — de føres via Tillegg-gruppa.
  */
+/** Runde 22 (c2): kortmalens rad 6 og 7 åpner velgeren med bare sin gruppe. */
+type LeggTilGruppe = "tillegg" | "utlegg";
+
 function LeggTilVelger({
   projectId,
+  gruppe,
   onValgTillegg,
   onValgUtlegg,
   onLukk,
 }: {
   projectId: string;
+  gruppe?: LeggTilGruppe;
   onValgTillegg: (tilleggId: string) => void;
   onValgUtlegg: (expenseCategoryId: string) => void;
   onLukk: () => void;
@@ -7309,7 +7539,7 @@ function LeggTilVelger({
   };
   type Valg = TilleggValg | UtleggValg;
 
-  const tilleggRader: TilleggValg[] = (utenProsjekt ? [] : (tilleggKatalog ?? []))
+  const tilleggRader: TilleggValg[] = (utenProsjekt || gruppe === "utlegg" ? [] : (tilleggKatalog ?? []))
     .filter((x) => x.aktiv)
     .map((x) => ({
       kind: "tillegg" as const,
@@ -7321,7 +7551,7 @@ function LeggTilVelger({
           : t("timer.utleggReg.hint.antall"),
     }));
 
-  const utleggRader: UtleggValg[] = ((utleggKatalog as UtleggKategori[] | undefined) ?? []).map(
+  const utleggRader: UtleggValg[] = (gruppe === "tillegg" ? [] : ((utleggKatalog as UtleggKategori[] | undefined) ?? [])).map(
     (k) => ({
       kind: "utlegg" as const,
       id: k.id,

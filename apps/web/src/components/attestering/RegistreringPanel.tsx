@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Pencil, X } from "lucide-react";
 import { effektiveTimerFraSpenn, erReiseLonnsart, maskinHoystPerRad, overMaskinHoyst, type ErReiseKontekst } from "@sitedoc/shared";
@@ -13,6 +13,7 @@ import { ReiseRettVindu } from "./ReiseRettVindu";
 import { LinjeRettVindu, type LinjeRett } from "./LinjeRettVindu";
 import type { AttKort, AttLinje, AttMaskin, AttSedel, AttTimer, AttVare, FlyttMaal } from "./attestering-tabell";
 import { jobbensBeskrivelser } from "../timer/BeskrivelseHover";
+import { KortRad } from "@/components/timer/kort";
 import { AngreDelOpp, DelOppKnapp, DelOppVindu, DeltLinjeFelt, DeltMerke, StedVelger, finnDelt, useFlyttTilKort, type DeltOppslag, type DeltRadType } from "@/components/timer/del-opp";
 
 /**
@@ -453,7 +454,7 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
         </div>
       )}
 
-      <Del nr={1} navn={t("timer.attestering.registrering.fraTil")} hoyre={kanRette && tidsrom && kort.projectId !== null && forste?.kortId ? (
+      <KortRad nr={1} navn={t("timer.attestering.registrering.fraTil")} hoyre={kanRette && tidsrom && kort.projectId !== null && forste?.kortId ? (
         <DelOppKnapp aapen={delOpp} onKlikk={() => setDelOpp((v) => !v)} />
       ) : undefined}>
         {tidsrom ? (
@@ -466,7 +467,7 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
         ) : timerLinjer.length > 0 ? (
           <span className="font-semibold">{t("timer.attestering.registrering.timer", { timer: formaterNorsk(sumTimer) })}</span>
         ) : tom}
-      </Del>
+      </KortRad>
 
       {delOpp && tidsrom && kort.projectId !== null && forste?.kortId && (
         <DelOppVindu
@@ -480,15 +481,15 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
         />
       )}
 
-      <Del nr={2} navn={t("timer.attestering.registrering.lonnsart")}>
+      <KortRad nr={2} navn={t("timer.attestering.registrering.lonnsart")}>
         {timerLinjer.length === 0 ? tom : (
           <div className="flex flex-col gap-1.5">
             {timerLinjer.map(timeLinje)}
           </div>
         )}
-      </Del>
+      </KortRad>
 
-      <Del nr={3} navn={t("timer.attestering.registrering.hvaGjordeDu")}>
+      <KortRad nr={3} navn={t("timer.attestering.registrering.hvaGjordeDu")}>
         <div data-beskrivelse="" className="flex flex-col gap-1">
           {beskrivelser.length > 0 ? (
             beskrivelser.map((b) => <p key={b} className="whitespace-pre-wrap">{b}</p>)
@@ -505,9 +506,9 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
             </p>
           )}
         </div>
-      </Del>
+      </KortRad>
 
-      <Del nr={4} navn={t("timer.attestering.registrering.maskiner")}>
+      <KortRad nr={4} navn={t("timer.attestering.registrering.maskiner")}>
         {maskiner.length === 0 ? tom : (
           <div className="flex flex-col gap-1.5">
             {maskiner.map(({ m, navn, linje }) => {
@@ -533,9 +534,9 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
             })}
           </div>
         )}
-      </Del>
+      </KortRad>
 
-      <Del nr={5} navn={t("timer.attestering.registrering.varer")}>
+      <KortRad nr={5} navn={t("timer.attestering.registrering.varer")}>
         {varer.length === 0 ? tom : (
           <div className="flex flex-col gap-1">
             {varer.map((v) => (
@@ -553,9 +554,9 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
             ))}
           </div>
         )}
-      </Del>
+      </KortRad>
 
-      <Del nr={6} navn={t("timer.attestering.registrering.tillegg")}>
+      <KortRad nr={6} navn={t("timer.attestering.registrering.tillegg")}>
         {tillegg.length === 0 ? tom : (
           <div className="flex flex-col gap-1.5">
             {tillegg.map((l) => {
@@ -578,9 +579,9 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
             })}
           </div>
         )}
-      </Del>
+      </KortRad>
 
-      <Del nr={7} navn={t("timer.attestering.registrering.utlegg")} sist={!visReise}>
+      <KortRad nr={7} navn={t("timer.attestering.registrering.utlegg")} sist={!visReise}>
         {utlegg.length === 0 ? tom : (
           <div className="flex flex-col gap-1">
             {utlegg.map((l) => (
@@ -595,10 +596,10 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
             ))}
           </div>
         )}
-      </Del>
+      </KortRad>
 
       {visReise && (
-        <Del nr={8} navn={t("timer.attestering.registrering.reise")} sist>
+        <KortRad nr={8} navn={t("timer.attestering.registrering.reise")} sist>
           {reiseLinjer.length === 0 ? tom : (
           <div className="flex flex-col gap-3">
             {reiseLinjer.map((l) => {
@@ -640,7 +641,7 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
             })}
           </div>
           )}
-        </Del>
+        </KortRad>
       )}
 
       {reiseRett && (
@@ -683,16 +684,6 @@ function tittelTekst(kort: Pick<AttKort, "prosjektnummer" | "prosjekt">): string
   return [kort.prosjektnummer, kort.prosjekt].filter(Boolean).join(" · ");
 }
 
-function Del({ nr, navn, hoyre, sist, children }: { nr: number; navn: string; hoyre?: ReactNode; sist?: boolean; children: ReactNode }) {
-  return (
-    <div data-del={nr} className={`flex items-start gap-3 px-4 py-2 ${sist ? "" : "border-b border-gray-100"}`}>
-      <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-gray-100 text-[11px] font-semibold text-gray-600">{nr}</span>
-      <span className="w-36 shrink-0 font-medium text-gray-900">{navn}</span>
-      <div className="min-w-0 flex-1">{children}</div>
-      {hoyre && <div className="shrink-0">{hoyre}</div>}
-    </div>
-  );
-}
 
 const KL = /^([01]\d|2[0-3]):[0-5]\d$/;
 // O19 pkt 23: del 1 av en reise delt ved midnatt slutter 24:00 — gyldig til-tid, aldri fra-tid.

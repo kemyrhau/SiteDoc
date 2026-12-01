@@ -305,9 +305,11 @@ describe("w3a — vinduene arver jobben", () => {
 
   // Prosjektkort-kobling (Kenneth 2026-11-30: «Ja, bestill runden»): tillegg og utlegg fra jobben
   // kobles til jobbens første arbeidsrad (r2), som maskin og vare — uten velger.
-  it("«+ Tillegg/Utlegg» → tillegg: stedet arves, kort-id sendes og jobbens arbeidsrad kobles", () => {
+  it("«+ Tillegg» (rad 6) → tillegg: stedet arves, kort-id sendes og jobbens arbeidsrad kobles", () => {
     rendre();
-    fraJobb2("timer.prosjektkort.leggTil");
+    fraJobb2("timer.kortMal.nyttTillegg");
+    // Runde 22 (c2): velgeren fra rad 6 viser bare tilleggene.
+    expect(screen.queryByText("Parkering")).toBeNull();
     fireEvent.click(screen.getByText("Smusstillegg"));
     const dialog = screen.getByRole("dialog");
     utenStedsfelt(dialog);
@@ -321,9 +323,10 @@ describe("w3a — vinduene arver jobben", () => {
     });
   });
 
-  it("«+ Tillegg/Utlegg» → utlegg: kort-id sendes og jobbens arbeidsrad kobles, uten velger", () => {
+  it("«+ Utlegg» (rad 7) → utlegg: kort-id sendes og jobbens arbeidsrad kobles, uten velger", () => {
     rendre();
-    fraJobb2("timer.prosjektkort.leggTil");
+    fraJobb2("timer.kortMal.nyttUtlegg");
+    expect(screen.queryByText("Smusstillegg")).toBeNull();
     fireEvent.click(screen.getByText("Parkering"));
     const dialog = screen.getByRole("dialog");
     utenStedsfelt(dialog);

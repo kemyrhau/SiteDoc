@@ -6296,5 +6296,7 @@
   "firma.timer.tillegg.prosjektkrav.ingenHjelp": "Priedas gali būti įrašytas su projektu, su projektu ir valandų eilute arba be projekto. Darbuotojas pasirenka dienos kortelėje.",
   "timer.tillegg.utenProsjektTekst": "Įrašyta be projekto.",
   "timer.tillegg.tilleggUtenProsjektKreverIngen": "Šis priedas įrašytas į projektą. Pasirinkite projektą, kuriam jis priklauso.",
-  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Priedas be projekto negali turėti statybvietės ar paprojekčio ir gali būti susietas tik su kelione be projekto."
+  "timer.tillegg.tilleggUtenProsjektMedKnytning": "Priedas be projekto negali turėti statybvietės ar paprojekčio ir gali būti susietas tik su kelione be projekto.",
+  "timer.kortMal.nyttTillegg": "+ Pašalpa",
+  "timer.kortMal.nyttUtlegg": "+ Išlaidos"
 }
