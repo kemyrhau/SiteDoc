@@ -251,8 +251,7 @@ describe("runde 22 (c1) — delt linje", () => {
 
   it("vare («Kost»): 1 av 3 til B, så resten i A til B: én linje i B; angre = før", async () => {
     const d = await delMedToRader();
-    // Varen fulgte raden til B ved delingen: flytt den tilbake til A først, så har A hele (3).
-    await flytt(d.sheetId, "vare", d.vare, d.kortId);
+    // Varen blir i A ved delingen (runde 23 funn 10), så A har hele (3).
     const { nyId } = await flytt(d.sheetId, "vare", d.vare, d.kortB, 1);
     expect(nyId).not.toBeNull();
     await flytt(d.sheetId, "vare", d.vare, d.kortB);
@@ -350,7 +349,6 @@ describe("runde 22 (c1) — delt linje", () => {
 
   it("V1: vare der A-halvdelen er attestert (snapshot) — nei, ingenting endret", async () => {
     const d = await delMedToRader();
-    await flytt(d.sheetId, "vare", d.vare, d.kortId);
     const { nyId } = await flytt(d.sheetId, "vare", d.vare, d.kortB, 1);
     await prismaVarelager.vareforbruk.update({ where: { id: d.vare }, data: { attestertSnapshot: { antall: 2 } } });
     const foer = await tilstand(d.sheetId);

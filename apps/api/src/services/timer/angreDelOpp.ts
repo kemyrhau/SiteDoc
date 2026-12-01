@@ -38,6 +38,9 @@ export interface DelOppOpphav {
   /** Maskin koblet om til en rad i A. `fraSheetTimerId` null = eldre post (ukjent). */
   maskinOmkoblet: Omkobling[];
   vareOmkoblet: Omkobling[];
+  /** Runde 23 funn 10: tillegg og utlegg koblet om til en rad i A ved delingen (eldre poster: tom). */
+  tilleggOmkoblet: Omkobling[];
+  utleggOmkoblet: Omkobling[];
   etterPrRad: Record<string, Record<string, unknown>>;
 }
 
@@ -230,6 +233,8 @@ export function delOppOpphav(
       maskinDelt,
       maskinOmkoblet: omkoblinger(pl.maskinOmkoblet),
       vareOmkoblet: omkoblinger(pl.vareOmkoblet),
+      tilleggOmkoblet: omkoblinger(pl.tilleggOmkoblet),
+      utleggOmkoblet: omkoblinger(pl.utleggOmkoblet),
       etterPrRad,
     });
   }
