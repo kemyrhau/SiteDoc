@@ -909,7 +909,7 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
     const linjerFor = (kort: AttKort, s: AttSedel, kant: string) => {
       if (aapenKort === kort.nokkel) {
         // D2a: paret står på panelraden til kortet som ble åpnet — A til venstre, B til høyre
-        // (side om side fra ca. 1 280 px, ellers B under A).
+        // (alltid side om side; rullefelt når bredden ikke rekker — `DelOppKortPar`).
         const pN = partnerNokkel(kort);
         const partner = pN ? dagFor.get(s.id)?.kort.find((k) => k.nokkel === pN) : undefined;
         const erB = delPar.rolleFor(kortIdAv(kort)) === "b";

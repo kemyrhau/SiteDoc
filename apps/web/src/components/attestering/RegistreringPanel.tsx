@@ -13,7 +13,7 @@ import { ReiseRettVindu } from "./ReiseRettVindu";
 import { LinjeRettVindu, type LinjeRett } from "./LinjeRettVindu";
 import type { AttKort, AttLinje, AttMaskin, AttSedel, AttTimer, AttVare, FlyttMaal } from "./attestering-tabell";
 import { jobbensBeskrivelser } from "../timer/BeskrivelseHover";
-import { KortRad } from "@/components/timer/kort";
+import { KortMal, KortRad } from "@/components/timer/kort";
 import { LagtTilMerke, LagtTilProvider } from "@/components/timer/KorrigertMerke";
 import { LeggTilLinje, type LeggTilJobb, type LeggTilType } from "./LeggTilLinje";
 import { AngreDelOpp, DelOppKnapp, DelOppVindu, DeltLinjeFelt, DeltMerke, StedVelger, finnDelt, useFlyttTilKort, type DeltOppslag, type DeltRadType } from "@/components/timer/del-opp";
@@ -396,12 +396,13 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
 
   return (
     <LagtTilProvider lagtTil={sedel.lagtTil}>
-    <div
+    // RETUR (c2): kortmalens ramme og hode (`KortMal`), som dagskortets par.
+    <KortMal
       data-registrering={kort.nokkel}
-      {...(parRolle ? { "data-par-rolle": parRolle } : {})}
-      className={`${parRolle ? "min-w-0" : "mx-3 my-2"} rounded-lg border border-blue-300 bg-white text-sm text-gray-800 shadow-sm`}
-    >
-      <div className="flex items-center justify-between gap-3 border-b border-gray-200 px-4 py-2">
+      data-par-rolle={parRolle ?? undefined}
+      className={parRolle ? "" : "mx-3 my-2"}
+      hode={
+      <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="flex items-center gap-2 font-semibold text-gray-900">
             {parRolle && (
@@ -440,6 +441,8 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
           </button>
         </span>
       </div>
+      }
+    >
 
       {kanFlytteSted && kort.projectId && jobbId && (
         <div data-kort-sted="" className="border-b border-gray-100 bg-gray-50 px-4 py-1">
@@ -710,7 +713,7 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
       {sedel.egneTimer && (
         <p className="border-t border-gray-100 px-4 py-2 text-xs text-gray-500">{t("timer.attestering.egneTimer.forklaring")}</p>
       )}
-    </div>
+    </KortMal>
     </LagtTilProvider>
   );
 }

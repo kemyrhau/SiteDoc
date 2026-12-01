@@ -620,3 +620,49 @@ describe("runde 22 (c1) — delt linje og parets hode", () => {
     expect(document.querySelector("[data-par-hode] [data-delt-merke]")).toBeNull();
   });
 });
+
+/**
+ * RETUR (c2) — FASIT (Kenneth): «Jeg ønsker den i alle splitt vinduer» · steg 8: vinduet «må være
+ * dynamisk med rullefelt». (a) siden med et par bruker hele bredden, (b)/(c) prosjektkortets skjema
+ * er kortmalens rader med nummeret, (d) paret ruller vannrett i stedet for å bryte B under A.
+ */
+describe("RETUR (c2) — én mal og dynamisk bredde i prosjektkortet og dagskortet", () => {
+  afterEach(cleanup);
+  const smal = () => document.querySelector(".max-w-3xl");
+
+  it("(a) med par faller siden ikke tilbake til max-w-3xl — uten par står den (begge modi)", () => {
+    for (const modus of ["prosjektkort", "dagskort"]) {
+      rendre(modus, "draft", [], true);
+      expect(document.querySelector("[data-del-par], [data-kort-par]")).not.toBeNull();
+      expect(smal()).toBeNull();
+      cleanup();
+      rendre(modus);
+      expect(smal()).not.toBeNull();
+      cleanup();
+    }
+  });
+
+  it("(b)(c) prosjektkortets skjema er KortRad 1–8 med nummeret i merket", () => {
+    rendre("prosjektkort", "draft", [], true);
+    const skjemaer = within(document.querySelector("[data-del-par]") as HTMLElement).getAllByTestId("jobb-skjema");
+    expect(skjemaer).toHaveLength(2);
+    for (const s of skjemaer) {
+      const rader = Array.from(s.querySelectorAll(":scope > [data-del]"));
+      expect(rader.map((r) => r.getAttribute("data-del"))).toEqual(["1", "2", "3", "4", "5", "6", "7", "8"]);
+      for (const r of rader) {
+        expect(r.querySelector("[data-kort-etikett]")!.getAttribute("data-kort-etikett")).toBe(r.getAttribute("data-del"));
+        expect(r.querySelector("span")!.textContent).toBe(r.getAttribute("data-del"));
+      }
+    }
+  });
+
+  it("(d) paret står side om side med rullefelt: to kolonner på minst 632 px og overflow-x", () => {
+    for (const [modus, merke] of [["prosjektkort", "[data-del-par]"], ["dagskort", "[data-kort-par]"]] as const) {
+      rendre(modus, "draft", [], true);
+      const par = document.querySelector(merke) as HTMLElement;
+      expect(par.className).toContain("overflow-x-auto");
+      expect(par.getAttribute("style")).toContain("repeat(2, minmax(632px, 1fr))");
+      cleanup();
+    }
+  });
+});

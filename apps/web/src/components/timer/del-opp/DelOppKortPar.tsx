@@ -1,13 +1,15 @@
 "use client";
 
-/** «Del opp»-familien: kort A og B side om side (bred skjerm) eller under hverandre, med merket. */
+/** «Del opp»-familien: kort A og B side om side (rullefelt når bredden ikke rekker), med merket. */
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { ParRolle } from "./useDelOppPar";
 
 /**
- * Runde 22 (c2): ett rutenett for paret overalt (attesteringens): side om side når hvert kort får
- * minst 632 px, ellers B under A. `merke` er data-attributtet inngangen leter etter.
+ * Runde 22 (c2), RETUR (Kenneth steg 8: vinduet «må være dynamisk med rullefelt»): ett rutenett for
+ * paret overalt — A og B alltid side om side, hvert kort minst 632 px. Er det plass, fyller paret
+ * bredden (`1fr`); rekker den ikke, ruller paret vannrett (`overflow-x-auto`), B brytes aldri under A.
+ * `merke` er data-attributtet inngangen leter etter.
  */
 export function DelOppKortPar({ kortA, kortB, merke = "data-del-par", className = "" }: {
   kortA: ReactNode;
@@ -18,8 +20,8 @@ export function DelOppKortPar({ kortA, kortB, merke = "data-del-par", className 
   return (
     <div
       {...{ [merke]: "" }}
-      className={`grid gap-3 ${className}`}
-      style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 632px), 1fr))" }}
+      className={`grid gap-3 overflow-x-auto ${className}`}
+      style={{ gridTemplateColumns: "repeat(2, minmax(632px, 1fr))" }}
     >
       {kortA}
       {kortB}

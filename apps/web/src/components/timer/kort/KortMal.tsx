@@ -95,9 +95,14 @@ export function useKortEtikett(): (rad: KortRadNavn) => string {
 }
 
 /** Skallet: hodet (merke, sted, Del opp/Angre — fra inngangen) og radene. */
-export function KortMal({ hode, children, ...data }: { hode?: ReactNode; children: ReactNode } & Record<`data-${string}`, string | undefined>) {
+export function KortMal({
+  hode,
+  className = "",
+  children,
+  ...data
+}: { hode?: ReactNode; className?: string; children: ReactNode } & Record<`data-${string}`, string | undefined>) {
   return (
-    <div {...data} data-kort-mal="" className="min-w-0 rounded-lg border border-blue-300 bg-white text-sm text-gray-800 shadow-sm">
+    <div {...data} data-kort-mal="" className={`min-w-0 rounded-lg border border-blue-300 bg-white text-sm text-gray-800 shadow-sm ${className}`}>
       {hode && <div className="border-b border-gray-200 px-4 py-2">{hode}</div>}
       {children}
     </div>

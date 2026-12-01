@@ -2358,7 +2358,18 @@ describe("D2a / (b) — kort A og B åpne side om side etter «Del opp»; paret 
     delOgAapnePar(container);
     const par = container.querySelector("[data-kort-par]") as HTMLElement;
     expect(par).not.toBeNull();
-    expect(par.getAttribute("style")).toContain("minmax(min(100%, 632px), 1fr)");
+    // RETUR (c2) (d) — Kenneth steg 8 «dynamisk med rullefelt»: A og B alltid side om side, hvert
+    // kort minst 632 px og fyller bredden; rekker den ikke, ruller paret vannrett.
+    expect(par.getAttribute("style")).toContain("repeat(2, minmax(632px, 1fr))");
+    expect(par.className).toContain("overflow-x-auto");
+    // (b)/(c) — panelene er kortmalen: ramme (`KortMal`) og rader (`KortRad`) med nummeret lest.
+    for (const p of paneler(par)) {
+      expect(p.hasAttribute("data-kort-mal")).toBe(true);
+      const rader = Array.from(p.querySelectorAll(":scope > [data-del]"));
+      expect(rader.length).toBeGreaterThanOrEqual(3);
+      for (const r of rader) expect(r.querySelector("span")!.textContent).toBe(r.getAttribute("data-del"));
+      expect(rader.slice(0, 3).map((r) => r.getAttribute("data-del"))).toEqual(["1", "2", "3"]);
+    }
     const [a, b] = paneler(par);
     expect(a!.getAttribute("data-registrering")).toBe("s1:kA");
     expect(a!.getAttribute("data-par-rolle")).toBe("a");

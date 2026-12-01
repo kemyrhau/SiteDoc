@@ -17,7 +17,7 @@
  * `tilFraAntall`); endres Til eller pause, regnes timer på nytt. Fra/Til er klokkefelt
  * (`type="time"`) med timevinduets steg, rundes ved blur som timevinduet; feilmelding først ved blur.
  */
-import { KORT_RADER, KortEtikett } from "@/components/timer/kort";
+import { KORT_RADER, KortRad } from "@/components/timer/kort";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Pencil } from "lucide-react";
@@ -458,14 +458,15 @@ export function JobbSkjema({
   const visTidFeil = !skriver && ((visFeil && !!tidFeil) || tilMangler);
   const feilFelt = (feil: boolean) => !skriver && feil;
   const etikett = "w-28 shrink-0 text-xs font-medium text-gray-500";
-  // Runde 22 (c2): radene har kortmalens nummermerke og etikett (`KortEtikett`), som attesteringen.
-  const rad = "flex flex-wrap items-start gap-3 py-2";
+  // Runde 22 (c2) RETUR: radene 1–8 er kortmalens `KortRad` (nummer, etikett, `data-del`), som
+  // attesteringen og dagskortets par. Radene over (kilde, sted, underprosjekt) har malens innrykk.
+  const rad = "flex flex-wrap items-start gap-3 border-b border-gray-100 px-4 py-2";
   const tom = <span className="text-sm text-gray-400">—</span>;
 
   return (
-    <div className="divide-y divide-gray-100" data-testid="jobb-skjema">
+    <div data-testid="jobb-skjema">
       {(kilde || onAapneVindu) && (
-        <div className="flex items-center gap-2 pb-2">
+        <div className="flex items-center gap-2 border-b border-gray-100 px-4 pb-2">
           {kilde && (
             <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs text-green-800" data-testid="skjema-kilde">
               {kilde === "firma" ? t("timer.jobbSkjema.kildeFirma") : t("timer.jobbSkjema.kildeForrige")}
@@ -582,8 +583,7 @@ export function JobbSkjema({
         </div>
       )}
 
-      <div className={rad}>
-        <KortEtikett nr={KORT_RADER.fraTil} navn={t("timer.jobbSkjema.fraTil")} />
+      <KortRad nr={KORT_RADER.fraTil} navn={t("timer.jobbSkjema.fraTil")}>
         <div className="flex flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
             <input
@@ -641,10 +641,9 @@ export function JobbSkjema({
             </p>
           )}
         </div>
-      </div>
+      </KortRad>
 
-      <div className={rad}>
-        <KortEtikett nr={KORT_RADER.lonnsart} navn={t("timer.jobbSkjema.lonnsart")} />
+      <KortRad nr={KORT_RADER.lonnsart} navn={t("timer.jobbSkjema.lonnsart")}>
         {tilMangler || !regnet?.ok ? (
           <span className="text-sm text-gray-400">{tilMangler ? t("timer.jobbSkjema.kommerNaarTil") : "—"}</span>
         ) : (
@@ -724,10 +723,9 @@ export function JobbSkjema({
             })()}
           </div>
         )}
-      </div>
+      </KortRad>
 
-      <div className={rad}>
-        <KortEtikett nr={KORT_RADER.hvaGjorde} navn={`${t("timer.jobbSkjema.hvaGjorde")} *`} />
+      <KortRad nr={KORT_RADER.hvaGjorde} navn={`${t("timer.jobbSkjema.hvaGjorde")} *`}>
         <textarea
           aria-label={t("timer.jobbSkjema.hvaGjorde")}
           value={beskrivelse}
@@ -736,20 +734,19 @@ export function JobbSkjema({
           onBlur={lagreBeskrivelse}
           rows={2}
           placeholder={l1 ? t("timer.jobbSkjema.hvaGjordePlassholder") : t("timer.jobbSkjema.kommerNaarTil")}
-          className={`min-w-[16rem] flex-1 rounded border px-2 py-1 text-sm ${
+          className={`w-full min-w-[16rem] rounded border px-2 py-1 text-sm ${
             l1 && beskrivelse.trim() === "" ? "border-red-400" : "border-gray-300"
           } disabled:bg-gray-50`}
         />
-      </div>
+      </KortRad>
 
       {rader47.map((r) => (
-        <div key={r.nr} className={rad}>
-          <KortEtikett nr={r.nr} navn={r.etikett} />
-          <div className="min-w-0 flex-1">{l1 ? r.innhold : tom}</div>
-        </div>
+        <KortRad key={r.nr} nr={r.nr} navn={r.etikett}>
+          {l1 ? r.innhold : tom}
+        </KortRad>
       ))}
 
-      <div className="pt-2 text-xs" aria-live="polite">
+      <div className="px-4 pt-2 text-xs" aria-live="polite">
         {lagring === "lagrer" && <span className="text-gray-500">{t("timer.jobbSkjema.lagrer")}</span>}
         {lagring === "lagret" && !ulagret && <span className="text-green-700">{t("timer.jobbSkjema.lagret")}</span>}
         {(lagring === "feil" || (avvik && lagring !== "lagrer")) && (
