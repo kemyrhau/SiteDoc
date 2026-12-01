@@ -6,7 +6,7 @@ import { prismaMaskin } from "@sitedoc/db-maskin";
 import { prismaVarelager } from "@sitedoc/db-varelager";
 import { dagsseddelRouter } from "./timer/dagsseddel";
 import { sikreKortId } from "../services/timer/kortId";
-import { angreDelOppKort } from "../services/timer/angreDelOpp";
+import { angreDelOppKort, delOppKortInfo } from "../services/timer/angreDelOpp";
 
 /**
  * D2h (plan § 4.16 del H, Kenneth 2026-11-25) — «↶ Angre del opp» (`angreDelJobb`) mot EKTE
@@ -28,6 +28,7 @@ const ORG = id("01");
 const ARB = id("03");
 const ATT = id("04");
 const P1 = id("11");
+const P2 = id("12"); // runde 22 (c1): kort B byttes til dette prosjektet
 const ECO_TILL = id("31");
 const ORD = id("41");
 const AKT = id("43");
@@ -102,21 +103,21 @@ async function tilstand(sheetId: string) {
     prismaTimer.sheetTimer.findMany({
       where: { sheetId },
       select: {
-        id: true, kortId: true, externalCostObjectId: true, byggeplassId: true, fraTid: true, tilTid: true, timer: true, pauseMin: true,
+        id: true, kortId: true, projectId: true, externalCostObjectId: true, byggeplassId: true, fraTid: true, tilTid: true, timer: true, pauseMin: true,
         lonnsartId: true, parentRadId: true, attestertStatus: true, erReise: true,
       },
       orderBy: { id: "asc" },
     }),
     prismaTimer.sheetMachine.findMany({
       where: { sheetId },
-      select: { id: true, kortId: true, externalCostObjectId: true, byggeplassId: true, sheetTimerId: true, timer: true, attestertStatus: true },
+      select: { id: true, kortId: true, projectId: true, externalCostObjectId: true, byggeplassId: true, sheetTimerId: true, timer: true, attestertStatus: true },
       orderBy: { id: "asc" },
     }),
-    prismaTimer.sheetTillegg.findMany({ where: { sheetId }, select: { id: true, kortId: true, externalCostObjectId: true, byggeplassId: true }, orderBy: { id: "asc" } }),
-    prismaTimer.sheetUtlegg.findMany({ where: { sheetId }, select: { id: true, kortId: true, externalCostObjectId: true, byggeplassId: true }, orderBy: { id: "asc" } }),
+    prismaTimer.sheetTillegg.findMany({ where: { sheetId }, select: { id: true, kortId: true, projectId: true, externalCostObjectId: true, byggeplassId: true }, orderBy: { id: "asc" } }),
+    prismaTimer.sheetUtlegg.findMany({ where: { sheetId }, select: { id: true, kortId: true, projectId: true, externalCostObjectId: true, byggeplassId: true }, orderBy: { id: "asc" } }),
     prismaVarelager.vareforbruk.findMany({
       where: { dagsseddelId: sheetId },
-      select: { id: true, kortId: true, externalCostObjectId: true, byggeplassId: true, sheetTimerId: true, antall: true, attestertSnapshot: true },
+      select: { id: true, kortId: true, projectId: true, externalCostObjectId: true, byggeplassId: true, sheetTimerId: true, antall: true, attestertSnapshot: true },
       orderBy: { id: "asc" },
     }),
   ]);
@@ -148,9 +149,9 @@ async function ryddOpp() {
   await prismaTimer.aktivitet.deleteMany({ where: { id: AKT } });
   await prisma.activity.deleteMany({ where: { actorUserId: { in: BRUKERE } } });
   await prisma.externalCostObject.deleteMany({ where: { id: ECO_TILL } });
-  await prisma.projectModule.deleteMany({ where: { projectId: P1 } });
-  await prisma.projectMember.deleteMany({ where: { projectId: P1 } });
-  await prisma.project.deleteMany({ where: { id: P1 } });
+  await prisma.projectModule.deleteMany({ where: { projectId: { in: [P1, P2] } } });
+  await prisma.projectMember.deleteMany({ where: { projectId: { in: [P1, P2] } } });
+  await prisma.project.deleteMany({ where: { id: { in: [P1, P2] } } });
   await prisma.organizationSetting.deleteMany({ where: { organizationId: ORG } });
   await prisma.organizationModule.deleteMany({ where: { organizationId: ORG } });
   await prisma.organizationMember.deleteMany({ where: { organizationId: ORG } });
@@ -179,14 +180,21 @@ async function seed() {
     ],
   });
   await prisma.organizationSetting.create({ data: { organizationId: ORG, tillattRedigerVedAttestering: true } });
-  await prisma.project.create({ data: { id: P1, projectNumber: "D2H-1", name: "d2h P1", primaryOrganizationId: ORG } });
-  await prisma.projectMember.createMany({
+  await prisma.project.createMany({
     data: [
-      { userId: ARB, projectId: P1, role: "member" },
-      { userId: ATT, projectId: P1, role: "member", kanAttestere: true },
+      { id: P1, projectNumber: "D2H-1", name: "d2h P1", primaryOrganizationId: ORG },
+      { id: P2, projectNumber: "D2H-2", name: "d2h P2", primaryOrganizationId: ORG },
     ],
   });
-  await prisma.projectModule.create({ data: { projectId: P1, moduleSlug: "timer", organizationId: ORG, status: "aktiv" } });
+  await prisma.projectMember.createMany({
+    data: [P1, P2].flatMap((projectId) => [
+      { userId: ARB, projectId, role: "member" },
+      { userId: ATT, projectId, role: "member", kanAttestere: true },
+    ]),
+  });
+  await prisma.projectModule.createMany({
+    data: [P1, P2].map((projectId) => ({ projectId, moduleSlug: "timer", organizationId: ORG, status: "aktiv" })),
+  });
   await prisma.externalCostObject.create({
     data: { id: ECO_TILL, organizationId: ORG, projectId: P1, proAdmId: "TILL-001", kortNavn: "Tilleggsarbeid kantstein", kilde: "manuell", opprettetAvUserId: ATT },
   });
@@ -573,3 +581,21 @@ describe("RETUR 2026-12-01 vilkår 3 — isolasjon i flyttLinjeTilKort med mengd
     expect(await Promise.all(fremmede.map((f) => tilstand(f.sheetId)))).toEqual(fremmedFoer);
   });
 });
+
+/**
+ * Runde 22 (c1) hull 1: `flyttJobbTilSted` gir kort B ny kort-id ved prosjektbytte. Paret og
+ * «Angre del opp» følger kortet gjennom «jobb.sted-flyttet» (`kortIdNaa`).
+ */
+describe("runde 22 (c1) — paret følger kort B ved prosjektbytte", () => {
+  it("kort B byttes til P2: paret står med ny kort-id, angre-knappen står på den", async () => {
+    const d = await delMedToRader();
+    const r = await dag(ATT).flyttJobb({ sheetId: d.sheetId, kortId: d.kortB, projectId: P2, byggeplassId: null });
+    expect(r.kortId).not.toBe(d.kortB);
+    const info = await delOppKortInfo({ prisma, prismaTimer, prismaVarelager } as never, [d.sheetId]);
+    expect(info.par.get(d.sheetId)).toEqual([{ kortIdA: d.kortId, kortIdB: r.kortId }]);
+    expect(await knapper(d.sheetId)).toEqual([r.kortId]);
+    await angre(d.sheetId, r.kortId);
+    expect(await tilstand(d.sheetId)).toEqual(d.foer);
+  });
+});
+

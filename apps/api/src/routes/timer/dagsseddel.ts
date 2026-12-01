@@ -60,6 +60,9 @@ import {
   flyttPoster,
   vurderAngre,
   snapshotFoer,
+  deltLinjerFra,
+  deltPartnerI,
+  type DeltLinjeType,
   ANGRE_FEILTEKST,
   ANGRE_IKKE_SISTE,
   ANGRE_IKKE_DELT,
@@ -1696,6 +1699,28 @@ async function flyttLinje(
       return id;
     };
 
+    // Runde 22 (c1), delt linje: står den andre halvdelen alt i målkortet, legges mengden på den i
+    // stedet for å lage en ny linje — også når alt flyttes tilbake (én linje igjen, «Kost står
+    // splittet etter tilbakeflytt»). Kilden beholdes alltid (id-en angringen kjenner).
+    if ((input.radType === "vare" || input.radType === "tillegg" || input.radType === "maskin") && kilde.antall !== undefined) {
+      const g = (await lastAngreGrunnlag(ctx, [sheet.id])).get(sheet.id);
+      const p = deltPartnerI(g, input.radType, kilde.id, input.tilKortId);
+      if (p) {
+        const m = delvis ? delvis.tilB : kilde.antall;
+        const partner = await lesDeltAntall(ctx, input.radType, p.partnerId);
+        const igjen = rund2(kilde.antall - m);
+        const inn = rund2(partner + m);
+        const [antallA, antallB] = p.aId === kilde.id ? [igjen, inn] : [inn, igjen];
+        await skrivFordeling(ctx, sheet.id, input.radType, p.aId, p.bId, antallA, antallB);
+        await touchSedel(pt, sheet.id);
+        await loggFlytting(ctx, sheet, kilde.projectId, {
+          radType: input.radType, radId: kilde.id, fraKortId: kilde.kortId, tilKortId: input.tilKortId,
+          mengde: m, nyId: null, sammenMed: p.partnerId, fraSheetTimerId,
+        });
+        return { tilKortId: input.tilKortId, nyId: null };
+      }
+    }
+
     // Vare: bare varelager-basen skrives, i én transaksjon der — ingen halv tilstand mellom basene.
     if (input.radType === "vare") {
       const mengde = delvis ? delvis.tilB : (kilde.antall ?? 0);
@@ -1802,6 +1827,87 @@ async function flyttLinje(
       fraSheetTimerId, ...(delvis ? { mengde: delvis.tilB, nyId } : {}),
     });
     return { tilKortId: mal.kortId, nyId };
+}
+
+const rund2 = (n: number) => Math.round(n * 100) / 100;
+
+/** Mengden på en linje som kan stå delt: vare/tillegg antall, maskinens timer. */
+async function lesDeltAntall(ctx: InnloggetCtx, radType: DeltLinjeType, id: string): Promise<number> {
+  if (radType === "vare") return Number((await ctx.prismaVarelager.vareforbruk.findUniqueOrThrow({ where: { id } })).antall);
+  if (radType === "tillegg") return Number((await ctx.prismaTimer.sheetTillegg.findUniqueOrThrow({ where: { id } })).antall);
+  return Number((await ctx.prismaTimer.sheetMachine.findUniqueOrThrow({ where: { id } })).timer);
+}
+
+/**
+ * Runde 22 (c1), delt linje: skriver en ny fordeling av en delt linje (`aId` kilden, `bId` den nye
+ * halvdelen; kalleren har låst summen). Blir én halvdel 0, står én linje igjen: kilden beholdes og
+ * får hele mengden — med halvdelens plass (kort, prosjekt, underprosjekt, byggeplass, timerad) når
+ * det er A som blir 0 (Kenneth/orkestrator svar 3: «slett A-linjen, så det blir én linje i B»).
+ * Maskinen kjører vakten «fører ≤ arbeid» i samme transaksjon.
+ */
+async function skrivFordeling(
+  ctx: InnloggetCtx,
+  sheetId: string,
+  radType: DeltLinjeType,
+  aId: string,
+  bId: string,
+  antallA: number,
+  antallB: number,
+): Promise<void> {
+  const total = rund2(antallA + antallB);
+  if (radType === "vare") {
+    await ctx.prismaVarelager.$transaction(async (vtx) => {
+      const b = await vtx.vareforbruk.findUniqueOrThrow({ where: { id: bId } });
+      if (antallB <= 0 || antallA <= 0) {
+        const plass = antallA <= 0
+          ? { kortId: b.kortId, projectId: b.projectId, externalCostObjectId: b.externalCostObjectId, byggeplassId: b.byggeplassId, sheetTimerId: b.sheetTimerId }
+          : {};
+        await vtx.vareforbruk.update({ where: { id: aId }, data: { antall: total, ...plass } });
+        await vtx.vareforbruk.delete({ where: { id: bId } });
+        return;
+      }
+      await vtx.vareforbruk.update({ where: { id: aId }, data: { antall: antallA } });
+      await vtx.vareforbruk.update({ where: { id: bId }, data: { antall: antallB } });
+    });
+    return;
+  }
+  const naa = new Date();
+  await ctx.prismaTimer.$transaction(async (tx) => {
+    const maskinFoer = await lesMaskinJobbTilstand(tx, ctx.prismaMaskin, sheetId);
+    if (radType === "tillegg") {
+      const a = await tx.sheetTillegg.findUniqueOrThrow({ where: { id: aId } });
+      const b = await tx.sheetTillegg.findUniqueOrThrow({ where: { id: bId } });
+      await tx.sheetRadHistorikk.create({ data: byggHistorikkPost("tillegg", a, ctx.userId, naa) });
+      await tx.sheetRadHistorikk.create({ data: byggHistorikkPost("tillegg", b, ctx.userId, naa) });
+      if (antallB <= 0 || antallA <= 0) {
+        const plass = antallA <= 0
+          ? { kortId: b.kortId, projectId: b.projectId, externalCostObjectId: b.externalCostObjectId, byggeplassId: b.byggeplassId, sheetTimerId: b.sheetTimerId }
+          : {};
+        await tx.sheetTillegg.update({ where: { id: aId }, data: { antall: total, ...plass } });
+        await tx.sheetTillegg.delete({ where: { id: bId } });
+      } else {
+        await tx.sheetTillegg.update({ where: { id: aId }, data: { antall: antallA } });
+        await tx.sheetTillegg.update({ where: { id: bId }, data: { antall: antallB } });
+      }
+    } else {
+      const a = await tx.sheetMachine.findUniqueOrThrow({ where: { id: aId } });
+      const b = await tx.sheetMachine.findUniqueOrThrow({ where: { id: bId } });
+      await tx.sheetRadHistorikk.create({ data: byggHistorikkPost("maskin", a, ctx.userId, naa) });
+      await tx.sheetRadHistorikk.create({ data: byggHistorikkPost("maskin", b, ctx.userId, naa) });
+      if (antallB <= 0 || antallA <= 0) {
+        const plass = antallA <= 0
+          ? { kortId: b.kortId, projectId: b.projectId, externalCostObjectId: b.externalCostObjectId, byggeplassId: b.byggeplassId, sheetTimerId: b.sheetTimerId }
+          : {};
+        await tx.sheetMachine.update({ where: { id: aId }, data: { timer: total, ...plass } });
+        await tx.sheetMachine.delete({ where: { id: bId } });
+      } else {
+        await tx.sheetMachine.update({ where: { id: aId }, data: { timer: antallA } });
+        await tx.sheetMachine.update({ where: { id: bId }, data: { timer: antallB } });
+      }
+    }
+    await sikreKortId(tx, sheetId);
+    await krevIngenNyeMaskinBrudd(tx, ctx.prismaMaskin, sheetId, maskinFoer);
+  });
 }
 
 /**
@@ -6296,7 +6402,7 @@ export const dagsseddelRouter = router({
       // «Del opp»: parene for alle som ser dagen; «↶ Angre» bare for eieren på redigerbar dag.
       const delOppInfo = await delOppKortInfo(ctx, [sheet.id], venterFor(true));
       const eierRedigerer = sheet.userId === ctx.userId && erRedigerbar(sheet.status);
-      const delOpp = { par: delOppInfo.par, angre: eierRedigerer ? delOppInfo.angre : new Map<string, string[]>() };
+      const delOpp = { par: delOppInfo.par, delt: delOppInfo.delt, angre: eierRedigerer ? delOppInfo.angre : new Map<string, string[]>() };
       return {
         ...sheet,
         aktivitet,
@@ -6315,6 +6421,8 @@ export const dagsseddelRouter = router({
         angreDelOppKort: delOpp.angre.get(sheet.id) ?? [],
         // Kortparene fra «Del opp» (A/B), lest fra loggen — vises også etter omlasting.
         delOppPar: delOpp.par.get(sheet.id) ?? [],
+        // Runde 22 (c1): de delte linjene («A [x] · B y»).
+        deltLinjer: delOpp.delt.get(sheet.id) ?? [],
       };
     }),
 
@@ -9980,6 +10088,7 @@ export const dagsseddelRouter = router({
           utenProsjektAttesteresAv: utenProsjektAttesteresAv(s.timer, fravaerRett.get(s.id) ?? false),
           angreDelOppKort: angreKort.get(s.id) ?? [],
           delOppPar: delOpp.par.get(s.id) ?? [],
+          deltLinjer: delOpp.delt.get(s.id) ?? [],
           // w7 (B15): sedelen er den innloggedes egen og firmaet sier Nei — PC/telefon skjuler knappene.
           egneTimer: egne.has(s.id),
           timer: timerMedProsjekt,
@@ -10420,7 +10529,7 @@ export const dagsseddelRouter = router({
         // D2h: kortene som får «↶ Angre del opp».
         ...(await (async () => {
           const d = await delOppKortInfo(ctx, [sheet.id]);
-          return { angreDelOppKort: d.angre.get(sheet.id) ?? [], delOppPar: d.par.get(sheet.id) ?? [] };
+          return { angreDelOppKort: d.angre.get(sheet.id) ?? [], delOppPar: d.par.get(sheet.id) ?? [], deltLinjer: d.delt.get(sheet.id) ?? [] };
         })()),
         // w7 (B15): sedelen er den innloggedes egen og firmaet sier Nei — lesing er lov (B18 A).
         egneTimer: (await egneSperredeSedler([sheet], ctx.userId)).has(sheet.id),
@@ -11097,6 +11206,77 @@ export const dagsseddelRouter = router({
    * A og B, radene «Del opp» skrev er urørt, og B har ingen linjer fra et tredje kort
    * (`vurderAngre`). Ingen bekreftelse — angringen kan gjøres om med «Del opp».
    */
+  /**
+   * Runde 22 (c1), Kenneth 01.12 «delt linje ja»: «A [x] · B y» — ny fordeling av en delt linje.
+   * Summen er låst (B = summen − x). x = summen sletter B; x = 0 gir én linje i B. Samme port som
+   * flytting i paret (`krevDelJobbTilgang`), begge halvdelene må vente.
+   */
+  fordelDeltLinje: protectedProcedure
+    .input(z.object({
+      sheetId: z.string().uuid(),
+      radType: z.enum(["vare", "tillegg", "maskin"]),
+      aId: z.string().uuid(),
+      bId: z.string().uuid(),
+      antallA: z.number().min(0),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const sheet = await ctx.prismaTimer.dailySheet.findUnique({
+        where: { id: input.sheetId },
+        select: { id: true, organizationId: true, status: true, userId: true },
+      });
+      if (!sheet) throw new TRPCError({ code: "NOT_FOUND" });
+      const g = (await lastAngreGrunnlag(ctx, [sheet.id])).get(sheet.id);
+      const delt = g ? deltLinjerFra(g) : [];
+      if (!delt.some((d) => d.radType === input.radType && d.aId === input.aId && d.bId === input.bId)) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Linja er ikke delt lenger. Last siden på nytt." });
+      }
+      // Halvdelene: prosjekt og om de venter (vare: ikke attestert; tillegg/maskin: status).
+      const les = async (id: string): Promise<{ projectId: string | null; antall: number; status: string | null; vare: boolean; attestert: boolean }> => {
+        if (input.radType === "vare") {
+          const v = await ctx.prismaVarelager.vareforbruk.findFirstOrThrow({ where: { id, dagsseddelId: sheet.id } });
+          return { projectId: v.projectId, antall: Number(v.antall), status: null, vare: true, attestert: v.attestertSnapshot !== null };
+        }
+        const r = input.radType === "tillegg"
+          ? await ctx.prismaTimer.sheetTillegg.findFirstOrThrow({ where: { id, sheetId: sheet.id } }).then((x) => ({ projectId: x.projectId, antall: Number(x.antall), status: x.attestertStatus }))
+          : await ctx.prismaTimer.sheetMachine.findFirstOrThrow({ where: { id, sheetId: sheet.id } }).then((x) => ({ projectId: x.projectId, antall: Number(x.timer), status: x.attestertStatus }));
+        return { ...r, vare: false, attestert: false };
+      };
+      const [a, b] = await Promise.all([les(input.aId), les(input.bId)]);
+      if (!a.projectId || !b.projectId) throw new TRPCError({ code: "BAD_REQUEST", message: "Linjer uten prosjekt kan ikke fordeles" });
+      const { eier } = await krevDelJobbTilgang(ctx, sheet, a.projectId, "Kun innsendte dagssedler kan rettes");
+      if (b.projectId !== a.projectId) await krevDelJobbTilgang(ctx, sheet, b.projectId, "Kun innsendte dagssedler kan rettes");
+      const venter = venterFor(eier);
+      const venterL = (l: typeof a) => (l.vare ? !l.attestert : venter(l.status));
+      if (!venterL(a) || !venterL(b)) {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Bare linjer som venter på attestering kan fordeles. Gjenåpne linja først." });
+      }
+      const total = rund2(a.antall + b.antall);
+      const antallA = rund2(input.antallA);
+      if (antallA > total) {
+        const maks = tallNb(total);
+        throw nokkelFeil("BAD_REQUEST", `Mengden må være mellom 0 og ${maks}`, "timer.delOpp.feil.fordelingUtenfor", { maks });
+      }
+      const antallB = rund2(total - antallA);
+      await skrivFordeling(ctx, sheet.id, input.radType, input.aId, input.bId, antallA, antallB);
+      await touchSedel(ctx.prismaTimer, sheet.id);
+      try {
+        await prisma.activity.create({
+          data: {
+            actorUserId: ctx.userId,
+            organizationId: sheet.organizationId,
+            projectId: a.projectId,
+            targetType: "DailySheet",
+            targetId: sheet.id,
+            action: "fordel_delt_linje",
+            payload: { sedelEier: sheet.userId, radType: input.radType, aId: input.aId, bId: input.bId, antallA, antallB } as Prisma.InputJsonValue,
+          },
+        });
+      } catch {
+        // Ikke-blokkerende — fordelingen er lagret.
+      }
+      return { antallA, antallB };
+    }),
+
   angreDelJobb: protectedProcedure
     .input(z.object({ sheetId: z.string().uuid(), kortId: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
@@ -11125,10 +11305,12 @@ export const dagsseddelRouter = router({
         return s;
       };
       const str = (x: unknown) => (typeof x === "string" ? x : null);
-      // Kort A sitt sted (underprosjekt og byggeplass) slik det var før delingen.
+      // Kort A sitt sted (prosjekt, underprosjekt og byggeplass) slik det var før delingen. Prosjektet
+      // tas med (runde 22 c1): kort B kan ha byttet prosjekt etter delingen (`jobb.sted-flyttet`).
       const forsteSnap = snap("timer", (o.delt[0] ?? o.tilB[0])!);
       const aMal = {
         kortId: o.kortIdA,
+        projectId: str(forsteSnap.projectId) ?? projectId,
         externalCostObjectId: str(forsteSnap.externalCostObjectId),
         byggeplassId: str(forsteSnap.byggeplassId),
       };
@@ -11157,7 +11339,12 @@ export const dagsseddelRouter = router({
           await hist("timer", await tx.sheetTimer.findUniqueOrThrow({ where: { id } }));
           const ny = await tx.sheetTimer.update({
             where: { id },
-            data: { kortId: o.kortIdA, externalCostObjectId: str(s.externalCostObjectId), byggeplassId: str(s.byggeplassId) },
+            data: {
+              kortId: o.kortIdA,
+              projectId: str(s.projectId) ?? aMal.projectId,
+              externalCostObjectId: str(s.externalCostObjectId),
+              byggeplassId: str(s.byggeplassId),
+            },
           });
           etterPrRad[id] = korrigerbareVerdier("timer", ny);
         }
@@ -11181,22 +11368,26 @@ export const dagsseddelRouter = router({
           const s = snap("maskin", md.id);
           const m = await tx.sheetMachine.findUniqueOrThrow({ where: { id: md.id } });
           await hist("maskin", m);
-          const ny = md.nyId
+          // Runde 22 (c1): A-delen kan ha tatt B-delens plass (delt linje, x = 0) — den får også
+          // plassen fra før delingen da.
+          const ny = md.nyId && m.kortId === o.kortIdA
             ? await tx.sheetMachine.update({ where: { id: m.id }, data: { timer: String(s.timer ?? 0) } })
             : await tx.sheetMachine.update({
                 where: { id: m.id },
                 data: {
+                  ...(md.nyId ? { timer: String(s.timer ?? 0) } : {}),
                   kortId: o.kortIdA,
+                  projectId: str(s.projectId) ?? aMal.projectId,
                   externalCostObjectId: str(s.externalCostObjectId),
                   byggeplassId: str(s.byggeplassId),
                   sheetTimerId: str(s.sheetTimerId) && aIder.has(str(s.sheetTimerId)!) ? str(s.sheetTimerId) : radIA(m),
                 },
               });
           etterPrRad[ny.id] = korrigerbareVerdier("maskin", ny);
-          if (md.nyId) {
-            const b = await tx.sheetMachine.findUniqueOrThrow({ where: { id: md.nyId } });
+          const b = md.nyId ? await tx.sheetMachine.findUnique({ where: { id: md.nyId } }) : null;
+          if (b) {
             slettet.push({ radType: "maskin", snapshot: JSON.parse(JSON.stringify(b)) as unknown });
-            await tx.sheetMachine.delete({ where: { id: md.nyId } });
+            await tx.sheetMachine.delete({ where: { id: b.id } });
           }
         }
         for (const mo of o.maskinOmkoblet) {
@@ -11281,7 +11472,7 @@ export const dagsseddelRouter = router({
             await tx.$executeRaw`DELETE FROM "varelager"."vareforbruk" WHERE "id" = ${l.id}`;
           } else {
             await tx.$executeRaw`UPDATE "varelager"."vareforbruk"
-              SET "kort_id" = ${o.kortIdA}, "external_cost_object_id" = ${aMal.externalCostObjectId},
+              SET "kort_id" = ${o.kortIdA}, "project_id" = ${aMal.projectId}, "external_cost_object_id" = ${aMal.externalCostObjectId},
                   "byggeplass_id" = ${aMal.byggeplassId}, "sheet_timer_id" = ${kobling(l, vareRad)}, "updated_at" = now()
               WHERE "id" = ${l.id}`;
           }

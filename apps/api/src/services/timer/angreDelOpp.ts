@@ -126,6 +126,28 @@ export function snapshotFoer(
   return treff ? ((treff.snapshot ?? {}) as Record<string, unknown>) : null;
 }
 
+/**
+ * Runde 22 (c1): «jobb.sted-flyttet» (prosjekt- eller byggeplassbytte, `flyttJobbTilSted`) gir
+ * kortet ny kort-id. Kort-id-en en post nevner, følges gjennom byttene som kom ETTER posten, så
+ * paret og «Angre del opp» følger kortet (Kenneth: paret beholdes som par).
+ */
+export function kortIdNaa(poster: readonly LoggPost[]): (kortId: string, etter: Date) => string {
+  const bytter = poster
+    .filter((p) => p.action === "jobb.sted-flyttet")
+    .flatMap((p) => {
+      const pl = (p.payload ?? {}) as Record<string, unknown>;
+      const fra = streng(pl.fraKortId);
+      const til = streng(pl.kortId);
+      return fra && til && fra !== til ? [{ fra, til, ved: p.createdAt.getTime() }] : [];
+    })
+    .sort((a, b) => a.ved - b.ved);
+  return (kortId, etter) => {
+    let k = kortId;
+    for (const b of bytter) if (b.ved >= etter.getTime() && b.fra === k) k = b.til;
+    return k;
+  };
+}
+
 /** «Del opp»-postene som ikke er angret, eldste først. */
 export function delOppOpphav(
   poster: readonly LoggPost[],
@@ -136,6 +158,7 @@ export function delOppOpphav(
     poster.filter((p) => p.action === "angre_del_jobb").map((p) => streng((p.payload as Record<string, unknown> | null)?.delJobbId)),
   );
   const ut: DelOppOpphav[] = [];
+  const naa = kortIdNaa(poster);
   for (const p of [...poster].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())) {
     if (p.action !== "del_jobb" || angret.has(p.id)) continue;
     const pl = (p.payload ?? {}) as Record<string, unknown>;
@@ -143,10 +166,12 @@ export function delOppOpphav(
     const tilB = strenger(pl.tilB);
     const etterPrRad = (pl.etterPrRad ?? {}) as Record<string, Record<string, unknown>>;
     const forsteSnap = [...delt, ...tilB].map((id) => snapshotFoer(historikk, "timer", id, p.createdAt)).find(Boolean);
-    const kortIdA = streng(pl.kortIdA) ?? streng(forsteSnap?.kortId);
-    if (!kortIdA) continue;
+    const kortIdAVed = streng(pl.kortIdA) ?? streng(forsteSnap?.kortId);
+    if (!kortIdAVed) continue;
+    const kortIdA = naa(kortIdAVed, p.createdAt);
+    const kortIdBVed = streng(pl.kortIdB);
     const kortIdB =
-      streng(pl.kortIdB) ??
+      (kortIdBVed ? naa(kortIdBVed, p.createdAt) : null) ??
       timer.find((r) => tilB.includes(r.id))?.kortId ??
       timer.find((r) => r.parentRadId && delt.includes(r.parentRadId) && r.kortId !== kortIdA && r.id in etterPrRad)?.kortId ??
       null;
@@ -188,6 +213,7 @@ export function finnAngreOpphav(
 
 /** «→ Kort B»-postene (`flytt_linje`) etter delingen. */
 export function flyttPoster(poster: readonly LoggPost[], etter: Date): FlyttPost[] {
+  const naa = kortIdNaa(poster);
   return poster
     .filter((p) => p.action === "flytt_linje" && p.createdAt.getTime() >= etter.getTime())
     .flatMap((p): FlyttPost[] => {
@@ -197,8 +223,10 @@ export function flyttPoster(poster: readonly LoggPost[], etter: Date): FlyttPost
       const tilKortId = streng(pl.tilKortId);
       if (!radId || !tilKortId || !["maskin", "tillegg", "utlegg", "reise", "vare"].includes(radType)) return [];
       const mengde = typeof pl.mengde === "number" ? pl.mengde : null;
+      const fraKortId = streng(pl.fraKortId);
       return [{
-        radType, radId, nyId: streng(pl.nyId), fraKortId: streng(pl.fraKortId), tilKortId, ved: p.createdAt,
+        radType, radId, nyId: streng(pl.nyId), fraKortId: fraKortId ? naa(fraKortId, p.createdAt) : null,
+        tilKortId: naa(tilKortId, p.createdAt), ved: p.createdAt,
         mengde, fraSheetTimerId: streng(pl.fraSheetTimerId),
       }];
     })
@@ -274,22 +302,34 @@ export function vurderAngre(
     flyttetFra.has(m.id) ? { ...m, timer: Number(m.timer) + flyttetFra.get(m.id)! } : m;
   for (const m of o.maskinDelt) {
     const a = maskinPr.get(m.id);
-    if (!a || !iKort(a.kortId) || !urort(medFlyttet(a), o.etterPrRad[m.id], ["timer"])) return { feil: "rettet" };
-    if (m.nyId) {
-      const b = maskinPr.get(m.nyId);
-      if (!b || !iKort(b.kortId) || !urort(b, o.etterPrRad[m.nyId], ["timer"])) return { feil: "rettet" };
+    if (!a || !iKort(a.kortId)) return { feil: "rettet" };
+    if (!m.nyId) {
+      if (!urort(medFlyttet(a), o.etterPrRad[m.id], ["timer"])) return { feil: "rettet" };
+      continue;
     }
+    // Runde 22 (c1), delt linje: timene kan være fordelt på nytt mellom A- og B-delen («A [x] · B y»),
+    // og B-delen kan være slått inn i A. Angringen gir A timene fra før delingen og sletter B, så
+    // det som teller er summen.
+    const b = maskinPr.get(m.nyId);
+    if (b && !iKort(b.kortId)) return { feil: "rettet" };
+    const naaSum = Number(medFlyttet(a).timer) + (b ? Number(b.timer) : 0);
+    const delSum = Number(o.etterPrRad[m.id]?.timer ?? NaN) + Number(o.etterPrRad[m.nyId]?.timer ?? NaN);
+    if (norm(naaSum) !== norm(delSum)) return { feil: "rettet" };
   }
 
   // Linjene i B som ikke kom fra delingen: flyttet fra A etterpå (tilbake til A), ellers et tredje kort.
-  const egne = new Set<string>([...bDeler, ...o.tilB, ...o.maskinDelt.map((m) => m.nyId ?? m.id)]);
+  // Vinduets maskindeling: begge delene skrives av angringen (A-delen kan ha tatt B-delens plass).
+  const egne = new Set<string>([...bDeler, ...o.tilB, ...o.maskinDelt.flatMap((m) => (m.nyId ? [m.id, m.nyId] : [m.id]))]);
   const varePr = new Map(t.varer.map((v) => [v.id, v]));
   const tilleggPr = new Map(t.tillegg.map((r) => [r.id, r]));
-  // Kilden en delvis flyttet linje slås sammen med: står i A og venter.
+  // Kilden en delvis flyttet linje slås sammen med: står i A, eller i B og kommer tilbake med
+  // angringen (runde 22 c1: kilden flyttet helt til B etterpå), og venter. En linje «Del opp»
+  // selv la i B (`egne`), slettes eller flyttes av angringen og er aldri kilden.
+  const iAngring = (k: { id: string; kortId: string | null }) => k.kortId === A || (k.kortId === B && !egne.has(k.id));
   const kildeVenter = (radType: FlyttPost["radType"], id: string): boolean => {
-    if (radType === "vare") { const k = varePr.get(id); return !!k && k.kortId === A && k.venter; }
-    if (radType === "tillegg") { const k = tilleggPr.get(id); return !!k && k.kortId === A && linjeVenter(k.attestertStatus); }
-    if (radType === "maskin") { const k = maskinPr.get(id); return !!k && k.kortId === A && linjeVenter(k.attestertStatus); }
+    if (radType === "vare") { const k = varePr.get(id); return !!k && iAngring(k) && k.venter; }
+    if (radType === "tillegg") { const k = tilleggPr.get(id); return !!k && iAngring(k) && linjeVenter(k.attestertStatus); }
+    if (radType === "maskin") { const k = maskinPr.get(id); return !!k && iAngring(k) && linjeVenter(k.attestertStatus); }
     return false;
   };
   const innFlyttet: InnFlyttet[] = [];
@@ -308,6 +348,19 @@ export function vurderAngre(
     // står i A og venter (Kenneth 2026-11-30: angre legger mengden tilbake på linja den kom fra).
     const slaaSammenMed = inn.nyId === l.id && kildeVenter(l.radType, inn.radId) ? inn.radId : null;
     innFlyttet.push({ radType: l.radType, id: l.id, slaaSammenMed, fraSheetTimerId: inn.fraSheetTimerId });
+  }
+  // Runde 22 c1 (hull: «Tillegg slås ikke sammen igjen ved Angre»): begge halvdelene av en delvis
+  // flyttet linje står alt i A (den nye flyttet tilbake hel). Angringen slår dem sammen på kilden.
+  const flyttetInn = new Set(innFlyttet.map((l) => l.id));
+  const iA = (radType: FlyttPost["radType"], id: string) =>
+    (radType === "vare" ? varePr.get(id) : radType === "tillegg" ? tilleggPr.get(id) : radType === "maskin" ? maskinPr.get(id) : undefined)?.kortId === A;
+  for (const f of flytt) {
+    if (!f.nyId || f.mengde === null || f.fraKortId !== A || f.tilKortId !== B) continue;
+    if (f.radType !== "vare" && f.radType !== "tillegg" && f.radType !== "maskin") continue;
+    if (flyttetInn.has(f.nyId) || !iA(f.radType, f.nyId) || !kildeVenter(f.radType, f.radId) || !iA(f.radType, f.radId)) continue;
+    if (!kildeVenter(f.radType, f.nyId)) continue;
+    innFlyttet.push({ radType: f.radType, id: f.nyId, slaaSammenMed: f.radId, fraSheetTimerId: null });
+    flyttetInn.add(f.nyId);
   }
   return { plan: { bDeler, innFlyttet } };
 }
@@ -332,11 +385,18 @@ export async function lastAngreGrunnlag(k: Klienter, sheetIds: readonly string[]
   const ut = new Map<string, AngreGrunnlag>();
   if (sheetIds.length === 0) return ut;
   const logg = (await k.prisma.activity.findMany({
-    where: { targetType: "DailySheet", targetId: { in: [...sheetIds] }, action: { in: ["del_jobb", "angre_del_jobb", "flytt_linje"] } },
+    where: { targetType: "DailySheet", targetId: { in: [...sheetIds] }, action: { in: ["del_jobb", "angre_del_jobb", "flytt_linje", "jobb.sted-flyttet"] } },
     select: { id: true, targetId: true, action: true, payload: true, createdAt: true },
     orderBy: { createdAt: "asc" },
   })) as (LoggPost & { targetId: string })[];
-  const medDeling = [...new Set(logg.filter((l) => l.action === "del_jobb").map((l) => l.targetId))];
+  // Runde 22 (c1): også sedler med delvis flyttede linjer (`flytt_linje` med `nyId`) — delt linje.
+  const medDeling = [
+    ...new Set(
+      logg
+        .filter((l) => l.action === "del_jobb" || (l.action === "flytt_linje" && !!streng((l.payload as Record<string, unknown> | null)?.nyId)))
+        .map((l) => l.targetId),
+    ),
+  ];
   if (medDeling.length === 0) return ut;
 
   const ikkeErstattet = { attestertStatus: { not: "erstattet" } } as const;
@@ -394,19 +454,87 @@ export function delOppParFra(g: AngreGrunnlag): DelOppPar[] {
     .map((o) => ({ kortIdA: o.kortIdA, kortIdB: o.kortIdB }));
 }
 
-/** Parene og kortene med «↶ Angre del opp» pr. sedel — én lesing av loggen. */
+/** Linjetypene med mengde som kan stå delt mellom to kort (vare/tillegg antall, maskinens timer). */
+export type DeltLinjeType = "vare" | "tillegg" | "maskin";
+/**
+ * Runde 22 (c1), Kenneth 01.12 «delt linje ja»: en linje som er delt mellom to kort. `aId` er linja
+ * som var (kilden), `bId` halvdelen som ble laget. Begge finnes og står i hvert sitt kort.
+ */
+export type DeltLinje = { radType: DeltLinjeType | "timer"; aId: string; bId: string };
+
+/**
+ * De delte linjene pr. sedel, lest fra loggen uten ny kolonne: «flytt y enh» (`flytt_linje` med
+ * `nyId`), maskinen «Del opp» delte (`del_jobb` `maskinDelt`) og timeraden «Del opp» delte (bare
+ * merket «Delt», Kenneth steg 10: «markør som viser hvilke to rader som ble delt»). Vare har ingen `parentRadId`, så
+ * loggen er den felles kilden. Et par der én halvdel er borte eller begge står i samme kort, er
+ * ikke delt lenger.
+ */
+export function deltLinjerFra(g: AngreGrunnlag): DeltLinje[] {
+  const t = g.tilstand;
+  const kortFor = (radType: DeltLinje["radType"], id: string): string | null =>
+    (radType === "vare" ? t.varer : radType === "tillegg" ? t.tillegg : radType === "timer" ? t.timer : t.maskiner).find((r) => r.id === id)?.kortId ?? null;
+  const ut: DeltLinje[] = [];
+  const sett = new Set<string>();
+  const legg = (radType: DeltLinje["radType"], aId: string, bId: string) => {
+    const ka = kortFor(radType, aId);
+    const kb = kortFor(radType, bId);
+    const n = `${radType}:${aId}:${bId}`;
+    if (!ka || !kb || ka === kb || sett.has(n)) return;
+    sett.add(n);
+    ut.push({ radType, aId, bId });
+  };
+  for (const o of g.opphav) {
+    for (const d of o.delt) {
+      const b = t.timer.find((r) => r.parentRadId === d && r.id in o.etterPrRad);
+      if (b) legg("timer", d, b.id);
+    }
+    for (const m of o.maskinDelt) if (m.nyId) legg("maskin", m.id, m.nyId);
+  }
+  for (const p of g.poster) {
+    if (p.action !== "flytt_linje") continue;
+    const pl = (p.payload ?? {}) as Record<string, unknown>;
+    const radType = pl.radType;
+    const aId = streng(pl.radId);
+    const bId = streng(pl.nyId);
+    if ((radType === "vare" || radType === "tillegg" || radType === "maskin") && aId && bId) legg(radType, aId, bId);
+  }
+  return ut;
+}
+
+/** Den delte linja `id` står i, med halvdelen i `kortId` (ellers null). */
+export function deltPartnerI(
+  g: AngreGrunnlag | undefined,
+  radType: DeltLinjeType,
+  id: string,
+  kortId: string,
+): (DeltLinje & { partnerId: string }) | null {
+  if (!g) return null;
+  const kortFor = (x: string) =>
+    (radType === "vare" ? g.tilstand.varer : radType === "tillegg" ? g.tilstand.tillegg : g.tilstand.maskiner).find((r) => r.id === x)?.kortId;
+  for (const d of [...deltLinjerFra(g)].reverse()) {
+    if (d.radType !== radType || (d.aId !== id && d.bId !== id)) continue;
+    const partnerId = d.aId === id ? d.bId : d.aId;
+    if (kortFor(partnerId) === kortId) return { ...d, partnerId };
+  }
+  return null;
+}
+
+/** Parene, de delte linjene og kortene med «↶ Angre del opp» pr. sedel — én lesing av loggen. */
 export async function delOppKortInfo(
   k: Klienter,
   sheetIds: readonly string[],
   linjeVenter?: (status: string | null) => boolean,
-): Promise<{ angre: Map<string, string[]>; par: Map<string, DelOppPar[]> }> {
+): Promise<{ angre: Map<string, string[]>; par: Map<string, DelOppPar[]>; delt: Map<string, DeltLinje[]> }> {
   const grunnlag = await lastAngreGrunnlag(k, sheetIds);
   const par = new Map<string, DelOppPar[]>();
+  const delt = new Map<string, DeltLinje[]>();
   for (const [sheetId, g] of grunnlag) {
     const p = delOppParFra(g);
     if (p.length > 0) par.set(sheetId, p);
+    const d = deltLinjerFra(g);
+    if (d.length > 0) delt.set(sheetId, d);
   }
-  return { angre: angreKortFra(grunnlag, linjeVenter), par };
+  return { angre: angreKortFra(grunnlag, linjeVenter), par, delt };
 }
 
 /** Kort-id-ene som får «↶ Angre del opp» pr. sedel (lista og detaljen). */

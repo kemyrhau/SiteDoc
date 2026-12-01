@@ -5,3 +5,4 @@ export { FlyttTilKort, FlyttKnapp, MengdeFlyttSkjema, useFlyttTilKort, maalTekst
 export { AngreDelOpp } from "./AngreDelOpp";
 export { useDelOppPar, synligePar, rolleIPar, partnerIPar, type DelPar, type ParRolle, type DelOppParServer, type DelOppParTilstand } from "./useDelOppPar";
 export { StedVelger, nyReiseTid, type SkjemaReise } from "./StedVelger";
+export { DeltLinjeFelt, DeltMerke, finnDelt, type DeltLinjeServer, type DeltOppslag, type DeltRadType } from "./DeltLinjeFelt";

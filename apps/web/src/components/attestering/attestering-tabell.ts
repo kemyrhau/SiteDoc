@@ -125,6 +125,8 @@ export type AttSedel = {
   angreDelOppKort?: string[];
   /** § 4.21 E: kortparene etter «Del opp» (fra loggen, `delOppParFra`) — `useDelOppPar` leser dem. */
   delOppPar?: { kortIdA: string; kortIdB: string }[];
+  /** Runde 22 (c1): de delte linjene (fra loggen, `deltLinjerFra`) — «Kort A [x] · Kort B y» og «Delt». */
+  deltLinjer?: { radType: "vare" | "tillegg" | "maskin" | "timer"; aId: string; bId: string }[];
   /** w7 (B15): sedelen er attestantens egen og firmaet sier Nei — vises, men kan ikke attesteres/rettes. */
   egneTimer?: boolean;
   /** w10a (A6): dagens «Kommentar» (`DailySheet.beskrivelse`), vist i kortet som «Kommentar til dagen». */

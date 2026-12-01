@@ -104,7 +104,7 @@ import { BeskrivelseHover, jobbensBeskrivelser } from "@/components/timer/Beskri
 import { ReiseKort } from "./ReiseKort";
 import { SlettDeltReise, midnattTekst } from "@/components/timer/SlettDeltReise";
 import { JobbSkjema } from "./JobbSkjema";
-import { AngreDelOpp, DelOppKnapp, DelOppKortPar, DelOppVindu, FlyttTilKort, KortRolleMerke, useDelOppPar, type DelOppParTilstand, type FlyttMengde, type ParRolle } from "@/components/timer/del-opp";
+import { AngreDelOpp, DelOppKnapp, DelOppKortPar, DelOppVindu, FlyttTilKort, KortRolleMerke, DeltMerke, useDelOppPar, type DelOppParTilstand, type FlyttMengde, type ParRolle, type DeltOppslag, type DeltLinjeServer, finnDelt } from "@/components/timer/del-opp";
 import { flyttMaalNavn, velgFlyttMaal, type FlyttMaal } from "@/components/attestering/attestering-tabell";
 import type { Eco } from "@/components/attestering/RegistreringPanel";
 import { TimeradVelger, useTimeradValg } from "./TimeradVelger";
@@ -1496,6 +1496,17 @@ export default function DagsseddelDetaljSide() {
       delPar.partner(jobb.kortId),
     );
   };
+  // Runde 22 (c1): de delte linjene og mengden på hver — feltet «Kort A [x] · Kort B y» i paret.
+  const deltOppslag: DeltOppslag = {
+    delt: (sheet as { deltLinjer?: DeltLinjeServer[] } | undefined)?.deltLinjer ?? [],
+    antallFor: (radType, id) => {
+      const n =
+        radType === "vare" ? kortVarer.find((v) => v.id === id)?.antall
+        : radType === "tillegg" ? tilleggRader.find((r) => r.id === id)?.antall
+        : maskinRader.find((m) => m.id === id)?.timer;
+      return n === undefined || n === null ? null : Number(n);
+    },
+  };
   const iPar = (
     jobb: JobbKontekst | undefined,
     radType: "maskin" | "tillegg" | "utlegg" | "reise" | "vare",
@@ -1507,6 +1518,9 @@ export default function DagsseddelDetaljSide() {
   ): JSX.Element => {
     const maal = flyttMaalFor(jobb);
     if (maal.length === 0) return el;
+    // Runde 22 (c1): en delt tilleggslinje har feltet også når en halvdel har 1 igjen.
+    const deltTillegg = radType === "tillegg" && !mengde && finnDelt(deltOppslag.delt, "tillegg", radId);
+    if (deltTillegg) mengde = { antall: String(deltOppslag.antallFor("tillegg", radId) ?? 0), enhet: null };
     return (
       <FlyttTilKort
         key={nokkel}
@@ -1517,6 +1531,7 @@ export default function DagsseddelDetaljSide() {
         radId={radId}
         koblet={koblet}
         {...(mengde ? { mengde } : {})}
+        delt={deltOppslag}
         onFlyttet={oppfriskDag}
       >
         {el}
@@ -1538,6 +1553,7 @@ export default function DagsseddelDetaljSide() {
           sheetId: params.id,
           par: delPar,
           angreKort: sheet.angreDelOppKort ?? [],
+          delt: deltOppslag.delt,
           ecoFor,
           onDelt: () => oppfriskDag(),
           onAngret: (kortIdA) => {
@@ -2570,6 +2586,8 @@ type DelOppOppsett = {
   par: DelOppParTilstand;
   /** Kortene serveren sier kan angres (`hentMedId.angreDelOppKort`). */
   angreKort: readonly string[];
+  /** Runde 22 (c1): de delte linjene (`hentMedId.deltLinjer`) — merket «Delt» i parets hode. */
+  delt: readonly DeltLinjeServer[];
   /** Underprosjektene i prosjektet (valget i «Del opp»). */
   ecoFor: (projectId: string) => Eco[];
   onDelt: (kortIdA: string, kortIdB: string) => void;
@@ -2814,7 +2832,18 @@ function ProsjektkortSamleside({
               }}
               manglerBeskrivelse={manglerJobber.includes(jobb.kortId)}
             >
-              {parRolle && <KortRolleMerke rolle={parRolle} />}
+              {parRolle && (
+                // Runde 22 (c1): parets hode — Kort A/B, «Delt» og «Angre del opp» synlig, ikke gjemt nederst.
+                <div data-par-hode="" className="mb-2 flex flex-wrap items-center gap-2">
+                  <KortRolleMerke rolle={parRolle} />
+                  {k.timer.some((r) => finnDelt(delOpp?.delt, "timer", r.id)) && <DeltMerke />}
+                  {erRedigerbar && delOpp?.angreKort.includes(jobb.kortId) && (
+                    <span className="ml-auto text-sm">
+                      <AngreDelOpp sheetId={delOpp.sheetId} kortId={jobb.kortId} onAngret={delOpp.onAngret} />
+                    </span>
+                  )}
+                </div>
+              )}
               {skjema ? (
                 <>
                   <JobbSkjema {...skjema} rader47={rader47For(k, jobb)} />
@@ -2897,7 +2926,7 @@ function ProsjektkortSamleside({
               )}
               {erRedigerbar && (
                 <div className="mt-3 flex items-start justify-end gap-3 text-sm">
-                  {delOpp?.angreKort.includes(jobb.kortId) && (
+                  {!parRolle && delOpp?.angreKort.includes(jobb.kortId) && (
                     <span className="mr-auto">
                       <AngreDelOpp sheetId={delOpp.sheetId} kortId={jobb.kortId} onAngret={delOpp.onAngret} />
                     </span>
@@ -4697,7 +4726,12 @@ function DagskortKortHode({
   if (!rolle && delbare.length === 0 && angre.length === 0) return null;
   return (
     <div data-dagskort-del-opp="" className="mb-2 space-y-2">
-      {rolle && <KortRolleMerke rolle={rolle} />}
+      {rolle && (
+        <div data-par-hode="" className="flex flex-wrap items-center gap-2">
+          <KortRolleMerke rolle={rolle} />
+          {bucket.timer.some((r) => finnDelt(delOpp.delt, "timer", r.id)) && <DeltMerke />}
+        </div>
+      )}
       {delbare.map(({ kortId, jobb, fra, til }) =>
         aapen === kortId ? (
           <DelOppVindu

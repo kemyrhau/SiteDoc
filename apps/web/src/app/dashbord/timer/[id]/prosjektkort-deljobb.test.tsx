@@ -61,7 +61,7 @@ vi.mock("@/lib/trpc", async () => {
   // Runde 22: spørringene er ekte hooks (som tRPC), så en hook etter en tidlig retur gir
   // «Rendered more hooks» også i testen.
   const { useRef } = await vi.importActual<typeof import("react")>("react");
-  type Opt = { onSuccess?: (d: unknown) => void };
+  type Opt = { onSuccess?: (d: unknown) => void; onError?: (e: { message: string }) => void };
   const lag = (sti: string[]): unknown =>
     new Proxy(() => {}, {
       get: (_m, navn: string) => {
@@ -87,7 +87,16 @@ vi.mock("@/lib/trpc", async () => {
               krok?.onSuccess?.(d);
               return d;
             };
-            return { mutate: logg, mutateAsync: async (input: Record<string, unknown>) => logg(input), isPending: false };
+            // Runde 22 (c1): en avvist mutate med onError-krok går dit (som tRPC), ellers kastes den.
+            const mutate = (input: Record<string, unknown>, opt?: Opt) => {
+              try {
+                return logg(input, opt);
+              } catch (e) {
+                if (!krok?.onError) throw e;
+                krok.onError(e as { message: string });
+              }
+            };
+            return { mutate, mutateAsync: async (input: Record<string, unknown>) => logg(input), isPending: false };
           };
         }
         if (navn === "useUtils") return () => lag([]);
@@ -319,6 +328,8 @@ describe("runde 22 steg 6 — serverfeil når kort B byttes prosjekt", () => {
     expect(h.kall.filter((k) => k.sti === "timer.dagsseddel.flyttJobb")).toHaveLength(1);
     // Feilen står ved nedtrekkene i kort B, der stedet ble valgt (hull, retur 8fc5cc79).
     expect(within(skjemaB()).getByTestId("sted-feil").textContent).toContain("Raw query failed");
+    // `visTekst: false`: teksten gjentas ikke nederst i kort B.
+    expect(skjemaB().textContent!.split("Raw query failed")).toHaveLength(2);
   });
 });
 
@@ -455,5 +466,105 @@ describe("én versjon (Kenneth 2026-11-30: «Slik at vi bare lager en versjon»)
     for (const kilde of [side, panel, tabell, sedelside, les("../../../../components/timer/AttesteringDetalj_Edit.tsx")]) {
       expect(kilde).not.toMatch(/SplittRadModal|delOppKoblet/);
     }
+  });
+});
+
+/**
+ * Runde 22 (c1), Kenneth 01.12 «delt linje ja»: i paret står «Kort A [x] · Kort B y» under linja,
+ * summen låst. Første deling går via flyttLinjeTilKort med mengde; delt linje via fordelDeltLinje.
+ * «Delt»-merket og «Angre del opp» står i parets hode.
+ */
+describe("runde 22 (c1) — delt linje og parets hode", () => {
+  afterEach(cleanup);
+  /** Paret k2/k3 med vare f1 (5 m3) i k2; `delt` legger halvdelen f2 (2 m3) i k3 og timerparet r2/r3. */
+  function rendreDelt(delt: boolean, angre: string[] = []) {
+    rendre("prosjektkort", "draft", angre, true);
+    const s = h.data["timer.dagsseddel.hentMedId"] as ReturnType<typeof sedel> & { varer?: { id: string; antall: string; kortId?: string }[] };
+    const varer = (h.data["vareforbruk.hentMineForDato"] as { id: string; antall: string | number; kortId?: string | null }[] | undefined) ?? [];
+    if (delt) {
+      const f1 = varer.find((v) => v.id === "f1")!;
+      h.data["vareforbruk.hentMineForDato"] = [...varer.map((v) => (v.id === "f1" ? { ...v, antall: "3" } : v)), { ...f1, id: "f2", antall: "2", kortId: "k3" }];
+    }
+    h.data["timer.dagsseddel.hentMedId"] = {
+      ...s,
+      deltLinjer: delt
+        ? [{ radType: "vare", aId: "f1", bId: "f2" }, { radType: "timer", aId: "r2", bId: "r3" }]
+        : [],
+    };
+    cleanup();
+    return render(<Side />);
+  }
+  const felt = (id: string) => document.querySelector(`[data-delt-linje="vare:${id}"]`) as HTMLElement;
+
+  it("udelt vare i paret: feltet viser Kort A 5 · Kort B 0; 4 i A flytter 1 til kort B med mengde", () => {
+    rendreDelt(false);
+    const f = felt("f1");
+    expect(f).not.toBeNull();
+    expect(f.querySelector("[data-delt-merke]")).toBeNull();
+    const inn = within(f).getByRole("textbox");
+    expect((inn as HTMLInputElement).value).toBe("5,00");
+    fireEvent.change(inn, { target: { value: "4" } });
+    fireEvent.blur(inn);
+    expect(h.kall.find((k) => k.sti === "timer.dagsseddel.flyttLinjeTilKort")?.input).toEqual({ sheetId: "s1", radType: "vare", radId: "f1", tilKortId: "k3", mengde: 1 });
+  });
+
+  it("udelt vare: 0 i A flytter hele linja (uten mengde)", () => {
+    rendreDelt(false);
+    const inn = within(felt("f1")).getByRole("textbox");
+    fireEvent.change(inn, { target: { value: "0" } });
+    fireEvent.blur(inn);
+    expect(h.kall.find((k) => k.sti === "timer.dagsseddel.flyttLinjeTilKort")?.input).toEqual({ sheetId: "s1", radType: "vare", radId: "f1", tilKortId: "k3" });
+  });
+
+  it("delt vare: merket «Delt», summen låst; ny fordeling sender fordelDeltLinje med A-delen", () => {
+    rendreDelt(true);
+    const f = felt("f1");
+    expect(f.querySelector("[data-delt-merke]")).not.toBeNull();
+    expect(f.textContent).toContain("2");
+    const inn = within(f).getByRole("textbox");
+    fireEvent.change(inn, { target: { value: "4,5" } });
+    inn.focus();
+    fireEvent.keyDown(inn, { key: "Enter" });
+    expect(h.kall.find((k) => k.sti === "timer.dagsseddel.fordelDeltLinje")?.input).toEqual({ sheetId: "s1", radType: "vare", aId: "f1", bId: "f2", antallA: 4.5 });
+    expect(h.kall.some((k) => k.sti === "timer.dagsseddel.flyttLinjeTilKort")).toBe(false);
+  });
+
+  it("delt vare: over summen sendes ikke; feilen står ved feltet", () => {
+    rendreDelt(true);
+    const f = felt("f1");
+    const inn = within(f).getByRole("textbox");
+    fireEvent.change(inn, { target: { value: "6" } });
+    fireEvent.blur(inn);
+    expect(h.kall.some((k) => k.sti === "timer.dagsseddel.fordelDeltLinje")).toBe(false);
+    expect(within(f).getByRole("alert").textContent).toContain('timer.delOpp.feil.fordelingUtenfor{"maks":"5,00"}');
+  });
+
+  it("serverfeil (f.eks. «fører ≤ arbeid») står ved feltet", () => {
+    rendreDelt(true);
+    h.svar["timer.dagsseddel.fordelDeltLinje"] = new Error("Maskintimer kan ikke overstige arbeidstimene");
+    const f = felt("f1");
+    const inn = within(f).getByRole("textbox");
+    fireEvent.change(inn, { target: { value: "1" } });
+    fireEvent.blur(inn);
+    expect(h.kall.filter((k) => k.sti === "timer.dagsseddel.fordelDeltLinje")).toHaveLength(1);
+    expect(within(f).getByRole("alert").textContent).toBe("Maskintimer kan ikke overstige arbeidstimene");
+    // Feltet står tilbake på serverens tall.
+    expect((inn as HTMLInputElement).value).toBe("3,00");
+  });
+
+  it("parets hode: «Delt» når en timerad i kortet er delt, og «Angre del opp» står i hodet", () => {
+    rendreDelt(true, ["k3"]);
+    const hoder = Array.from(document.querySelectorAll("[data-par-hode]"));
+    expect(hoder).toHaveLength(2);
+    expect(hoder.every((x) => x.querySelector("[data-delt-merke]"))).toBe(true);
+    expect(hoder[1]!.querySelector("[data-angre-del-opp]")).not.toBeNull();
+    // Ikke også nederst i kortet.
+    expect(document.querySelectorAll("[data-angre-del-opp]")).toHaveLength(1);
+  });
+
+  it("negativkontroll: uten delte linjer fra serveren — intet «Delt»-merke i hodet", () => {
+    rendreDelt(false);
+    expect(document.querySelectorAll("[data-par-hode]")).toHaveLength(2);
+    expect(document.querySelector("[data-par-hode] [data-delt-merke]")).toBeNull();
   });
 });

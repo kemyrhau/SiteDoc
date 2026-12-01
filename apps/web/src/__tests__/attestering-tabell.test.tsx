@@ -26,6 +26,9 @@ const h = vi.hoisted(() => {
             mutate: (input: unknown, opts?: Kall["opts"]) => kall.push({ sti: navn, input, opts: opts ?? felles }),
             mutateAsync: (input: unknown) => {
               kall.push({ sti: navn, input, opts: felles });
+              // Runde 22 (c1): en feil satt i `data["feil:<sti>"]` avvises av serveren.
+              const feil = data[`feil:${navn}`];
+              if (feil instanceof Error) return Promise.reject(feil);
               return Promise.resolve({ kortId: "kFlyttet" });
             },
             isPending: false,
@@ -2878,5 +2881,30 @@ describe("valg 1 (b) — prosjekt og byggeplass pr. kort i attesteringen", () =>
   it("negativkontroll: attestert linje i jobben — ingen sted-velger (serveren flytter bare ventende jobber)", () => {
     const panel = aapne(vis([sedel({ timer: [timer("t1", { attestertStatus: "attestert" })] })]).container);
     expect(panel.querySelector("[data-kort-sted]")).toBeNull();
+  });
+});
+
+describe("runde 22 (c1) — stedfeilen på attestantens side", () => {
+  afterEach(() => {
+    delete h.data["feil:timer.dagsseddel.flyttJobb"];
+    delete h.data["prosjekt.hentAlle"];
+  });
+
+  it("flyttJobb avvises → feilen står ved nedtrekkene i kortet, én gang, og nedtrekket står på det gamle prosjektet", async () => {
+    h.data["prosjekt.hentAlle"] = [P, { id: "pB", name: "Prosjekt B", internalProjectNumber: "1002" }];
+    h.data["feil:timer.dagsseddel.flyttJobb"] = new Error("Raw query failed");
+    const { container } = vis([sedel()]);
+    fireEvent.click(dagsrad(container));
+    const panel = container.querySelector("[data-registrering]") as HTMLElement;
+    await act(async () => {
+      fireEvent.change(within(panel).getByRole("combobox", { name: "timer.felt.prosjekt" }), { target: { value: "pB" } });
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(kallTil("flyttJobb")).toHaveLength(1);
+    const ved = within(panel).getByTestId("sted-feil");
+    expect(ved.textContent).toContain("Raw query failed");
+    // Feilen gjentas ikke nederst i kortet.
+    expect(panel.textContent!.split("Raw query failed")).toHaveLength(2);
+    expect((within(panel).getByRole("combobox", { name: "timer.felt.prosjekt" }) as HTMLSelectElement).value).toBe("pA");
   });
 });

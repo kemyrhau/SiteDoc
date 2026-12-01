@@ -18,7 +18,7 @@ export function DelOppKortPar({ kortA, kortB, oppsett = "side" }: { kortA: React
 export function KortRolleMerke({ rolle }: { rolle: ParRolle }) {
   const { t } = useTranslation();
   return (
-    <p data-par-rolle={rolle} className="mb-2 text-xs font-semibold uppercase tracking-wide text-blue-700">
+    <p data-par-rolle={rolle} className="text-xs font-semibold uppercase tracking-wide text-blue-700">
       {t(rolle === "a" ? "timer.attestering.registrering.kortA" : "timer.attestering.registrering.kortB")}
     </p>
   );

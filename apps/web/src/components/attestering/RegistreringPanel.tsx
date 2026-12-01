@@ -13,7 +13,7 @@ import { ReiseRettVindu } from "./ReiseRettVindu";
 import { LinjeRettVindu, type LinjeRett } from "./LinjeRettVindu";
 import type { AttKort, AttLinje, AttMaskin, AttSedel, AttTimer, AttVare, FlyttMaal } from "./attestering-tabell";
 import { jobbensBeskrivelser } from "../timer/BeskrivelseHover";
-import { AngreDelOpp, DelOppKnapp, DelOppVindu, StedVelger, useFlyttTilKort } from "@/components/timer/del-opp";
+import { AngreDelOpp, DelOppKnapp, DelOppVindu, DeltLinjeFelt, DeltMerke, StedVelger, finnDelt, useFlyttTilKort, type DeltOppslag, type DeltRadType } from "@/components/timer/del-opp";
 
 /**
  * Registreringen åpnet under linja (web-timeføring w5, bilde 7 og 8). Viser jobben (kortet)
@@ -230,6 +230,39 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
   const linjeFlytt = useFlyttTilKort({ sheetId: kort.sheetId, parRolle, onFlyttet: onEndret, onFeil: setFeil });
   const flyttKnapp = (radType: "maskin" | "tillegg" | "utlegg" | "reise", radId: string, koblet = false) =>
     linjeFlytt.knapp(radType, radId, flyttMaal, { koblet });
+  // Runde 22 (c1), Kenneth 01.12 «delt linje ja»: feltet «Kort A [x] · Kort B y» på vare, tillegg og
+  // maskin i paret (samme som prosjektkortet), og merket «Delt» på radene som ble delt.
+  const deltOppslag: DeltOppslag = {
+    delt: sedel.deltLinjer ?? [],
+    antallFor: (radType, id) => {
+      const n =
+        radType === "vare" ? sedel.varer?.find((v) => v.id === id)?.antall
+        : radType === "tillegg" ? sedel.tillegg.find((r) => r.id === id)?.antall
+        : sedel.maskiner.find((m) => m.id === id)?.timer;
+      return n === undefined || n === null ? null : Number(n);
+    },
+  };
+  const deltFelt = (radType: DeltRadType, radId: string, egen: number | null | undefined, enhet: string | null, kan: boolean) => {
+    const delt = finnDelt(deltOppslag.delt, radType, radId);
+    const medFelt = kan && !!parRolle && flyttMaal.length === 1 && egen != null && (radType !== "tillegg" || egen > 1 || !!delt);
+    if (!medFelt) return delt ? <DeltMerke /> : null;
+    return (
+      <div className="basis-full">
+        <DeltLinjeFelt
+          sheetId={kort.sheetId}
+          radType={radType}
+          radId={radId}
+          egen={Number(egen)}
+          rolle={parRolle!}
+          partnerKortId={flyttMaal[0]!.kortId}
+          oppslag={deltOppslag}
+          enhet={enhet}
+          onLagret={onEndret}
+        />
+      </div>
+    );
+  };
+  const timerDelt = kort.linjer.some((l) => l.kilde.type === "timer" && !!finnDelt(deltOppslag.delt, "timer", l.kilde.rad.id));
   // Eldre rader uten kortId er ingen jobb — serveren avviser «hele jobben» og del opp for dem.
   const jobbId = forste?.kortId ?? tilleggForste?.kortId ?? null;
   const kanFlytte = kanAttestere && alleVenter && kort.projectId !== null && jobbId !== null;
@@ -428,6 +461,7 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
             {tidsrom.fra}–{tidsrom.til}
             <span className="text-gray-500"> · {t("timer.attestering.registrering.pause", { min: sumPause })} · </span>
             <span className="font-semibold">{t("timer.attestering.registrering.timer", { timer: formaterNorsk(sumTimer) })}</span>
+            {timerDelt && <span className="ml-2"><DeltMerke /></span>}
           </span>
         ) : timerLinjer.length > 0 ? (
           <span className="font-semibold">{t("timer.attestering.registrering.timer", { timer: formaterNorsk(sumTimer) })}</span>
@@ -493,6 +527,7 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
                       hoyst: hoystFor.get(m.id) ?? null,
                     })}
                   </span>
+                  {deltFelt("maskin", m.id, m.timer == null ? null : Number(m.timer), t("timer.tEnhet"), kan)}
                 </div>
               );
             })}
@@ -512,6 +547,7 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
                     {kanRette && !v.attestert && linjeFlytt.knapp("vare", v.id, flyttMaal, { mengde: v })}
                   </span>
                 </div>
+                {deltFelt("vare", v.id, Number(v.antall), v.enhet ?? null, kanRette && !v.attestert)}
                 {linjeFlytt.mengdeSkjema(v.id)}
               </div>
             ))}
@@ -536,6 +572,7 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
                       antall: l.linje.antall,
                     })}
                   </span>
+                  {l.kilde.type === "tillegg" && deltFelt("tillegg", l.kilde.rad.id, l.linje.antall, null, kanRette && l.ventende)}
                 </div>
               );
             })}

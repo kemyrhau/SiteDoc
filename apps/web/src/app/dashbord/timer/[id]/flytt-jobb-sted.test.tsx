@@ -261,6 +261,8 @@ describe("O12 pkt 18 — flytt jobben med reise", () => {
     const ved = skjema.getByTestId("sted-feil");
     expect(ved.textContent).toContain("Raw query failed");
     expect(skjema.getByTestId("skjema-prosjekt").compareDocumentPosition(ved) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // `visTekst: false` (JobbSkjema `ferdig`): teksten gjentas ikke nederst i skjemaet.
+    expect(screen.getAllByTestId("jobb-skjema")[0]!.textContent!.split("Raw query failed")).toHaveLength(2);
   });
 
   it("«Slett reisen» sender valg slett; «Avbryt» sender ingenting", async () => {

@@ -11,6 +11,7 @@ import { trpc } from "@/lib/trpc";
 import type { FlyttMaal } from "@/components/attestering/attestering-tabell";
 import { lesTall, tallTekst } from "./DelOppVindu";
 import type { ParRolle } from "./useDelOppPar";
+import { DeltLinjeFelt, type DeltOppslag } from "./DeltLinjeFelt";
 
 type T = (k: string, o?: Record<string, unknown>) => string;
 
@@ -162,7 +163,7 @@ export function useFlyttTilKort({ sheetId, parRolle, onFlyttet, onFeil }: {
  * Én linje med flytteknappen ved siden av og mengdefeltet under (for prosjektkortets linjer, som
  * ikke har attesteringens kolonne for knapper). Ingen mål → bare linja.
  */
-export function FlyttTilKort({ sheetId, parRolle, maal, radType, radId, koblet = false, mengde, onFlyttet, children }: {
+export function FlyttTilKort({ sheetId, parRolle, maal, radType, radId, koblet = false, mengde, delt, onFlyttet, children }: {
   sheetId: string;
   parRolle: ParRolle | null;
   maal: readonly FlyttMaal[];
@@ -170,18 +171,35 @@ export function FlyttTilKort({ sheetId, parRolle, maal, radType, radId, koblet =
   radId: string;
   koblet?: boolean;
   mengde?: FlyttMengde;
+  /** Runde 22 (c1): de delte linjene — i paret får en linje med mengde feltet «Kort A [x] · Kort B y». */
+  delt?: DeltOppslag;
   onFlyttet: () => void;
   children: ReactNode;
 }) {
   const flytt = useFlyttTilKort({ sheetId, parRolle, onFlyttet });
   const synlige = koblet ? maal.filter((m) => m.harTimerad) : maal;
   if (synlige.length === 0) return <>{children}</>;
+  const deltFelt =
+    parRolle && mengde && delt && synlige.length === 1 && (radType === "vare" || radType === "tillegg" || radType === "maskin") ? (
+      <DeltLinjeFelt
+        sheetId={sheetId}
+        radType={radType}
+        radId={radId}
+        egen={Number(mengde.antall)}
+        rolle={parRolle}
+        partnerKortId={synlige[0]!.kortId}
+        oppslag={delt}
+        enhet={mengde.enhet ?? null}
+        onLagret={onFlyttet}
+      />
+    ) : null;
   return (
     <div data-flytt-linje={`${radType}:${radId}`}>
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">{children}</div>
         <span className="shrink-0 pt-1.5">{flytt.knapp(radType, radId, maal, { koblet, ...(mengde ? { mengde } : {}) })}</span>
       </div>
+      {deltFelt}
       {flytt.mengdeSkjema(radId)}
       {flytt.feil && <p className="mt-1 text-xs text-red-600">{flytt.feil}</p>}
     </div>
