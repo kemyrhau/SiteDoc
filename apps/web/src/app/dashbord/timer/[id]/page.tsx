@@ -113,7 +113,7 @@ import { jobbSkjemaLinjer, nyJobbForslag, senesteTilTid, type SkjemaKilde } from
 import type { SkjemaLonnsart } from "./JobbSkjema";
 import { DeltAvMerke, DeltAvProvider, KorrigeringProvider, KorrigertMerke, LagtTilMerke, LagtTilProvider, type DeltAvPrRad, type KorrigeringerPrRad, type LagtTilPrRad } from "@/components/timer/KorrigertMerke";
 import { reiseHavnerI, useReiseKjoretidOppslag, type ReiseHavnerAnnenRad } from "@/hooks/useManuellReiseWeb";
-import { annetStedRuteTekst, kontorReiseTekst, useKontorNavn } from "@/hooks/useKontorReiseTekst";
+import { annetStedRuteTekst, kontorReiseTekst, oppmoteRuteTekst, useKontorNavn } from "@/hooks/useKontorReiseTekst";
 import { formaterBelop, formaterTimer } from "@/lib/tallformat";
 import {
   beregnKortSummer,
@@ -3304,7 +3304,11 @@ function JobbKortRamme({
   // en reise ført som arbeidstid (`erArbeidstidReise`) er også reise her — bare i hoveren.
   const hoverReiser = timer.filter((r) => r.erReise || erArbeidstidReise(r));
   const bareReiseHover = hoverReiser.length > 0 && hoverReiser.length === timer.length;
-  const kontorNavn = useKontorNavn(sedelFirmaId, bareReiseHover ? hoverReiser.map((r) => r.reiseRegel) : []);
+  const kontorNavn = useKontorNavn(
+    sedelFirmaId,
+    bareReiseHover ? hoverReiser.map((r) => r.reiseRegel) : [],
+    bareReiseHover && hoverReiser.some((r) => !!r.reiseOppmotestedId),
+  );
   const reiseHover = bareReiseHover
     ? [...hoverReiser]
         .sort((a, b) => (a.fraTid ?? "").localeCompare(b.fraTid ?? ""))
@@ -3315,6 +3319,7 @@ function JobbKortRamme({
           const stedTekst =
             kontorReiseTekst(t, r.reiseRegel, kontorNavn) ??
             annetStedRuteTekst(t, r, kontorNavn) ??
+            oppmoteRuteTekst(t, r, sted, kontorNavn) ??
             retningsStedTekst(t, retning, sted);
           const linje = [
             stedTekst,
@@ -4155,7 +4160,7 @@ function ReiseLinje({
     | Array<{ id: string; merke: string | null; modell: string | null; internNavn: string | null; utleieEnhet?: string | null }>
     | undefined;
   const [bekreftSlett, setBekreftSlett] = useState<string[] | null>(null);
-  const kontorNavn = useKontorNavn(sedelFirmaId, [rad.reiseRegel]);
+  const kontorNavn = useKontorNavn(sedelFirmaId, [rad.reiseRegel], !!rad.reiseOppmotestedId);
   // O19 pkt 23: en reise delt ved midnatt spør om den andre delen.
   const sedelDato = useContext(SedelDatoKontekst);
   const [slettDelt, setSlettDelt] = useState(false);
@@ -4184,7 +4189,11 @@ function ReiseLinje({
   // O12 pkt 16: en reise ført som arbeidstid bærer retningen i `arbeidReiseRetning`.
   const retning = rad.erReise ? rad.reiseRetning : (rad.arbeidReiseRetning ?? null);
   const stedTekst =
-    kontorReiseTekst(t, rad.reiseRegel, kontorNavn) ?? annetStedRuteTekst(t, rad, kontorNavn) ?? retningsStedTekst(t, retning, sted);
+    kontorReiseTekst(t, rad.reiseRegel, kontorNavn) ??
+    annetStedRuteTekst(t, rad, kontorNavn) ??
+    // Runde 24 steg 7: vanlig reise med oppmøtested viser ruten, som attesteringen.
+    oppmoteRuteTekst(t, rad, sted, kontorNavn) ??
+    retningsStedTekst(t, retning, sted);
   const eco = rad.externalCostObjectId
     ? (ecoer ?? []).find((e) => e.id === rad.externalCostObjectId)
     : undefined;

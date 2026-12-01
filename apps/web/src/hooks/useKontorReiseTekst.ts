@@ -50,15 +50,46 @@ export function annetStedRuteTekst(
 }
 
 /**
+ * Runde 24 steg 7 (Kenneth 2026-12-01: «agentens merknad stemmer»): en vanlig reise med
+ * oppmøtested vises med ruten, som attesteringen (`ReiseRadMerke`): ut «{oppmøtested} → {sted}»,
+ * retur «{sted} → {oppmøtested}». Ren; null for kontorreise og «Annet sted» (egne tekster), uten
+ * retning eller oppmøtested, og når oppmøtestedets navn er ukjent — kalleren beholder da
+ * «Til/Fra {sted}». Ingenting fabrikkeres.
+ */
+export function oppmoteRuteTekst(
+  t: Oversett,
+  rad: {
+    erReise?: boolean;
+    reiseRetning?: string | null;
+    arbeidReiseRetning?: string | null;
+    reiseRegel?: unknown;
+    reiseOppmotestedId?: string | null;
+  },
+  sted: string,
+  kontorNavn: (id: string) => string | null | undefined,
+): string | null {
+  if (kontorReiseRute(rad.reiseRegel) || annetStedTekst(rad.reiseRegel)) return null;
+  const retning = rad.erReise ? rad.reiseRetning : rad.arbeidReiseRetning;
+  if (!rad.reiseOppmotestedId || !sted || (retning !== "ut" && retning !== "retur")) return null;
+  const kontor = kontorNavn(rad.reiseOppmotestedId);
+  if (!kontor) return null;
+  return retning === "ut"
+    ? t("timer.prosjektkort.reiseRute", { fra: kontor, til: sted })
+    : t("timer.prosjektkort.reiseRute", { fra: sted, til: kontor });
+}
+
+/**
  * Firmaets oppmøtesteder som navneoppslag. Spørringen kjøres bare når en av radene har
- * kontor-rute eller er en «Annet sted»-reise (`reiseRegler`), og deler cache med reisevinduet og
- * `ReiseRadMerke`.
+ * kontor-rute eller er en «Annet sted»-reise (`reiseRegler`), eller når `medOppmote` (en reise med
+ * oppmøtested, runde 24 steg 7), og deler cache med reisevinduet og `ReiseRadMerke`.
  */
 export function useKontorNavn(
   organizationId: string | null | undefined,
   reiseRegler: readonly unknown[],
+  medOppmote = false,
 ): (id: string) => string | null {
-  const trengs = !!organizationId && reiseRegler.some((r) => kontorReiseRute(r) != null || annetStedTekst(r) != null);
+  const trengs =
+    !!organizationId && (medOppmote || reiseRegler.some((r) => kontorReiseRute(r) != null || annetStedTekst(r) != null));
   const { data: steder } = trpc.oppmotested.hentForFirma.useQuery(
     { organizationId: organizationId ?? "" },
     { enabled: trengs },
