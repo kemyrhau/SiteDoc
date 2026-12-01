@@ -18,7 +18,18 @@ type MaskinVisning = { id: string; navn: string; timer: number; timerA: number; 
 type Forhandsvisning = { timerA: number; timerB: number; maskinPaaA: number; maskiner: MaskinVisning[] };
 type DelingTekst = Record<string, { a: string; b: string }>;
 
-export const tallTekst = (n: number) => formaterNorsk(n);
+/**
+ * Runde 24 SPØRSMÅL 2 (Kenneth 2026-12-01 «2, ja» på «kanskje det holder med en desimal»): delingsfeltet
+ * viser én desimal med komma. Lagret verdi har hundredeler og B = summen − A (serveren), så en rest med
+ * hundredeler (eldre data, maskinforslag) vises med to — ellers ville A + B på skjermen avvike fra summen.
+ */
+export const tallTekst = (n: number) => {
+  const r1 = rund1(n);
+  return Math.abs(rund2(n) - r1) < 1e-9 ? r1.toFixed(1).replace(".", ",") : formaterNorsk(n);
+};
+/** Feltet runder det brukeren skriver til én desimal. */
+export const rund1 = (n: number) => Math.round(n * 10) / 10;
+const rund2 = (n: number) => Math.round(n * 100) / 100;
 export const lesTall = (tekst: string): number | null => {
   const t = tekst.trim();
   if (!/^\d+([.,]\d{1,2})?$/.test(t)) return null;
@@ -81,7 +92,7 @@ export function DelOppVindu({ sheetId, kortId, tidsrom, eco, naaEco, onAvbryt, o
   /** Retter du A, blir B resten — og omvendt (beslutning a: A + B = maskinens timer). */
   function settDel(m: MaskinVisning, side: "a" | "b", tekst: string) {
     const tall = lesTall(tekst);
-    const rest = tall === null ? "" : tallTekst(Math.max(0, Math.round((m.timer - tall) * 100) / 100));
+    const rest = tall === null ? "" : tallTekst(Math.max(0, rund2(m.timer - (tall <= m.timer ? Math.min(rund1(tall), m.timer) : tall))));
     setDeling((d) => ({ ...d, [m.id]: side === "a" ? { a: tekst, b: rest } : { a: rest, b: tekst } }));
   }
 
@@ -101,7 +112,17 @@ export function DelOppVindu({ sheetId, kortId, tidsrom, eco, naaEco, onAvbryt, o
       aria-label={t(side === "a" ? "timer.attestering.registrering.maskinTimerA" : "timer.attestering.registrering.maskinTimerB", { maskin: m.navn })}
       onChange={(e) => settDel(m, side, e.target.value)}
       // Tomt eller ugyldig felt: ingenting sendes (ingen −1 til serveren), «Del opp» er sperret.
-      onBlur={() => { if (kl && delingGyldig) forhandsvis(kl, deling); }}
+      onBlur={() => {
+        // Runde 24 SPØRSMÅL 2: det skrevne rundes til én desimal (høyst maskinens timer); resten er eksakt.
+        const tall = lesTall(deling[m.id]?.[side] ?? "");
+        const egen = tall === null || tall > m.timer ? null : Math.min(rund1(tall), m.timer);
+        const ny: DelingTekst =
+          egen === null
+            ? deling
+            : { ...deling, [m.id]: { [side]: tallTekst(egen), [side === "a" ? "b" : "a"]: tallTekst(rund2(m.timer - egen)) } as { a: string; b: string } };
+        if (ny !== deling) setDeling(ny);
+        if (kl && maskinDeling(ny).every((d) => d.timerA >= 0 && d.timerB >= 0)) forhandsvis(kl, ny);
+      }}
       className="w-16 rounded border border-gray-300 px-2 py-1 text-right text-sm tabular-nums"
     />
   );

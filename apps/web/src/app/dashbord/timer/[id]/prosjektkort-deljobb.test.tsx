@@ -227,9 +227,20 @@ describe("steg 2 — «Del opp» i prosjektkortet for arbeideren", () => {
     const skjema = linje.querySelector("[data-mengde-flytt]") as HTMLElement;
     expect(skjema).not.toBeNull();
     expect(skjema.textContent).toContain('timer.attestering.registrering.flytt.vareTil{"maal":"timer.attestering.registrering.kortB"}');
-    expect(skjema.textContent).toContain('timer.attestering.registrering.flytt.vareBlir{"rest":"4,00","enhet":"m3","kilde":"timer.attestering.registrering.kortA"}');
+    expect(skjema.textContent).toContain('timer.attestering.registrering.flytt.vareBlir{"rest":"4,0","enhet":"m3","kilde":"timer.attestering.registrering.kortA"}');
     fireEvent.click(within(skjema).getByRole("button", { name: "timer.attestering.registrering.flytt.flytt" }));
     expect(h.kall.find((k) => k.sti === "timer.dagsseddel.flyttLinjeTilKort")?.input).toEqual({ sheetId: "s1", radType: "vare", radId: "f1", tilKortId: "k3", mengde: 1 });
+  });
+
+  it("VAKTTEST runde 24 spm 2: mengdeskjemaet runder til én desimal — «1,26» flytter 1,3, resten 3,7", () => {
+    rendre("prosjektkort", "draft", [], true);
+    const linje = document.querySelector('[data-flytt-linje="vare:f1"]') as HTMLElement;
+    fireEvent.click(linje.querySelector("[data-flytt-knapp]")!);
+    const skjema = linje.querySelector("[data-mengde-flytt]") as HTMLElement;
+    fireEvent.change(within(skjema).getByRole("textbox"), { target: { value: "1,26" } });
+    expect(skjema.textContent).toContain('"rest":"3,7"');
+    fireEvent.click(within(skjema).getByRole("button", { name: "timer.attestering.registrering.flytt.flytt" }));
+    expect(h.kall.find((k) => k.sti === "timer.dagsseddel.flyttLinjeTilKort")?.input).toEqual({ sheetId: "s1", radType: "vare", radId: "f1", tilKortId: "k3", mengde: 1.3 });
   });
 
   it("flytt y enh: tillegg med antall 4 — «2» går til kort B med mengde", () => {
@@ -554,7 +565,7 @@ describe("runde 22 (c1) — delt linje og parets hode", () => {
     expect(f).not.toBeNull();
     expect(f.querySelector("[data-delt-merke]")).toBeNull();
     const inn = within(f).getByRole("textbox");
-    expect((inn as HTMLInputElement).value).toBe("5,00");
+    expect((inn as HTMLInputElement).value).toBe("5,0");
     fireEvent.change(inn, { target: { value: "4" } });
     fireEvent.blur(inn);
     expect(h.kall.find((k) => k.sti === "timer.dagsseddel.flyttLinjeTilKort")?.input).toEqual({ sheetId: "s1", radType: "vare", radId: "f1", tilKortId: "k3", mengde: 1 });
@@ -588,7 +599,7 @@ describe("runde 22 (c1) — delt linje og parets hode", () => {
     fireEvent.change(inn, { target: { value: "6" } });
     fireEvent.blur(inn);
     expect(h.kall.some((k) => k.sti === "timer.dagsseddel.fordelDeltLinje")).toBe(false);
-    expect(within(f).getByRole("alert").textContent).toContain('timer.delOpp.feil.fordelingUtenfor{"maks":"5,00"}');
+    expect(within(f).getByRole("alert").textContent).toContain('timer.delOpp.feil.fordelingUtenfor{"maks":"5,0"}');
   });
 
   it("serverfeil (f.eks. «fører ≤ arbeid») står ved feltet", () => {
@@ -601,7 +612,39 @@ describe("runde 22 (c1) — delt linje og parets hode", () => {
     expect(h.kall.filter((k) => k.sti === "timer.dagsseddel.fordelDeltLinje")).toHaveLength(1);
     expect(within(f).getByRole("alert").textContent).toBe("Maskintimer kan ikke overstige arbeidstimene");
     // Feltet står tilbake på serverens tall.
-    expect((inn as HTMLInputElement).value).toBe("3,00");
+    expect((inn as HTMLInputElement).value).toBe("3,0");
+  });
+
+  // VAKTTEST runde 24 SPØRSMÅL 2 (Kenneth 2026-12-01 «2, ja»: «kanskje det holder med en desimal»).
+  it("VAKTTEST runde 24 spm 2: feltet viser én desimal og runder det skrevne; A + B = summen", () => {
+    rendreDelt(true);
+    const f = felt("f1");
+    const inn = within(f).getByRole("textbox") as HTMLInputElement;
+    expect(inn.value).toBe("3,0");
+    expect(f.textContent).toContain("2,0");
+    fireEvent.change(inn, { target: { value: "4,46" } });
+    fireEvent.blur(inn);
+    // 4,46 → 4,5 i A; serveren gir B = 5 − 4,5 (ingen avrundingstap).
+    expect(h.kall.find((k) => k.sti === "timer.dagsseddel.fordelDeltLinje")?.input).toEqual({ sheetId: "s1", radType: "vare", aId: "f1", bId: "f2", antallA: 4.5 });
+  });
+
+  it("VAKTTEST runde 24 spm 2: udelt — det skrevne rundes, resten flyttes eksakt", () => {
+    rendreDelt(false);
+    const inn = within(felt("f1")).getByRole("textbox");
+    fireEvent.change(inn, { target: { value: "4,26" } });
+    fireEvent.blur(inn);
+    expect(h.kall.find((k) => k.sti === "timer.dagsseddel.flyttLinjeTilKort")?.input).toEqual({ sheetId: "s1", radType: "vare", radId: "f1", tilKortId: "k3", mengde: 0.7 });
+  });
+
+  it("VAKTTEST runde 24 spm 2: en del med hundredeler (eldre data) vises med to, så summen på skjermen stemmer", () => {
+    rendreDelt(true);
+    const varer = h.data["vareforbruk.hentMineForDato"] as { id: string; antall: string }[];
+    h.data["vareforbruk.hentMineForDato"] = varer.map((v) => (v.id === "f2" ? { ...v, antall: "2.25" } : v));
+    cleanup();
+    render(<Side />);
+    const f = felt("f1");
+    expect((within(f).getByRole("textbox") as HTMLInputElement).value).toBe("3,0");
+    expect(f.textContent).toContain("2,25");
   });
 
   it("parets hode: «Delt» når en timerad i kortet er delt, og «Angre del opp» står i hodet", () => {
