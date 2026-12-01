@@ -1789,7 +1789,11 @@ export default function DagsseddelDetaljSide() {
     <SedelDatoKontekst.Provider value={new Date(sheet.dato).toISOString().slice(0, 10)}>
     {/* Runde 22 (c2): med et kortpar åpent bruker prosjektkortet hele bredden, så A og B står side om side.
         Runde 23 funn 7: dagskortet beholder smal kolonne — bare paret bryter ut (`DelOppKortPar brytUt`). */}
-    <div data-side-ramme="" className={delPar.par.length > 0 && prosjektkortModus ? "p-6" : "max-w-3xl p-6"}>
+    <div
+      // Rammen paret måler mot — bare med par, så markupen uten par er uendret (dagskort-/prosjektkort-vakt).
+      {...(delPar.par.length > 0 ? { "data-side-ramme": "" } : {})}
+      className={delPar.par.length > 0 && prosjektkortModus ? "p-6" : "max-w-3xl p-6"}
+    >
       {/* w2: skjemaet hoppes over i prosjektkort-modus — spørsmålet følger med hit. */}
       {fraRegistrer && <OppmoteSporsmaalModal organizationId={sheet.organizationId ?? null} />}
       <TilbakeLenke
