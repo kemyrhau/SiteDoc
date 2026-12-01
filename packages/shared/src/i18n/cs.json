@@ -6309,5 +6309,7 @@
   "timer.attestering.leggTil.til": "Na",
   "timer.attestering.leggTil.leggTil": "Přidat",
   "timer.attestering.leggTil.merknad": "Linka čeká na schválení. {{navn}} vidí v řádku Moje otevírací dobu text „Přidal“.",
-  "timer.attestering.leggTil.arbeideren": "Dělník"
+  "timer.attestering.leggTil.arbeideren": "Dělník",
+  "prosjekt.modulIkkeAktivert.tittel": "Modul není v tomto projektu aktivován",
+  "prosjekt.modulIkkeAktivert.beskrivelse": "Tato stránka je dostupná pouze tehdy, když je modul pro projekt zapnutý."
 }

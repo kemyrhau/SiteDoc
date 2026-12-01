@@ -11,6 +11,8 @@ const PROSJEKT = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
 const FREMMED = "ffffffff-ffff-ffff-ffff-ffffffffffff";
 const TEGNING = "33333333-3333-3333-3333-333333333333";
 
+// Modulsperra (Kenneth 01.12) testes mot ekte Postgres i modulsjekk-prosjektsider.integration.test.ts.
+vi.mock("../services/modul/krevProsjektModul", () => ({ krevProsjektModul: vi.fn() }));
 vi.mock("../trpc/tilgangskontroll", () => ({
   verifiserProsjektmedlem: vi.fn(async (_u: string, pid: string) => {
     if (pid !== "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa") throw new TRPCError({ code: "FORBIDDEN" });

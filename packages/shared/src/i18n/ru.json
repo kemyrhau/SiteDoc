@@ -6309,5 +6309,7 @@
   "timer.attestering.leggTil.til": "К",
   "timer.attestering.leggTil.leggTil": "Добавлять",
   "timer.attestering.leggTil.merknad": "Линия ожидает одобрения. {{navn}} видит «Добавлено» в строке «Мои часы».",
-  "timer.attestering.leggTil.arbeideren": "Рабочий"
+  "timer.attestering.leggTil.arbeideren": "Рабочий",
+  "prosjekt.modulIkkeAktivert.tittel": "Модуль не включён в этом проекте",
+  "prosjekt.modulIkkeAktivert.beskrivelse": "Эта страница доступна, только когда модуль включён для проекта."
 }

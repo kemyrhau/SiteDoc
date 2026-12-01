@@ -6309,5 +6309,7 @@
   "timer.attestering.leggTil.til": "To",
   "timer.attestering.leggTil.leggTil": "Add",
   "timer.attestering.leggTil.merknad": "The line awaits approval. {{navn}} sees “Added by” on the line in My hours.",
-  "timer.attestering.leggTil.arbeideren": "The worker"
+  "timer.attestering.leggTil.arbeideren": "The worker",
+  "prosjekt.modulIkkeAktivert.tittel": "The module is not enabled on this project",
+  "prosjekt.modulIkkeAktivert.beskrivelse": "This page is only available when the module is turned on for the project."
 }

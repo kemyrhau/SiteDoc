@@ -6309,5 +6309,7 @@
   "timer.attestering.leggTil.til": "Till",
   "timer.attestering.leggTil.leggTil": "Tillägga",
   "timer.attestering.leggTil.merknad": "Linjen väntar på godkännande. {{navn}} ser \"Tillagt av\" på raden i Mina öppettider.",
-  "timer.attestering.leggTil.arbeideren": "Arbetaren"
+  "timer.attestering.leggTil.arbeideren": "Arbetaren",
+  "prosjekt.modulIkkeAktivert.tittel": "Modulen är inte aktiverad för det här projektet",
+  "prosjekt.modulIkkeAktivert.beskrivelse": "Sidan är bara tillgänglig när modulen är påslagen för projektet."
 }

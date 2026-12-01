@@ -6309,5 +6309,7 @@
   "timer.attestering.leggTil.til": "To",
   "timer.attestering.leggTil.leggTil": "Lisa",
   "timer.attestering.leggTil.merknad": "Liin ootab heakskiitu. {{navn}} näeb Minu lahtiolekuaegade real \"Lisas\".",
-  "timer.attestering.leggTil.arbeideren": "Töötaja"
+  "timer.attestering.leggTil.arbeideren": "Töötaja",
+  "prosjekt.modulIkkeAktivert.tittel": "Moodul ei ole selles projektis aktiveeritud",
+  "prosjekt.modulIkkeAktivert.beskrivelse": "See leht on saadaval ainult siis, kui moodul on projekti jaoks sisse lülitatud."
 }

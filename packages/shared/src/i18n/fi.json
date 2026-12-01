@@ -6309,5 +6309,7 @@
   "timer.attestering.leggTil.til": "Vastaanottaja",
   "timer.attestering.leggTil.leggTil": "Lisätä",
   "timer.attestering.leggTil.merknad": "Linja odottaa hyväksyntää. {{navn}} näkee Omat aukioloajat -rivillä \"Lisätty\".",
-  "timer.attestering.leggTil.arbeideren": "Työntekijä"
+  "timer.attestering.leggTil.arbeideren": "Työntekijä",
+  "prosjekt.modulIkkeAktivert.tittel": "Moduuli ei ole käytössä tässä projektissa",
+  "prosjekt.modulIkkeAktivert.beskrivelse": "Sivu on käytettävissä vain, kun moduuli on otettu käyttöön projektissa."
 }

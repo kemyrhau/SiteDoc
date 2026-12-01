@@ -6309,5 +6309,7 @@
   "timer.attestering.leggTil.til": "Zu",
   "timer.attestering.leggTil.leggTil": "Hinzufügen",
   "timer.attestering.leggTil.merknad": "Die Linie wartet auf Genehmigung. {{navn}} sieht „Hinzugefügt von“ in der Zeile „Meine Stunden“.",
-  "timer.attestering.leggTil.arbeideren": "Der Arbeiter"
+  "timer.attestering.leggTil.arbeideren": "Der Arbeiter",
+  "prosjekt.modulIkkeAktivert.tittel": "Das Modul ist für dieses Projekt nicht aktiviert",
+  "prosjekt.modulIkkeAktivert.beskrivelse": "Diese Seite ist nur verfügbar, wenn das Modul für das Projekt eingeschaltet ist."
 }
