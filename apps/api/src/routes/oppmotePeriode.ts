@@ -297,7 +297,8 @@ export const oppmotePeriodeRouter = router({
    * fra/til forvalgt): periodene til sedelens EIER, så reisen regnes fra arbeiderens oppmøtested.
    * Bare lesing (ingen automatisk fast periode som `hentMine`). Eieren får sine egne; en annen må
    * ha samme tilgang som når en linje legges til (`krevAttestantNyLinje`: attesteringsrett på
-   * prosjektet, «rediger ved attestering», sendt dag, ikke egen sedel).
+   * prosjektet, «rediger ved attestering», sendt dag, ikke egen sedel). Prosjektet må ha en timerad
+   * på sedelen (prosjekt-/firmaisolasjon, Kontrollør-retur 2026-12-01).
    */
   hentForSedel: protectedProcedure
     .input(z.object({ sheetId: z.string().uuid(), projectId: z.string().uuid() }))
@@ -308,6 +309,13 @@ export const oppmotePeriodeRouter = router({
         select: { id: true, userId: true, organizationId: true, status: true },
       });
       if (!sheet) throw new TRPCError({ code: "NOT_FOUND", message: "Dagsseddel ikke funnet" });
+      // Prosjekt- og firmaisolasjon: prosjektet må være et av sedelens (en linje på den), ellers kan
+      // en attestant med eget prosjekt i et annet firma lese arbeiderens perioder.
+      const paaSedel = await pt.sheetTimer.findFirst({
+        where: { sheetId: sheet.id, projectId: input.projectId },
+        select: { id: true },
+      });
+      if (!paaSedel) throw new TRPCError({ code: "FORBIDDEN", message: "Prosjektet er ikke på denne dagsseddelen" });
       if (sheet.userId !== ctx.userId) await krevAttestantNyLinje(ctx, sheet, input.projectId);
       const db = ctx.prisma as Db;
       const medlem = await db.organizationMember.findUnique({

@@ -113,8 +113,9 @@ async function tilstand(sheetId: string) {
       select: { id: true, kortId: true, projectId: true, externalCostObjectId: true, byggeplassId: true, sheetTimerId: true, timer: true, attestertStatus: true },
       orderBy: { id: "asc" },
     }),
-    prismaTimer.sheetTillegg.findMany({ where: { sheetId }, select: { id: true, kortId: true, projectId: true, externalCostObjectId: true, byggeplassId: true }, orderBy: { id: "asc" } }),
-    prismaTimer.sheetUtlegg.findMany({ where: { sheetId }, select: { id: true, kortId: true, projectId: true, externalCostObjectId: true, byggeplassId: true }, orderBy: { id: "asc" } }),
+    // Runde 23 funn 10: koblingen (`sheetTimerId`) er med — angre skal sette den tilbake.
+    prismaTimer.sheetTillegg.findMany({ where: { sheetId }, select: { id: true, kortId: true, projectId: true, externalCostObjectId: true, byggeplassId: true, sheetTimerId: true }, orderBy: { id: "asc" } }),
+    prismaTimer.sheetUtlegg.findMany({ where: { sheetId }, select: { id: true, kortId: true, projectId: true, externalCostObjectId: true, byggeplassId: true, sheetTimerId: true }, orderBy: { id: "asc" } }),
     prismaVarelager.vareforbruk.findMany({
       where: { dagsseddelId: sheetId },
       select: { id: true, kortId: true, projectId: true, externalCostObjectId: true, byggeplassId: true, sheetTimerId: true, antall: true, attestertSnapshot: true },

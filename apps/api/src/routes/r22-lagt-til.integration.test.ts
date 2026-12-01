@@ -368,6 +368,16 @@ describe("runde 23 funn 5 — attestantens reise regnes fra arbeiderens oppmøte
     const annet = await nyDag({ eier: ARB2, org: ORG2, projectId: P3, lonnsart: ORD2, aktivitet: AKT2 });
     await expect(perioder(ATT, annet.sheetId, P3)).rejects.toThrow();
     const d = await nyDag();
+    // Firmaisolasjon: attestanten er også aktiv i annet firma og attesterer der (P3). Eget prosjekt
+    // fra det andre firmaet åpner ikke arbeiderens perioder i dette firmaet.
+    await prisma.organizationMember.create({ data: { userId: ATT, organizationId: ORG2, status: "aktiv" } });
+    await prisma.projectMember.create({ data: { userId: ATT, projectId: P3, role: "member", kanAttestere: true } });
+    try {
+      await expect(perioder(ATT, d.sheetId, P3)).rejects.toThrow();
+    } finally {
+      await prisma.projectMember.deleteMany({ where: { userId: ATT, projectId: P3 } });
+      await prisma.organizationMember.deleteMany({ where: { userId: ATT, organizationId: ORG2 } });
+    }
     await prisma.organizationSetting.update({ where: { organizationId: ORG }, data: { tillattRedigerVedAttestering: false } });
     try {
       await expect(perioder(ATT, d.sheetId)).rejects.toThrow(/Rediger ved attestering er ikke tillatt/);
