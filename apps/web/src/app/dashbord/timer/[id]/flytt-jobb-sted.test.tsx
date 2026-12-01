@@ -78,6 +78,7 @@ vi.mock("@/lib/trpc", () => {
         if (navn === "useMutation") {
           const logg = (input: Record<string, unknown>) => {
             h.kall.push({ sti: key, input });
+            if (h.svar[key] instanceof Error) throw h.svar[key];
             return h.svar[key] ?? { id: "ny" };
           };
           return () => ({
@@ -244,6 +245,24 @@ describe("O12 pkt 18 — flytt jobben med reise", () => {
       byggeplassId: "b2",
       reise: { valg: "flytt", tider: [{ id: "rt", fraTid: "06:15", tilTid: "07:00", kjoretidMin: 45 }] },
     });
+  });
+
+  it("runde 22 steg 6: serverfeil ved «Flytt reisen med ny tid» vises i kortet — aldri stille tilbake", async () => {
+    rendreMedReise([{ oppmotestedId: "o1", byggeplassId: "b2", kjoretidMin: 45 }]);
+    h.svar["timer.dagsseddel.flyttJobb"] = new Error("Raw query failed");
+    await byttTilP2();
+    await act(async () => {
+      fireEvent.click(within(screen.getByTestId("flytt-reise-vindu")).getByRole("button", { name: "timer.jobbSkjema.flyttReise.flytt" }));
+      await vent();
+    });
+    expect(flyttKall()).toHaveLength(1);
+    const skjema = within(screen.getAllByTestId("jobb-skjema")[0]!);
+    // Feilen står ved nedtrekkene, der stedet ble valgt (hull, retur 8fc5cc79), rett etter prosjektraden.
+    const ved = skjema.getByTestId("sted-feil");
+    expect(ved.textContent).toContain("Raw query failed");
+    expect(skjema.getByTestId("skjema-prosjekt").compareDocumentPosition(ved) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // `visTekst: false` (JobbSkjema `ferdig`): teksten gjentas ikke nederst i skjemaet.
+    expect(screen.getAllByTestId("jobb-skjema")[0]!.textContent!.split("Raw query failed")).toHaveLength(2);
   });
 
   it("«Slett reisen» sender valg slett; «Avbryt» sender ingenting", async () => {

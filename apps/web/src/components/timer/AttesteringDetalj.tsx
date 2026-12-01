@@ -437,7 +437,8 @@ export function AttesteringDetalj({
 
       {/* R14 (d2b-2): radene tegnes med samme tabell som lista — én dag, låst til
           prosjektet i prosjektkontekst. ✓/retur/gjenåpne pr. linje og kort, retting i
-          cella, ✂ og flytt underprosjekt (pennen) bor i tabellen. */}
+          cella, «Del opp», flytt og prosjekt/byggeplass bor i tabellen (leveranse (b) valg 3: samme
+          `del-opp`-familie som lista, prosjektkortet og dagskortet). */}
       {totaltAntallRader + (sheet.utlegg?.length ?? 0) + (sheet.varer?.length ?? 0) === 0 ? (
         <section className="mb-6 rounded-lg border border-dashed border-gray-300 bg-white p-6 text-center text-sm text-gray-500">
           {t("timer.detalj.ingenTimer")}

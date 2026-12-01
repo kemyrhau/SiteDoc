@@ -4,7 +4,7 @@ import { render, cleanup, fireEvent, screen } from "@testing-library/react";
 
 /**
  * Plan § 8.22 punkt 1 (Kenneth): maskin føres bare med antall timer, aldri fra–til, noe sted.
- * Attesteringens maskinrader — `RedigerMaskinRad` («Del opp»/`SplittRadModal` og «Rediger sedel»/
+ * Attesteringens maskinrader — `RedigerMaskinRad` («Rediger sedel»/
  * `AttesteringDetalj_Edit`) og `KompaktMaskinRad` i «Rediger arbeid» (`RedigerRadModal`) — har
  * ikke fra–til-felt. Lagret fraTid/tilTid endres ikke: de sendes uendret videre ved lagring.
  * En ny del i «Splitt maskin-rad» får ingen skjult forhåndsutfylling (fraTid null).
@@ -40,7 +40,6 @@ proto.close ??= function (this: HTMLDialogElement) { this.removeAttribute("open"
 
 import { RedigerMaskinRad } from "@/components/timer/RedigerMaskinRad";
 import { RedigerTimerRad } from "@/components/timer/RedigerTimerRad";
-import { SplittRadModal } from "@/components/timer/SplittRadModal";
 import { RedigerRadModal } from "@/components/attestering/RedigerRadModal";
 
 afterEach(() => {
@@ -57,7 +56,7 @@ const MASKIN_ORIGINAL = {
 
 const tidsfelt = (rot: ParentNode = document) => rot.querySelectorAll("input[type=time]").length;
 
-describe("§ 8.22 punkt 1 — RedigerMaskinRad («Del opp», «Rediger sedel»)", () => {
+describe("§ 8.22 punkt 1 — RedigerMaskinRad («Rediger sedel»)", () => {
   it("ingen fra–til-felt; antall timer står", () => {
     const { container } = render(
       <RedigerMaskinRad
@@ -70,51 +69,6 @@ describe("§ 8.22 punkt 1 — RedigerMaskinRad («Del opp», «Rediger sedel»)"
     );
     expect(tidsfelt(container)).toBe(0);
     expect(container.querySelector('input[type=number][step="any"]')).not.toBeNull();
-  });
-});
-
-describe("§ 8.22 punkt 1 — «Splitt maskin-rad»", () => {
-  const vis = () => {
-    h.data["maskin.equipment.list"] = UTSTYR;
-    return render(
-      <SplittRadModal
-        radType="maskin"
-        original={MASKIN_ORIGINAL}
-        sheetId="s1"
-        organizationId="o1"
-        prosjekter={[{ id: "p1", name: "P1" }] as never}
-        tidsrundingMinutter={null}
-        onLukk={() => {}}
-        onLagret={() => {}}
-      />,
-    );
-  };
-
-  it("VAKTTEST 2026-11-28 (Kenneth: Godkjent steg 1–3 i testpanelet, runde 6+7) — runde 7 (Kenneth 2026-11-27: «Del opp maskin» deler bare timer): ingen underprosjekt-felt — delene arver timeradens", () => {
-    vis();
-    fireEvent.click(screen.getByText("timer.splitt.leggTilRad"));
-    expect(screen.queryByText(/timer\.felt\.underprosjekt/)).toBeNull();
-  });
-
-  it("ingen fra–til i vinduet, heller ikke i referansen", () => {
-    vis();
-    expect(tidsfelt()).toBe(0);
-    expect(screen.queryByText(/timer\.felt\.startTid/)).toBeNull();
-    expect(document.body.textContent).not.toContain("07:00");
-  });
-
-  it("lagring: første del beholder lagret fra–til, ny del får fraTid/tilTid null", () => {
-    const { container } = vis();
-    const timer = container.ownerDocument.querySelector('input[type=number][step="any"]') as HTMLInputElement;
-    fireEvent.change(timer, { target: { value: "1.5" } });
-    fireEvent.blur(timer);
-    fireEvent.click(screen.getByText("timer.splitt.leggTilRad"));
-    fireEvent.click(screen.getByText("timer.splitt.lagre"));
-    expect(h.kall).toHaveLength(1);
-    const rader = (h.kall[0]!.input as { nyeRader: Array<{ fraTid: string | null; tilTid: string | null }> }).nyeRader;
-    expect(rader).toHaveLength(2);
-    expect(rader[0]).toMatchObject({ fraTid: "07:00", tilTid: "15:00" });
-    expect(rader[1]).toMatchObject({ fraTid: null, tilTid: null });
   });
 });
 

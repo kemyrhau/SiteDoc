@@ -3,7 +3,7 @@
 // T7-2b2 (2026-05-14): Inline-form for én timer-rad i edit-modus.
 
 import { useEffect, useState } from "react";
-import { Split, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { trpc } from "@/lib/trpc";
 import { rundTilNarmeste } from "@/lib/tidsrunding";
@@ -21,8 +21,6 @@ type Props = {
   tidsrundingMinutter: number | null;
   onChange: (felt: Partial<RedigerTimerRadData>) => void;
   onSlett: () => void;
-  /** T7-2c3: hvis satt, vis Splitt-knapp som kaller denne. */
-  onSplitt?: () => void;
 };
 
 export function RedigerTimerRad({
@@ -32,7 +30,6 @@ export function RedigerTimerRad({
   tidsrundingMinutter,
   onChange,
   onSlett,
-  onSplitt,
 }: Props) {
   const { t } = useTranslation();
   const { data: lonnsarter } = trpc.timer.lonnsart.list.useQuery(
@@ -164,17 +161,6 @@ export function RedigerTimerRad({
       />
 
       <div className="col-span-12 -mt-1 flex items-center justify-end gap-3">
-        {onSplitt && (
-          <button
-            type="button"
-            onClick={onSplitt}
-            className="flex items-center gap-1 text-xs text-indigo-600 hover:text-indigo-800"
-            aria-label={t("timer.rediger.splittRad")}
-          >
-            <Split className="h-3 w-3" />
-            {t("timer.rediger.splittRad")}
-          </button>
-        )}
         <button
           type="button"
           onClick={onSlett}

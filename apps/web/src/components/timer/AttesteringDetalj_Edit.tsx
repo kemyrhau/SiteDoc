@@ -14,7 +14,6 @@ import { arbeidOgReise } from "@sitedoc/shared";
 import { RedigerTimerRad } from "./RedigerTimerRad";
 import { RedigerTilleggRad } from "./RedigerTilleggRad";
 import { RedigerMaskinRad } from "./RedigerMaskinRad";
-import { SplittRadModal } from "./SplittRadModal";
 import type {
   RedigerTimerRadData,
   RedigerTilleggRadData,
@@ -40,7 +39,7 @@ type TimerRad = {
   tilTid: string | null;
   timer: unknown;
   attestertStatus: string | null;
-  // T7-2c3: parentRadId trengs for å skjule Splitt-knapp på split-resultatet selv
+  // T7-2c3: parentRadId — raden er en del fra en eldre splitt (✂ er tatt ut, § 4.21)
   parentRadId?: string | null;
   // Ordre 2026-11-14 (6): reise skilles fra arbeid i bøttesummen.
   erReise?: boolean | null;
@@ -71,13 +70,6 @@ type MaskinRad = {
   attestertStatus: string | null;
   parentRadId?: string | null;
 };
-
-// T7-2c3: hva som er aktiv splitt-handling (null = ingen modal åpen).
-type SplittAktiv =
-  | { radType: "timer"; original: TimerRad & { projectId: string } }
-  | { radType: "tillegg"; original: TilleggRad }
-  | { radType: "maskin"; original: MaskinRad }
-  | null;
 
 type Props = {
   sheetId: string;
@@ -188,9 +180,6 @@ export function AttesteringDetaljEdit({
   const [editTillegg, setEditTillegg] = useState<RedigerTilleggRadData[]>(initTillegg);
   const [editMaskin, setEditMaskin] = useState<RedigerMaskinRadData[]>(initMaskin);
   const [feil, setFeil] = useState<string | null>(null);
-
-  // T7-2c3: aktiv splitt-handling. null = ingen modal åpen.
-  const [splittAktivFor, setSplittAktivFor] = useState<SplittAktiv>(null);
 
   // T7-2c3: når splitt har lagret, må edit-state synkroniseres med ferske
   // pending-rader fra server (cache er allerede invalidert av modalen).
@@ -316,8 +305,7 @@ export function AttesteringDetaljEdit({
   }
 
   // T7-2c3: detekter om edit-state har ulagrede endringer (annet enn
-  // initial-tilstanden bygget fra pending-rader). Brukes til å spørre
-  // brukeren før modal åpnes — splitt nullstiller edit-state.
+  // initial-tilstanden bygget fra pending-rader). Styrer «Lagre».
   const harUlagredeEndringer = useMemo(() => {
     if (editTimer.length !== initTimer.length) return true;
     if (editTillegg.length !== initTillegg.length) return true;
@@ -328,15 +316,6 @@ export function AttesteringDetaljEdit({
       JSON.stringify(editMaskin) !== JSON.stringify(initMaskin)
     );
   }, [editTimer, editTillegg, editMaskin, initTimer, initTillegg, initMaskin]);
-
-  // T7-2c3: åpne splitt-modal etter ulagrede-endringer-sjekk.
-  function aapneSplitt(aktiv: SplittAktiv) {
-    if (!aktiv) return;
-    if (harUlagredeEndringer && !window.confirm(t("timer.rediger.splittBekreft"))) {
-      return;
-    }
-    setSplittAktivFor(aktiv);
-  }
 
   function handleLagre() {
     setFeil(null);
@@ -496,8 +475,6 @@ export function AttesteringDetaljEdit({
               prosjekter={prosjektValg}
               tidsrundingMinutter={tidsrundingMinutter}
               pendingTimer={pendingTimer}
-              pendingTillegg={pendingTillegg}
-              pendingMaskin={pendingMaskin}
               oppdaterTimer={oppdaterTimer}
               slettTimer={slettTimer}
               oppdaterTillegg={oppdaterTillegg}
@@ -507,7 +484,6 @@ export function AttesteringDetaljEdit({
               leggTilTimer={leggTilTimer}
               leggTilTillegg={leggTilTillegg}
               leggTilMaskin={leggTilMaskin}
-              aapneSplitt={aapneSplitt}
             />
           );
         })
@@ -545,23 +521,6 @@ export function AttesteringDetaljEdit({
         </KnappMedForklaring>
       </div>
 
-      {/* T7-2c3: splitt-modal — åpnes per rad via Splitt-knapp */}
-      {splittAktivFor && (
-        <SplittRadModal
-          {...splittAktivFor}
-          sheetId={sheetId}
-          organizationId={organizationId}
-          prosjekter={prosjektValg}
-          tidsrundingMinutter={tidsrundingMinutter}
-          onLukk={() => setSplittAktivFor(null)}
-          onLagret={() => {
-            // Modal har allerede invalidert hentForAttestering.
-            // useEffect over plukker opp endrede pending-IDer og resetter
-            // edit-state fra nye init-verdier.
-            setSplittAktivFor(null);
-          }}
-        />
-      )}
     </div>
   );
 }
@@ -623,11 +582,6 @@ type EditBucketRef = {
   maskin: RedigerMaskinRadData[];
 };
 
-type SplittAktivLokal =
-  | { radType: "timer"; original: TimerRad & { projectId: string } }
-  | { radType: "tillegg"; original: TilleggRad }
-  | { radType: "maskin"; original: MaskinRad };
-
 function ProsjektSectionEdit({
   organizationId,
   projectId,
@@ -638,8 +592,6 @@ function ProsjektSectionEdit({
   prosjekter,
   tidsrundingMinutter,
   pendingTimer,
-  pendingTillegg,
-  pendingMaskin,
   oppdaterTimer,
   slettTimer,
   oppdaterTillegg,
@@ -649,7 +601,6 @@ function ProsjektSectionEdit({
   leggTilTimer,
   leggTilTillegg,
   leggTilMaskin,
-  aapneSplitt,
 }: {
   /** Sedelens firma — katalogene (lønnsart/tillegg/maskin) hentes herfra. */
   organizationId: string;
@@ -661,8 +612,6 @@ function ProsjektSectionEdit({
   prosjekter: ProsjektValg[];
   tidsrundingMinutter: number | null;
   pendingTimer: TimerRad[];
-  pendingTillegg: TilleggRad[];
-  pendingMaskin: MaskinRad[];
   oppdaterTimer: (key: string, felt: Partial<RedigerTimerRadData>) => void;
   slettTimer: (key: string) => void;
   oppdaterTillegg: (key: string, felt: Partial<RedigerTilleggRadData>) => void;
@@ -672,7 +621,6 @@ function ProsjektSectionEdit({
   leggTilTimer: (pid: string, ecoId: string | null) => void;
   leggTilTillegg: () => void;
   leggTilMaskin: (pid: string, ecoId: string | null) => void;
-  aapneSplitt: (aktiv: SplittAktivLokal) => void;
 }) {
   const { t } = useTranslation();
   // Hent ECO-katalog én gang per prosjekt for navn på subheaders.
@@ -710,14 +658,12 @@ function ProsjektSectionEdit({
               prosjekter={prosjekter}
               tidsrundingMinutter={tidsrundingMinutter}
               pendingTimer={pendingTimer}
-              pendingMaskin={pendingMaskin}
               oppdaterTimer={oppdaterTimer}
               slettTimer={slettTimer}
               oppdaterMaskin={oppdaterMaskin}
               slettMaskin={slettMaskin}
               leggTilTimer={leggTilTimer}
               leggTilMaskin={leggTilMaskin}
-              aapneSplitt={aapneSplitt}
             />
           );
         })}
@@ -745,11 +691,6 @@ function ProsjektSectionEdit({
             </p>
           ) : (
             tillegg.map((rad) => {
-              const original = rad.originalId
-                ? pendingTillegg.find((r) => r.id === rad.originalId)
-                : null;
-              const kanSplittes =
-                original && (original.parentRadId ?? null) === null;
               return (
                 <RedigerTilleggRad
                   key={rad.key}
@@ -758,11 +699,6 @@ function ProsjektSectionEdit({
                   prosjekter={prosjekter}
                   onChange={(felt) => oppdaterTillegg(rad.key, felt)}
                   onSlett={() => slettTillegg(rad.key)}
-                  onSplitt={
-                    kanSplittes && original
-                      ? () => aapneSplitt({ radType: "tillegg", original })
-                      : undefined
-                  }
                 />
               );
             })
@@ -783,14 +719,12 @@ function EcoBucketEdit({
   prosjekter,
   tidsrundingMinutter,
   pendingTimer,
-  pendingMaskin,
   oppdaterTimer,
   slettTimer,
   oppdaterMaskin,
   slettMaskin,
   leggTilTimer,
   leggTilMaskin,
-  aapneSplitt,
 }: {
   organizationId: string;
   projectId: string;
@@ -801,14 +735,12 @@ function EcoBucketEdit({
   prosjekter: ProsjektValg[];
   tidsrundingMinutter: number | null;
   pendingTimer: TimerRad[];
-  pendingMaskin: MaskinRad[];
   oppdaterTimer: (key: string, felt: Partial<RedigerTimerRadData>) => void;
   slettTimer: (key: string) => void;
   oppdaterMaskin: (key: string, felt: Partial<RedigerMaskinRadData>) => void;
   slettMaskin: (key: string) => void;
   leggTilTimer: (pid: string, ecoId: string | null) => void;
   leggTilMaskin: (pid: string, ecoId: string | null) => void;
-  aapneSplitt: (aktiv: SplittAktivLokal) => void;
 }) {
   const { t } = useTranslation();
   // Ordre 2026-11-14 (6): arbeid og reise hver for seg. O25: en redigert rad er
@@ -877,14 +809,6 @@ function EcoBucketEdit({
         ) : (
           <div className="space-y-2">
             {timer.map((rad) => {
-              const original = rad.originalId
-                ? pendingTimer.find((r) => r.id === rad.originalId)
-                : null;
-              // Kort-id-spec § 11.4: fravær uten prosjekt splittes ikke her.
-              const kanSplittes =
-                original &&
-                original.projectId !== null &&
-                (original.parentRadId ?? null) === null;
               return (
                 <RedigerTimerRad
                   key={rad.key}
@@ -894,15 +818,6 @@ function EcoBucketEdit({
                   tidsrundingMinutter={tidsrundingMinutter}
                   onChange={(felt) => oppdaterTimer(rad.key, felt)}
                   onSlett={() => slettTimer(rad.key)}
-                  onSplitt={
-                    kanSplittes && original
-                      ? () =>
-                          aapneSplitt({
-                            radType: "timer",
-                            original: { ...original, projectId: original.projectId ?? "" },
-                          })
-                      : undefined
-                  }
                 />
               );
             })}
@@ -935,11 +850,6 @@ function EcoBucketEdit({
         ) : (
           <div className="space-y-2">
             {maskin.map((rad) => {
-              const original = rad.originalId
-                ? pendingMaskin.find((r) => r.id === rad.originalId)
-                : null;
-              const kanSplittes =
-                original && (original.parentRadId ?? null) === null;
               return (
                 <RedigerMaskinRad
                   key={rad.key}
@@ -948,11 +858,6 @@ function EcoBucketEdit({
                   prosjekter={prosjekter}
                   onChange={(felt) => oppdaterMaskin(rad.key, felt)}
                   onSlett={() => slettMaskin(rad.key)}
-                  onSplitt={
-                    kanSplittes && original
-                      ? () => aapneSplitt({ radType: "maskin", original })
-                      : undefined
-                  }
                 />
               );
             })}

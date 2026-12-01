@@ -129,3 +129,39 @@ export function KorrigertAvDag({ korrigertAv }: { korrigertAv: DagKorrigertAv | 
     </span>
   );
 }
+
+/**
+ * Runde 22 (c2b) (Kenneth 01.12, svar på (c2b)): merket «Lagt til av {navn} {tid}» på en linje en
+ * annen enn eieren la til ved attestering — tillegg, utlegg, vare, maskin og reise. Kilden er
+ * `lagtTil` (`hentMedId` for eieren, `hentForAttestering` for attestanten), nøkkel `${type}:${id}`.
+ */
+export type LagtTilType = "tillegg" | "utlegg" | "vare" | "maskin" | "reise";
+export type LagtTil = { avNavn: string | null; ved: Date | string };
+export type LagtTilPrRad = Record<string, LagtTil>;
+
+const LagtTilKontekst = createContext<LagtTilPrRad | null>(null);
+
+export function LagtTilProvider({ lagtTil, children }: { lagtTil: LagtTilPrRad | null | undefined; children: ReactNode }) {
+  return <LagtTilKontekst.Provider value={lagtTil ?? null}>{children}</LagtTilKontekst.Provider>;
+}
+
+/** «Lagt til av Kari Leder 21.11. kl. 14:32»; uten navn «Lagt til ved attestering …». */
+export function lagtTilTekst(t: T, l: LagtTil): string {
+  const tid = korrigertTid(t, l.ved);
+  return l.avNavn ? t("timer.korrigert.lagtTilAvMedTid", { navn: l.avNavn, tid }) : t("timer.korrigert.lagtTilVedAttesteringMedTid", { tid });
+}
+
+/** Merket for linja, lest fra `LagtTilKontekst`. Uten kontekst eller post → ingenting. */
+export function LagtTilMerke({ type, radId }: { type: LagtTilType; radId: string }) {
+  const { t } = useTranslation();
+  const lagtTil = useContext(LagtTilKontekst)?.[`${type}:${radId}`];
+  if (!lagtTil) return null;
+  return (
+    <span
+      data-lagt-til-merke={`${type}:${radId}`}
+      className="mt-1 inline-flex items-center rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800"
+    >
+      {lagtTilTekst(t, lagtTil)}
+    </span>
+  );
+}

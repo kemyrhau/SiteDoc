@@ -267,22 +267,26 @@ const normaliser = (v: unknown): string | number | null => {
  * historikkpost for den (originalRadId = radens id, eller forelderens id for
  * rader laget av den gamle rettemåten). Gjenåpninger hoppes over. En rad som
  * bare fikk post fordi en annen rad ble rettet, gir tom liste.
+ * `eierPrSedel`: poster eieren selv skrev (sin egen «Del opp» før innsending) er ingen retting —
+ * samme regel som merket «Korrigert av» (`lastKorrigeringsHendelser`).
  */
 export async function hentRettedeFelter(
   prismaTimer: TimerKlient,
   prisma: Pick<KjerneKlient, "user">,
   rader: ReadonlyArray<{ type: RadType; rad: RadForRetting }>,
+  eierPrSedel?: ReadonlyMap<string, string>,
 ): Promise<Map<string, RettetFelt[]>> {
   const resultat = new Map<string, RettetFelt[]>();
   if (rader.length === 0) return resultat;
   const nokler = unike(rader.flatMap(({ rad }) => [rad.id, rad.parentRadId ?? null]));
   const poster = await prismaTimer.sheetRadHistorikk.findMany({
     where: { originalRadId: { in: nokler } },
-    select: { radType: true, originalRadId: true, snapshot: true, erstattetAvUserId: true, erstattetVed: true },
+    select: { radType: true, originalRadId: true, sheetId: true, snapshot: true, erstattetAvUserId: true, erstattetVed: true },
     orderBy: { erstattetVed: "desc" },
   });
   const sistePr = new Map<string, (typeof poster)[number]>();
   for (const p of poster) {
+    if (eierPrSedel && p.erstattetAvUserId && p.erstattetAvUserId === eierPrSedel.get(p.sheetId)) continue;
     const snap = p.snapshot as Record<string, unknown> | null;
     if (snap && (snap.hendelse === HISTORIKK_HENDELSE_GJENAAPNET || snap.hendelse === HISTORIKK_HENDELSE_SLETTET)) continue;
     const nokkel = `${p.radType}:${p.originalRadId}`;
@@ -679,6 +683,52 @@ export async function hentKorrigertAvPrDag(
     const siste = regnet.reduce((a, b) => (b.ved > a.ved ? b : a));
     const personer = new Set(regnet.map((r) => r.avUserId ?? "ukjent"));
     ut.set(s.id, { navn: siste.avNavn, flere: personer.size > 1 });
+  }
+  return ut;
+}
+
+// ---------------------------------------------------------------------------
+//  «Lagt til av» (runde 22 (c2b), Kenneth 01.12)
+// ---------------------------------------------------------------------------
+
+/** En linje en annen enn eieren la til: hvem og når. Nøkkelen er `${radType}:${radId}`. */
+export interface LagtTil {
+  /** Navnet til den som la til linja; null = ukjent. */
+  avNavn: string | null;
+  /** Tidspunktet (ISO). */
+  ved: string;
+}
+
+/**
+ * Merket «Lagt til av {navn} {tid}»: aktivitetspostene `linje_lagt_til` for sedlene, pr. sedel og
+ * `${radType}:${radId}`. To spørringer uansett antall sedler. Kalleren sender bare sedler brukeren
+ * har rett til å se, og filtrerer på linjene brukeren ser (`synlige`).
+ */
+export async function hentLagtTil(
+  prisma: Pick<Context["prisma"], "activity" | "user">,
+  sheetIder: readonly string[],
+  synlige?: ReadonlySet<string>,
+): Promise<Map<string, Record<string, LagtTil>>> {
+  const ut = new Map<string, Record<string, LagtTil>>();
+  if (sheetIder.length === 0) return ut;
+  const poster = await prisma.activity.findMany({
+    where: { targetType: "DailySheet", targetId: { in: [...sheetIder] }, action: "linje_lagt_til" },
+    select: { targetId: true, actorUserId: true, createdAt: true, payload: true },
+    orderBy: { createdAt: "asc" },
+  });
+  if (poster.length === 0) return ut;
+  const aktorer = unike(poster.map((p) => p.actorUserId));
+  const brukere = aktorer.length
+    ? await prisma.user.findMany({ where: { id: { in: aktorer } }, select: { id: true, name: true } })
+    : [];
+  const navn = new Map(brukere.map((b) => [b.id, b.name]));
+  for (const p of poster) {
+    const pl = p.payload as { radType?: unknown; radId?: unknown } | null;
+    if (!p.targetId || typeof pl?.radType !== "string" || typeof pl.radId !== "string") continue;
+    if (synlige && !synlige.has(pl.radId)) continue;
+    const pr = ut.get(p.targetId) ?? {};
+    pr[`${pl.radType}:${pl.radId}`] = { avNavn: navn.get(p.actorUserId ?? "") ?? null, ved: p.createdAt.toISOString() };
+    ut.set(p.targetId, pr);
   }
   return ut;
 }

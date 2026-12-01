@@ -27,9 +27,8 @@ import {
   type TimerRadTabellRad,
   type TimerRadTabellSortering,
 } from "@/components/timer/TimerRadTabell";
-import { SplittRadModal } from "@/components/timer/SplittRadModal";
+import { DelOppKortPar, useDelOppPar } from "@/components/timer/del-opp";
 import { ProsjektHover, type ProsjektHoverJobb } from "./ProsjektHover";
-import type { ProsjektValg } from "@/components/timer/rediger-types";
 import { RedigerRadModal } from "./RedigerRadModal";
 import { Kvitteringer } from "./Kvitteringer";
 import { StatusForklaring, StatusIkon, StatusPrikker } from "./StatusIkon";
@@ -59,6 +58,7 @@ import {
   slaaSammen,
   spennerFlereAar,
   sumLinjer,
+  kortIdAv,
   visDato,
   type AttDag,
   type AttKort,
@@ -88,7 +88,7 @@ export interface UkeoversiktApi {
  *
  * w10a (B24 B, B25 A, B27 A, B30 A): jobben attesteres samlet. ✓ ↩ ↺ og avkrysningen står bare
  * på de blå radene (dag, jobb, reise); linjene kan bare leses og har ingen knapper, bortsett fra
- * kvitteringen på utlegg. Retting, ✂ og «✎ Rediger jobben» skjer i kortet den blå raden åpner.
+ * kvitteringen på utlegg. Retting, «Del opp» og «✎ Rediger jobben» skjer i kortet den blå raden åpner.
  *
  * Én verktøylinje (R17): sidens uke/gruppering/fane kommer inn som `verktoy`, resten
  * eies her. Filter og sortering gjelder besøket (R7); «Bare oversiktsrader» huskes pr. bruker (A1, B51 A).
@@ -221,12 +221,18 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
   const [melding, setMelding] = useState<string | null>(null);
   const [returner, setReturner] = useState<RadIder | null>(null);
   const [gjenaapneDag, setGjenaapneDag] = useState<string | null>(null);
-  const [splitt, setSplitt] = useState<AttLinje | null>(null);
   // w10a (A2): «✎ Rediger jobben» i kortet åpner vinduet for jobbens prosjekt og underprosjekt.
   const [rediger, setRediger] = useState<{ sheetId: string; projectId: string; ecoId: string | null } | null>(null);
   // w8: jobben (kortet) som har registreringen åpen under jobbraden. Besøkets tilstand.
-  // D2a: etter «Del opp» står kort B åpent ved siden av A (`par`). ✕ lukker ett kort om gangen.
-  const [aapenKort, setAapenKort] = useState<{ nokkel: string; par: string | null } | null>(null);
+  // § 4.21 E: kortparet A/B kommer fra serveren (`delOppPar`, `useDelOppPar` — samme som
+  // prosjektkortet), så paret står også etter omlasting. Kort-id-ene er unike, så sedlenes par
+  // kan slås sammen. Er et kort i et par åpent, står partneren ved siden av; ✕ lukker paret.
+  const [aapenKort, setAapenKort] = useState<string | null>(null);
+  const delPar = useDelOppPar({ delOppPar: dager.flatMap((d) => d.sedel.delOppPar ?? []) });
+  const partnerNokkel = (kort: Pick<AttKort, "nokkel" | "sheetId">): string | null => {
+    const p = delPar.partner(kortIdAv(kort));
+    return p ? `${kort.sheetId}:${p}` : null;
+  };
 
   const sedelFor = useMemo(() => {
     const m = new Map<string, AttSedel>();
@@ -270,8 +276,6 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
   const katalogInput = { organizationId: orgId };
   const { data: lonnsarter } = trpc.timer.lonnsart.list.useQuery(katalogInput);
   const { data: aktiviteter } = trpc.timer.aktivitet.list.useQuery(katalogInput);
-  const { data: prosjekterRaw } = trpc.prosjekt.hentAlle.useQuery({ organizationId: orgId, inkluderFrosne: true });
-  const prosjekter = (prosjekterRaw ?? []) as unknown as ProsjektValg[];
   // O13 (pkt 3): lønnsartens overtidsmerke (`overtidsnivaa` 50/100) — Overtid-kolonnen og merket på linja.
   const overtidsnivaa = useMemo(
     () => new Map((lonnsarter ?? []).map((l) => [l.id, (l as { overtidsnivaa?: number | null }).overtidsnivaa ?? null])),
@@ -550,16 +554,6 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
   }
 
   /**
-   * ✂ ved linja i kortet (w10a A2): samme vilkår som ✂ hadde på linja — WM54/B10: bare når
-   * firmaet har «rediger ved attestering» på.
-   */
-  function kanSplitte(l: AttLinje): boolean {
-    if (!iKontekst(l)) return false;
-    const redigerTillatt = sedelFor(l.sheetId)?.redigerTillatt === true;
-    return !laast(sedelFor(l.sheetId)) && redigerTillatt && l.ventende && l.projectId !== null && (l.kilde.type === "timer" || l.kilde.type === "maskin" || l.kilde.type === "tillegg");
-  }
-
-  /**
    * «✎ Rediger jobben» (w10a A2, B27 A): samme vilkår som pennen hadde på linja, for minst én
    * linje i jobben. Vinduet åpnes for jobbens prosjekt og underprosjekt.
    */
@@ -618,22 +612,22 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
         kanRette={kanAttestere && s.redigerTillatt && egne.some((l) => l.ventende)}
         lonnsarter={lonnsarter ?? []}
         tidsrunding={tidsrunding}
-        kanSplitte={kanSplitte}
-        onSplitt={setSplitt}
         onRedigerJobb={redigerJobb(kort)}
         onEndret={oppfrisk}
-        onLukk={() =>
-          setAapenKort((a) => {
-            if (!a) return null;
-            // ✕ på A: B blir stående alene. ✕ på B: A blir stående alene.
-            if (a.par && kort.nokkel === a.nokkel) return { nokkel: a.par, par: null };
-            if (a.par && kort.nokkel === a.par) return { nokkel: a.nokkel, par: null };
-            return null;
-          })
-        }
-        onDelt={(kortIdB) => setAapenKort({ nokkel: kort.nokkel, par: `${kort.sheetId}:${kortIdB}` })}
-        // D2h: etter «↶ Angre del opp» lukkes paret; kort A står åpent (B finnes ikke lenger).
-        onAngret={(kortIdA) => setAapenKort({ nokkel: `${kort.sheetId}:${kortIdA}`, par: null })}
+        onLukk={() => {
+          // ✕ i paret: paret lukkes på skjermen, og partneren blir stående alene.
+          const partnerN = partner ? partner.nokkel : null;
+          const id = kortIdAv(kort);
+          if (partnerN && id) {
+            delPar.lukk(id);
+            setAapenKort(partnerN);
+          } else setAapenKort(null);
+        }}
+        // Paret leses fra serveren etter omlastingen (`onEndret`); kort A står åpent.
+        onDelt={() => setAapenKort(kort.nokkel)}
+        // D2h: etter «↶ Angre del opp» står kort A åpent (B finnes ikke lenger).
+        onAngret={(kortIdA) => setAapenKort(`${kort.sheetId}:${kortIdA}`)}
+        onFlyttet={(nyKortId) => setAapenKort(`${kort.sheetId}:${nyKortId}`)}
         prosjektKontekst={prosjektKontekst}
         parRolle={parRolle}
         flyttMaal={maal}
@@ -913,17 +907,23 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
     // w8: registreringen står rett under raden som åpnet den (jobbraden, eller dagsraden når
     // dagen har én jobb), over timeradene. Timeradene åpner den ikke.
     const linjerFor = (kort: AttKort, s: AttSedel, kant: string) => {
-      if (aapenKort?.nokkel === kort.nokkel) {
-        // D2a: paret står på A-ens panelrad — side om side fra ca. 1 280 px, ellers B under A.
-        const partner = aapenKort.par ? dagFor.get(s.id)?.kort.find((k) => k.nokkel === aapenKort.par) : undefined;
+      if (aapenKort === kort.nokkel) {
+        // D2a: paret står på panelraden til kortet som ble åpnet — A til venstre, B til høyre
+        // (alltid side om side; rullefelt når bredden ikke rekker — `DelOppKortPar`).
+        const pN = partnerNokkel(kort);
+        const partner = pN ? dagFor.get(s.id)?.kort.find((k) => k.nokkel === pN) : undefined;
+        const erB = delPar.rolleFor(kortIdAv(kort)) === "b";
+        const [kortA, kortB] = partner && erB ? [partner, kort] : [kort, partner];
         ut.push({
           kind: "panel",
           nokkel: `p:${kort.nokkel}`,
           innhold: partner ? (
-            <div data-kort-par="" className="mx-3 my-2 grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 632px), 1fr))" }}>
-              {registrering(kort, s, "a", partner)}
-              {registrering(partner, s, "b", kort)}
-            </div>
+            <DelOppKortPar
+              merke="data-kort-par"
+              className="mx-3 my-2"
+              kortA={registrering(kortA, s, "a", kortB)}
+              kortB={kortB && registrering(kortB, s, "b", kortA)}
+            />
           ) : registrering(kort, s),
           blokk: { kant },
         });
@@ -937,14 +937,15 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
       }
     };
     const aapne = (kort: AttKort) => ({
-      // D2a: klikk på B-ens rad lukker bare B; en annen rad lukker paret og åpner seg selv.
-      onKlikk: () =>
-        setAapenKort((a) => {
-          if (a?.nokkel === kort.nokkel) return null;
-          if (a?.par === kort.nokkel) return { nokkel: a.nokkel, par: null };
-          return { nokkel: kort.nokkel, par: null };
-        }),
-      aapen: aapenKort?.nokkel === kort.nokkel || aapenKort?.par === kort.nokkel,
+      // D2a: klikk på partnerens rad i et åpent par lukker paret (det åpnede kortet blir stående);
+      // en annen rad åpner seg selv — med partneren når kortet står i et par.
+      onKlikk: () => {
+        if (aapenKort === kort.nokkel) return setAapenKort(null);
+        const id = kortIdAv(kort);
+        if (aapenKort !== null && partnerNokkel(kort) === aapenKort && id) return delPar.lukk(id);
+        setAapenKort(kort.nokkel);
+      },
+      aapen: aapenKort === kort.nokkel || (aapenKort !== null && partnerNokkel(kort) === aapenKort),
       // A2 (§ 4.17 punkt 5): hoveren på hele raden (O6) er tatt ut; beskrivelsene står i hoveren
       // på prosjektnavnet (`ProsjektHover`).
     });
@@ -1096,7 +1097,7 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
     }
     return ut;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- handlingene leser fersk tilstand ved klikk
-  }, [synlige, gruppering, bareOversikt, t, readOnly, opptatt, plass, sumPlass, lPlass, kolonner, avvikKol, prosjektKontekst, medAar, aapenKort, lonnsarter, lonnsart, overtidsnivaa, i18n.language, valgte, tidsrunding, dagFor]);
+  }, [synlige, gruppering, bareOversikt, t, readOnly, opptatt, plass, sumPlass, lPlass, kolonner, avvikKol, prosjektKontekst, medAar, aapenKort, delPar, lonnsarter, lonnsart, overtidsnivaa, i18n.language, valgte, tidsrunding, dagFor]);
 
   /* ---------------- Filter i hodet (R8) ---------------- */
 
@@ -1241,9 +1242,6 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
 
       {returner && <ReturnerRaderDialog radIder={returner} onLukk={() => setReturner(null)} onFerdig={() => { setReturner(null); oppfrisk(); }} />}
       {gjenaapneDag && <GjenaapneDagDialog sheetId={gjenaapneDag} onLukk={() => setGjenaapneDag(null)} onFerdig={() => { setGjenaapneDag(null); oppfrisk(); }} />}
-      {splitt && splitt.kilde.type !== "vare" && splitt.kilde.type !== "utlegg" && (
-        <SplittFor linje={splitt} orgId={orgId} prosjekter={prosjekter} tidsrunding={tidsrunding} onLukk={() => setSplitt(null)} onLagret={() => { setSplitt(null); oppfrisk(); }} />
-      )}
       {rediger && (
         <RedigerRadModal
           sheetId={rediger.sheetId}
@@ -1257,17 +1255,6 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
 }
 
 /* ------------------------------------------------------------------ */
-
-function SplittFor({ linje, orgId, prosjekter, tidsrunding, onLukk, onLagret }: {
-  linje: AttLinje; orgId: string; prosjekter: ProsjektValg[]; tidsrunding: number | null; onLukk: () => void; onLagret: () => void;
-}) {
-  const felles = { sheetId: linje.sheetId, organizationId: orgId, prosjekter, tidsrundingMinutter: tidsrunding, onLukk, onLagret };
-  const k = linje.kilde;
-  if (k.type === "timer") return <SplittRadModal radType="timer" original={{ ...k.rad, projectId: k.rad.projectId ?? "" }} {...felles} />;
-  if (k.type === "maskin") return <SplittRadModal radType="maskin" original={k.rad} {...felles} />;
-  if (k.type === "tillegg") return <SplittRadModal radType="tillegg" original={k.rad} {...felles} />;
-  return null;
-}
 
 function ReturnerRaderDialog({ radIder, onLukk, onFerdig }: { radIder: RadIder; onLukk: () => void; onFerdig: () => void }) {
   const { t } = useTranslation();

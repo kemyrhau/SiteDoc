@@ -39,7 +39,7 @@ funn er endret siden: `delJobb` tar også imot maskintimer pr. maskin (DO3, O15 
 følger ikke lenger med til B (DO14, `e4b1208f`). Det som gjelder nå, står i del G (DG1–DG14).
 
 Lest av Fabel, ikke kjørt. `RP` = `apps/web/src/components/attestering/RegistreringPanel.tsx`, `D` =
-`apps/api/src/routes/timer/dagsseddel.ts`, `JD` = `apps/api/src/routes/timer/jobb-deling.ts`, `RRV` =
+`apps/api/src/routes/timer/dagsseddel.ts`, `JD` = `apps/api/src/routes/timer/jobb-deling.ts` (flyttet til `packages/shared/src/utils/delOpp.ts` 2026-11-30), `RRV` =
 `apps/web/src/components/attestering/ReiseRettVindu.tsx`, `KI` = `apps/api/src/services/timer/kortId.ts`.
 
 | | Målt | Kilde |
@@ -63,7 +63,7 @@ Lest av Fabel, ikke kjørt. `RP` = `apps/web/src/components/attestering/Registre
 | DO17 | **Kort B får en ny, tilfeldig kort-id,** også når det har samme prosjekt, byggeplass og underprosjekt som A. To kort på samme sted er lov (WM107). | `D:6854`, `:6892`, `:6900` |
 | DO18 | **Listene vinduet trenger, finnes i «Rett reisen»:** prosjektene attestanten kan attestere, byggeplassene for valgt prosjekt og underprosjektene for valgt prosjekt. Når prosjektet byttes der, tømmes underprosjektet og byggeplassen settes til prosjektets standard. | `RRV:97–109`, `:115–119` |
 | DO19 | **Appen kaller ikke `delJobb`.** | Søk i `apps/mobile` (0 treff) |
-| DO20 | **Testene som finnes:** planleggeren, kravene fra w5, maskinregelen, sperren for egne timer og merket. | `apps/api/src/routes/timer/jobb-deling.test.ts`; `apps/api/src/routes/w5-retting-ved-attestering.integration.test.ts`, `maskin-over-arbeid.integration.test.ts`, `w7-egne-timer.integration.test.ts`, `w15g-korrigert-av.integration.test.ts`; `apps/web/src/__tests__/attestering-tabell.test.tsx` |
+| DO20 | **Testene som finnes:** planleggeren, kravene fra w5, maskinregelen, sperren for egne timer og merket. | `apps/api/src/routes/timer/jobb-deling.test.ts` (nå `packages/shared/src/utils/delOpp.test.ts`); `apps/api/src/routes/w5-retting-ved-attestering.integration.test.ts`, `maskin-over-arbeid.integration.test.ts`, `w7-egne-timer.integration.test.ts`, `w15g-korrigert-av.integration.test.ts`; `apps/web/src/__tests__/attestering-tabell.test.tsx` |
 
 **Svar på ordrens to spørsmål:**
 
@@ -469,3 +469,14 @@ Koderen leverer løsning med skjermbilde før kode i hver av dem.
 - **«Flytt linje» sjekker også varer i målkortet:** et attestert vare i målkortet avviser flyttingen (`dagsseddel.ts:8788`).
 - Test: `apps/api/src/routes/d2h-angre-del-opp.integration.test.ts` (17 tester mot ekte Postgres). Skjermbilder: `relay/skisser/d2h-for-angre.png`, `relay/skisser/d2h-etter-angre.png`.
 - Dette er attestantens angring av egen deling, ikke sammenslåing av arbeiderens oppdeling (regelen om aldri å slå sammen registreringer gjelder fortsatt).
+
+#### Del I — «Del opp» for arbeideren i prosjektkortet (Kenneth 2026-11-30)
+
+🟡 `feat/prosjektkort-deljobb-eier`, ikke merget. FASIT: «Personlig liker bedre oppdelingen i attestering vininduet».
+
+- Samme vindu, samme par og samme flytt-/angre-knapper som attesteringen (Del G og H), nå i arbeiderens prosjektkort på egen sedel i utkast eller retur. Serveren: én port `krevDelJobbTilgang` (`apps/api/src/routes/timer/dagsseddel.ts:943`) i `delJobb`, `flyttLinjeTilKort` og `angreDelJobb`; ingen egne eier-kopier av prosedyrene.
+- Kort B blir et eget prosjektkort fordi delingen gir ny `kortId`; ingen migrering.
+- Vakter: lederen på egen innsendt sedel avvises i alle tre. Dagskort-modus har «Del opp» fra leveranse (b) (🟡 `feat/del-opp-b`), se under.
+- Retur runde 21 (Kenneth: «Jeg liker denne splitt varianten. Jeg ønsker den i alle splitt vinduer»): flytt («→»-meny til dagens andre kort på prosjektet) og «↶ Angre del opp» står også etter omlasting, som i attesteringen; paret side om side er skjermtilstand i begge. Vare flyttes med mengde. Pausen havner på delen som krysser pausevinduet, likt med ✂. Andre splitt-vinduer spesifiseres av Fabel og er ikke rørt her. Én versjon (Kenneth 2026-11-30): attesteringen og prosjektkortet bruker de samme delene i `apps/web/src/components/timer/del-opp/` (`DelOppVindu`, `DelOppKortPar`, `FlyttTilKort`, `AngreDelOpp`, `useDelOppPar`) og den samme målregelen `velgFlyttMaal`; prosjektkortet har ingen egen innpakning.
+- **Kortene A/B er malen (Kenneth 2026-11-30: «1 ja, men jeg ønsker å kunne flytte y "enh"->kort B · 2 nei, se kommentar i til 1 · 3 ja»), leveranse (a):** § 8.22 «blir i A» er opphevet for «Del opp» — tillegg, utlegg, vare og reise følger tiden (`fordelVedDelJobb`, `packages/shared/src/utils/delOpp.ts`); maskin følger vinduet. «flytt y enh → Kort B» for vare, tillegg og maskintimer; utlegg og reise flyttes hele; angre legger mengden tilbake. Paret leses fra serveren (`delOppPar`, Activity `del_jobb`), så det står etter omlasting. ✂/`SplittRadModal` er tatt ut i leveranse (b) (🟡 `feat/del-opp-b`, ikke merget): attesteringen, prosjektkortet, dagskortet og sedelsiden bruker familien; kort B står i egen bøtte rett under A i dagskortet; attesteringens kort har prosjekt og byggeplass (`StedVelger`).
+- Detaljer og tester: [timer.md § «Del opp» for arbeideren](../timer.md).

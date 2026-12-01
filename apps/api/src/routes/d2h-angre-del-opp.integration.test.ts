@@ -6,7 +6,7 @@ import { prismaMaskin } from "@sitedoc/db-maskin";
 import { prismaVarelager } from "@sitedoc/db-varelager";
 import { dagsseddelRouter } from "./timer/dagsseddel";
 import { sikreKortId } from "../services/timer/kortId";
-import { angreDelOppKort } from "../services/timer/angreDelOpp";
+import { angreDelOppKort, delOppKortInfo } from "../services/timer/angreDelOpp";
 
 /**
  * D2h (plan § 4.16 del H, Kenneth 2026-11-25) — «↶ Angre del opp» (`angreDelJobb`) mot EKTE
@@ -28,6 +28,7 @@ const ORG = id("01");
 const ARB = id("03");
 const ATT = id("04");
 const P1 = id("11");
+const P2 = id("12"); // runde 22 (c1): kort B byttes til dette prosjektet
 const ECO_TILL = id("31");
 const ORD = id("41");
 const AKT = id("43");
@@ -36,6 +37,7 @@ const MASKIN2 = id("52");
 const VARE = id("61");
 const TL = id("71");
 const KAT = id("72");
+const ORG2 = id("02"); // annet firma (isolasjon i flyttLinjeTilKort)
 const BRUKERE = [ARB, ATT];
 
 function ctx(userId: string) {
@@ -101,21 +103,21 @@ async function tilstand(sheetId: string) {
     prismaTimer.sheetTimer.findMany({
       where: { sheetId },
       select: {
-        id: true, kortId: true, externalCostObjectId: true, byggeplassId: true, fraTid: true, tilTid: true, timer: true, pauseMin: true,
+        id: true, kortId: true, projectId: true, externalCostObjectId: true, byggeplassId: true, fraTid: true, tilTid: true, timer: true, pauseMin: true,
         lonnsartId: true, parentRadId: true, attestertStatus: true, erReise: true,
       },
       orderBy: { id: "asc" },
     }),
     prismaTimer.sheetMachine.findMany({
       where: { sheetId },
-      select: { id: true, kortId: true, externalCostObjectId: true, byggeplassId: true, sheetTimerId: true, timer: true, attestertStatus: true },
+      select: { id: true, kortId: true, projectId: true, externalCostObjectId: true, byggeplassId: true, sheetTimerId: true, timer: true, attestertStatus: true },
       orderBy: { id: "asc" },
     }),
-    prismaTimer.sheetTillegg.findMany({ where: { sheetId }, select: { id: true, kortId: true, externalCostObjectId: true, byggeplassId: true }, orderBy: { id: "asc" } }),
-    prismaTimer.sheetUtlegg.findMany({ where: { sheetId }, select: { id: true, kortId: true, externalCostObjectId: true, byggeplassId: true }, orderBy: { id: "asc" } }),
+    prismaTimer.sheetTillegg.findMany({ where: { sheetId }, select: { id: true, kortId: true, projectId: true, externalCostObjectId: true, byggeplassId: true }, orderBy: { id: "asc" } }),
+    prismaTimer.sheetUtlegg.findMany({ where: { sheetId }, select: { id: true, kortId: true, projectId: true, externalCostObjectId: true, byggeplassId: true }, orderBy: { id: "asc" } }),
     prismaVarelager.vareforbruk.findMany({
       where: { dagsseddelId: sheetId },
-      select: { id: true, kortId: true, externalCostObjectId: true, byggeplassId: true, sheetTimerId: true, antall: true, attestertSnapshot: true },
+      select: { id: true, kortId: true, projectId: true, externalCostObjectId: true, byggeplassId: true, sheetTimerId: true, antall: true, attestertSnapshot: true },
       orderBy: { id: "asc" },
     }),
   ]);
@@ -124,7 +126,7 @@ async function tilstand(sheetId: string) {
 
 const del = (sheetId: string, kortId: string, kl: string) =>
   dag(ATT).delJobb({ sheetId, kortId, kl, externalCostObjectIdB: ECO_TILL }).then((r) => r.kortIdB!);
-const flytt = (sheetId: string, radType: "maskin" | "tillegg" | "utlegg" | "vare", radId: string, tilKortId: string, mengde?: number) =>
+const flytt = (sheetId: string, radType: "maskin" | "tillegg" | "utlegg" | "vare" | "reise", radId: string, tilKortId: string, mengde?: number) =>
   dag(ATT).flyttLinjeTilKort({ sheetId, radType, radId, tilKortId, ...(mengde !== undefined ? { mengde } : {}) });
 const angre = (sheetId: string, kortId: string, userId = ATT) => dag(userId).angreDelJobb({ sheetId, kortId });
 const knapper = async (sheetId: string) => (await angreDelOppKort({ prisma, prismaTimer, prismaVarelager } as never, [sheetId])).get(sheetId) ?? [];
@@ -147,13 +149,13 @@ async function ryddOpp() {
   await prismaTimer.aktivitet.deleteMany({ where: { id: AKT } });
   await prisma.activity.deleteMany({ where: { actorUserId: { in: BRUKERE } } });
   await prisma.externalCostObject.deleteMany({ where: { id: ECO_TILL } });
-  await prisma.projectModule.deleteMany({ where: { projectId: P1 } });
-  await prisma.projectMember.deleteMany({ where: { projectId: P1 } });
-  await prisma.project.deleteMany({ where: { id: P1 } });
+  await prisma.projectModule.deleteMany({ where: { projectId: { in: [P1, P2] } } });
+  await prisma.projectMember.deleteMany({ where: { projectId: { in: [P1, P2] } } });
+  await prisma.project.deleteMany({ where: { id: { in: [P1, P2] } } });
   await prisma.organizationSetting.deleteMany({ where: { organizationId: ORG } });
   await prisma.organizationModule.deleteMany({ where: { organizationId: ORG } });
   await prisma.organizationMember.deleteMany({ where: { organizationId: ORG } });
-  await prisma.organization.deleteMany({ where: { id: ORG } });
+  await prisma.organization.deleteMany({ where: { id: { in: [ORG, ORG2] } } });
   await prisma.user.deleteMany({ where: { id: { in: BRUKERE } } });
 }
 
@@ -178,14 +180,21 @@ async function seed() {
     ],
   });
   await prisma.organizationSetting.create({ data: { organizationId: ORG, tillattRedigerVedAttestering: true } });
-  await prisma.project.create({ data: { id: P1, projectNumber: "D2H-1", name: "d2h P1", primaryOrganizationId: ORG } });
-  await prisma.projectMember.createMany({
+  await prisma.project.createMany({
     data: [
-      { userId: ARB, projectId: P1, role: "member" },
-      { userId: ATT, projectId: P1, role: "member", kanAttestere: true },
+      { id: P1, projectNumber: "D2H-1", name: "d2h P1", primaryOrganizationId: ORG },
+      { id: P2, projectNumber: "D2H-2", name: "d2h P2", primaryOrganizationId: ORG },
     ],
   });
-  await prisma.projectModule.create({ data: { projectId: P1, moduleSlug: "timer", organizationId: ORG, status: "aktiv" } });
+  await prisma.projectMember.createMany({
+    data: [P1, P2].flatMap((projectId) => [
+      { userId: ARB, projectId, role: "member" },
+      { userId: ATT, projectId, role: "member", kanAttestere: true },
+    ]),
+  });
+  await prisma.projectModule.createMany({
+    data: [P1, P2].map((projectId) => ({ projectId, moduleSlug: "timer", organizationId: ORG, status: "aktiv" })),
+  });
   await prisma.externalCostObject.create({
     data: { id: ECO_TILL, organizationId: ORG, projectId: P1, proAdmId: "TILL-001", kortNavn: "Tilleggsarbeid kantstein", kilde: "manuell", opprettetAvUserId: ATT },
   });
@@ -217,15 +226,18 @@ async function delMedToRader() {
 }
 
 describe("D2h test 1 — del, flytt, angre = før delingen", () => {
-  it("timerad delt + rad til B, maskin delt, vare koblet om, tillegg og 1 av 3 sekk flyttet: alt som før", async () => {
+  it("timerad delt + rad til B, maskin delt, vare følger B, tillegg og utlegg flyttet: alt som før", async () => {
     const d = await delMedToRader();
-    // Delingen gjorde det den skulle: maskinen er delt, varen koblet om til en rad i A.
+    // Delingen gjorde det den skulle: maskinen er delt; varen på raden som gikk til B, fulgte
+    // raden (punkt 2, Kenneth 2026-11-30) og står koblet til den i B.
     const etterDel = await prismaTimer.sheetMachine.findMany({ where: { sheetId: d.sheetId } });
     expect(etterDel).toHaveLength(2);
-    expect((await prismaVarelager.vareforbruk.findUniqueOrThrow({ where: { id: d.vare } })).sheetTimerId).toBe(d.rader[0]);
+    const vare = await prismaVarelager.vareforbruk.findUniqueOrThrow({ where: { id: d.vare } });
+    expect([vare.kortId, vare.sheetTimerId, vare.externalCostObjectId]).toEqual([d.kortB, d.rader[1], ECO_TILL]);
+    // Uten kobling og like mange timer i A og B (3 + 3): tillegg og utlegg blir i A.
+    expect((await prismaTimer.sheetTillegg.findUniqueOrThrow({ where: { id: d.tillegg } })).kortId).toBe(d.kortId);
     await flytt(d.sheetId, "tillegg", d.tillegg, d.kortB);
-    const { nyId } = await flytt(d.sheetId, "vare", d.vare, d.kortB, 1);
-    expect(nyId).toBeTruthy();
+    await flytt(d.sheetId, "utlegg", d.utlegg, d.kortB);
     expect(await knapper(d.sheetId)).toEqual([d.kortB]);
 
     const svar = await angre(d.sheetId, d.kortB);
@@ -373,10 +385,217 @@ describe("D2h test 5 — «Korrigert av» etter angringen", () => {
 describe("D2h test 6 — vare-sjekken i målkortet (flyttLinjeTilKort)", () => {
   it("målkort med attestert vare avviser flyttingen, ingen linje endret", async () => {
     const d = await delMedToRader();
-    const { nyId } = await flytt(d.sheetId, "vare", d.vare, d.kortB, 1);
-    await prismaVarelager.vareforbruk.update({ where: { id: nyId! }, data: { attestertSnapshot: { attestertVed: "2026-11-25" } } });
+    // Varen fulgte raden til B (punkt 2).
+    await prismaVarelager.vareforbruk.update({ where: { id: d.vare }, data: { attestertSnapshot: { attestertVed: "2026-11-25" } } });
     const foer = await tilstand(d.sheetId);
     await expect(flytt(d.sheetId, "tillegg", d.tillegg, d.kortB)).rejects.toThrow(/Målkortet har linjer som ikke venter/);
     expect(await tilstand(d.sheetId)).toEqual(foer);
   });
 });
+
+describe("Punkt 2 (Kenneth 2026-11-30 «1 ja») — linjene følger tiden, angre setter alt tilbake", () => {
+  it("rad 07–11 delt kl 08: tillegg og utlegg til B (flest timer), varen forholdsmessig A 0,75 + B 2,25; angre = før", async () => {
+    const d = await nyDag({ rader: [{ fra: "07:00", til: "11:00", timer: 4 }], maskinTimer: 1 });
+    const foer = await tilstand(d.sheetId);
+    const kortB = await dag(ATT).delJobb({
+      sheetId: d.sheetId, kortId: d.kortId, kl: "08:00", externalCostObjectIdB: ECO_TILL,
+      maskinDeling: [{ id: d.maskin, timerA: 1, timerB: 0 }],
+    }).then((r) => r.kortIdB!);
+    expect((await prismaTimer.sheetTillegg.findUniqueOrThrow({ where: { id: d.tillegg } })).kortId).toBe(kortB);
+    expect((await prismaTimer.sheetUtlegg.findUniqueOrThrow({ where: { id: d.utlegg } })).kortId).toBe(kortB);
+    const varer = await prismaVarelager.vareforbruk.findMany({ where: { dagsseddelId: d.sheetId }, orderBy: { createdAt: "asc" } });
+    expect(varer.map((v) => [v.kortId, Number(v.antall)])).toEqual([[d.kortId, 0.75], [kortB, 2.25]]);
+    // Mutant-vakt: A + B = original.
+    expect(varer.reduce((s, v) => s + Number(v.antall), 0)).toBe(3);
+    // Den nye varen er koblet til B-delen av den delte raden.
+    const bDel = await prismaTimer.sheetTimer.findFirstOrThrow({ where: { sheetId: d.sheetId, kortId: kortB } });
+    expect(varer[1]!.sheetTimerId).toBe(bDel.id);
+    expect(await knapper(d.sheetId)).toEqual([kortB]);
+    await angre(d.sheetId, kortB);
+    expect(await tilstand(d.sheetId)).toEqual(foer);
+  });
+
+  it("delOppPar leses fra loggen i hentMedId (også etter omlasting); borte etter angre", async () => {
+    const d = await delMedToRader();
+    const sedel = await dag(ARB).hentMedId({ id: d.sheetId });
+    expect(sedel.delOppPar).toEqual([{ kortIdA: d.kortId, kortIdB: d.kortB }]);
+    await angre(d.sheetId, d.kortB);
+    expect((await dag(ARB).hentMedId({ id: d.sheetId })).delOppPar).toEqual([]);
+  });
+
+  // S19/S20 (Kontrollørens nits, (b)): attesteringen leser paret fra de samme loggpostene — i lista
+  // (`hentTilAttesteringFirma`) og for én sedel (`hentForAttestering`).
+  it("S19/S20: delOppPar i attesteringslista og i hentForAttestering; borte etter angre", async () => {
+    const d = await delMedToRader();
+    type Sedel = { id: string; delOppPar?: { kortIdA: string; kortIdB: string }[] };
+    const iLista = async () =>
+      ((await dag(ATT).hentTilAttesteringFirma({ organizationId: ORG, status: "sent" })) as unknown as Sedel[]).find((s) => s.id === d.sheetId);
+    const forventet = [{ kortIdA: d.kortId, kortIdB: d.kortB }];
+    expect((await iLista())?.delOppPar).toEqual(forventet);
+    expect((await dag(ATT).hentForAttestering({ id: d.sheetId })).delOppPar).toEqual(forventet);
+    await angre(d.sheetId, d.kortB);
+    expect((await iLista())?.delOppPar).toEqual([]);
+    expect((await dag(ATT).hentForAttestering({ id: d.sheetId })).delOppPar).toEqual([]);
+  });
+});
+
+describe("«flytt y enh → Kort B» (Kenneth 2026-11-30) — delvis flytt og angre", () => {
+  it("4 tillegg → 2 i A + 2 i B; angre legger dem tilbake på linja", async () => {
+    const d = await delMedToRader();
+    await prismaTimer.sheetTillegg.update({ where: { id: d.tillegg }, data: { antall: 4 } });
+    const { nyId } = await flytt(d.sheetId, "tillegg", d.tillegg, d.kortB, 2);
+    const a = await prismaTimer.sheetTillegg.findUniqueOrThrow({ where: { id: d.tillegg } });
+    const b = await prismaTimer.sheetTillegg.findUniqueOrThrow({ where: { id: nyId! } });
+    expect([a.kortId, Number(a.antall), b.kortId, Number(b.antall)]).toEqual([d.kortId, 2, d.kortB, 2]);
+    expect(Number(a.antall) + Number(b.antall)).toBe(4);
+    await angre(d.sheetId, d.kortB);
+    const etter = await prismaTimer.sheetTillegg.findMany({ where: { sheetId: d.sheetId } });
+    expect(etter.map((t) => [t.id, Number(t.antall)])).toEqual([[d.tillegg, 4]]);
+    // Angringen tok også delingen: alt som før «Del opp».
+    expect(await tilstand(d.sheetId)).toEqual(d.foer);
+  });
+
+  it("maskin 2 t (alt i A) → 0,5 t til B; A + B = 2; angre = før", async () => {
+    const d = await nyDag({ rader: [{ fra: "07:00", til: "11:00", timer: 4 }], maskinTimer: 2 });
+    const foer = await tilstand(d.sheetId);
+    const kortB = await dag(ATT).delJobb({
+      sheetId: d.sheetId, kortId: d.kortId, kl: "09:00", externalCostObjectIdB: ECO_TILL,
+      maskinDeling: [{ id: d.maskin, timerA: 2, timerB: 0 }],
+    }).then((r) => r.kortIdB!);
+    const { nyId } = await flytt(d.sheetId, "maskin", d.maskin, kortB, 0.5);
+    const a = await prismaTimer.sheetMachine.findUniqueOrThrow({ where: { id: d.maskin } });
+    const b = await prismaTimer.sheetMachine.findUniqueOrThrow({ where: { id: nyId! } });
+    expect([a.kortId, Number(a.timer), b.kortId, Number(b.timer)]).toEqual([d.kortId, 1.5, kortB, 0.5]);
+    await angre(d.sheetId, kortB);
+    expect(await tilstand(d.sheetId)).toEqual(foer);
+  });
+
+  it("maskin delt av vinduet (A 2 · B 1), så 0,5 t av A-delen til B: angre = før", async () => {
+    const d = await nyDag({ rader: [{ fra: "07:00", til: "11:00", timer: 4 }], maskinTimer: 3 });
+    const foer = await tilstand(d.sheetId);
+    const kortB = await del(d.sheetId, d.kortId, "09:00");
+    expect(Number((await prismaTimer.sheetMachine.findUniqueOrThrow({ where: { id: d.maskin } })).timer)).toBe(2);
+    await flytt(d.sheetId, "maskin", d.maskin, kortB, 0.5);
+    await angre(d.sheetId, kortB);
+    expect(await tilstand(d.sheetId)).toEqual(foer);
+  });
+
+  it("utlegg har ikke antall: mengde avvises; mer enn linja avvises; ingenting skrives", async () => {
+    const d = await delMedToRader();
+    const foer = await tilstand(d.sheetId);
+    await expect(flytt(d.sheetId, "utlegg", d.utlegg, d.kortB, 1)).rejects.toThrow(/ikke antall/);
+    await expect(flytt(d.sheetId, "tillegg", d.tillegg, d.kortB, 2)).rejects.toThrow(/høyst 1/);
+    expect(await tilstand(d.sheetId)).toEqual(foer);
+  });
+});
+
+/** En reise i kortet: vanlig reise (`erReise`) eller arbeidstid-reise (`arbeidReiseRetning`). */
+async function nyReise(d: { sheetId: string; kortId: string }, retning: "ut" | "retur", arbeidstid: boolean) {
+  const [fra, til] = retning === "ut" ? ["06:30", "07:00"] : ["11:00", "11:30"];
+  const r = await prismaTimer.sheetTimer.create({
+    data: {
+      sheetId: d.sheetId, projectId: P1, lonnsartId: ORD, aktivitetId: AKT, fraTid: fra, tilTid: til, timer: 0.5, kortId: d.kortId,
+      ...(arbeidstid ? { erReise: false, arbeidReiseRetning: retning } : { erReise: true, reiseRetning: retning, reiseKilde: "manuell" }),
+    },
+  });
+  return r.id;
+}
+const kortFor = async (radId: string) => (await prismaTimer.sheetTimer.findUniqueOrThrow({ where: { id: radId } })).kortId;
+
+describe("RETUR 2026-12-01 vilkår 2 og 4 — reisen følger tiden ved «Del opp» (Kenneth 30.11: «så slipper brukere å lære ny måte i ulike vinduer»)", () => {
+  for (const arbeidstid of [false, true]) {
+    const navn = arbeidstid ? "arbeidstid-reise (`arbeidReiseRetning`)" : "reise (`erReise`)";
+    it(`${navn} ut + hjem: delJobb legger hjem i B og ut i A; angre = før`, async () => {
+      const d = await nyDag({ rader: [{ fra: "07:00", til: "11:00", timer: 4 }], maskinTimer: 1 });
+      const ut = await nyReise(d, "ut", arbeidstid);
+      const hjem = await nyReise(d, "retur", arbeidstid);
+      await sikreKortId(prismaTimer, d.sheetId);
+      const foer = await tilstand(d.sheetId);
+      const kortB = await dag(ATT).delJobb({
+        sheetId: d.sheetId, kortId: d.kortId, kl: "09:00", externalCostObjectIdB: ECO_TILL,
+        maskinDeling: [{ id: d.maskin, timerA: 1, timerB: 0 }],
+      }).then((r) => r.kortIdB!);
+      expect(await kortFor(ut)).toBe(d.kortId);
+      expect(await kortFor(hjem)).toBe(kortB);
+      await angre(d.sheetId, kortB);
+      expect(await tilstand(d.sheetId)).toEqual(foer);
+    });
+  }
+
+  it("arbeidstid-reisen hjem regnes i B for maskinvakten: maskin over A sitt arbeid avvises før noe skrives", async () => {
+    // 07–11 delt kl 09: A har 2 t arbeid. Reisen hjem (0,5 t arbeidstid) går til B, så 2,5 t maskin i A er for mye.
+    const d = await nyDag({ rader: [{ fra: "07:00", til: "11:00", timer: 4 }], maskinTimer: 2.5 });
+    await nyReise(d, "retur", true);
+    await sikreKortId(prismaTimer, d.sheetId);
+    const foer = await tilstand(d.sheetId);
+    await expect(
+      dag(ATT).delJobb({
+        sheetId: d.sheetId, kortId: d.kortId, kl: "09:00", externalCostObjectIdB: ECO_TILL,
+        maskinDeling: [{ id: d.maskin, timerA: 2.5, timerB: 0 }],
+      }),
+    ).rejects.toThrow(/Jobb A: maskin 2,5 t, arbeid 2 t/);
+    expect(await tilstand(d.sheetId)).toEqual(foer);
+  });
+
+  it("arbeidstid-reise kan flyttes for hånd i paret: ut → Kort B; angre = før", async () => {
+    const d = await nyDag({ rader: [{ fra: "07:00", til: "11:00", timer: 4 }], maskinTimer: 1 });
+    const ut = await nyReise(d, "ut", true);
+    await sikreKortId(prismaTimer, d.sheetId);
+    const foer = await tilstand(d.sheetId);
+    const kortB = await dag(ATT).delJobb({
+      sheetId: d.sheetId, kortId: d.kortId, kl: "09:00", externalCostObjectIdB: ECO_TILL,
+      maskinDeling: [{ id: d.maskin, timerA: 1, timerB: 0 }],
+    }).then((r) => r.kortIdB!);
+    expect(await kortFor(ut)).toBe(d.kortId);
+    await flytt(d.sheetId, "reise", ut, kortB);
+    expect(await kortFor(ut)).toBe(kortB);
+    await angre(d.sheetId, kortB);
+    expect(await tilstand(d.sheetId)).toEqual(foer);
+  });
+});
+
+describe("RETUR 2026-12-01 vilkår 3 — isolasjon i flyttLinjeTilKort med mengde", () => {
+  it("tillegg og vare fra en annen sedel og et annet firma: NOT_FOUND, ingenting skrives", async () => {
+    const d = await delMedToRader();
+    await prisma.organization.upsert({ where: { id: ORG2 }, create: { id: ORG2, name: "d2h-annet-firma" }, update: {} });
+    const fremmede: { tillegg: string; vare: string; sheetId: string }[] = [];
+    for (const org of [ORG, ORG2]) {
+      const sid = randomUUID();
+      const dato = nyDato();
+      await prismaTimer.dailySheet.create({
+        data: { id: sid, clientUuid: sid, organizationId: org, userId: ARB, registrertAvUserId: ARB, aktivitetId: AKT, dato, status: "sent" },
+      });
+      const tl = await prismaTimer.sheetTillegg.create({ data: { sheetId: sid, tilleggId: TL, projectId: P1, antall: 4, kortId: randomUUID() } });
+      const v = await prismaVarelager.vareforbruk.create({
+        data: { dato, projectId: P1, vareId: VARE, antall: 3, registrertAvUserId: ARB, dagsseddelId: sid, kortId: randomUUID() },
+      });
+      fremmede.push({ tillegg: tl.id, vare: v.id, sheetId: sid });
+    }
+    const foer = await tilstand(d.sheetId);
+    const fremmedFoer = await Promise.all(fremmede.map((f) => tilstand(f.sheetId)));
+    for (const f of fremmede) {
+      await expect(flytt(d.sheetId, "tillegg", f.tillegg, d.kortB, 2)).rejects.toMatchObject({ code: "NOT_FOUND" });
+      await expect(flytt(d.sheetId, "vare", f.vare, d.kortB, 1)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    }
+    expect(await tilstand(d.sheetId)).toEqual(foer);
+    expect(await Promise.all(fremmede.map((f) => tilstand(f.sheetId)))).toEqual(fremmedFoer);
+  });
+});
+
+/**
+ * Runde 22 (c1) hull 1: `flyttJobbTilSted` gir kort B ny kort-id ved prosjektbytte. Paret og
+ * «Angre del opp» følger kortet gjennom «jobb.sted-flyttet» (`kortIdNaa`).
+ */
+describe("runde 22 (c1) — paret følger kort B ved prosjektbytte", () => {
+  it("kort B byttes til P2: paret står med ny kort-id, angre-knappen står på den", async () => {
+    const d = await delMedToRader();
+    const r = await dag(ATT).flyttJobb({ sheetId: d.sheetId, kortId: d.kortB, projectId: P2, byggeplassId: null });
+    expect(r.kortId).not.toBe(d.kortB);
+    const info = await delOppKortInfo({ prisma, prismaTimer, prismaVarelager } as never, [d.sheetId]);
+    expect(info.par.get(d.sheetId)).toEqual([{ kortIdA: d.kortId, kortIdB: r.kortId }]);
+    expect(await knapper(d.sheetId)).toEqual([r.kortId]);
+    await angre(d.sheetId, r.kortId);
+    expect(await tilstand(d.sheetId)).toEqual(d.foer);
+  });
+});
+

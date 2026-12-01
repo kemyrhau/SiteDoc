@@ -4,7 +4,9 @@
 ### 4.21 «Del opp» i alle splitt-vinduer — innføring
 
 🔴 **ENDELIG VEDTAK 2026-11-30: malen er kortene A og B («Del opp») med punkt 1–6 (§ B), ikke bygget.** Web og
-telefon, arbeider og attestant. Splitt-vinduet (`SplittRadModal`) fases ut overalt. B105, B106 og B108 er avgjort av
+telefon, arbeider og attestant. Splitt-vinduet (`SplittRadModal`) fases ut overalt. **Web:** 🟡 bygget i w1 leveranse (b)
+(`feat/del-opp-b`, ikke merget) — ✂ og `SplittRadModal` er tatt ut; attesteringen, prosjektkortet, dagskortet og
+sedelsiden bruker familien `components/timer/del-opp/` ([timer.md](../timer.md) § «Leveranse (b)»). Telefonen: ikke bygget. B105, B106 og B108 er avgjort av
 punkt 1–6 (§ D). B107 og B103 er åpne. Web-innføringen beskrives av w1; telefonen i
 [mobil-timeforing-plan.md § 9.6](../mobil-timeforing-plan.md).
 

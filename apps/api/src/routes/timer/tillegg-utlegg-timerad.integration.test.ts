@@ -551,7 +551,7 @@ describe("VAKTTEST 2026-11-28 (Kenneth: Godkjent steg 4–6 i testpanelet, runde
     expect((await tillegg(t.id)).sheetTimerId).toBeNull();
   });
 
-  it("vilkår 3: delJobb — tillegg på en rad som går til B kobles om til A og står i A også etter neste arv", async () => {
+  it("vilkår 3 (snudd 2026-12-01, Kenneth: «1 ja, men jeg ønsker å kunne flytte y \"enh\"->kort B · 2 nei, se kommentar i til 1 · 3 ja»): delJobb — tillegg og utlegg på en rad som går helt til B følger B, kobles til B-raden og står i B også etter neste arv", async () => {
     const sid = await nySedel();
     const a = await raArbeid(sid, { fra: "07:00", til: "11:00" });
     const b = await raArbeid(sid, { fra: "11:00", til: "15:00" });
@@ -560,15 +560,20 @@ describe("VAKTTEST 2026-11-28 (Kenneth: Godkjent steg 4–6 i testpanelet, runde
     const tl = await nyttTillegg(sid, b);
     const ut = await nyttUtlegg(sid, b);
     await send(sid);
-    await dag(ATT).delJobb({ sheetId: sid, kortId: k, kl: "11:00", externalCostObjectIdB: ECO1 });
+    const { kortIdB } = await dag(ATT).delJobb({ sheetId: sid, kortId: k, kl: "11:00", externalCostObjectIdB: ECO1 });
     expect((await prismaTimer.sheetTimer.findUniqueOrThrow({ where: { id: b } })).externalCostObjectId).toBe(ECO1);
-    expect((await tillegg(tl.id)).sheetTimerId).toBe(a);
-    expect((await utlegg(ut.id)).sheetTimerId).toBe(a);
-    // Neste arv (en annen rad rettes): tillegget og utlegget blir i A.
+    expect((await tillegg(tl.id)).sheetTimerId).toBe(b);
+    expect((await utlegg(ut.id)).sheetTimerId).toBe(b);
+    expect((await tillegg(tl.id)).kortId).toBe(kortIdB);
+    expect((await utlegg(ut.id)).kortId).toBe(kortIdB);
+    expect(await eco(tl.id)).toBe(ECO1);
+    expect((await utlegg(ut.id)).externalCostObjectId).toBe(ECO1);
+    // Neste arv (en annen rad rettes): tillegget og utlegget blir i B med B-radens underprosjekt.
     await dag(ATT).rettRadFelt({ radType: "timer", radId: a, felter: { fraTid: "07:30", tilTid: "11:00", timer: 3.5 } });
-    expect(await eco(tl.id)).toBeNull();
-    expect((await utlegg(ut.id)).externalCostObjectId).toBeNull();
-    expect((await tillegg(tl.id)).kortId).toBe(k);
+    expect(await eco(tl.id)).toBe(ECO1);
+    expect((await utlegg(ut.id)).externalCostObjectId).toBe(ECO1);
+    expect((await tillegg(tl.id)).kortId).toBe(kortIdB);
+    expect((await utlegg(ut.id)).sheetTimerId).toBe(b);
   });
 });
 
