@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { erReiseLonnsart, type ErReiseKontekst } from "@sitedoc/shared";
 import { trpc } from "@/lib/trpc";
+import { useManuellReiseWeb } from "@/hooks/useManuellReiseWeb";
 import { KortLeggTil } from "@/components/timer/kort";
 import { merkeModell } from "./utstyr-navn";
 
@@ -30,6 +31,9 @@ export interface LeggTilJobb {
   aktivitetId: string | null;
   dato: Date | string;
   arbeiderNavn: string | null;
+  /** Runde 23 funn 5: dagens rader (dagsrammen) og jobbens Fra–til — reisens forslag regnes av dem. */
+  dagsrader?: readonly { fraTid: string | null; tilTid: string | null; erReise: boolean }[];
+  jobbTid?: { fra: string; til: string } | null;
 }
 
 const LENKE: Record<LeggTilType, string> = {
@@ -134,9 +138,32 @@ function Skjema({
   const nyVare = trpc.vareforbruk.opprett.useMutation(ferdig);
   const lagrer = nyttTillegg.isPending || nyttUtlegg.isPending || nyMaskin.isPending || nyReise.isPending || nyVare.isPending;
 
+  // Runde 23 funn 5 (Kenneth 2026-12-01: attestantens «+ Reise» bruker arbeiderens reisevindu, med
+  // fra/til forvalgt; ruten vises i attesteringen og hos arbeideren): samme beregning som
+  // arbeiderens vindu (`useManuellReiseWeb`), med ARBEIDERENS oppmøteperioder (`sedelFor`).
+  // Ut = oppmøtested → byggeplass før jobben, Retur = byggeplass → oppmøtested etter. Feltene står
+  // og kan rettes; sporet (oppmøtested, kjøretid, regel) lagres med reisen.
+  const reise = useManuellReiseWeb({
+    organizationId: type === "reise" ? jobb.orgId : "",
+    dato: datoTekst(jobb.dato),
+    projectId: jobb.projectId,
+    byggeplassId: jobb.byggeplassId,
+    dagsrader: jobb.dagsrader ?? [],
+    resolverLonnsartId: valgt || null,
+    valg: { type: retning === "ut" ? "tur" : "retur" },
+    startTid: fra || null,
+    sluttTid: til || null,
+    jobbTid: jobb.jobbTid ?? null,
+    sedelFor: type === "reise" ? { sheetId: jobb.sheetId, projectId: jobb.projectId } : null,
+  });
+  const forslag = type === "reise" ? reise.resultat : null;
+  const visFra = fra || forslag?.fraTid || "";
+  const visTil = til || forslag?.tilTid || "";
+  const spor = forslag?.spor && forslag.spor.erReise ? forslag.spor : null;
+
   const antall = Number(tall.replace(",", "."));
-  const fraMin = tilMin(fra);
-  const tilMinutt = tilMin(til);
+  const fraMin = tilMin(visFra);
+  const tilMinutt = tilMin(visTil);
   const reiseTimer = fraMin !== null && tilMinutt !== null && tilMinutt > fraMin ? (tilMinutt - fraMin) / 60 : null;
   const kanLagre =
     !!valgtId && !lagrer && (type === "reise" ? reiseTimer !== null && !!jobb.aktivitetId : tall.trim() !== "" && Number.isFinite(antall) && antall > 0);
@@ -156,7 +183,15 @@ function Skjema({
     if (type === "reise" && reiseTimer !== null && jobb.aktivitetId) {
       nyReise.mutate({
         sheetId: jobb.sheetId, projectId: jobb.projectId, lonnsartId: valgtId, aktivitetId: jobb.aktivitetId,
-        timer: reiseTimer, fraTid: fra, tilTid: til, erReise: true, reiseKilde: "manuell", reiseRetning: retning,
+        timer: reiseTimer, fraTid: visFra, tilTid: visTil, erReise: true, reiseKilde: "manuell", reiseRetning: retning,
+        ...(spor
+          ? {
+              reiseOppmotestedId: spor.reiseOppmotestedId,
+              reiseKjoretidMin: spor.reiseKjoretidMin,
+              reiseAvstandM: spor.reiseAvstandM,
+              reiseRegel: spor.reiseRegel as unknown as Record<string, unknown>,
+            }
+          : {}),
         ...sted, reiseIKort: true,
       });
     }
@@ -173,7 +208,11 @@ function Skjema({
                 key={r}
                 type="button"
                 data-retning={r}
-                onClick={() => setRetning(r)}
+                onClick={() => {
+                  setRetning(r);
+                  setFra("");
+                  setTil("");
+                }}
                 className={`px-2 py-1 text-sm ${retning === r ? "bg-sitedoc-primary text-white" : "bg-white text-gray-700"}`}
               >
                 {t(`timer.reise.retning.${r}`)}
@@ -194,9 +233,9 @@ function Skjema({
         </select>
         {type === "reise" ? (
           <>
-            <input type="time" aria-label={t("timer.attestering.leggTil.fra")} value={fra} onChange={(e) => setFra(e.target.value)} className={felt} />
+            <input type="time" aria-label={t("timer.attestering.leggTil.fra")} value={visFra} onChange={(e) => setFra(e.target.value)} className={felt} />
             <span>–</span>
-            <input type="time" aria-label={t("timer.attestering.leggTil.til")} value={til} onChange={(e) => setTil(e.target.value)} className={felt} />
+            <input type="time" aria-label={t("timer.attestering.leggTil.til")} value={visTil} onChange={(e) => setTil(e.target.value)} className={felt} />
           </>
         ) : (
           <input

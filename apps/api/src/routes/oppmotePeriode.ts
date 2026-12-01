@@ -4,6 +4,7 @@ import { Prisma } from "@sitedoc/db";
 import type { PrismaClient } from "@sitedoc/db";
 import { router, protectedProcedure } from "../trpc/trpc";
 import { autoriserAdminForFirma } from "../trpc/tilgangskontroll";
+import { krevAttestantNyLinje } from "./timer/dagsseddel";
 import {
   erEgenOverforing,
   finnPeriodeKonflikt,
@@ -289,6 +290,37 @@ export const oppmotePeriodeRouter = router({
 
       const perioder = rader.map(tilInput);
       return { perioder, trengerValg: trengerOppmoteValg(kontorer.length, perioder) };
+    }),
+
+  /**
+   * Runde 23 funn 5 (Kenneth 2026-12-01: attestantens «+ Reise» bruker arbeiderens reisevindu, med
+   * fra/til forvalgt): periodene til sedelens EIER, så reisen regnes fra arbeiderens oppmøtested.
+   * Bare lesing (ingen automatisk fast periode som `hentMine`). Eieren får sine egne; en annen må
+   * ha samme tilgang som når en linje legges til (`krevAttestantNyLinje`: attesteringsrett på
+   * prosjektet, «rediger ved attestering», sendt dag, ikke egen sedel).
+   */
+  hentForSedel: protectedProcedure
+    .input(z.object({ sheetId: z.string().uuid(), projectId: z.string().uuid() }))
+    .query(async ({ ctx, input }) => {
+      const pt = ctx.prismaTimer as typeof import("@sitedoc/db-timer").prismaTimer;
+      const sheet = await pt.dailySheet.findUnique({
+        where: { id: input.sheetId },
+        select: { id: true, userId: true, organizationId: true, status: true },
+      });
+      if (!sheet) throw new TRPCError({ code: "NOT_FOUND", message: "Dagsseddel ikke funnet" });
+      if (sheet.userId !== ctx.userId) await krevAttestantNyLinje(ctx, sheet, input.projectId);
+      const db = ctx.prisma as Db;
+      const medlem = await db.organizationMember.findUnique({
+        where: { userId_organizationId: { userId: sheet.userId, organizationId: sheet.organizationId } },
+        select: { id: true },
+      });
+      if (!medlem) return { perioder: [] };
+      const rader = await db.oppmotePeriode.findMany({
+        where: { organizationMemberId: medlem.id, organizationId: sheet.organizationId },
+        select: PERIODE_SELECT,
+        orderBy: { fraDato: "asc" },
+      });
+      return { perioder: rader.map(tilInput) };
     }),
 
   /**

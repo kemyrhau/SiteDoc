@@ -6,6 +6,7 @@ import { prismaMaskin } from "@sitedoc/db-maskin";
 import { prismaVarelager } from "@sitedoc/db-varelager";
 import { dagsseddelRouter } from "./timer/dagsseddel";
 import { vareforbrukRouter } from "./vareforbruk";
+import { oppmotePeriodeRouter } from "./oppmotePeriode";
 import { sikreKortId } from "../services/timer/kortId";
 
 /**
@@ -56,6 +57,7 @@ function ctx(userId: string) {
 }
 const dag = (userId: string) => dagsseddelRouter.createCaller(ctx(userId));
 const vare = (userId: string) => vareforbrukRouter.createCaller(ctx(userId));
+const oppmote = (userId: string) => oppmotePeriodeRouter.createCaller(ctx(userId));
 
 let datoTeller = 0;
 const nyDato = () => new Date(Date.UTC(2026, 10, 2) + datoTeller++ * 86_400_000);
@@ -122,6 +124,8 @@ async function ryddOpp() {
   await prisma.project.deleteMany({ where: { id: { in: [P1, P3] } } });
   await prisma.organizationSetting.deleteMany({ where: { organizationId: { in: [ORG, ORG2] } } });
   await prisma.organizationModule.deleteMany({ where: { organizationId: { in: [ORG, ORG2] } } });
+  await prisma.oppmotePeriode.deleteMany({ where: { organizationId: { in: [ORG, ORG2] } } });
+  await prisma.oppmotested.deleteMany({ where: { organizationId: { in: [ORG, ORG2] } } });
   await prisma.organizationMember.deleteMany({ where: { organizationId: { in: [ORG, ORG2] } } });
   await prisma.organization.deleteMany({ where: { id: { in: [ORG, ORG2] } } });
   await prisma.user.deleteMany({ where: { id: { in: BRUKERE } } });
@@ -321,5 +325,54 @@ describe("runde 22 (c2b) — attestanten legger til, merket «Lagt til av»", ()
       dag(ATT).tilfoyTimerRad({ sheetId: d.sheetId, projectId: P1, lonnsartId: ORD, aktivitetId: AKT, timer: 1, fraTid: "12:00", tilTid: "13:00" }),
     ).rejects.toThrow(/Du eier ikke denne dagsseddelen/);
     expect(await tilstand(d.sheetId)).toEqual(foer);
+  });
+});
+
+describe("runde 23 funn 5 — attestantens reise regnes fra arbeiderens oppmøtested (`oppmotePeriode.hentForSedel`)", () => {
+  const KONTOR_ARB = id("81");
+  const KONTOR_ATT = id("82");
+  const periode = (userId: string) => (k: string) => async () => {
+    const m = await prisma.organizationMember.findUniqueOrThrow({ where: { userId_organizationId: { userId, organizationId: ORG } } });
+    await prisma.oppmotePeriode.create({
+      data: { organizationId: ORG, organizationMemberId: m.id, type: "kontor", fast: true, oppmotestedId: k, fraDato: new Date("2026-01-01"), sattAvUserId: userId },
+    });
+  };
+  const perioder = (userId: string, sheetId: string, projectId = P1) =>
+    oppmote(userId).hentForSedel({ sheetId, projectId }).then((r) => r.perioder.map((p) => p.oppmotestedId));
+
+  beforeAll(async () => {
+    await prisma.oppmotested.createMany({
+      data: [
+        { id: KONTOR_ARB, organizationId: ORG, navn: "f5 Arbeiderens kontor", lat: 69.6, lng: 18.9 },
+        { id: KONTOR_ATT, organizationId: ORG, navn: "f5 Attestantens kontor", lat: 69.7, lng: 19.0 },
+      ],
+    });
+    await periode(ARB)(KONTOR_ARB)();
+    await periode(ATT)(KONTOR_ATT)();
+  });
+  afterAll(async () => {
+    await prisma.oppmotePeriode.deleteMany({ where: { oppmotestedId: { in: [KONTOR_ARB, KONTOR_ATT] } } });
+    await prisma.oppmotested.deleteMany({ where: { id: { in: [KONTOR_ARB, KONTOR_ATT] } } });
+  });
+
+  it("VAKTTEST runde 23 funn 5: attestanten får ARBEIDERENS perioder for sedelen, ikke sine egne", async () => {
+    const d = await nyDag();
+    expect(await perioder(ATT, d.sheetId)).toEqual([KONTOR_ARB]);
+    // Eieren får sine egne (samme lesing).
+    expect(await perioder(ARB, d.sheetId)).toEqual([KONTOR_ARB]);
+  });
+
+  it("negativkontroll: uten tilgang til å legge til (valget av, ikke sendt, annet firma) — nei", async () => {
+    const ikkeSendt = await nyDag({ status: "draft" });
+    await expect(perioder(ATT, ikkeSendt.sheetId)).rejects.toThrow();
+    const annet = await nyDag({ eier: ARB2, org: ORG2, projectId: P3, lonnsart: ORD2, aktivitet: AKT2 });
+    await expect(perioder(ATT, annet.sheetId, P3)).rejects.toThrow();
+    const d = await nyDag();
+    await prisma.organizationSetting.update({ where: { organizationId: ORG }, data: { tillattRedigerVedAttestering: false } });
+    try {
+      await expect(perioder(ATT, d.sheetId)).rejects.toThrow(/Rediger ved attestering er ikke tillatt/);
+    } finally {
+      await prisma.organizationSetting.update({ where: { organizationId: ORG }, data: { tillattRedigerVedAttestering: true } });
+    }
   });
 });
