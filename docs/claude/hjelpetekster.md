@@ -440,7 +440,7 @@ Fra w8 i web-timeføring (🟡 ikke merget, `feat/web-timer-w8`, plan § 8.6 pun
 Fra w10a i web-timeføring (🟡 ikke merget, `feat/web-timer-w10a`, plan § 4.5 / § 8.9 B30 A, B31 B), begge sidene:
 
 - **Handlinger** (`…hjelp.handlinger`, endret): knappene står på de blå radene; linjene under har ingen knapper.
-- **Retting** (`…hjelp.retting`, endret): retting skjer i registreringen — fra, til og pause er felt, timene regnes ut, lagres ved utgang av feltet eller Enter; avvist endring setter feltet tilbake og grunnen står ved linjen; ✂ og «Rediger jobben» står i kortet; cellene i tabellen er bare lesing.
+- **Retting** (`…hjelp.retting`, endret): retting skjer i registreringen — fra, til og pause er felt, timene regnes ut, lagres ved utgang av feltet eller Enter; avvist endring setter feltet tilbake og grunnen står ved linjen; «Del opp» og «Rediger jobben» står i kortet (✂ er tatt ut, leveranse (b), 🟡 `feat/del-opp-b`); cellene i tabellen er bare lesing.
 - **Verktøy** (`…hjelp.verktoy`, endret): avkrysningen står på jobb- og dagsradene; «Attester utvalget» tar hele de avkryssede jobbene, også linjer filteret skjuler.
 - **Kvittering** (`…hjelp.kvittering`, endret): står også under «Utlegg» i registreringen.
 - **Registreringen** (`…hjelp.registrering`, endret): «Ikke utfylt» betyr at den ansatte ikke skrev noe under «Hva gjorde du?».
@@ -456,7 +456,7 @@ Fra w12 i web-timeføring (🟡 ikke merget, `feat/web-timer-w12`, plan § 4.11 
 
 Fra w15f i web-timeføring (🟡 ikke merget, `feat/web-timer-w15f`, plan § 4.15 del E):
 
-- Reiselinja i del 8 er tekst «fra–til · lønnsart · prosjekt · byggeplass · underprosjekt» med ✂ og ✎ («Rett reisen», `timer.attestering.reiseRett.tittel`). «Føres på» og de åpne feltene på reiselinja er tatt ut; `…registrering.foresPaa` står i språkfilene uten bruker.
+- Reiselinja i del 8 er tekst «fra–til · lønnsart · prosjekt · byggeplass · underprosjekt» med ✎ («Rett reisen», `timer.attestering.reiseRett.tittel`; ✂ er tatt ut i leveranse (b)). «Føres på» og de åpne feltene på reiselinja er tatt ut; `…registrering.foresPaa` står i språkfilene uten bruker.
 - Vinduet «Rett reisen»: «Start kl.» / «Slutt kl.» (`…reiseRett.start` / `…slutt`), Lønnsart (`…registrering.lonnsart`, bare reisearter, RETUR w15f), Prosjekt, Byggeplass, Underprosjekt, og linja «Står i jobben på …» / «Står i kortet på …» / «Får eget kort på …» (`timer.reiseKort.havnerJobb` / `havnerKort` (ny) / `havnerEget`). Firmavalget av: «Firmaet tillater ikke at tid og sted rettes ved attestering. Underprosjektet kan rettes.» (`…reiseRett.bareUnderprosjekt`).
 - ?-fanen: nytt avsnitt `timer.attestering.tabell.hjelp.reise` (✎, lønnsarten, lista, linja «havner i», firmavalget; endret i RETUR w15f: lønnsarten rettes i vinduet, ikke i «Rediger jobben» — 13 språk regenerert fra ny kilde).
 

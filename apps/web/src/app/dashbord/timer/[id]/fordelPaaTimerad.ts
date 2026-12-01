@@ -16,7 +16,7 @@
  * Hver rad havner på nøyaktig ett sted — ingenting forsvinner.
  */
 
-type MedTimerad = { id: string; sheetTimerId?: string | null; externalCostObjectId?: string | null };
+type MedTimerad = { id: string; sheetTimerId?: string | null; externalCostObjectId?: string | null; kortId?: string | null };
 
 export type TimeradInnhold<M, V, T, U> = { maskin: M[]; varer: V[]; tillegg: T[]; utlegg: U[] };
 
@@ -29,7 +29,12 @@ export type TimeradFordeling<M, V, T, U> = {
   utenBotte: TimeradInnhold<M, V, T, U>;
 };
 
-export const botteNokkel = (ecoId: string | null | undefined): string => ecoId ?? "";
+/**
+ * Bøttas nøkkel: underprosjektet, og kort B etter «Del opp» (leveranse (b) valg 2 — kort B står i
+ * egen boks også med samme underprosjekt som A). Uten kort B er nøkkelen som før.
+ */
+export const botteNokkel = (ecoId: string | null | undefined, kortB?: string | null): string =>
+  `${ecoId ?? ""}${kortB ? `|${kortB}` : ""}`;
 
 const tom = <M, V, T, U>(): TimeradInnhold<M, V, T, U> => ({ maskin: [], varer: [], tillegg: [], utlegg: [] });
 
@@ -40,15 +45,17 @@ export function fordelPaaTimerad<
   T extends MedTimerad,
   U extends MedTimerad,
 >(inn: {
-  bottene: ReadonlyArray<{ ecoId: string | null; timer: readonly R[]; maskin: readonly M[]; tillegg: readonly T[]; utlegg: readonly U[] }>;
+  bottene: ReadonlyArray<{ ecoId: string | null; kortB?: string | null; timer: readonly R[]; maskin: readonly M[]; tillegg: readonly T[]; utlegg: readonly U[] }>;
   /** Tillegg/utlegg uten underprosjekt (prosjektets egen liste). */
   tillegg: readonly T[];
   utlegg: readonly U[];
   varer: readonly V[];
 }): TimeradFordeling<M, V, T, U> {
   const radBotte = new Map<string, string>();
-  for (const b of inn.bottene) for (const r of b.timer) radBotte.set(r.id, botteNokkel(b.ecoId));
-  const bottene = new Set(inn.bottene.map((b) => botteNokkel(b.ecoId)));
+  for (const b of inn.bottene) for (const r of b.timer) radBotte.set(r.id, botteNokkel(b.ecoId, b.kortB));
+  const bottene = new Set(inn.bottene.map((b) => botteNokkel(b.ecoId, b.kortB)));
+  // Kort B: en linje uten timerad i kort B står i B-bøtta (`kortId`), ikke i A-bøtta.
+  const kortBBotte = new Map(inn.bottene.flatMap((b) => (b.kortB ? [[b.kortB, botteNokkel(b.ecoId, b.kortB)] as const] : [])));
 
   const perRad = new Map<string, TimeradInnhold<M, V, T, U>>();
   const andreTimerad = new Map<string, M[]>();
@@ -60,8 +67,8 @@ export function fordelPaaTimerad<
     if (!x) perRad.set(id, (x = tom()));
     return x;
   };
-  const ingenFor = (eco: string | null | undefined) => {
-    const k = botteNokkel(eco);
+  const ingenFor = (eco: string | null | undefined, kortId?: string | null) => {
+    const k = (kortId && kortBBotte.get(kortId)) || botteNokkel(eco);
     if (!bottene.has(k)) return utenBotte;
     let x = ingen.get(k);
     if (!x) ingen.set(k, (x = tom()));
@@ -70,27 +77,27 @@ export function fordelPaaTimerad<
   const koblet = (r: MedTimerad) => (r.sheetTimerId && radBotte.has(r.sheetTimerId) ? r.sheetTimerId : null);
 
   for (const b of inn.bottene) {
-    const k = botteNokkel(b.ecoId);
+    const k = botteNokkel(b.ecoId, b.kortB);
     for (const m of b.maskin) {
       const rad = koblet(m);
       if (rad && radBotte.get(rad) === k) paaRad(rad).maskin.push(m);
       else if (rad) andreTimerad.set(k, [...(andreTimerad.get(k) ?? []), m]);
-      else ingenFor(b.ecoId).maskin.push(m);
+      else ingenFor(b.ecoId, b.kortB).maskin.push(m);
     }
   }
   for (const v of inn.varer) {
     const rad = koblet(v);
-    (rad ? paaRad(rad) : ingenFor(v.externalCostObjectId)).varer.push(v);
+    (rad ? paaRad(rad) : ingenFor(v.externalCostObjectId, v.kortId)).varer.push(v);
   }
   const alleTillegg = [...inn.tillegg, ...inn.bottene.flatMap((b) => b.tillegg)];
   const alleUtlegg = [...inn.utlegg, ...inn.bottene.flatMap((b) => b.utlegg)];
   for (const x of alleTillegg) {
     const rad = koblet(x);
-    (rad ? paaRad(rad) : ingenFor(x.externalCostObjectId)).tillegg.push(x);
+    (rad ? paaRad(rad) : ingenFor(x.externalCostObjectId, x.kortId)).tillegg.push(x);
   }
   for (const x of alleUtlegg) {
     const rad = koblet(x);
-    (rad ? paaRad(rad) : ingenFor(x.externalCostObjectId)).utlegg.push(x);
+    (rad ? paaRad(rad) : ingenFor(x.externalCostObjectId, x.kortId)).utlegg.push(x);
   }
   return { perRad, andreTimerad, ingen, utenBotte };
 }

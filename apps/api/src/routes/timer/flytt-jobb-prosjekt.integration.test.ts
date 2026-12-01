@@ -28,6 +28,9 @@ const AKT = id("44");
 const TILLEGG = id("48");
 const KATEGORI = id("49");
 const MASKIN = id("51");
+// Leveranse (b) valg 1: attestanten i firmaet (rett på P1 og P2, ikke P3) og en attestant utenfor.
+const ATT = id("05");
+const ATT_UTE = id("06");
 const VARE = id("52");
 
 function ctx(userId: string) {
@@ -48,7 +51,7 @@ function ctx(userId: string) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } as any;
 }
-const dag = () => dagsseddelRouter.createCaller(ctx(USER));
+const dag = (userId = USER) => dagsseddelRouter.createCaller(ctx(userId));
 
 /**
  * Jobb A på P1/ECO (07:00–15:00, maskin, tillegg, utlegg, vare og utreise 06:30 på samme kort).
@@ -116,7 +119,7 @@ async function ryddOpp() {
   await prismaTimer.lonnsart.deleteMany({ where: { id: TL } });
   await prismaTimer.aktivitet.deleteMany({ where: { id: AKT } });
   await prisma.externalCostObject.deleteMany({ where: { id: ECO } });
-  await prisma.activity.deleteMany({ where: { actorUserId: USER } });
+  await prisma.activity.deleteMany({ where: { actorUserId: { in: [USER, ATT, ATT_UTE] } } });
   await prisma.byggeplass.deleteMany({ where: { id: BP2 } });
   const prosjekter = [P1, P2, P3, P_ANNET];
   await prisma.projectModule.deleteMany({ where: { projectId: { in: prosjekter } } });
@@ -128,7 +131,7 @@ async function ryddOpp() {
     await prisma.organizationMember.deleteMany({ where: { organizationId: org } });
   }
   await prisma.organization.deleteMany({ where: { id: { in: [ORG, ORG_ANNET] } } });
-  await prisma.user.deleteMany({ where: { id: USER } });
+  await prisma.user.deleteMany({ where: { id: { in: [USER, ATT, ATT_UTE] } } });
 }
 
 async function seed() {
@@ -156,6 +159,14 @@ async function seed() {
     }
   }
   await prisma.byggeplass.create({ data: { id: BP2, projectId: P2, name: "Byggeplass O8D-2" } });
+  await prisma.user.create({ data: { id: ATT, email: "o8d-att@sitedoc.test", name: "Attestant O8D", role: "user" } });
+  await prisma.user.create({ data: { id: ATT_UTE, email: "o8d-att-ute@sitedoc.test", name: "Attestant utenfor", role: "user" } });
+  await prisma.organizationMember.create({ data: { userId: ATT, organizationId: ORG, status: "aktiv" } });
+  await prisma.organizationMember.create({ data: { userId: ATT_UTE, organizationId: ORG_ANNET, status: "aktiv" } });
+  for (const p of [P1, P2]) {
+    await prisma.projectMember.create({ data: { userId: ATT, projectId: p, role: "member", kanAttestere: true } });
+  }
+  await prisma.projectMember.create({ data: { userId: ATT_UTE, projectId: P_ANNET, role: "member", kanAttestere: true } });
   await prisma.externalCostObject.create({
     data: { id: ECO, organizationId: ORG, projectId: P1, proAdmId: "O8D-12", kortNavn: "Grøft O8D", kilde: "manuell", opprettetAvUserId: USER, timerregistreringApen: true },
   });
@@ -292,5 +303,82 @@ describe("O8 D — flyttJobb", () => {
     } finally {
       await prismaTimer.prosjektOrdningOverstyring.deleteMany({ where: { prosjektId: P2 } });
     }
+  });
+});
+
+// Leveranse (b) valg 1 (Kenneth 30.11: «så slipper brukere å lære ny måte i ulike vinduer»):
+// attestanten flytter jobben med samme sted-velger. Tilgang som `delJobb` og `rettRadFelt`.
+describe("valg 1 — attestanten flytter jobben på en innsendt sedel", () => {
+  const innsendt = async (dato: string) => {
+    const s = await sedel(dato);
+    await prismaTimer.dailySheet.update({ where: { id: s.sheetId }, data: { status: "sent" } });
+    return s;
+  };
+  const firmavalg = (paa: boolean) =>
+    prisma.organizationSetting.update({ where: { organizationId: ORG }, data: { tillattRedigerVedAttestering: paa } });
+
+  it("med firmavalget: hele jobben og reisen flyttes til P2/BP2 med ny kort-id, også i dagskort-modus", async () => {
+    const { sheetId, kortA } = await innsendt("2026-11-10");
+    await firmavalg(true);
+    await prisma.organizationSetting.update({ where: { organizationId: ORG }, data: { timerRegistreringsmodus: "dagskort" } });
+    try {
+      const svar = await dag(ATT).flyttJobb({ sheetId, kortId: kortA, projectId: P2, byggeplassId: BP2, reise: { valg: "flytt" } });
+      expect(svar.kortId).not.toBe(kortA);
+      const etter = await alle(sheetId);
+      const linjer = [...etter.timer, ...etter.maskin, ...etter.tillegg, ...etter.utlegg, ...etter.vare];
+      expect(linjer).toHaveLength(6);
+      for (const r of linjer) {
+        expect({ id: r.id, p: r.projectId, bp: r.byggeplassId, k: r.kortId }).toEqual({ id: r.id, p: P2, bp: BP2, k: svar.kortId });
+      }
+    } finally {
+      await firmavalg(false);
+      await prisma.organizationSetting.update({ where: { organizationId: ORG }, data: { timerRegistreringsmodus: "prosjektkort" } });
+    }
+  });
+
+  it("uten firmavalget «rediger ved attestering»: nei — ingenting endres", async () => {
+    const { sheetId, kortA } = await innsendt("2026-11-11");
+    const foer = await alle(sheetId);
+    await expect(
+      dag(ATT).flyttJobb({ sheetId, kortId: kortA, projectId: P2, byggeplassId: BP2, reise: { valg: "flytt" } }),
+    ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+    expect(await alle(sheetId)).toEqual(foer);
+  });
+
+  it("attestant utenfor firmaet: nei — ingenting endres", async () => {
+    const { sheetId, kortA } = await innsendt("2026-11-12");
+    await firmavalg(true);
+    try {
+      const foer = await alle(sheetId);
+      await expect(
+        dag(ATT_UTE).flyttJobb({ sheetId, kortId: kortA, projectId: P2, byggeplassId: BP2, reise: { valg: "flytt" } }),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+      expect(await alle(sheetId)).toEqual(foer);
+    } finally {
+      await firmavalg(false);
+    }
+  });
+
+  it("målprosjekt der attestanten ikke har attesteringsrett (P3): nei — ingenting endres", async () => {
+    const { sheetId, kortA } = await innsendt("2026-11-13");
+    await firmavalg(true);
+    try {
+      const foer = await alle(sheetId);
+      await expect(
+        dag(ATT).flyttJobb({ sheetId, kortId: kortA, projectId: P3, byggeplassId: null, reise: { valg: "flytt" } }),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+      expect(await alle(sheetId)).toEqual(foer);
+    } finally {
+      await firmavalg(false);
+    }
+  });
+
+  it("utkast hos en annen (ikke innsendt): attestanten får nei som før", async () => {
+    const { sheetId, kortA } = await sedel("2026-11-14");
+    const foer = await alle(sheetId);
+    await expect(
+      dag(ATT).flyttJobb({ sheetId, kortId: kortA, projectId: P2, byggeplassId: BP2, reise: { valg: "flytt" } }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(await alle(sheetId)).toEqual(foer);
   });
 });

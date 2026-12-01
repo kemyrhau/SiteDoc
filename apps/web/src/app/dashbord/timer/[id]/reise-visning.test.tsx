@@ -199,10 +199,11 @@ describe("w15d — reiselinja og hodet i jobben", () => {
     expect(tekst).not.toContain("timer.matpause");
     // Underprosjektet er likt jobbens (ingen) — vises ikke.
     expect(tekst).not.toContain("timer.prosjektkort.utenUnderprosjekt");
-    // Knappene står: blyant, del, slett.
-    for (const tittel of ["handling.rediger", "timer.rediger.splittRad", "handling.slett"]) {
+    // Knappene står: blyant og slett. ✂ er tatt ut ((b) 2026-12-01).
+    for (const tittel of ["handling.rediger", "handling.slett"]) {
       expect(linje.querySelector(`[title="${tittel}"]`)).not.toBeNull();
     }
+    expect(linje.querySelector('[title="timer.rediger.splittRad"]')).toBeNull();
   });
 
   it("§ 8.22 punkt 2: reise til annet kontor har ingen egen linjetekst — vanlig reise", () => {

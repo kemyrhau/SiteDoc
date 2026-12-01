@@ -18,7 +18,6 @@ import {
   RotateCcw,
   X,
   ChevronDown,
-  Split,
   CheckSquare,
   Check,
   Square,
@@ -28,7 +27,6 @@ import { StatusBadge } from "@/components/timer/StatusBadge";
 import { SlettDagModal } from "@/components/timer/SlettDagModal";
 import { BekreftSlettRad } from "@/components/timer/BekreftSlettRad";
 import { ForslagValgSeksjon } from "@/components/timer/ForslagValgSeksjon";
-import { SplittRadModal } from "@/components/timer/SplittRadModal";
 import { NyProsjektDialog } from "@/components/timer/NyProsjektDialog";
 import { OppmoteSporsmaalModal } from "@/components/timer/OppmoteSporsmaalModal";
 import { useProsjekt } from "@/kontekst/prosjekt-kontekst";
@@ -73,7 +71,6 @@ import {
   pauseMinForDag,
   pauseFraForRad,
   fastPauseFraFor,
-  pauseVinduForDag,
   utledArbeidstidFraRader,
   lesMidnattDel,
   avgjorRadPauseMin,
@@ -528,15 +525,6 @@ export default function DagsseddelDetaljSide() {
     | { type: "nyProsjekt"; forJobb?: boolean }
     | null
   >(null);
-  // P2 (arbeider-splitt): egen rad splittes til N plain rader via splittRadEier.
-  // Kun tilgjengelig når erRedigerbar (draft/returned) — server håndhever eier
-  // + status uansett. Discriminated union speiler radens type.
-  const [splittModal, setSplittModal] = useState<
-    | { type: "timer"; rad: TimerRad }
-    | { type: "tillegg"; rad: TilleggRad }
-    | { type: "maskin"; rad: MaskinRad }
-    | null
-  >(null);
   const [ekstraProsjektIder, setEkstraProsjektIder] = useState<string[]>(() =>
     nyttProsjektParam ? [nyttProsjektParam] : [],
   );
@@ -851,8 +839,12 @@ export default function DagsseddelDetaljSide() {
     tillegg: TilleggRad[];
     utlegg: UtleggRad[];
   };
-  const ecoGruppeKey = (pid: string, eco: string | null) =>
-    `${pid}|${eco ?? ""}`;
+  // Leveranse (b) valg 2: kort B etter «Del opp» står i egen bøtte rett under A, også med samme
+  // underprosjekt som A. Uten par er bøttene som før (nøkkelen er underprosjektet).
+  const kortBFor = (kortId: string | null | undefined) => (kortId && delPar.rolleFor(kortId) === "b" ? kortId : null);
+  const ecoGruppeKey = (pid: string, eco: string | null, kortB: string | null = null) =>
+    `${pid}|${botteNokkel(eco, kortB)}`;
+  const botteInfo = new Map<string, { ecoId: string | null; kortB: string | null }>();
   const ecoGrupper = new Map<string, EcoGruppeData>();
   const tilleggPerProsjekt = new Map<string, TilleggRad[]>();
   const utleggPerProsjekt = new Map<string, UtleggRad[]>();
@@ -865,14 +857,15 @@ export default function DagsseddelDetaljSide() {
       prosjektRekkefolge.push(pid);
     }
   };
-  const noterEco = (pid: string, eco: string | null) => {
+  const noterEco = (pid: string, eco: string | null, kortB: string | null = null) => {
     noterProsjekt(pid);
     const liste = prosjektEcoIder.get(pid)!;
-    const ekv = eco ?? "";
+    const ekv = botteNokkel(eco, kortB);
+    botteInfo.set(ekv, { ecoId: eco, kortB });
     if (!liste.includes(ekv)) liste.push(ekv);
   };
-  const finnEcoGruppe = (pid: string, eco: string | null): EcoGruppeData => {
-    const k = ecoGruppeKey(pid, eco);
+  const finnEcoGruppe = (pid: string, eco: string | null, kortB: string | null = null): EcoGruppeData => {
+    const k = ecoGruppeKey(pid, eco, kortB);
     let g = ecoGrupper.get(k);
     if (!g) {
       g = { timer: [], maskin: [], tillegg: [], utlegg: [] };
@@ -882,19 +875,21 @@ export default function DagsseddelDetaljSide() {
   };
 
   for (const r of timerRader) {
-    noterEco(r.projectId, r.externalCostObjectId);
-    finnEcoGruppe(r.projectId, r.externalCostObjectId).timer.push(r);
+    noterEco(r.projectId, r.externalCostObjectId, kortBFor(r.kortId));
+    finnEcoGruppe(r.projectId, r.externalCostObjectId, kortBFor(r.kortId)).timer.push(r);
   }
   for (const r of maskinRader) {
-    noterEco(r.projectId, r.externalCostObjectId);
-    finnEcoGruppe(r.projectId, r.externalCostObjectId).maskin.push(r);
+    noterEco(r.projectId, r.externalCostObjectId, kortBFor(r.kortId));
+    finnEcoGruppe(r.projectId, r.externalCostObjectId, kortBFor(r.kortId)).maskin.push(r);
   }
   for (const r of tilleggRader) {
     if (r.externalCostObjectId) {
-      noterEco(r.projectId, r.externalCostObjectId);
-      finnEcoGruppe(r.projectId, r.externalCostObjectId).tillegg.push(r);
+      noterEco(r.projectId, r.externalCostObjectId, kortBFor(r.kortId));
+      finnEcoGruppe(r.projectId, r.externalCostObjectId, kortBFor(r.kortId)).tillegg.push(r);
       continue;
     }
+    // Kort B uten underprosjekt: bøtta finnes, så `fordelPaaTimerad` legger raden der.
+    if (kortBFor(r.kortId)) noterEco(r.projectId, null, kortBFor(r.kortId));
     noterProsjekt(r.projectId);
     const liste = tilleggPerProsjekt.get(r.projectId) ?? [];
     liste.push(r);
@@ -902,10 +897,11 @@ export default function DagsseddelDetaljSide() {
   }
   for (const r of utleggRader) {
     if (r.externalCostObjectId) {
-      noterEco(r.projectId, r.externalCostObjectId);
-      finnEcoGruppe(r.projectId, r.externalCostObjectId).utlegg.push(r);
+      noterEco(r.projectId, r.externalCostObjectId, kortBFor(r.kortId));
+      finnEcoGruppe(r.projectId, r.externalCostObjectId, kortBFor(r.kortId)).utlegg.push(r);
       continue;
     }
+    if (kortBFor(r.kortId)) noterEco(r.projectId, null, kortBFor(r.kortId));
     noterProsjekt(r.projectId);
     const liste = utleggPerProsjekt.get(r.projectId) ?? [];
     liste.push(r);
@@ -941,18 +937,6 @@ export default function DagsseddelDetaljSide() {
     )?.id ??
     velgbareLonnsarter[0]?.id ??
     null;
-  // Funn 6: dagens pausevindu for «Splitt rad» — samme delte `pauseVinduForDag` som serveren bruker
-  // i splittRadEier (tidligste fra-tid på sedelen, firmaets start og pausegrense). Delene regner
-  // timer fra klokka mot det; serveren avgjør fortsatt summen.
-  const splittPauseVindu = (): string =>
-    pauseVinduForDag(
-      timerRader.filter((a) => a.attestertStatus !== "erstattet"),
-      {
-        startTid: effektivStart,
-        pauseEtterTimer: arbeidstidDefaults?.standardPauseEtterTimer ?? DEFAULT_PAUSE_ETTER_TIMER,
-        pauseReferanse: effektivNorm?.pauseReferanse ?? "ankomst",
-      },
-    );
   const kanBrukeSkjema =
     prosjektkortModus && erRedigerbar && !!sedelLonnsarter && !!standardLonnsartId && !!sheetAktivitetId;
   const erOvertidsart = (id: string) =>
@@ -1122,12 +1106,26 @@ export default function DagsseddelDetaljSide() {
     // T7-4c: hvis ingen rader på prosjektet ennå (bruker la til via
     // "+ Legg til prosjekt"), vis kun hovedgruppen (ECO=null).
     const ecoIder = prosjektEcoIder.get(projectId);
-    const ecoListe = ecoIder && ecoIder.length > 0 ? ecoIder : [""];
+    const ekvListe = ecoIder && ecoIder.length > 0 ? ecoIder : [""];
+    const infoFor = (ekv: string) => botteInfo.get(ekv) ?? { ecoId: ekv === "" ? null : ekv, kortB: null };
+    // Valg 2: kort B står rett etter bøtta der partneren A står.
+    const ecoListe = ekvListe.filter((ekv) => !infoFor(ekv).kortB);
+    for (const ekv of ekvListe) {
+      const { kortB } = infoFor(ekv);
+      if (!kortB) continue;
+      const a = delPar.partner(kortB);
+      const iA = ecoListe.findIndex((x) => {
+        const g = ecoGrupper.get(`${projectId}|${x}`);
+        return !!g && [...g.timer, ...g.maskin, ...g.tillegg, ...g.utlegg].some((r) => r.kortId === a);
+      });
+      ecoListe.splice(iA < 0 ? ecoListe.length : iA + 1, 0, ekv);
+    }
     const ecoBuckets = ecoListe.map((ekv) => {
-      const ecoId = ekv === "" ? null : ekv;
-      const data = ecoGrupper.get(ecoGruppeKey(projectId, ecoId));
+      const { ecoId, kortB } = infoFor(ekv);
+      const data = ecoGrupper.get(ecoGruppeKey(projectId, ecoId, kortB));
       return {
         ecoId,
+        kortB,
         timer: data?.timer ?? [],
         maskin: data?.maskin ?? [],
         tillegg: data?.tillegg ?? [],
@@ -1170,10 +1168,6 @@ export default function DagsseddelDetaljSide() {
         setAktivModal({ type: "utlegg", projectId, rad }),
       onRedigerMaskin: (rad: MaskinRad) =>
         setAktivModal({ type: "maskin", projectId, rad }),
-      onSplittTimer: (rad: TimerRad) => setSplittModal({ type: "timer", rad }),
-      onSplittTillegg: (rad: TilleggRad) =>
-        setSplittModal({ type: "tillegg", rad }),
-      onSplittMaskin: (rad: MaskinRad) => setSplittModal({ type: "maskin", rad }),
       // Runde 3 timer: «+ Maskin» pr. bøtte og «+ Vare» pr. gruppe — samme vinduer som
       // prosjektkortet, prosjektet låst til gruppen. Uten arbeid ingen knapp (som prosjektkortet).
       onTilfoyMaskin: (ecoId: string | null) =>
@@ -1192,6 +1186,10 @@ export default function DagsseddelDetaljSide() {
         erRedigerbar && visVarelagerLenke ? (sheet?.organizationId ?? undefined) : undefined,
       onNyVare: () => setVareModal({ projectId }),
       onRedigerVare: (v: KortVare) => setVareModal({ projectId: v.projectId, rad: v }),
+      // Leveranse (b) valg 2: «Del opp», merket og flytt i dagskortet — samme familie som prosjektkortet.
+      delOpp: delOppOppsett,
+      jobbFor,
+      flytt: dagFlytt,
     };
   };
 
@@ -1211,16 +1209,16 @@ export default function DagsseddelDetaljSide() {
   // (samme linjer og rekkefølge som mobilen og attesteringen). Rader uten kort-id står i
   // ett samlekort sist. Prosjekter lagt til uten jobb ennå får et tomt kort med «+ Timer».
   const kortVarer = (mineVarer ?? []) as KortVare[];
-  const jobbGruppering = prosjektkortModus
-    ? grupperPaaKort({
-        timer: aktiveRader.map((r) => ({ ...r, kortId: r.kortId ?? null })),
-        maskiner: maskinRader.map((r) => ({ ...r, kortId: r.kortId ?? null })),
-        varer: kortVarer.map((v) => ({ ...v, kortId: v.kortId ?? null })),
-        tillegg: tilleggRader.map((r) => ({ ...r, kortId: r.kortId ?? null })),
-        utlegg: utleggRader.map((r) => ({ ...r, kortId: r.kortId ?? null })),
-      })
-    : null;
-  const jobbKort: JobbKortData[] = (jobbGruppering?.kort ?? []).map((k) => {
+  // Valg 2: kortene regnes også i dagskort-modus — «Del opp» og flytt i paret trenger jobbens tider.
+  const kortGruppering = grupperPaaKort({
+    timer: aktiveRader.map((r) => ({ ...r, kortId: r.kortId ?? null })),
+    maskiner: maskinRader.map((r) => ({ ...r, kortId: r.kortId ?? null })),
+    varer: kortVarer.map((v) => ({ ...v, kortId: v.kortId ?? null })),
+    tillegg: tilleggRader.map((r) => ({ ...r, kortId: r.kortId ?? null })),
+    utlegg: utleggRader.map((r) => ({ ...r, kortId: r.kortId ?? null })),
+  });
+  const jobbGruppering = prosjektkortModus ? kortGruppering : null;
+  const alleJobbKort: JobbKortData[] = kortGruppering.kort.map((k) => {
     const arbeid = k.linjer.flatMap((l) => (l.type === "timer" ? [l.rad] : []));
     const timer = k.linjer.flatMap((l) =>
       l.type === "timer" || l.type === "reise" ? [l.rad] : [],
@@ -1250,6 +1248,9 @@ export default function DagsseddelDetaljSide() {
       varer,
     };
   });
+  const jobbKort = prosjektkortModus ? alleJobbKort : [];
+  const jobbFor = (kortId: string | null | undefined): JobbKontekst | undefined =>
+    kortId ? alleJobbKort.find((k) => k.jobb.kortId === kortId)?.jobb : undefined;
   // O26 B: utkastet for neste jobb er prosjektets kort — da står det ikke også et tomt kort.
   const utkastVises =
     !!nyJobbUtkast &&
@@ -1444,7 +1445,7 @@ export default function DagsseddelDetaljSide() {
     void utils.vareforbruk.hentMineForDato.invalidate();
   };
   // Underprosjektene for prosjektene i dagens kort — navnet på flyttemålene og valget i «Del opp».
-  const kortProsjekter = prosjektkortModus && erRedigerbar && sheet?.organizationId ? [...new Set(jobbKort.map((k) => k.jobb.projectId))] : [];
+  const kortProsjekter = erRedigerbar && sheet?.organizationId ? [...new Set(alleJobbKort.map((k) => k.jobb.projectId))] : [];
   const ecoSvar = trpc.useQueries((tq) =>
     kortProsjekter.map((projectId) => tq.eksternKostObjekt.list({ projectId, organizationId: sheet?.organizationId ?? "" })),
   ) as { data?: unknown }[] | undefined;
@@ -1456,13 +1457,15 @@ export default function DagsseddelDetaljSide() {
    * flyttingen står også etter omlasting.
    */
   const flyttMaalFor = (jobb: JobbKontekst | undefined): FlyttMaal[] => {
-    if (!prosjektkortModus || !erRedigerbar || !jobb || !sheet) return [];
-    const kilde = jobbKort.find((k) => k.jobb.kortId === jobb.kortId);
+    if (!erRedigerbar || !jobb || !sheet) return [];
+    // Valg 2: i dagskortet flyttes linjer bare i paret (til partneren).
+    if (!prosjektkortModus && !delPar.partner(jobb.kortId)) return [];
+    const kilde = alleJobbKort.find((k) => k.jobb.kortId === jobb.kortId);
     if (!kilde || !alleLinjerVenter(kilde, sheet.status)) return [];
     const uten = t("timer.attestering.registrering.uten");
     return velgFlyttMaal(
       { kortId: jobb.kortId, nokkel: jobb.kortId, sheetId: sheet.id, projectId: jobb.projectId },
-      jobbKort.map((k) => ({
+      alleJobbKort.map((k) => ({
         kortId: k.jobb.kortId,
         nokkel: k.jobb.kortId,
         sheetId: sheet.id,
@@ -1502,6 +1505,28 @@ export default function DagsseddelDetaljSide() {
     );
   };
   const iParAktiv = (jobb: JobbKontekst | undefined) => flyttMaalFor(jobb).length > 0;
+  // Valg 2: flytteknappen på dagskortets linjer i paret — `iPar` som prosjektkortet.
+  const dagFlytt: DagFlytt | undefined = prosjektkortModus
+    ? undefined
+    : {
+        aktiv: (kortId) => iParAktiv(jobbFor(kortId)),
+        pakk: (radType, radId, kortId, el, mengde, koblet) =>
+          iPar(jobbFor(kortId), radType, radId, `${radType}:${radId}`, el, mengde, koblet),
+      };
+  const delOppOppsett: DelOppOppsett | null =
+    erRedigerbar && sheet?.organizationId
+      ? {
+          sheetId: params.id,
+          par: delPar,
+          angreKort: sheet.angreDelOppKort ?? [],
+          ecoFor,
+          onDelt: () => oppfriskDag(),
+          onAngret: (kortIdA) => {
+            setAapentKort(kortIdA);
+            oppfriskDag();
+          },
+        }
+      : null;
 
   // Linjene i et kort. Blyanten åpner vinduet med jobben (S7 A); samlekortet har ingen jobb.
   const renderLinjer = (linjer: KortLinje[], jobb: JobbKontekst | undefined) => (
@@ -1521,7 +1546,6 @@ export default function DagsseddelDetaljSide() {
               maskinIProsjekt={maskinRader.filter((m) => m.projectId === rad.projectId)}
               erRedigerbar={erRedigerbar}
               onRediger={(r) => redigerReise(r, jobb)}
-              onSplitt={(r) => setSplittModal({ type: "timer", rad: r })}
             />,
           );
         }
@@ -1541,7 +1565,6 @@ export default function DagsseddelDetaljSide() {
                   maskinIProsjekt={maskinRader.filter((m) => m.projectId === rad.projectId)}
                   erRedigerbar={erRedigerbar}
                   onRediger={(r) => redigerReise(r, jobb)}
-                  onSplitt={(r) => setSplittModal({ type: "timer", rad: r })}
                 />
               ) : (
               <RaderTimer
@@ -1553,7 +1576,6 @@ export default function DagsseddelDetaljSide() {
                 onRediger={(r) =>
                   setAktivModal({ type: "timer", projectId: r.projectId, rad: r, jobb })
                 }
-                onSplitt={(r) => setSplittModal({ type: "timer", rad: r })}
               />
               )}
               {(l.maskiner.length > 0 || l.varer.length > 0) && (
@@ -1570,7 +1592,6 @@ export default function DagsseddelDetaljSide() {
                             onRediger={(r) =>
                               setAktivModal({ type: "maskin", projectId: r.projectId, rad: r, jobb })
                             }
-                            onSplitt={(r) => setSplittModal({ type: "maskin", rad: r })}
                           />,
                           { antall: String(m.timer), enhet: t("timer.tEnhet") },
                         ),
@@ -1583,7 +1604,6 @@ export default function DagsseddelDetaljSide() {
                         onRediger={(r) =>
                           setAktivModal({ type: "maskin", projectId: r.projectId, rad: r, jobb })
                         }
-                        onSplitt={(r) => setSplittModal({ type: "maskin", rad: r })}
                       />
                     ))}
                   {l.varer.length > 0 &&
@@ -1622,7 +1642,6 @@ export default function DagsseddelDetaljSide() {
               onRediger={(r) =>
                 setAktivModal({ type: "maskin", projectId: r.projectId, rad: r, jobb })
               }
-              onSplitt={(r) => setSplittModal({ type: "maskin", rad: r })}
             />,
             { antall: String(l.rad.timer), enhet: t("timer.tEnhet") },
           );
@@ -1648,7 +1667,6 @@ export default function DagsseddelDetaljSide() {
               onRediger={(r) =>
                 setAktivModal({ type: "tillegg", projectId: r.projectId, rad: r, jobb })
               }
-              onSplitt={(r) => setSplittModal({ type: "tillegg", rad: r })}
             />,
             // «flytt y enh → Kort B»: et tillegg med antall over 1 spør om mengden; et
             // avhukingstillegg (antall 1) flyttes helt uten skjema.
@@ -1952,21 +1970,7 @@ export default function DagsseddelDetaljSide() {
             setSlettKortId(kortId);
           }}
           onSend={sendMedPauseSporsmaal}
-          delOpp={
-            erRedigerbar && sheet.organizationId
-              ? {
-                  sheetId: params.id,
-                  par: delPar,
-                  angreKort: sheet.angreDelOppKort ?? [],
-                  ecoFor,
-                  onDelt: () => oppfriskDag(),
-                  onAngret: (kortIdA) => {
-                    setAapentKort(kortIdA);
-                    oppfriskDag();
-                  },
-                }
-              : null
-          }
+          delOpp={delOppOppsett}
         />
         </KorrigeringProvider>
       ) : aktiveProsjektIder.length === 0 ? (
@@ -2333,88 +2337,6 @@ export default function DagsseddelDetaljSide() {
         />
       )}
 
-      {/* P2 (arbeider-splitt): arbeideren splitter egen rad i draft/returned.
-          Gjenbruker SplittRadModal i eierModus → splittRadEier. onLagret
-          invaliderer hentMedId (detalj-sidens datakilde). */}
-      {splittModal?.type === "timer" && (
-        <SplittRadModal
-          eierModus
-          radType="timer"
-          original={{
-            id: splittModal.rad.id,
-            lonnsartId: splittModal.rad.lonnsartId,
-            aktivitetId: splittModal.rad.aktivitetId,
-            externalCostObjectId: splittModal.rad.externalCostObjectId,
-            projectId: splittModal.rad.projectId,
-            byggeplassId: splittModal.rad.byggeplassId,
-            fraTid: splittModal.rad.fraTid,
-            tilTid: splittModal.rad.tilTid,
-            timer: splittModal.rad.timer,
-            beskrivelse: splittModal.rad.beskrivelse,
-            pauseMin: splittModal.rad.pauseMin,
-          }}
-          pauseVindu={splittPauseVindu()}
-          sheetId={sheet.id}
-          organizationId={sheet.organizationId}
-          prosjekter={prosjekterForVelger}
-          tidsrundingMinutter={arbeidstidDefaults?.tidsrundingMinutter ?? null}
-          onLukk={() => setSplittModal(null)}
-          onLagret={() => {
-            setSplittModal(null);
-            utils.timer.dagsseddel.hentMedId.invalidate({ id: params.id });
-          }}
-        />
-      )}
-      {splittModal?.type === "tillegg" && (
-        <SplittRadModal
-          eierModus
-          radType="tillegg"
-          original={{
-            id: splittModal.rad.id,
-            tilleggId: splittModal.rad.tilleggId,
-            projectId: splittModal.rad.projectId,
-            antall: splittModal.rad.antall,
-            kommentar: splittModal.rad.kommentar,
-          }}
-          sheetId={sheet.id}
-          organizationId={sheet.organizationId}
-          prosjekter={prosjekterForVelger}
-          tidsrundingMinutter={arbeidstidDefaults?.tidsrundingMinutter ?? null}
-          onLukk={() => setSplittModal(null)}
-          onLagret={() => {
-            setSplittModal(null);
-            utils.timer.dagsseddel.hentMedId.invalidate({ id: params.id });
-          }}
-        />
-      )}
-      {splittModal?.type === "maskin" && (
-        <SplittRadModal
-          eierModus
-          radType="maskin"
-          original={{
-            id: splittModal.rad.id,
-            vehicleId: splittModal.rad.vehicleId,
-            projectId: splittModal.rad.projectId,
-            externalCostObjectId: splittModal.rad.externalCostObjectId,
-            byggeplassId: splittModal.rad.byggeplassId,
-            fraTid: splittModal.rad.fraTid,
-            tilTid: splittModal.rad.tilTid,
-            timer: splittModal.rad.timer,
-            mengde: splittModal.rad.mengde,
-            enhet: splittModal.rad.enhet,
-          }}
-          sheetId={sheet.id}
-          organizationId={sheet.organizationId}
-          prosjekter={prosjekterForVelger}
-          tidsrundingMinutter={arbeidstidDefaults?.tidsrundingMinutter ?? null}
-          onLukk={() => setSplittModal(null)}
-          onLagret={() => {
-            setSplittModal(null);
-            utils.timer.dagsseddel.hentMedId.invalidate({ id: params.id });
-          }}
-        />
-      )}
-
       {/* Bolk (f): gjenåpne-bekreftelse. Ekte modal (aldri confirm()). Teksten
           sier eksplisitt at lederens rad-attestering nullstilles. */}
       {visGjenaapneModal && (
@@ -2605,6 +2527,22 @@ function VarelagerLenke({ firmaId, className }: { firmaId: string; className: st
     </p>
   );
 }
+
+/**
+ * Leveranse (b) valg 2: flytteknappen på dagskortets linjer i paret. `aktiv` = linjene i kortet kan
+ * flyttes (kortet står i et par, alle linjene venter); `pakk` legger knappen rundt linja (`iPar`).
+ */
+type DagFlytt = {
+  aktiv: (kortId: string | null | undefined) => boolean;
+  pakk: (
+    radType: "maskin" | "tillegg" | "utlegg" | "vare",
+    radId: string,
+    kortId: string | null | undefined,
+    el: JSX.Element,
+    mengde?: FlyttMengde,
+    koblet?: boolean,
+  ) => JSX.Element;
+};
 
 /** «Del opp» for arbeideren i prosjektkort (Kenneth 2026-11-30): det kortlista trenger. */
 type DelOppOppsett = {
@@ -3480,6 +3418,8 @@ function RaderVare({
 
 type EcoBucket = {
   ecoId: string | null;
+  /** Leveranse (b) valg 2: kort B etter «Del opp» — egen bøtte rett under A. */
+  kortB?: string | null;
   timer: TimerRad[];
   maskin: MaskinRad[];
   // Tillegg/utlegg med dette underprosjektet. Hovedbøtta har alltid tomme
@@ -3507,15 +3447,15 @@ function ProsjektGruppe({
   onRedigerTillegg,
   onRedigerUtlegg,
   onRedigerMaskin,
-  onSplittTimer,
-  onSplittTillegg,
-  onSplittMaskin,
   onTilfoyMaskin,
   varer = [],
   visVare = false,
   varelagerLenkeFirmaId,
   onNyVare,
   onRedigerVare,
+  delOpp = null,
+  jobbFor,
+  flytt,
 }: {
   // Prosjektkort L1: innhold i et åpent kort — kortet bærer ramme, overskrift
   // og «+ Tillegg/Utlegg», så gruppa tegner bare bøttene og radene.
@@ -3548,9 +3488,6 @@ function ProsjektGruppe({
   onRedigerMaskin: (rad: MaskinRad) => void;
   // P2 (arbeider-splitt): kun kalt når erRedigerbar (knapp rendres i
   // erRedigerbar-blokk på raden).
-  onSplittTimer: (rad: TimerRad) => void;
-  onSplittTillegg: (rad: TilleggRad) => void;
-  onSplittMaskin: (rad: MaskinRad) => void;
   // Runde 3 timer: «+ Maskin» pr. bøtte (samme maskinvindu som prosjektkortet, bøttens ECO).
   onTilfoyMaskin?: (ecoId: string | null) => void;
   // Runde 3 timer: dagens varer i gruppen, «+ Vare» (Varelager på, arbeid i gruppen) og
@@ -3560,6 +3497,10 @@ function ProsjektGruppe({
   varelagerLenkeFirmaId?: string;
   onNyVare?: () => void;
   onRedigerVare?: (rad: KortVare) => void;
+  // Leveranse (b) valg 2: «Del opp» pr. bøtte, merket «Kort A»/«Kort B», «Angre del opp» og flytt.
+  delOpp?: DelOppOppsett | null;
+  jobbFor?: (kortId: string | null | undefined) => JobbKontekst | undefined;
+  flytt?: DagFlytt;
 }) {
   const { t } = useTranslation();
   // Runde 12: det som hører til en timerad står under den; resten i «Ingen timerad».
@@ -3570,11 +3511,10 @@ function ProsjektGruppe({
     projectId,
     byggeplassNavn,
     onRedigerMaskin,
-    onSplittMaskin,
     onRedigerVare,
     onRedigerTillegg,
-    onSplittTillegg,
     onRedigerUtlegg,
+    flytt,
   };
 
   // Hent ECO-katalog for å mappe ID → kortNavn (kun for ECO-er som faktisk
@@ -3616,7 +3556,12 @@ function ProsjektGruppe({
       <div className="space-y-3">
         {ecoBuckets.map((bucket) => (
           <EcoGruppe
-            key={bucket.ecoId ?? "hoved"}
+            key={botteNokkel(bucket.ecoId, bucket.kortB) || "hoved"}
+            kortHode={
+              delOpp && !iKort ? (
+                <DagskortKortHode bucket={bucket} delOpp={delOpp} jobbFor={jobbFor} erRedigerbar={erRedigerbar} />
+              ) : null
+            }
             ecoId={bucket.ecoId}
             ecoNavn={
               bucket.ecoId
@@ -3627,8 +3572,8 @@ function ProsjektGruppe({
             maskin={bucket.maskin}
             maskinIProsjekt={ecoBuckets.flatMap((b) => b.maskin)}
             perRad={fordeling.perRad}
-            andreTimerad={fordeling.andreTimerad.get(botteNokkel(bucket.ecoId)) ?? []}
-            ingen={fordeling.ingen.get(botteNokkel(bucket.ecoId))}
+            andreTimerad={fordeling.andreTimerad.get(botteNokkel(bucket.ecoId, bucket.kortB)) ?? []}
+            ingen={fordeling.ingen.get(botteNokkel(bucket.ecoId, bucket.kortB))}
             alleTimer={alleTimer}
             innholdHandlinger={innholdHandlinger}
             erRedigerbar={erRedigerbar}
@@ -3641,7 +3586,6 @@ function ProsjektGruppe({
             onTilfoyMaskin={onTilfoyMaskin ? () => onTilfoyMaskin(bucket.ecoId) : undefined}
             onRedigerTimer={onRedigerTimer}
             onRedigerMaskin={onRedigerMaskin}
-            onSplittTimer={onSplittTimer}
           />
         ))}
       </div>
@@ -3713,6 +3657,7 @@ function ProsjektGruppe({
 /* ------------------------------------------------------------------ */
 
 function EcoGruppe({
+  kortHode = null,
   ecoId,
   ecoNavn,
   timer,
@@ -3733,8 +3678,9 @@ function EcoGruppe({
   onTilfoyMaskin,
   onRedigerTimer,
   onRedigerMaskin,
-  onSplittTimer,
 }: {
+  // Leveranse (b) valg 2: merket, «Del opp» og «Angre del opp» øverst i bøtta (`DagskortKortHode`).
+  kortHode?: JSX.Element | null;
   ecoId: string | null;
   ecoNavn: { kortNavn: string; proAdmId: string } | null;
   timer: TimerRad[];
@@ -3759,7 +3705,6 @@ function EcoGruppe({
   onTilfoyMaskin?: () => void;
   onRedigerTimer: (rad: TimerRad) => void;
   onRedigerMaskin: (rad: MaskinRad) => void;
-  onSplittTimer: (rad: TimerRad) => void;
 }) {
   const { t } = useTranslation();
   // Ordre 2026-11-14 (6): arbeid og reise hver for seg. «Arbeidstimer (N t)»
@@ -3773,6 +3718,7 @@ function EcoGruppe({
         ecoId ? "border-indigo-200" : "border-gray-200"
       }`}
     >
+      {kortHode}
       {/* ECO-subheader med dokumentflyt-badge — kun ekte ECO-er */}
       {ecoId && (
         <div className="mb-2 flex items-center justify-between gap-2 border-b border-gray-200 pb-2">
@@ -3839,7 +3785,6 @@ function EcoGruppe({
                 pauseVisning={pauseVisning}
                 radLinje={radLinje}
                 onRediger={onRedigerTimer}
-                onSplitt={onSplittTimer}
                 underRad={(rad) =>
                   harInnhold(perRad.get(rad.id)) ? (
                     <li data-timerad-innhold={rad.id} className="mb-2 ml-6 space-y-1 border-l-2 border-gray-300 pl-3">
@@ -3857,7 +3802,6 @@ function EcoGruppe({
                 erRedigerbar={erRedigerbar}
                 byggeplassNavn={byggeplassNavn}
                 onRediger={onRedigerMaskin}
-                onSplitt={innholdHandlinger.onSplittMaskin}
                 timeradTekst={(m) => {
                   const r = alleTimer.find((x) => x.id === m.sheetTimerId);
                   return r ? t("timer.dagskort.paaTimerad", { fra: r.fraTid ?? "", til: r.tilTid ?? "" }) : null;
@@ -3969,7 +3913,6 @@ function ReiseLinje({
   maskinIProsjekt,
   erRedigerbar,
   onRediger,
-  onSplitt,
 }: {
   rad: TimerRad;
   /** Jobbens underprosjekt; undefined = samlekortet (ingen jobb å sammenligne med). */
@@ -3979,7 +3922,6 @@ function ReiseLinje({
   maskinIProsjekt: MaskinRad[];
   erRedigerbar: boolean;
   onRediger: (rad: TimerRad) => void;
-  onSplitt: (rad: TimerRad) => void;
 }) {
   const { t } = useTranslation();
   const utils = trpc.useUtils();
@@ -4117,13 +4059,6 @@ function ReiseLinje({
                   <Pencil className="h-4 w-4" />
                 </button>
                 <button
-                  onClick={() => onSplitt(rad)}
-                  className="rounded p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-700"
-                  title={t("timer.rediger.splittRad")}
-                >
-                  <Split className="h-4 w-4" />
-                </button>
-                <button
                   onClick={slett}
                   disabled={fjern.isPending}
                   className="rounded p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
@@ -4147,7 +4082,6 @@ function RaderTimer({
   pauseVisning,
   radLinje,
   onRediger,
-  onSplitt,
   underRad,
 }: {
   rader: TimerRad[];
@@ -4157,7 +4091,6 @@ function RaderTimer({
   pauseVisning: PauseVisning;
   radLinje: RadLinjeKontekst;
   onRediger: (rad: TimerRad) => void;
-  onSplitt: (rad: TimerRad) => void;
   // Runde 12 (bare dagskortet): det som hører til raden, rett under den. Utelatt = som før.
   underRad?: (rad: TimerRad) => ReactNode;
 }) {
@@ -4365,13 +4298,6 @@ function RaderTimer({
                     <Pencil className="h-4 w-4" />
                   </button>
                   <button
-                    onClick={() => onSplitt(rad)}
-                    className="rounded p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-700"
-                    title={t("timer.rediger.splittRad")}
-                  >
-                    <Split className="h-4 w-4" />
-                  </button>
-                  <button
                     onClick={() => slettRad(rad)}
                     disabled={fjern.isPending}
                     className="rounded p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
@@ -4396,12 +4322,10 @@ function RaderTillegg({
   rader,
   erRedigerbar,
   onRediger,
-  onSplitt,
 }: {
   rader: TilleggRad[];
   erRedigerbar: boolean;
   onRediger: (rad: TilleggRad) => void;
-  onSplitt: (rad: TilleggRad) => void;
 }) {
   const { t } = useTranslation();
   const utils = trpc.useUtils();
@@ -4476,13 +4400,6 @@ function RaderTillegg({
                     <Pencil className="h-4 w-4" />
                   </button>
                   <button
-                    onClick={() => onSplitt(rad)}
-                    className="rounded p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-700"
-                    title={t("timer.rediger.splittRad")}
-                  >
-                    <Split className="h-4 w-4" />
-                  </button>
-                  <button
                     onClick={() => setSlettMaal({ id: rad.id, navn: info?.navn ?? "—" })}
                     disabled={fjern.isPending}
                     className="rounded p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
@@ -4512,14 +4429,12 @@ function RaderMaskinKompakt({
   erRedigerbar,
   byggeplassNavn,
   onRediger,
-  onSplitt,
   timeradTekst,
 }: {
   rader: MaskinRad[];
   erRedigerbar: boolean;
   byggeplassNavn: Map<string, string>;
   onRediger: (rad: MaskinRad) => void;
-  onSplitt: (rad: MaskinRad) => void;
   // Runde 12 (bare dagskortet): timeraden maskinen står på når den er i et annet underprosjekt.
   timeradTekst?: (rad: MaskinRad) => string | null;
 }) {
@@ -4609,13 +4524,6 @@ function RaderMaskinKompakt({
                       <Pencil className="h-4 w-4" />
                     </button>
                     <button
-                      onClick={() => onSplitt(rad)}
-                      className="rounded p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-700"
-                      title={t("timer.rediger.splittRad")}
-                    >
-                      <Split className="h-4 w-4" />
-                    </button>
-                    <button
                       onClick={() => setSlettMaal({ id: rad.id, navn: equipmentMap.get(rad.vehicleId) ?? "—" })}
                       disabled={fjern.isPending}
                       className="rounded p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
@@ -4641,51 +4549,159 @@ type InnholdHandlinger = {
   projectId: string;
   byggeplassNavn: Map<string, string>;
   onRedigerMaskin: (rad: MaskinRad) => void;
-  onSplittMaskin: (rad: MaskinRad) => void;
   onRedigerVare?: (rad: KortVare) => void;
   onRedigerTillegg: (rad: TilleggRad) => void;
-  onSplittTillegg: (rad: TilleggRad) => void;
   onRedigerUtlegg: (rad: UtleggRad) => void;
+  /** Leveranse (b) valg 2: flytteknappen i paret (bare dagskortet). */
+  flytt?: DagFlytt;
 };
 
 /** Runde 12: maskin → vare → tillegg → utlegg, side om side (en vare står aldri under maskinen). */
 function InnholdLister({ innhold, h }: { innhold: DagskortInnhold; h: InnholdHandlinger }) {
+  const { t } = useTranslation();
+  // Valg 2: i paret står hver linje for seg med flytteknappen (som prosjektkortet); ellers som før.
+  const pr = <R extends { id: string; kortId?: string | null }>(
+    rader: R[],
+    radType: "maskin" | "tillegg" | "utlegg" | "vare",
+    liste: (rs: R[]) => JSX.Element,
+    mengde?: (r: R) => FlyttMengde | undefined,
+    koblet?: (r: R) => boolean,
+  ): JSX.Element => {
+    const f = h.flytt;
+    if (!f || !rader.some((r) => f.aktiv(r.kortId))) return liste(rader);
+    return (
+      <>
+        {rader.map((r) => (
+          <Fragment key={r.id}>{f.pakk(radType, r.id, r.kortId, liste([r]), mengde?.(r), koblet?.(r))}</Fragment>
+        ))}
+      </>
+    );
+  };
   return (
     <>
-      {innhold.maskin.length > 0 && (
-        <RaderMaskinKompakt
-          rader={innhold.maskin}
-          erRedigerbar={h.erRedigerbar}
-          byggeplassNavn={h.byggeplassNavn}
-          onRediger={h.onRedigerMaskin}
-          onSplitt={h.onSplittMaskin}
-        />
-      )}
-      {innhold.varer.length > 0 && (
-        <RaderVare
-          rader={innhold.varer}
-          erRedigerbar={h.erRedigerbar && !!h.onRedigerVare}
-          byggeplassNavn={h.byggeplassNavn}
-          onRediger={h.onRedigerVare ?? (() => {})}
-        />
-      )}
-      {innhold.tillegg.length > 0 && (
-        <RaderTillegg
-          rader={innhold.tillegg}
-          erRedigerbar={h.erRedigerbar}
-          onRediger={h.onRedigerTillegg}
-          onSplitt={h.onSplittTillegg}
-        />
-      )}
-      {innhold.utlegg.length > 0 && (
-        <RaderUtlegg
-          rader={innhold.utlegg}
-          projectId={h.projectId}
-          erRedigerbar={h.erRedigerbar}
-          onRediger={h.onRedigerUtlegg}
-        />
-      )}
+      {innhold.maskin.length > 0 &&
+        pr(
+          innhold.maskin,
+          "maskin",
+          (rader) => (
+            <RaderMaskinKompakt
+              rader={rader}
+              erRedigerbar={h.erRedigerbar}
+              byggeplassNavn={h.byggeplassNavn}
+              onRediger={h.onRedigerMaskin}
+            />
+          ),
+          (m) => ({ antall: String(m.timer), enhet: t("timer.tEnhet") }),
+        )}
+      {innhold.varer.length > 0 &&
+        pr(
+          innhold.varer,
+          "vare",
+          (rader) => (
+            <RaderVare
+              rader={rader}
+              erRedigerbar={h.erRedigerbar && !!h.onRedigerVare}
+              byggeplassNavn={h.byggeplassNavn}
+              onRediger={h.onRedigerVare ?? (() => {})}
+            />
+          ),
+          (v) => ({ antall: v.antall, enhet: v.vare.enhet }),
+        )}
+      {innhold.tillegg.length > 0 &&
+        pr(
+          innhold.tillegg,
+          "tillegg",
+          (rader) => (
+            <RaderTillegg
+              rader={rader}
+              erRedigerbar={h.erRedigerbar}
+              onRediger={h.onRedigerTillegg}
+            />
+          ),
+          // «flytt y enh → Kort B» (FASIT 30.11): antall over 1 spør om mengden, som prosjektkortet.
+          (x) => (Number(x.antall) > 1 ? { antall: String(x.antall), enhet: null } : undefined),
+          (x) => !!x.sheetTimerId,
+        )}
+      {innhold.utlegg.length > 0 &&
+        pr(
+          innhold.utlegg,
+          "utlegg",
+          (rader) => (
+            <RaderUtlegg
+              rader={rader}
+              projectId={h.projectId}
+              erRedigerbar={h.erRedigerbar}
+              onRediger={h.onRedigerUtlegg}
+            />
+          ),
+          undefined,
+          (x) => !!x.sheetTimerId,
+        )}
     </>
+  );
+}
+
+/**
+ * Leveranse (b) valg 2 (Kenneth 30.11: «så slipper brukere å lære ny måte i ulike vinduer»): hodet i
+ * en dagskort-bøtte — merket «Kort A»/«Kort B» i paret, «Del opp» pr. jobb i bøtta og «Angre del
+ * opp». Samme komponenter som prosjektkortet og attesteringen (`del-opp`-familien).
+ */
+function DagskortKortHode({
+  bucket,
+  delOpp,
+  jobbFor,
+  erRedigerbar,
+}: {
+  bucket: EcoBucket;
+  delOpp: DelOppOppsett;
+  jobbFor?: (kortId: string | null | undefined) => JobbKontekst | undefined;
+  erRedigerbar: boolean;
+}) {
+  const [aapen, setAapen] = useState<string | null>(null);
+  // Jobbene i bøtta: kortene arbeidsradene står i (reise følger jobben, aldri egen «Del opp»).
+  const kortIder = [
+    ...new Set(
+      bucket.timer
+        .filter((r) => !r.erReise && !erArbeidstidReise(r) && r.attestertStatus !== "erstattet")
+        .map((r) => r.kortId)
+        .filter((k): k is string => !!k),
+    ),
+  ];
+  const rolle = bucket.kortB ? "b" : kortIder.some((k) => delOpp.par.rolleFor(k) === "a") ? "a" : null;
+  const delbare = erRedigerbar
+    ? kortIder.flatMap((kortId) => {
+        const jobb = jobbFor?.(kortId);
+        return jobb?.fra && jobb.til ? [{ kortId, jobb, fra: jobb.fra, til: jobb.til }] : [];
+      })
+    : [];
+  const angre = kortIder.filter((k) => delOpp.angreKort.includes(k));
+  if (!rolle && delbare.length === 0 && angre.length === 0) return null;
+  return (
+    <div data-dagskort-del-opp="" className="mb-2 space-y-2">
+      {rolle && <KortRolleMerke rolle={rolle} />}
+      {delbare.map(({ kortId, jobb, fra, til }) =>
+        aapen === kortId ? (
+          <DelOppVindu
+            key={kortId}
+            sheetId={delOpp.sheetId}
+            kortId={kortId}
+            tidsrom={{ fra, til }}
+            eco={delOpp.ecoFor(jobb.projectId)}
+            naaEco={jobb.ecoId}
+            onAvbryt={() => setAapen(null)}
+            onDelt={(kortIdB) => {
+              setAapen(null);
+              delOpp.onDelt(kortId, kortIdB);
+            }}
+          />
+        ) : (
+          <DelOppKnapp key={kortId} onKlikk={() => setAapen(kortId)} />
+        ),
+      )}
+      {angre.map((kortId) => (
+        <AngreDelOpp key={kortId} sheetId={delOpp.sheetId} kortId={kortId} onAngret={delOpp.onAngret} />
+      ))}
+    </div>
   );
 }
 

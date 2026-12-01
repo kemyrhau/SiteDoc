@@ -123,6 +123,8 @@ export type AttSedel = {
   utenProsjektAttesteresAv?: "lonnsansvarlig" | null;
   /** D2h: kort-id-ene som får «↶ Angre del opp» (kort B fra «Del opp», regnet av serveren). */
   angreDelOppKort?: string[];
+  /** § 4.21 E: kortparene etter «Del opp» (fra loggen, `delOppParFra`) — `useDelOppPar` leser dem. */
+  delOppPar?: { kortIdA: string; kortIdB: string }[];
   /** w7 (B15): sedelen er attestantens egen og firmaet sier Nei — vises, men kan ikke attesteres/rettes. */
   egneTimer?: boolean;
   /** w10a (A6): dagens «Kommentar» (`DailySheet.beskrivelse`), vist i kortet som «Kommentar til dagen». */

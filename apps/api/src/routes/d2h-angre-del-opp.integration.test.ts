@@ -414,6 +414,21 @@ describe("Punkt 2 (Kenneth 2026-11-30 «1 ja») — linjene følger tiden, angre
     await angre(d.sheetId, d.kortB);
     expect((await dag(ARB).hentMedId({ id: d.sheetId })).delOppPar).toEqual([]);
   });
+
+  // S19/S20 (Kontrollørens nits, (b)): attesteringen leser paret fra de samme loggpostene — i lista
+  // (`hentTilAttesteringFirma`) og for én sedel (`hentForAttestering`).
+  it("S19/S20: delOppPar i attesteringslista og i hentForAttestering; borte etter angre", async () => {
+    const d = await delMedToRader();
+    type Sedel = { id: string; delOppPar?: { kortIdA: string; kortIdB: string }[] };
+    const iLista = async () =>
+      ((await dag(ATT).hentTilAttesteringFirma({ organizationId: ORG, status: "sent" })) as unknown as Sedel[]).find((s) => s.id === d.sheetId);
+    const forventet = [{ kortIdA: d.kortId, kortIdB: d.kortB }];
+    expect((await iLista())?.delOppPar).toEqual(forventet);
+    expect((await dag(ATT).hentForAttestering({ id: d.sheetId })).delOppPar).toEqual(forventet);
+    await angre(d.sheetId, d.kortB);
+    expect((await iLista())?.delOppPar).toEqual([]);
+    expect((await dag(ATT).hentForAttestering({ id: d.sheetId })).delOppPar).toEqual([]);
+  });
 });
 
 describe("«flytt y enh → Kort B» (Kenneth 2026-11-30) — delvis flytt og angre", () => {

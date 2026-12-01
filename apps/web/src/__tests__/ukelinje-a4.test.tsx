@@ -52,7 +52,6 @@ vi.mock("next/link", () => ({ default: ({ href, children, ...r }: { href: string
 vi.mock("@/components/ui/KolonneVelger", () => ({
   KolonneVelger: (p: Record<string, unknown>) => { h.velger.props = p; return null; },
 }));
-vi.mock("@/components/timer/SplittRadModal", () => ({ SplittRadModal: () => <div>splitt-modal</div> }));
 vi.mock("@/components/attestering/ReiseRadMerke", () => ({ ReiseRadMerke: () => <span>reise-merke</span> }));
 vi.mock("@/components/attestering/RedigerRadModal", () => ({ RedigerRadModal: () => <div>rediger-modal</div> }));
 vi.mock("@/components/SignertLenke", () => ({

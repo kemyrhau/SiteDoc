@@ -418,12 +418,12 @@ describe("Testfunn steg 2 (Kenneth 2026-11-28, forslaget godkjent): reiser velge
   const settModus = (modus: "dagskort" | "prosjektkort") =>
     prisma.organizationSetting.update({ where: { organizationId: ORG }, data: { timerRegistreringsmodus: modus } });
 
-  it("kontor-reise i eget kort: «Følger med» viser reise ut og hjem, og splitten gir dem delenes underprosjekt", async () => {
+  // (b) 2026-12-01: `delOppKoblet` (lista «Følger med» i ✂-vinduet) er tatt ut med ✂; reisevalget
+  // måles nå gjennom `splittRadEier`, som mobilen fortsatt bruker.
+  it("kontor-reise i eget kort: splitten gir reise ut og hjem delenes underprosjekt", async () => {
     const o = await oppsett({ kontorReise: true });
     const [r1, ut] = [await timerad(o.r1), await timerad(o.ut)];
     expect(ut.kortId).not.toBe(r1.kortId);
-    const vist = await dag().delOppKoblet({ radId: o.r1 });
-    expect(vist.reiser.map((r) => r.id)).toEqual([o.ut, o.hjem]);
     await splitt(o, [del("07:00", "11:00", 4, ECO_2), del("11:00", "15:00", 4, ECO_1)], {});
     expect((await timerad(o.ut)).externalCostObjectId).toBe(ECO_2);
     // Skrivingen er uendret (ordren): reisen får bare det som skiller delen fra originalen.
@@ -433,7 +433,7 @@ describe("Testfunn steg 2 (Kenneth 2026-11-28, forslaget godkjent): reiser velge
   });
 
   it("to timerader i prosjektet: reise ut bare under den første, reise hjem bare under den siste", async () => {
-    const o = await oppsett({ kontorReise: true });
+    const o = await oppsett({ kontorReise: true, maskinTimer: 4 });
     await prismaTimer.sheetTimer.update({ where: { id: o.r1 }, data: { tilTid: "11:00", timer: 4 } });
     const r2 = await prismaTimer.sheetTimer.create({
       data: {
@@ -441,15 +441,21 @@ describe("Testfunn steg 2 (Kenneth 2026-11-28, forslaget godkjent): reiser velge
         timer: 3, attestertStatus: "pending", externalCostObjectId: ECO_1,
       },
     });
-    expect((await dag().delOppKoblet({ radId: o.r1 })).reiser.map((r) => r.id)).toEqual([o.ut]);
-    expect((await dag().delOppKoblet({ radId: r2.id })).reiser.map((r) => r.id)).toEqual([o.hjem]);
+    expect(r2.id).toBeTruthy();
+    // Splitten av den første raden tar bare reise ut; hjemreisen hører til den siste raden.
+    await splitt(o, [del("07:00", "09:00", 2, ECO_2), del("09:00", "11:00", 2, ECO_2)], {});
+    expect((await timerad(o.ut)).externalCostObjectId).toBe(ECO_2);
+    expect((await timerad(o.hjem)).externalCostObjectId).toBeNull();
   });
 
   it("prosjektkort-modus er uendret: bare reiser i timeradens kort", async () => {
     await settModus("prosjektkort");
     try {
       const o = await oppsett({ kontorReise: true });
-      expect((await dag().delOppKoblet({ radId: o.r1 })).reiser).toEqual([]);
+      const foer = await timerad(o.ut);
+      await splitt(o, [del("07:00", "11:00", 4, ECO_2), del("11:00", "15:00", 4, ECO_2)], {});
+      const etter = await timerad(o.ut);
+      expect([etter.kortId, etter.externalCostObjectId]).toEqual([foer.kortId, foer.externalCostObjectId]);
     } finally {
       await settModus("dagskort");
     }

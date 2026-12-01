@@ -3,7 +3,7 @@
 // T7-2b2 (2026-05-14): Inline-form for én maskin-rad i edit-modus.
 
 import { useEffect, useState } from "react";
-import { Split, Trash2, X } from "lucide-react";
+import { Trash2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { trpc } from "@/lib/trpc";
 import { MaskinVelger } from "./MaskinVelger";
@@ -19,8 +19,6 @@ type Props = {
   prosjekter: ProsjektValg[];
   onChange: (felt: Partial<RedigerMaskinRadData>) => void;
   onSlett: () => void;
-  /** T7-2c3: hvis satt, vis Splitt-knapp som kaller denne. */
-  onSplitt?: () => void;
   /** Runde 7 (Kenneth: «Del opp maskin» deler bare timer): ingen velger for underprosjekt —
    *  delen beholder originalens, og serveren gir koblet del timeradens (begge moduser). */
   utenUnderprosjekt?: boolean;
@@ -32,7 +30,6 @@ export function RedigerMaskinRad({
   prosjekter,
   onChange,
   onSlett,
-  onSplitt,
   utenUnderprosjekt = false,
 }: Props) {
   const { t } = useTranslation();
@@ -169,17 +166,6 @@ export function RedigerMaskinRad({
               </button>
             )}
           </>
-        )}
-        {onSplitt && (
-          <button
-            type="button"
-            onClick={onSplitt}
-            className="flex items-center gap-1 text-xs text-indigo-600 hover:text-indigo-800"
-            aria-label={t("timer.rediger.splittRad")}
-          >
-            <Split className="h-3 w-3" />
-            {t("timer.rediger.splittRad")}
-          </button>
         )}
         <button
           type="button"

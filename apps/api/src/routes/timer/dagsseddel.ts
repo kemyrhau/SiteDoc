@@ -1208,6 +1208,8 @@ async function flyttJobbTilSted(
   args: {
     /** Arbeiderens egen sedel (`flyttJobb`). R1 b1: `returnert` flyttes når sedelen er `returned`. */
     sheet: { id: string; organizationId: string; status: string };
+    /** false = attestanten (leveranse (b) valg 1): bare «pending» flyttes, aldri «returnert». */
+    egenSedel: boolean;
     kortId: string;
     fra: { projectId: string; byggeplassId: string | null; externalCostObjectId: string | null };
     til: { projectId: string; byggeplassId: string | null };
@@ -1242,7 +1244,7 @@ async function flyttJobbTilSted(
       select: { id: true, attestertSnapshot: true },
     }),
   ]);
-  const flyttbar = { status: sheet.status, egenSedel: true };
+  const flyttbar = { status: sheet.status, egenSedel: args.egenSedel };
   if (
     [...timer, ...reise, ...tillegg, ...maskiner].some((r) => !linjeKanFlyttes(r.attestertStatus, flyttbar)) ||
     varer.some((v) => v.attestertSnapshot !== null)
@@ -8009,22 +8011,34 @@ export const dagsseddelRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const sheet = await hentEgenDagsseddel(ctx.prismaTimer, ctx.userId, input.sheetId);
-      if (!erRedigerbar(sheet.status)) {
-        throw new TRPCError({
-          code: "PRECONDITION_FAILED",
-          message: `Dagsseddel er låst (status: ${sheet.status})`,
-        });
-      }
-      const modus = await ctx.prisma.organizationSetting.findUnique({
-        where: { organizationId: sheet.organizationId },
-        select: { timerRegistreringsmodus: true },
+      // Leveranse (b) valg 1 (Kenneth 30.11: «så slipper brukere å lære ny måte i ulike vinduer»):
+      // attestanten flytter en jobb på en innsendt sedel med samme sted-velger som arbeideren.
+      // Tilgang som `delJobb` (`krevDelJobbTilgang`: attesteringsrett, ikke egen sedel, firmavalget
+      // «rediger ved attestering», status sent) og attesteringsrett også på målprosjektet (som
+      // `rettRadFelt`). Gjelder i begge timermoduser — attesteringen viser kort i begge.
+      const raa = await ctx.prismaTimer.dailySheet.findUnique({
+        where: { id: input.sheetId },
+        select: { id: true, userId: true, organizationId: true, status: true, dato: true },
       });
-      if (lesTimerModus(modus?.timerRegistreringsmodus) !== "prosjektkort") {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message: "Jobbskjemaet brukes bare når firmaet fører timer pr. prosjektkort.",
+      const attestant = !!raa && raa.userId !== ctx.userId && raa.status === "sent";
+      const sheet = attestant ? raa : await hentEgenDagsseddel(ctx.prismaTimer, ctx.userId, input.sheetId);
+      if (!attestant) {
+        if (!erRedigerbar(sheet.status)) {
+          throw new TRPCError({
+            code: "PRECONDITION_FAILED",
+            message: `Dagsseddel er låst (status: ${sheet.status})`,
+          });
+        }
+        const modus = await ctx.prisma.organizationSetting.findUnique({
+          where: { organizationId: sheet.organizationId },
+          select: { timerRegistreringsmodus: true },
         });
+        if (lesTimerModus(modus?.timerRegistreringsmodus) !== "prosjektkort") {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Jobbskjemaet brukes bare når firmaet fører timer pr. prosjektkort.",
+          });
+        }
       }
       await krevTimerAktivert(sheet.organizationId);
       await sjekkAldersgrense(sheet.organizationId, sheet.status, sheet.dato);
@@ -8044,11 +8058,16 @@ export const dagsseddelRouter = router({
       if (!forste || !forste.projectId) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Jobben finnes ikke på denne dagsseddelen." });
       }
+      if (attestant) {
+        await krevDelJobbTilgang(ctx, sheet, forste.projectId, "Kun innsendte dagssedler kan flyttes");
+        await krevRettingVedAttestering(ctx.prismaTimer, ctx.userId, sheet, [input.projectId]);
+      }
       if (forste.projectId === input.projectId && forste.byggeplassId === input.byggeplassId) {
         return { kortId: input.kortId, antall: 0 };
       }
       return flyttJobbTilSted(ctx, {
         sheet,
+        egenSedel: !attestant,
         kortId: input.kortId,
         fra: {
           projectId: forste.projectId,
@@ -12376,48 +12395,6 @@ export const dagsseddelRouter = router({
   //  attesterings-audit å bevare — speiler fjernTimerRad + tilfoyTimerRad).
   //  Deler validerings-kjernen (validerSplittFelles) med leder-splittRad.
   // ============================================================================
-  // Runde 8: det «Del opp»-vinduet viser under «Følger med» — de koblede radene på arbeiderens
-  // egen timerad (utkast/returnert) og reisene i kortet, med navn. Forslaget regnes i klienten
-  // (`foreslaDelOppFordeling`), så det følger delene mens arbeideren skriver.
-  delOppKoblet: protectedProcedure
-    .input(z.object({ radId: z.string().uuid() }))
-    .query(async ({ ctx, input }) => {
-      const original = await ctx.prismaTimer.sheetTimer.findUnique({ where: { id: input.radId } });
-      if (!original) throw new TRPCError({ code: "NOT_FOUND" });
-      const sheet = await ctx.prismaTimer.dailySheet.findUnique({
-        where: { id: original.sheetId },
-        select: { userId: true, status: true, organizationId: true },
-      });
-      if (!sheet) throw new TRPCError({ code: "NOT_FOUND" });
-      if (sheet.userId !== ctx.userId) throw new TRPCError({ code: "FORBIDDEN" });
-      if (!erRedigerbar(sheet.status)) throw new TRPCError({ code: "PRECONDITION_FAILED" });
-      const lest = await lesDelOppKoblet(ctx, original, sheet.organizationId, true);
-      const [utstyr, tilleggKat, kategorier] = await Promise.all([
-        hentUtstyrOppslag(ctx.prismaMaskin, lest.maskiner.map((m) => m.vehicleId)),
-        ctx.prismaTimer.tillegg.findMany({
-          where: { id: { in: lest.tillegg.map((t) => t.tilleggId) } },
-          select: { id: true, navn: true },
-        }),
-        ctx.prismaTimer.expenseCategory.findMany({
-          where: { id: { in: lest.utlegg.map((u) => u.expenseCategoryId) } },
-          select: { id: true, navn: true },
-        }),
-      ]);
-      const navn = (liste: { id: string; navn: string }[], id: string) => liste.find((x) => x.id === id)?.navn ?? "";
-      return {
-        projectId: original.projectId,
-        maskiner: lest.maskiner.map((m) => ({ id: m.id, navn: utstyr.navn.get(m.vehicleId) ?? "", timer: Number(m.timer) })),
-        varer: lest.varer.map((v) => ({ id: v.id, navn: v.vare.navn, enhet: v.vare.enhet, antall: Number(v.antall) })),
-        tillegg: lest.tillegg.map((t) => ({ id: t.id, navn: navn(tilleggKat, t.tilleggId), antall: Number(t.antall) })),
-        utlegg: lest.utlegg.map((u) => ({ id: u.id, navn: navn(kategorier, u.expenseCategoryId), belop: Number(u.belop) })),
-        reiser: lest.reiser.map((r) => ({
-          id: r.id,
-          retning: r.erReise ? r.reiseRetning : r.arbeidReiseRetning,
-          fraTid: r.fraTid,
-          tilTid: r.tilTid,
-        })),
-      };
-    }),
   splittRadEier: protectedProcedure
     .input(splittRadInput)
     .mutation(async ({ ctx, input }) => {

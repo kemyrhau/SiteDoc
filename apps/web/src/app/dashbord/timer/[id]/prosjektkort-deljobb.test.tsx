@@ -275,13 +275,85 @@ describe("steg 2 — «Del opp» i prosjektkortet for arbeideren", () => {
     expect(document.querySelector("[data-del-opp-knapp]")).toBeNull();
   });
 
-  it("vakt: dagskort-modus viser ingen «Del opp» og ingen flytt-knapper", () => {
-    rendre("dagskort", "draft", ["k3"]);
-    for (const b of screen.getAllByRole("button")) if (b.textContent?.includes("TILL-001")) fireEvent.click(b);
-    expect(document.querySelector("[data-del-opp-knapp]")).toBeNull();
-    expect(document.querySelector("[data-angre-del-opp]")).toBeNull();
+});
+
+/**
+ * Leveranse (b) valg 2 (Kenneth 30.11: «så slipper brukere å lære ny måte i ulike vinduer» · «jeg
+ * ønsker å kunne flytte y "enh"->kort B»): dagskortet får «Del opp», kort B i egen boks rett under A,
+ * merket, flytt og «Angre del opp» — samme komponenter som prosjektkortet. Erstatter vakten «dagskort-
+ * modus viser ingen «Del opp»» (runde 21).
+ */
+describe("valg 2 — «Del opp» i dagskortet", () => {
+  afterEach(cleanup);
+  const bokser = () => Array.from(document.querySelectorAll("[data-dagskort-del-opp]")) as HTMLElement[];
+
+  it("uten par: «Del opp» pr. jobb, ingen merke og ingen flytt — delingen sender delJobb for jobbens kort", () => {
+    rendre("dagskort");
+    expect(document.querySelector("[data-par-rolle]")).toBeNull();
     expect(document.querySelector("[data-flytt-linje]")).toBeNull();
-    expect(screen.queryByText("timer.attestering.registrering.delOpp")).toBeNull();
+    // Bøtta med TILL-001-jobben (k2): «Del opp» åpner det samme vinduet.
+    const boks = bokser().find((b) => b.parentElement?.textContent?.includes("TILL-001"))!;
+    fireEvent.click(boks.querySelector("[data-del-opp-knapp]")!);
+    const skjema = document.querySelector("[data-del-opp]") as HTMLElement;
+    fireEvent.change(within(skjema).getByLabelText("timer.attestering.registrering.klokkeslett"), { target: { value: "15:30" } });
+    const knapper = within(skjema).getAllByRole("button", { name: "timer.attestering.registrering.delOpp" });
+    fireEvent.click(knapper[knapper.length - 1]!);
+    expect(h.kall.find((k) => k.sti === "timer.dagsseddel.delJobb" && !k.input.forhandsvis)?.input).toMatchObject({ sheetId: "s1", kortId: "k2", kl: "15:30" });
+  });
+
+  it("med par: kort B står i egen boks rett etter A, med merket «Kort A» / «Kort B»", () => {
+    rendre("dagskort", "draft", [], true);
+    const roller = Array.from(document.querySelectorAll("[data-par-rolle]")).map((e) => e.getAttribute("data-par-rolle"));
+    expect(roller).toEqual(["a", "b"]);
+    // B-boksen har bare k3-raden (15:30–16:00); A-boksen har k2 (15:00–15:30).
+    const boksB = document.querySelector('[data-par-rolle="b"]')!.closest(".rounded.border") as HTMLElement;
+    const boksA = document.querySelector('[data-par-rolle="a"]')!.closest(".rounded.border") as HTMLElement;
+    expect(boksA.nextElementSibling).toBe(boksB);
+    expect(boksB.textContent).toContain("15:30");
+    expect(boksB.textContent).toContain("16:00");
+    expect(boksA.textContent).not.toContain("16:00");
+    cleanup();
+    // Negativkontroll: uten par fra serveren står k3 i samme boks som k2 (som i dag).
+    rendre("dagskort");
+    expect(document.querySelector("[data-par-rolle]")).toBeNull();
+  });
+
+  it("flytt y enh: 4 tillegg → 2 til kort B (2+2) med mengde", () => {
+    rendre("dagskort", "draft", [], true);
+    const s = h.data["timer.dagsseddel.hentMedId"] as ReturnType<typeof sedel>;
+    h.data["timer.dagsseddel.hentMedId"] = { ...s, tillegg: s.tillegg.map((x) => ({ ...x, antall: "4" })) };
+    cleanup();
+    render(<Side />);
+    const linje = document.querySelector('[data-flytt-linje="tillegg:t1"]') as HTMLElement;
+    expect(linje).not.toBeNull();
+    fireEvent.click(linje.querySelector("[data-flytt-knapp]")!);
+    const skjema = linje.querySelector("[data-mengde-flytt]") as HTMLElement;
+    fireEvent.change(within(skjema).getByRole("textbox"), { target: { value: "2" } });
+    fireEvent.click(within(skjema).getByRole("button", { name: "timer.attestering.registrering.flytt.flytt" }));
+    expect(h.kall.find((k) => k.sti === "timer.dagsseddel.flyttLinjeTilKort")?.input).toEqual({ sheetId: "s1", radType: "tillegg", radId: "t1", tilKortId: "k3", mengde: 2 });
+  });
+
+  it("«Angre del opp» står i dagskortet når serveren sier k3 kan angres, og sender angreDelJobb", () => {
+    rendre("dagskort", "draft", ["k3"], true);
+    const angre = document.querySelector("[data-angre-del-opp]") as HTMLElement;
+    expect(angre).not.toBeNull();
+    fireEvent.click(angre);
+    expect(h.kall.find((k) => k.sti === "timer.dagsseddel.angreDelJobb")?.input).toEqual({ sheetId: "s1", kortId: "k3" });
+  });
+
+  it("innsendt dag i dagskortet: ingen «Del opp», ingen flytt, ingen angre", () => {
+    rendre("dagskort", "sent", ["k3"], true);
+    expect(document.querySelector("[data-del-opp-knapp]")).toBeNull();
+    expect(document.querySelector("[data-flytt-linje]")).toBeNull();
+    expect(document.querySelector("[data-angre-del-opp]")).toBeNull();
+  });
+
+  it("vakt: ✂ finnes ikke i dagskortet eller prosjektkortet", () => {
+    for (const modus of ["dagskort", "prosjektkort"]) {
+      rendre(modus, "draft", [], true);
+      expect(document.body.textContent).not.toContain("✂");
+      cleanup();
+    }
   });
 });
 
@@ -299,6 +371,34 @@ describe("én versjon (Kenneth 2026-11-30: «Slik at vi bare lager en versjon»)
     expect(side).not.toMatch(/useState<DelPar/);
     for (const kilde of [side, panel]) {
       expect(kilde).not.toMatch(/flyttLinjeTilKort\.useMutation|angreDelJobb\.useMutation/);
+    }
+  });
+
+  it("leveranse (b): fire innganger — prosjektkortet, dagskortet, attesteringslista og sedelsiden — bruker de samme komponentene", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    const les = (sti: string) => readFileSync(resolve(__dirname, sti), "utf8");
+    const side = les("page.tsx");
+    const panel = les("../../../../components/attestering/RegistreringPanel.tsx");
+    const tabell = les("../../../../components/attestering/AttesteringTabell.tsx");
+    const sedelside = les("../../../../components/timer/AttesteringDetalj.tsx");
+    const del = (navn: string) => side.slice(side.indexOf(`function ${navn}(`), side.indexOf("\n}\n", side.indexOf(`function ${navn}(`)));
+    // Prosjektkortet og dagskortet (`DagskortKortHode`) i samme fil, samme familie.
+    for (const k of ["<DelOppKnapp", "<DelOppVindu", "<AngreDelOpp", "<KortRolleMerke"]) {
+      expect(del("ProsjektkortSamleside")).toContain(k);
+      expect(del("DagskortKortHode")).toContain(k);
+    }
+    // Flytt i dagskortet går gjennom den samme `iPar` → `FlyttTilKort` som prosjektkortet.
+    expect(side).toMatch(/iPar\(jobbFor\(kortId\), radType/);
+    // Attesteringslista: kortet er `RegistreringPanel` med familien og `StedVelger`.
+    for (const k of ["<DelOppVindu", "<AngreDelOpp", "<StedVelger"]) expect(panel).toContain(k);
+    expect(tabell).toContain("<RegistreringPanel");
+    // Sedelsiden tegner dagen med den samme tabellen (ikke en kopi).
+    expect(sedelside).toMatch(/from "@\/components\/attestering\/AttesteringTabell"/);
+    expect(sedelside).toContain("<AttesteringTabell");
+    // Ingen egen splitt-variant igjen noe sted.
+    for (const kilde of [side, panel, tabell, sedelside, les("../../../../components/timer/AttesteringDetalj_Edit.tsx")]) {
+      expect(kilde).not.toMatch(/SplittRadModal|delOppKoblet/);
     }
   });
 });

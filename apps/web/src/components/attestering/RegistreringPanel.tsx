@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Pencil, Scissors, X } from "lucide-react";
+import { Pencil, X } from "lucide-react";
 import { effektiveTimerFraSpenn, erReiseLonnsart, maskinHoystPerRad, overMaskinHoyst, type ErReiseKontekst } from "@sitedoc/shared";
 import { trpc } from "@/lib/trpc";
 import { formaterNorsk } from "@/lib/timer-rapport-eksport";
@@ -13,7 +13,7 @@ import { ReiseRettVindu } from "./ReiseRettVindu";
 import { LinjeRettVindu, type LinjeRett } from "./LinjeRettVindu";
 import type { AttKort, AttLinje, AttMaskin, AttSedel, AttTimer, AttVare, FlyttMaal } from "./attestering-tabell";
 import { jobbensBeskrivelser } from "../timer/BeskrivelseHover";
-import { AngreDelOpp, DelOppKnapp, DelOppVindu, useFlyttTilKort } from "@/components/timer/del-opp";
+import { AngreDelOpp, DelOppKnapp, DelOppVindu, StedVelger, useFlyttTilKort } from "@/components/timer/del-opp";
 
 /**
  * Registreringen åpnet under linja (web-timeføring w5, bilde 7 og 8). Viser jobben (kortet)
@@ -27,14 +27,14 @@ import { AngreDelOpp, DelOppKnapp, DelOppVindu, useFlyttTilKort } from "@/compon
  *    (`LinjeRettVindu`), med én `rettRadFelt` ved «Lagre». Krever firmavalget «rediger ved
  *    attestering» (B10), som før. w10a (A1): timene rettes aldri alene; de regnes ut av fra, til
  *    og pause og sendes i samme kall. Avviser serveren, står grunnen i vinduet.
- *  - w10a (A2): ✂ står ved linjene i kortet, «✎ Rediger jobben» øverst. Linjene i tabellen har
+ *  - «✎ Rediger jobben» øverst; ✂ er tatt ut (§ 4.21, Kenneth 30.11 — «Del opp» og «→ Kort B» erstatter). Linjene i tabellen har
  *    ingen knapper. Beskrivelsen og dagens kommentar kan leses, ikke rettes (A6).
  *  - «Del opp» deler hele jobben ved et klokkeslett (`delJobb`): timene pr. del regner
  *    serveren ut (forhåndsvisning før lagring).
  *  - w12 (§ 4.11 C5–C7): del 1–7 regnes av arbeidsradene. Reisen står i del 8 «Reise», som bare
  *    vises når jobben har reise. Et kort med bare reise har ikke underprosjektvalget i hodet.
  *  - w15f (§ 4.15 del E): reiselinja i del 8 er tekst «fra–til · lønnsart · prosjekt · byggeplass ·
- *    underprosjekt» med ✂ og ✎. ✎ åpner «Rett reisen» (`ReiseRettVindu`): start, slutt, prosjekt,
+ *    underprosjekt» med ✎. ✎ åpner «Rett reisen» (`ReiseRettVindu`): start, slutt, prosjekt,
  *    byggeplass og underprosjekt. Lønnsarten på reisen rettes i «✎ Rediger jobben».
  *  - D2a (skissen `d2ab-losning.png`): etter «Del opp» står kort A og B åpne side om side
  *    (`parRolle`), med merket «Kort A»/«Kort B» i hodet. Del 8 «Reise» vises alltid når
@@ -61,9 +61,6 @@ interface Props {
   lonnsarter: readonly { id: string; navn: string; satsEnhet?: string | null }[];
   /** Firmaets tidsrunding (minutter) for fra og til, som sedelsiden. */
   tidsrunding?: number | null;
-  /** w10a (A2): ✂ ved linja i kortet — vilkåret er det linja hadde i tabellen. */
-  kanSplitte?: (l: AttLinje) => boolean;
-  onSplitt?: (l: AttLinje) => void;
   /** w10a (A2, B27 A): «✎ Rediger jobben». Utelatt → knappen vises ikke. */
   onRedigerJobb?: () => void;
   onEndret: () => void;
@@ -78,6 +75,8 @@ interface Props {
   onAngret?: (kortIdA: string) => void;
   /** D2b: kortene en linje kan flyttes til (`flyttMaal`). I paret bare partneren. */
   flyttMaal?: readonly FlyttMaal[];
+  /** Valg 1 (b): jobben er flyttet til et annet prosjekt/byggeplass og fikk ny kort-id. */
+  onFlyttet?: (nyKortId: string) => void;
 }
 
 /**
@@ -129,7 +128,7 @@ export function jobbensTidsrom(rader: readonly { fraTid: string | null; tilTid: 
   return { fra: fraMin(Math.min(...fra)), til: fraMin(Math.max(...til)) };
 }
 
-export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, lonnsarter, tidsrunding = null, kanSplitte, onSplitt, onRedigerJobb, onEndret, onLukk, prosjektKontekst, parRolle, onDelt, onAngret, flyttMaal = [] }: Props) {
+export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, lonnsarter, tidsrunding = null, onRedigerJobb, onEndret, onLukk, prosjektKontekst, parRolle, onDelt, onAngret, flyttMaal = [], onFlyttet }: Props) {
   const { t } = useTranslation();
   const [feil, setFeil] = useState<string | null>(null);
   const [delOpp, setDelOpp] = useState(false);
@@ -237,6 +236,53 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
   // D2h: «↶ Angre del opp» på kort B som kom fra «Del opp» — serveren sier hvilke kort (`angreDelOppKort`).
   const kanAngre = kanRette && jobbId !== null && (sedel.angreDelOppKort ?? []).includes(jobbId);
 
+  // Leveranse (b) valg 1 (Kenneth 30.11: «så slipper brukere å lære ny måte i ulike vinduer»):
+  // prosjekt og byggeplass for hele jobben med prosjektkortets sted-velger (`StedVelger`). Serveren
+  // krever attesteringsrett på begge prosjektene og firmavalget «rediger ved attestering».
+  const kanFlytteSted = kanRette && kanFlytte && !kort.reise;
+  const { data: prosjekterRaw } = trpc.prosjekt.hentAlle.useQuery(
+    { organizationId: orgId, inkluderFrosne: true },
+    { enabled: kanFlytteSted },
+  );
+  const { data: byggeplasser } = trpc.bygning.hentForFirma.useQuery({ organizationId: orgId }, { enabled: kanFlytteSted });
+  const { data: matrise } = trpc.oppmotested.hentMatriseForFirma.useQuery({ organizationId: orgId }, { enabled: kanFlytteSted });
+  const stedProsjekter = useMemo(() => {
+    const alle = ((prosjekterRaw ?? []) as { id: string; name: string; internalProjectNumber?: string | null }[])
+      .filter((p) => p.id === kort.projectId || !prosjektKontekst || prosjektKontekst.has(p.id))
+      .map((p) => ({ id: p.id, navn: [p.internalProjectNumber, p.name].filter(Boolean).join(" — ") }));
+    return kort.projectId && !alle.some((p) => p.id === kort.projectId) ? [{ id: kort.projectId, navn: tittelTekst(kort) }, ...alle] : alle;
+  }, [prosjekterRaw, prosjektKontekst, kort]);
+  // O12 pkt 18: reisene i jobben (reisetid og arbeidstid merket som reise). Kjøretiden leses fra
+  // reisens eget kontor — attestantens egne oppmøteperioder gjelder ikke arbeiderens dag.
+  const stedReiser = kort.linjer.flatMap((l) => {
+    if (l.kilde.type !== "timer") return [];
+    const r = l.kilde.rad;
+    if (!r.erReise && !r.arbeidReiseRetning) return [];
+    const retning = r.erReise ? r.reiseRetning : r.arbeidReiseRetning;
+    return [{
+      id: r.id,
+      retning: retning === "ut" || retning === "retur" ? retning : null,
+      fraTid: r.fraTid ?? null,
+      tilTid: r.tilTid ?? null,
+      oppmotestedId: r.erReise ? (r.reiseOppmotestedId ?? null) : null,
+    }];
+  });
+  const nyKjoretid = (r: { byggeplassId: string | null; oppmotestedId: string | null }) => {
+    if (!r.byggeplassId || !r.oppmotestedId) return null;
+    const c = (matrise ?? []).find((m) => m.oppmotestedId === r.oppmotestedId && m.byggeplassId === r.byggeplassId);
+    return c && c.kjoretidMin != null && c.kjoretidMin >= 0 ? c.kjoretidMin : null;
+  };
+  const kjorSted = async (arbeid: Promise<unknown>) => {
+    try {
+      await arbeid;
+      setFeil(null);
+    } catch (e) {
+      setFeil((e as { message?: string }).message ?? null);
+    } finally {
+      onEndret();
+    }
+  };
+
   function velgEco(ecoId: string | null) {
     if (ecoId === naaEco) return;
     const rad = forste ?? tilleggForste;
@@ -257,20 +303,8 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
       <Pencil className="h-3.5 w-3.5" />
     </button>
   );
-  const splittKnapp = (l: AttLinje) =>
-    kanSplitte?.(l) && onSplitt ? (
-      <button
-        type="button"
-        onClick={() => onSplitt(l)}
-        aria-label={t("timer.attestering.meny.splittRad")}
-        title={t("timer.attestering.meny.splittRad")}
-        className="inline-flex h-7 w-7 items-center justify-center rounded border border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
-      >
-        <Scissors className="h-3.5 w-3.5" />
-      </button>
-    ) : null;
 
-  /** Én timelinje i kortet (del 2): fra–til, pause, timer og lønnsart som tekst, med ✂ og ✎ (w15g). */
+  /** Én timelinje i kortet (del 2): fra–til, pause, timer og lønnsart som tekst, med ✎ (w15g). */
   const timeLinje = (l: AttLinje & { kilde: { type: "timer" } }) => {
     const r = l.kilde.rad;
     const kan = kanRette && l.ventende && l.harHandling;
@@ -284,7 +318,6 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
         </span>
         <span>{l.linje.betegnelse}</span>
         <span className="ml-auto flex items-center gap-1.5">
-          {splittKnapp(l)}
           {kan && pennKnapp(t("timer.korrigert.vindu.timer"), {
             type: "timer",
             radId: r.id,
@@ -301,7 +334,7 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
   const tom = <span className="text-gray-400">—</span>;
   // D2a: del 8 står alltid når kortet kan rettes, så en reise kan flyttes inn.
   const visReise = reiseLinjer.length > 0 || kanRette;
-  const tittel = [kort.prosjektnummer, kort.prosjekt].filter(Boolean).join(" · ");
+  const tittel = tittelTekst(kort);
 
   return (
     <div
@@ -348,6 +381,26 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
           </button>
         </span>
       </div>
+
+      {kanFlytteSted && kort.projectId && jobbId && (
+        <div data-kort-sted="" className="border-b border-gray-100 bg-gray-50 px-4 py-1">
+          <StedVelger
+            sheetId={kort.sheetId}
+            kortId={jobbId}
+            projectId={kort.projectId}
+            byggeplassId={forste?.byggeplassId ?? null}
+            prosjekter={stedProsjekter}
+            byggeplasser={byggeplasser ?? []}
+            reiser={stedReiser}
+            nyKjoretid={nyKjoretid}
+            disabled={flytt.isPending}
+            kjor={kjorSted}
+            onFlyttet={(nyKortId) => onFlyttet?.(nyKortId)}
+            radKlasse="flex flex-wrap items-center gap-2 py-1"
+            etikettKlasse="w-28 shrink-0 font-medium text-gray-900"
+          />
+        </div>
+      )}
 
       {/* Underprosjekt for hele jobben (bilde 7, B11) */}
       {/* C7: et kort med bare reise har ikke valget — reisens underprosjekt rettes i «Rett reisen» (w15f). */}
@@ -430,8 +483,6 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
                   <span className="tabular-nums">{m.timer == null ? "—" : `${formaterNorsk(Number(m.timer))} t`}</span>
                   {m.mengde != null && <span className="text-gray-600">{formaterNorsk(Number(m.mengde))} {m.enhet ?? ""}</span>}
                   <span className="ml-auto flex items-center gap-1.5">
-                    {/* S1: ✂ på en maskin som står på egen linje; en maskin på timelinja deles med den. */}
-                    {linje.kilde.type === "maskin" && splittKnapp(linje)}
                     {kan && flyttKnapp("maskin", m.id)}
                     {kan && pennKnapp(t("timer.korrigert.vindu.maskin"), {
                       type: "maskin",
@@ -476,7 +527,6 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
                   <span className="w-48 truncate">{l.linje.betegnelse}</span>
                   <span className="tabular-nums">{l.linje.antall == null ? "—" : formaterNorsk(l.linje.antall)}</span>
                   <span className="ml-auto flex items-center gap-1.5">
-                    {splittKnapp(l)}
                     {kanRette && l.ventende && l.kilde.type === "tillegg" && flyttKnapp("tillegg", l.kilde.rad.id, !!l.kilde.rad.sheetTimerId)}
                     {kanRette && l.ventende && l.kilde.type === "tillegg" && pennKnapp(t("timer.korrigert.vindu.tillegg"), {
                       type: "tillegg",
@@ -533,7 +583,6 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
                   <div className="flex flex-wrap items-center gap-3">
                     <span data-reise-tekst="" className="tabular-nums text-gray-900">{tekst}</span>
                     <span className="ml-auto flex items-center gap-1.5">
-                      {splittKnapp(l)}
                       {kanRette && l.ventende && l.harHandling && flyttKnapp("reise", r.id)}
                       {kanRetteReise && (
                         <button
@@ -590,6 +639,10 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
       )}
     </div>
   );
+}
+
+function tittelTekst(kort: Pick<AttKort, "prosjektnummer" | "prosjekt">): string {
+  return [kort.prosjektnummer, kort.prosjekt].filter(Boolean).join(" · ");
 }
 
 function Del({ nr, navn, hoyre, sist, children }: { nr: number; navn: string; hoyre?: ReactNode; sist?: boolean; children: ReactNode }) {
@@ -656,7 +709,7 @@ export function TidFelter({ lagret, tidsrunding, onLagre, onFeil, onEndre }: {
   const [fra, setFra] = useState(startFra);
   const [til, setTil] = useState(startTil);
   const [pause, setPause] = useState(startPause);
-  // Ny verdi fra serveren (lagret retting, ✂, del opp) erstatter feltene.
+  // Ny verdi fra serveren (lagret retting, del opp) erstatter feltene.
   useEffect(() => { setFra(startFra); setTil(startTil); setPause(startPause); }, [startFra, startTil, startPause]);
   const tilbake = () => { setFra(startFra); setTil(startTil); setPause(startPause); };
   const visPause = lagret.pauseMin > 0;
