@@ -1218,6 +1218,7 @@ export default function DagsseddelDetaljSide() {
       onRedigerVare: (v: KortVare) => setVareModal({ projectId: v.projectId, rad: v }),
       // Leveranse (b) valg 2: «Del opp», merket og flytt i dagskortet — samme familie som prosjektkortet.
       delOpp: delOppOppsett,
+      parDagen: delPar.par.length > 0 ? lagParDagen() : null,
       jobbFor,
       flytt: dagFlytt,
       // Runde 22 (c2): «+ Maskin/Vare/Tillegg/Utlegg/Reise» i hvert kort i paret — linja føres i kortet
@@ -1267,6 +1268,16 @@ export default function DagsseddelDetaljSide() {
   // (samme linjer og rekkefølge som mobilen og attesteringen). Rader uten kort-id står i
   // ett samlekort sist. Prosjekter lagt til uten jobb ennå får et tomt kort med «+ Timer».
   const kortVarer = (mineVarer ?? []) as KortVare[];
+  // Runde 23 funn 4: et par kan stå i to prosjekter etter prosjektbytte på kort B. Paret tegnes i
+  // gruppen der kort A står, med begge kortenes linjer fra hele dagen.
+  const lagParDagen = (): ParDagen => ({
+    timer: [...ecoGrupper.values()].flatMap((g) => g.timer),
+    maskin: [...ecoGrupper.values()].flatMap((g) => g.maskin),
+    tillegg: [...[...ecoGrupper.values()].flatMap((g) => g.tillegg), ...[...tilleggPerProsjekt.values()].flat()],
+    utlegg: [...[...ecoGrupper.values()].flatMap((g) => g.utlegg), ...[...utleggPerProsjekt.values()].flat()],
+    varer: kortVarer,
+    radLinjeFor,
+  });
   // Valg 2: kortene regnes også i dagskort-modus — «Del opp» og flytt i paret trenger jobbens tider.
   const kortGruppering = grupperPaaKort({
     timer: aktiveRader.map((r) => ({ ...r, kortId: r.kortId ?? null })),
@@ -2632,6 +2643,16 @@ type DagFlytt = {
 };
 
 /** «Del opp» for arbeideren i prosjektkort (Kenneth 2026-11-30): det kortlista trenger. */
+/** Runde 23 funn 4: dagens linjer for paret i dagskortet, på tvers av prosjektgruppene. */
+type ParDagen = {
+  timer: TimerRad[];
+  maskin: MaskinRad[];
+  tillegg: TilleggRad[];
+  utlegg: UtleggRad[];
+  varer: KortVare[];
+  radLinjeFor: (projectId: string) => RadLinjeKontekst;
+};
+
 type DelOppOppsett = {
   sheetId: string;
   /** Kortparene etter «Del opp» (fra serveren, `useDelOppPar`). */
@@ -3559,6 +3580,7 @@ function ProsjektGruppe({
   onNyVare,
   onRedigerVare,
   delOpp = null,
+  parDagen = null,
   jobbFor,
   flytt,
   leggTilIKort,
@@ -3605,6 +3627,8 @@ function ProsjektGruppe({
   onRedigerVare?: (rad: KortVare) => void;
   // Leveranse (b) valg 2: «Del opp» pr. bøtte, merket «Kort A»/«Kort B», «Angre del opp» og flytt.
   delOpp?: DelOppOppsett | null;
+  // Runde 23 funn 4: dagens linjer for paret, også fra andre prosjektgrupper.
+  parDagen?: ParDagen | null;
   jobbFor?: (kortId: string | null | undefined) => JobbKontekst | undefined;
   flytt?: DagFlytt;
   // Runde 22 (c2): «+ …» i hvert kort i paret.
@@ -3614,17 +3638,21 @@ function ProsjektGruppe({
   // Runde 22 (c2): et kort i et par tegnes i kortmalen, A og B side om side; resten står i bøttene
   // som før. Uten par er alt uendret (samme lister, samme markup).
   const allePar = delOpp && !iKort ? delOpp.par.par : [];
+  const harKortI = (lister: readonly (readonly { kortId?: string | null }[])[], k: string) =>
+    lister.some((rs) => rs.some((r) => r.kortId === k));
   const harKort = (k: string) =>
-    [...tillegg, ...utlegg, ...varer, ...ecoBuckets.flatMap((b) => [...b.timer, ...b.maskin, ...b.tillegg, ...b.utlegg])].some(
-      (r) => r.kortId === k,
-    );
-  const parIGruppe = allePar.filter((p) => harKort(p.a) || harKort(p.b));
-  const iPar = new Set(parIGruppe.flatMap((p) => [p.a, p.b]));
+    harKortI([tillegg, utlegg, varer, ...ecoBuckets.flatMap((b) => [b.timer, b.maskin, b.tillegg, b.utlegg])], k);
+  // Runde 23 funn 4 (Kenneth 01.12: paret beholdes som par): har prosjektbytte gitt kort B et annet
+  // prosjekt, står B i en annen gruppe. Paret tegnes da bare i gruppen der A står, og B tas ut av sin.
+  const dagen = parDagen ? [parDagen.timer, parDagen.maskin, parDagen.tillegg, parDagen.utlegg, parDagen.varer] : null;
+  const parBerort = allePar.filter((p) => harKort(p.a) || harKort(p.b));
+  const parIGruppe = parBerort.filter((p) => harKort(p.a) || !dagen || !harKortI(dagen, p.a));
+  const iPar = new Set(parBerort.flatMap((p) => [p.a, p.b]));
   const avPar = <R extends { kortId?: string | null }>(rs: R[]): R[] =>
     iPar.size === 0 ? rs : rs.filter((r) => !r.kortId || !iPar.has(r.kortId));
   const iKortet = <R extends { kortId?: string | null }>(rs: R[], k: string): R[] => rs.filter((r) => r.kortId === k);
   const parKilde = parIGruppe.length > 0
-    ? {
+    ? parDagen ?? {
         timer: ecoBuckets.flatMap((b) => b.timer),
         maskin: ecoBuckets.flatMap((b) => b.maskin),
         tillegg: [...tillegg, ...ecoBuckets.flatMap((b) => b.tillegg)],
@@ -3665,6 +3693,10 @@ function ProsjektGruppe({
     (ecoer ?? []).map((e) => [e.id, { kortNavn: e.kortNavn, proAdmId: e.proAdmId }]),
   );
 
+  // Runde 23 funn 4: gruppen som bare hadde kort B (paret står hos A), tegnes ikke.
+  if (iPar.size > 0 && parIGruppe.length === 0 && ecoBuckets.length === 0 && tillegg.length === 0 && utlegg.length === 0 && varerUtenPar.length === 0) {
+    return null;
+  }
   const Ramme = iKort ? "div" : "section";
   return (
     <Ramme
@@ -3693,27 +3725,34 @@ function ProsjektGruppe({
         {parKilde &&
           delOpp &&
           parIGruppe.map((p) => {
-            const kort = (kortId: string, rolle: ParRolle) => (
+            const kort = (kortId: string, rolle: ParRolle) => {
+              // Runde 23 funn 4: kortets eget prosjekt (B kan ha fått et annet ved prosjektbytte).
+              const timerIKort = iKortet(parKilde.timer, kortId);
+              const kortProsjekt = jobbFor?.(kortId)?.projectId ?? timerIKort[0]?.projectId ?? projectId;
+              const annetProsjekt = parDagen && kortProsjekt !== projectId ? parDagen.radLinjeFor(kortProsjekt) : null;
+              return (
               <DagskortParKort
                 key={kortId}
                 kortId={kortId}
                 rolle={rolle}
-                timer={iKortet(parKilde.timer, kortId)}
+                timer={timerIKort}
                 maskin={iKortet(parKilde.maskin, kortId)}
-                varer={iKortet(varer, kortId)}
+                varer={iKortet(parDagen?.varer ?? varer, kortId)}
                 tillegg={iKortet(parKilde.tillegg, kortId)}
                 utlegg={iKortet(parKilde.utlegg, kortId)}
-                maskinIProsjekt={parKilde.maskin}
+                maskinIProsjekt={parKilde.maskin.filter((m) => m.projectId === kortProsjekt)}
+                prosjektNavn={annetProsjekt?.prosjektNavn ?? null}
                 innholdHandlinger={innholdHandlinger}
                 erRedigerbar={erRedigerbar}
                 pauseVisning={pauseVisning}
-                radLinje={radLinje}
+                radLinje={annetProsjekt ?? radLinje}
                 onRedigerTimer={onRedigerTimer}
                 delOpp={delOpp}
                 jobbFor={jobbFor}
                 leggTil={leggTilIKort}
               />
-            );
+              );
+            };
             return <DelOppKortPar key={p.a} merke="data-kort-par" kortA={kort(p.a, "a")} kortB={kort(p.b, "b")} />;
           })}
         {ecoBuckets.map((bucket) => (
@@ -4829,6 +4868,7 @@ function DagskortParKort({
   tillegg,
   utlegg,
   maskinIProsjekt,
+  prosjektNavn = null,
   innholdHandlinger,
   erRedigerbar,
   pauseVisning,
@@ -4846,6 +4886,8 @@ function DagskortParKort({
   tillegg: TilleggRad[];
   utlegg: UtleggRad[];
   maskinIProsjekt: MaskinRad[];
+  // Runde 23 funn 4: kortet står i et annet prosjekt enn gruppen (prosjektbytte på kort B).
+  prosjektNavn?: string | null;
   innholdHandlinger: InnholdHandlinger;
   erRedigerbar: boolean;
   pauseVisning: PauseVisning;
@@ -4883,7 +4925,16 @@ function DagskortParKort({
   return (
     <KortMal
       data-dagskort-par-kort={kortId}
-      hode={<DagskortKortHode bucket={hodeBotte} delOpp={delOpp} jobbFor={jobbFor} erRedigerbar={erRedigerbar} />}
+      hode={
+        <>
+          {prosjektNavn && (
+            <p data-par-prosjekt="" className="mb-1 text-sm font-medium text-gray-700">
+              {prosjektNavn}
+            </p>
+          )}
+          <DagskortKortHode bucket={hodeBotte} delOpp={delOpp} jobbFor={jobbFor} erRedigerbar={erRedigerbar} />
+        </>
+      }
     >
       <KortRad nr={KORT_RADER.fraTil} navn={etikett("fraTil")}>
         {arbeid.length > 0 ? (

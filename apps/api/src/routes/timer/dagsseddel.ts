@@ -56,6 +56,7 @@ import {
 import {
   lastAngreGrunnlag,
   delOppKortInfo,
+  delOppParFra,
   finnAngreOpphav,
   flyttPoster,
   vurderAngre,
@@ -1738,7 +1739,17 @@ async function flyttLinje(
       throw new TRPCError({ code: "BAD_REQUEST", message: "Målkortet finnes ikke på dagsseddelen. Last siden på nytt." });
     }
     if (malNokkel.projectId !== kilde.projectId) {
-      throw new TRPCError({ code: "BAD_REQUEST", message: "Linja kan bare flyttes til et kort på samme prosjekt" });
+      // Runde 23 funn 4 (Kenneth 01.12: paret beholdes som par): etter prosjektbytte på kort B står
+      // paret i to prosjekter. Bare mellom kortene i et «Del opp»-par flyttes linja over, med samme
+      // tilgang på målprosjektet; den føres da på målkortets prosjekt (`mal.projectId`).
+      const g = (await lastAngreGrunnlag(ctx, [sheet.id])).get(sheet.id);
+      const fra = kilde.kortId;
+      const erPar =
+        !!g && !!fra && delOppParFra(g).some((p) => (p.kortIdA === fra && p.kortIdB === input.tilKortId) || (p.kortIdB === fra && p.kortIdA === input.tilKortId));
+      if (!erPar || malNokkel.projectId === null) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Linja kan bare flyttes til et kort på samme prosjekt" });
+      }
+      await krevDelJobbTilgang(ctx, sheet, malNokkel.projectId, "Kun innsendte dagssedler kan rettes");
     }
     // D2h: også en attestert vare i målkortet stopper flyttingen (varen har ingen status-kolonne).
     const malVarer = await ctx.prismaVarelager.vareforbruk.findMany({
@@ -1765,6 +1776,8 @@ async function flyttLinje(
     }
     const mal = {
       kortId: input.tilKortId,
+      // Runde 23 funn 4: linja føres på målkortets prosjekt (lik kildens utenom et par i to prosjekter).
+      projectId: malNokkel.projectId ?? kilde.projectId,
       externalCostObjectId: malNokkel.externalCostObjectId ?? null,
       byggeplassId: malNokkel.byggeplassId ?? null,
     };
@@ -1817,7 +1830,6 @@ async function flyttLinje(
         const ny = await vtx.vareforbruk.create({
           data: {
             dato: v.dato,
-            projectId: v.projectId,
             vareId: v.vareId,
             antall: mengde,
             // Delt linje er retting, ikke en ny linje: den arver hvem som førte den.
@@ -1850,7 +1862,7 @@ async function flyttLinje(
           etterPrRad[a.id] = korrigerbareVerdier("maskin", a);
           const b = await tx.sheetMachine.create({
             data: {
-              sheetId: o.sheetId, vehicleId: o.vehicleId, projectId: o.projectId, fraTid: o.fraTid, tilTid: o.tilTid,
+              sheetId: o.sheetId, vehicleId: o.vehicleId, fraTid: o.fraTid, tilTid: o.tilTid,
               timer: delvis.tilB, attestertStatus: o.attestertStatus, parentRadId: o.id, ...mal, sheetTimerId,
             },
           });
@@ -1873,7 +1885,7 @@ async function flyttLinje(
           etterPrRad[a.id] = korrigerbareVerdier("tillegg", a);
           const b = await tx.sheetTillegg.create({
             data: {
-              sheetId: o.sheetId, tilleggId: o.tilleggId, projectId: o.projectId, utenProsjekt: o.utenProsjekt,
+              sheetId: o.sheetId, tilleggId: o.tilleggId, utenProsjekt: o.utenProsjekt,
               antall: delvis.tilB, kommentar: o.kommentar, attestertStatus: o.attestertStatus, parentRadId: o.id,
               sheetTimerId: o.sheetTimerId, ...data,
             },

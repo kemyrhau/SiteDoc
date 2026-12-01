@@ -453,6 +453,64 @@ describe("runde 22 (c1) — steg 6: kort B med reise bytter prosjekt", () => {
   });
 });
 
+/**
+ * Runde 23 funn 4 (Kenneth 01.12: paret beholdes som par; «Linjen føres på hvert korts prosjekt»):
+ * etter prosjektbytte på kort B står paret i P1/P2. Flytt til partneren går, og linja føres på
+ * målkortets prosjekt; et annet kort i P2 er fortsatt ikke et mål, og tilgangen gjelder målprosjektet.
+ */
+describe("runde 23 funn 4 — paret i to prosjekter", () => {
+  async function parIToProsjekter() {
+    const d = await nyDag({ rader: [{ fra: "07:00", til: "15:00", timer: 7.5, pause: 30 }], maskinTimer: 4 });
+    const foer = await tilstand(d.sheetId);
+    const b0 = await del(d.sheetId, d.kortId, "11:00");
+    const r = await dag(ATT).flyttJobb({ sheetId: d.sheetId, kortId: b0, projectId: P2, byggeplassId: null });
+    return { ...d, kortB: r.kortId, foer };
+  }
+
+  it("VAKTTEST runde 23 funn 4: vare (1 av 3) og tillegg til kort B i P2 — føres i P2; angre = før", async () => {
+    const d = await parIToProsjekter();
+    const { nyId } = await flytt(d.sheetId, "vare", d.vare, d.kortB, 1);
+    const [a, b] = await Promise.all([
+      prismaVarelager.vareforbruk.findUniqueOrThrow({ where: { id: d.vare } }),
+      prismaVarelager.vareforbruk.findUniqueOrThrow({ where: { id: nyId! } }),
+    ]);
+    expect([a.projectId, a.kortId, Number(a.antall)]).toEqual([P1, d.kortId, 2]);
+    expect([b.projectId, b.kortId, Number(b.antall)]).toEqual([P2, d.kortB, 1]);
+    await flytt(d.sheetId, "tillegg", d.tillegg, d.kortB);
+    const t = await prismaTimer.sheetTillegg.findUniqueOrThrow({ where: { id: d.tillegg } });
+    expect([t.projectId, t.kortId]).toEqual([P2, d.kortB]);
+    // Delt linje over prosjektgrensen: feltet «A x · B y» fordeler videre.
+    expect(await dag(ATT).fordelDeltLinje({ sheetId: d.sheetId, radType: "vare", aId: d.vare, bId: nyId!, antallA: 1 })).toEqual({ antallA: 1, antallB: 2 });
+    await angre(d.sheetId, d.kortB);
+    expect(await tilstand(d.sheetId)).toEqual(d.foer);
+  });
+
+  it("negativkontroll: et kort i P2 som ikke er partneren, er ikke et mål — ingenting endret", async () => {
+    const d = await parIToProsjekter();
+    const annet = randomUUID();
+    await prismaTimer.sheetTimer.create({
+      data: { sheetId: d.sheetId, projectId: P2, lonnsartId: ORD, aktivitetId: AKT, fraTid: "16:00", tilTid: "17:00", timer: 1, kortId: annet },
+    });
+    const foer = await tilstand(d.sheetId);
+    await expect(flytt(d.sheetId, "vare", d.vare, annet, 1)).rejects.toThrow(/samme prosjekt/);
+    expect(await tilstand(d.sheetId)).toEqual(foer);
+  });
+
+  it("tilgang: attestant uten rett på P2 kan ikke flytte til kort B i P2 — ingenting endret", async () => {
+    const d = await parIToProsjekter();
+    const rett = (kanAttestere: boolean) =>
+      prisma.projectMember.updateMany({ where: { userId: ATT, projectId: P2 }, data: { kanAttestere } });
+    await rett(false);
+    const foer = await tilstand(d.sheetId);
+    try {
+      await expect(flytt(d.sheetId, "vare", d.vare, d.kortB, 1)).rejects.toThrow();
+      expect(await tilstand(d.sheetId)).toEqual(foer);
+    } finally {
+      await rett(true);
+    }
+  });
+});
+
 describe("runde 22 (c1) — «Delt»-merket på timeradene", () => {
   it("timeraden «Del opp» delte, står som delt par (A-del og B-del)", async () => {
     const d = await delMedToRader();

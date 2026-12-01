@@ -626,6 +626,54 @@ describe("runde 22 (c1) — delt linje og parets hode", () => {
  * dynamisk med rullefelt». (a) siden med et par bruker hele bredden, (b)/(c) prosjektkortets skjema
  * er kortmalens rader med nummeret, (d) paret ruller vannrett i stedet for å bryte B under A.
  */
+/**
+ * Runde 23 funn 4 (Kenneth 01.12: paret beholdes som par): etter prosjektbytte står kort B (k3) i
+ * p2. Paret, mengdefeltet og «→ Kort B» står likevel; i dagskortet tegnes paret samlet hos A.
+ */
+describe("runde 23 funn 4 — kort B i et annet prosjekt", () => {
+  afterEach(cleanup);
+  function rendreToProsjekter(modus: "prosjektkort" | "dagskort") {
+    rendre(modus, "draft", [], true);
+    const s = h.data["timer.dagsseddel.hentMedId"] as ReturnType<typeof sedel>;
+    h.data["timer.dagsseddel.hentMedId"] = {
+      ...s,
+      timer: s.timer.map((r) => (r.kortId === "k3" ? { ...r, projectId: "p2", externalCostObjectId: null } : r)),
+    };
+    h.data["prosjekt.hentForTimer"] = [
+      ...(h.data["prosjekt.hentForTimer"] as unknown[]),
+      { id: "p2", name: "Barnehage", internalProjectNumber: "2042" },
+    ];
+    cleanup();
+    return render(<Side />);
+  }
+
+  it("VAKTTEST runde 23 funn 4: dagskort — paret står samlet hos A, B viser prosjektet, tillegget har «→ Kort B»", () => {
+    rendreToProsjekter("dagskort");
+    const par = document.querySelectorAll("[data-kort-par]");
+    expect(par).toHaveLength(1);
+    const boksB = par[0]!.querySelector('[data-dagskort-par-kort="k3"]') as HTMLElement;
+    expect(boksB).not.toBeNull();
+    expect(boksB.querySelector("[data-par-prosjekt]")?.textContent).toBe("Barnehage");
+    expect(boksB.textContent).toContain("16:00");
+    // Gruppen til p2 hadde bare kort B — den tegnes ikke på nytt.
+    expect(document.querySelectorAll('[data-dagskort-par-kort="k3"]')).toHaveLength(1);
+    const linje = document.querySelector('[data-flytt-linje="tillegg:t1"]') as HTMLElement;
+    expect(linje).not.toBeNull();
+    fireEvent.click(linje.querySelector("[data-flytt-knapp]")!);
+    expect(h.kall.find((k) => k.sti === "timer.dagsseddel.flyttLinjeTilKort")?.input).toMatchObject({ radType: "tillegg", radId: "t1", tilKortId: "k3" });
+  });
+
+  it("VAKTTEST runde 23 funn 4: prosjektkort — varen har mengdefeltet mot kort B i p2", () => {
+    rendreToProsjekter("prosjektkort");
+    const f = document.querySelector('[data-delt-linje="vare:f1"]') as HTMLElement;
+    expect(f).not.toBeNull();
+    const inn = within(f).getByRole("textbox");
+    fireEvent.change(inn, { target: { value: "4" } });
+    fireEvent.blur(inn);
+    expect(h.kall.find((k) => k.sti === "timer.dagsseddel.flyttLinjeTilKort")?.input).toEqual({ sheetId: "s1", radType: "vare", radId: "f1", tilKortId: "k3", mengde: 1 });
+  });
+});
+
 describe("RETUR (c2) — én mal og dynamisk bredde i prosjektkortet og dagskortet", () => {
   afterEach(cleanup);
   const smal = () => document.querySelector(".max-w-3xl");

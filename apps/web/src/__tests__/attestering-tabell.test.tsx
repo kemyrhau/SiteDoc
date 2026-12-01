@@ -2949,3 +2949,21 @@ describe("Runde 22 (c2b) — attestantens «+» i radene 4–8", () => {
     expect(plusser(aapne(container))).toEqual([]);
   });
 });
+
+import { velgFlyttMaal } from "@/components/attestering/attestering-tabell";
+
+/** Runde 23 funn 4 (Kenneth 01.12: paret beholdes som par): partneren er et mål på tvers av prosjekt. */
+describe("runde 23 funn 4 — velgFlyttMaal med partner i et annet prosjekt", () => {
+  const kand = (kortId: string, projectId: string) =>
+    ({ kortId, nokkel: kortId, sheetId: "s1", projectId, alleVenter: true, harTimerad: true, navn: kortId });
+  const kilde = { kortId: "kA", nokkel: "kA", sheetId: "s1", projectId: "p1" };
+  const dagens = [kand("kA", "p1"), kand("kB", "p2"), kand("kC", "p2"), kand("kD", "p1")];
+
+  it("VAKTTEST runde 23 funn 4: i paret er partneren kB i p2 eneste mål", () => {
+    expect(velgFlyttMaal(kilde, dagens, "kB").map((m) => m.kortId)).toEqual(["kB"]);
+  });
+
+  it("negativkontroll: uten par er bare kort på samme prosjekt mål (kC i p2 er ikke med)", () => {
+    expect(velgFlyttMaal(kilde, dagens).map((m) => m.kortId)).toEqual(["kD"]);
+  });
+});
