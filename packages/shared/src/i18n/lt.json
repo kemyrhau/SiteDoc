@@ -6301,6 +6301,8 @@
   "timer.kortMal.nyttUtlegg": "+ Išlaidos",
   "timer.korrigert.lagtTilAvMedTid": "Pridėjo {{navn}} {{tid}}",
   "timer.korrigert.lagtTilVedAttesteringMedTid": "Pridėta patvirtinimo metu {{tid}}",
+  "timer.korrigert.deltAvMedTid": "Padalinta pagal {{navn}} {{tid}}",
+  "timer.korrigert.deltVedAttesteringMedTid": "Padalinta patvirtinimo metu {{tid}}",
   "timer.attestering.leggTil.velg": "Pasirinkite",
   "timer.attestering.leggTil.antall": "Kiekis",
   "timer.attestering.leggTil.belop": "Suma (NOK)",

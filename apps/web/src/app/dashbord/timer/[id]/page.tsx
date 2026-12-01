@@ -103,7 +103,7 @@ import { rundTilNarmeste } from "@/lib/tidsrunding";
 import { BeskrivelseHover, jobbensBeskrivelser } from "@/components/timer/BeskrivelseHover";
 import { ReiseKort } from "./ReiseKort";
 import { SlettDeltReise, midnattTekst } from "@/components/timer/SlettDeltReise";
-import { JobbSkjema } from "./JobbSkjema";
+import { JobbSkjema, ulagretPaaDagen } from "./JobbSkjema";
 import { KORT_RADER, KortLeggTil, KortMal, KortRad, KortTom, useKortEtikett } from "@/components/timer/kort";
 import { AngreDelOpp, DelOppKnapp, DelOppKortPar, DelOppVindu, FlyttTilKort, KortRolleMerke, DeltMerke, useDelOppPar, type DelOppParTilstand, type FlyttMengde, type ParRolle, type DeltOppslag, type DeltLinjeServer, finnDelt } from "@/components/timer/del-opp";
 import { flyttMaalNavn, velgFlyttMaal, type FlyttMaal } from "@/components/attestering/attestering-tabell";
@@ -111,9 +111,9 @@ import type { Eco } from "@/components/attestering/RegistreringPanel";
 import { TimeradVelger, useTimeradValg } from "./TimeradVelger";
 import { jobbSkjemaLinjer, nyJobbForslag, senesteTilTid, type SkjemaKilde } from "@/lib/jobbSkjema";
 import type { SkjemaLonnsart } from "./JobbSkjema";
-import { KorrigeringProvider, KorrigertMerke, LagtTilMerke, LagtTilProvider, type KorrigeringerPrRad, type LagtTilPrRad } from "@/components/timer/KorrigertMerke";
+import { DeltAvMerke, DeltAvProvider, KorrigeringProvider, KorrigertMerke, LagtTilMerke, LagtTilProvider, type DeltAvPrRad, type KorrigeringerPrRad, type LagtTilPrRad } from "@/components/timer/KorrigertMerke";
 import { reiseHavnerI, useReiseKjoretidOppslag, type ReiseHavnerAnnenRad } from "@/hooks/useManuellReiseWeb";
-import { annetStedRuteTekst, kontorReiseTekst, useKontorNavn } from "@/hooks/useKontorReiseTekst";
+import { annetStedRuteTekst, kontorReiseTekst, oppmoteRuteTekst, useKontorNavn } from "@/hooks/useKontorReiseTekst";
 import { formaterBelop, formaterTimer } from "@/lib/tallformat";
 import {
   beregnKortSummer,
@@ -334,6 +334,13 @@ export default function DagsseddelDetaljSide() {
     { organizationId: sheet?.organizationId ?? undefined },
     { enabled: !!sheet?.organizationId },
   );
+  // Runde 24 steg 8 (Kenneth 2026-12-01 «Anbefaling (A)»): velgerne over får arbeiderregelen (medlem
+  // eller internt prosjekt i firmaet); navnene på rader som allerede står, slås opp i firmalista
+  // (`rolle: "navn"`), så en rad på et prosjekt arbeideren ikke er medlem av beholder navnet.
+  const { data: prosjektNavnRaw } = trpc.prosjekt.hentForTimer.useQuery(
+    { organizationId: sheet?.organizationId ?? undefined, rolle: "navn" },
+    { enabled: !!sheet?.organizationId },
+  );
   // Ordre (10): byggeplass per rad. hentForFirma (som mobil) er tilgjengelig for
   // arbeidere; dialogene filtrerer på radens prosjekt.
   const { data: byggeplasser } = trpc.bygning.hentForFirma.useQuery(
@@ -471,17 +478,21 @@ export default function DagsseddelDetaljSide() {
       return neste;
     });
   }, []);
-  const harUlagret = ulagredeKort.size > 0;
+  // Runde 23 funn 3: bare kort som finnes på dagen teller (`harUlagret` regnes når kortene er
+  // kjent). Vakten registreres på hele registeret og spør refen når siden forlates.
+  const harUlagretPaaDagen = useRef(false);
+  const harRegistrert = ulagredeKort.size > 0;
   useEffect(() => {
-    if (!harUlagret) return;
+    if (!harRegistrert) return;
     // Nettleserens egen «Forlat siden?» — teksten styres av nettleseren.
     const vakt = (e: BeforeUnloadEvent) => {
+      if (!harUlagretPaaDagen.current) return;
       e.preventDefault();
       e.returnValue = "";
     };
     window.addEventListener("beforeunload", vakt);
     return () => window.removeEventListener("beforeunload", vakt);
-  }, [harUlagret]);
+  }, [harRegistrert]);
 
   const [redigerHeader, setRedigerHeader] = useState(false);
   const [aktivModal, setAktivModal] = useState<
@@ -613,11 +624,11 @@ export default function DagsseddelDetaljSide() {
 
   const prosjektNavnMap = useMemo(() => {
     const map = new Map<string, ProsjektRef>();
-    for (const p of prosjekterFlat) {
+    for (const p of [...((prosjektNavnRaw ?? []) as unknown as ProsjektRef[]), ...prosjekterFlat]) {
       map.set(p.id, p);
     }
     return map;
-  }, [prosjekterFlat]);
+  }, [prosjektNavnRaw, prosjekterFlat]);
 
   const prosjekterForVelger = prosjekterFlat;
 
@@ -1060,7 +1071,9 @@ export default function DagsseddelDetaljSide() {
     aapneNyTimerRad(projectId, null, undefined, { kortId, aapentProsjekt: true });
   };
   const startRegistrering = () => {
-    if (toppProsjektId && prosjektNavnMap.has(toppProsjektId)) aapneNyJobb(toppProsjektId);
+    // Runde 24 steg 8 A: forvalget må stå i arbeiderlista (det lagringen godtar), ikke i
+    // navnekartet (firmalista) — ellers forvelges et prosjekt lagringen avviser.
+    if (toppProsjektId && prosjekterForVelger.some((p) => p.id === toppProsjektId)) aapneNyJobb(toppProsjektId);
     else setAktivModal({ type: "nyProsjekt", forJobb: true });
   };
   const ryddRegistrerAdresse = () =>
@@ -1075,7 +1088,8 @@ export default function DagsseddelDetaljSide() {
       return;
     }
     const kjent =
-      nyttProsjektParam && prosjektNavnMap.has(nyttProsjektParam) ? nyttProsjektParam : null;
+      // Runde 24 steg 8 A: bare et prosjekt i arbeiderlista forvelges; ellers åpnes velgeren.
+      nyttProsjektParam && prosjekterForVelger.some((p) => p.id === nyttProsjektParam) ? nyttProsjektParam : null;
     const steg = registrerTimerSteg({
       eksisterte: registrer === "etterGjenaapning" || registrerEksisterte,
       status: sheet.status,
@@ -1214,6 +1228,7 @@ export default function DagsseddelDetaljSide() {
       onRedigerVare: (v: KortVare) => setVareModal({ projectId: v.projectId, rad: v }),
       // Leveranse (b) valg 2: «Del opp», merket og flytt i dagskortet — samme familie som prosjektkortet.
       delOpp: delOppOppsett,
+      parDagen: delPar.par.length > 0 ? lagParDagen() : null,
       jobbFor,
       flytt: dagFlytt,
       // Runde 22 (c2): «+ Maskin/Vare/Tillegg/Utlegg/Reise» i hvert kort i paret — linja føres i kortet
@@ -1263,6 +1278,16 @@ export default function DagsseddelDetaljSide() {
   // (samme linjer og rekkefølge som mobilen og attesteringen). Rader uten kort-id står i
   // ett samlekort sist. Prosjekter lagt til uten jobb ennå får et tomt kort med «+ Timer».
   const kortVarer = (mineVarer ?? []) as KortVare[];
+  // Runde 23 funn 4: et par kan stå i to prosjekter etter prosjektbytte på kort B. Paret tegnes i
+  // gruppen der kort A står, med begge kortenes linjer fra hele dagen.
+  const lagParDagen = (): ParDagen => ({
+    timer: [...ecoGrupper.values()].flatMap((g) => g.timer),
+    maskin: [...ecoGrupper.values()].flatMap((g) => g.maskin),
+    tillegg: [...[...ecoGrupper.values()].flatMap((g) => g.tillegg), ...[...tilleggPerProsjekt.values()].flat()],
+    utlegg: [...[...ecoGrupper.values()].flatMap((g) => g.utlegg), ...[...utleggPerProsjekt.values()].flat()],
+    varer: kortVarer,
+    radLinjeFor,
+  });
   // Valg 2: kortene regnes også i dagskort-modus — «Del opp» og flytt i paret trenger jobbens tider.
   const kortGruppering = grupperPaaKort({
     timer: aktiveRader.map((r) => ({ ...r, kortId: r.kortId ?? null })),
@@ -1404,6 +1429,13 @@ export default function DagsseddelDetaljSide() {
         beskrivelse: r.beskrivelse,
       })),
       kilde,
+      // Runde 23 funn 3: jobbens rader slik serveren har dem — endres de (maskin eller arbeid rettet
+      // i et vindu), prøver skjemaet en avvist lagring på nytt.
+      dataNokkel: JSON.stringify([
+        k.timer.map((r) => [r.id, r.fraTid, r.tilTid, String(r.timer), r.pauseMin, r.lonnsartId]),
+        k.maskin.map((m) => [m.id, String(m.timer)]),
+        k.varer.map((v) => [v.id, v.antall]),
+      ]),
       andreRader: overtidRaderUten(new Set(linjer.map((r) => r.id))),
       projectId: k.jobb.projectId,
       ecoId: k.jobb.ecoId,
@@ -1476,6 +1508,13 @@ export default function DagsseddelDetaljSide() {
             }),
         }
       : null;
+  // Runde 23 funn 3: et kort som ikke finnes lenger (angre del opp, ny kort-id) sperrer ikke
+  // «Send dagen». R1 står: et annet kort på dagen med ulagret endring sperrer fortsatt.
+  const harUlagret = ulagretPaaDagen(ulagredeKort, [
+    ...alleJobbKort.map((k) => k.jobb.kortId),
+    ...(nyJobbUtkast ? [nyJobbUtkast.kortId] : []),
+  ]);
+  harUlagretPaaDagen.current = harUlagret;
   const velgKort = (nokkel: string | null) => {
     setAapentKort(nokkel);
     // Neste jobb uten Til forsvinner når et annet kort åpnes (ingenting er lagret). R1: står
@@ -1758,8 +1797,13 @@ export default function DagsseddelDetaljSide() {
   return (
     <SedelFirmaKontekst.Provider value={sheet.organizationId ?? undefined}>
     <SedelDatoKontekst.Provider value={new Date(sheet.dato).toISOString().slice(0, 10)}>
-    {/* Runde 22 (c2): med et kortpar åpent bruker siden hele bredden, så A og B står side om side. */}
-    <div className={delPar.par.length > 0 ? "p-6" : "max-w-3xl p-6"}>
+    {/* Runde 22 (c2): med et kortpar åpent bruker prosjektkortet hele bredden, så A og B står side om side.
+        Runde 23 funn 7: dagskortet beholder smal kolonne — bare paret bryter ut (`DelOppKortPar brytUt`). */}
+    <div
+      // Rammen paret måler mot — bare med par, så markupen uten par er uendret (dagskort-/prosjektkort-vakt).
+      {...(delPar.par.length > 0 ? { "data-side-ramme": "" } : {})}
+      className={delPar.par.length > 0 && prosjektkortModus ? "p-6" : "max-w-3xl p-6"}
+    >
       {/* w2: skjemaet hoppes over i prosjektkort-modus — spørsmålet følger med hit. */}
       {fraRegistrer && <OppmoteSporsmaalModal organizationId={sheet.organizationId ?? null} />}
       <TilbakeLenke
@@ -1960,6 +2004,8 @@ export default function DagsseddelDetaljSide() {
         <KorrigeringProvider korrigeringer={(sheet as { korrigeringer?: KorrigeringerPrRad }).korrigeringer}>
         {/* Runde 22 (c2b): merket «Lagt til av» på linjene attestanten la til — samme modus som «Korrigert av». */}
         <LagtTilProvider lagtTil={(sheet as { lagtTil?: LagtTilPrRad }).lagtTil}>
+        {/* Runde 23 funn 6: «Delt av {navn} {tid}» på begge halvdelene — samme modus som «Korrigert av». */}
+        <DeltAvProvider deltAv={(sheet as { deltAv?: DeltAvPrRad }).deltAv}>
         <ProsjektkortSamleside
           jobbKort={jobbKort}
           tommeProsjektKort={tommeProsjektKort}
@@ -2039,6 +2085,7 @@ export default function DagsseddelDetaljSide() {
           onSend={sendMedPauseSporsmaal}
           delOpp={delOppOppsett}
         />
+        </DeltAvProvider>
         </LagtTilProvider>
         </KorrigeringProvider>
       ) : aktiveProsjektIder.length === 0 ? (
@@ -2614,6 +2661,16 @@ type DagFlytt = {
 };
 
 /** «Del opp» for arbeideren i prosjektkort (Kenneth 2026-11-30): det kortlista trenger. */
+/** Runde 23 funn 4: dagens linjer for paret i dagskortet, på tvers av prosjektgruppene. */
+type ParDagen = {
+  timer: TimerRad[];
+  maskin: MaskinRad[];
+  tillegg: TilleggRad[];
+  utlegg: UtleggRad[];
+  varer: KortVare[];
+  radLinjeFor: (projectId: string) => RadLinjeKontekst;
+};
+
 type DelOppOppsett = {
   sheetId: string;
   /** Kortparene etter «Del opp» (fra serveren, `useDelOppPar`). */
@@ -3257,7 +3314,11 @@ function JobbKortRamme({
   // en reise ført som arbeidstid (`erArbeidstidReise`) er også reise her — bare i hoveren.
   const hoverReiser = timer.filter((r) => r.erReise || erArbeidstidReise(r));
   const bareReiseHover = hoverReiser.length > 0 && hoverReiser.length === timer.length;
-  const kontorNavn = useKontorNavn(sedelFirmaId, bareReiseHover ? hoverReiser.map((r) => r.reiseRegel) : []);
+  const kontorNavn = useKontorNavn(
+    sedelFirmaId,
+    bareReiseHover ? hoverReiser.map((r) => r.reiseRegel) : [],
+    bareReiseHover && hoverReiser.some((r) => !!r.reiseOppmotestedId),
+  );
   const reiseHover = bareReiseHover
     ? [...hoverReiser]
         .sort((a, b) => (a.fraTid ?? "").localeCompare(b.fraTid ?? ""))
@@ -3268,6 +3329,7 @@ function JobbKortRamme({
           const stedTekst =
             kontorReiseTekst(t, r.reiseRegel, kontorNavn) ??
             annetStedRuteTekst(t, r, kontorNavn) ??
+            oppmoteRuteTekst(t, r, sted, kontorNavn) ??
             retningsStedTekst(t, retning, sted);
           const linje = [
             stedTekst,
@@ -3465,6 +3527,7 @@ function RaderVare({
                 : ""}
               {/* (c2b): inne i <p>, så markupen er uendret uten post (dagskortet deler RaderVare). */}
               <LagtTilMerke type="vare" radId={v.id} />
+              <DeltAvMerke type="vare" radId={v.id} />
             </p>
             <div className="flex items-center gap-3">
               <span className="font-mono text-sm text-gray-900">
@@ -3541,6 +3604,7 @@ function ProsjektGruppe({
   onNyVare,
   onRedigerVare,
   delOpp = null,
+  parDagen = null,
   jobbFor,
   flytt,
   leggTilIKort,
@@ -3587,6 +3651,8 @@ function ProsjektGruppe({
   onRedigerVare?: (rad: KortVare) => void;
   // Leveranse (b) valg 2: «Del opp» pr. bøtte, merket «Kort A»/«Kort B», «Angre del opp» og flytt.
   delOpp?: DelOppOppsett | null;
+  // Runde 23 funn 4: dagens linjer for paret, også fra andre prosjektgrupper.
+  parDagen?: ParDagen | null;
   jobbFor?: (kortId: string | null | undefined) => JobbKontekst | undefined;
   flytt?: DagFlytt;
   // Runde 22 (c2): «+ …» i hvert kort i paret.
@@ -3596,17 +3662,21 @@ function ProsjektGruppe({
   // Runde 22 (c2): et kort i et par tegnes i kortmalen, A og B side om side; resten står i bøttene
   // som før. Uten par er alt uendret (samme lister, samme markup).
   const allePar = delOpp && !iKort ? delOpp.par.par : [];
+  const harKortI = (lister: readonly (readonly { kortId?: string | null }[])[], k: string) =>
+    lister.some((rs) => rs.some((r) => r.kortId === k));
   const harKort = (k: string) =>
-    [...tillegg, ...utlegg, ...varer, ...ecoBuckets.flatMap((b) => [...b.timer, ...b.maskin, ...b.tillegg, ...b.utlegg])].some(
-      (r) => r.kortId === k,
-    );
-  const parIGruppe = allePar.filter((p) => harKort(p.a) || harKort(p.b));
-  const iPar = new Set(parIGruppe.flatMap((p) => [p.a, p.b]));
+    harKortI([tillegg, utlegg, varer, ...ecoBuckets.flatMap((b) => [b.timer, b.maskin, b.tillegg, b.utlegg])], k);
+  // Runde 23 funn 4 (Kenneth 01.12: paret beholdes som par): har prosjektbytte gitt kort B et annet
+  // prosjekt, står B i en annen gruppe. Paret tegnes da bare i gruppen der A står, og B tas ut av sin.
+  const dagen = parDagen ? [parDagen.timer, parDagen.maskin, parDagen.tillegg, parDagen.utlegg, parDagen.varer] : null;
+  const parBerort = allePar.filter((p) => harKort(p.a) || harKort(p.b));
+  const parIGruppe = parBerort.filter((p) => harKort(p.a) || !dagen || !harKortI(dagen, p.a));
+  const iPar = new Set(parBerort.flatMap((p) => [p.a, p.b]));
   const avPar = <R extends { kortId?: string | null }>(rs: R[]): R[] =>
     iPar.size === 0 ? rs : rs.filter((r) => !r.kortId || !iPar.has(r.kortId));
   const iKortet = <R extends { kortId?: string | null }>(rs: R[], k: string): R[] => rs.filter((r) => r.kortId === k);
   const parKilde = parIGruppe.length > 0
-    ? {
+    ? parDagen ?? {
         timer: ecoBuckets.flatMap((b) => b.timer),
         maskin: ecoBuckets.flatMap((b) => b.maskin),
         tillegg: [...tillegg, ...ecoBuckets.flatMap((b) => b.tillegg)],
@@ -3647,7 +3717,15 @@ function ProsjektGruppe({
     (ecoer ?? []).map((e) => [e.id, { kortNavn: e.kortNavn, proAdmId: e.proAdmId }]),
   );
 
+  // Runde 23 funn 4: gruppen som bare hadde kort B (paret står hos A), tegnes ikke.
+  if (iPar.size > 0 && parIGruppe.length === 0 && ecoBuckets.length === 0 && tillegg.length === 0 && utlegg.length === 0 && varerUtenPar.length === 0) {
+    return null;
+  }
   const Ramme = iKort ? "div" : "section";
+  // Runde 23 funn 7: står bare paret i gruppen, legges linjer til i kortene — de gamle «+» skjules.
+  // Har gruppen også kort som ikke er delt (en bøtte med arbeid), står de som før (de kortene trenger dem).
+  // En løs linje uten kort (f.eks. maskin uten kortId) er ikke et kort.
+  const bareParet = parIGruppe.length > 0 && !ecoBuckets.some((b) => b.timer.length > 0);
   return (
     <Ramme
       className={
@@ -3675,28 +3753,35 @@ function ProsjektGruppe({
         {parKilde &&
           delOpp &&
           parIGruppe.map((p) => {
-            const kort = (kortId: string, rolle: ParRolle) => (
+            const kort = (kortId: string, rolle: ParRolle) => {
+              // Runde 23 funn 4: kortets eget prosjekt (B kan ha fått et annet ved prosjektbytte).
+              const timerIKort = iKortet(parKilde.timer, kortId);
+              const kortProsjekt = jobbFor?.(kortId)?.projectId ?? timerIKort[0]?.projectId ?? projectId;
+              const annetProsjekt = parDagen && kortProsjekt !== projectId ? parDagen.radLinjeFor(kortProsjekt) : null;
+              return (
               <DagskortParKort
                 key={kortId}
                 kortId={kortId}
                 rolle={rolle}
-                timer={iKortet(parKilde.timer, kortId)}
+                timer={timerIKort}
                 maskin={iKortet(parKilde.maskin, kortId)}
-                varer={iKortet(varer, kortId)}
+                varer={iKortet(parDagen?.varer ?? varer, kortId)}
                 tillegg={iKortet(parKilde.tillegg, kortId)}
                 utlegg={iKortet(parKilde.utlegg, kortId)}
-                maskinIProsjekt={parKilde.maskin}
+                maskinIProsjekt={parKilde.maskin.filter((m) => m.projectId === kortProsjekt)}
+                prosjektNavn={annetProsjekt?.prosjektNavn ?? null}
                 innholdHandlinger={innholdHandlinger}
                 erRedigerbar={erRedigerbar}
                 pauseVisning={pauseVisning}
-                radLinje={radLinje}
+                radLinje={annetProsjekt ?? radLinje}
                 onRedigerTimer={onRedigerTimer}
                 delOpp={delOpp}
                 jobbFor={jobbFor}
                 leggTil={leggTilIKort}
               />
-            );
-            return <DelOppKortPar key={p.a} merke="data-kort-par" kortA={kort(p.a, "a")} kortB={kort(p.b, "b")} />;
+              );
+            };
+            return <DelOppKortPar key={p.a} merke="data-kort-par" brytUt kortA={kort(p.a, "a")} kortB={kort(p.b, "b")} />;
           })}
         {ecoBuckets.map((bucket) => (
           <EcoGruppe
@@ -3747,7 +3832,7 @@ function ProsjektGruppe({
         <div data-runde3="" className="mt-4 border-t border-gray-100 pt-3">
           <div className="mb-2 flex items-center justify-between">
             <h3 className="text-sm font-semibold text-gray-700">{t("timer.detalj.varer")}</h3>
-            {visVare && onNyVare && (
+            {visVare && onNyVare && !bareParet && (
               <Button variant="secondary" onClick={onNyVare}>
                 <Plus className="mr-1 h-3 w-3" />
                 {t("timer.detalj.tilfoyVare")}
@@ -3772,7 +3857,7 @@ function ProsjektGruppe({
             {t("timer.detalj.tilleggUtlegg")}
           </h3>
           {/* Runde 11: timeraden er valgfri — knappen står også i et prosjekt uten timer. */}
-          {erRedigerbar && !iKort && onLeggTil && (
+          {erRedigerbar && !iKort && onLeggTil && !bareParet && (
             <Button variant="secondary" onClick={onLeggTil}>
               <Plus className="mr-1 h-3 w-3" />
               {t("timer.detalj.leggTil")}
@@ -4085,7 +4170,7 @@ function ReiseLinje({
     | Array<{ id: string; merke: string | null; modell: string | null; internNavn: string | null; utleieEnhet?: string | null }>
     | undefined;
   const [bekreftSlett, setBekreftSlett] = useState<string[] | null>(null);
-  const kontorNavn = useKontorNavn(sedelFirmaId, [rad.reiseRegel]);
+  const kontorNavn = useKontorNavn(sedelFirmaId, [rad.reiseRegel], !!rad.reiseOppmotestedId);
   // O19 pkt 23: en reise delt ved midnatt spør om den andre delen.
   const sedelDato = useContext(SedelDatoKontekst);
   const [slettDelt, setSlettDelt] = useState(false);
@@ -4114,7 +4199,11 @@ function ReiseLinje({
   // O12 pkt 16: en reise ført som arbeidstid bærer retningen i `arbeidReiseRetning`.
   const retning = rad.erReise ? rad.reiseRetning : (rad.arbeidReiseRetning ?? null);
   const stedTekst =
-    kontorReiseTekst(t, rad.reiseRegel, kontorNavn) ?? annetStedRuteTekst(t, rad, kontorNavn) ?? retningsStedTekst(t, retning, sted);
+    kontorReiseTekst(t, rad.reiseRegel, kontorNavn) ??
+    annetStedRuteTekst(t, rad, kontorNavn) ??
+    // Runde 24 steg 7: vanlig reise med oppmøtested viser ruten, som attesteringen.
+    oppmoteRuteTekst(t, rad, sted, kontorNavn) ??
+    retningsStedTekst(t, retning, sted);
   const eco = rad.externalCostObjectId
     ? (ecoer ?? []).find((e) => e.id === rad.externalCostObjectId)
     : undefined;
@@ -4428,6 +4517,7 @@ function RaderTimer({
               )}
               {/* w15g: «Korrigert av» (bare i prosjektkort-modus, via kontekst). */}
               <KorrigertMerke type="timer" radId={rad.id} />
+              <DeltAvMerke type="timer" radId={rad.id} />
             </div>
             <div className="flex items-center gap-3">
               <span className="font-mono text-sm text-gray-900">
@@ -4526,6 +4616,7 @@ function RaderTillegg({
                 </div>
               )}
               <KorrigertMerke type="tillegg" radId={rad.id} />
+              <DeltAvMerke type="tillegg" radId={rad.id} />
               <LagtTilMerke type="tillegg" radId={rad.id} />
             </div>
             <div className="flex items-center gap-3">
@@ -4655,6 +4746,7 @@ function RaderMaskinKompakt({
                   </p>
                 )}
                 <KorrigertMerke type="maskin" radId={rad.id} />
+                <DeltAvMerke type="maskin" radId={rad.id} />
                 <LagtTilMerke type="maskin" radId={rad.id} />
               </div>
               <div className="flex items-center gap-3">
@@ -4811,6 +4903,7 @@ function DagskortParKort({
   tillegg,
   utlegg,
   maskinIProsjekt,
+  prosjektNavn = null,
   innholdHandlinger,
   erRedigerbar,
   pauseVisning,
@@ -4828,6 +4921,8 @@ function DagskortParKort({
   tillegg: TilleggRad[];
   utlegg: UtleggRad[];
   maskinIProsjekt: MaskinRad[];
+  // Runde 23 funn 4: kortet står i et annet prosjekt enn gruppen (prosjektbytte på kort B).
+  prosjektNavn?: string | null;
   innholdHandlinger: InnholdHandlinger;
   erRedigerbar: boolean;
   pauseVisning: PauseVisning;
@@ -4865,7 +4960,16 @@ function DagskortParKort({
   return (
     <KortMal
       data-dagskort-par-kort={kortId}
-      hode={<DagskortKortHode bucket={hodeBotte} delOpp={delOpp} jobbFor={jobbFor} erRedigerbar={erRedigerbar} />}
+      hode={
+        <>
+          {prosjektNavn && (
+            <p data-par-prosjekt="" className="mb-1 text-sm font-medium text-gray-700">
+              {prosjektNavn}
+            </p>
+          )}
+          <DagskortKortHode bucket={hodeBotte} delOpp={delOpp} jobbFor={jobbFor} erRedigerbar={erRedigerbar} />
+        </>
+      }
     >
       <KortRad nr={KORT_RADER.fraTil} navn={etikett("fraTil")}>
         {arbeid.length > 0 ? (

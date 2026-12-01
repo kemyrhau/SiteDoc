@@ -600,8 +600,8 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
     const egne = kort.linjer.filter((l) => iKontekst(l) && l.harHandling);
     const kanAttestere = !laast(s) && egne.length > 0;
     // D2b: målene for flytteknappen — i paret bare partneren.
-    const alleMaal = flyttMaal(kort, dagFor.get(s.id)?.kort ?? [], t("timer.attestering.registrering.uten"));
-    const maal = partner ? alleMaal.filter((m) => m.nokkel === partner.nokkel) : alleMaal;
+    // Runde 23 funn 4: partneren er et mål også når kort B har fått et annet prosjekt.
+    const maal = flyttMaal(kort, dagFor.get(s.id)?.kort ?? [], t("timer.attestering.registrering.uten"), partner ? kortIdAv(partner) : null);
     return (
       <RegistreringPanel
         key={kort.nokkel}

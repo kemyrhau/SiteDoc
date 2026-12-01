@@ -262,6 +262,7 @@ export function useManuellReiseWeb({
   kategoriValg = null,
   jobbTid = null,
   annetSted = null,
+  sedelFor = null,
 }: {
   organizationId: string;
   /** Sedelens dato (YYYY-MM-DD) — perioden som gjaldt da. */
@@ -294,6 +295,11 @@ export function useManuellReiseWeb({
   /** Runde 2 («Annet sted»): oppmøtestedet reisen går fra og stedet arbeideren skrev.
    *  `fraOppmotestedId` utelatt = dagens oppmøtested (forslaget); null = uten oppmøtested. */
   annetSted?: { fraOppmotestedId?: string | null; sted: string } | null;
+  /**
+   * Runde 23 funn 5: attestantens «+ Reise» regner fra ARBEIDERENS oppmøtested — periodene leses
+   * for sedelens eier (`oppmotePeriode.hentForSedel`), ikke den innloggede. null = egne (som før).
+   */
+  sedelFor?: { sheetId: string; projectId: string } | null;
 }) {
   const aktivert = !!organizationId;
   const q = { organizationId };
@@ -301,7 +307,12 @@ export function useManuellReiseWeb({
   const defaultsQ = trpc.organisasjon.hentArbeidstidDefaults.useQuery(q, opt);
   const stederQ = trpc.oppmotested.hentForFirma.useQuery(q, opt);
   const matriseQ = trpc.oppmotested.hentMatriseForFirma.useQuery(q, opt);
-  const perioderQ = trpc.oppmotePeriode.hentMine.useQuery(q, opt);
+  const egnePerioderQ = trpc.oppmotePeriode.hentMine.useQuery(q, { enabled: aktivert && !sedelFor });
+  const sedelPerioderQ = trpc.oppmotePeriode.hentForSedel.useQuery(
+    { sheetId: sedelFor?.sheetId ?? "", projectId: sedelFor?.projectId ?? "" },
+    { enabled: aktivert && !!sedelFor },
+  );
+  const perioderQ = sedelFor ? sedelPerioderQ : egnePerioderQ;
   const lonnsarterQ = trpc.timer.lonnsart.list.useQuery(q, opt);
   // O16 pkt 4: kjøretid kontor–kontor (paret er lagret med fra < til, som mobilens katalog).
   const kontorAvstandQ = trpc.oppmotested.hentKontorAvstanderForFirma.useQuery(q, {

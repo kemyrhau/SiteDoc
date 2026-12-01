@@ -10,7 +10,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { trpc } from "@/lib/trpc";
-import { lesTall, tallTekst } from "./DelOppVindu";
+import { lesTall, rund1, tallTekst } from "./DelOppVindu";
 import type { ParRolle } from "./useDelOppPar";
 
 /** Serverens delte linjer (`hentMedId.deltLinjer`, attesteringens sedel): A er kilden, B halvdelen. */
@@ -88,7 +88,8 @@ export function DeltLinjeFelt({ sheetId, radType, radId, egen, rolle, partnerKor
       setTekst(tallTekst(egen));
       return;
     }
-    const v = Math.round(ny * 100) / 100;
+    // Runde 24 SPØRSMÅL 2: feltet runder til én desimal (høyst summen); partneren får resten eksakt.
+    const v = Math.min(rund1(ny), sum);
     if (v === Math.round(egen * 100) / 100) return;
     if (par) {
       const antallA = par.aId === radId ? v : Math.round((sum - v) * 100) / 100;

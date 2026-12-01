@@ -6301,6 +6301,8 @@
   "timer.kortMal.nyttUtlegg": "+ Витрати",
   "timer.korrigert.lagtTilAvMedTid": "Додав {{navn}} {{tid}}",
   "timer.korrigert.lagtTilVedAttesteringMedTid": "Додано під час схвалення {{tid}}",
+  "timer.korrigert.deltAvMedTid": "Розділити за {{navn}} {{tid}}",
+  "timer.korrigert.deltVedAttesteringMedTid": "Розділ під час схвалення {{tid}}",
   "timer.attestering.leggTil.velg": "Виберіть",
   "timer.attestering.leggTil.antall": "Кількість",
   "timer.attestering.leggTil.belop": "Сума (NOK)",

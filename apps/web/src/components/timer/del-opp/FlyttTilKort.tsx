@@ -9,7 +9,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@sitedoc/ui";
 import { trpc } from "@/lib/trpc";
 import type { FlyttMaal } from "@/components/attestering/attestering-tabell";
-import { lesTall, tallTekst } from "./DelOppVindu";
+import { lesTall, rund1, tallTekst } from "./DelOppVindu";
 import type { ParRolle } from "./useDelOppPar";
 import { DeltLinjeFelt, type DeltOppslag } from "./DeltLinjeFelt";
 
@@ -67,7 +67,9 @@ export function MengdeFlyttSkjema({ linje, maalNavn, kildeNavn, tekst, opptatt, 
 }) {
   const { t } = useTranslation();
   const antall = Number(linje.antall);
-  const mengde = lesTall(tekst);
+  // Runde 24 SPØRSMÅL 2: mengden rundes til én desimal (høyst linjas antall); resten blir eksakt.
+  const lest = lesTall(tekst);
+  const mengde = lest === null ? null : lest <= antall ? Math.min(rund1(lest), antall) : lest;
   const gyldig = mengde !== null && mengde > 0 && mengde <= antall;
   const enhet = linje.enhet ?? "";
   return (

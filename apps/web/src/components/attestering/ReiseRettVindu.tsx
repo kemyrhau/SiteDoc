@@ -97,7 +97,7 @@ export function ReiseRettVindu({ rad, sedel, orgId, lonnsarter, reiseKtx, prosje
   const artValg = tillatteLonnsarter({ erReise: true }, lonnsarter, reiseKtx, rad.lonnsartId);
   const [feil, setFeil] = useState<string | null>(null);
 
-  const { data: prosjekterRaw } = trpc.prosjekt.hentForTimer.useQuery({ organizationId: orgId });
+  const { data: prosjekterRaw } = trpc.prosjekt.hentForTimer.useQuery({ organizationId: orgId, rolle: "attestering" });
   const prosjekter = useMemo(() => {
     const alle = (prosjekterRaw ?? []) as unknown as Prosjekt[];
     return alle.filter((p) => !prosjektKontekst || prosjektKontekst.has(p.id) || p.id === rad.projectId);

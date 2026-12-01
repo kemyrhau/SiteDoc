@@ -471,7 +471,20 @@ export type SedelForKorrigering = {
   maskiner: ReadonlyArray<RadForKorrigering>;
 };
 
-const RETTE_HANDLINGER = ["rett_rad_felt", "rediger_sedel_rader", "splitt_rad", "del_jobb", "flytt_linje", "angre_del_jobb"] as const;
+const RETTE_HANDLINGER = ["rett_rad_felt", "rediger_sedel_rader", "splitt_rad", "del_jobb", "flytt_linje", "angre_del_jobb", "fordel_delt_linje"] as const;
+/**
+ * Runde 23 funn 6 (Kenneth 01.12: arbeideren ser delingen som «Delt av {navn} {tid}», ikke
+ * «Korrigert av … 7,50 → 3,50»): historikken fra «Del opp», «→ Kort B» med mengde, fordeling av en
+ * delt linje og angring er deling, ikke retting. Den gir merket «Delt av» (`deltAvFor`), ikke
+ * «Korrigert av». Ekte feltrettinger (rett_rad_felt, rediger_sedel_rader, ✂) gir «Korrigert av» som før.
+ */
+const erDeling = (l: { action: string; payload: unknown }): boolean => {
+  if (l.action === "del_jobb" || l.action === "angre_del_jobb" || l.action === "fordel_delt_linje") return true;
+  // «→ Kort B» med mengde (ny halvdel, `nyId`) eller inn i halvdelen (`sammenMed`) deler linja; en hel
+  // linje flyttet til et annet kort (D2b) er en retting og gir «Korrigert av» som før.
+  const pl = (l.payload ?? {}) as { nyId?: unknown; sammenMed?: unknown };
+  return l.action === "flytt_linje" && (!!pl.nyId || !!pl.sammenMed);
+};
 
 /**
  * Verdiene en rad fikk, slik merket regner dem — skrives pr. rad-id i loggen fra ✂ og «Del opp»
@@ -532,6 +545,7 @@ async function lastKorrigeringsHendelser(
     const treff = retteLogg
       .filter((l) => l.targetId === p.sheetId && l.actorUserId === p.erstattetAvUserId && l.createdAt.getTime() >= t0 && l.createdAt.getTime() - t0 <= LOGG_VINDU_MS)
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())[0];
+    if (treff && erDeling(treff)) continue;
     const payload = (treff?.payload ?? null) as { nyeSnapshot?: unknown; etterPrRad?: Record<string, Record<string, unknown>> } | null;
     // ✂, «Del opp», «→ Kort B» (D2b) og «↶ Angre del opp» (D2h): verdiene pr. rad-id (eldre poster
     // uten dem faller tilbake på raden nå). Angringen setter verdiene fra før delingen — før = etter gir ingen merke.

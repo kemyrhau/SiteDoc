@@ -19,6 +19,7 @@ import {
 import { arvTimeradEcoForDeler, arvTimeradEcoForMaskiner } from "../../services/timer/arvTimeradEco";
 import {
   verifiserProsjektmedlem,
+  verifiserArbeiderProsjekter,
   verifiserProsjekterTilhørerFirma,
   hentBrukersOrg,
   resolverOrgFraInput,
@@ -56,11 +57,16 @@ import {
 import {
   lastAngreGrunnlag,
   delOppKortInfo,
+  delOppParFra,
   finnAngreOpphav,
   flyttPoster,
   vurderAngre,
   snapshotFoer,
+  snapshotEtter,
+  reiseTiderFra,
   deltLinjerFra,
+  deltLinjerUt,
+  deltAvFor,
   deltPartnerI,
   type DeltLinjeType,
   ANGRE_FEILTEKST,
@@ -1736,7 +1742,17 @@ async function flyttLinje(
       throw new TRPCError({ code: "BAD_REQUEST", message: "Målkortet finnes ikke på dagsseddelen. Last siden på nytt." });
     }
     if (malNokkel.projectId !== kilde.projectId) {
-      throw new TRPCError({ code: "BAD_REQUEST", message: "Linja kan bare flyttes til et kort på samme prosjekt" });
+      // Runde 23 funn 4 (Kenneth 01.12: paret beholdes som par): etter prosjektbytte på kort B står
+      // paret i to prosjekter. Bare mellom kortene i et «Del opp»-par flyttes linja over, med samme
+      // tilgang på målprosjektet; den føres da på målkortets prosjekt (`mal.projectId`).
+      const g = (await lastAngreGrunnlag(ctx, [sheet.id])).get(sheet.id);
+      const fra = kilde.kortId;
+      const erPar =
+        !!g && !!fra && delOppParFra(g).some((p) => (p.kortIdA === fra && p.kortIdB === input.tilKortId) || (p.kortIdB === fra && p.kortIdA === input.tilKortId));
+      if (!erPar || malNokkel.projectId === null) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Linja kan bare flyttes til et kort på samme prosjekt" });
+      }
+      await krevDelJobbTilgang(ctx, sheet, malNokkel.projectId, "Kun innsendte dagssedler kan rettes");
     }
     // D2h: også en attestert vare i målkortet stopper flyttingen (varen har ingen status-kolonne).
     const malVarer = await ctx.prismaVarelager.vareforbruk.findMany({
@@ -1763,6 +1779,8 @@ async function flyttLinje(
     }
     const mal = {
       kortId: input.tilKortId,
+      // Runde 23 funn 4: linja føres på målkortets prosjekt (lik kildens utenom et par i to prosjekter).
+      projectId: malNokkel.projectId ?? kilde.projectId,
       externalCostObjectId: malNokkel.externalCostObjectId ?? null,
       byggeplassId: malNokkel.byggeplassId ?? null,
     };
@@ -1815,7 +1833,6 @@ async function flyttLinje(
         const ny = await vtx.vareforbruk.create({
           data: {
             dato: v.dato,
-            projectId: v.projectId,
             vareId: v.vareId,
             antall: mengde,
             // Delt linje er retting, ikke en ny linje: den arver hvem som førte den.
@@ -1848,7 +1865,7 @@ async function flyttLinje(
           etterPrRad[a.id] = korrigerbareVerdier("maskin", a);
           const b = await tx.sheetMachine.create({
             data: {
-              sheetId: o.sheetId, vehicleId: o.vehicleId, projectId: o.projectId, fraTid: o.fraTid, tilTid: o.tilTid,
+              sheetId: o.sheetId, vehicleId: o.vehicleId, fraTid: o.fraTid, tilTid: o.tilTid,
               timer: delvis.tilB, attestertStatus: o.attestertStatus, parentRadId: o.id, ...mal, sheetTimerId,
             },
           });
@@ -1871,7 +1888,7 @@ async function flyttLinje(
           etterPrRad[a.id] = korrigerbareVerdier("tillegg", a);
           const b = await tx.sheetTillegg.create({
             data: {
-              sheetId: o.sheetId, tilleggId: o.tilleggId, projectId: o.projectId, utenProsjekt: o.utenProsjekt,
+              sheetId: o.sheetId, tilleggId: o.tilleggId, utenProsjekt: o.utenProsjekt,
               antall: delvis.tilB, kommentar: o.kommentar, attestertStatus: o.attestertStatus, parentRadId: o.id,
               sheetTimerId: o.sheetTimerId, ...data,
             },
@@ -6485,6 +6502,8 @@ export const dagsseddelRouter = router({
       const delOppInfo = await delOppKortInfo(ctx, [sheet.id], venterFor(true));
       const eierRedigerer = sheet.userId === ctx.userId && erRedigerbar(sheet.status);
       const delOpp = { par: delOppInfo.par, delt: delOppInfo.delt, angre: eierRedigerer ? delOppInfo.angre : new Map<string, string[]>() };
+      // Runde 23 funn 6: «Delt av {navn} {tid}» på begge halvdelene — bare til eieren (som korrigeringene).
+      const deltAv = sheet.userId === ctx.userId ? await deltAvFor(ctx.prisma, delOppInfo.delt.get(sheet.id) ?? [], sheet.userId) : {};
       return {
         ...sheet,
         aktivitet,
@@ -6505,7 +6524,8 @@ export const dagsseddelRouter = router({
         // Kortparene fra «Del opp» (A/B), lest fra loggen — vises også etter omlasting.
         delOppPar: delOpp.par.get(sheet.id) ?? [],
         // Runde 22 (c1): de delte linjene («A [x] · B y»).
-        deltLinjer: delOpp.delt.get(sheet.id) ?? [],
+        deltLinjer: deltLinjerUt(delOpp.delt.get(sheet.id) ?? []),
+        deltAv,
       };
     }),
 
@@ -6558,6 +6578,8 @@ export const dagsseddelRouter = router({
       // prosjekt-referanse ikke etterlater en sedel uten rad.
       if (input.projectId) {
         await verifiserProsjekterTilhørerFirma([input.projectId], orgId);
+        // Runde 24 steg 8: arbeideren som fører egne timer — medlem eller internt prosjekt.
+        await verifiserArbeiderProsjekter(ctx.userId, ctx.userId, [input.projectId], orgId);
         // Ordre (12): første rad får sedelens byggeplass — den må høre til radens
         // prosjekt. Sjekket før upserten, så en avvist sedel ikke blir liggende.
         await krevByggeplassIProsjekt(input.byggeplassId, input.projectId);
@@ -6845,6 +6867,8 @@ export const dagsseddelRouter = router({
       if (projectId) {
         // Fase 1b: firma-grense på rad-projectId (lukker cross-firma-lekkasje).
         await verifiserProsjekterTilhørerFirma([projectId], sheet.organizationId);
+        // Runde 24 steg 8: arbeideren som fører egne timer — medlem eller internt prosjekt.
+        await verifiserArbeiderProsjekter(ctx.userId, sheet.userId, [projectId], sheet.organizationId);
         // Ordre (10): byggeplassen må høre til radens prosjekt.
         await krevByggeplassIProsjekt(input.byggeplassId, projectId);
         // Gate (34): underprosjektet må høre til radens prosjekt og sedelens firma.
@@ -7176,6 +7200,8 @@ export const dagsseddelRouter = router({
       if (!lonnsart) throw new TRPCError({ code: "BAD_REQUEST", message: "Lønnsart finnes ikke i firmaets katalog" });
       if (!aktivitet) throw new TRPCError({ code: "BAD_REQUEST", message: "Aktivitet finnes ikke i firmaets katalog" });
       await verifiserProsjekterTilhørerFirma([input.projectId], sheet.organizationId);
+      // Runde 24 steg 8: arbeideren som fører egne timer — medlem eller internt prosjekt.
+      await verifiserArbeiderProsjekter(ctx.userId, sheet.userId, [input.projectId], sheet.organizationId);
       await krevByggeplassIProsjekt(input.byggeplassId, input.projectId);
       await krevEcoerIProsjekt([input], sheet.organizationId);
 
@@ -7567,6 +7593,8 @@ export const dagsseddelRouter = router({
       }
       if (nyttProsjektId) {
         await verifiserProsjekterTilhørerFirma([nyttProsjektId], sheet.organizationId);
+        // Runde 24 steg 8: arbeideren som fører egne timer — medlem eller internt prosjekt.
+        await verifiserArbeiderProsjekter(ctx.userId, sheet.userId, [nyttProsjektId], sheet.organizationId);
         await verifiserProsjektmedlem(ctx.userId, nyttProsjektId);
         // Utelatt byggeplass/underprosjekt = radens — de må høre til det nye prosjektet
         // (ingen stille tømming; pennen sender alle tre).
@@ -8235,6 +8263,8 @@ export const dagsseddelRouter = router({
       await krevTimerAktivert(sheet.organizationId);
       await sjekkAldersgrense(sheet.organizationId, sheet.status, sheet.dato);
       await verifiserProsjekterTilhørerFirma([input.projectId], sheet.organizationId);
+      // Runde 24 steg 8: arbeideren som fører egne timer — medlem eller internt prosjekt.
+      await verifiserArbeiderProsjekter(ctx.userId, sheet.userId, [input.projectId], sheet.organizationId);
       await krevByggeplassIProsjekt(input.byggeplassId, input.projectId);
 
       const forste = await ctx.prismaTimer.sheetTimer.findFirst({
@@ -8418,6 +8448,8 @@ export const dagsseddelRouter = router({
         Array.from(new Set(raderMedProsjekt.map((r) => r.projectId))),
         sheet.organizationId,
       );
+      // Runde 24 steg 8: arbeideren som fører egne timer — medlem eller internt prosjekt.
+      await verifiserArbeiderProsjekter(ctx.userId, sheet.userId, raderMedProsjekt.map((r) => r.projectId), sheet.organizationId);
       // Ordre (12): byggeplassen må høre til radens prosjekt (samme grense som ordre 10).
       await krevByggeplasserIProsjekt(raderMedProsjekt);
       const lonnsartIder = Array.from(new Set(alleRader.map((r) => r.lonnsartId)));
@@ -8947,6 +8979,8 @@ export const dagsseddelRouter = router({
       await sjekkAldersgrense(sheet.organizationId, sheet.status, sheet.dato);
       // H3: samme firma-grense på rad-projectId som tilfoyTimerRad.
       await verifiserProsjekterTilhørerFirma([input.projectId], sheet.organizationId);
+      // Runde 24 steg 8: arbeideren som fører egne timer — medlem eller internt prosjekt.
+      await verifiserArbeiderProsjekter(ctx.userId, sheet.userId, [input.projectId], sheet.organizationId);
       // Retur 1 runde 6: koblet tillegg får timeradens underprosjekt (utledes, avvises ikke).
       input = await medArvetTimeradEco(ctx.prismaTimer, input, input.sheetTimerId);
       // Prosjektkortet: byggeplass og underprosjekt må høre til radens prosjekt.
@@ -9091,6 +9125,8 @@ export const dagsseddelRouter = router({
       const data: Prisma.SheetTilleggUpdateInput = {};
       if (prosjektEndres) {
         if (!nyUten) await verifiserProsjekterTilhørerFirma([nyttProsjekt as string], sheet.organizationId);
+        // Runde 24 steg 8: arbeideren som fører egne timer — medlem eller internt prosjekt.
+        await verifiserArbeiderProsjekter(ctx.userId, sheet.userId, nyUten ? [] : [nyttProsjekt as string], sheet.organizationId);
         data.projectId = nyttProsjekt;
         data.utenProsjekt = nyUten;
       }
@@ -9339,6 +9375,8 @@ export const dagsseddelRouter = router({
         krevIngenStedUtenProsjekt(input);
       } else {
         await verifiserProsjekterTilhørerFirma([projectId], sheet.organizationId);
+        // Runde 24 steg 8: arbeideren som fører egne timer — medlem eller internt prosjekt.
+        await verifiserArbeiderProsjekter(ctx.userId, sheet.userId, [projectId], sheet.organizationId);
         // Retur 1 runde 6: koblet utlegg får timeradens underprosjekt (utledes, avvises ikke).
         input = await medArvetTimeradEco(ctx.prismaTimer, input, input.sheetTimerId);
         // RETUR 6 punkt 7: utlegg på en reise står på reisens byggeplass, ikke klientens.
@@ -10167,7 +10205,7 @@ export const dagsseddelRouter = router({
           utenProsjektAttesteresAv: utenProsjektAttesteresAv(s.timer, fravaerRett.get(s.id) ?? false),
           angreDelOppKort: angreKort.get(s.id) ?? [],
           delOppPar: delOpp.par.get(s.id) ?? [],
-          deltLinjer: delOpp.delt.get(s.id) ?? [],
+          deltLinjer: deltLinjerUt(delOpp.delt.get(s.id) ?? []),
           lagtTil: lagtTilFor(lagtTilPrSedel.get(s.id), [s.timer, s.tillegg, s.maskiner, s.utlegg, kort.varer.get(s.id) ?? []]),
           // w7 (B15): sedelen er den innloggedes egen og firmaet sier Nei — PC/telefon skjuler knappene.
           egneTimer: egne.has(s.id),
@@ -10624,7 +10662,7 @@ export const dagsseddelRouter = router({
         // D2h: kortene som får «↶ Angre del opp».
         ...(await (async () => {
           const d = await delOppKortInfo(ctx, [sheet.id]);
-          return { angreDelOppKort: d.angre.get(sheet.id) ?? [], delOppPar: d.par.get(sheet.id) ?? [], deltLinjer: d.delt.get(sheet.id) ?? [] };
+          return { angreDelOppKort: d.angre.get(sheet.id) ?? [], delOppPar: d.par.get(sheet.id) ?? [], deltLinjer: deltLinjerUt(d.delt.get(sheet.id) ?? []) };
         })()),
         // w7 (B15): sedelen er den innloggedes egen og firmaet sier Nei — lesing er lov (B18 A).
         egneTimer: (await egneSperredeSedler([sheet], ctx.userId)).has(sheet.id),
@@ -10911,12 +10949,11 @@ export const dagsseddelRouter = router({
         throw nokkelFeil("BAD_REQUEST", JOBB_DELING_FEILTEKST[plan.feil], JOBB_DELING_FEILNOKKEL[plan.feil]);
       }
 
-      // Punkt 2 (Kenneth 2026-11-30 «1 ja») opphever § 8.22: tillegg, utlegg, vare og reise følger
-      // tiden (`fordelVedDelJobb`), maskin følger vinduet. Skrivingen skjer i to steg: delingen kobler
-      // først linjene på rader som går til B om til en rad i A (som før — ellers drar K6 og
-      // `sikreVareKortId` dem til B uten logg), og deretter flyttes linjene som følger B med
-      // `flyttLinje`, som logger hvert flytt. Da angrer «↶ Angre del opp» dem som andre flytt.
-      // Raden i A velges som for en maskin uten gyldig kobling (`velgTimeradForMaskin`).
+      // Runde 23 funn 10: tillegg, utlegg og vare blir i A (brukeren fordeler selv); bare reisen
+      // følger tiden (`fordelVedDelJobb`), maskin følger vinduet. Delingen kobler linjene på rader
+      // som går til B om til en rad i A (ellers drar K6 og `sikreVareKortId` dem til B uten logg),
+      // og deretter flyttes reisen som følger B med `flyttLinje`, som logger flyttet. Raden i A
+      // velges som for en maskin uten gyldig kobling (`velgTimeradForMaskin`).
       const tilB = new Set(plan.tilB);
       const deltA = new Map(plan.delt.map((d) => [d.id, d] as const));
       const raderIA = timer
@@ -11054,33 +11091,14 @@ export const dagsseddelRouter = router({
         };
       }
 
-      // Linjene som kan følge B (punkt 2), lest før skrivingen: koblingen de har nå.
-      const [folgTillegg, folgUtlegg, folgVarer] = await Promise.all([
-        pt.sheetTillegg.findMany({
-          where: { sheetId: sheet.id, kortId: input.kortId, attestertStatus: { not: "erstattet" } },
-          select: { id: true, sheetTimerId: true },
-          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-        }),
-        pt.sheetUtlegg.findMany({
-          where: { sheetId: sheet.id, kortId: input.kortId, projectId: { not: null } },
-          select: { id: true, sheetTimerId: true },
-          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-        }),
-        ctx.prismaVarelager.vareforbruk.findMany({
-          where: { dagsseddelId: sheet.id, kortId: input.kortId },
-          select: { id: true, sheetTimerId: true, antall: true, attestertSnapshot: true },
-          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-        }),
-      ]);
-
       const nyKortId = randomUUID();
       const naa = new Date();
       const originaler = new Map(timer.map((r) => [r.id, r]));
-      // Del B av hver delte rad — en linje koblet til den delte raden kobles hit når den følger B.
-      const bDelFor = new Map<string, string>();
       // w15g (RETUR, gate 120): verdiene hver rad fikk, pr. rad-id — «etter» i arbeiderens merke.
       const etterPrRad: Record<string, Record<string, string | number | null>> = {};
       const maskinDelt: { id: string; timerA: number; timerB: number; nyId: string | null }[] = [];
+      let tilleggOmkoblet: { id: string; fraSheetTimerId: string | null }[] = [];
+      let utleggOmkoblet: { id: string; fraSheetTimerId: string | null }[] = [];
       await pt.$transaction(async (tx) => {
         const raderIB: Parameters<typeof velgTimeradForMaskin>[1][number][] = [];
         const maskinFoer = await lesMaskinJobbTilstand(tx, ctx.prismaMaskin, sheet.id);
@@ -11121,7 +11139,6 @@ export const dagsseddelRouter = router({
             },
           });
           etterPrRad[delB.id] = korrigerbareVerdier("timer", delB);
-          bDelFor.set(o.id, delB.id);
           raderIB.push({ id: delB.id, kortId: nyKortId, projectId: delB.projectId, timer: d.timerB, erReise: false, attestertStatus: "pending", fraTid: delB.fraTid, tilTid: delB.tilTid });
         }
         if (plan.tilB.length > 0) {
@@ -11179,6 +11196,11 @@ export const dagsseddelRouter = router({
         if (plan.tilB.length > 0) {
           const hvorB = { sheetId: sheet.id, sheetTimerId: { in: plan.tilB } };
           const radIA = radIAFor({});
+          // Runde 23 funn 10: koblingen før delingen logges, så «↶ Angre del opp» setter den tilbake
+          // (linjene blir nå i A og flyttes ikke lenger til B, der flyttet logget den).
+          const omk = (l: { id: string; sheetTimerId: string | null }) => ({ id: l.id, fraSheetTimerId: l.sheetTimerId });
+          tilleggOmkoblet = (await tx.sheetTillegg.findMany({ where: hvorB, select: { id: true, sheetTimerId: true } })).map(omk);
+          utleggOmkoblet = (await tx.sheetUtlegg.findMany({ where: hvorB, select: { id: true, sheetTimerId: true } })).map(omk);
           await tx.sheetTillegg.updateMany({ where: hvorB, data: { sheetTimerId: radIA } });
           await tx.sheetUtlegg.updateMany({ where: hvorB, data: { sheetTimerId: radIA } });
         }
@@ -11228,6 +11250,8 @@ export const dagsseddelRouter = router({
               kortIdB: nyKortId,
               maskinOmkoblet: maskinOmkobling.map((m) => ({ id: m.id, fraSheetTimerId: m.fraSheetTimerId })),
               vareOmkoblet,
+              tilleggOmkoblet,
+              utleggOmkoblet,
               maskinDelt,
               etterPrRad,
             },
@@ -11237,36 +11261,11 @@ export const dagsseddelRouter = router({
         // Ikke-blokkerende — delingen er allerede lagret.
       }
 
-      // Punkt 2: linjene som følger B, flyttes etter delingen (loggen etter `del_jobb`).
-      const radDel = (id: string) => {
-        const d = deltA.get(id);
-        if (d) return { timerA: d.timerA, timerB: d.timerB };
-        const r = originaler.get(id);
-        if (!r) return null;
-        return tilB.has(id) ? { timerA: 0, timerB: Number(r.timer) } : { timerA: Number(r.timer), timerB: 0 };
-      };
-      const folger = fordelVedDelJobb({
-        projectId,
-        delA,
-        delB,
-        radDel,
-        tillegg: folgTillegg,
-        utlegg: folgUtlegg,
-        varer: folgVarer.filter((v) => v.attestertSnapshot === null).map((v) => ({ id: v.id, sheetTimerId: v.sheetTimerId, antall: Number(v.antall) })),
-        reiser: folgReiser,
-      });
-      const kobletFor = new Map<string, string | null>(
-        [...folgTillegg, ...folgUtlegg, ...folgVarer].map((l) => [l.id, l.sheetTimerId] as const),
-      );
-      const flytt = async (radType: FlyttLinjeInput["radType"], radId: string, mengde?: number) => {
-        const fra = kobletFor.get(radId) ?? null;
-        const kobleTil = fra ? (tilB.has(fra) ? fra : bDelFor.get(fra)) : undefined;
-        await flyttLinje(ctx, { sheetId: sheet.id, radType, radId, tilKortId: nyKortId, mengde }, { kobleTil, fraSheetTimerId: fra });
-      };
-      for (const id of folger.tillegg) await flytt("tillegg", id);
-      for (const id of folger.utlegg) await flytt("utlegg", id);
-      for (const id of folger.reiser) await flytt("reise", id);
-      for (const v of folger.varer) await flytt("vare", v.id, v.mengde);
+      // Runde 23 funn 10 (Kenneth 01.12 «ja, bestill … 10»): «Del opp» fordeler ingenting automatisk.
+      // Vare, tillegg, utlegg (og maskin, over) blir i kort A — brukeren fordeler selv med
+      // delingsfeltet. Bare reisen følger tiden (ut → A, retur → B), flyttet etter delingen med
+      // `flyttLinje` (loggen etter `del_jobb`), så «↶ Angre del opp» angrer den som andre flytt.
+      for (const id of reiserTilB) await flyttLinje(ctx, { sheetId: sheet.id, radType: "reise", radId: id, tilKortId: nyKortId }, { fraSheetTimerId: null });
       return { kortIdB: nyKortId, delt: plan.delt.length, flyttet: plan.tilB.length, forhandsvisning: null };
     }),
 
@@ -11533,7 +11532,11 @@ export const dagsseddelRouter = router({
             etterPrRad[ny.id] = korrigerbareVerdier("tillegg", ny);
           } else if (l.radType === "reise") {
             await hist("timer", await tx.sheetTimer.findUniqueOrThrow({ where: { id: l.id } }));
-            const ny = await tx.sheetTimer.update({ where: { id: l.id }, data: aMal });
+            // Runde 23 funn 2: tidene fra før reisen ble flyttet til B (prosjektbyttet kan ha endret dem).
+            const ny = await tx.sheetTimer.update({
+              where: { id: l.id },
+              data: { ...aMal, ...reiseTiderFra(snapshotEtter(g.historikk, "timer", l.id, o.ved)) },
+            });
             etterPrRad[ny.id] = korrigerbareVerdier("timer", ny);
           } else if (l.radType === "utlegg") {
             const u = await tx.sheetUtlegg.findUniqueOrThrow({ where: { id: l.id }, select: { sheetTimerId: true } });
@@ -11543,17 +11546,21 @@ export const dagsseddelRouter = router({
             });
           }
         }
+        // Runde 23 funn 10: tillegg og utlegg koblet om til A ved delingen får koblingen fra før.
+        for (const l of o.tilleggOmkoblet) {
+          if (!l.fraSheetTimerId || !aIder.has(l.fraSheetTimerId)) continue;
+          await tx.sheetTillegg.updateMany({ where: { id: l.id, sheetId: sheet.id, kortId: o.kortIdA }, data: { sheetTimerId: l.fraSheetTimerId } });
+        }
+        for (const l of o.utleggOmkoblet) {
+          if (!l.fraSheetTimerId || !aIder.has(l.fraSheetTimerId)) continue;
+          await tx.sheetUtlegg.updateMany({ where: { id: l.id, sheetId: sheet.id, kortId: o.kortIdA }, data: { sheetTimerId: l.fraSheetTimerId } });
+        }
         await synkroniserHodePause(tx, sheet.id);
         await sikreKortId(tx, sheet.id);
         await krevIngenNyeMaskinBrudd(tx, ctx.prismaMaskin, sheet.id, maskinFoer);
 
         // Varene i SAMME transaksjon, sist (som jobb-sted): rå SQL på `tx` — timer og varelager er to
         // klienter mot samme database, og `sikreKortId` over retter vare-kort-id på egen tilkobling.
-        for (const vo of o.vareOmkoblet) {
-          if (!vo.fraSheetTimerId || !aIder.has(vo.fraSheetTimerId)) continue;
-          await tx.$executeRaw`UPDATE "varelager"."vareforbruk" SET "sheet_timer_id" = ${vo.fraSheetTimerId}, "updated_at" = now()
-            WHERE "id" = ${vo.id} AND "dagsseddel_id" = ${sheet.id} AND "kort_id" = ${o.kortIdA}`;
-        }
         const vareRad = radIA({});
         for (const l of v.plan.innFlyttet) {
           if (l.radType !== "vare") continue;
@@ -11571,6 +11578,13 @@ export const dagsseddelRouter = router({
                   "byggeplass_id" = ${aMal.byggeplassId}, "sheet_timer_id" = ${kobling(l, vareRad)}, "updated_at" = now()
               WHERE "id" = ${l.id}`;
           }
+        }
+        // Koblingen varen hadde før delingen — etter linjene som kom tilbake fra B (runde 23 funn 10:
+        // en vare som ble koblet om i A og så flyttet for hånd, får koblingen fra før delingen).
+        for (const vo of o.vareOmkoblet) {
+          if (!vo.fraSheetTimerId || !aIder.has(vo.fraSheetTimerId)) continue;
+          await tx.$executeRaw`UPDATE "varelager"."vareforbruk" SET "sheet_timer_id" = ${vo.fraSheetTimerId}, "updated_at" = now()
+            WHERE "id" = ${vo.id} AND "dagsseddel_id" = ${sheet.id} AND "kort_id" = ${o.kortIdA}`;
         }
       });
       await touchSedel(pt, sheet.id);
@@ -12743,6 +12757,8 @@ export const dagsseddelRouter = router({
         sum: originalSum,
         utenProsjekt: (original as { utenProsjekt?: boolean }).utenProsjekt === true,
       });
+      // Runde 24 steg 8: eierens nye deler — medlem eller internt prosjekt.
+      await verifiserArbeiderProsjekter(ctx.userId, sheet.userId, (input.nyeRader as { projectId?: string | null }[]).map((r) => r.projectId), sheet.organizationId);
 
       // Kort-id (spec § 4.3): delene beholder originalens id når nøkkelen er lik; `egetKort`
       // gir ny id; ellers regel 3 (sikreKortId etter skrivingen). Reise likeså (§ 8.22 punkt 3).
@@ -15226,6 +15242,8 @@ export const dagsseddelRouter = router({
         await verifiserKjoretoyTilhørerFirma(input.vehicleId, sheet.organizationId);
         // POST (14): firma-grense på rad-projectId — som tilfoyTimerRad.
         await verifiserProsjekterTilhørerFirma([input.projectId], sheet.organizationId);
+        // Runde 24 steg 8: arbeideren som fører egne timer — medlem eller internt prosjekt.
+        await verifiserArbeiderProsjekter(ctx.userId, sheet.userId, [input.projectId], sheet.organizationId);
         // Ordre (10): byggeplassen må høre til radens prosjekt.
         await krevByggeplassIProsjekt(input.byggeplassId, input.projectId);
         // POST (14): underprosjektet må høre til radens prosjekt og sedelens firma.

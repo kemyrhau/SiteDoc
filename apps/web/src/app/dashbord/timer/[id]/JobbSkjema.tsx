@@ -62,6 +62,14 @@ export { nyReiseTid, type SkjemaReise } from "@/components/timer/del-opp/StedVel
 
 type Lagring = "ingen" | "lagrer" | "lagret" | "feil";
 
+/**
+ * Runde 23 funn 3: «Send dagen» sperres av ulagrede kort som finnes på dagen. Et kort som er borte
+ * (angre del opp, jobben flyttet og fikk ny kort-id) kan ikke lagres og sperrer ikke.
+ */
+export function ulagretPaaDagen(ulagrede: ReadonlySet<string>, kortPaaDagen: readonly string[]): boolean {
+  return kortPaaDagen.some((id) => ulagrede.has(id));
+}
+
 export function JobbSkjema({
   sheetId,
   kortId,
@@ -82,6 +90,7 @@ export function JobbSkjema({
   onAapneVindu,
   rader47,
   onUlagret,
+  dataNokkel = "",
   tidsrundingMinutter = null,
   byggeplassId = null,
   stedValg,
@@ -126,6 +135,11 @@ export function JobbSkjema({
   rader47: readonly SkjemaRad47[];
   /** Noe i skjemaet er ikke lagret (ugyldig felt eller feilet lagring). */
   onUlagret: (kortId: string, ulagret: boolean) => void;
+  /**
+   * Runde 23 funn 3: jobbens rader slik serveren har dem (arbeid, maskin, vare). Endres den mens
+   * en lagring står som avvist, prøves lagringen én gang til (verdien kan være rettet et annet sted).
+   */
+  dataNokkel?: string;
   /** Firmaets tidsrunding (som timevinduet): Fra/Til rundes ved blur, klokkevelgerens steg. */
   tidsrundingMinutter?: number | null;
   /** Jobbens byggeplass (hodet). */
@@ -302,7 +316,13 @@ export function JobbSkjema({
 
   // `visTekst: false`: feilen står allerede der handlingen skjedde (stedvalget, `StedVelger`);
   // nederst står da bare «Ikke lagret · Prøv igjen», uten å gjenta teksten.
-  const ferdig = async (oppdatert: Promise<unknown>, o: { visTekst?: boolean } = {}) => {
+  // Runde 23 funn 3: hva siste lagring gjaldt — bare tid og beskrivelse prøves på nytt av seg selv.
+  const sisteLagring = useRef<"tid" | "flytt">("tid");
+  const ferdig = async (
+    oppdatert: Promise<unknown>,
+    o: { visTekst?: boolean; gjelder?: "tid" | "flytt" } = {},
+  ) => {
+    sisteLagring.current = o.gjelder ?? "tid";
     setLagring("lagrer");
     setServerFeil(null);
     let ok = false;
@@ -408,6 +428,7 @@ export function JobbSkjema({
         await flyttEco.mutateAsync({ sheetId, kortId, externalCostObjectId: nyId });
         ventendeEco.current = null;
       })(),
+      { gjelder: "flytt" },
     );
   };
 
@@ -423,6 +444,34 @@ export function JobbSkjema({
     if (tidEndret || avvik || !l1) lagreTiden();
     if (beskrivelseEndret) lagreBeskrivelse();
   };
+
+  // Runde 23 funn 3: avvist lagring (f.eks. «maskin 4 t, arbeid 3,5 t») og verdien rettes et annet
+  // sted (maskinvinduet, timevinduet). Jobbens data endres da, og lagringen prøves én gang til:
+  // er verdien gyldig nå, lagres den og feilen og sperren forsvinner; avvises den, står den nye
+  // feilen. Står feltene som det lagrede, er det ingenting å lagre. Uendrede data (selve avvisningen
+  // henter skjermen på nytt) gir ingen ny lagring. Feilet sted- eller underprosjektflytting er
+  // brukerens valg og venter på «Prøv igjen».
+  const feilNokkel = useRef<string | null>(null);
+  useEffect(() => {
+    feilNokkel.current = lagring === "feil" ? dataNokkel + lagretNokkel : null;
+    // Bare når lagringen skifter tilstand: nøkkelen der avvisningen skjedde.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lagring]);
+  useEffect(() => {
+    const nokkel = dataNokkel + lagretNokkel;
+    if (lagring !== "feil" || feilNokkel.current === null || feilNokkel.current === nokkel) return;
+    if (sisteLagring.current !== "tid") return;
+    feilNokkel.current = nokkel;
+    if (!tidEndret && !avvik && !beskrivelseEndret && !!l1) {
+      setLagring("ingen");
+      setServerFeil(null);
+      return;
+    }
+    if (tidEndret || avvik || !l1) lagreTiden();
+    if (beskrivelseEndret) lagreBeskrivelse();
+    // Bare når serverens data for jobben endres.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dataNokkel, lagretNokkel]);
 
   const gul = !!kilde && !beroert;
   const felt = (feil: boolean) =>
@@ -497,7 +546,7 @@ export function JobbSkjema({
           reiser={stedValg.reiser}
           nyKjoretid={stedValg.nyKjoretid}
           disabled={lagring === "lagrer"}
-          kjor={(arbeid) => ferdig(arbeid, { visTekst: false })}
+          kjor={(arbeid) => ferdig(arbeid, { visTekst: false, gjelder: "flytt" })}
           onFlyttet={stedValg.onFlyttet}
           provIgjenRef={stedProvIgjen}
           radKlasse={rad}

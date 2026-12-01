@@ -1293,14 +1293,15 @@ export type FlyttKandidat = {
  * D2b: kortene en linje i `kilde` kan flyttes til — andre kort på samme dagsseddel og samme
  * prosjekt, med ekte kort-id, der alle linjene venter. Det samme sjekker serveren
  * (`flyttLinjeTilKort`); lista styrer bare hvilken knapp som vises. Står kilden i et par
- * (`partnerKortId`), er bare partneren et mål. Brukes av attesteringen (`flyttMaal`) og
- * prosjektkortet (`page.tsx`).
+ * (`partnerKortId`), er bare partneren et mål — også når prosjektbytte har gitt kort B et annet
+ * prosjekt (runde 23 funn 4, Kenneth 01.12: paret beholdes som par; linja føres på hvert korts
+ * prosjekt). Brukes av attesteringen (`flyttMaal`) og prosjektkortet (`page.tsx`).
  */
 export function velgFlyttMaal(kilde: Pick<FlyttKandidat, "kortId" | "nokkel" | "sheetId" | "projectId">, kandidater: readonly FlyttKandidat[], partnerKortId: string | null = null): FlyttMaal[] {
   if (kilde.projectId === null || kilde.kortId === null) return [];
   return kandidater.flatMap((k) =>
-    k.nokkel === kilde.nokkel || k.sheetId !== kilde.sheetId || k.projectId !== kilde.projectId || k.kortId === null || !k.alleVenter ||
-    (partnerKortId !== null && k.kortId !== partnerKortId)
+    k.nokkel === kilde.nokkel || k.sheetId !== kilde.sheetId || k.kortId === null || !k.alleVenter ||
+    (partnerKortId !== null ? k.kortId !== partnerKortId : k.projectId !== kilde.projectId)
       ? []
       : [{ kortId: k.kortId, nokkel: k.nokkel, navn: k.navn, harTimerad: k.harTimerad }],
   );
@@ -1315,7 +1316,7 @@ export function flyttMaalNavn(under: string | null | undefined, utenTekst: strin
 }
 
 /** D2b i attesteringen (skissen `d2ab-losning.png`): `velgFlyttMaal` over dagens kort. */
-export function flyttMaal(kort: AttKort, dagensKort: readonly AttKort[], utenTekst: string): FlyttMaal[] {
+export function flyttMaal(kort: AttKort, dagensKort: readonly AttKort[], utenTekst: string, partnerKortId: string | null = null): FlyttMaal[] {
   return velgFlyttMaal(
     { kortId: kortIdAv(kort), nokkel: kort.nokkel, sheetId: kort.sheetId, projectId: kort.projectId },
     dagensKort.map((k) => {
@@ -1332,6 +1333,7 @@ export function flyttMaal(kort: AttKort, dagensKort: readonly AttKort[], utenTek
         navn: flyttMaalNavn(k.underprosjekt?.split(" · ")[0]?.trim(), utenTekst, arbeid.map((l) => l.linje.fraTid), arbeid.map((l) => l.linje.tilTid)),
       };
     }),
+    partnerKortId,
   );
 }
 

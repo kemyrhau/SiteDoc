@@ -60,7 +60,7 @@ function OppsettVeiviser() {
   const orgId = valgtFirma?.id;
   const [feil, setFeil] = useState<string | null>(null);
 
-  const { data: status, isLoading } = trpc.timer.onboarding.status.useQuery(
+  const { data: status, isLoading, error } = trpc.timer.onboarding.status.useQuery(
     { organizationId: orgId! },
     { enabled: !!orgId },
   );
@@ -88,6 +88,16 @@ function OppsettVeiviser() {
   function gåTil(stegId: string) {
     setFeil(null);
     router.push(`${pathname}?steg=${stegId}`);
+  }
+
+  // Runde 23 funn 8: feiler statusen (f.eks. tilgang til firmaet), står serverens feil — ikke en
+  // spinner uten slutt. Hvem som får se Oppsett, er uendret.
+  if (error && !status) {
+    return (
+      <p role="alert" data-oppsett-feil="" className="py-12 text-center text-sm text-red-600">
+        {error.message}
+      </p>
+    );
   }
 
   if (isLoading || !status || !aktivSteg) {

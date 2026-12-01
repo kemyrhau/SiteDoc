@@ -131,6 +131,13 @@ export function jobbensTidsrom(rader: readonly { fraTid: string | null; tilTid: 
   return { fra: fraMin(Math.min(...fra)), til: fraMin(Math.max(...til)) };
 }
 
+/** Runde 23 funn 5: jobbens Fra–til (første start, siste slutt) — null uten klokkeslett. */
+function jobbFraTil(rader: readonly { fraTid?: string | null; tilTid?: string | null }[]): { fra: string; til: string } | null {
+  const fra = rader.map((r) => r.fraTid).filter((x): x is string => !!x).sort()[0];
+  const til = rader.map((r) => r.tilTid).filter((x): x is string => !!x).sort().at(-1);
+  return fra && til ? { fra, til } : null;
+}
+
 export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, lonnsarter, tidsrunding = null, onRedigerJobb, onEndret, onLukk, prosjektKontekst, parRolle, onDelt, onAngret, flyttMaal = [], onFlyttet }: Props) {
   const { t } = useTranslation();
   const [feil, setFeil] = useState<string | null>(null);
@@ -384,6 +391,9 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
           aktivitetId: forste?.aktivitetId ?? null,
           dato: sedel.dato,
           arbeiderNavn: sedel.ansatt?.name ?? null,
+          // Runde 23 funn 5: reisens forslag regnes av dagen og jobbens Fra–til (som arbeiderens vindu).
+          dagsrader: sedel.timer.map((r) => ({ fraTid: r.fraTid ?? null, tilTid: r.tilTid ?? null, erReise: r.erReise === true })),
+          jobbTid: jobbFraTil(timerLinjer.map((l) => l.kilde.rad)),
         }
       : null;
   const leggTil = (type: LeggTilType) =>

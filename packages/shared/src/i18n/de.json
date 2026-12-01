@@ -6301,6 +6301,8 @@
   "timer.kortMal.nyttUtlegg": "+ Kosten",
   "timer.korrigert.lagtTilAvMedTid": "Hinzugefügt von {{navn}} {{tid}}",
   "timer.korrigert.lagtTilVedAttesteringMedTid": "Während der Genehmigung hinzugefügt {{tid}}",
+  "timer.korrigert.deltAvMedTid": "Geteilt durch {{navn}} {{tid}}",
+  "timer.korrigert.deltVedAttesteringMedTid": "Aufteilung während der Genehmigung {{tid}}",
   "timer.attestering.leggTil.velg": "Wählen",
   "timer.attestering.leggTil.antall": "Menge",
   "timer.attestering.leggTil.belop": "Betrag (NOK)",

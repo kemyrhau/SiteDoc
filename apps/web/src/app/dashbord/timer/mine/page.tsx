@@ -152,8 +152,10 @@ export default function MineTimerSide() {
 
   // hentForTimer (Fase 2 / T.10): inkluderer interne prosjekter så navn på
   // ikke-prosjekt-tid-rader resolver i lista (hentMine ville utelatt dem).
+  // Runde 24 steg 8: bare navneoppslag — firmalista, så rader på prosjekter arbeideren ikke er medlem av beholder navnet.
   const { data: prosjekter } = trpc.prosjekt.hentForTimer.useQuery({
     organizationId: orgId,
+    rolle: "navn",
   });
   const prosjektListe = (prosjekter ?? []) as Array<{
     id: string;

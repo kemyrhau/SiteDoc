@@ -133,3 +133,73 @@ describe("(c2b) merket «Lagt til av»", () => {
     expect(b.container.querySelector("[data-lagt-til-merke]")).toBeNull();
   });
 });
+
+describe("runde 23 funn 5 — attestantens «+ Reise» regnes fra arbeiderens oppmøtested", () => {
+  const NOKLER = [
+    "organisasjon.hentArbeidstidDefaults", "oppmotested.hentForFirma", "oppmotested.hentMatriseForFirma",
+    "oppmotePeriode.hentMine", "oppmotePeriode.hentForSedel", "timer.lonnsart.list",
+  ];
+  const fast = (oppmotestedId: string) => ({ id: `p-${oppmotestedId}`, type: "kontor", fast: true, oppmotestedId, projectId: null, fraDato: "2026-01-01", tilDato: null });
+  beforeEach(() => {
+    h.data["organisasjon.hentArbeidstidDefaults"] = {
+      reiseLonnsartId: "lr", reiseGrenser: [], reiseTerskelEnhet: "minutter", reiseTerskelMin: 30, reiseTerskelM: null,
+      reiseUnderTerskelType: "arbeidstid", reiseOverTerskelType: "reisetid",
+    };
+    h.data["oppmotested.hentForFirma"] = [
+      { id: "narvik", navn: "Kontor Narvik", lat: 0, lng: 0, radiusM: 100 },
+      { id: "tromso", navn: "Kontor Tromsø", lat: 0, lng: 0, radiusM: 100 },
+    ];
+    h.data["oppmotested.hentMatriseForFirma"] = [
+      { oppmotestedId: "narvik", byggeplassId: "bp1", kjoretidMin: 60, avstandM: 60000 },
+      { oppmotestedId: "tromso", byggeplassId: "bp1", kjoretidMin: 10, avstandM: 5000 },
+    ];
+    // Den innloggede (attestanten) møter i Tromsø; arbeideren i Narvik.
+    h.data["oppmotePeriode.hentMine"] = { perioder: [fast("tromso")], trengerValg: false };
+    h.data["oppmotePeriode.hentForSedel"] = { perioder: [fast("narvik")] };
+    h.data["timer.lonnsart.list"] = [
+      { id: "l1", navn: "Ordinær", aktiv: true, erStandardvalg: true, type: "ordinaer" },
+      { id: "lr", navn: "Reise", aktiv: true, erStandardvalg: false, type: "ordinaer" },
+    ];
+  });
+  afterEach(() => {
+    for (const k of NOKLER) delete h.data[k];
+  });
+  const JOBB_DAG: LeggTilJobb = { ...JOBB, dagsrader: [{ fraTid: "07:00", tilTid: "15:00", erReise: false }], jobbTid: { fra: "07:00", til: "15:00" } };
+  function aapneReise() {
+    const r = render(
+      <LeggTilLinje type="reise" jobb={JOBB_DAG} lonnsarter={[{ id: "l1", navn: "Ordinær" }, { id: "lr", navn: "Reise" }]} reiseKtx={{ reiseLonnsartId: "lr", grensepunktLonnsartIds: [] }} onLagret={() => {}} />,
+    );
+    fireEvent.click(r.container.querySelector('[data-kort-legg-til="att-reise"]') as HTMLElement);
+    return within(r.container.querySelector('[data-legg-til-skjema="reise"]') as HTMLElement);
+  }
+  const verdi = (s: ReturnType<typeof aapneReise>, navn: string) => (s.getByLabelText(navn) as HTMLInputElement).value;
+
+  it("VAKTTEST runde 23 funn 5: Ut er forvalgt fra arbeiderens oppmøtested (Narvik, 60 min) og lagres med ruten", () => {
+    const s = aapneReise();
+    expect(verdi(s, "timer.attestering.leggTil.fra")).toBe("06:00");
+    expect(verdi(s, "timer.attestering.leggTil.til")).toBe("07:00");
+    fireEvent.click(s.getByRole("button", { name: "timer.attestering.leggTil.leggTil" }));
+    expect(h.kall[0]).toMatchObject({
+      sti: "timer.dagsseddel.tilfoyTimerRad",
+      input: { fraTid: "06:00", tilTid: "07:00", timer: 1, reiseRetning: "ut", reiseOppmotestedId: "narvik", reiseKjoretidMin: 60, reiseAvstandM: 60000, kortId: "kA" },
+    });
+    expect((h.kall[0]!.input as { reiseRegel?: unknown }).reiseRegel).toBeTruthy();
+  });
+
+  it("VAKTTEST runde 23 funn 5: Retur er forvalgt etter jobben (15:00–16:00), og rettet tid står", () => {
+    const s = aapneReise();
+    fireEvent.click(s.getByRole("button", { name: "timer.reise.retning.retur" }));
+    expect(verdi(s, "timer.attestering.leggTil.fra")).toBe("15:00");
+    expect(verdi(s, "timer.attestering.leggTil.til")).toBe("16:00");
+    fireEvent.change(s.getByLabelText("timer.attestering.leggTil.til"), { target: { value: "16:30" } });
+    fireEvent.click(s.getByRole("button", { name: "timer.attestering.leggTil.leggTil" }));
+    expect(h.kall[0]).toMatchObject({ input: { fraTid: "15:00", tilTid: "16:30", timer: 1.5, reiseRetning: "retur", reiseOppmotestedId: "narvik" } });
+  });
+
+  it("negativkontroll: uten periodene (ikke lastet) — ingen forslag og ingen rute, som før", () => {
+    delete h.data["oppmotePeriode.hentForSedel"];
+    const s = aapneReise();
+    expect(verdi(s, "timer.attestering.leggTil.fra")).toBe("");
+    expect(h.kall).toEqual([]);
+  });
+});

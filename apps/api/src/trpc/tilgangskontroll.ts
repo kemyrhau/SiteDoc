@@ -895,6 +895,58 @@ export async function verifiserProsjekterTilhørerFirma(
 }
 
 /**
+ * Runde 24 steg 8 — Kenneth 2026-12-01 «Anbefaling (A)»: «regelen gjelder når arbeideren fører sine
+ * egne timer, i alle veier på web. Arbeideren får velge prosjekter der hen er medlem, pluss interne
+ * prosjekter i eget firma. Lista og lagringen bruker samme regel, så velgeren aldri tilbyr noe
+ * lagringen avviser. Attestanten og firmaadmin beholder firmalista.»
+ *
+ * ÉN regel med to lesere: `prosjekt.hentForTimer` (lista) og `verifiserArbeiderProsjekter`
+ * (skrivevakten). Innenfor firmaregelen (`prosjektTilhørerFirmaWhere`): aktivt prosjektmedlem,
+ * eller internt prosjekt (`type="internt"`) eid av firmaet.
+ */
+export function arbeiderProsjektWhere(userId: string, organizationId: string): Prisma.ProjectWhereInput {
+  return {
+    AND: [
+      prosjektTilhørerFirmaWhere(organizationId),
+      {
+        OR: [
+          { members: { some: { userId, ...aktivtMedlemWhere } } },
+          { type: "internt", primaryOrganizationId: organizationId },
+        ],
+      },
+    ],
+  };
+}
+
+/**
+ * Skrivevakten for arbeiderregelen (`arbeiderProsjektWhere`). Gjelder bare når den innloggede fører
+ * egne timer (`innloggetId === eierId`) og ikke er firmaadmin i firmaet; attestant og firmaadmin
+ * beholder firmaregelen (`verifiserProsjekterTilhørerFirma`, G1) — veien er da uendret. Kaster
+ * FORBIDDEN med prosjektnavnet. Tom liste = no-op.
+ */
+export async function verifiserArbeiderProsjekter(
+  innloggetId: string,
+  eierId: string | null | undefined,
+  projectIds: readonly (string | null | undefined)[],
+  organizationId: string,
+): Promise<void> {
+  if (!eierId || innloggetId !== eierId) return;
+  const unike = Array.from(new Set(projectIds.filter((id): id is string => !!id)));
+  if (unike.length === 0) return;
+  if (await erFirmaAdmin(innloggetId, organizationId)) return;
+  const gyldige = await prisma.project.findMany({
+    where: { id: { in: unike }, ...arbeiderProsjektWhere(innloggetId, organizationId) },
+    select: { id: true },
+  });
+  const ok = new Set(gyldige.map((p) => p.id));
+  const avviste = unike.filter((id) => !ok.has(id));
+  if (avviste.length === 0) return;
+  const navn = await prisma.project.findMany({ where: { id: { in: avviste } }, select: { id: true, name: true } });
+  const liste = avviste.map((id) => `«${navn.find((p) => p.id === id)?.name ?? id}»`).join(", ");
+  throw new TRPCError({ code: "FORBIDDEN", message: `Du er ikke medlem av prosjektet ${liste}` });
+}
+
+/**
  * Verifiser at bruker tilhører den angitte organisasjonen.
  * Brukes for org-admin-sider (/org/innstillinger).
  *

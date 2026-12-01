@@ -2029,10 +2029,10 @@ describe("O15 — «Del opp» og attesteringen etter Kenneths test på 722d394b"
     const rad = skjema.querySelector('[data-maskin-deling="m1"]') as HTMLElement;
     expect(rad).toBeTruthy();
     const [a, b] = within(rad).getAllByRole("textbox") as HTMLInputElement[];
-    expect(a!.value).toBe("3,00");
-    expect(b!.value).toBe("1,50");
+    expect(a!.value).toBe("3,0");
+    expect(b!.value).toBe("1,5");
     fireEvent.change(a!, { target: { value: "2" } });
-    expect(b!.value).toBe("2,50");
+    expect(b!.value).toBe("2,5");
     const knapper = within(skjema).getAllByRole("button", { name: /registrering\.delOpp/ });
     fireEvent.click(knapper[knapper.length - 1]!);
     const alle = kallTil("delJobb");
@@ -2491,15 +2491,15 @@ describe("D2b — flytt en linje til et annet kort", () => {
     expect(aapneA(attestert.container).querySelector("[data-flytt-knapp]")).toBeNull();
   });
 
-  it("test 7: vare åpner mengdefeltet — «1,00 av 3,00 sekk · 2,00 sekk blir i dette kortet», Flytt sender mengden", () => {
+  it("test 7: vare åpner mengdefeltet — «1,0 av 3,0 sekk · 2,0 sekk blir i dette kortet», Flytt sender mengden", () => {
     const { container } = vis([dag({ varer: [va()] })]);
     const panel = aapneA(container);
     fireEvent.click(panel.querySelector("[data-varelinje] [data-flytt-knapp]") as HTMLElement);
     const skjema = panel.querySelector("[data-mengde-flytt]") as HTMLElement;
     const felt = within(skjema).getByLabelText("timer.attestering.registrering.flytt.mengde") as HTMLInputElement;
-    expect(felt.value).toBe("1,00");
-    expect(skjema.textContent).toContain('flytt.vareAv{"antall":"3,00","enhet":"sekk"}');
-    expect(skjema.textContent).toContain('flytt.vareBlir{"rest":"2,00","enhet":"sekk","kilde":"timer.attestering.registrering.flytt.detteKortet"}');
+    expect(felt.value).toBe("1,0");
+    expect(skjema.textContent).toContain('flytt.vareAv{"antall":"3,0","enhet":"sekk"}');
+    expect(skjema.textContent).toContain('flytt.vareBlir{"rest":"2,0","enhet":"sekk","kilde":"timer.attestering.registrering.flytt.detteKortet"}');
     fireEvent.change(felt, { target: { value: "4" } });
     expect((within(skjema).getByRole("button", { name: "timer.attestering.registrering.flytt.flytt" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(felt, { target: { value: "1,5" } });
@@ -2947,5 +2947,23 @@ describe("Runde 22 (c2b) — attestantens «+» i radene 4–8", () => {
   it("uten «rediger ved attestering» står ingen «+»", () => {
     const { container } = vis([sedel({ redigerTillatt: false })]);
     expect(plusser(aapne(container))).toEqual([]);
+  });
+});
+
+import { velgFlyttMaal } from "@/components/attestering/attestering-tabell";
+
+/** Runde 23 funn 4 (Kenneth 01.12: paret beholdes som par): partneren er et mål på tvers av prosjekt. */
+describe("runde 23 funn 4 — velgFlyttMaal med partner i et annet prosjekt", () => {
+  const kand = (kortId: string, projectId: string) =>
+    ({ kortId, nokkel: kortId, sheetId: "s1", projectId, alleVenter: true, harTimerad: true, navn: kortId });
+  const kilde = { kortId: "kA", nokkel: "kA", sheetId: "s1", projectId: "p1" };
+  const dagens = [kand("kA", "p1"), kand("kB", "p2"), kand("kC", "p2"), kand("kD", "p1")];
+
+  it("VAKTTEST runde 23 funn 4: i paret er partneren kB i p2 eneste mål", () => {
+    expect(velgFlyttMaal(kilde, dagens, "kB").map((m) => m.kortId)).toEqual(["kB"]);
+  });
+
+  it("negativkontroll: uten par er bare kort på samme prosjekt mål (kC i p2 er ikke med)", () => {
+    expect(velgFlyttMaal(kilde, dagens).map((m) => m.kortId)).toEqual(["kD"]);
   });
 });

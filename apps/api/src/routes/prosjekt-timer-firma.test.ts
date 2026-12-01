@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 /**
- * `prosjekt.hentForTimer` — prosjektvelgeren for timer SKAL vise nøyaktig de prosjektene
- * skrive-vakta (`verifiserProsjekterTilhørerFirma`) godtar. Begge leser samme regel
- * (`prosjektTilhørerFirmaWhere`): eid ∪ ProjectOrganization-koblet.
+ * `prosjekt.hentForTimer` — FIRMALISTA (attestant, firmaadmin, navneoppslag: `rolle` satt)
+ * SKAL vise nøyaktig de prosjektene firma-vakta (`verifiserProsjekterTilhørerFirma`) godtar.
+ * Begge leser samme regel (`prosjektTilhørerFirmaWhere`): eid ∪ ProjectOrganization-koblet.
+ * Arbeiderens egen liste (uten `rolle`, runde 24 steg 8 A) snevres inn til medlem ∪ internt og
+ * måles mot ekte Postgres i `arbeider-prosjektvalg.integration.test.ts`.
  *
  * 🔴 Rotfeil (feltfunn 2026-10-09): lista var medlemskaps-skopet, skrivingen firma-skopet.
  * En bruker som er MEDLEM av et prosjekt i et ANNET firma fikk prosjektet i velgeren, men
@@ -128,20 +130,20 @@ describe("prosjekt.hentForTimer — firma-skopet, ikke medlemskap", () => {
 
   it("viser eide (inkl. interne) og ProjectOrganization-koblede prosjekter i det valgte firmaet", async () => {
     resolverOrgMock.mockResolvedValue(MITT_FIRMA);
-    const resultat = (await lagCaller().hentForTimer({ organizationId: MITT_FIRMA })) as unknown as Fixtur[];
+    const resultat = (await lagCaller().hentForTimer({ organizationId: MITT_FIRMA, rolle: "attestering" })) as unknown as Fixtur[];
     const ider = resultat.map((p) => p.id).sort();
     expect(ider).toEqual([P_EID.id, P_INTERNT.id, P_KOBLET.id].sort());
   });
 
   it("sender det valgte firmaet til tilgangs-resolveren (én firmakilde)", async () => {
     resolverOrgMock.mockResolvedValue(MITT_FIRMA);
-    await lagCaller().hentForTimer({ organizationId: MITT_FIRMA });
+    await lagCaller().hentForTimer({ organizationId: MITT_FIRMA, rolle: "attestering" });
     expect(resolverOrgMock).toHaveBeenCalledWith(BRUKER, MITT_FIRMA);
   });
 
   it("viser IKKE et annet firmas prosjekt selv om brukeren er medlem (UNN-feilen)", async () => {
     resolverOrgMock.mockResolvedValue(MITT_FIRMA);
-    const resultat = (await lagCaller().hentForTimer({ organizationId: MITT_FIRMA })) as unknown as Fixtur[];
+    const resultat = (await lagCaller().hentForTimer({ organizationId: MITT_FIRMA, rolle: "attestering" })) as unknown as Fixtur[];
     expect(resultat.map((p) => p.id)).not.toContain(P_MEDLEM_ANNET.id);
     // Negativkontroll: where-et er firma-skopet — medlemskap skal ikke engang nevnes.
     expect(JSON.stringify(sisteWhere)).not.toContain("members");

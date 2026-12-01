@@ -6301,6 +6301,8 @@
   "timer.kortMal.nyttUtlegg": "+ Expense",
   "timer.korrigert.lagtTilAvMedTid": "Added by {{navn}} {{tid}}",
   "timer.korrigert.lagtTilVedAttesteringMedTid": "Added during approval {{tid}}",
+  "timer.korrigert.deltAvMedTid": "Split by {{navn}} {{tid}}",
+  "timer.korrigert.deltVedAttesteringMedTid": "Split during approval {{tid}}",
   "timer.attestering.leggTil.velg": "Choose",
   "timer.attestering.leggTil.antall": "Quantity",
   "timer.attestering.leggTil.belop": "Amount (NOK)",

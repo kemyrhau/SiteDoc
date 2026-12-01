@@ -26,6 +26,8 @@ const USER = "user-1";
 const R1 = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1";
 
 vi.mock("../../trpc/tilgangskontroll", () => ({
+  // Runde 24 steg 8: medlemsregelen for arbeiderens egne timer måles i arbeider-prosjektvalg.integration.test.ts.
+  verifiserArbeiderProsjekter: vi.fn().mockResolvedValue(undefined),
   verifiserProsjekterTilhørerFirma: vi.fn(async (ider: string[]) => {
     if (ider.includes(P_ANNET_FIRMA)) {
       throw new TRPCError({ code: "FORBIDDEN", message: "Prosjektet tilhører ikke firmaet" });
