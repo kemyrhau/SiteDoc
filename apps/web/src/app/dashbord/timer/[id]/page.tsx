@@ -103,7 +103,7 @@ import { rundTilNarmeste } from "@/lib/tidsrunding";
 import { BeskrivelseHover, jobbensBeskrivelser } from "@/components/timer/BeskrivelseHover";
 import { ReiseKort } from "./ReiseKort";
 import { SlettDeltReise, midnattTekst } from "@/components/timer/SlettDeltReise";
-import { JobbSkjema } from "./JobbSkjema";
+import { JobbSkjema, ulagretPaaDagen } from "./JobbSkjema";
 import { KORT_RADER, KortLeggTil, KortMal, KortRad, KortTom, useKortEtikett } from "@/components/timer/kort";
 import { AngreDelOpp, DelOppKnapp, DelOppKortPar, DelOppVindu, FlyttTilKort, KortRolleMerke, DeltMerke, useDelOppPar, type DelOppParTilstand, type FlyttMengde, type ParRolle, type DeltOppslag, type DeltLinjeServer, finnDelt } from "@/components/timer/del-opp";
 import { flyttMaalNavn, velgFlyttMaal, type FlyttMaal } from "@/components/attestering/attestering-tabell";
@@ -471,17 +471,21 @@ export default function DagsseddelDetaljSide() {
       return neste;
     });
   }, []);
-  const harUlagret = ulagredeKort.size > 0;
+  // Runde 23 funn 3: bare kort som finnes på dagen teller (`harUlagret` regnes når kortene er
+  // kjent). Vakten registreres på hele registeret og spør refen når siden forlates.
+  const harUlagretPaaDagen = useRef(false);
+  const harRegistrert = ulagredeKort.size > 0;
   useEffect(() => {
-    if (!harUlagret) return;
+    if (!harRegistrert) return;
     // Nettleserens egen «Forlat siden?» — teksten styres av nettleseren.
     const vakt = (e: BeforeUnloadEvent) => {
+      if (!harUlagretPaaDagen.current) return;
       e.preventDefault();
       e.returnValue = "";
     };
     window.addEventListener("beforeunload", vakt);
     return () => window.removeEventListener("beforeunload", vakt);
-  }, [harUlagret]);
+  }, [harRegistrert]);
 
   const [redigerHeader, setRedigerHeader] = useState(false);
   const [aktivModal, setAktivModal] = useState<
@@ -1404,6 +1408,13 @@ export default function DagsseddelDetaljSide() {
         beskrivelse: r.beskrivelse,
       })),
       kilde,
+      // Runde 23 funn 3: jobbens rader slik serveren har dem — endres de (maskin eller arbeid rettet
+      // i et vindu), prøver skjemaet en avvist lagring på nytt.
+      dataNokkel: JSON.stringify([
+        k.timer.map((r) => [r.id, r.fraTid, r.tilTid, String(r.timer), r.pauseMin, r.lonnsartId]),
+        k.maskin.map((m) => [m.id, String(m.timer)]),
+        k.varer.map((v) => [v.id, v.antall]),
+      ]),
       andreRader: overtidRaderUten(new Set(linjer.map((r) => r.id))),
       projectId: k.jobb.projectId,
       ecoId: k.jobb.ecoId,
@@ -1476,6 +1487,13 @@ export default function DagsseddelDetaljSide() {
             }),
         }
       : null;
+  // Runde 23 funn 3: et kort som ikke finnes lenger (angre del opp, ny kort-id) sperrer ikke
+  // «Send dagen». R1 står: et annet kort på dagen med ulagret endring sperrer fortsatt.
+  const harUlagret = ulagretPaaDagen(ulagredeKort, [
+    ...alleJobbKort.map((k) => k.jobb.kortId),
+    ...(nyJobbUtkast ? [nyJobbUtkast.kortId] : []),
+  ]);
+  harUlagretPaaDagen.current = harUlagret;
   const velgKort = (nokkel: string | null) => {
     setAapentKort(nokkel);
     // Neste jobb uten Til forsvinner når et annet kort åpnes (ingenting er lagret). R1: står

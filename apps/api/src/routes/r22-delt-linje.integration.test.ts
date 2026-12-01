@@ -392,11 +392,37 @@ describe("runde 22 (c1) — steg 6: kort B med reise bytter prosjekt", () => {
       })).id;
     const ut = await reise("06:05", "07:00");
     const hjem = await reise("15:00", "15:55");
+    const foer = await tilstand(d.sheetId);
     const kortB = await del(d.sheetId, d.kortId, "11:00");
     const rader = await prismaTimer.sheetTimer.findMany({ where: { sheetId: d.sheetId, kortId: kortB } });
     expect(rader.map((r) => r.id)).toContain(hjem);
-    return { ...d, ut, hjem, kortB };
+    return { ...d, ut, hjem, kortB, foer };
   }
+
+  it("VAKTTEST runde 23 funn 2: «Flytt reisen med ny tid», så «Angre del opp» — reisen står med tiden før delingen", async () => {
+    const d = await delMedReise();
+    const r = await dag(ATT).flyttJobb({
+      sheetId: d.sheetId, kortId: d.kortB, projectId: P2, byggeplassId: null,
+      reise: { valg: "flytt", tider: [{ id: d.hjem, fraTid: "15:00", tilTid: "18:53" }] },
+    });
+    expect((await prismaTimer.sheetTimer.findUniqueOrThrow({ where: { id: d.hjem } })).tilTid).toBe("18:53");
+    await angre(d.sheetId, r.kortId);
+    const hjem = await prismaTimer.sheetTimer.findUniqueOrThrow({ where: { id: d.hjem } });
+    expect([hjem.projectId, hjem.kortId, hjem.fraTid, hjem.tilTid, Number(hjem.timer)]).toEqual([P1, d.kortId, "15:00", "15:55", 0.92]);
+    expect(await tilstand(d.sheetId)).toEqual(d.foer);
+  });
+
+  it("VAKTTEST runde 23 funn 2: reise flyttet til B etter delingen, prosjektbytte med ny tid, angre — reisen står i A med tiden før", async () => {
+    const d = await delMedReise();
+    await flytt(d.sheetId, "reise", d.ut, d.kortB);
+    const r = await dag(ATT).flyttJobb({
+      sheetId: d.sheetId, kortId: d.kortB, projectId: P2, byggeplassId: null,
+      reise: { valg: "flytt", tider: [{ id: d.ut, fraTid: "05:30", tilTid: "07:00" }, { id: d.hjem, fraTid: "15:00", tilTid: "18:53" }] },
+    });
+    expect((await prismaTimer.sheetTimer.findUniqueOrThrow({ where: { id: d.ut } })).fraTid).toBe("05:30");
+    await angre(d.sheetId, r.kortId);
+    expect(await tilstand(d.sheetId)).toEqual(d.foer);
+  });
 
   it("uten reisevalg: serveren ber om valget (ingen 500), ingenting endret", async () => {
     const d = await delMedReise();

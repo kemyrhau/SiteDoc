@@ -60,6 +60,8 @@ import {
   flyttPoster,
   vurderAngre,
   snapshotFoer,
+  snapshotEtter,
+  reiseTiderFra,
   deltLinjerFra,
   deltPartnerI,
   type DeltLinjeType,
@@ -11533,7 +11535,11 @@ export const dagsseddelRouter = router({
             etterPrRad[ny.id] = korrigerbareVerdier("tillegg", ny);
           } else if (l.radType === "reise") {
             await hist("timer", await tx.sheetTimer.findUniqueOrThrow({ where: { id: l.id } }));
-            const ny = await tx.sheetTimer.update({ where: { id: l.id }, data: aMal });
+            // Runde 23 funn 2: tidene fra før reisen ble flyttet til B (prosjektbyttet kan ha endret dem).
+            const ny = await tx.sheetTimer.update({
+              where: { id: l.id },
+              data: { ...aMal, ...reiseTiderFra(snapshotEtter(g.historikk, "timer", l.id, o.ved)) },
+            });
             etterPrRad[ny.id] = korrigerbareVerdier("timer", ny);
           } else if (l.radType === "utlegg") {
             const u = await tx.sheetUtlegg.findUniqueOrThrow({ where: { id: l.id }, select: { sheetTimerId: true } });
