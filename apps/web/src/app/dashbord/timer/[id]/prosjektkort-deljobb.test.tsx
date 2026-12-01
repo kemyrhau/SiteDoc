@@ -6,6 +6,7 @@
  */
 import type { ReactNode } from "react";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DAG7_SEDEL, dag7Data } from "./testdata-dag7";
 
@@ -80,6 +81,7 @@ vi.mock("@/lib/trpc", async () => {
           return (krok?: Opt) => {
             const logg = (input: Record<string, unknown>, opt?: Opt) => {
               h.kall.push({ sti: key, input });
+              if (h.svar[key] instanceof Error) throw h.svar[key];
               const d = h.svar[key] ?? { id: "ny" };
               opt?.onSuccess?.(d);
               krok?.onSuccess?.(d);
@@ -298,6 +300,27 @@ describe("steg 2 — «Del opp» i prosjektkortet for arbeideren", () => {
  * lasting/ikke funnet. Vakten rendrer siden først uten sedel (lasting) og så lastet, i begge
  * modusene; en hook etter returnene gir feilen igjen.
  */
+describe("runde 22 steg 6 — serverfeil når kort B byttes prosjekt", () => {
+  afterEach(cleanup);
+  it("kort B i paret: flyttJobb feiler → kortet viser feilen, aldri stille tilbake", async () => {
+    rendre("prosjektkort", "draft", ["k3"], true);
+    h.data["prosjekt.hentForTimer"] = [
+      ...((h.data["prosjekt.hentForTimer"] as { id: string }[] | undefined) ?? []),
+      { id: "p-ny", name: "Agent Bygger bygg", internalProjectNumber: "9" },
+    ];
+    h.svar["timer.dagsseddel.flyttJobb"] = new Error("Raw query failed");
+    // Paret: kort A og kort B side om side; B er det andre skjemaet.
+    const skjemaB = () => within(document.querySelector("[data-del-par]") as HTMLElement).getAllByTestId("jobb-skjema")[1]!;
+    const skjema = within(skjemaB());
+    await act(async () => {
+      fireEvent.change(skjema.getByRole("combobox", { name: "timer.felt.prosjekt" }), { target: { value: "p-ny" } });
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(h.kall.filter((k) => k.sti === "timer.dagsseddel.flyttJobb")).toHaveLength(1);
+    expect(within(skjemaB()).getByTestId("ikke-lagret").textContent).toContain("Raw query failed");
+  });
+});
+
 describe("runde 22 — siden går fra lasting til lastet uten hook-feil", () => {
   afterEach(cleanup);
   for (const modus of ["prosjektkort", "dagskort"]) {

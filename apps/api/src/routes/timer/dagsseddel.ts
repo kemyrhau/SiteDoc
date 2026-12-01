@@ -1332,11 +1332,14 @@ async function flyttJobbTilSted(
     // gammelt sted. Timer og varelager er to klienter mot samme database, så rå SQL på `tx`, som
     // `slettKortMedAlt`. Sist i transaksjonen: `sikreKortId` over retter vare-kort-id på egen
     // tilkobling (`sikreVareKortId`), og en radlås tatt før den ville gitt vranglås.
+    // Runde 22 steg 6: id-ene er én array-parameter (`= ANY`), ikke `Prisma.join`. I Next dev kan
+    // `Prisma` og `prismaTimer` være fra to kopier av den genererte klienten (hot reload), og da
+    // sendes en nestet `Prisma.join` som jsonb (500 «text = jsonb»).
     if (varer.length > 0) {
       await tx.$executeRaw`UPDATE "varelager"."vareforbruk"
         SET "project_id" = ${til.projectId}, "byggeplass_id" = ${til.byggeplassId},
             "external_cost_object_id" = ${ecoId}, "kort_id" = ${nyKortId}, "updated_at" = now()
-        WHERE "id" IN (${Prisma.join(varer.map((v) => v.id))})`;
+        WHERE "id" = ANY(${varer.map((v) => v.id)})`;
     }
   });
   await sikreKortId(pt, sheet.id);
@@ -5941,7 +5944,7 @@ async function hentKortInnhold(
     SELECT "id", ("attestert_snapshot" IS NOT NULL) AS attestert FROM "varelager"."vareforbruk"
      WHERE "dagsseddel_id" = ${sheetId}
        AND ("kort_id" = ${kortId}
-            ${timerIder.length > 0 ? Prisma.sql`OR "sheet_timer_id" IN (${Prisma.join(timerIder)})` : Prisma.empty})`;
+            OR "sheet_timer_id" = ANY(${timerIder}))`;
   const innhold: SedelInnhold = {
     timer: timer.filter((r) => !r.erReise).length,
     reise: timer.filter((r) => r.erReise).length,
@@ -6044,7 +6047,7 @@ export async function slettKortMedAlt(
     const utleggIder = kort.utlegg.map((r) => r.id);
     const vareIder = kort.varer.map((v) => v.id);
     if (vareIder.length > 0) {
-      await tx.$executeRaw`DELETE FROM "varelager"."vareforbruk" WHERE "id" IN (${Prisma.join(vareIder)})`;
+      await tx.$executeRaw`DELETE FROM "varelager"."vareforbruk" WHERE "id" = ANY(${vareIder})`;
     }
     if (tilleggIder.length > 0) {
       await tx.sheetTilleggVedlegg.deleteMany({ where: { sheetTilleggId: { in: tilleggIder } } });
