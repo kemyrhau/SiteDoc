@@ -320,6 +320,8 @@ describe("runde 22 (c1) — delt linje", () => {
     const { nyId } = await flytt(d.sheetId, "tillegg", d.tillegg, d.kortB, 1);
     // Slik en tilbakeflytt så ut før runde 22 (c1): halvdelen flyttet hel til A, to linjer der.
     await prismaTimer.sheetTillegg.update({ where: { id: nyId! }, data: { kortId: d.kortId, externalCostObjectId: null } });
+    // Nit M9: to halvdeler i samme kort er ikke en delt linje (ingen «Delt»-merke, intet felt).
+    expect((await delt(d.sheetId)).filter((x) => x.radType === "tillegg")).toEqual([]);
     await angre(d.sheetId, d.kortB);
     expect(await tilstand(d.sheetId)).toEqual(d.foer);
   });
@@ -334,6 +336,45 @@ describe("runde 22 (c1) — delt linje", () => {
       await prisma.organizationSetting.update({ where: { organizationId: ORG }, data: { tillattRedigerVedAttestering: true } });
     }
     expect((await tilleggPaa(d.sheetId)).map((x) => x.antall)).toEqual([3, 1]);
+  });
+
+  // RETUR (c1) V1: bare ventende linjer fordeles — en attestert halvdel får aldri ny mengde.
+  it("V1: tillegg der B-halvdelen er attestert — nei, ingenting endret", async () => {
+    const d = await delMedTillegg4();
+    const { nyId } = await flytt(d.sheetId, "tillegg", d.tillegg, d.kortB, 1);
+    await prismaTimer.sheetTillegg.update({ where: { id: nyId! }, data: { attestertStatus: "attestert" } });
+    const foer = await tilstand(d.sheetId);
+    await expect(fordel(d.sheetId, "tillegg", d.tillegg, nyId!, 2)).rejects.toThrow(/venter på attestering/);
+    expect(await tilstand(d.sheetId)).toEqual(foer);
+  });
+
+  it("V1: vare der A-halvdelen er attestert (snapshot) — nei, ingenting endret", async () => {
+    const d = await delMedToRader();
+    await flytt(d.sheetId, "vare", d.vare, d.kortId);
+    const { nyId } = await flytt(d.sheetId, "vare", d.vare, d.kortB, 1);
+    await prismaVarelager.vareforbruk.update({ where: { id: d.vare }, data: { attestertSnapshot: { antall: 2 } } });
+    const foer = await tilstand(d.sheetId);
+    await expect(fordel(d.sheetId, "vare", d.vare, nyId!, 1)).rejects.toThrow(/venter på attestering/);
+    expect(await tilstand(d.sheetId)).toEqual(foer);
+  });
+
+  // RETUR (c1) V2: A i P1, B i P2 (kort B byttet prosjekt og beholdt paret). Rett på P1 alene er ikke nok.
+  it("V2: attestant med rett på A-prosjektet, ikke på B-prosjektet — nei, ingenting endret; med rett på begge går det", async () => {
+    const d = await delMedTillegg4();
+    const { nyId } = await flytt(d.sheetId, "tillegg", d.tillegg, d.kortB, 1);
+    await prismaTimer.sheetTillegg.update({ where: { id: nyId! }, data: { projectId: P2, externalCostObjectId: null } });
+    const rett = (kanAttestere: boolean) =>
+      prisma.projectMember.updateMany({ where: { userId: ATT, projectId: P2 }, data: { kanAttestere } });
+    await rett(false);
+    const foer = await tilstand(d.sheetId);
+    try {
+      await expect(fordel(d.sheetId, "tillegg", d.tillegg, nyId!, 2)).rejects.toThrow();
+      expect(await tilstand(d.sheetId)).toEqual(foer);
+    } finally {
+      await rett(true);
+    }
+    // Positiv kontroll: paret leses med ulike prosjekter, så avvisningen over kom fra tilgangen til P2.
+    expect(await fordel(d.sheetId, "tillegg", d.tillegg, nyId!, 2)).toEqual({ antallA: 2, antallB: 2 });
   });
 });
 
