@@ -716,16 +716,58 @@ describe("runde 23 funn 6 — «Delt av» hos arbeideren", () => {
   });
 });
 
+describe("runde 23 funn 7 og 9A — dagskortet smalt, bare paret bredt; rullefeltet fast nederst", () => {
+  afterEach(cleanup);
+  const gruppe = () => document.querySelector("[data-kort-par]")!.closest("section") as HTMLElement;
+  const utenforParet = (g: HTMLElement) => Array.from(g.querySelectorAll("button")).filter((b) => !b.closest("[data-kort-par]"));
+
+  it("VAKTTEST runde 23 funn 7: dagskortet med par beholder max-w-3xl, og paret bryter ut", () => {
+    rendre("dagskort", "draft", [], true);
+    expect(document.querySelector("[data-side-ramme]")!.className).toContain("max-w-3xl");
+    expect(document.querySelector("[data-kort-par]")!.closest("[data-par-bryter-ut]")).not.toBeNull();
+  });
+
+  it("VAKTTEST runde 23 funn 7: gruppe med bare paret har ikke de gamle «+ Vare» og «Legg til»", () => {
+    rendre("dagskort", "draft", [], true);
+    // Bare paret i prosjektet: k1 (r1) tas bort.
+    const s = h.data["timer.dagsseddel.hentMedId"] as ReturnType<typeof sedel>;
+    h.data["timer.dagsseddel.hentMedId"] = { ...s, timer: s.timer.filter((r) => r.id !== "r1") };
+    cleanup();
+    render(<Side />);
+    // De gamle seksjonene står utenfor paret (kortmalen i paret har sine egne «+»).
+    const gamle = utenforParet(gruppe());
+    expect(gamle.filter((b) => /timer\.detalj\.tilfoyVare/.test(b.textContent ?? ""))).toEqual([]);
+    expect(gamle.filter((b) => b.textContent?.trim() === "timer.detalj.leggTil")).toEqual([]);
+  });
+
+  it("negativkontroll: gruppe med et kort som ikke er delt beholder «+ Vare» og «Legg til»", () => {
+    rendre("dagskort", "draft", [], true);
+    const gamle = utenforParet(gruppe());
+    expect(gamle.filter((b) => /timer\.detalj\.tilfoyVare/.test(b.textContent ?? ""))).toHaveLength(1);
+    expect(gamle.filter((b) => b.textContent?.trim() === "timer.detalj.leggTil")).toHaveLength(1);
+  });
+
+  it("9A: paret har et eget rullefelt som står fast nederst over testpanelet (alle flatene)", () => {
+    for (const [modus, merke] of [["prosjektkort", "[data-del-par]"], ["dagskort", "[data-kort-par]"]] as const) {
+      rendre(modus, "draft", [], true);
+      const felt = document.querySelector(merke)!.parentElement!.querySelector("[data-par-rullefelt]") as HTMLElement;
+      expect(felt.className).toContain("sticky");
+      expect(felt.getAttribute("style")).toContain("var(--sitedoc-bunn-dekket");
+      cleanup();
+    }
+  });
+});
+
 describe("RETUR (c2) — én mal og dynamisk bredde i prosjektkortet og dagskortet", () => {
   afterEach(cleanup);
   const smal = () => document.querySelector(".max-w-3xl");
 
-  it("(a) med par faller siden ikke tilbake til max-w-3xl — uten par står den (begge modi)", () => {
+  it("(a) med par faller prosjektkortet ikke tilbake til max-w-3xl — uten par står den (dagskortet: runde 23 funn 7)", () => {
+    rendre("prosjektkort", "draft", [], true);
+    expect(document.querySelector("[data-del-par]")).not.toBeNull();
+    expect(smal()).toBeNull();
+    cleanup();
     for (const modus of ["prosjektkort", "dagskort"]) {
-      rendre(modus, "draft", [], true);
-      expect(document.querySelector("[data-del-par], [data-kort-par]")).not.toBeNull();
-      expect(smal()).toBeNull();
-      cleanup();
       rendre(modus);
       expect(smal()).not.toBeNull();
       cleanup();

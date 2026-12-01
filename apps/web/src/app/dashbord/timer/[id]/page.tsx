@@ -1787,8 +1787,9 @@ export default function DagsseddelDetaljSide() {
   return (
     <SedelFirmaKontekst.Provider value={sheet.organizationId ?? undefined}>
     <SedelDatoKontekst.Provider value={new Date(sheet.dato).toISOString().slice(0, 10)}>
-    {/* Runde 22 (c2): med et kortpar åpent bruker siden hele bredden, så A og B står side om side. */}
-    <div className={delPar.par.length > 0 ? "p-6" : "max-w-3xl p-6"}>
+    {/* Runde 22 (c2): med et kortpar åpent bruker prosjektkortet hele bredden, så A og B står side om side.
+        Runde 23 funn 7: dagskortet beholder smal kolonne — bare paret bryter ut (`DelOppKortPar brytUt`). */}
+    <div data-side-ramme="" className={delPar.par.length > 0 && prosjektkortModus ? "p-6" : "max-w-3xl p-6"}>
       {/* w2: skjemaet hoppes over i prosjektkort-modus — spørsmålet følger med hit. */}
       {fraRegistrer && <OppmoteSporsmaalModal organizationId={sheet.organizationId ?? null} />}
       <TilbakeLenke
@@ -3702,6 +3703,10 @@ function ProsjektGruppe({
     return null;
   }
   const Ramme = iKort ? "div" : "section";
+  // Runde 23 funn 7: står bare paret i gruppen, legges linjer til i kortene — de gamle «+» skjules.
+  // Har gruppen også kort som ikke er delt (en bøtte med arbeid), står de som før (de kortene trenger dem).
+  // En løs linje uten kort (f.eks. maskin uten kortId) er ikke et kort.
+  const bareParet = parIGruppe.length > 0 && !ecoBuckets.some((b) => b.timer.length > 0);
   return (
     <Ramme
       className={
@@ -3757,7 +3762,7 @@ function ProsjektGruppe({
               />
               );
             };
-            return <DelOppKortPar key={p.a} merke="data-kort-par" kortA={kort(p.a, "a")} kortB={kort(p.b, "b")} />;
+            return <DelOppKortPar key={p.a} merke="data-kort-par" brytUt kortA={kort(p.a, "a")} kortB={kort(p.b, "b")} />;
           })}
         {ecoBuckets.map((bucket) => (
           <EcoGruppe
@@ -3808,7 +3813,7 @@ function ProsjektGruppe({
         <div data-runde3="" className="mt-4 border-t border-gray-100 pt-3">
           <div className="mb-2 flex items-center justify-between">
             <h3 className="text-sm font-semibold text-gray-700">{t("timer.detalj.varer")}</h3>
-            {visVare && onNyVare && (
+            {visVare && onNyVare && !bareParet && (
               <Button variant="secondary" onClick={onNyVare}>
                 <Plus className="mr-1 h-3 w-3" />
                 {t("timer.detalj.tilfoyVare")}
@@ -3833,7 +3838,7 @@ function ProsjektGruppe({
             {t("timer.detalj.tilleggUtlegg")}
           </h3>
           {/* Runde 11: timeraden er valgfri — knappen står også i et prosjekt uten timer. */}
-          {erRedigerbar && !iKort && onLeggTil && (
+          {erRedigerbar && !iKort && onLeggTil && !bareParet && (
             <Button variant="secondary" onClick={onLeggTil}>
               <Plus className="mr-1 h-3 w-3" />
               {t("timer.detalj.leggTil")}
