@@ -86,21 +86,30 @@ export function StedVelger({
   const utils = trpc.useUtils();
   const flyttSted = trpc.timer.dagsseddel.flyttJobb.useMutation();
   const ventende = useRef<Sted | null>(null);
+  // Runde 22 steg 6 (hull): serverfeilen står ved nedtrekkene, der brukeren valgte stedet — ikke
+  // bare nederst i skjemaet. Nedtrekket står tilbake på det gamle stedet når flyttingen feiler.
+  const [feil, setFeil] = useState<string | null>(null);
   const [reiseFlytt, setReiseFlytt] = useState<
     (Sted & { reiser: { id: string; gammel: string; ny: { fraTid: string; tilTid: string } | null; kjoretidMin: number | null }[] }) | null
   >(null);
 
   const flyttJobben = (sted: Sted, reise?: ReiseValg) => {
     ventende.current = sted;
+    setFeil(null);
     void kjor(
       (async () => {
-        const svar = await flyttSted.mutateAsync({
-          sheetId,
-          kortId,
-          projectId: sted.projectId,
-          byggeplassId: sted.byggeplassId,
-          ...(reise ? { reise } : {}),
-        });
+        const svar = await flyttSted
+          .mutateAsync({
+            sheetId,
+            kortId,
+            projectId: sted.projectId,
+            byggeplassId: sted.byggeplassId,
+            ...(reise ? { reise } : {}),
+          })
+          .catch((e: unknown) => {
+            setFeil((e as { message?: string }).message ?? "");
+            throw e;
+          });
         ventende.current = null;
         await utils.vareforbruk.hentMineForDato.invalidate();
         if (svar.kortId !== kortId) onFlyttet(svar.kortId);
@@ -189,6 +198,15 @@ export function StedVelger({
               </option>
             ))}
           </SokbarNedtrekk>
+        </div>
+      )}
+      {feil !== null && (
+        <div className={radKlasse}>
+          <span className={etikettKlasse} />
+          <span className="min-w-0 flex-1 text-xs text-red-600" role="alert" data-testid="sted-feil">
+            {t("timer.jobbSkjema.ikkeLagret")}
+            {feil ? ` — ${feil}` : ""}
+          </span>
         </div>
       )}
       {/* O12 pkt 18: jobben flyttes og har reise — reisens tider og ny tid; ingenting endres før valget. */}

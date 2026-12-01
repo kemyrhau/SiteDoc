@@ -182,13 +182,13 @@ function oppsett(
     },
   };
   // Vare-steget er rå SQL på transaksjonen (Kontrollør 138 vilkår 2). Verdiene kommer i
-  // rekkefølgen prosjekt, byggeplass, eco, kort-id, id-lista (`Prisma.join`).
+  // rekkefølgen prosjekt, byggeplass, eco, kort-id, id-lista (én array, `= ANY` — runde 22 steg 6).
   const tx = {
     ...db,
     $executeRaw: async (_s: TemplateStringsArray, ...v: unknown[]) => {
       if (o.vareFeil) throw new Error("tilkoblingen brøt");
-      const [projectId, byggeplassId, externalCostObjectId, kortId, liste] = v as [string, string | null, string | null, string, { values: string[] }];
-      const valgt = d.varer.filter((r) => liste.values.includes(r.id));
+      const [projectId, byggeplassId, externalCostObjectId, kortId, liste] = v as [string, string | null, string | null, string, string[]];
+      const valgt = d.varer.filter((r) => liste.includes(r.id));
       for (const r of valgt) Object.assign(r, { projectId, byggeplassId, externalCostObjectId, kortId });
       return valgt.length;
     },

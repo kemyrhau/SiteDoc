@@ -317,7 +317,8 @@ describe("runde 22 steg 6 — serverfeil når kort B byttes prosjekt", () => {
       await new Promise((r) => setTimeout(r, 0));
     });
     expect(h.kall.filter((k) => k.sti === "timer.dagsseddel.flyttJobb")).toHaveLength(1);
-    expect(within(skjemaB()).getByTestId("ikke-lagret").textContent).toContain("Raw query failed");
+    // Feilen står ved nedtrekkene i kort B, der stedet ble valgt (hull, retur 8fc5cc79).
+    expect(within(skjemaB()).getByTestId("sted-feil").textContent).toContain("Raw query failed");
   });
 });
 

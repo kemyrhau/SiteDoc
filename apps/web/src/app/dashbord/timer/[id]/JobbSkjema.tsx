@@ -299,7 +299,9 @@ export function JobbSkjema({
     };
   }, [kortId, onUlagret]);
 
-  const ferdig = async (oppdatert: Promise<unknown>) => {
+  // `visTekst: false`: feilen står allerede der handlingen skjedde (stedvalget, `StedVelger`);
+  // nederst står da bare «Ikke lagret · Prøv igjen», uten å gjenta teksten.
+  const ferdig = async (oppdatert: Promise<unknown>, o: { visTekst?: boolean } = {}) => {
     setLagring("lagrer");
     setServerFeil(null);
     let ok = false;
@@ -307,7 +309,7 @@ export function JobbSkjema({
       await oppdatert;
       ok = true;
     } catch (e) {
-      if (montert.current) setServerFeil((e as { message?: string }).message ?? null);
+      if (montert.current && o.visTekst !== false) setServerFeil((e as { message?: string }).message ?? null);
     } finally {
       // R1: også ved feil — det som ble lagret (helt eller delvis), skal vises uten F5.
       await utils.timer.dagsseddel.hentMedId.invalidate({ id: sheetId });
@@ -492,7 +494,7 @@ export function JobbSkjema({
           reiser={stedValg.reiser}
           nyKjoretid={stedValg.nyKjoretid}
           disabled={lagring === "lagrer"}
-          kjor={ferdig}
+          kjor={(arbeid) => ferdig(arbeid, { visTekst: false })}
           onFlyttet={stedValg.onFlyttet}
           provIgjenRef={stedProvIgjen}
           radKlasse={rad}

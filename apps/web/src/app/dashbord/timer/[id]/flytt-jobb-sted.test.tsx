@@ -257,7 +257,10 @@ describe("O12 pkt 18 — flytt jobben med reise", () => {
     });
     expect(flyttKall()).toHaveLength(1);
     const skjema = within(screen.getAllByTestId("jobb-skjema")[0]!);
-    expect(skjema.getByTestId("ikke-lagret").textContent).toContain("Raw query failed");
+    // Feilen står ved nedtrekkene, der stedet ble valgt (hull, retur 8fc5cc79), rett etter prosjektraden.
+    const ved = skjema.getByTestId("sted-feil");
+    expect(ved.textContent).toContain("Raw query failed");
+    expect(skjema.getByTestId("skjema-prosjekt").compareDocumentPosition(ved) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("«Slett reisen» sender valg slett; «Avbryt» sender ingenting", async () => {

@@ -272,12 +272,13 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
     const c = (matrise ?? []).find((m) => m.oppmotestedId === r.oppmotestedId && m.byggeplassId === r.byggeplassId);
     return c && c.kjoretidMin != null && c.kjoretidMin >= 0 ? c.kjoretidMin : null;
   };
+  // Runde 22 steg 6: feilen fra stedvalget står ved nedtrekkene (`StedVelger`), ikke her nede.
   const kjorSted = async (arbeid: Promise<unknown>) => {
     try {
       await arbeid;
       setFeil(null);
-    } catch (e) {
-      setFeil((e as { message?: string }).message ?? null);
+    } catch {
+      // Vist i `StedVelger`.
     } finally {
       onEndret();
     }
