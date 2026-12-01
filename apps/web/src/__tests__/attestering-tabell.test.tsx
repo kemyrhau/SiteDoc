@@ -2936,6 +2936,14 @@ describe("Runde 22 (c2b) — attestantens «+» i radene 4–8", () => {
     expect(merke?.textContent).toContain('"navn":"Kari Leder"');
   });
 
+  it("vakt (RETUR 7b126468): ingen kodekommentar rendres som tekst i kortet — alene eller i paret", () => {
+    const { container } = vis([sedel()]);
+    const panel = aapne(container);
+    expect(panel.textContent).not.toMatch(/RETUR|\/\/|KortMal/);
+    // Teksten før hodet: kortets første barn er hodet (ingen løs tekstnode foran).
+    expect(Array.from(panel.parentElement!.childNodes).filter((n) => n.nodeType === 3 && n.textContent!.trim() !== "")).toEqual([]);
+  });
+
   it("uten «rediger ved attestering» står ingen «+»", () => {
     const { container } = vis([sedel({ redigerTillatt: false })]);
     expect(plusser(aapne(container))).toEqual([]);

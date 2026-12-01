@@ -394,9 +394,9 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
   const visReise = reiseLinjer.length > 0 || kanRette;
   const tittel = tittelTekst(kort);
 
+  // RETUR (c2): kortmalens ramme og hode (`KortMal`), som dagskortets par.
   return (
     <LagtTilProvider lagtTil={sedel.lagtTil}>
-    // RETUR (c2): kortmalens ramme og hode (`KortMal`), som dagskortets par.
     <KortMal
       data-registrering={kort.nokkel}
       data-par-rolle={parRolle ?? undefined}

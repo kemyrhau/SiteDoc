@@ -268,6 +268,47 @@ describe("runde 22 (c2b) — attestanten legger til, merket «Lagt til av»", ()
     expect(await tilstand(d.sheetId)).toEqual(foer);
   });
 
+  it("dagen er ikke sendt (attestert, returnert): nei for alle fem, og ingenting endret", async () => {
+    for (const status of ["accepted", "returned"]) {
+      const d = await nyDag({ status });
+      const foer = await tilstand(d.sheetId);
+      await expect(leggTilTillegg(ATT, d.sheetId)).rejects.toThrow();
+      await expect(dag(ATT).tilfoyUtleggRad({ sheetId: d.sheetId, projectId: P1, expenseCategoryId: KAT, belop: 80 })).rejects.toThrow();
+      await expect(leggTilVare(ATT, d)).rejects.toThrow();
+      await expect(
+        dag(ATT).maskin.tilfoy({ sheetId: d.sheetId, projectId: P1, vehicleId: MASKIN, timer: 1, sheetTimerId: d.rad }),
+      ).rejects.toThrow();
+      await expect(
+        dag(ATT).tilfoyTimerRad({
+          sheetId: d.sheetId, projectId: P1, lonnsartId: ORD, aktivitetId: AKT, timer: 1, fraTid: "15:00", tilTid: "16:00",
+          erReise: true, reiseKilde: "manuell", reiseRetning: "retur",
+        }),
+      ).rejects.toThrow();
+      expect(await tilstand(d.sheetId)).toEqual(foer);
+      expect((await prismaTimer.dailySheet.findUniqueOrThrow({ where: { id: d.sheetId } })).status).toBe(status);
+    }
+    // Attestert dag: porten sier hvorfor (statuskravet i `krevDelJobbTilgang`).
+    const attestert = await nyDag({ status: "accepted" });
+    await expect(leggTilTillegg(ATT, attestert.sheetId)).rejects.toThrow(/venter på attestering \(status: accepted\)/);
+  });
+
+  it("merket leveres bare for linjer leseren får: en post for en linje utenfor listene filtreres bort", async () => {
+    const d = await nyDag();
+    const tl = await leggTilTillegg(ATT, d.sheetId);
+    const fremmed = randomUUID();
+    await prisma.activity.create({
+      data: {
+        organizationId: ORG, projectId: P1, actorUserId: ATT, action: "linje_lagt_til", targetType: "DailySheet",
+        targetId: d.sheetId, payload: { sedelEier: ARB, radType: "tillegg", radId: fremmed },
+      },
+    });
+    const hosAttestant = (await dag(ATT).hentForAttestering({ id: d.sheetId })).lagtTil;
+    expect(Object.keys(hosAttestant)).toEqual([`tillegg:${tl.id}`]);
+    const liste = await dag(ATT).hentTilAttesteringFirma({ organizationId: ORG, fraOgMed: d.dato, tilOgMed: d.dato });
+    const iLista = (liste as unknown as { id: string; lagtTil: Record<string, unknown> }[]).find((s) => s.id === d.sheetId);
+    expect(Object.keys(iLista?.lagtTil ?? {})).toEqual([`tillegg:${tl.id}`]);
+  });
+
   it("egen sendt sedel og arbeid på en annens: nei, og ingenting endret", async () => {
     const egen = await nyDag({ eier: ATT });
     const foerEgen = await tilstand(egen.sheetId);
