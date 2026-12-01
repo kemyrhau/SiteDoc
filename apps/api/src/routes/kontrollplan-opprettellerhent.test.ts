@@ -10,6 +10,8 @@ const PROSJEKT = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
 const FREMMED = "ffffffff-ffff-ffff-ffff-ffffffffffff";
 const BYGGEPLASS = "44444444-4444-4444-4444-444444444444";
 
+// Modulsperra (Kenneth 01.12) testes mot ekte Postgres i modulsjekk-prosjektsider.integration.test.ts.
+vi.mock("../services/modul/krevProsjektModul", () => ({ krevProsjektModul: vi.fn() }));
 vi.mock("../trpc/tilgangskontroll", () => ({
   verifiserProsjektmedlem: vi.fn().mockResolvedValue(undefined),
   verifiserAdmin: vi.fn().mockResolvedValue(undefined),

@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { trpc } from "@/lib/trpc";
 import { Spinner } from "@sitedoc/ui";
 import { Verktoylinje } from "@/components/layout/Verktoylinje";
+import { ProsjektModulVakt } from "@/components/layout/ProsjektModulVakt";
 import { TreDViewerProvider, ViewerCanvas } from "@/kontekst/tred-viewer-kontekst";
 import { erTreDVisning, prosjektLayoutRotKlasse } from "@/lib/tredLayout";
 
@@ -101,7 +102,8 @@ export default function ProsjektLayout({
           </div>
         )}
         <div className={er3DVisning ? "relative z-10 flex flex-1 overflow-hidden pointer-events-none" : "flex flex-1 overflow-hidden"}>
-          {children}
+          {/* Modulskjulte sider sjekker modulen selv, ikke bare menyen (Kenneth 01.12). */}
+          <ProsjektModulVakt prosjektId={params.prosjektId}>{children}</ProsjektModulVakt>
         </div>
       </div>
     </div>

@@ -6309,5 +6309,7 @@
   "timer.attestering.leggTil.til": "La",
   "timer.attestering.leggTil.leggTil": "Adăuga",
   "timer.attestering.leggTil.merknad": "Linia așteaptă aprobarea. {{navn}} vede „Adăugat de” pe linie din Orele mele.",
-  "timer.attestering.leggTil.arbeideren": "Muncitorul"
+  "timer.attestering.leggTil.arbeideren": "Muncitorul",
+  "prosjekt.modulIkkeAktivert.tittel": "Modulul nu este activat pentru acest proiect",
+  "prosjekt.modulIkkeAktivert.beskrivelse": "Această pagină este disponibilă doar când modulul este activat pentru proiect."
 }

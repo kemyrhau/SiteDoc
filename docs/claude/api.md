@@ -217,6 +217,22 @@ Alle routere som opererer på prosjektdata har `verifiserProsjektmedlem`-sjekk. 
 - `gruppe.hentMineTillatelser` → `hentBrukerTillatelser`: speiler `verifiserAdmin`-mønsteret (fix `c22a345d` 2026-05-28). Returnerer alle `PERMISSIONS` for `sitedoc_admin`, prosjekt-admin, og `firma_admin` i prosjektets eierfirma (`primaryOrganizationId`, [sikkerhet.md § 8g](sikkerhet.md)) — **uavhengig av om ProjectMember-rad finnes**. Tidligere asymmetri: firma-admin med `ProjectMember.role = "member"` i eget prosjekt fikk kun gruppe-permissions, mens `verifiserAdmin` ga full tilgang. Treffer 8+ UI-callsites som leser `tillatelser?.includes("manage_field")` (oppsett-sidebar, maler, tegninger, `OpprettOppgaveModal`)
 - `eksternKostObjekt.list`: bruker `krevBrukersOrg(ctx.userId)` og filtrerer på `organizationId` — **firma-isolert, ikke prosjekt-isolert**. Designvalg: ECO er firma-bredt synlig på tvers av firmaets prosjekter (Proadm-import lager dem firma-globalt). Bruker som sender `projectId` for et prosjekt de ikke er medlem av (men er i samme firma) får fortsatt resultatet. Bevisst — ikke en manglende sjekk
 
+## Modulsperre for modulskjulte prosjektsider (`krevProsjektModul`, 01.12)
+
+🟡 Branch `fix/modulsjekk-prosjektsider`, ikke merget. Kenneth 01.12: «Sider som bare skal finnes når en modul er på, skal selv sjekke modulen, ikke bare menyen. Dette er et hull, ikke en funksjonsendring.» `krevProsjektModul(projectId, slug)` (`services/modul/krevProsjektModul.ts`) leser `effektivTilstand` (prosjektfamilien: `ProjectModule.status = "aktiv"`) og kaster `PRECONDITION_FAILED`, som vareforbruk. Den kalles etter medlemskaps-/adminsjekken, så ikke-medlemmer får fortsatt `FORBIDDEN`.
+
+- **`okonomi`:** alle 13 prosedyrer i `mengde`, og `kontrakt.opprett/oppdater/slett`.
+- **`kontrollplan`:** alle 22 andre prosedyrer i `kontrollplan`.
+- **`psi`:** `psi.hentSignaturer`, og alle fem `mannskap`-prosedyrene (`krevPsiModul` gikk fra `FORBIDDEN` til `PRECONDITION_FAILED`; målt: ingen kaller på web eller mobil leser koden).
+- **Unntatt (delte kallere, meldt som oppfølgere):**
+  - `kontrakt.hentForProsjekt` (mappeoppsettet `oppsett/produksjon/box`).
+  - `kontrollplan.hentForTegning` (tegningssida) og `hentStatusForProsjekt` (modul-oppsettet).
+  - `kontrollplan.hentForByggeplass` og `andreByggeplasserMedPunkter`: mobilens kontrollplan-skjerm, som hjem-skjermen viser uten modulsjekk.
+  - `psi.hentForProsjekt` og PSI-oppsettets mutasjoner (`oppsett/produksjon/psi`, `MalBygger`).
+  - `hms.hentDokumenter`: mobilsøket kaller den; gamle apper oppdateres ikke straks.
+
+Tester: `routes/modulsjekk-prosjektsider.integration.test.ts` (ekte Postgres: modulen av/på/arkivert, ikke-medlem, unntakene) og `routes/modulsjekk-dekning.test.ts` (VAKTTEST: hver prosedyre utenom unntakene kaller sperra).
+
 ## Firma-HMS-tilgang (Trinn 1–3 av firma-HMS-dashboard, 2026-05-29)
 
 Tre tRPC-prosedyrer + én helper etablerer rolle-modellen `firmaRoller += "hms_ansvarlig"` på `OrganizationMember`. Ingen schema-endring — utvidelse av eksisterende array-felt.

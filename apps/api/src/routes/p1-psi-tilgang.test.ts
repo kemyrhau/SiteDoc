@@ -84,6 +84,8 @@ const { psiUpdate } = vi.hoisted(() => ({
   psiUpdate: vi.fn(async (args?: { where: { id: string }; data: Record<string, unknown> }) => ({ ...args?.data })),
 }));
 
+// Modulsperra (Kenneth 01.12) testes mot ekte Postgres i modulsjekk-prosjektsider.integration.test.ts.
+vi.mock("../services/modul/krevProsjektModul", () => ({ krevProsjektModul: vi.fn() }));
 vi.mock("@sitedoc/db", () => {
   const prisma = new Proxy(
     {

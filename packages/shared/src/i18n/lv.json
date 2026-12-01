@@ -6309,5 +6309,7 @@
   "timer.attestering.leggTil.til": "Uz",
   "timer.attestering.leggTil.leggTil": "Pievienot",
   "timer.attestering.leggTil.merknad": "Līnija gaida apstiprinājumu. {{navn}} sadaļā Mans darbalaiks ir redzams uzraksts “Pievienoja”.",
-  "timer.attestering.leggTil.arbeideren": "Strādnieks"
+  "timer.attestering.leggTil.arbeideren": "Strādnieks",
+  "prosjekt.modulIkkeAktivert.tittel": "Modulis šajā projektā nav aktivizēts",
+  "prosjekt.modulIkkeAktivert.beskrivelse": "Šī lapa ir pieejama tikai tad, ja modulis projektam ir ieslēgts."
 }

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { type Prisma } from "@sitedoc/db";
 import { TRPCError } from "@trpc/server";
 import { router, protectedProcedure } from "../trpc/trpc";
+import { krevProsjektModul } from "../services/modul/krevProsjektModul";
 import {
   verifiserProsjektmedlem,
   verifiserAdmin,
@@ -158,6 +159,7 @@ export const kontrollplanRouter = router({
     }))
     .mutation(async ({ ctx, input }) => {
       await verifiserAdmin(ctx.userId, input.projectId);
+      await krevProsjektModul(input.projectId, "kontrollplan");
       // ORDRE 22: byggeplassen må tilhøre prosjektet — ellers kobles planen til en fremmed
       // byggeplass og navnet derfra lekker inn i `navn`.
       await verifiserByggeplassIProsjekt(ctx.prisma, input.byggeplassId, input.projectId);
@@ -221,6 +223,7 @@ export const kontrollplanRouter = router({
         select: { projectId: true, byggeplassId: true },
       });
       await verifiserAdmin(ctx.userId, kontrollplan.projectId);
+      await krevProsjektModul(kontrollplan.projectId, "kontrollplan");
 
       // ORDRE 29 #13: hvert område MÅ ligge i planens prosjekt og på planens byggeplass.
       // Før importhendelsen og punktene skrives.
@@ -302,6 +305,7 @@ export const kontrollplanRouter = router({
         select: { projectId: true },
       });
       await verifiserProsjektmedlem(ctx.userId, kontrollplan.projectId);
+      await krevProsjektModul(kontrollplan.projectId, "kontrollplan");
 
       const punkter = await ctx.prisma.kontrollplanPunkt.findMany({
         where: { kontrollplanId: input.kontrollplanId, arkivert: false, importTaskUid: { not: null } },
@@ -399,6 +403,7 @@ export const kontrollplanRouter = router({
         select: { projectId: true },
       });
       await verifiserAdmin(ctx.userId, kontrollplan.projectId);
+      await krevProsjektModul(kontrollplan.projectId, "kontrollplan");
 
       const kommentar = `Revidert fra fremdriftsplan ${input.filnavn}`;
       const fristMap = new Map(input.fristOppdateringer.map((f) => [f.punktId, f]));
@@ -513,6 +518,7 @@ export const kontrollplanRouter = router({
         include: { kontrollplan: { select: { projectId: true } } },
       });
       await verifiserAdmin(ctx.userId, punkt.kontrollplan.projectId);
+      await krevProsjektModul(punkt.kontrollplan.projectId, "kontrollplan");
 
       // Valider statusovergang
       if (input.status) {
@@ -574,6 +580,7 @@ export const kontrollplanRouter = router({
         },
       });
       await verifiserAdmin(ctx.userId, punkt.kontrollplan.projectId);
+      await krevProsjektModul(punkt.kontrollplan.projectId, "kontrollplan");
       const harLevendeSjekkliste = punkt.sjekkliste != null && punkt.sjekkliste.deletedAt == null;
       if (harLevendeSjekkliste) {
         throw new TRPCError({
@@ -597,6 +604,7 @@ export const kontrollplanRouter = router({
         include: { kontrollplan: { select: { projectId: true } } },
       });
       await verifiserProsjektmedlem(ctx.userId, punkt.kontrollplan.projectId);
+      await krevProsjektModul(punkt.kontrollplan.projectId, "kontrollplan");
       // K1 (Kenneth 2026-11-23): «et medlem som ikke ser sjekklisten … kan heller ikke fylle
       // ut kontrollplanens sjekkliste». Kobling krever at brukeren ser sjekklista, og at den
       // ligger i punktets flyt når den er satt. Prosjektgrensen sjekkes i den delte hjelperen.
@@ -671,6 +679,7 @@ export const kontrollplanRouter = router({
       });
       const projectId = byggeplass.projectId;
       await verifiserProsjektmedlem(ctx.userId, projectId);
+      await krevProsjektModul(projectId, "kontrollplan");
       const punkter = await ctx.prisma.kontrollplanPunkt.findMany({
         where: { arkivert: false, sjekklisteId: null, kontrollplan: { projectId, byggeplassId: input.byggeplassId } },
         select: { id: true, sjekklisteMalId: true, dokumentflytId: true },
@@ -715,6 +724,7 @@ export const kontrollplanRouter = router({
         include: { kontrollplan: { select: { projectId: true } } },
       });
       await verifiserProsjektmedlem(ctx.userId, punkt.kontrollplan.projectId);
+      await krevProsjektModul(punkt.kontrollplan.projectId, "kontrollplan");
       // V1 + K1-S: admin (også firma-admin uten ProjectMember-rad) ser alle sjekklister unntatt
       // private HMS-saker andre har meldt, når admin ikke er HMS-behandler; flytfilteret på
       // punktets flyt gjelder fortsatt. Samme regel som `koblePunkt`.
@@ -753,6 +763,7 @@ export const kontrollplanRouter = router({
         select: { sjekklisteMalId: true, kontrollplan: { select: { projectId: true } } },
       });
       await verifiserAdmin(ctx.userId, punkt.kontrollplan.projectId);
+      await krevProsjektModul(punkt.kontrollplan.projectId, "kontrollplan");
       if (input.dokumentflytId) {
         await validerFlytForMal(ctx.prisma, {
           dokumentflytId: input.dokumentflytId,
@@ -787,6 +798,7 @@ export const kontrollplanRouter = router({
         select: { projectId: true },
       });
       await verifiserAdmin(ctx.userId, plan.projectId);
+      await krevProsjektModul(plan.projectId, "kontrollplan");
       const basis = {
         kontrollplanId: input.kontrollplanId,
         sjekklisteMalId: input.sjekklisteMalId,
@@ -861,6 +873,7 @@ export const kontrollplanRouter = router({
         select: { kontrollplan: { select: { projectId: true } } },
       });
       await verifiserAdmin(ctx.userId, punkt.kontrollplan.projectId);
+      await krevProsjektModul(punkt.kontrollplan.projectId, "kontrollplan");
       // Prosjektisolering: tegningen må høre til samme prosjekt som punktet. Delt vakt med
       // sjekkliste.oppdater (samme felt, to dører) — se services/tegningVakt.ts.
       if (input.drawingId) {
@@ -890,6 +903,7 @@ export const kontrollplanRouter = router({
         select: { projectId: true },
       });
       await verifiserAdmin(ctx.userId, kontrollplan.projectId);
+      await krevProsjektModul(kontrollplan.projectId, "kontrollplan");
       const maks = await ctx.prisma.milepel.aggregate({
         where: { kontrollplanId: input.kontrollplanId },
         _max: { sortering: true },
@@ -916,6 +930,7 @@ export const kontrollplanRouter = router({
         include: { kontrollplan: { select: { projectId: true } } },
       });
       await verifiserAdmin(ctx.userId, milepel.kontrollplan.projectId);
+      await krevProsjektModul(milepel.kontrollplan.projectId, "kontrollplan");
       const { milepelId, ...data } = input;
       return ctx.prisma.milepel.update({ where: { id: milepelId }, data });
     }),
@@ -932,6 +947,7 @@ export const kontrollplanRouter = router({
         },
       });
       await verifiserAdmin(ctx.userId, milepel.kontrollplan.projectId);
+      await krevProsjektModul(milepel.kontrollplan.projectId, "kontrollplan");
       if (milepel._count.punkter > 0) {
         throw new Error("Kan ikke slette milepæl med tilknyttede punkter");
       }
@@ -950,6 +966,7 @@ export const kontrollplanRouter = router({
         select: { projectId: true, status: true },
       });
       await verifiserAdmin(ctx.userId, kontrollplan.projectId);
+      await krevProsjektModul(kontrollplan.projectId, "kontrollplan");
 
       const gyldige: Record<string, string[]> = {
         utkast: ["aktiv"],
@@ -983,6 +1000,7 @@ export const kontrollplanRouter = router({
         select: { projectId: true },
       });
       await verifiserAdmin(ctx.userId, kontrollplan.projectId);
+      await krevProsjektModul(kontrollplan.projectId, "kontrollplan");
 
       // Hent alle punkter for dette området i denne kontrollplanen
       const punkter = await ctx.prisma.kontrollplanPunkt.findMany({
@@ -1033,6 +1051,7 @@ export const kontrollplanRouter = router({
         select: { projectId: true },
       });
       await verifiserAdmin(ctx.userId, kontrollplan.projectId);
+      await krevProsjektModul(kontrollplan.projectId, "kontrollplan");
 
       // Hent alle punkter fra kilde-områdene
       const kildePunkter = await ctx.prisma.kontrollplanPunkt.findMany({
@@ -1093,6 +1112,7 @@ export const kontrollplanRouter = router({
         include: { kontrollplan: { select: { projectId: true, id: true } } },
       });
       await verifiserAdmin(ctx.userId, startPunkt.kontrollplan.projectId);
+      await krevProsjektModul(startPunkt.kontrollplan.projectId, "kontrollplan");
 
       // Finn alle punkter i kontrollplanen
       const allePunkter = await ctx.prisma.kontrollplanPunkt.findMany({
@@ -1150,6 +1170,7 @@ export const kontrollplanRouter = router({
         include: { kontrollplan: { select: { projectId: true, id: true } } },
       });
       await verifiserProsjektmedlem(ctx.userId, startPunkt.kontrollplan.projectId);
+      await krevProsjektModul(startPunkt.kontrollplan.projectId, "kontrollplan");
 
       const allePunkter = await ctx.prisma.kontrollplanPunkt.findMany({
         where: { kontrollplanId: startPunkt.kontrollplan.id },
@@ -1191,6 +1212,7 @@ export const kontrollplanRouter = router({
         include: { kontrollplan: { select: { projectId: true } } },
       });
       await verifiserProsjektmedlem(ctx.userId, punkt.kontrollplan.projectId);
+      await krevProsjektModul(punkt.kontrollplan.projectId, "kontrollplan");
       return ctx.prisma.kontrollplanHistorikk.findMany({
         where: { punktId: input.punktId },
         include: { bruker: { select: { name: true } } },
@@ -1235,6 +1257,7 @@ export const kontrollplanRouter = router({
         },
       });
       await verifiserProsjektmedlem(ctx.userId, kontrollplan.projectId);
+      await krevProsjektModul(kontrollplan.projectId, "kontrollplan");
 
       const punkter = input.kontrollomrade
         ? kontrollplan.punkter.filter((p) => p.sjekklisteMal.kontrollomrade === input.kontrollomrade)

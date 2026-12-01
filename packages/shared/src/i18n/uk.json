@@ -6309,5 +6309,7 @@
   "timer.attestering.leggTil.til": "до",
   "timer.attestering.leggTil.leggTil": "додати",
   "timer.attestering.leggTil.merknad": "Лінія очікує на затвердження. {{navn}} бачить «Додав» у рядку «Мої години».",
-  "timer.attestering.leggTil.arbeideren": "Робітник"
+  "timer.attestering.leggTil.arbeideren": "Робітник",
+  "prosjekt.modulIkkeAktivert.tittel": "Модуль не увімкнено в цьому проєкті",
+  "prosjekt.modulIkkeAktivert.beskrivelse": "Ця сторінка доступна лише тоді, коли модуль увімкнено для проєкту."
 }

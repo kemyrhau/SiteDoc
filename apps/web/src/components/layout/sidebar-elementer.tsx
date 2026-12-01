@@ -263,6 +263,41 @@ export function navigerSidebar(
 }
 
 /**
+ * Modul- og gjesteregelen for ett element — ÉN kilde for menyen (`useSidebarElementer`) og
+ * sidevakta (`ProsjektModulVakt` i `[prosjektId]/layout.tsx`). Kenneth 01.12: «Sider som bare
+ * skal finnes når en modul er på, skal selv sjekke modulen, ikke bare menyen.»
+ *
+ * - `kreverModul`: prosjektmodulen er aktiv (ProjectModule).
+ * - `kreverFirmaModul` timer/varelager: ProjectModule aktiv (Steg 1c Fase B), og (15) ikke
+ *   skjult for gjest (`skjulFirmaModulForGjest`).
+ * Ikke med: tillatelse, IFC og gruppemodul (data/rettighet, ikke modul).
+ */
+export type ModulKontekst = {
+  aktiveModuler: ReadonlyArray<{ moduleSlug: string; status: string }> | undefined;
+  valgtGjest: { erGjest: boolean; firmaKoblet: boolean };
+};
+
+export function modulSynlig(element: Pick<SidebarElement, "kreverModul" | "kreverFirmaModul">, k: ModulKontekst): boolean {
+  const { aktiveModuler, valgtGjest } = k;
+  const aktiv = (slug: string) => !!aktiveModuler?.some((m) => m.moduleSlug === slug && m.status === "aktiv");
+  if (element.kreverModul && !aktiv(element.kreverModul)) return false;
+  if (element.kreverFirmaModul === "timer" || element.kreverFirmaModul === "varelager") {
+    if (!aktiv(element.kreverFirmaModul)) return false;
+    if (skjulFirmaModulForGjest(element.kreverFirmaModul, valgtGjest)) return false;
+  }
+  return true;
+}
+
+/** Prosjektsida en adresse `/dashbord/[prosjektId]/<id>/…` hører til (`hrefForSidebarElement`). */
+export function elementForProsjektSti(pathname: string, prosjektId: string): SidebarElement | null {
+  const prefiks = `/dashbord/${prosjektId}/`;
+  if (!pathname.startsWith(prefiks)) return null;
+  const segment = pathname.slice(prefiks.length).split("/")[0];
+  if (!segment) return null;
+  return hovedelementer.find((e) => hrefForSidebarElement(e, prosjektId) === prefiks + segment) ?? null;
+}
+
+/**
  * Kjør all sidebar-gating (G1–G12) ett sted. Returnerer filtrert
  * hovedelementer + `harMaskinModul` for bunn-elementet.
  */
@@ -295,12 +330,6 @@ export function useSidebarElementer(): {
   const aktiveFirmamoduler = (minOrganisasjon as { aktiveFirmamoduler?: string[] } | null | undefined)?.aktiveFirmamoduler ?? [];
   const harMaskinModul = aktiveFirmamoduler.includes("maskin");
 
-  const harTimerModulPaaProsjekt = !!aktiveModuler?.some(
-    (m) => m.moduleSlug === "timer" && m.status === "aktiv",
-  );
-  const harVarelagerPaaProsjekt = !!aktiveModuler?.some(
-    (m) => m.moduleSlug === "varelager" && m.status === "aktiv",
-  );
 
   // Hent bygninger med tegninger for å sjekke IFC-tilgjengelighet
   const { data: _bygninger } = trpc.bygning.hentForProsjekt.useQuery(
@@ -320,22 +349,11 @@ export function useSidebarElementer(): {
   const filtrertHovedelementer = hovedelementer.filter((element) => {
     if (element.tillatelse && (!tillatelser || !tillatelser.includes(element.tillatelse))) return false;
     if (element.kreverIfc && !harIfc) return false;
-    if (element.kreverModul && (!aktiveModuler || !aktiveModuler.some(
-      (m) => m.moduleSlug === element.kreverModul && m.status === "aktiv",
-    ))) return false;
     // Gruppemodulsjekk — admin/registrator ser alt
     if (element.kreverGruppemodul && !erAdmin && mineModuler && !mineModuler.includes(element.kreverGruppemodul)) return false;
-    // Timer gates på ProjectModule (Steg 1c Fase B) — synlig kun når modulen
-    // er aktivert for det aktuelle prosjektet, ikke kun firma-bredt.
-    if (element.kreverFirmaModul === "timer" && !harTimerModulPaaProsjekt) return false;
-    if (element.kreverFirmaModul === "varelager" && !harVarelagerPaaProsjekt) return false;
-    // (15): gjesteprosjekt (eid av et firma brukeren ikke er ansatt i) — Timer skjules
-    // med mindre eget firma er koblet til prosjektet; Vareforbruk skjules alltid.
-    if (
-      (element.kreverFirmaModul === "timer" || element.kreverFirmaModul === "varelager") &&
-      skjulFirmaModulForGjest(element.kreverFirmaModul, valgtGjest)
-    ) return false;
-    return true;
+    // Prosjektmodul, Timer/Varelager på ProjectModule (Steg 1c Fase B) og gjesteregelen (15):
+    // samme funksjon som sidevakta, så menyen og siden ikke kan divergere.
+    return modulSynlig(element, { aktiveModuler, valgtGjest });
   });
 
   return { filtrertHovedelementer, harMaskinModul };

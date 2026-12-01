@@ -6309,5 +6309,7 @@
   "timer.attestering.leggTil.til": "te",
   "timer.attestering.leggTil.leggTil": "Shtoni",
   "timer.attestering.leggTil.merknad": "Linja pret miratimin. {{navn}} shikon \"Shtuar nga\" në linjë në Orari i mia.",
-  "timer.attestering.leggTil.arbeideren": "Punëtori"
+  "timer.attestering.leggTil.arbeideren": "Punëtori",
+  "prosjekt.modulIkkeAktivert.tittel": "Moduli nuk është i aktivizuar në këtë projekt",
+  "prosjekt.modulIkkeAktivert.beskrivelse": "Kjo faqe është e disponueshme vetëm kur moduli është i ndezur për projektin."
 }

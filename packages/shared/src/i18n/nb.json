@@ -6309,5 +6309,7 @@
   "timer.attestering.leggTil.til": "Til",
   "timer.attestering.leggTil.leggTil": "Legg til",
   "timer.attestering.leggTil.merknad": "Linja venter på attestering. {{navn}} ser «Lagt til av» på linja i Mine timer.",
-  "timer.attestering.leggTil.arbeideren": "Arbeideren"
+  "timer.attestering.leggTil.arbeideren": "Arbeideren",
+  "prosjekt.modulIkkeAktivert.tittel": "Modulen er ikke aktivert på dette prosjektet",
+  "prosjekt.modulIkkeAktivert.beskrivelse": "Siden er bare tilgjengelig når modulen er slått på for prosjektet."
 }

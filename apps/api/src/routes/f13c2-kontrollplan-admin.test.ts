@@ -17,6 +17,8 @@ import { resolve } from "node:path";
  * Kjør: cd apps/api && npx vitest run src/routes/f13c2-kontrollplan-admin.test.ts
  */
 
+// Modulsperra (Kenneth 01.12) testes mot ekte Postgres i modulsjekk-prosjektsider.integration.test.ts.
+vi.mock("../services/modul/krevProsjektModul", () => ({ krevProsjektModul: vi.fn() }));
 vi.mock("../trpc/tilgangskontroll", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../trpc/tilgangskontroll")>()),
   verifiserProsjektmedlem: vi.fn(async () => undefined),
