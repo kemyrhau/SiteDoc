@@ -652,6 +652,31 @@ export default function DagsseddelDetaljSide() {
     });
   }, [radProsjektNokkel]);
 
+  // Underprosjektene for prosjektene i dagens linjer — navnet på flyttemålene og valget i «Del opp».
+  // Runde 22 (krasj «Rendered more hooks»): hooken står FØR de tidlige returnene under, så
+  // lasting og lastet kaller like mange hooks. Prosjektene leses av radene, ikke av kortene
+  // (de regnes først etter returnene); et kort har alltid prosjektet til en av sine linjer.
+  const kortProsjekter =
+    sheet && (sheet.status === "draft" || sheet.status === "returned") && sheet.organizationId
+      ? [
+          ...new Set(
+            [
+              ...(sheet.timer as unknown as { projectId: string | null }[]),
+              ...(sheet.maskiner as unknown as { projectId: string | null }[]),
+              ...(sheet.tillegg as unknown as { projectId: string | null }[]),
+              ...((sheet.utlegg ?? []) as unknown as { projectId: string | null }[]),
+              ...((mineVarer ?? []) as unknown as { projectId: string | null }[]),
+            ]
+              .map((r) => r.projectId)
+              .filter((pid): pid is string => !!pid),
+          ),
+        ]
+      : [];
+  const ecoSvar = trpc.useQueries((tq) =>
+    kortProsjekter.map((projectId) => tq.eksternKostObjekt.list({ projectId, organizationId: sheet?.organizationId ?? "" })),
+  ) as { data?: unknown }[] | undefined;
+  const ecoFor = (projectId: string): Eco[] => (ecoSvar?.[kortProsjekter.indexOf(projectId)]?.data ?? []) as Eco[];
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-12">
@@ -1444,12 +1469,6 @@ export default function DagsseddelDetaljSide() {
     void utils.timer.dagsseddel.hentMedId.invalidate({ id: params.id });
     void utils.vareforbruk.hentMineForDato.invalidate();
   };
-  // Underprosjektene for prosjektene i dagens kort — navnet på flyttemålene og valget i «Del opp».
-  const kortProsjekter = erRedigerbar && sheet?.organizationId ? [...new Set(alleJobbKort.map((k) => k.jobb.projectId))] : [];
-  const ecoSvar = trpc.useQueries((tq) =>
-    kortProsjekter.map((projectId) => tq.eksternKostObjekt.list({ projectId, organizationId: sheet?.organizationId ?? "" })),
-  ) as { data?: unknown }[] | undefined;
-  const ecoFor = (projectId: string): Eco[] => (ecoSvar?.[kortProsjekter.indexOf(projectId)]?.data ?? []) as Eco[];
   /**
    * Kortene en linje i `jobb` kan flyttes til — den samme regelen som attesteringen
    * (`velgFlyttMaal`, runde 21 retur 1): andre kort på samme prosjekt der alle linjene venter, og

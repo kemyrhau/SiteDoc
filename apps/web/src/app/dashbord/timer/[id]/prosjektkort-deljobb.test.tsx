@@ -56,19 +56,25 @@ vi.mock("@/kontekst/byggeplass-kontekst", async (importActual) => ({
   useByggeplass: () => ({ aktivByggeplass: null, standardTegning: null }),
 }));
 
-vi.mock("@/lib/trpc", () => {
+vi.mock("@/lib/trpc", async () => {
+  // Runde 22: spørringene er ekte hooks (som tRPC), så en hook etter en tidlig retur gir
+  // «Rendered more hooks» også i testen.
+  const { useRef } = await vi.importActual<typeof import("react")>("react");
   type Opt = { onSuccess?: (d: unknown) => void };
   const lag = (sti: string[]): unknown =>
     new Proxy(() => {}, {
       get: (_m, navn: string) => {
         const key = sti.join(".");
         if (navn === "useQuery") {
-          return (_i: unknown, opt?: { enabled?: boolean }) => ({
-            data: opt?.enabled === false ? undefined : h.data[key],
-            error: null,
-            isLoading: false,
-            refetch: () => {},
-          });
+          return (_i: unknown, opt?: { enabled?: boolean }) => {
+            useRef(null);
+            return {
+              data: opt?.enabled === false ? undefined : h.data[key],
+              error: null,
+              isLoading: false,
+              refetch: () => {},
+            };
+          };
         }
         if (navn === "useMutation") {
           return (krok?: Opt) => {
@@ -85,7 +91,10 @@ vi.mock("@/lib/trpc", () => {
         if (navn === "useUtils") return () => lag([]);
         // `trpc.useQueries((tq) => [...])`: hver spørring gir dataene for stien sin.
         if (navn === "useQueries") {
-          return (f: (tq: unknown) => { sti: string }[]) => f(spor([])).map((q) => ({ data: h.data[q.sti] }));
+          return (f: (tq: unknown) => { sti: string }[]) => {
+            useRef(null);
+            return f(spor([])).map((q) => ({ data: h.data[q.sti] }));
+          };
         }
         return lag([...sti, navn]);
       },
@@ -283,6 +292,28 @@ describe("steg 2 — «Del opp» i prosjektkortet for arbeideren", () => {
  * merket, flytt og «Angre del opp» — samme komponenter som prosjektkortet. Erstatter vakten «dagskort-
  * modus viser ingen «Del opp»» (runde 21).
  */
+/**
+ * Runde 22 (blokkerte): «Rendered more hooks than during the previous render» på en redigerbar
+ * prosjektkort-dag — `trpc.useQueries` (underprosjektene) sto etter de tidlige returnene for
+ * lasting/ikke funnet. Vakten rendrer siden først uten sedel (lasting) og så lastet, i begge
+ * modusene; en hook etter returnene gir feilen igjen.
+ */
+describe("runde 22 — siden går fra lasting til lastet uten hook-feil", () => {
+  afterEach(cleanup);
+  for (const modus of ["prosjektkort", "dagskort"]) {
+    it(`${modus}, redigerbar sedel med par: lasting → lastet`, () => {
+      const feil = vi.spyOn(console, "error").mockImplementation(() => {});
+      h.kall = [];
+      h.data = { ...dag7Data(modus), "timer.dagsseddel.hentMedId": undefined };
+      const { rerender } = render(<Side />);
+      h.data["timer.dagsseddel.hentMedId"] = sedel("draft", ["k3"], true);
+      expect(() => rerender(<Side />)).not.toThrow();
+      expect(document.querySelector("[data-del-opp-knapp]")).not.toBeNull();
+      feil.mockRestore();
+    });
+  }
+});
+
 describe("valg 2 — «Del opp» i dagskortet", () => {
   afterEach(cleanup);
   const bokser = () => Array.from(document.querySelectorAll("[data-dagskort-del-opp]")) as HTMLElement[];
