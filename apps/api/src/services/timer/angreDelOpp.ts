@@ -127,6 +127,45 @@ export function snapshotFoer(
 }
 
 /**
+ * Runde 23 funn 2: raden slik den var før første endring etter «Del opp» (første historikkpost
+ * etter loggposten). For en reise flyttet til B etter delingen er det flyttingens snapshot.
+ */
+export function snapshotEtter(
+  historikk: readonly HistorikkPost[],
+  radType: string,
+  id: string,
+  ved: Date,
+): Record<string, unknown> | null {
+  const treff = historikk
+    .filter((h) => h.radType === radType && h.originalRadId === id && h.erstattetVed.getTime() >= ved.getTime())
+    .sort((a, b) => a.erstattetVed.getTime() - b.erstattetVed.getTime())[0];
+  return treff ? ((treff.snapshot ?? {}) as Record<string, unknown>) : null;
+}
+
+/**
+ * Runde 23 funn 2 (Kenneth 2026-12-01: «angre fører dagen tilbake til tilstanden før «Del opp»,
+ * også reisetider som ble endret som følge av delingen/prosjektbyttet»): reisens tider fra et
+ * snapshot. Tom for en rad som ikke er reise (reisetid eller arbeidstid merket som reise).
+ */
+export function reiseTiderFra(s: Record<string, unknown> | null): {
+  fraTid?: string | null;
+  tilTid?: string | null;
+  timer?: string;
+  pauseMin?: number;
+  reiseKjoretidMin?: number | null;
+} {
+  if (!s || !(s.erReise === true || (typeof s.arbeidReiseRetning === "string" && s.arbeidReiseRetning !== ""))) return {};
+  const str = (x: unknown) => (typeof x === "string" ? x : null);
+  return {
+    fraTid: str(s.fraTid),
+    tilTid: str(s.tilTid),
+    timer: String(s.timer ?? 0),
+    pauseMin: Number(s.pauseMin ?? 0),
+    ...("reiseKjoretidMin" in s ? { reiseKjoretidMin: s.reiseKjoretidMin == null ? null : Number(s.reiseKjoretidMin) } : {}),
+  };
+}
+
+/**
  * Runde 22 (c1): «jobb.sted-flyttet» (prosjekt- eller byggeplassbytte, `flyttJobbTilSted`) gir
  * kortet ny kort-id. Kort-id-en en post nevner, følges gjennom byttene som kom ETTER posten, så
  * paret og «Angre del opp» følger kortet (Kenneth: paret beholdes som par).
