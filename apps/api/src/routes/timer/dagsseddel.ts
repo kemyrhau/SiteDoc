@@ -64,6 +64,8 @@ import {
   snapshotEtter,
   reiseTiderFra,
   deltLinjerFra,
+  deltLinjerUt,
+  deltAvFor,
   deltPartnerI,
   type DeltLinjeType,
   ANGRE_FEILTEKST,
@@ -6499,6 +6501,8 @@ export const dagsseddelRouter = router({
       const delOppInfo = await delOppKortInfo(ctx, [sheet.id], venterFor(true));
       const eierRedigerer = sheet.userId === ctx.userId && erRedigerbar(sheet.status);
       const delOpp = { par: delOppInfo.par, delt: delOppInfo.delt, angre: eierRedigerer ? delOppInfo.angre : new Map<string, string[]>() };
+      // Runde 23 funn 6: «Delt av {navn} {tid}» på begge halvdelene — bare til eieren (som korrigeringene).
+      const deltAv = sheet.userId === ctx.userId ? await deltAvFor(ctx.prisma, delOppInfo.delt.get(sheet.id) ?? [], sheet.userId) : {};
       return {
         ...sheet,
         aktivitet,
@@ -6519,7 +6523,8 @@ export const dagsseddelRouter = router({
         // Kortparene fra «Del opp» (A/B), lest fra loggen — vises også etter omlasting.
         delOppPar: delOpp.par.get(sheet.id) ?? [],
         // Runde 22 (c1): de delte linjene («A [x] · B y»).
-        deltLinjer: delOpp.delt.get(sheet.id) ?? [],
+        deltLinjer: deltLinjerUt(delOpp.delt.get(sheet.id) ?? []),
+        deltAv,
       };
     }),
 
@@ -10181,7 +10186,7 @@ export const dagsseddelRouter = router({
           utenProsjektAttesteresAv: utenProsjektAttesteresAv(s.timer, fravaerRett.get(s.id) ?? false),
           angreDelOppKort: angreKort.get(s.id) ?? [],
           delOppPar: delOpp.par.get(s.id) ?? [],
-          deltLinjer: delOpp.delt.get(s.id) ?? [],
+          deltLinjer: deltLinjerUt(delOpp.delt.get(s.id) ?? []),
           lagtTil: lagtTilFor(lagtTilPrSedel.get(s.id), [s.timer, s.tillegg, s.maskiner, s.utlegg, kort.varer.get(s.id) ?? []]),
           // w7 (B15): sedelen er den innloggedes egen og firmaet sier Nei — PC/telefon skjuler knappene.
           egneTimer: egne.has(s.id),
@@ -10638,7 +10643,7 @@ export const dagsseddelRouter = router({
         // D2h: kortene som får «↶ Angre del opp».
         ...(await (async () => {
           const d = await delOppKortInfo(ctx, [sheet.id]);
-          return { angreDelOppKort: d.angre.get(sheet.id) ?? [], delOppPar: d.par.get(sheet.id) ?? [], deltLinjer: d.delt.get(sheet.id) ?? [] };
+          return { angreDelOppKort: d.angre.get(sheet.id) ?? [], delOppPar: d.par.get(sheet.id) ?? [], deltLinjer: deltLinjerUt(d.delt.get(sheet.id) ?? []) };
         })()),
         // w7 (B15): sedelen er den innloggedes egen og firmaet sier Nei — lesing er lov (B18 A).
         egneTimer: (await egneSperredeSedler([sheet], ctx.userId)).has(sheet.id),

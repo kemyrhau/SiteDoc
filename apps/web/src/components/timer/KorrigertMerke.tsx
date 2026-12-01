@@ -165,3 +165,38 @@ export function LagtTilMerke({ type, radId }: { type: LagtTilType; radId: string
     </span>
   );
 }
+
+/**
+ * Runde 23 funn 6 (Kenneth 01.12: arbeideren ser delingen som «Delt av {navn} {tid}» på begge
+ * kortene, ikke «Korrigert av … 7,50 → 3,50»): merket på begge halvdelene av en linje en annen enn
+ * eieren delte — timer, vare, tillegg og maskin. Kilden er `hentMedId.deltAv`, nøkkel `${type}:${id}`.
+ */
+export type DeltAvType = "timer" | "vare" | "tillegg" | "maskin";
+export type DeltAvPrRad = Record<string, LagtTil>;
+
+const DeltAvKontekst = createContext<DeltAvPrRad | null>(null);
+
+export function DeltAvProvider({ deltAv, children }: { deltAv: DeltAvPrRad | null | undefined; children: ReactNode }) {
+  return <DeltAvKontekst.Provider value={deltAv ?? null}>{children}</DeltAvKontekst.Provider>;
+}
+
+/** «Delt av Kari Leder 21.11. kl. 14:32»; uten navn «Delt ved attestering …». */
+export function deltAvTekst(t: T, l: LagtTil): string {
+  const tid = korrigertTid(t, l.ved);
+  return l.avNavn ? t("timer.korrigert.deltAvMedTid", { navn: l.avNavn, tid }) : t("timer.korrigert.deltVedAttesteringMedTid", { tid });
+}
+
+/** Merket for linja, lest fra `DeltAvKontekst`. Uten kontekst eller deling → ingenting. */
+export function DeltAvMerke({ type, radId }: { type: DeltAvType; radId: string }) {
+  const { t } = useTranslation();
+  const delt = useContext(DeltAvKontekst)?.[`${type}:${radId}`];
+  if (!delt) return null;
+  return (
+    <span
+      data-delt-av-merke={`${type}:${radId}`}
+      className="mt-1 inline-flex items-center rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800"
+    >
+      {deltAvTekst(t, delt)}
+    </span>
+  );
+}

@@ -6301,6 +6301,8 @@
   "timer.kortMal.nyttUtlegg": "+ Výdaj",
   "timer.korrigert.lagtTilAvMedTid": "Přidáno uživatelem {{navn}} {{tid}}",
   "timer.korrigert.lagtTilVedAttesteringMedTid": "Přidáno během schvalování {{tid}}",
+  "timer.korrigert.deltAvMedTid": "Rozdělit podle {{navn}} {{tid}}",
+  "timer.korrigert.deltVedAttesteringMedTid": "Rozdělit během schvalování {{tid}}",
   "timer.attestering.leggTil.velg": "Vybrat",
   "timer.attestering.leggTil.antall": "Množství",
   "timer.attestering.leggTil.belop": "Částka (NOK)",

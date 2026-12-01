@@ -674,6 +674,48 @@ describe("runde 23 funn 4 — kort B i et annet prosjekt", () => {
   });
 });
 
+/** Runde 23 funn 6 (Kenneth 01.12): arbeideren ser delingen som «Delt av {navn} {tid}» på begge kortene. */
+describe("runde 23 funn 6 — «Delt av» hos arbeideren", () => {
+  afterEach(cleanup);
+  const ved = "2026-11-20T14:32:00.000Z";
+  function rendreSendt(deltAv: Record<string, { avNavn: string | null; ved: string }>) {
+    rendre("prosjektkort", "sent", [], true);
+    const s = h.data["timer.dagsseddel.hentMedId"] as ReturnType<typeof sedel>;
+    h.data["timer.dagsseddel.hentMedId"] = { ...s, deltAv, korrigeringer: { timer: {}, tillegg: {}, maskin: {} } };
+    cleanup();
+    return render(<Side />);
+  }
+  /** Kortene er trekkspill (ett åpent om gangen): åpne hvert kort og samle merkene underveis. */
+  const merkerIAlleKort = () => {
+    const funnet = new Set<string>();
+    const knapper = screen.getAllByRole("button").filter((x) => x.hasAttribute("aria-expanded"));
+    for (const b of knapper) {
+      if (b.getAttribute("aria-expanded") === "false") fireEvent.click(b);
+      for (const e of Array.from(document.querySelectorAll("[data-delt-av-merke]"))) funnet.add(`${e.getAttribute("data-delt-av-merke")}|${e.textContent}`);
+      expect(document.querySelector("[data-korrigert-merke], [data-korrigert-felter]")).toBeNull();
+    }
+    return Array.from(funnet);
+  };
+
+  it("VAKTTEST runde 23 funn 6: sendt dag — «Delt av Kari Leder» på begge timeradene og varen", () => {
+    rendreSendt({
+      "timer:r2": { avNavn: "Kari Leder", ved },
+      "timer:r3": { avNavn: "Kari Leder", ved },
+      "vare:f1": { avNavn: "Kari Leder", ved },
+    });
+    const merker = merkerIAlleKort();
+    expect(merker.map((m) => m.split("|")[0])).toEqual(expect.arrayContaining(["timer:r2", "timer:r3", "vare:f1"]));
+    const r2 = merker.find((m) => m.startsWith("timer:r2|"))!;
+    expect(r2).toContain("timer.korrigert.deltAvMedTid");
+    expect(r2).toContain("Kari Leder");
+  });
+
+  it("negativkontroll: uten deltAv fra serveren — intet merke", () => {
+    rendreSendt({});
+    expect(merkerIAlleKort()).toEqual([]);
+  });
+});
+
 describe("RETUR (c2) — én mal og dynamisk bredde i prosjektkortet og dagskortet", () => {
   afterEach(cleanup);
   const smal = () => document.querySelector(".max-w-3xl");

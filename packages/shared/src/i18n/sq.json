@@ -6301,6 +6301,8 @@
   "timer.kortMal.nyttUtlegg": "+ Shpenzime",
   "timer.korrigert.lagtTilAvMedTid": "Shtuar nga {{navn}} {{tid}}",
   "timer.korrigert.lagtTilVedAttesteringMedTid": "Shtuar gjatë miratimit {{tid}}",
+  "timer.korrigert.deltAvMedTid": "Ndarë nga {{navn}} {{tid}}",
+  "timer.korrigert.deltVedAttesteringMedTid": "Ndarja gjatë miratimit {{tid}}",
   "timer.attestering.leggTil.velg": "Zgjidhni",
   "timer.attestering.leggTil.antall": "Sasia",
   "timer.attestering.leggTil.belop": "Shuma (NOK)",

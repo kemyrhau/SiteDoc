@@ -6301,6 +6301,8 @@
   "timer.kortMal.nyttUtlegg": "+ Kulud",
   "timer.korrigert.lagtTilAvMedTid": "Lisas {{navn}} {{tid}}",
   "timer.korrigert.lagtTilVedAttesteringMedTid": "Lisatud kinnitamise ajal {{tid}}",
+  "timer.korrigert.deltAvMedTid": "Jagatud: {{navn}} {{tid}}",
+  "timer.korrigert.deltVedAttesteringMedTid": "Jagati heakskiitmise ajal {{tid}}",
   "timer.attestering.leggTil.velg": "Vali",
   "timer.attestering.leggTil.antall": "Kogus",
   "timer.attestering.leggTil.belop": "Summa (NOK)",

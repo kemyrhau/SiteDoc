@@ -6301,6 +6301,8 @@
   "timer.kortMal.nyttUtlegg": "+ Utlegg",
   "timer.korrigert.lagtTilAvMedTid": "Lagt til av {{navn}} {{tid}}",
   "timer.korrigert.lagtTilVedAttesteringMedTid": "Lagt til ved attestering {{tid}}",
+  "timer.korrigert.deltAvMedTid": "Delt av {{navn}} {{tid}}",
+  "timer.korrigert.deltVedAttesteringMedTid": "Delt ved attestering {{tid}}",
   "timer.attestering.leggTil.velg": "Velg",
   "timer.attestering.leggTil.antall": "Antall",
   "timer.attestering.leggTil.belop": "Beløp (kr)",

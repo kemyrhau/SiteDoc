@@ -6301,6 +6301,8 @@
   "timer.kortMal.nyttUtlegg": "+ Kostnad",
   "timer.korrigert.lagtTilAvMedTid": "Tillagt av {{navn}} {{tid}}",
   "timer.korrigert.lagtTilVedAttesteringMedTid": "Lades till under godkännande {{tid}}",
+  "timer.korrigert.deltAvMedTid": "Dela av {{navn}} {{tid}}",
+  "timer.korrigert.deltVedAttesteringMedTid": "Delas under godkännande {{tid}}",
   "timer.attestering.leggTil.velg": "Välja",
   "timer.attestering.leggTil.antall": "Kvantitet",
   "timer.attestering.leggTil.belop": "Belopp (NOK)",

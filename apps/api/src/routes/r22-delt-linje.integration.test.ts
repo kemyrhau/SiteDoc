@@ -241,7 +241,7 @@ describe("runde 22 (c1) — delt linje", () => {
   it("delt linje leses: 1 av 4 til B gir paret, og full tilbakeflytt slår sammen til én linje (kilden)", async () => {
     const d = await delMedTillegg4();
     const { nyId } = await flytt(d.sheetId, "tillegg", d.tillegg, d.kortB, 1);
-    expect(await delt(d.sheetId)).toContainEqual({ radType: "tillegg", aId: d.tillegg, bId: nyId });
+    expect(await delt(d.sheetId)).toContainEqual(expect.objectContaining({ radType: "tillegg", aId: d.tillegg, bId: nyId, av: ATT }));
     await flytt(d.sheetId, "tillegg", nyId!, d.kortId);
     expect(await tilleggPaa(d.sheetId)).toEqual([{ id: d.tillegg, kortId: d.kortId, antall: 4 }]);
     expect((await delt(d.sheetId)).filter((x) => x.radType === "tillegg")).toEqual([]);
@@ -458,6 +458,38 @@ describe("runde 22 (c1) — steg 6: kort B med reise bytter prosjekt", () => {
  * etter prosjektbytte på kort B står paret i P1/P2. Flytt til partneren går, og linja føres på
  * målkortets prosjekt; et annet kort i P2 er fortsatt ikke et mål, og tilgangen gjelder målprosjektet.
  */
+/**
+ * Runde 23 funn 6 (Kenneth 01.12): arbeideren ser delingen som «Delt av {navn} {tid}» på begge
+ * halvdelene, ikke «Korrigert av … 4 → 2». Delt/endret vare får samme merke.
+ */
+describe("runde 23 funn 6 — «Delt av» hos arbeideren", () => {
+  const leser = async (sheetId: string, userId = ARB) =>
+    (await dag(userId).hentMedId({ id: sheetId })) as unknown as {
+      korrigeringer: Record<"timer" | "tillegg" | "maskin", Record<string, unknown>>;
+      deltAv: Record<string, { avNavn: string | null }>;
+    };
+
+  it("VAKTTEST runde 23 funn 6: tillegg 1 av 4 og vare 1 av 3 til B, så ny fordeling — «Delt av Kari attestant» på alle fire halvdeler, ingen «Korrigert av»", async () => {
+    const d = await nyDag({ rader: [{ fra: "07:00", til: "11:00", timer: 4 }, { fra: "11:30", til: "13:30", timer: 2 }], maskinTimer: 4, vareRad: 1 });
+    await prismaTimer.sheetTillegg.update({ where: { id: d.tillegg }, data: { antall: 4 } });
+    const kortB = await del(d.sheetId, d.kortId, "10:00");
+    const t = await flytt(d.sheetId, "tillegg", d.tillegg, kortB, 1);
+    const v = await flytt(d.sheetId, "vare", d.vare, kortB, 1);
+    await dag(ATT).fordelDeltLinje({ sheetId: d.sheetId, radType: "tillegg", aId: d.tillegg, bId: t.nyId!, antallA: 2 });
+    const l = await leser(d.sheetId);
+    for (const n of [`tillegg:${d.tillegg}`, `tillegg:${t.nyId}`, `vare:${d.vare}`, `vare:${v.nyId}`]) expect(l.deltAv[n]?.avNavn).toBe("Kari attestant");
+    expect(l.korrigeringer.tillegg).toEqual({});
+    expect(Object.keys(l.korrigeringer.timer)).toEqual([]);
+  });
+
+  it("negativkontroll: arbeiderens egen deling (utkast) gir ingen «Delt av»", async () => {
+    const d = await nyDag({ rader: [{ fra: "07:00", til: "11:00", timer: 4 }], maskinTimer: 2 });
+    await prismaTimer.dailySheet.update({ where: { id: d.sheetId }, data: { status: "draft" } });
+    await dag(ARB).delJobb({ sheetId: d.sheetId, kortId: d.kortId, kl: "09:00", externalCostObjectIdB: null });
+    expect((await leser(d.sheetId)).deltAv).toEqual({});
+  });
+});
+
 describe("runde 23 funn 4 — paret i to prosjekter", () => {
   async function parIToProsjekter() {
     const d = await nyDag({ rader: [{ fra: "07:00", til: "15:00", timer: 7.5, pause: 30 }], maskinTimer: 4 });
@@ -516,6 +548,6 @@ describe("runde 22 (c1) — «Delt»-merket på timeradene", () => {
     const d = await delMedToRader();
     const b = await prismaTimer.sheetTimer.findFirstOrThrow({ where: { sheetId: d.sheetId, parentRadId: d.rader[0]! } });
     const info = await delOppKortInfo({ prisma, prismaTimer, prismaVarelager } as never, [d.sheetId]);
-    expect(info.delt.get(d.sheetId)).toContainEqual({ radType: "timer", aId: d.rader[0], bId: b.id });
+    expect(info.delt.get(d.sheetId)).toContainEqual(expect.objectContaining({ radType: "timer", aId: d.rader[0], bId: b.id }));
   });
 });

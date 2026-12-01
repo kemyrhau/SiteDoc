@@ -6301,6 +6301,8 @@
   "timer.kortMal.nyttUtlegg": "+ Расход",
   "timer.korrigert.lagtTilAvMedTid": "Добавил {{navn}} {{tid}}",
   "timer.korrigert.lagtTilVedAttesteringMedTid": "Добавлено во время утверждения {{tid}}",
+  "timer.korrigert.deltAvMedTid": "Разделить на {{navn}} {{tid}}",
+  "timer.korrigert.deltVedAttesteringMedTid": "Разделить во время утверждения {{tid}}",
   "timer.attestering.leggTil.velg": "Выбирать",
   "timer.attestering.leggTil.antall": "Количество",
   "timer.attestering.leggTil.belop": "Сумма (НОР)",

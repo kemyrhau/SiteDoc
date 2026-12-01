@@ -101,6 +101,10 @@ async function korrigeringer(sid: string, userId = ARB) {
   const s = await dag(userId).hentMedId({ id: sid });
   return (s as unknown as { korrigeringer: Record<"timer" | "tillegg" | "maskin", Record<string, { avNavn: string | null; ved: Date; felter: { felt: string; foer: unknown; etter: unknown; foerTekst: string | null; etterTekst: string | null }[] }>> }).korrigeringer;
 }
+async function deltAvFor(sid: string, userId = ARB) {
+  const s = await dag(userId).hentMedId({ id: sid });
+  return (s as unknown as { deltAv: Record<string, { avNavn: string | null; ved: Date }> }).deltAv;
+}
 async function dagenIListe(sid: string, userId = ARB, input?: { userId: string }) {
   const liste = await dag(userId).list(input);
   return (liste.find((s) => s.id === sid) as unknown as { korrigertAv: { navn: string | null; flere: boolean } | null } | undefined)?.korrigertAv;
@@ -245,14 +249,32 @@ describe("w15g pkt. 28 — arbeiderens lesere får de korrigerte feltene", () =>
     expect(k.timer[j1.id]?.avNavn).toBe("Kari Leder");
   });
 
-  it("«Del opp»: del A har slutten før og etter", async () => {
+  // Snudd runde 23 funn 6 (Kenneth 01.12): delingen er ikke en retting — «Delt av», ikke «Korrigert av».
+  it("VAKTTEST runde 23 funn 6: «Del opp» gir «Delt av Kari Leder» på begge halvdelene, ingen «Korrigert av»", async () => {
     const sid = await nySedel();
     const kortId = randomUUID();
     const r = await raArbeid(sid, { fra: "07:00", til: "15:00", kortId });
     const lagret = await prismaTimer.sheetTimer.findUniqueOrThrow({ where: { id: r.id } });
     await dag(KARI).delJobb({ sheetId: sid, kortId: lagret.kortId!, kl: "11:00", externalCostObjectIdB: null });
+    const delB = await prismaTimer.sheetTimer.findFirstOrThrow({ where: { sheetId: sid, parentRadId: r.id, NOT: { id: r.id } } });
     const k = await korrigeringer(sid);
-    expect(felt(k.timer[r.id], "tilTid")).toMatchObject({ foer: "15:00", etter: "11:00" });
+    expect(k.timer[r.id]).toBeUndefined();
+    expect(k.timer[delB.id]).toBeUndefined();
+    const deltAv = await deltAvFor(sid);
+    expect(deltAv[`timer:${r.id}`]?.avNavn).toBe("Kari Leder");
+    expect(deltAv[`timer:${delB.id}`]?.avNavn).toBe("Kari Leder");
+    // Andre enn eieren får ikke merket (isolasjon, som korrigeringene).
+    expect(await deltAvFor(sid, ADM)).toEqual({});
+  });
+
+  it("VAKTTEST runde 23 funn 6: ekte feltretting etter «Del opp» gir fortsatt «Korrigert av» med verdien fra delingen som før", async () => {
+    const sid = await nySedel();
+    const r = await raArbeid(sid, { fra: "07:00", til: "15:00", kortId: randomUUID() });
+    const lagret = await prismaTimer.sheetTimer.findUniqueOrThrow({ where: { id: r.id } });
+    await dag(KARI).delJobb({ sheetId: sid, kortId: lagret.kortId!, kl: "11:00", externalCostObjectIdB: null });
+    await rettSlutt(KARI, r.id, "07:00", "10:30");
+    const k = await korrigeringer(sid);
+    expect(felt(k.timer[r.id], "tilTid")).toMatchObject({ foer: "11:00", etter: "10:30" });
     expect(k.timer[r.id]?.avNavn).toBe("Kari Leder");
   });
 
@@ -425,7 +447,8 @@ describe("w15g RETUR (gate 120) — arbeiderens senere verdi etter ✂ og «Del 
     expect(felt(k.timer[delB!.id], "fraTid")).toMatchObject({ foer: "07:00", etter: "11:00" });
   });
 
-  it("«Del opp» kl. 11:00, arbeideren setter del A til 10:00: merket viser 15:00 → 11:00", async () => {
+  // Snudd runde 23 funn 6: «Del opp» gir «Delt av», og arbeiderens senere verdi gir heller ikke «Korrigert av».
+  it("«Del opp» kl. 11:00, arbeideren setter del A til 10:00: ingen «Korrigert av», «Delt av» står", async () => {
     const sid = await nySedel();
     const r = await raArbeid(sid, { fra: "07:00", til: "15:00", kortId: randomUUID() });
     const lagret = await prismaTimer.sheetTimer.findUniqueOrThrow({ where: { id: r.id } });
@@ -433,9 +456,9 @@ describe("w15g RETUR (gate 120) — arbeiderens senere verdi etter ✂ og «Del 
     const delB = await prismaTimer.sheetTimer.findFirstOrThrow({ where: { sheetId: sid, parentRadId: r.id, NOT: { id: r.id } } });
     await arbeiderRetter(sid, r.id, "07:00", "10:00");
     const k = await korrigeringer(sid);
-    expect(felt(k.timer[r.id], "tilTid")).toMatchObject({ foer: "15:00", etter: "11:00" });
-    expect(k.timer[r.id]?.avNavn).toBe("Kari Leder");
-    expect(felt(k.timer[delB.id], "fraTid")).toMatchObject({ foer: "07:00", etter: "11:00" });
+    expect(k.timer[r.id]).toBeUndefined();
+    expect(k.timer[delB.id]).toBeUndefined();
+    expect((await deltAvFor(sid))[`timer:${delB.id}`]?.avNavn).toBe("Kari Leder");
   });
 });
 

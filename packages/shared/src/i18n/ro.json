@@ -6301,6 +6301,8 @@
   "timer.kortMal.nyttUtlegg": "+ Cheltuieli",
   "timer.korrigert.lagtTilAvMedTid": "Adăugat de {{navn}} {{tid}}",
   "timer.korrigert.lagtTilVedAttesteringMedTid": "Adăugat în timpul aprobării {{tid}}",
+  "timer.korrigert.deltAvMedTid": "Împărțit la {{navn}} {{tid}}",
+  "timer.korrigert.deltVedAttesteringMedTid": "Împărțit în timpul aprobării {{tid}}",
   "timer.attestering.leggTil.velg": "Alege",
   "timer.attestering.leggTil.antall": "Cantitate",
   "timer.attestering.leggTil.belop": "Sumă (NOK)",

@@ -111,7 +111,7 @@ import type { Eco } from "@/components/attestering/RegistreringPanel";
 import { TimeradVelger, useTimeradValg } from "./TimeradVelger";
 import { jobbSkjemaLinjer, nyJobbForslag, senesteTilTid, type SkjemaKilde } from "@/lib/jobbSkjema";
 import type { SkjemaLonnsart } from "./JobbSkjema";
-import { KorrigeringProvider, KorrigertMerke, LagtTilMerke, LagtTilProvider, type KorrigeringerPrRad, type LagtTilPrRad } from "@/components/timer/KorrigertMerke";
+import { DeltAvMerke, DeltAvProvider, KorrigeringProvider, KorrigertMerke, LagtTilMerke, LagtTilProvider, type DeltAvPrRad, type KorrigeringerPrRad, type LagtTilPrRad } from "@/components/timer/KorrigertMerke";
 import { reiseHavnerI, useReiseKjoretidOppslag, type ReiseHavnerAnnenRad } from "@/hooks/useManuellReiseWeb";
 import { annetStedRuteTekst, kontorReiseTekst, useKontorNavn } from "@/hooks/useKontorReiseTekst";
 import { formaterBelop, formaterTimer } from "@/lib/tallformat";
@@ -1989,6 +1989,8 @@ export default function DagsseddelDetaljSide() {
         <KorrigeringProvider korrigeringer={(sheet as { korrigeringer?: KorrigeringerPrRad }).korrigeringer}>
         {/* Runde 22 (c2b): merket «Lagt til av» på linjene attestanten la til — samme modus som «Korrigert av». */}
         <LagtTilProvider lagtTil={(sheet as { lagtTil?: LagtTilPrRad }).lagtTil}>
+        {/* Runde 23 funn 6: «Delt av {navn} {tid}» på begge halvdelene — samme modus som «Korrigert av». */}
+        <DeltAvProvider deltAv={(sheet as { deltAv?: DeltAvPrRad }).deltAv}>
         <ProsjektkortSamleside
           jobbKort={jobbKort}
           tommeProsjektKort={tommeProsjektKort}
@@ -2068,6 +2070,7 @@ export default function DagsseddelDetaljSide() {
           onSend={sendMedPauseSporsmaal}
           delOpp={delOppOppsett}
         />
+        </DeltAvProvider>
         </LagtTilProvider>
         </KorrigeringProvider>
       ) : aktiveProsjektIder.length === 0 ? (
@@ -3504,6 +3507,7 @@ function RaderVare({
                 : ""}
               {/* (c2b): inne i <p>, så markupen er uendret uten post (dagskortet deler RaderVare). */}
               <LagtTilMerke type="vare" radId={v.id} />
+              <DeltAvMerke type="vare" radId={v.id} />
             </p>
             <div className="flex items-center gap-3">
               <span className="font-mono text-sm text-gray-900">
@@ -4485,6 +4489,7 @@ function RaderTimer({
               )}
               {/* w15g: «Korrigert av» (bare i prosjektkort-modus, via kontekst). */}
               <KorrigertMerke type="timer" radId={rad.id} />
+              <DeltAvMerke type="timer" radId={rad.id} />
             </div>
             <div className="flex items-center gap-3">
               <span className="font-mono text-sm text-gray-900">
@@ -4583,6 +4588,7 @@ function RaderTillegg({
                 </div>
               )}
               <KorrigertMerke type="tillegg" radId={rad.id} />
+              <DeltAvMerke type="tillegg" radId={rad.id} />
               <LagtTilMerke type="tillegg" radId={rad.id} />
             </div>
             <div className="flex items-center gap-3">
@@ -4712,6 +4718,7 @@ function RaderMaskinKompakt({
                   </p>
                 )}
                 <KorrigertMerke type="maskin" radId={rad.id} />
+                <DeltAvMerke type="maskin" radId={rad.id} />
                 <LagtTilMerke type="maskin" radId={rad.id} />
               </div>
               <div className="flex items-center gap-3">

@@ -42,9 +42,11 @@ export interface DelOppOpphav {
   tilleggOmkoblet: Omkobling[];
   utleggOmkoblet: Omkobling[];
   etterPrRad: Record<string, Record<string, unknown>>;
+  /** Runde 23 funn 6: hvem som delte (`actorUserId`; eldre test-poster: ukjent). */
+  av?: string | null;
 }
 
-export type LoggPost = { id: string; action: string; payload: unknown; createdAt: Date };
+export type LoggPost = { id: string; action: string; payload: unknown; createdAt: Date; actorUserId?: string | null };
 export type HistorikkPost = { radType: string; originalRadId: string; snapshot: unknown; erstattetVed: Date };
 
 export type TimerTilstand = {
@@ -236,6 +238,7 @@ export function delOppOpphav(
       tilleggOmkoblet: omkoblinger(pl.tilleggOmkoblet),
       utleggOmkoblet: omkoblinger(pl.utleggOmkoblet),
       etterPrRad,
+      av: p.actorUserId ?? null,
     });
   }
   return ut;
@@ -430,7 +433,7 @@ export async function lastAngreGrunnlag(k: Klienter, sheetIds: readonly string[]
   if (sheetIds.length === 0) return ut;
   const logg = (await k.prisma.activity.findMany({
     where: { targetType: "DailySheet", targetId: { in: [...sheetIds] }, action: { in: ["del_jobb", "angre_del_jobb", "flytt_linje", "jobb.sted-flyttet"] } },
-    select: { id: true, targetId: true, action: true, payload: true, createdAt: true },
+    select: { id: true, targetId: true, action: true, payload: true, createdAt: true, actorUserId: true },
     orderBy: { createdAt: "asc" },
   })) as (LoggPost & { targetId: string })[];
   // Runde 22 (c1): også sedler med delvis flyttede linjer (`flytt_linje` med `nyId`) — delt linje.
@@ -504,7 +507,14 @@ export type DeltLinjeType = "vare" | "tillegg" | "maskin";
  * Runde 22 (c1), Kenneth 01.12 «delt linje ja»: en linje som er delt mellom to kort. `aId` er linja
  * som var (kilden), `bId` halvdelen som ble laget. Begge finnes og står i hvert sitt kort.
  */
-export type DeltLinje = { radType: DeltLinjeType | "timer"; aId: string; bId: string };
+export type DeltLinje = {
+  radType: DeltLinjeType | "timer";
+  aId: string;
+  bId: string;
+  /** Runde 23 funn 6: hvem som delte og når (loggposten som laget halvdelen). */
+  av?: string | null;
+  ved?: Date;
+};
 
 /**
  * De delte linjene pr. sedel, lest fra loggen uten ny kolonne: «flytt y enh» (`flytt_linje` med
@@ -519,20 +529,20 @@ export function deltLinjerFra(g: AngreGrunnlag): DeltLinje[] {
     (radType === "vare" ? t.varer : radType === "tillegg" ? t.tillegg : radType === "timer" ? t.timer : t.maskiner).find((r) => r.id === id)?.kortId ?? null;
   const ut: DeltLinje[] = [];
   const sett = new Set<string>();
-  const legg = (radType: DeltLinje["radType"], aId: string, bId: string) => {
+  const legg = (radType: DeltLinje["radType"], aId: string, bId: string, av: string | null | undefined, ved: Date) => {
     const ka = kortFor(radType, aId);
     const kb = kortFor(radType, bId);
     const n = `${radType}:${aId}:${bId}`;
     if (!ka || !kb || ka === kb || sett.has(n)) return;
     sett.add(n);
-    ut.push({ radType, aId, bId });
+    ut.push({ radType, aId, bId, av: av ?? null, ved });
   };
   for (const o of g.opphav) {
     for (const d of o.delt) {
       const b = t.timer.find((r) => r.parentRadId === d && r.id in o.etterPrRad);
-      if (b) legg("timer", d, b.id);
+      if (b) legg("timer", d, b.id, o.av, o.ved);
     }
-    for (const m of o.maskinDelt) if (m.nyId) legg("maskin", m.id, m.nyId);
+    for (const m of o.maskinDelt) if (m.nyId) legg("maskin", m.id, m.nyId, o.av, o.ved);
   }
   for (const p of g.poster) {
     if (p.action !== "flytt_linje") continue;
@@ -540,7 +550,37 @@ export function deltLinjerFra(g: AngreGrunnlag): DeltLinje[] {
     const radType = pl.radType;
     const aId = streng(pl.radId);
     const bId = streng(pl.nyId);
-    if ((radType === "vare" || radType === "tillegg" || radType === "maskin") && aId && bId) legg(radType, aId, bId);
+    if ((radType === "vare" || radType === "tillegg" || radType === "maskin") && aId && bId) legg(radType, aId, bId, p.actorUserId, p.createdAt);
+  }
+  return ut;
+}
+
+/** De delte linjene slik klienten får dem (uten hvem som delte — det går i `deltAv`). */
+export const deltLinjerUt = (d: readonly DeltLinje[]) => d.map(({ radType, aId, bId }) => ({ radType, aId, bId }));
+
+/** Runde 23 funn 6: merket «Delt av {navn} {tid}» pr. linje (`${radType}:${id}`, begge halvdelene). */
+export type DeltAvPrRad = Record<string, { avNavn: string | null; ved: Date }>;
+
+/**
+ * Runde 23 funn 6 (Kenneth 01.12: arbeideren ser delingen som «Delt av {navn} {tid}» på begge
+ * kortene): de delte linjene en annen enn eieren delte, med navnet (aldri e-post). Eierens egne
+ * delinger gir ikke merke (som «Korrigert av» og «Lagt til av»).
+ */
+export async function deltAvFor(
+  prisma: Pick<Context["prisma"], "user">,
+  delt: readonly DeltLinje[],
+  eierId: string,
+): Promise<DeltAvPrRad> {
+  const andres = delt.filter((d) => d.ved && d.av !== eierId);
+  const ider = [...new Set(andres.map((d) => d.av).filter((x): x is string => !!x))];
+  const navn = new Map<string, string | null>();
+  if (ider.length > 0) {
+    for (const b of await prisma.user.findMany({ where: { id: { in: ider } }, select: { id: true, name: true } })) navn.set(b.id, b.name?.trim() || null);
+  }
+  const ut: DeltAvPrRad = {};
+  for (const d of andres) {
+    const merke = { avNavn: d.av ? (navn.get(d.av) ?? null) : null, ved: d.ved! };
+    for (const id of [d.aId, d.bId]) ut[`${d.radType}:${id}`] = merke;
   }
   return ut;
 }
