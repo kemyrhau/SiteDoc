@@ -1071,7 +1071,9 @@ export default function DagsseddelDetaljSide() {
     aapneNyTimerRad(projectId, null, undefined, { kortId, aapentProsjekt: true });
   };
   const startRegistrering = () => {
-    if (toppProsjektId && prosjektNavnMap.has(toppProsjektId)) aapneNyJobb(toppProsjektId);
+    // Runde 24 steg 8 A: forvalget må stå i arbeiderlista (det lagringen godtar), ikke i
+    // navnekartet (firmalista) — ellers forvelges et prosjekt lagringen avviser.
+    if (toppProsjektId && prosjekterForVelger.some((p) => p.id === toppProsjektId)) aapneNyJobb(toppProsjektId);
     else setAktivModal({ type: "nyProsjekt", forJobb: true });
   };
   const ryddRegistrerAdresse = () =>
@@ -1086,7 +1088,8 @@ export default function DagsseddelDetaljSide() {
       return;
     }
     const kjent =
-      nyttProsjektParam && prosjektNavnMap.has(nyttProsjektParam) ? nyttProsjektParam : null;
+      // Runde 24 steg 8 A: bare et prosjekt i arbeiderlista forvelges; ellers åpnes velgeren.
+      nyttProsjektParam && prosjekterForVelger.some((p) => p.id === nyttProsjektParam) ? nyttProsjektParam : null;
     const steg = registrerTimerSteg({
       eksisterte: registrer === "etterGjenaapning" || registrerEksisterte,
       status: sheet.status,
