@@ -17,6 +17,8 @@ const projectFindMany = vi.fn(async (a: { where: { id: { in: string[] } } }) =>
   a.where.id.in.filter((id) => FIRMAETS_PROSJEKTER.has(id)).map((id) => ({ id, name: id })),
 );
 vi.mock("../../trpc/tilgangskontroll", async (importActual) => ({
+  // Runde 24 steg 8: medlemsregelen for arbeiderens egne timer måles i arbeider-prosjektvalg.integration.test.ts.
+  verifiserArbeiderProsjekter: vi.fn().mockResolvedValue(undefined),
   verifiserProsjekterTilhørerFirma: (
     await importActual<typeof import("../../trpc/tilgangskontroll")>()
   ).verifiserProsjekterTilhørerFirma,

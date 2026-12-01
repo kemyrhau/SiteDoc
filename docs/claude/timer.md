@@ -1772,7 +1772,7 @@ Timer er en **firmamodul**: data eies av firma + arbeider, med `projectId` som e
 
 To skiller som ikke må blandes:
 - **Sikkerhetslag (firma-grense, ufravikelig, server-side):** hvilke prosjekter en arbeiders timer-rad *kan* peke på.
-- **Forretningslag (G1 firma-nivå-tilgang, policy):** hvilke prosjekter velgeren *tilbyr*. Harmonisering av medlemskaps-gaten (`verifiserProsjektmedlem` i `opprett`/`syncBatch`) → firma-nivå er **ikke** del av Fase 1b (BACKLOG).
+- **Forretningslag (G1, policy):** hvilke prosjekter velgeren *tilbyr* og lagringen *godtar* når arbeideren fører egne timer — medlemsprosjekter pluss interne, se [§ Firma-isolasjon + tilgang (§ D / G1)](#firma-isolasjon--tilgang--d--g1).
 
 ### Firma-grense på rad-projectId
 
@@ -2559,7 +2559,14 @@ En delvis attestert `sent`-sedel har derfor ingen vei tilbake for enkeltraden. E
 
 - **Sikkerhetslag (ufravikelig):** timer-data isoleres på `organizationId` (`DailySheet` org-eid per T.1), ikke `projectId`. Et firma ser kun egne timer — aldri prosjekteiers/annet firmas, selv på delte prosjekter. Forankring: SHA/arbeidsgiver-rapportering.
 - ⚠️ **KJENT ISSUE (ikke fikset):** `rapport.ts:80-92` filtrerer sedler kun på `projectId ∈ firmaets prosjekter`, **uten** `organizationId`-filter → cross-firma-lekkasje på delte prosjekter. `tilfoyTimerRad` mangler firma-grense-sjekk på rad-`projectId`. Fikses i SPOR 3 Fase 1b (se [BACKLOG.md](BACKLOG.md)).
-- **Forretningslag (G1):** firma-nivå tilgang — aktiv firma-ansatt kan føre mot et hvilket som helst av firmaets prosjekter (hard ProjectMember-gate faller for eget firma; `timerTilgangDefault='alle-ansatte'`). Kostnadskontroll ligger i attesteringen, ikke velgeren. GPS = friksjonsfjerner (smart, prioriterende velger), ikke hard port.
+- **Forretningslag (G1, Kenneth 2026-12-01 «Anbefaling (A)»):** arbeideren som fører egne timer på web får velge prosjekter der hen er aktivt medlem, pluss interne prosjekter (`type="internt"`) i eget firma — `arbeiderProsjektWhere` (`tilgangskontroll.ts`). Lista og lagringen bruker samme regel, så velgeren aldri tilbyr noe lagringen avviser:
+  - **Lista:** `prosjekt.hentForTimer` uten `rolle` (`timer/ny`, `timer/[id]`-velgerne, `RegistrerTimerKnapp`).
+  - **Lagringen:** `verifiserArbeiderProsjekter` etter firma-grensen i hver web-skrivevei med prosjektvalg — `opprett`, `tilfoyTimerRad`, `tilfoyDeltReise`, `oppdaterTimerRad` (prosjektbytte), `flyttJobb`, `forsonDagskort`, `tilfoyTilleggRad`, `oppdaterTilleggRad` (prosjektbytte), `tilfoyUtleggRad`, `maskin.tilfoy`, `splittRadEier`. Avvisning: FORBIDDEN «Du er ikke medlem av prosjektet «navn»», ingenting skrives. Veier uten prosjektvalg (`delJobb`, `flyttLinjeTilKort`, `flyttJobbEco`) og attestantens veier (`redigerSedelRader`, `splittRad`) har ikke vakten.
+  - **Firmalista beholdes** (`prosjektTilhørerFirmaWhere`) av attestanten (innlogget ≠ sedeleier) og av firmaadmin, også på egne timer. Navneoppslag (`timer/mine`, navnekartet i `timer/[id]`) og «Rett reisen» ber om firmalista med `rolle: "navn"`/`"attestering"`, så en rad på et prosjekt utenfor lista beholder navnet.
+  - **Ikke berørt:** mobil (synken krever medlemskap via `verifiserProsjektmedlem`, med samme internt-unntak) og vareforbruk (egen policy, `krevVareProsjektTilgang` «alle-ansatte», Kenneth 2026-11-25).
+  - Test: `arbeider-prosjektvalg.integration.test.ts` (ikke-medlem avvist pr. skrivevei, internt tillatt, firmaadmin og attestant beholder firmaregelen).
+
+  Kostnadskontroll ligger i attesteringen. GPS = friksjonsfjerner (smart, prioriterende velger), ikke hard port.
 
 ## Auto-generering av dagsseddel (Slice 3/4 — deployet prod 2026-06-21, server)
 

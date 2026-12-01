@@ -13,6 +13,8 @@ import {
   erFirmaAdminForProsjekt,
   kanOppretteProsjekt,
   prosjektTilhørerFirmaWhere,
+  arbeiderProsjektWhere,
+  erFirmaAdmin,
   resolverOrgFraInput,
   aktivtProsjektmedlemWhere,
   aktivtMedlemWhere,
@@ -143,12 +145,23 @@ export const prosjektRouter = router({
   // tilbød «UNN - prosjekter» i et annet firma → skrivingen kastet FORBIDDEN). Dekker eide
   // (inkl. interne, type="internt") og ProjectOrganization-koblede prosjekter. Brukes KUN
   // av timer-flate.
+  //
+  // Runde 24 steg 8 (Kenneth 2026-12-01 «Anbefaling (A)»): arbeideren som fører egne timer får
+  // arbeiderregelen (`arbeiderProsjektWhere`: medlem eller internt prosjekt i firmaet) — samme regel
+  // som skrivevakten `verifiserArbeiderProsjekter`. Firmaadmin og attesteringen
+  // (`rolle: "attestering"`) beholder firmaregelen; `rolle: "navn"` er navneoppslaget for rader som
+  // allerede står (ingen velger) og gir også firmalista — som før, så ingen rad mister navnet.
   hentForTimer: protectedProcedure
-    .input(z.object({ organizationId: z.string().uuid().optional() }).optional())
+    .input(
+      z
+        .object({ organizationId: z.string().uuid().optional(), rolle: z.enum(["attestering", "navn"]).optional() })
+        .optional(),
+    )
     .query(async ({ ctx, input }) => {
       const orgId = await resolverOrgFraInput(ctx.userId, input?.organizationId);
+      const firmaliste = input?.rolle !== undefined || (await erFirmaAdmin(ctx.userId, orgId));
       return ctx.prisma.project.findMany({
-        where: prosjektTilhørerFirmaWhere(orgId),
+        where: firmaliste ? prosjektTilhørerFirmaWhere(orgId) : arbeiderProsjektWhere(ctx.userId, orgId),
         orderBy: [{ type: "asc" }, { updatedAt: "desc" }],
         include: {
           faggrupper: true,

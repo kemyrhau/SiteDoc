@@ -334,6 +334,13 @@ export default function DagsseddelDetaljSide() {
     { organizationId: sheet?.organizationId ?? undefined },
     { enabled: !!sheet?.organizationId },
   );
+  // Runde 24 steg 8 (Kenneth 2026-12-01 «Anbefaling (A)»): velgerne over får arbeiderregelen (medlem
+  // eller internt prosjekt i firmaet); navnene på rader som allerede står, slås opp i firmalista
+  // (`rolle: "navn"`), så en rad på et prosjekt arbeideren ikke er medlem av beholder navnet.
+  const { data: prosjektNavnRaw } = trpc.prosjekt.hentForTimer.useQuery(
+    { organizationId: sheet?.organizationId ?? undefined, rolle: "navn" },
+    { enabled: !!sheet?.organizationId },
+  );
   // Ordre (10): byggeplass per rad. hentForFirma (som mobil) er tilgjengelig for
   // arbeidere; dialogene filtrerer på radens prosjekt.
   const { data: byggeplasser } = trpc.bygning.hentForFirma.useQuery(
@@ -617,11 +624,11 @@ export default function DagsseddelDetaljSide() {
 
   const prosjektNavnMap = useMemo(() => {
     const map = new Map<string, ProsjektRef>();
-    for (const p of prosjekterFlat) {
+    for (const p of [...((prosjektNavnRaw ?? []) as unknown as ProsjektRef[]), ...prosjekterFlat]) {
       map.set(p.id, p);
     }
     return map;
-  }, [prosjekterFlat]);
+  }, [prosjektNavnRaw, prosjekterFlat]);
 
   const prosjekterForVelger = prosjekterFlat;
 

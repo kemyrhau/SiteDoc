@@ -82,6 +82,8 @@ const prismaMock = {
   user: { findUnique: vi.fn().mockResolvedValue({ role: "user" }) },
   organizationMember: {
     findMany: vi.fn(async ({ where }: { where: W }) => ANSETTELSER.filter((a) => radTreff(a, where))),
+    // Runde 24 steg 8: hentForTimer spør om firmaadmin — gjesten er vanlig ansatt.
+    findUnique: vi.fn().mockResolvedValue({ status: "aktiv", firmaRoller: [] }),
   },
   project: {
     findMany: vi.fn(async ({ where, select }: { where: W; select?: W }) =>

@@ -19,6 +19,7 @@ import {
 import { arvTimeradEcoForDeler, arvTimeradEcoForMaskiner } from "../../services/timer/arvTimeradEco";
 import {
   verifiserProsjektmedlem,
+  verifiserArbeiderProsjekter,
   verifiserProsjekterTilhørerFirma,
   hentBrukersOrg,
   resolverOrgFraInput,
@@ -6577,6 +6578,8 @@ export const dagsseddelRouter = router({
       // prosjekt-referanse ikke etterlater en sedel uten rad.
       if (input.projectId) {
         await verifiserProsjekterTilhørerFirma([input.projectId], orgId);
+        // Runde 24 steg 8: arbeideren som fører egne timer — medlem eller internt prosjekt.
+        await verifiserArbeiderProsjekter(ctx.userId, ctx.userId, [input.projectId], orgId);
         // Ordre (12): første rad får sedelens byggeplass — den må høre til radens
         // prosjekt. Sjekket før upserten, så en avvist sedel ikke blir liggende.
         await krevByggeplassIProsjekt(input.byggeplassId, input.projectId);
@@ -6864,6 +6867,8 @@ export const dagsseddelRouter = router({
       if (projectId) {
         // Fase 1b: firma-grense på rad-projectId (lukker cross-firma-lekkasje).
         await verifiserProsjekterTilhørerFirma([projectId], sheet.organizationId);
+        // Runde 24 steg 8: arbeideren som fører egne timer — medlem eller internt prosjekt.
+        await verifiserArbeiderProsjekter(ctx.userId, sheet.userId, [projectId], sheet.organizationId);
         // Ordre (10): byggeplassen må høre til radens prosjekt.
         await krevByggeplassIProsjekt(input.byggeplassId, projectId);
         // Gate (34): underprosjektet må høre til radens prosjekt og sedelens firma.
@@ -7195,6 +7200,8 @@ export const dagsseddelRouter = router({
       if (!lonnsart) throw new TRPCError({ code: "BAD_REQUEST", message: "Lønnsart finnes ikke i firmaets katalog" });
       if (!aktivitet) throw new TRPCError({ code: "BAD_REQUEST", message: "Aktivitet finnes ikke i firmaets katalog" });
       await verifiserProsjekterTilhørerFirma([input.projectId], sheet.organizationId);
+      // Runde 24 steg 8: arbeideren som fører egne timer — medlem eller internt prosjekt.
+      await verifiserArbeiderProsjekter(ctx.userId, sheet.userId, [input.projectId], sheet.organizationId);
       await krevByggeplassIProsjekt(input.byggeplassId, input.projectId);
       await krevEcoerIProsjekt([input], sheet.organizationId);
 
@@ -7586,6 +7593,8 @@ export const dagsseddelRouter = router({
       }
       if (nyttProsjektId) {
         await verifiserProsjekterTilhørerFirma([nyttProsjektId], sheet.organizationId);
+        // Runde 24 steg 8: arbeideren som fører egne timer — medlem eller internt prosjekt.
+        await verifiserArbeiderProsjekter(ctx.userId, sheet.userId, [nyttProsjektId], sheet.organizationId);
         await verifiserProsjektmedlem(ctx.userId, nyttProsjektId);
         // Utelatt byggeplass/underprosjekt = radens — de må høre til det nye prosjektet
         // (ingen stille tømming; pennen sender alle tre).
@@ -8254,6 +8263,8 @@ export const dagsseddelRouter = router({
       await krevTimerAktivert(sheet.organizationId);
       await sjekkAldersgrense(sheet.organizationId, sheet.status, sheet.dato);
       await verifiserProsjekterTilhørerFirma([input.projectId], sheet.organizationId);
+      // Runde 24 steg 8: arbeideren som fører egne timer — medlem eller internt prosjekt.
+      await verifiserArbeiderProsjekter(ctx.userId, sheet.userId, [input.projectId], sheet.organizationId);
       await krevByggeplassIProsjekt(input.byggeplassId, input.projectId);
 
       const forste = await ctx.prismaTimer.sheetTimer.findFirst({
@@ -8437,6 +8448,8 @@ export const dagsseddelRouter = router({
         Array.from(new Set(raderMedProsjekt.map((r) => r.projectId))),
         sheet.organizationId,
       );
+      // Runde 24 steg 8: arbeideren som fører egne timer — medlem eller internt prosjekt.
+      await verifiserArbeiderProsjekter(ctx.userId, sheet.userId, raderMedProsjekt.map((r) => r.projectId), sheet.organizationId);
       // Ordre (12): byggeplassen må høre til radens prosjekt (samme grense som ordre 10).
       await krevByggeplasserIProsjekt(raderMedProsjekt);
       const lonnsartIder = Array.from(new Set(alleRader.map((r) => r.lonnsartId)));
@@ -8966,6 +8979,8 @@ export const dagsseddelRouter = router({
       await sjekkAldersgrense(sheet.organizationId, sheet.status, sheet.dato);
       // H3: samme firma-grense på rad-projectId som tilfoyTimerRad.
       await verifiserProsjekterTilhørerFirma([input.projectId], sheet.organizationId);
+      // Runde 24 steg 8: arbeideren som fører egne timer — medlem eller internt prosjekt.
+      await verifiserArbeiderProsjekter(ctx.userId, sheet.userId, [input.projectId], sheet.organizationId);
       // Retur 1 runde 6: koblet tillegg får timeradens underprosjekt (utledes, avvises ikke).
       input = await medArvetTimeradEco(ctx.prismaTimer, input, input.sheetTimerId);
       // Prosjektkortet: byggeplass og underprosjekt må høre til radens prosjekt.
@@ -9110,6 +9125,8 @@ export const dagsseddelRouter = router({
       const data: Prisma.SheetTilleggUpdateInput = {};
       if (prosjektEndres) {
         if (!nyUten) await verifiserProsjekterTilhørerFirma([nyttProsjekt as string], sheet.organizationId);
+        // Runde 24 steg 8: arbeideren som fører egne timer — medlem eller internt prosjekt.
+        await verifiserArbeiderProsjekter(ctx.userId, sheet.userId, nyUten ? [] : [nyttProsjekt as string], sheet.organizationId);
         data.projectId = nyttProsjekt;
         data.utenProsjekt = nyUten;
       }
@@ -9358,6 +9375,8 @@ export const dagsseddelRouter = router({
         krevIngenStedUtenProsjekt(input);
       } else {
         await verifiserProsjekterTilhørerFirma([projectId], sheet.organizationId);
+        // Runde 24 steg 8: arbeideren som fører egne timer — medlem eller internt prosjekt.
+        await verifiserArbeiderProsjekter(ctx.userId, sheet.userId, [projectId], sheet.organizationId);
         // Retur 1 runde 6: koblet utlegg får timeradens underprosjekt (utledes, avvises ikke).
         input = await medArvetTimeradEco(ctx.prismaTimer, input, input.sheetTimerId);
         // RETUR 6 punkt 7: utlegg på en reise står på reisens byggeplass, ikke klientens.
@@ -12738,6 +12757,8 @@ export const dagsseddelRouter = router({
         sum: originalSum,
         utenProsjekt: (original as { utenProsjekt?: boolean }).utenProsjekt === true,
       });
+      // Runde 24 steg 8: eierens nye deler — medlem eller internt prosjekt.
+      await verifiserArbeiderProsjekter(ctx.userId, sheet.userId, (input.nyeRader as { projectId?: string | null }[]).map((r) => r.projectId), sheet.organizationId);
 
       // Kort-id (spec § 4.3): delene beholder originalens id når nøkkelen er lik; `egetKort`
       // gir ny id; ellers regel 3 (sikreKortId etter skrivingen). Reise likeså (§ 8.22 punkt 3).
@@ -15221,6 +15242,8 @@ export const dagsseddelRouter = router({
         await verifiserKjoretoyTilhørerFirma(input.vehicleId, sheet.organizationId);
         // POST (14): firma-grense på rad-projectId — som tilfoyTimerRad.
         await verifiserProsjekterTilhørerFirma([input.projectId], sheet.organizationId);
+        // Runde 24 steg 8: arbeideren som fører egne timer — medlem eller internt prosjekt.
+        await verifiserArbeiderProsjekter(ctx.userId, sheet.userId, [input.projectId], sheet.organizationId);
         // Ordre (10): byggeplassen må høre til radens prosjekt.
         await krevByggeplassIProsjekt(input.byggeplassId, input.projectId);
         // POST (14): underprosjektet må høre til radens prosjekt og sedelens firma.
