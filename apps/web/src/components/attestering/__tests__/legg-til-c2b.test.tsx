@@ -15,7 +15,7 @@ const h = vi.hoisted(() => {
       get(_m, p: string | symbol) {
         if (typeof p !== "string" || p === "then") return undefined;
         const navn = sti.join(".");
-        if (p === "useQuery") return () => ({ data: data[navn] });
+        if (p === "useQuery") return () => ({ data: data[navn], error: data[`feil:${navn}`] ?? null });
         if (p === "useMutation") return () => ({ mutate: (input: unknown) => kall.push({ sti: navn, input }), isPending: false });
         return lag([...sti, p]);
       },
@@ -39,7 +39,9 @@ const JOBB: LeggTilJobb = {
 beforeEach(() => {
   h.kall.length = 0;
   h.data["timer.tillegg.list"] = [{ id: "tl1", navn: "Smuss", aktiv: true }];
-  h.data["vareforbruk.katalogForFirma"] = [{ id: "v1", navn: "Pukk", enhet: "tonn" }];
+  // Serverens faktiske svarform (`vareforbruk.ts` katalogForFirma): et objekt, ikke en liste.
+  h.data["vareforbruk.katalogForFirma"] = { varer: [{ id: "v1", navn: "Pukk", enhet: "tonn", varenummer: null }], prosjektIderMedVarelager: ["pA"] };
+  delete h.data["feil:vareforbruk.katalogForFirma"];
 });
 afterEach(cleanup);
 
@@ -85,6 +87,20 @@ describe("(c2b) attestantens «+»", () => {
         erReise: true, reiseKilde: "manuell", reiseRetning: "retur", byggeplassId: "bp1", externalCostObjectId: null, kortId: "kA", reiseIKort: true,
       },
     }]);
+  });
+
+  it("FUNN runde 23 steg 9: vare-velgeren viser katalogens varer (svaret er { varer, … })", () => {
+    const s = aapne("vare");
+    const velg = s.getByLabelText("timer.attestering.leggTil.velg") as HTMLSelectElement;
+    expect(Array.from(velg.options).map((o) => o.textContent)).toEqual(["timer.attestering.leggTil.velg", "Pukk (tonn)"]);
+  });
+
+  it("FUNN runde 23 steg 9: Varelager av (FORBIDDEN) står som feil i velgeren, ingen krasj", () => {
+    h.data["vareforbruk.katalogForFirma"] = undefined;
+    h.data["feil:vareforbruk.katalogForFirma"] = Object.assign(new Error("Varelager-modulen er ikke aktivert"), { data: { code: "FORBIDDEN" } });
+    const s = aapne("vare");
+    expect(s.getByRole("alert").textContent).toBe("timer.prosjektkort.varelagerAv");
+    expect((s.getByLabelText("timer.attestering.leggTil.velg") as HTMLSelectElement).options).toHaveLength(1);
   });
 
   it("«Legg til» er av til både valg og tall er satt", () => {

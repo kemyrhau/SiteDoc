@@ -106,7 +106,8 @@ function Skjema({
   const valg: { id: string; navn: string }[] = useMemo(() => {
     if (type === "tillegg") return ((tillegg.data ?? []) as { id: string; navn: string; aktiv?: boolean }[]).filter((x) => x.aktiv !== false);
     if (type === "utlegg") return (kategorier.data ?? []) as { id: string; navn: string }[];
-    if (type === "vare") return ((varer.data ?? []) as { id: string; navn: string; enhet?: string | null }[]).map((v) => ({ id: v.id, navn: v.enhet ? `${v.navn} (${v.enhet})` : v.navn }));
+    // `katalogForFirma` svarer `{ varer, prosjektIderMedVarelager }`, ikke en liste (FUNN runde 23 steg 9).
+    if (type === "vare") return (varer.data?.varer ?? []).map((v) => ({ id: v.id, navn: v.enhet ? `${v.navn} (${v.enhet})` : v.navn }));
     if (type === "maskin") {
       return ((maskiner.data ?? []) as unknown as { id: string; merke: string | null; modell: string | null; internNavn: string | null }[]).map((m) => ({
         id: m.id,
@@ -115,6 +116,13 @@ function Skjema({
     }
     return reiseArter;
   }, [type, tillegg.data, kategorier.data, varer.data, maskiner.data, reiseArter]);
+  // Varelager av for firmaet (FORBIDDEN) eller annen feil i katalogen: står i velgeren, ikke krasj.
+  const katalogFeil =
+    type === "vare" && varer.error
+      ? (varer.error as { data?: { code?: string } | null }).data?.code === "FORBIDDEN"
+        ? t("timer.prosjektkort.varelagerAv")
+        : varer.error.message
+      : null;
   // Reisen foreslår firmaets reise-lønnsart (brukeren kan velge en annen).
   const valgtId = valgt || (type === "reise" ? (reiseKtx?.reiseLonnsartId && reiseArter.some((l) => l.id === reiseKtx.reiseLonnsartId) ? reiseKtx.reiseLonnsartId : "") : "");
 
@@ -216,6 +224,7 @@ function Skjema({
       <p className="text-xs text-gray-500">
         {t("timer.attestering.leggTil.merknad", { navn: jobb.arbeiderNavn ?? t("timer.attestering.leggTil.arbeideren") })}
       </p>
+      {katalogFeil && <p role="alert" data-katalog-feil="" className="text-xs text-red-600">{katalogFeil}</p>}
       {feil && <p className="text-xs text-red-600">{feil}</p>}
     </div>
   );
