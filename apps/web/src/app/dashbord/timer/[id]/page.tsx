@@ -5427,7 +5427,27 @@ function TimerRadDialog({
     !rad &&
     kortIdNokkel({ projectId: valgtProjectId, byggeplassId: bp.byggeplassId ?? null, ecoId }) !==
       kortIdNokkel({ projectId: jobb.projectId, byggeplassId: jobb.byggeplassId, ecoId: jobb.ecoId });
-  const lagreKortId = nyRadEgenJobb ? egenJobbKortId : kortId;
+  // W-B116 (Kenneth 2026-12-02: «ikke slå sammen rader i dagskortmodus», «Ja på begge»): i
+  // dagskort-modus får en ny arbeidsrad, og en lagret arbeidsrad som får ny nøkkel, sitt eget kort
+  // (regel 1) — aldri eldste kort med samme nøkkel. Overtid-delen av en lagret rad med uendret
+  // nøkkel står i radens kort. Prosjektkort-modus er uendret.
+  const radErArbeid = !!rad && !rad.erReise && !rad.arbeidReiseRetning;
+  const radNokkelEndret =
+    !!rad &&
+    kortIdNokkel({ projectId: valgtProjectId, byggeplassId: bp.byggeplassId ?? null, ecoId }) !==
+      kortIdNokkel({
+        projectId: rad.projectId,
+        byggeplassId: rad.byggeplassId ?? null,
+        ecoId: rad.externalCostObjectId ?? null,
+      });
+  const dagskortEgetKort =
+    !kortModus && !jobb && !kortId && !!valgtProjectId && (!rad || (radErArbeid && radNokkelEndret));
+  const lagreKortId =
+    nyRadEgenJobb || dagskortEgetKort
+      ? egenJobbKortId
+      : (kortId ?? (!kortModus && radErArbeid ? (rad?.kortId ?? undefined) : undefined));
+  // Lagret dagskort-rad med ny nøkkel: serveren bruker id-en bare når nøkkelen faktisk er endret.
+  const radKortPayload = rad && dagskortEgetKort ? { kortId: egenJobbKortId } : {};
   // T.10: kostnadsbærer for maskinvedlikehold (kun interne prosjekter).
   const [vehicleId, setVehicleId] = useState<string | null>(
     rad?.vehicleId ?? null,
@@ -6123,6 +6143,8 @@ function TimerRadDialog({
           ...byggeplassPayload(bp),
           // RETUR 4 R11: prosjektbyttet følger normal-delen (før gikk bare overtid-delen til nytt prosjekt).
           ...prosjektPayload,
+          // W-B116: ny nøkkel i dagskort-modus → eget kort (overtid-delen får samme id under).
+          ...radKortPayload,
         });
         vareIkkeFlyttet = (svar as { vareIkkeFlyttet?: boolean } | null)?.vareIkkeFlyttet === true;
       } else {
@@ -6272,6 +6294,8 @@ function TimerRadDialog({
         // Ordre (10): kun ved endring — mobilens byggeplass overskrives ikke.
         ...byggeplassPayload(bp),
         ...prosjektPayload,
+        // W-B116: ny nøkkel i dagskort-modus → eget kort.
+        ...radKortPayload,
       });
     } else {
       // P1 (maskin-i-rad): dual-mutasjon. Per-kall onSuccess fanger tNum +

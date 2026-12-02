@@ -215,8 +215,8 @@ export async function sikreKortId(
       },
     }),
     tx.sheetMachine.findMany({ where: { sheetId }, select: { ...nokkelSelect, sheetTimerId: true } }),
-    tx.sheetTillegg.findMany({ where: { sheetId }, select: nokkelSelect }),
-    tx.sheetUtlegg.findMany({ where: { sheetId }, select: nokkelSelect }),
+    tx.sheetTillegg.findMany({ where: { sheetId }, select: { ...nokkelSelect, sheetTimerId: true } }),
+    tx.sheetUtlegg.findMany({ where: { sheetId }, select: { ...nokkelSelect, sheetTimerId: true } }),
   ]);
 
   type R = {
@@ -286,7 +286,20 @@ export async function sikreKortId(
   const utenId = [...arbeid, ...tl, ...ut, ...mask.filter((m) => !kobletFolger(m))]
     .filter((r) => !r.kortId)
     .sort((a, b) => a.opprettet - b.opprettet || (a.id < b.id ? -1 : 1));
+  // W-B116 (Kenneth 2026-12-02, «Ja på begge»): tillegg og utlegg uten kort-id som er koblet til
+  // en arbeidsrad med samme nøkkel, får timeradens kort — ikke eldste kort med samme nøkkel. Med
+  // B116 kan en sedel ha to kort med samme nøkkel. Begge moduser; ellers regel 3 som før.
+  const folgerTimerad = (r: R) => {
+    if ((r.type !== "tillegg" && r.type !== "utlegg") || !r.sheetTimerId) return undefined;
+    const t = timerById.get(r.sheetTimerId);
+    return t?.kortId && kortIdNokkel(t.nokkel) === kortIdNokkel(r.nokkel) ? t : undefined;
+  };
   for (const r of utenId) {
+    const t = folgerTimerad(r);
+    if (t) {
+      endre(r, t.kortId);
+      continue;
+    }
     endre(
       r,
       losKortId({
