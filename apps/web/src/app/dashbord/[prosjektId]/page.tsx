@@ -29,6 +29,10 @@ export default function ProsjektOversikt() {
     { projectId: params.prosjektId },
     { enabled: !!params.prosjektId },
   );
+  const { data: erFirmaAdmin } = trpc.prosjekt.erFirmaAdmin.useQuery(
+    { projectId: params.prosjektId },
+    { enabled: !!params.prosjektId },
+  );
   const utils = trpc.useUtils();
   const gjenapneMutation = trpc.prosjekt.settLivssyklus.useMutation({
     onSuccess: () => {
@@ -77,6 +81,9 @@ export default function ProsjektOversikt() {
       (m.user?.id === session?.user?.id || m.user?.email === session?.user?.email) &&
       (m.role === "admin" || m.role === "owner"),
   );
+  // Runde 26 funn 3: firmaadmin for prosjektets eget firma åpner Prosjektinnstillinger (serveren
+  // slipper firmaadmin inn i verifiserAdmin; firma-grensen sjekkes der).
+  const kanAapneInnstillinger = erAdmin || erFirmaAdmin === true;
 
   // Prøveperiode: basert på trialExpiresAt, fallback til createdAt + 30 dager
   const harFirma = !!(prosjekt as unknown as { projectOrganizations?: unknown[] }).projectOrganizations?.length;
@@ -240,7 +247,7 @@ export default function ProsjektOversikt() {
               {merMenyAapen && (
                 <div className="absolute right-0 top-full z-50 mt-1 w-52 rounded-lg border border-gray-200 bg-white py-1 shadow-xl">
                   <KnappMedForklaring
-                    sperret={!erAdmin}
+                    sperret={!kanAapneInnstillinger}
                     forklaring={t("sperret.kreverProsjektAdmin")}
                     wrapperKlasse="relative flex w-full"
                   >
@@ -249,7 +256,7 @@ export default function ProsjektOversikt() {
                         setMerMenyAapen(false);
                         router.push("/dashbord/oppsett");
                       }}
-                      disabled={!erAdmin}
+                      disabled={!kanAapneInnstillinger}
                       className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <Settings className="h-4 w-4" />
