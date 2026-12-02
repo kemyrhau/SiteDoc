@@ -370,7 +370,7 @@ Ingenting er bestilt. «Mobil venter på web» står til Kenneth har godkjent ti
 | **G1** | GPS-forslaget legger reisen i jobbens kort lokalt, med test for lik byggeplass | `apps/mobile` | M3 (samme filer). Migreringene i MG6 kjørt i prod | Ingen | OTA |
 | **M4** | **Kortet som skjema** (B89 ja), § 3.1 steg 1–14: ny dag med ett trykk og forhåndsutfylt kort 1 (MW1–MW3); «+ Registrer timer» for kort 2 og 3 med fra = forrige til og ny kort-id (MW4); feltene Fra, Til, Pause og Timer (MW5); underprosjekt i kortet; knappene «+ Reise», «+ Maskin», «+ Vare» og «+ Tillegg/utlegg» i hvert kort (MW6). Egen detaljspec med bilder før bestilling | `apps/mobile` | M3, M8 | Ingen | OTA |
 | **AK1** | **Kortets aktivitet** (B92 ja): aktiviteten i kortets hode på PC, telefon og i attesteringen; én aktivitet pr. kort, kontrollert på serveren | `apps/web`, `apps/api`, `apps/mobile` | **B92.** Telefondelen går med M4 | Ingen | OTA |
-| **M5** | «Del opp» som kortene A og B (§ 9.6, punkt 1–6), delt lokalt; bare synket vare krever nett. «Flytt til …» med web sine ord og vinduer; flytting tar med tillegg og utlegg | `apps/mobile` | M4 | Ingen | OTA |
+| **M5** | «Del opp» som kortene A og B (§ 9.6, punkt 1–6), delt lokalt, med delvis flytt; bare synket vare krever nett. Serverkrav: synken logger delingen som `del_jobb` (B110). «Flytt til …» med web sine ord og vinduer; flytting tar med tillegg og utlegg | `apps/mobile`, `apps/api` (synk) | M4 | Ingen | OTA + server-deploy |
 | **M6** | Slett viser hva som blir slettet. Kladd i dagskort-modus legger slettemarkør (funn, MP19) | `apps/mobile` | M4 | Ingen | OTA |
 | **M7** | Varer uten nett: endre, slette og flytte legges i kø | `apps/mobile` | — | Ingen | OTA |
 | **G2** | **GPS-dagen som kort**, § 4.3: ett kort pr. besøk med besøkets prosjekt, byggeplass og tid (= L4-B); hvert kort i «Bekreft dagen» er M4-skjemaet med egne felt for prosjekt, byggeplass, underprosjekt og aktivitet og egne knapper for maskin, vare og tillegg/utlegg; «Del til eget kort» gir det nye kortet egne felt; et GPS-kort gjenbruker aldri et kort som står på dagen (MG13). Egen detaljspec med bilder før bestilling | `apps/mobile` | M4, G1 | Ingen | OTA |
@@ -568,11 +568,17 @@ Detaljspec med bilder pr. vindu før bestilling, som M4 krever.
 > overalt?»: *«ja, jeg mener det -> så slipper brukere å lære ny måte i ulike vinduer»*. Om nett: *«Benytt lokal
 > variant dersom den dekker behovet»*.
 
-**Malen** er kortene A og B med punkt 1–6 i [web § 4.21 B](web-timeforing/4-21-en-variant-oppdeling.md), samme på web
-og telefon:
+**Malen** er kortene A og B med punkt 1–6 og runde 22 i [web § 4.21 B](web-timeforing/4-21-en-variant-oppdeling.md),
+samme på web og telefon. Web er bygget (✅ `0346be7d`, § 4.21 E); telefonen er 🔴 ikke bygget:
 - **Starten:** «Del opp» på kortets fra–til. Ett klokkeslett gir Kort A og Kort B; Kort B er et eget prosjektkort.
-- **Linjene** (maskin, vare, tillegg, utlegg, reise) står i kortet tiden deres hører til (`beregnDelOppFordeling`).
-  «→ Kort B» / «← Kort A» flytter det som er feil; vare spør om mengde.
+- **Kortmalen:** samme rader som web, 1 Fra–til · 2 Lønnsart · 3 Hva gjorde du · 4 Maskiner · 5 Varer · 6 Tillegg ·
+  7 Utlegg · 8 Reise, med «+» i radene 4–8 i hvert kort.
+- **Linjene** (maskin, vare, tillegg, utlegg, reise) står i kortet tiden deres hører til (`fordelVedDelJobb`).
+  «→ Kort B» / «← Kort A» flytter det som er feil. Vare, tillegg og maskin kan flyttes delvis («flytt y enh → Kort
+  B»); utlegg og reise flyttes hele.
+- **Delt linje:** «Kort A [x] · Kort B y» med ett felt. Endres A, regnes B ut; alt i ett kort gir én linje.
+- **Paret er tydelig et par:** «Kort A»/«Kort B», «Delt» på delte linjer og i parets hode, «Angre del opp» i hodet.
+- **Maskin:** fører ≤ arbeid i hvert kort.
 - **Prosjekt og byggeplass** byttes på hvert kort. Lønnsart rettes på kortets linje.
 - **Pause** fordeles med `splittPause`.
 - **«Angre del opp»** står igjen etter omlasting.
@@ -587,9 +593,11 @@ beskjed om at nett er nødvendig.
 
 | Punkt | Lokalt i dag | Lokalt etter | Uten nett |
 |---|---|---|---|
-| 1 Kort A/B | Splitt-vindu med deler i samme kort (`SR:88-94`, `splittDelVerdier` `apps/mobile/src/utils/splittFravaer.ts:33`) | Del ved klokkeslett med `planleggJobbDeling` (flyttes til shared, § 4.21 E). Kort B får ny lokal kort-id | Virker |
-| 2 Linjer i riktig kort | `beregnDelOppFordeling` og `planleggDelOppLokalt` (`delOppLokal.ts`) brukes alt i splitt-vinduet | Samme regel og skriving, med Kort B sin kort-id | Virker, unntatt synket vare |
-| Flytt «→ Kort B» | Finnes ikke | Lokal skriving av linjens kort; vare med `delVareMengde` (shared, § 4.21 E) | Virker, unntatt synket vare |
+| 1 Kort A/B | Splitt-vindu med deler i samme kort (`SR:88-94`, `splittDelVerdier` `apps/mobile/src/utils/splittFravaer.ts:33`) | Del ved klokkeslett med `planleggJobbDeling` (shared `delOpp.ts:60`). Kort B får ny lokal kort-id | Virker |
+| 2 Linjer i riktig kort | `beregnDelOppFordeling` og `planleggDelOppLokalt` (`delOppLokal.ts`) brukes alt i splitt-vinduet | `fordelVedDelJobb` (shared `delOpp.ts:151`, samme som web); skrivingen i `delOppLokal.ts` med Kort B sin kort-id | Virker, unntatt synket vare |
+| Flytt «→ Kort B», hel eller delvis | Finnes ikke | Lokal skriving av linjens kort; delvis flytt med `delMengde` (shared `delOpp.ts:112`) | Virker, unntatt synket vare |
+| Delt linje i ett felt | Finnes ikke | Samme `delMengde`; lokal skriving av begge halvdelene (web: `fordelDeltLinje`) | Virker, unntatt synket vare |
+| Kortmal og «+» pr. kort | Telefonens seksjoner pr. kort (`TimerSeksjon`, `MaskinSeksjon` m.fl.) | Kortene får radene 1–8; «+» fører linja med kortets kort-id | Virker |
 | 3 Prosjekt/byggeplass pr. kort | Delene arver radens (`SR:451-464`) | Velgerne finnes lokalt (`prosjektLocal`, `byggeplassLocal`, `externalCostObjectLocal`) | Virker |
 | 4 Pause | Blir på del 1 (`SR:438-448`) | `fordelPauseVedSplitt` (shared) med pausevinduet fra `matpauseKontekst` (`apps/mobile/src/services/matpause.ts:74`) | Virker |
 | 5 Angre etter omlasting | Finnes ikke | Telefonen lagrer paret og tilstanden før delingen i en ny lokal SQLite-tabell (ikke Prisma). «Angre del opp» setter den tilbake; deler som alt er sendt, slettes ved neste synk (`slettedeRaderLocal`) | Virker |
@@ -597,15 +605,17 @@ beskjed om at nett er nødvendig.
 
 **Det som krever server, er bare den synkede varen.** Resten virker uten nett.
 
-**B110 — Skal en deling gjort på telefonen vises som par (Kort A/B med «Angre del opp») også på web?**
-- *Skjermen i dag:* en deling på telefonen sendes som vanlige rader (`syncBatch`). Web ser to kort uten par og uten
-  angre.
-- *Ved ja:* synken tar med paret (Kort A og Kort B), og serveren logger det som web-delingen (Activity `del_jobb`).
-  Da viser attesteringen og prosjektkortet på web paret og «Angre del opp» (`delOppPar`, § 4.21 E). Serveren må utvides.
-- *Ved nei:* paret og angre finnes bare på telefonen som delte. På web er det to vanlige kort; linjer flyttes med
-  «Flytt til …».
-- *Anbefaling:* ja. Kenneth vil ha én måte i alle vinduer, og attestanten må kunne angre en feil deling uansett hvor
-  den ble gjort.
+**Paret på web — B110 besvart 2026-11-30: ja** (Kenneth *«3 ja»*). **Serverkrav i mobilsporet:**
+- Synken (`syncBatch`) tar med paret (Kort A og Kort B), og serveren logger delingen som Activity `del_jobb`, som
+  web-delingen. Web leser paret og de delte linjene av aktivitetsloggen (`delOppParFra`, `deltLinjerFra`), så
+  delvis flytt fra telefonen må også logges (`flytt_linje` med `mengde` og `nyId`), ellers vises den ikke som delt
+  linje på web. w1: «Appen kan skrive samme Activity senere — ingen ny kontrakt».
+- Web viser da paret og «Angre del opp» (`delOppPar`, § 4.21 E), også i attesteringen.
+- En lokal angre på telefonen etter synk sendes på samme måte, så serveren logger `angre_del_jobb` og paret
+  forsvinner på web.
+
+**Server:** `splittRad` og `splittRadEier` står til telefonen bruker kortene; de kan fjernes i samme leveranse som
+M5 (`apps/api/src/routes/timer/dagsseddel.ts:12380, 12687`).
 
 **B103** (eksisterende delte rader): se [web § 4.21 D](web-timeforing/4-21-en-variant-oppdeling.md). Anbefaling
 «la stå».

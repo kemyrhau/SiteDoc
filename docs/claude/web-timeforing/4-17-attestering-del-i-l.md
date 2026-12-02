@@ -15,7 +15,7 @@
 | Knappen «✂ Del opp» i registreringen | ✅ Bygget | `RegistreringPanel.tsx:327–337` (DO1) |
 | Blokk med ett klokkeslett, underprosjekt for B og forhåndsvisning av timene | ✅ Bygget | `RegistreringPanel.tsx:774–847` (DO2, DO5) |
 | Serverens `delJobb`: del A beholder kortet, del B får ny kort-id | ✅ Bygget | DO3, DO6, DO17 |
-| Maskin og varer blir i A | ✅ Merget `e4b1208f` | § 8.22 |
+| Maskin og varer blir i A | ✅ Merget `e4b1208f`; ⚪ opphevet 2026-11-30: linjene fordeles etter tid (§ 4.21 punkt 2) | § 8.22 |
 | Maskin uten fra–til i «Del opp» | ✅ Merget `2ed0259a` | § 8.22 |
 | **Vinduet med kort A og kort B side om side**, begge justerbare før lagring | ⚠️ Utgått 2026-11-23 (B70 ja) | § 4.16 del G |
 | **Fra, til og pause pr. del, og prosjekt og byggeplass for B** på serveren | 🟡 Ikke bygget | § 4.16 del C (DO3, DO4, DO13) |
