@@ -2,7 +2,7 @@
 name: mobil-timeforing-plan
 description: Plan for timeføring på telefonen i begge firmamoduser (prosjektkort og dagskort) så den virker likt med web, for GPS-dagen («Start dag» → «Slutt dag» → «Bekreft dagen») så den lager de samme kortene med få trykk, og for PSI og innsjekk. Dagens telefon er målt i § 2 (MW, MK, MP, MG, MS, PS, MD, GJ). Manuell føring står i § 3 (prosjektkort § 3.1–3.3, dagskort § 3.4), GPS-dagen og PSI i § 4, rekkefølgen med grenser pr. ordre i § 6, vinduene i § 9 og alle åpne spørsmål samlet i § 10. Ingen kode er bestilt.
 sist_verifisert_mot_kode: 2026-12-02 (hele § 2 og § 9.6 på nytt: develop @ `c56fcf97`, lik prod `d902fe78` i `apps` og `packages`; rader som bare har flyttet seg, har gamle linjenumre, se § 2. § 9.1–9.5: develop @ `967c4fd2`. Alt er lest, ikke kjørt)
-eier: fabel (plan) — orkestrator gater; Kenneth har besvart B89–B91 (2026-11-24) og B110 (2026-11-30); B93 ja (2026-12-02); åpne: B92, B94–B98 og B111–B118 (§ 10)
+eier: fabel (plan) — orkestrator gater; Kenneth har besvart B89–B91 (2026-11-24) og B110 (2026-11-30); B92–B98, B111, B112 og B114–B118 (2026-12-02); åpent: B113 (§ 10)
 status: 🟡 2026-12-02, revisjon 3 — målt på nytt og utvidet etter Kenneths ordre 2026-12-02 (dagskort-modus, GPS-dag med få trykk, PSI). FORSLAG; ingenting er bestilt eller bygget. «Mobil venter på web» (2026-11-20) er lest som oppfylt av Kenneths ord 2026-12-02 («Vi mangler dette på telefon»).
 ---
 
@@ -35,7 +35,8 @@ Kortet er stedet (prosjekt, byggeplass, underprosjekt), og aktiviteten er hva so
 ## 0. Kort fortalt
 
 1. **Et kort er prosjekt + byggeplass + underprosjekt** på begge flater og på serveren (MK1). Aktiviteten står på
-   arbeidslinja. Maskin, varer, tillegg og utlegg hører til en aktivitet bare gjennom kortet (MK2, MK3). **B92.**
+   arbeidslinja. Maskin, varer, tillegg og utlegg hører til en aktivitet bare gjennom kortet (MK2, MK3). **B92 ja:**
+   én aktivitet pr. kort i kortets hode, og dagens hode summerer kortene (AK1).
 2. **Web har gått videre siden revisjon 2:** kortmalen med rader for maskin, vare, tillegg, utlegg og reise, «Del opp»
    med kortene A og B, flytting av én linje mellom kort, og føring uten prosjekt i dagskort-modus (MW6–MW8, MP13–MP17;
    [web-timeforing/3-malt-mot-koden.md](web-timeforing/3-malt-mot-koden.md)).
@@ -56,8 +57,8 @@ Kortet er stedet (prosjekt, byggeplass, underprosjekt), og aktiviteten er hva so
    web og må flyttes til shared først (GJ4–GJ7, S0).
 
 **Kenneths svar:** B89 ja, B90 ja for alle fem regler, B91 ja (2026-11-24); B110 ja (2026-11-30).
-**B93 ja** (2026-12-02): attestert linje stengt på PC og telefon; det som ikke er attestert, kan arbeideren
-gjenåpne. **Åpent:** B92, B94–B98 og B111–B118, samlet i § 10.
+**Svar 2026-12-02:** B92–B98, B111, B112 og B114–B118 (§ 5, § 9.4, § 10). Attestering skjer pr. dag (B118); koden
+attesterer i dag pr. rad og kort, og rettingen står i BACKLOG. **Åpent:** B113.
 
 ## 1. Eksempeldagen — brukes i hele planen
 
@@ -248,7 +249,7 @@ planen nederst; kilde `skisser-b89.html`, felles stil i `skisser.css`).
 |---|---|---|---|---|
 | **1. Ny dag, kort 1 åpnes** | Ett trykk. Dagen er lagret, og kort 1 står åpent med Skolegården, Parkveien 12, 07:00–15:00, pause 30, 7,5 t, standard lønnsart og «fra firmaets arbeidstid» (MW1–MW3) | «+» åpner «Bekreft dagen» med de samme verdiene, men ingenting er lagret (MP10, MK6) | Som web: ett trykk, dagen er lagret på telefonen, kort 1 står åpent med de samme verdiene og samme merke. Prosjektet er det som er valgt i appen; er ingen valgt, spør telefonen | **M4** (B89 ja) |
 | **2. Kort 1: 4 timer** | Skriv 4 i Timer; Til blir 11:30 (MW5) | «Bekreft dagen» har ikke Timer-feltet; Til må settes til 11:30 (MK10) | Feltene Fra, Til, Pause og Timer, som web. 4 i Timer gir Til 11:30 | **M4** |
-| **3. Kort 1: aktivitet Graving** | Under blyanten «Sted og aktivitet» (MW7) | I boksen «gjelder hele dagen» (MK6) | I kortets hode, ved B92 ja. Ved nei: i kortet under «Mer», som web under blyanten | **M4**, **AK1** |
+| **3. Kort 1: aktivitet Graving** | Under blyanten «Sted og aktivitet» (MW7) | I boksen «gjelder hele dagen» (MK6) | I kortets hode (B92 ja) | **M4**, **AK1** |
 | **4. Kort 1: «Hva gjorde du?»** | Felt i kortet, lagres når du går ut | Felt i skjemaet | Felt i kortet, lagres når du går ut | **M4** |
 | **5. Kort 1: gravemaskin 3,0 t** | «+ Maskin» i kortet: utstyr og timer (MW6) | En maskinlinje i vinduet for timelinja (MK9) | «+ Maskin» i kortet: utstyr og timer, aldri fra–til. Sendes med kortets id | **M4**, **M3** |
 | **6. Kort 1: drensrør 12 m** | «+ Vare» i kortet (MW6) | «+ Vare» under timelinja (MK8) | «+ Vare» i kortet. Lagres med kortets id | **M8** |
@@ -259,9 +260,9 @@ planen nederst; kilde `skisser-b89.html`, felles stil i `skisser.css`).
 | **11. Kort 2: smusstillegg 2,5 t** | «+ Tillegg/Utlegg» i kortet, med kortets id (MW6) | På kortskjermen, uten kortets id (MK5). I varianten havner det på kort 1 | «+ Tillegg/utlegg» i kortet. Lagres med kortets id | **M8** |
 | **12. Kort 3: Torget, Asfaltering, 1,0 t** | «+ Registrer timer», velg prosjekt i kortet (MW4) | «+ Nytt prosjektkort», velg prosjekt i «Bekreft dagen» | «+ Registrer timer», velg prosjekt og byggeplass i kortet | **M4** |
 | **13. Kort 3: vibroplate, parkering 85 kr, reise Retur** | Knappene i kort 3 | Maskin i linjevinduet, utlegg på kortskjermen, reise i «Dagen» | Knappene i kort 3 | **M4**, **M8**, **M3** |
-| **14. Dagen sett under ett** | Tre kort. Hodet: prosjekt, byggeplass, underprosjekt. Ikke aktivitet (MW7) | Tre kort. Hodet: prosjekt, byggeplass, underprosjekt, «Tillegg 1». Ikke aktivitet (MK8) | Tre kort med alt i kortet. Hodet viser også aktiviteten ved B92 ja | **M4**, **AK1** |
+| **14. Dagen sett under ett** | Tre kort. Hodet: prosjekt, byggeplass, underprosjekt. Ikke aktivitet (MW7) | Tre kort. Hodet: prosjekt, byggeplass, underprosjekt, «Tillegg 1». Ikke aktivitet (MK8) | Tre kort med alt i kortet. Kortets hode viser aktiviteten, og dagens hode summerer kortene (B92 ja) | **M4**, **AK1** |
 | **15. Send dagen** | «Send dagen (7,5 t · reise 1,0 t)»; serveren kontrollerer (MP7) | «Send dagen»; bare appen kontrollerer | Samme knapp og tekst; serveren kontrollerer det samme som for PC | **M1** (B90 ja) |
-| **16. Attestanten** | Tre kort, kostnaden under hvert kort (MK7) | Samme visning for en dag fra telefonen (MK7) | Uendret. Aktiviteten i kortets hode ved B92 ja | **AK1** |
+| **16. Attestanten** | Tre kort, kostnaden under hvert kort (MK7) | Samme visning for en dag fra telefonen (MK7) | Uendret. Aktiviteten i kortets hode (B92 ja) | **AK1** |
 
 **Varianten** (kort 2 uten underprosjekt): web fører riktig, fordi kort 2 har egen id og web sender den med hver
 linje. Telefonen i dag legger smusstillegget og en vare uten timelinje på kort 1 (MK5, antatt). M8 retter det.
@@ -309,15 +310,16 @@ som webens dagskort, med de samme vinduene (§ 9) og kortmalens rader.
 | **Reise** | «+ Reise», også uten prosjekt | Finnes ikke (MD3) | «+ Reise» i gruppen og i «Uten prosjekt» | D1 |
 | **Vare** | «+ Vare» koblet til timerad | Bare lesing (MD4) | «+ Vare» med timerad-velger, lokalt | D1 |
 | **Tillegg** | Timerad-velger, «Føres mot», «Ingen» uten prosjekt | Uten velger (MD5) | Velger og «Føres mot» med `tilleggProsjektkrav` (GJ2) | D1 |
-| **Utlegg** | Timerad-velger; utlegg på reise uten prosjekt; «mangler kvittering» | Uten velger; kvittering påkrevd (MD5) | Velger; kvittering følger **B98** | D1 |
+| **Utlegg** | Timerad-velger; utlegg på reise uten prosjekt; «mangler kvittering» | Uten velger; kvittering påkrevd (MD5) | Velger; kvittering påkrevd på telefonen (B95 ja) | D1 |
 | **Uten prosjekt** | Egen gruppe | Finnes ikke (MD7) | Egen gruppe | D1 |
 | **Fravær** | Ikke på PC (MP17) | Bare lesing (MD6) | Uendret | — |
 | **Overtid** | Klienten deler med to kall (AV3) | Deler ved «Lagre» (MD8) | Uendret i D1. AV3 er en serversak | — |
 | **Del opp** | Kortene A og B | ✂-splitt (MD9) | Kortene A og B (§ 9.6) | M5 |
-| **Tall** | Desimalregelen (`tallformat.ts`) | Egen formatering (GJ4) | Felles regel fra shared, følger **B117** | S0 |
+| **Tall** | Desimalregelen (`tallformat.ts`) | Egen formatering (GJ4) | Felles regel fra shared (B117 ja) | S0 |
 | **Attestert linje** | Kan endres (AV1) | Skrives om som «venter» (AV2) | Stengt; serveren avviser (B93 ja) | V0, W-B93, M1 |
+| **Ny rad, nytt kort** | Ny rad uten kort-id slås sammen med eldste kort med samme prosjekt, byggeplass og underprosjekt (AV4) | Det samme lokalt (`sikreLokalKortId`) | Hver ny rad får eget kort (B116 nei) | W-B116, D1 |
 
-**Ikke med i D1:** fravær på PC, sammenslåing av dagskort-rader til ett kort (AV4, **B116**), og overtid på serveren
+**Ikke med i D1:** fravær på PC, serverdelen av «ny rad, nytt kort» (W-B116), og overtid på serveren
 (AV3).
 
 ## 4. Del G — eksempeldagen som GPS-dag
@@ -410,8 +412,8 @@ dagens "start dag"»*.
 |---|---|---|
 | 1 | «Start dag» | Én posisjon; arbeidsdag og besøk 1 lokalt (MS2) |
 | — | (kjører til byggeplass B) | «Ankommet B?» ved neste visning; «Ja» = ett trykk pr. bytte (MS3) |
-| 2 | «Slutt dag» | «Bekreft dagen» åpnes med ett kort pr. besøk (G2). Lønnsart og aktivitet er sist brukt på prosjektet (forvalg fra S0); «Hva gjorde du?» følger **B112** |
-| 3 | «Bekreft og send» | Kontroll som i dag (MS8), og dagen står som sendt; den når serveren ved neste synk. Følger **B111** |
+| 2 | «Slutt dag» | «Bekreft dagen» åpnes med ett kort pr. besøk (G2). Lønnsart og aktivitet er sist brukt på prosjektet (forvalg fra S0); knappen «Samme som sist» fyller «Hva gjorde du?» (B112 ja) |
+| 3 | «Bekreft og send» | Kontroll som i dag (MS8) pluss beskrivelseskravet (B111 ja, se B97), og dagen står som sendt; den når serveren ved neste synk |
 
 - **Utkastet** lagres lokalt mens dagen pågår og mens «Bekreft dagen» er åpen (MS7). Ingenting sendes før trykk 3.
 - **Arbeidsdagen og besøkene** sendes fortsatt aldri (MS4); bare linjene gjør det.
@@ -423,12 +425,12 @@ dagens "start dag"»*.
 
 - **P0 — feilen på Hjem (PS2).** Appen leser `status` i stedet for `active`. Da vises PSI-kortet og innsjekken der PSI
   er aktiv. Rettingen rører også 3D-flagget på samme linje.
-- **P1 — PSI ved «Start dag» og «Ankommet»** (**B114**). Når byggeplassen har PSI, viser kortet om arbeideren har
+- **P1 — PSI ved «Start dag» og «Ankommet»** (B114 ja). Når byggeplassen har PSI, viser kortet om arbeideren har
   signert. Har arbeideren signert, gjør samme trykk § 15-innsjekken med kilden `geofence`. Uten nett legges
   innsjekken i kø med telefonens tidspunkt. Serveren bruker i dag sin egen klokke (`mannskap.ts:217`), så P1 krever
   at `sjekkInn` tar imot tidspunktet. Mangler signaturen, åpner kortet PSI-en (krever nett, PS1).
 - **Tilstedeværelse ≠ lønnstid** står (PS5). Innsjekken endrer ingen timer.
-- **P2 — geofence håndheves** (PS7) er parkert og bestilles bare ved **B115** ja.
+- **P2 — geofence håndheves** (PS7) ligger i BACKLOG til timer er ferdig (B115).
 
 ## 5. Spørsmål til Kenneth
 
@@ -445,26 +447,25 @@ kunne skrive 4 i et Timer-felt, og at Til da regnes ut. Slik gjør PC-en (MW5), 
 (§ 3.1 steg 2). Fra og til lagres fortsatt på linja; PC-en krever det også. Mente du timer helt uten klokkeslett,
 er det en ny regel for begge flater.
 
-### B92 — Skal et kort ha én aktivitet, og skal den stå i kortets hode?
+### B92 — Én aktivitet pr. kort, i kortets hode — **besvart 2026-12-02: ja**
 
-Gjelder firma i prosjektkort-modus: arbeiderens dag på PC og telefon (kladd eller returnert), og attestantens visning.
-Bilde: [`skisser-mobil-timeforing/b92-b93.png`](skisser-mobil-timeforing/b92-b93.png), venstre halvdel.
+Kenneth: *«ja ->husk å summere kortene til dagens hode, gjelder både prosjektkort og dagskort visning»*. Gjelder
+arbeiderens dag på PC og telefon og attestantens visning. Bilde: [`skisser-mobil-timeforing/b92-b93.png`](skisser-mobil-timeforing/b92-b93.png),
+venstre halvdel (skissen viser spørsmålet, ikke summeringen).
 
 ![B92 og B93](skisser-mobil-timeforing/b92-b93.png)
 
 - **I dag:** kortets hode viser prosjekt, byggeplass og underprosjekt. Aktiviteten står ikke i kortet: på PC ligger
   den under blyanten, på telefonen i vinduet for timelinja, og i attesteringen i en kolonne på timelinja. Et kort
   kan ha to arbeidslinjer med hver sin aktivitet. Maskin, varer, tillegg og utlegg har ikke aktivitet (MK2–MK4).
-- **Ved ja:** kortets hode viser «2041 Skolegården · Parkveien 12 · E-014 Ekstra kantstein · Steinlegging» på PC, på
+- **Vedtatt:** kortets hode viser «2041 Skolegården · Parkveien 12 · E-014 Ekstra kantstein · Steinlegging» på PC, på
   telefonen og i attesteringen. Aktiviteten velges i kortet og gjelder alle arbeidslinjene i det. En annen aktivitet
-  føres som et nytt kort («+ Registrer timer»). Serveren avviser en arbeidslinje med en annen aktivitet enn kortets,
-  fra PC og fra telefonen. Alt som står i kortet — maskin, varer, tillegg og utlegg — hører da til kortets
-  aktivitet. Det trengs ingen migrering: kort som alt har to aktiviteter, står urørt, og hodet viser begge.
-- **Ved nei:** som i dag. Aktiviteten står på arbeidslinja. Har et kort to aktiviteter, kan ingen se hvilken av dem
-  et tillegg, et utlegg eller en maskin uten timelinje hører til.
-
-**Anbefaling: ja.** Det er det du beskriver («prosjekt/byggeplass/underprosjekt → aktivitet»), og det gjør
-kostnaden lesbar pr. aktivitet uten nytt felt i databasen. Leveransen heter AK1 (§ 6) og rører PC, telefon og server.
+  føres som et nytt kort. Serveren avviser en arbeidslinje med en annen aktivitet enn kortets, fra PC og fra
+  telefonen. Alt i kortet hører til kortets aktivitet. Ingen migrering: kort som alt har to aktiviteter, står urørt,
+  og hodet viser begge.
+- **Vedtatt:** dagens hode summerer kortene, i prosjektkort- og dagskort-visning. Hva hodet viser i dag, er ikke målt
+  (§ 8).
+- Leveransen er AK1 (§ 6) og rører PC, telefon og server.
 
 ### B93 — Attestert linje stengt for arbeideren, også på PC — **besvart 2026-12-02: ja**
 
@@ -476,7 +477,8 @@ Gjelder arbeiderens egen dag med en eller flere linjer attestanten har attestert
 - **Vedtatt:** en attestert linje har ingen blyant og ingen søppelkasse, på PC og på telefonen. Serveren avviser
   endring og sletting fra alle veier. Må den rettes, ber arbeideren attestanten sende den tilbake (↺ og «Returner»
   finnes hos attestanten). Dette er regel 4 i B90.
-- **Vedtatt:** arbeideren kan selv gjenåpne det som er sendt til attesteringskøen og ikke attestert ennå.
+- **Vedtatt:** arbeideren kan selv gjenåpne en dag som er sendt til attesteringskøen og ikke attestert ennå (B118:
+  hele dagen).
 - **I dag** (målt @ `c56fcf97`, lest, ikke kjørt):
   - Rad-prosedyrene dagskortet bruker, sperrer ikke en attestert rad (AV1 i [web § 3.4](web-timeforing/3-malt-mot-koden.md)),
     og telefonens synk gjør den ventende igjen (AV2). Lønnseksporten leser radens verdier, ikke snapshot.
@@ -490,12 +492,9 @@ Gjelder arbeiderens egen dag med en eller flere linjer attestanten har attestert
 - **Det som mangler** (W-B93, § 6):
   1. Én felles vakt i alle rad-prosedyrene mot attestert og erstattet rad (AV1), og ingen blyant og søppelkasse på
      attestert linje på web.
-  2. Gjenåpning av en sendt dag med delvis attestering: vakten i `D:9740-9755` tas bort, og
-     nullstillingen i `D:9757-9782` hopper over attesterte rader. Da er de ikke-attesterte radene åpne igjen, og de
-     attesterte står attestert og stengt. `send` rører alt i dag bare rader med «returnert» (`D:9663-9690`), så de
-     attesterte står ved ny sending.
-  3. Knappen og teksten på web og telefon følger serveren.
-- **B118** (§ 10) avgjør om gjenåpningen gjelder dagens ikke-attesterte rader samlet eller én rad om gangen.
+  2. Knappen og teksten på web og telefon følger serveren.
+- **Gjenåpning gjelder hele dagen (B118, § 10).** Vakten i `D:9740-9755` står: er én rad attestert, ber arbeideren
+  attestanten returnere. At en dag i dag kan være delvis attestert, er rettingen i BACKLOG (B118).
 
 ## 6. Rekkefølge og grenser pr. ordre
 
@@ -506,28 +505,29 @@ ordre eller venter på svar.
 | Leveranse | Innhold | Rører | Avhenger av | Migrering | App | Uten nett | Ikke med |
 |---|---|---|---|---|---|---|---|
 | **V0** (hull) | `syncBatch` skriver aldri om, sletter eller nullstiller en attestert eller erstattet rad (AV2). Test: returnert dag med én attestert linje sendt på nytt fra telefonen; linja står som «attestert» med snapshot | `apps/api` | — | Ingen | Server-deploy; eldre apper tåler svaret | — | PC-prosedyrene (W-B93), de fem reglene (M1) |
-| **W-B93** (web + server; orkestrator bestiller som kode) | B93 ja (§ 5): felles vakt mot attestert og erstattet rad i alle rad-prosedyrene (AV1); ingen blyant og søppelkasse på attestert linje på web; gjenåpning av sendt dag med delvis attestering, der attesterte rader står | `apps/api`, `apps/web` | V0. **B118** for gjenåpning pr. rad | Ingen | Server- og web-deploy | — | Telefonens knapper (M2) |
+| **W-B93** (web + server; bestilt 2026-12-02) | B93 ja (§ 5): felles vakt mot attestert og erstattet rad i alle rad-prosedyrene (AV1); ingen blyant og søppelkasse på attestert linje på web; knappene følger serveren. Gjenåpning står som i dag, pr. dag (B118) | `apps/api`, `apps/web` | V0 | Ingen | Server- og web-deploy | — | Telefonens knapper (M2); attestering pr. dag (BACKLOG) |
+| **W-B116** (web + server) | B116 nei: en ny rad i dagskort-modus får eget kort. I dag sender webens dagskort-vindu ingen kort-id, og serveren gir raden regel 3 (eldste kort med samme nøkkel, `apps/api/src/services/timer/kortId.ts:276-292`); `syncBatch` gjør det samme (`sikreKortId`). Maskin, tillegg og utlegg som er koblet til en timerad, følger timeradens kort. Rader som alt er slått sammen, står | `apps/api`, `apps/web` | — | Ingen | Server- og web-deploy | — | Telefonen (D1) |
+| **W-B97** (web + server) | B97 ja: reise og tillegg uten prosjekt også i prosjektkort-modus, med påkrevd beskrivelse på linja; i dag bare i dagskort (`apps/web/src/app/dashbord/timer/[id]/ReiseKort.tsx:225, 314-318` `tillatUtenProsjekt`; `validerUtenProsjekt` `packages/shared/src/utils/utenProsjekt.ts:47`) | `apps/api`, `apps/web`, `packages/shared` | — | Ingen (kolonnene er nullbare) | Server- og web-deploy | — | Telefonen (M4, D1) |
 | **P0** (hull) | Hjem leser `status` for modulene; PSI-kortet og innsjekken vises der PSI er aktiv (PS2). 3D-flagget på samme linje rettes og meldes | `apps/mobile` | — | Ingen | OTA | Uendret | Ny PSI-funksjon (P1) |
 | **S0** | Tallformat, forvalg og kortmalens data flyttes til `packages/shared` (GJ4, GJ5, GJ7). Web bytter import; ingen synlig endring på web | `packages/shared`, `apps/web` | — | Ingen | Web-deploy | — | Bruk på telefonen (D1, M4, G4) |
 | **M8** | Kostnad på rett kort i prosjektkort-modus (§ 3.1). Test: tillegg ført i kort 2 står i kort 2 etter synk | `apps/mobile` | — | Ingen | OTA | Virker | Dagskort (D1) |
 | **M2 + M1** | M2: telefonen viser linjas status og «Korrigert av» (= w15gm); pull-svaret bærer «korrigert av». M2 viser også at en attestert linje er stengt (ingen blyant, ingen søppelkasse), og «Gjenåpne» følger W-B93. M1: de fem reglene i § 3.3 for telefonen og én felles statustabell for `send` og synken | `apps/mobile`, `apps/api`, `packages/shared` | V0, W-B93 | Ingen på server; én lokal kolonne | OTA + server-deploy samme dag | Status vises fra siste synk | Dagskort-felt (D1) |
-| **M3 + G1** | Reisen i jobbens kort (= w12m), deling over midnatt, maskin uten fra–til i begge moduser (**B98**); GPS-forslaget legger reisen i jobbens kort | `apps/mobile` | Migreringene i MG6 kjørt i prod | Ingen | OTA | Virker | Ny reise i dagskort (D1) |
-| **M4 (+ AK1)** | Kortet som skjema i prosjektkort-modus (§ 3.1 steg 1–14, § 9), med forvalg og kortmal fra S0. AK1 ved **B92** ja | `apps/mobile` (+ `apps/web`, `apps/api` ved AK1) | S0, M3, M8. **B94–B97** | Ingen | OTA (+ server-deploy ved AK1) | Virker | Dagskort (D1), Del opp (M5) |
-| **D1** | Dagskort-modus som web (§ 3.4): «+ Reise», vare, tillegg og utlegg med timerad-velger og «Føres mot», gruppen «Uten prosjekt», samme vinduer som M4 | `apps/mobile` | M4 (samme vinduer), S0 | Ingen | OTA | Virker, unntatt synket vare | Sammenslåing av rader (B116), fravær på PC |
+| **M3 + G1** | Reisen i jobbens kort (= w12m), deling over midnatt, maskin uten fra–til i begge moduser (B98 ja); GPS-forslaget legger reisen i jobbens kort | `apps/mobile` | Migreringene i MG6 kjørt i prod | Ingen | OTA | Virker | Ny reise i dagskort (D1) |
+| **M4 (+ AK1)** | Kortet som skjema i prosjektkort-modus (§ 3.1 steg 1–14, § 9), med forvalg og kortmal fra S0; tillegg og utlegg uten timerad-velger (B94 nei), kvittering påkrevd (B95 ja), reise og tillegg uten prosjekt med påkrevd beskrivelse (B97 ja). AK1 (B92 ja): aktiviteten i kortets hode, og dagens hode summerer kortene i begge moduser | `apps/mobile` (+ `apps/web`, `apps/api` for AK1) | S0, M3, M8, W-B97 | Ingen | OTA (+ server-deploy for AK1) | Virker | Dagskort (D1), Del opp (M5) |
+| **D1** | Dagskort-modus som web (§ 3.4): «+ Reise», vare, tillegg og utlegg med timerad-velger og «Føres mot», gruppen «Uten prosjekt», samme vinduer som M4 (B96 ja); hver ny rad får eget kort lokalt (B116 nei) | `apps/mobile` | M4 (samme vinduer), S0, W-B116 | Ingen | OTA | Virker, unntatt synket vare | Fravær på PC |
 | **M5** | «Del opp» som kortene A og B i **begge** moduser (§ 9.6), lokalt; synken logger `del_jobb`; ✂ fases ut; `splittRad`/`splittRadEier` kan fjernes | `apps/mobile`, `apps/api` (synk) | M4, D1 | Ingen; ny lokal tabell for angre | OTA + server-deploy | Virker, unntatt synket vare | — |
 | **M6, M7** | M6: slett viser hva som slettes; kladd i dagskort legger slettemarkør (MP19). M7: endre, slette og flytte vare uten nett i kø | `apps/mobile` | M4 | Ingen | OTA | M7 er selve formålet | — |
 | **G2** | GPS-dagen som kort: ett kort pr. besøk (§ 4.3); kortene er M4-skjemaet; et GPS-kort gjenbruker aldri et kort som står på dagen (MG13) | `apps/mobile` | M4, G1 | Ingen | OTA | Virker | Få trykk (G4) |
-| **G4** | GPS-dagen med få trykk (§ 4.6): «Slutt dag» åpner kortene, forvalg pr. prosjekt, «Bekreft og send» (**B111**), «Samme som sist» (**B112**) | `apps/mobile` | G2, S0 | Ingen | OTA | Virker; sendes ved synk | Bakgrunn (G5), PSI (P1) |
-| **P1** | PSI-status og § 15-innsjekk ved «Start dag» og «Ankommet» (§ 4.7, **B114**); innsjekk i kø uten nett med telefonens tidspunkt | `apps/mobile`, `apps/api` (`sjekkInn` tar tidspunkt) | P0, G4 | Ingen | OTA + server-deploy | Innsjekk i kø; PSI-signering krever nett | Håndheving (P2) |
+| **G4** | GPS-dagen med få trykk (§ 4.6): «Slutt dag» åpner kortene, forvalg pr. prosjekt, «Bekreft og send» med beskrivelseskravet (B111 ja), knappen «Samme som sist» (B112 ja) | `apps/mobile` | G2, S0 | Ingen | OTA | Virker; sendes ved synk | Bakgrunn (G5), PSI (P1) |
+| **P1** | PSI-status og § 15-innsjekk ved «Start dag» og «Ankommet» (§ 4.7, B114 ja); innsjekk i kø uten nett med telefonens tidspunkt | `apps/mobile`, `apps/api` (`sjekkInn` tar tidspunkt) | P0, G4 | Ingen | OTA + server-deploy | Innsjekk i kø; PSI-signering krever nett | Håndheving (P2) |
 | **G3** | Merke i attesteringen for tid foreslått av telefonen og tid rettet av arbeideren (B91 ja) | `apps/mobile`, `apps/web` | G2 | Ingen | OTA + web-deploy | — | Linjer ført før leveransen |
-| **G5** | Posisjon i bakgrunnen og automatisk avreise og ankomst. Bare ved **B113** ja; krever at geofence-spec B1–B10 er besvart | `apps/mobile` (native) | G4, **B113** | Ingen | **EAS-bygg** | — | — |
-| **P2** | Geofence håndheves for PSI. Bare ved **B115** ja | `apps/mobile`, `apps/api` | P1, G5, **B115** | Ikke målt | EAS-bygg (via G5) | — | — |
+| **G5** | Posisjon i bakgrunnen og automatisk avreise og ankomst. Bare ved **B113** ja (åpent); krever at geofence-spec B1–B10 er besvart | `apps/mobile` (native) | G4, **B113** | Ingen | **EAS-bygg** | — | — |
 
 - **Ingen leveranse krever migrering på serveren.** Kolonnene finnes (`kortId`, `attestertStatus`, `tidKilde`,
   `aktivitetId`). Telefonens lokale database endres av kode i appen (`M/src/db/migreringer.ts`).
-- **Bare G5 (og P2) krever nytt app-bygg (EAS).** Resten er TypeScript og går som OTA så lenge det native laget ikke
+- **Bare G5 krever nytt app-bygg (EAS).** P2 (geofence for PSI) ligger i BACKLOG til timer er ferdig (B115). Resten er TypeScript og går som OTA så lenge det native laget ikke
   endres (`apps/mobile/app.config.js:59-77`).
-- **W-B93 er Kenneths vedtak 2026-12-02** og bestilles som kode av orkestrator. **V0 og P0 er hull, ikke funksjon.** V0 står først fordi hver dag telefonen sender på nytt, kan fjerne «attestert».
+- **W-B93 er Kenneths vedtak 2026-12-02** og bestilles som kode av orkestrator. **V0 og P0 er hull, ikke funksjon;** V0 er levert av w5 (`c2a2f4f5`, til gate). V0 står først fordi hver dag telefonen sender på nytt, kan fjerne «attestert».
   P0 er en linje.
 - **S0 før M4 og D1,** så telefonen bruker de samme reglene for tall og forvalg som web i stedet for en tredje kopi.
 - **D1 etter M4,** fordi vinduene (§ 9) bygges én gang og brukes i begge moduser. **M5 etter D1,** fordi «Del opp»
@@ -565,7 +565,8 @@ krever nett (MP22; forslag i M7).
 - Om innsjekk i kø (P1) kolliderer med 12-timersregelen for åpen innsjekk (PS4).
 - MG6, rader i § 2 med bare flyttede linjenumre, og hvordan vare attesteres.
 - Om lønns- og kostnadseksporten skiller på aktivitet.
-- Hvor mange kort i prod som har arbeidslinjer med to aktiviteter (gjelder B92).
+- Hvor mange kort i prod som har arbeidslinjer med to aktiviteter (gjelder B92), og hva dagens hode viser i dag
+  (summeringen i B92).
 - Dagsnormen på de to flatene.
 - `ReiseKort.tsx` på web fra linje 940 og `MaskinVelger.tsx`.
 - Hvordan skjermene ser ut på en telefon. Skissene er tegnet etter koden, ikke etter skjermbilder.
@@ -605,7 +606,7 @@ og reisevindu (alle `presentationStyle="pageSheet"`, helside: `TD/MaskinSeksjon.
 
 **Startpunkt:** «+ Maskin», «+ Vare», «+ Tillegg» og «+ Utlegg» som chips nederst på kortet, der kostnaden hører
 hjemme. «+ Reise» under DAGEN, som i dag. Trykkes en knapp på en timerad (`onNyVare(jobb)`-mønsteret, web
-`P:1818`), er timeraden låst; ellers velges den (maskin) eller står tom (tillegg/utlegg i prosjektkort-modus, B94).
+`P:1818`), er timeraden låst; ellers velges den (maskin) eller kortet er koblingen (tillegg/utlegg i prosjektkort-modus, B94 nei).
 
 ### 9.2 Hva hvert vindu skal inneholde
 
@@ -614,7 +615,7 @@ skal tapes. «Fjernes» er meldt som funksjonsfjerning (Kenneth: bevar funksjone
 
 **Vare** — uendret (bilde 2). Prosjekt låst; byggeplassvalg finnes (`TD/KortVareforbrukModal.tsx:199-225`); søk og
 liste; antall. Web: `C/KortVareforbrukModal.tsx`. Telefonen fører i dag varer bare i prosjektkort-modus (MP13); web
-viser «+ Vare» også på prosjektgruppa i dagskort-modus (`P:1155-1170`, runde 12). Se B96.
+viser «+ Vare» også på prosjektgruppa i dagskort-modus (`P:1155-1170`, runde 12). B96 ja.
 
 **Maskin** (skisse 2)
 
@@ -633,8 +634,8 @@ viser «+ Vare» også på prosjektgruppa i dagskort-modus (`P:1155-1170`, runde
 | Felt | Kilde | Regel | Web / server | Telefon i dag |
 |---|---|---|---|---|
 | Prosjekt, byggeplass, underprosjekt | Låst fra kortet | Tillegget hører til kortet (M8, MK5) | `P:6358-6809` (`TilleggRadDialog`); sted `P:6663` (`RadStedFelt`) | Prosjekt låst + `KortLaasFelt` (`TD/TilleggSeksjon.tsx:625-633`) |
-| Timerad | Dagskort: valg «Ingen timerad» / kortets rader / reiser. Prosjektkort: se B94 | `prosjektkrav` `prosjekt` / `prosjekt_og_timerad` / `ingen` (`SK/tilleggProsjektkrav.ts:14`); server `krevTimeradForTilleggstype` (`D:3148`, brukt `D:8509`, `D:8664`) gjelder dagskort | `P:6438`, `P:6584`, `P:6792` | **Mangler** |
-| Uten prosjekt | Bare tillegg med `prosjektkrav = ingen` | `validerUtenProsjekt` (`SK/utenProsjekt.ts:47`, `D:3542`); vedtak pkt 10, dagskort | — | **Mangler.** B97 |
+| Timerad | Dagskort: valg «Ingen timerad» / kortets rader / reiser. Prosjektkort: ingen velger, kortet er koblingen (B94 nei) | `prosjektkrav` `prosjekt` / `prosjekt_og_timerad` / `ingen` (`SK/tilleggProsjektkrav.ts:14`); server `krevTimeradForTilleggstype` (`D:3148`, brukt `D:8509`, `D:8664`) gjelder dagskort | `P:6438`, `P:6584`, `P:6792` | **Mangler** |
+| Uten prosjekt | Bare tillegg med `prosjektkrav = ingen` | `validerUtenProsjekt` (`SK/utenProsjekt.ts:47`, `D:3542`); vedtak pkt 10, begge moduser med påkrevd beskrivelse (B97 ja) | — | **Mangler** |
 | Tillegg | Søk + liste, enhet eller «avhuking» til høyre | — | — | Egen helside-velger (linje 761-818) |
 | Antall | Tallfelt | Skjules for avhuking | — | Alltid vist (linje 648) |
 | Kommentar, bilde | Valgfritt | Bilde etter lagring på web; i kø på telefonen | `P:6458` | Finnes (linje 661-700) |
@@ -644,11 +645,11 @@ viser «+ Vare» også på prosjektgruppa i dagskort-modus (`P:1155-1170`, runde
 | Felt | Kilde | Regel | Web / server | Telefon i dag |
 |---|---|---|---|---|
 | Prosjekt, byggeplass, underprosjekt | Låst fra kortet | Som tillegg | `P:7192-7517` (`UtleggRadDialog`) | Prosjekt låst (`TD/UtleggSeksjon.tsx:524`) |
-| Timerad | Dagskort: valg som for tillegg. Prosjektkort: B94 | Vedtak pkt 3: prosjekt påkrevd, timerad valgfri | `P:7225-7228` | **Mangler** |
-| Uten prosjekt | Bare når utlegget står på en reise uten prosjekt | Vedtak pkt 4; web viser da bare reiseradene (`P:7226`) | `P:7226` | **Mangler.** B97 |
+| Timerad | Dagskort: valg som for tillegg. Prosjektkort: kortet er koblingen (B94 nei) | Vedtak pkt 3: prosjekt påkrevd, timerad valgfri | `P:7225-7228` | **Mangler** |
+| Uten prosjekt | Bare når utlegget står på en reise uten prosjekt | Vedtak pkt 4, begge moduser (B97 ja); web viser da bare reiseradene (`P:7226`) | `P:7226` | **Mangler** |
 | Kategori | Søk + liste, ordning (Utlegg / Fakturert) til høyre | Ordningen stemples ved føring og kan ikke endres (`TD/UtleggSeksjon.tsx:59, 124-125`) | — | Finnes, med ordningspille (linje 87-99) |
 | Beløp | Tallfelt; skjules for «Fakturert» | `krevesBelop` | — | Finnes (linje 606-613) |
-| Kvittering | «Ta bilde · Velg fra galleri» | `kreverKvittering` (`SK/utleggOrdning.ts:86`). Telefon: påkrevd før lagring; web: etter; server: ikke kontrollert | `P:6458` | Finnes (linje 446-480, 615-616). B95 |
+| Kvittering | «Ta bilde · Velg fra galleri» | `kreverKvittering` (`SK/utleggOrdning.ts:86`). Telefon: påkrevd før lagring; web: etter; server: ikke kontrollert | `P:6458` | Finnes (linje 446-480, 615-616). Står (B95 ja) |
 | Kommentar | Valgfritt | — | — | Finnes |
 
 **Reise** (skisse 5) — startes fra DAGEN, ikke fra kortet; derfor er prosjektet et valg.
@@ -656,7 +657,7 @@ viser «+ Vare» også på prosjektgruppa i dagskort-modus (`P:1155-1170`, runde
 | Felt | Kilde | Regel | Web / server | Telefon i dag |
 |---|---|---|---|---|
 | Retning | Chips: Til byggeplass · Fra byggeplass · Annet kontor · Annet sted | — | `WR:298-299` (annet sted) | Tur, retur, overføring og annet kontor (`TD/ReiseKort.tsx:233-262`). **«Annet sted» mangler** |
-| Prosjekt | Nedtrekk, forslag = kortet du jobber på; føres i det kortet | Dagskort: «Uten prosjekt» lov (`WR:314-318`, vedtak pkt 4) | `WR:314-318` | **Ikke et valg**; følger kortet. B97 |
+| Prosjekt | Nedtrekk, forslag = kortet du jobber på; føres i det kortet | «Uten prosjekt» lov i begge moduser, med påkrevd beskrivelse (`WR:314-318`, vedtak pkt 4, B97 ja) | `WR:314-318` | **Mangler** |
 | Fra → Til, kjøretid | Låst, regnet ut | — | — | Finnes (linje 265-335) |
 | Start, slutt, timer | Redigerbare | Over midnatt: deles ved 24:00 (`WR:98-102, 132`) | `WR:146` | **Bare resultat, ikke redigerbart; ingen midnattsdeling** |
 | Lønnsart | Låst («Føres som») | Under terskel: «Før som reisetid likevel» | `WR` (`timer.reiseKort.foresSom`, `forSomReisetidLikevel`) | **Mangler** |
@@ -669,49 +670,21 @@ viser «+ Vare» også på prosjektgruppa i dagskort-modus (`P:1155-1170`, runde
 
 Skissene viser prosjektkort-modus (bildene er derfra). I dagskort-modus er `kortLaas` null
 (`TD/prosjektkortKontekst.ts`), så «låst» blir «forslag fra prosjektgruppa» der web gjør det samme. Det som er ulikt,
-er ikke antatt; det står som spørsmål B94–B98.
+er besvart i B94–B98 (§ 9.4).
 
-### 9.4 Spørsmål til Kenneth
+### 9.4 Svar fra Kenneth (2026-12-02)
 
-**B94 — Skal tillegg og utlegg vise «Timerad» i prosjektkort-modus?**
-- *Skjermen i dag:* telefonen har ingen timerad i tillegg- eller utleggsvinduet. Web har valget i dagskort-modus
-  («Ingen timerad», kortets rader, reiser), påkrevd for tillegg med «Prosjekt og timerad».
-- *Ved ja:* samme valg i begge moduser; vinduet får én linje til.
-- *Ved nei:* prosjektkort-modus fører tillegget på kortet (kortet er koblingen); dagskort-modus får valget som web.
-- *Anbefaling:* nei — i prosjektkort-modus er kortet allerede koblingen.
-
-**B95 — Skal kvittering være påkrevd før «Før på kortet» for ordningen «Utlegg»?**
-- *Skjermen i dag:* telefonen sperrer lagring til bildet er tatt; web lagrer og merker «mangler kvittering»;
-  serveren kontrollerer ikke.
-- *Ved ja:* telefonen beholder sperren; web og telefon er ulike.
-- *Ved nei:* telefonen lagrer uten bilde og merker «mangler kvittering» som web.
-- *Anbefaling:* ja — kvitteringen tas på stedet, og det er telefonen som har kameraet.
-
-**B96 — Skal telefonens dagskort-modus få «+ Maskin», «+ Vare», «+ Tillegg» og «+ Utlegg» på prosjektgruppa, som web?**
-- *Skjermen i dag:* telefonen fører varer bare i prosjektkort-modus; web har «+ Vare» på prosjektgruppa i
-  dagskort-modus (`P:1155-1170`).
-- *Ved ja:* samme fire vinduer i begge moduser; prosjekt, byggeplass og underprosjekt foreslås fra gruppa.
-- *Ved nei:* dagskort-modus beholder dagens vei; varer føres bare i prosjektkort-modus på telefonen.
-- *Anbefaling:* ja — vedtak pkt 7 gjelder begge moduser, og telefonen skal ikke miste noe web har.
-
-**B97 — Reise og tillegg uten prosjekt: bare dagskort-modus, eller også prosjektkort-modus?**
-- *Skjermen i dag:* web tillater «Uten prosjekt» bare i dagskort-modus (vedtak pkt 4 og 10). Telefonen har det ikke.
-- *Ved ja (også prosjektkort):* reisevinduet får «Uten prosjekt» i nedtrekket i begge moduser; det trengs en plass
-  for slike linjer utenfor kortene.
-- *Ved nei:* bare dagskort-modus, som web.
-- *Anbefaling:* nei — følg vedtaket; i prosjektkort-modus hører alt til et kort.
-
-**B98 — Fjerne fra–til og mengde/enhet fra maskinvinduet på telefonen? (funksjonsfjerning, meldt)**
-- *Skjermen i dag:* vinduet for en maskin har Fra, Til, Mengde og Enhet; Til før Fra og avvik mot timer stoppes
-  (`TD/MaskinSeksjon.tsx:775-789, 898-927`). Web sender ingen av dem.
-- *Ved ja:* vinduet har bare antall timer med «høyst» (vedtak 2026-11-21). Eksisterende verdier ligger igjen i
-  databasen, men vises ikke.
-- *Ved nei:* telefonen beholder feltene; web og telefon er ulike.
-- *Anbefaling:* ja — følger vedtaket «maskin = antall timer, aldri fra–til».
+| Nr. | Spørsmål | Svar | Følge |
+|---|---|---|---|
+| **B94** | Skal tillegg og utlegg vise «Timerad» i prosjektkort-modus? | **Nei** | Prosjektkort-modus fører tillegget og utlegget på kortet; kortet er koblingen. Dagskort-modus får valget som web (D1) |
+| **B95** | Skal kvittering være påkrevd før «Før på kortet» for ordningen «Utlegg»? | **Ja** | Telefonen beholder sperren (`kreverKvittering`, `SK/utleggOrdning.ts:86`); web lagrer og merker «mangler kvittering». Flatene er ulike med vilje |
+| **B96** | Skal telefonens dagskort-modus få «+ Maskin», «+ Vare», «+ Tillegg» og «+ Utlegg» på prosjektgruppa, som web? | **Ja** | Samme fire vinduer i begge moduser; prosjekt, byggeplass og underprosjekt foreslås fra gruppa (D1) |
+| **B97** | Reise og tillegg uten prosjekt også i prosjektkort-modus? | **Ja, med påkrevd beskrivelse** | Erstatter «bare dagskort» i vedtak pkt 4 og 10 ([vedtak-timer-web.md](vedtak-timer-web.md)). Web og server først (W-B97), telefonen i M4 og D1 |
+| **B98** | Fjerne fra–til og mengde/enhet fra maskinvinduet på telefonen? | **Ja** | Bare antall timer med «høyst»; verdiene ligger i databasen, men vises ikke (M3) |
 
 ### 9.5 Leveranse
 
-Vinduene hører til **M4** (kortet som skjema, § 6) og bygges etter at B94–B98 er besvart. Ingen migrering; OTA.
+Vinduene hører til **M4** (kortet som skjema, § 6) B94–B98 er besvart 2026-12-02. Ingen migrering; OTA.
 Detaljspec med bilder pr. vindu før bestilling, som M4 krever.
 
 ### 9.6 «Del opp» på telefonen = kortene A og B, delt lokalt (ENDELIG VEDTAK 2026-11-30, 🔴 ikke bygget)
@@ -774,79 +747,34 @@ M5 (`apps/api/src/routes/timer/dagsseddel.ts:12394, 12701`). M5 gjelder begge mo
 **B103** (eksisterende delte rader): se [web § 4.21 D](web-timeforing/4-21-en-variant-oppdeling.md). Anbefaling
 «la stå».
 
-## 10. Åpne spørsmål — samlet
+## 10. Spørsmål — svar 2026-12-02
 
-Står fra før: **B92** (kortets aktivitet, § 5) og **B94–B98** (vinduene, § 9.4). **B93** er besvart ja 2026-12-02
-(§ 5). Nye 2026-12-02:
+> **Kenneth 2026-12-02, ordrett:** *«B118.arbeideren ser ale dager i en oversikt. en dag velges for å se detaljer. I Vi
+> skal attestere en dag, ikke kort for kort. vi kan ikke redigere et kort uten at vi risikerer å måtte røre et attestert
+> kort. mulig dette bryter med gjeldende kode. vi må da legge en retting til backlogg. B92. ja ->husk å summere kortene
+> til dagens hode, gjelder både prosjektkort og dagskort visning B94.nei B95.ja B96.ja B97.ja ->husk å kreve beskrivelse
+> B98.ja B111.ja -> se B97 B112.ja -> god ide med hva gjorde du sist B114.ja-> vi har god kapasitet for nytt EAS-> Jeg
+> trenger det B115. ok -> Backlogg til timer er ferdig B116. nei -> ikke slå sammen rader i dagskortmodus B117. ja»*
 
-### B111 — «Bekreft og send» i ett trykk?
+| Nr. | Spørsmål | Svar | Følge |
+|---|---|---|---|
+| **B92** | Én aktivitet pr. kort i kortets hode | **Ja**, og dagens hode summerer kortene i begge moduser | AK1 (§ 5) |
+| **B93** | Attestert linje stengt også på PC | **Ja** | W-B93, M1, M2 (§ 5) |
+| **B94–B98** | Vinduene | B94 nei · B95 ja · B96 ja · B97 ja med beskrivelse · B98 ja | § 9.4 |
+| **B111** | «Bekreft og send» i ett trykk | **Ja**, med samme beskrivelseskrav som B97 | G4 (§ 4.6); «Lagre som kladd» står som valg |
+| **B112** | «Samme som sist» for «Hva gjorde du?» | **Ja** (knapp) | G4, M4, D1 |
+| **B114** | PSI og innsjekk i samme trykk som «Start dag» | **Ja** | P1 (§ 4.7) |
+| **B115** | Geofence for PSI | **Til BACKLOG** til timer er ferdig | P2 er tatt ut av § 6 |
+| **B116** | Slå sammen dagskort-rader til ett kort | **Nei** | Hver ny rad får eget kort: W-B116, D1 (§ 3.4) |
+| **B117** | Telefonen følger desimalregelen | **Ja** | S0 |
+| **B118** | Gjenåpning samlet eller pr. rad | **Pr. dag.** Attestering skjer pr. dag, ikke kort for kort | Vakten i `gjenaapneDagsseddel` står. At koden attesterer pr. rad og kort, er rettingen i BACKLOG |
 
-Gjelder «Bekreft dagen» etter «Slutt dag», prosjektkort-modus, dag med status kladd.
-- **I dag:** «Bekreft og lagre» lager en kladd; arbeideren åpner dagen og trykker «Send» (MS9).
-- **Ved ja:** knappen heter «Bekreft og send» og sender dagen; «Lagre som kladd» står som valg under. Tre trykk for
-  en vanlig dag (§ 4.6).
-- **Ved nei:** som i dag, fem trykk.
-- **Anbefaling: ja.** Kontrollen er den samme; bare ett skjermbytte forsvinner.
+### B113 — Posisjon i bakgrunnen? (åpent)
 
-### B112 — «Samme som sist» for «Hva gjorde du?»
-
-Gjelder kortet i «Bekreft dagen» og nytt kort for hånd, begge moduser.
-- **I dag:** feltet er tomt; lønnsart og aktivitet hentes fra sist brukt (MD2).
-- **Ved ja (knapp):** en knapp «Samme som sist» fyller inn forrige beskrivelse på samme prosjekt. Ett trykk, og
-  arbeideren ser hva som fylles inn.
-- **Ved nei:** feltet er tomt som i dag.
-- **Alternativ:** fylle inn forrige beskrivelse automatisk. Raskere, men en beskrivelse som ikke stemmer, kan sendes
-  uten at noen leser den.
-- **Anbefaling: knapp.** Beskrivelsen er det attestanten leser; den bør være et valg.
-
-### B113 — Posisjon i bakgrunnen?
-
-Gjelder GPS-dagen.
+Gjelder GPS-dagen. Kenneth skrev under B114: «vi har god kapasitet for nytt EAS-> Jeg trenger det». Orkestrator
+avklarer om det gjelder posisjon i bakgrunnen.
 - **I dag:** posisjon bare når appen er åpen (MS5). «Ankommet» kommer når arbeideren åpner appen.
 - **Ved ja:** G5 — automatisk avreise og ankomst. Krever EAS-bygg, tillatelsen «alltid» (som mange avslår) og svar på
   B1–B10 i geofence-specen.
 - **Ved nei:** G4 gir tre trykk uten bakgrunn.
 - **Anbefaling: nei nå.** Ta det opp etter G4 er brukt en stund.
-
-### B114 — PSI og innsjekk i samme trykk som «Start dag»?
-
-Gjelder byggeplass med PSI aktiv.
-- **I dag:** innsjekk er en egen knapp med nett (PS4), og Hjem viser den ikke (PS2).
-- **Ved ja:** P1 (§ 4.7). Signert PSI → «Start dag» sjekker inn med kilden `geofence`; uten nett i kø.
-- **Ved nei:** innsjekk som egen knapp etter P0.
-- **Anbefaling: ja.** Én handling ved ankomst i stedet for to.
-
-### B115 — Skal geofence for PSI tas opp igjen?
-
-- **I dag:** parkert 2026-07-15 (PS7).
-- **Ved ja:** P2, etter G5. Krever bakgrunn (B113).
-- **Ved nei:** innsjekken stoler på arbeiderens trykk.
-- **Anbefaling: la den stå parkert.**
-
-### B116 — Skal rader i dagskort-modus slås sammen til ett kort?
-
-Gjelder web og telefon, dagskort-modus.
-- **I dag:** en ny rad får kortet til den eldste raden med samme prosjekt, byggeplass og underprosjekt (AV4).
-  Attestantens «Flytt» og «Del opp» og maskintaket virker da på hele det sammenslåtte kortet.
-- **Ved ja (sammenslåing):** som i dag.
-- **Ved nei:** hver ny rad får eget kort, som i prosjektkort-modus.
-- **Ingen anbefaling:** avhenger av hvordan attestanten bruker dagskortet. Svaret styrer D1 og M5.
-
-### B117 — Skal telefonen følge desimalregelen?
-
-- **I dag:** web viser timer med to desimaler og mengder med én (`tallformat.ts`); telefonen har egen formatering
-  (GJ4).
-- **Ved ja:** regelen flyttes til shared i S0 og brukes på telefonen.
-- **Ved nei:** tallene kan vises ulikt på PC og telefon.
-- **Anbefaling: ja.**
-
-### B118 — Gjenåpner arbeideren dagens ikke-attesterte rader samlet, eller én rad om gangen?
-
-Gjelder en sendt dag der attestanten har attestert noen rader (B93 ja).
-- **I dag:** «Gjenåpne» gjelder hele dagen og avvises når én rad er attestert (§ 5, B93).
-- **Samlet (dag):** «Gjenåpne» på dagen åpner alle rader som ikke er attestert; dagen blir kladd og går ut av køen
-  til den sendes igjen. De attesterte står attestert og stengt. Liten endring: vakten og nullstillingen i
-  `gjenaapneDagsseddel`.
-- **Én rad:** «Gjenåpne» på hver ikke-attestert rad; resten av dagen står i køen. Krever ny prosedyre for arbeideren og
-  at en dag kan være delvis i køen, noe statusene ikke har i dag.
-- **Anbefaling: samlet.** Det dekker «gjenåpne timerad som enda ikke er attestert» uten en ny tilstand for dagen.

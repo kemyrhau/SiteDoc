@@ -168,8 +168,8 @@ Slik står det 2026-12-02 (prod `d902fe78`). Detaljer og fil:linje i § 3.
   korrigert» (§ 3.3).
 - 🔴 **To avvik i serveren påvirker attesteringen** (§ 3.4): en attestert rad kan endres eller slettes via veiene
   dagskortet bruker (AV1), og telefonens synk gjør attesterte rader ventende igjen (AV2). Lønnseksporten tar med det
-  som står i raden nå. **B93 ja (2026-12-02):** attestert linje stengt på PC og telefon; arbeideren gjenåpner det som
-  ikke er attestert (W-B93, [mobil-timeforing-plan.md](mobil-timeforing-plan.md) § 5).
+  som står i raden nå. **B93 ja (2026-12-02):** attestert linje stengt på PC og telefon; gjenåpning pr. dag (B118), og
+  attestering pr. dag står i BACKLOG (W-B93, [mobil-timeforing-plan.md](mobil-timeforing-plan.md) § 5, § 10).
 - **Telefonen er ikke bygget om.** Planen står i [mobil-timeforing-plan.md](mobil-timeforing-plan.md).
 - **GPS-loggen ligger bare på telefonen.** Den sendes aldri til serveren, etter vedtak.
 
