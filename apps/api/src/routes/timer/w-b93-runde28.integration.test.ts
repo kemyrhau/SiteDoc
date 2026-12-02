@@ -19,6 +19,10 @@ import { vareforbrukRouter } from "../vareforbruk";
  *  N1 Ny linje uten kort-id (regel 3, kjent rest) og på nytt kort går igjennom.
  *  N2 Telefonens vare (uten `krevTimerad`) på samme kort går igjennom (V0/M1).
  *  N3 En vare på en ÅPEN timerad endres og slettes som før.
+ *  4  Vare på en ERSTATTET timerad avvises også for eieren (mutant R2). Admin-sletting på attestert
+ *     timerad avvises (Kontrollør 02.12: «ja, avvis») — dekket i test 2.
+ *  N4 Attestanten legger fortsatt ny linje med oppgitt kort-id på et låst kort på en sendt dag
+ *     (eier-sjekken i `krevNyLinjeKortAapen`; mutant K8).
  *
  * Rød på `fe92690b`: 1–3.
  */
@@ -62,16 +66,16 @@ const nyDato = () => new Date(Date.UTC(2026, 10, 5) + datoTeller++ * 86_400_000)
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
 /** Returnert dag. Kort K: timerad A attestert (07–11) med vare V (ikke attestert selv), timerad B åpen (12–15) med vare W. */
-async function nyDag() {
+async function nyDag(laast: "attestert" | "erstattet" = "attestert", status: "returned" | "sent" = "returned") {
   const dato = nyDato();
   const sheetId = randomUUID();
   const kortId = randomUUID();
   await prismaTimer.dailySheet.create({
-    data: { id: sheetId, clientUuid: sheetId, organizationId: ORG, userId: ARB, registrertAvUserId: ARB, aktivitetId: AKT, dato, status: "returned" },
+    data: { id: sheetId, clientUuid: sheetId, organizationId: ORG, userId: ARB, registrertAvUserId: ARB, aktivitetId: AKT, dato, status },
   });
   const felles = { sheetId, aktivitetId: AKT, projectId: P, kortId, lonnsartId: TL, pauseMin: 0 };
   const a = await prismaTimer.sheetTimer.create({
-    data: { ...felles, fraTid: "07:00", tilTid: "11:00", timer: 4, attestertStatus: "attestert", attestertSnapshot: SNAPSHOT },
+    data: { ...felles, fraTid: "07:00", tilTid: "11:00", timer: 4, attestertStatus: laast, attestertSnapshot: SNAPSHOT },
   });
   const b = await prismaTimer.sheetTimer.create({ data: { ...felles, fraTid: "12:00", tilTid: "15:00", timer: 3 } });
   const vf = (sheetTimerId: string) =>
@@ -209,6 +213,22 @@ describe("W-B93 runde 28 — vare og ny linje på et kort med attestert linje", 
     );
     await avvist(dag().forsonDagskort({ sheetId: d.sheetId, nyeRader: [{ ...timerRad, kortId: k }] }), "PRECONDITION_FAILED", HEL);
     expect(await antallPaaKort(d)).toEqual(foer);
+  });
+
+  it("🔴 4: vare på erstattet timerad — eieren avvises på endre og slett", async () => {
+    const d = await nyDag("erstattet");
+    await avvist(vare().oppdater({ id: d.v.id, antall: 5 }), "PRECONDITION_FAILED", LINJE);
+    await avvist(vare().slett({ id: d.v.id }), "PRECONDITION_FAILED", LINJE);
+    expect(Number((await prismaVarelager.vareforbruk.findUniqueOrThrow({ where: { id: d.v.id } })).antall)).toBe(2.3);
+  });
+
+  it("N4: attestanten legger ny linje med oppgitt kort-id på låst kort på en sendt dag", async () => {
+    const d = await nyDag("attestert", "sent");
+    const adm = dagsseddelRouter.createCaller(ctx(ADM));
+    await adm.tilfoyTilleggRad({ sheetId: d.sheetId, projectId: P, tilleggId: TILLEGG, antall: 1, kortId: d.kortId });
+    await adm.maskin.tilfoy({ sheetId: d.sheetId, projectId: P, vehicleId: MASKIN, timer: 1, kortId: d.kortId });
+    expect(await prismaTimer.sheetTillegg.count({ where: { sheetId: d.sheetId, kortId: d.kortId } })).toBe(1);
+    expect(await prismaTimer.sheetMachine.count({ where: { sheetId: d.sheetId } })).toBe(1);
   });
 
   it("N1: ny linje uten kort-id (regel 3) og på nytt kort går igjennom", async () => {
