@@ -156,7 +156,7 @@ describe("timer-sedel — visningsmodus", () => {
     expect(html).toContain("2050 — Barnehage");
     expect(html).toContain("timer.prosjektkort.ramme");
     expect(html).toContain("timer.prosjektkort.pauseBaeres{&quot;kort&quot;:&quot;2050 — Barnehage&quot;}");
-    expect(html).toContain("timer.prosjektkort.sendDagen{&quot;timer&quot;:&quot;8,0&quot;}");
+    expect(html).toContain("timer.prosjektkort.sendDagen{&quot;timer&quot;:&quot;8,00&quot;}");
     // w2: knappen nederst er «+ Registrer timer» (neste jobb, samme eller annet prosjekt).
     expect(html).toContain("timer.prosjektkort.registrerTimer");
     expect(html).toContain("timer.prosjektkort.registrerTimerHint");
@@ -188,7 +188,7 @@ describe("timer-sedel — visningsmodus", () => {
     const medReise = rendre("prosjektkort", {
       timer: [sheet.timer[0]!, { ...sheet.timer[1]!, erReise: true }],
     });
-    expect(medReise).toContain("timer.prosjektkort.sumReise{&quot;timer&quot;:&quot;4,0&quot;}");
+    expect(medReise).toContain("timer.prosjektkort.sumReise{&quot;timer&quot;:&quot;4,00&quot;}");
   });
 
   it("returnert sedel: knappen sier «Send på nytt» som i dagskortet", () => {
@@ -265,13 +265,13 @@ describe("dagskort — banneret holder reise utenfor dekningen (post (7) punkt 6
 
   it("dag med reise: dekning = arbeid uten reise, reise vises separat", () => {
     const html = ren(medReise());
-    expect(html).toContain('timer.summering{"registrert":"4,0"');
-    expect(html).toContain('timer.summeringReise{"reise":"2,0"}');
+    expect(html).toContain('timer.summering{"registrert":"4,00"');
+    expect(html).toContain('timer.summeringReise{"reise":"2,00"}');
   });
 
   it("dag uten reise: ingen reise-del i banneret", () => {
     const html = ren(rendre("dagskort"));
-    expect(html).toContain('timer.summering{"registrert":"8,0"');
+    expect(html).toContain('timer.summering{"registrert":"8,00"');
     expect(html).not.toContain("timer.summeringReise");
   });
 
@@ -297,7 +297,7 @@ describe("w3a — ett kort pr. jobb (dagen fra #7)", () => {
     expect(html).toContain("timer.prosjektkort.overskrift{&quot;antall&quot;:2}");
     expect(html.split(">2041 — Skole</span>").length - 1).toBe(2);
     // Hodet summerer bare jobben: 7,5 t i jobb 1, 1,0 t arbeid + 1,0 t maskin i jobb 2.
-    expect(html).toContain("7,5 timer.timerEnhet");
+    expect(html).toContain("7,50 timer.timerEnhet");
     expect(html).toContain("TILL-001 Tillegg 1");
     const samlekort = html.indexOf("timer.prosjektkort.utenJobb");
     expect(samlekort).toBeGreaterThan(html.lastIndexOf(">2041 — Skole</span>"));
@@ -327,10 +327,10 @@ describe("w3a — ett kort pr. jobb (dagen fra #7)", () => {
     }
   });
 
-  it("L3a: lenkene står i skjemaets rader — + Maskin (4), + Vare (5), Legg til (7), så + Timer under skjemaet", () => {
+  it("L3a + runde 22 (c2): lenkene står i kortmalens rader — + Maskin (4), + Vare (5), + Tillegg (6), + Utlegg (7), så + Timer under skjemaet", () => {
     const html = dag7(kunJobb2);
-    const plass = ["nyMaskin", "nyVareKort", "leggTil", "nyTimer"].map((k) =>
-      html.indexOf(`timer.prosjektkort.${k}<`),
+    const plass = ["prosjektkort.nyMaskin", "prosjektkort.nyVareKort", "kortMal.nyttTillegg", "kortMal.nyttUtlegg", "prosjektkort.nyTimer"].map((k) =>
+      html.indexOf(`timer.${k}<`),
     );
     expect(plass.every((p) => p > -1)).toBe(true);
     expect([...plass].sort((a, b) => a - b)).toEqual(plass);

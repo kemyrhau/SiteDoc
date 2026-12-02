@@ -30,6 +30,10 @@ allerede har.**
 
 ## 🔴 KRYSSFIRMA-PROSJEKT — GJENNOMGANG AV LEKKASJE, KONTROLL OG «GJEST»-VISNING (Kenneth 2026-11-30, ikke bestilt)
 
+> **Kenneth 2026-11-30 (ordrett):** «vi skal ikke registrere timer utenfor firmaets prosjekter. hvis en ansatt er invitert inn i et prosjekt et annet firma eier -> det skal vi løse i backlogg -> vi har en registrert sak på det. hvis vi er i et prosjekt utenfor firmaet og registrerer timer -> da varsler vi den ansatte og han må velge et av firmaets prosjekter for timeføring»
+>
+> **Konsekvens mot koden (målt, ikke bestilt):** i dag kan deltakerfirma føre timer på et prosjekt et annet firma eier (T.10, `verifiserProsjekterTilhørerFirma` godtar `ProjectOrganization`-deltaker). Regelen over endrer dette. Den skal inn i gjennomgangen her, og er ikke en egen retting.
+
 **Hjemmel (Kenneth 2026-11-30):** «vi må se nøye gjennom dette» · «dette kan være en lekasje» · «eget firma mister kontroll over egen dokumentflyt selv om en har tilgang til annet firma» · «viser vi tydelig når bruker står i eget firma eller når han er "gjest" hos annet firma» · «Det er behov for å ta en grundig runde på disse spørsmål».
 
 **Utgangspunkt (målt i kode 2026-11-30, orkestrator):**
@@ -46,6 +50,10 @@ allerede har.**
 4. **Prosjektnavn på seddelen (åpent fra RETUR 8 w5, punkt 4):** skal den som kan se seddelen alltid se prosjektnavnet, også når prosjektet eies av et annet firma? RETUR 8 bygger nå bare samme-firma-tilfellet.
 
 **Form:** én målerunde (lesing, ingen kode) som leverer en funnliste pr. spørsmål med fil:linje, dagens atferd og konsekvens; deretter legger orkestrator fram vedtakspunkter for Kenneth. Ingen retting før vedtak. Testdata: to testfirma i lokaltest, aldri prod.
+
+### 🟢 LAV PRIORITET — TO SMÅFUNN FRA RUNDE 27 (Kenneth 2026-12-02: «backlogg lav prioritet», tas sammen med noe annet)
+1. **«Rediger arbeid» (attesteringens sedelside, `RedigerRadModal`):** timer- og maskintimefeltene viser «4»/«2,3», ikke «4,00»/«2,30» som desimalregelen sier (`lib/tallformat.ts`). «høyst»-teksten er alt riktig. Tas sammen med pkt. 2.
+2. **«Prosjektinnstillinger» for vanlig arbeider:** valget står gråtonet i prosjektets ⋮-meny (som før `bc1b11c7`), ikke skjult. Avgjøres/rettes sammen med pkt. 1.
 
 ## 🔴 FORTSATT EKTE — målt ikke bygget, to søkeformer hver
 

@@ -156,11 +156,6 @@ export function nyKortId(): string {
   });
 }
 
-/** Timer med norsk komma og to desimaler: 7.5 → «7,50». */
-export function visTimerTall(n: number): string {
-  return n.toLocaleString("nb-NO", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
 /** Datoen som dd.mm. (som attesteringen, w1); med år når lista spenner over flere år. */
 export function visDagDato(d: Date | string, medAar: boolean): string {
   // Streng fra API-et («2026-11-17» eller «2026-11-17T00:00:00.000Z»): datodelen som den står.

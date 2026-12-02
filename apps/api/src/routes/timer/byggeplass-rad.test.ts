@@ -16,6 +16,8 @@ const findFirstByggeplass = vi.fn();
 const findManyByggeplass = vi.fn();
 
 vi.mock("../../trpc/tilgangskontroll", () => ({
+  // Runde 24 steg 8: medlemsregelen for arbeiderens egne timer måles i arbeider-prosjektvalg.integration.test.ts.
+  verifiserArbeiderProsjekter: vi.fn().mockResolvedValue(undefined),
   verifiserProsjekterTilhørerFirma: vi.fn().mockResolvedValue(undefined),
   autoriserAdminForFirma: vi.fn().mockResolvedValue(undefined),
   verifiserProsjektmedlem: vi.fn().mockResolvedValue(undefined),

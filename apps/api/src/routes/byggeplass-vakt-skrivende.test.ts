@@ -11,6 +11,8 @@ import { describe, it, expect, vi } from "vitest";
  * Tilgangssjekkene mockes til å passere — testen gjelder byggeplass-isolasjonen.
  */
 
+// Modulsperra (Kenneth 01.12) testes mot ekte Postgres i modulsjekk-prosjektsider.integration.test.ts.
+vi.mock("../services/modul/krevProsjektModul", () => ({ krevProsjektModul: vi.fn() }));
 vi.mock("../trpc/tilgangskontroll", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../trpc/tilgangskontroll")>()),
   verifiserProsjektmedlem: vi.fn().mockResolvedValue(undefined),

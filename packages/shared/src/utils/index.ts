@@ -800,6 +800,9 @@ export {
   reiserForDelOpp,
 } from "./delOppTimerad";
 export type { DelOppDel, DelOppKoblet, DelOppFordeling, DelOppFeil, DelOppSedelRad } from "./delOppTimerad";
+export { fordelPauseVedSplitt, timerForSplittDeler } from "./splittPause";
+export { planleggJobbDeling, delMengde, fordelVedDelJobb, JOBB_DELING_FEILTEKST, JOBB_DELING_FEILNOKKEL } from "./delOpp";
+export type { JobbTimerRad, JobbDeltRad, JobbDelingPlan, JobbDelingFeil, DelJobbFolger, DelJobbFolgerInput, DelJobbRadDel } from "./delOpp";
 export {
   TILLEGG_PROSJEKTKRAV,
   TILLEGG_UTEN_PROSJEKT_MELDING,

@@ -19,6 +19,7 @@ import {
   verifiserProsjekterTilhørerFirma,
 } from "../trpc/tilgangskontroll";
 import { verifiserByggeplassIProsjekt } from "../services/tegningVakt";
+import { krevAttestantNyLinje, loggLinjeLagtTil } from "./timer/dagsseddel";
 import {
   krevVarelagerAktivert,
   erVarelagerAktivert,
@@ -40,18 +41,27 @@ async function krevVareforbrukPaaSedel(
   projectId: string,
 ): Promise<void> {
   if (sheet.userId === userId && SEDEL_AAPEN_FOR_EIER.includes(sheet.status)) return;
-  const bruker = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
-  if (bruker?.role === "sitedoc_admin") return;
-  const medlem = await prisma.projectMember.findFirst({
-    where: aktivtProsjektmedlemWhere(userId, projectId),
-    select: { role: true },
-  });
-  if (medlem?.role === "admin") return;
-  if (await erFirmaAdmin(userId, sheet.organizationId)) return;
+  if (await erVareAdminForSedel(userId, sheet, projectId)) return;
   throw new TRPCError({
     code: "FORBIDDEN",
     message: sheet.userId === userId ? "vareforbruk.feil.sedelSendt" : "vareforbruk.feil.annensSedel",
   });
+}
+
+/** SiteDoc-admin, prosjektadmin eller firmaadmin — fører vare på en annens sedel uansett status. */
+async function erVareAdminForSedel(
+  userId: string,
+  sheet: { organizationId: string },
+  projectId: string,
+): Promise<boolean> {
+  const bruker = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
+  if (bruker?.role === "sitedoc_admin") return true;
+  const medlem = await prisma.projectMember.findFirst({
+    where: aktivtProsjektmedlemWhere(userId, projectId),
+    select: { role: true },
+  });
+  if (medlem?.role === "admin") return true;
+  return erFirmaAdmin(userId, sheet.organizationId);
 }
 
 /** Sedel-vakten for en eksisterende linje. Linje uten (eller med forsvunnet) sedel er uberørt. */
@@ -555,6 +565,7 @@ export const vareforbrukRouter = router({
         await validerEco(input.externalCostObjectId, organizationId, input.projectId);
       }
 
+      let lagtTilSedel: { id: string; userId: string; organizationId: string } | null = null;
       if (input.dagsseddelId) {
         // T.1 (2026-05-11): DailySheet har ikke lenger projectId. Sjekk i stedet
         // at sedelen tilhører eier-bruker og at minst én rad på sedelen er for
@@ -563,6 +574,7 @@ export const vareforbrukRouter = router({
         const sheet = await ctx.prismaTimer.dailySheet.findUnique({
           where: { id: input.dagsseddelId },
           select: {
+            id: true,
             userId: true,
             status: true,
             organizationId: true,
@@ -581,7 +593,19 @@ export const vareforbrukRouter = router({
             message: "Dagsseddelen har ingen timer-rader for dette prosjektet",
           });
         }
-        await krevVareforbrukPaaSedel(userId, sheet, input.projectId);
+        // (c2b) (Kenneth steg 9): på en annens sendte dag legger attestanten til under de samme
+        // fire kravene som flytting i attesteringen. Admin-veien under står som før.
+        if (sheet.userId !== userId && sheet.status === "sent" && !(await erVareAdminForSedel(userId, sheet, input.projectId))) {
+          // Uten attesteringsrett (FORBIDDEN) står den gamle meldingen «annensSedel»; firmavalget av
+          // og dag som ikke er sendt (PRECONDITION_FAILED) meldes som hos de andre linjene.
+          await krevAttestantNyLinje(ctx, sheet, input.projectId).catch((e: unknown) => {
+            if (e instanceof TRPCError && e.code === "FORBIDDEN") throw new TRPCError({ code: "FORBIDDEN", message: "vareforbruk.feil.annensSedel" });
+            throw e;
+          });
+        } else {
+          await krevVareforbrukPaaSedel(userId, sheet, input.projectId);
+        }
+        lagtTilSedel = sheet;
       }
 
       const sheetTimerId = await gyldigVareRad(
@@ -677,6 +701,8 @@ export const vareforbrukRouter = router({
       } catch {
         // Ikke-blokkerende
       }
+
+      if (lagtTilSedel) await loggLinjeLagtTil(ctx, lagtTilSedel, input.projectId, "vare", opprettet.id);
 
       return opprettet;
     }),

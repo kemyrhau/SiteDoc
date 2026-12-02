@@ -5,6 +5,7 @@ import { verifiserProsjektmedlem, verifiserProsjektIkkeFrosset, verifiserAdmin }
 import { verifiserByggeplassIProsjekt } from "../services/tegningVakt";
 import { oversettFritekst } from "../services/oversettelse-service";
 import { tolkPsiOpprettFeil } from "./psi-feil";
+import { krevProsjektModul } from "../services/modul/krevProsjektModul";
 
 // Compound-nøkkelen for findUnique-oppslag på (prosjekt, byggeplass) — ett sted, ikke inlinet.
 // 🔴 Prisma typer `byggeplassId` som non-null i `PsiProjectIdByggeplassIdCompoundUniqueInput`
@@ -416,6 +417,7 @@ Risikovurderinger (SJA) for ditt arbeidsområde finnes i HMS-dokumentasjonen i S
       // P1-2: felles admin-gate (prosjektadmin · firma-admin i eierfirmaet · sitedoc_admin;
       // deaktivert ansettelse og frosset prosjekt sperrer) — sikkerhet.md § 8q.
       await verifiserAdmin(ctx.userId, psi.projectId);
+      await krevProsjektModul(psi.projectId, "psi");
 
       const signaturer = await ctx.prisma.psiSignatur.findMany({
         where: { psiId: input.psiId },

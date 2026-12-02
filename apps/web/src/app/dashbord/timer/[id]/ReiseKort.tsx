@@ -1887,20 +1887,20 @@ export function ReiseKort({
                 ? t("timer.reiseKort.flyttJobb.blirOvertid", {
                     fra: kantFlytt.jobbFra,
                     til: kantFlytt.jobbTil,
-                    normal: formaterTimer(Math.round(flyttFordeling.normal * 10) / 10),
-                    overtid: formaterTimer(Math.round(flyttFordeling.overtid * 10) / 10),
+                    normal: formaterTimer(flyttFordeling.normal),
+                    overtid: formaterTimer(flyttFordeling.overtid),
                   })
                 : flyttFordeling
                   ? t("timer.reiseKort.flyttJobb.blir", {
                       fra: kantFlytt.jobbFra,
                       til: kantFlytt.jobbTil,
-                      timer: formaterTimer(Math.round(flyttFordeling.normal * 10) / 10),
+                      timer: formaterTimer(flyttFordeling.normal),
                     })
                   : kantFlytt.jobbTimer != null
                 ? t("timer.reiseKort.flyttJobb.blir", {
                     fra: kantFlytt.jobbFra,
                     til: kantFlytt.jobbTil,
-                    timer: formaterTimer(Math.round(kantFlytt.jobbTimer * 10) / 10),
+                    timer: formaterTimer(kantFlytt.jobbTimer),
                   })
                 : t("timer.reiseKort.flyttJobb.blirUtenTimer", { fra: kantFlytt.jobbFra, til: kantFlytt.jobbTil })}
             </p>

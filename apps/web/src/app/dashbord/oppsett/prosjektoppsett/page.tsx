@@ -24,6 +24,7 @@ import { STOETTEDE_SPRAAK } from "@sitedoc/shared";
 import { useToppbarFiltre } from "@/hooks/useToppbarFiltre";
 import { EksportSeksjon } from "./EksportSeksjon";
 import { SignertBilde } from "@/components/SignertBilde";
+import { erLivssyklusGatefeil, livssyklusFeiltekst } from "@/lib/livssyklus-feil";
 
 // Leaflet krever window — laster dynamisk uten SSR
 const KartVelgerDynamic = dynamic(
@@ -622,12 +623,10 @@ export default function ProsjektoppsettSide() {
                   arkivForGammelt) på PRECONDITION_FAILED — klienten oversetter så brukeren vet
                   HVILKEN betingelse som feilet: lage et arkiv, eller lage et nytt. */}
               <p className="text-red-600">
-                {livssyklusMutation.error.data?.code === "PRECONDITION_FAILED"
-                  ? t(livssyklusMutation.error.message)
-                  : livssyklusMutation.error.message}
+                {livssyklusFeiltekst(livssyklusMutation.error, t)}
               </p>
               {/* Alle tre løses i eksport-seksjonen over → gjenbruk #eksport-arkiv-lenken. */}
-              {livssyklusMutation.error.data?.code === "PRECONDITION_FAILED" && (
+              {erLivssyklusGatefeil(livssyklusMutation.error) && (
                 <a
                   href="#eksport-arkiv"
                   className="mt-1 inline-flex w-fit items-center gap-1.5 font-medium text-sitedoc-primary hover:underline"

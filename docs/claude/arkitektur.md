@@ -213,6 +213,11 @@ firmaet kjøper en modul. Ligger hos fabel (`modulmodell-utredning-2026-08-30.md
 🔴 **Fase 2 LAGRER og VISER, evaluerer IKKE** (Kenneth-vedtak 2026-08-28):
 `prosjektTilgang` evalueres ved to hendelser (nytt prosjekt / ny ansatt onboardes) —
 begge fase 3, sammen med firmamalen som gjør friksjonen liten.
+Evaluatoren er bygget (`apps/api/src/services/prosjektTilgangEvaluator.ts`): nytt prosjekt →
+alle aktive ansatte med regel «alle»; ny ansatt → personen inn i firmaets **aktive** prosjekter
+(`status: "active"`, Kenneth 2026-12-02 — avsluttede/arkiverte gir ikke nyansatte innsyn).
+Endret regel virker ikke bakover (ingen rekjøring). `prosjekt.opprett` returnerer
+`tilgang: { lagtTil, avdelingBehandletSomManuell }`, som oversikten viser som én linje.
 
 **Firmadefault:** `OrganizationSetting.prosjektTilgangDefault` (`schema.prisma:349`,
 default `"manuell"`) — gjelder som utgangspunkt for nye ansatte; per-ansatt-valg overstyrer.

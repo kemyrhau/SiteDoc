@@ -8,7 +8,7 @@
  * føre timer. Denne funksjonen er evaluatoren — ÉN delt kilde for begge hendelsene:
  *
  *   A. Nytt prosjekt (prosjekt.opprett)  → alle aktive ansatte med regel "alle".
- *   B. Ny ansatt (organisasjon.inviterBruker) → personen inn i firmaets prosjekter,
+ *   B. Ny ansatt (organisasjon.inviterBruker) → personen inn i firmaets aktive prosjekter,
  *      hvis hans regel er "alle".
  *
  * Én funksjon, to retninger: kalleren bestemmer akse (prosjekter × kandidater),
@@ -128,8 +128,8 @@ export async function provisjonerProsjektmedlemskap(
 }
 
 /**
- * Retning B (ny ansatt onboardes) — provisjoner den nye personen inn i firmaets
- * eksisterende prosjekter etter samme regel som retning A. Glue rundt den delte
+ * Retning B (ny ansatt legges til) — provisjoner den nye personen inn i firmaets
+ * eksisterende AKTIVE prosjekter etter samme regel som retning A. Glue rundt den delte
  * evaluatoren: henter firmaets prosjekter og kaller provisjonerProsjektmedlemskap
  * med personen som eneste kandidat.
  *
@@ -143,8 +143,12 @@ export async function provisjonerNyAnsattIProsjekter(
   organizationId: string,
   userId: string,
 ): Promise<ProvisjonerResultat> {
+  // Bare firmaets AKTIVE prosjekter (Kenneth 2026-12-02: «Skal koden bare ta med aktive
+  // prosjekter?» → «rett»). Samme statusbegrep som navigasjonen (`status: "active"`);
+  // avsluttede/arkiverte/deaktiverte prosjekter gir ikke nyansatte innsyn. Eksisterende
+  // medlemskap røres ikke (ingen rekjøring, fence 3).
   const prosjekter = await prisma.project.findMany({
-    where: { primaryOrganizationId: organizationId },
+    where: { primaryOrganizationId: organizationId, status: "active" },
     select: { id: true },
   });
   if (prosjekter.length === 0) {

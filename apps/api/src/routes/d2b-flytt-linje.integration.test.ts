@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { createRequire } from "node:module";
+import path from "node:path";
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
 import { prisma } from "@sitedoc/db";
 import { prismaTimer } from "@sitedoc/db-timer";
@@ -305,6 +307,39 @@ describe("D2b test 6 — vare hel og delt", () => {
     expect([Number(iB.antall), iB.kortId, iB.sheetTimerId, iB.externalCostObjectId]).toEqual([1, d.b.kortId, d.b.rad, ECO_TILL]);
     expect(iB.registrertAvUserId).toBe(ARB); // delt linje arver hvem som førte den
     expect(varer.reduce((s, v) => s + Number(v.antall), 0)).toBe(3);
+  });
+
+  /**
+   * Runde 22 steg 6 (500 «operator does not exist: text = jsonb»): i Next dev pakkes
+   * `.prisma/timer-client` inn i tRPC-ruten. Etter en hot reload er `Prisma` (join/sql) fra en ny
+   * kopi av modulen, mens `prismaTimer` står i `globalThis` fra den første — klienten kjente ikke
+   * `Prisma.join` igjen og sendte den som jsonb-verdi. Testen gir ruten en klient fra en annen kopi.
+   */
+  it("runde 22 steg 6: kort B med delvis flyttet vare byttes prosjekt, også med klienten fra en annen modulkopi (HMR)", async () => {
+    const d = await nyDag({ status: "draft" });
+    const svar = await flytt(ARB, { sheetId: d.sheetId, radType: "vare", radId: d.vare, tilKortId: d.b.kortId, mengde: 1 });
+    await sikreKortId(prismaTimer, d.sheetId);
+    const krev = createRequire(import.meta.url);
+    const indeks = krev.resolve(".prisma/timer-client");
+    const mappe = path.dirname(indeks);
+    for (const k of Object.keys(krev.cache)) if (k.startsWith(mappe)) delete krev.cache[k];
+    const { PrismaClient: AnnenKopi } = krev(indeks) as { PrismaClient: new () => typeof prismaTimer };
+    const kopi = new AnnenKopi();
+    const { timerRegistreringsmodus: foer } = await prisma.organizationSetting.findUniqueOrThrow({ where: { organizationId: ORG } });
+    await prisma.organizationSetting.update({ where: { organizationId: ORG }, data: { timerRegistreringsmodus: "prosjektkort" } });
+    try {
+      const r = await dagsseddelRouter
+        .createCaller({ ...ctx(ARB), prismaTimer: kopi })
+        .flyttJobb({ sheetId: d.sheetId, kortId: d.b.kortId, projectId: P2, byggeplassId: null, reise: { valg: "flytt" } });
+      const varer = await prismaVarelager.vareforbruk.findMany({ where: { dagsseddelId: d.sheetId } });
+      const iB = varer.find((v) => v.id === svar.nyId)!;
+      const iA = varer.find((v) => v.id === d.vare)!;
+      expect([iB.projectId, iB.kortId, Number(iB.antall)]).toEqual([P2, r.kortId, 1]);
+      expect([iA.projectId, iA.kortId, Number(iA.antall)]).toEqual([P1, d.a.kortId, 2]);
+    } finally {
+      await prisma.organizationSetting.update({ where: { organizationId: ORG }, data: { timerRegistreringsmodus: foer } });
+      await kopi.$disconnect();
+    }
   });
 
   it("mengde over linjas antall avvises, ingenting endret", async () => {

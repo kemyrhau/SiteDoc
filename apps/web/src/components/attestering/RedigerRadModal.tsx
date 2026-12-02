@@ -25,6 +25,7 @@ import {
   overMaskinHoyst,
 } from "@sitedoc/shared";
 import { MaskinVelger } from "@/components/timer/MaskinVelger";
+import { formaterTimer } from "@/lib/tallformat";
 import { SokbarNedtrekk } from "@/components/timer/SokbarNedtrekk";
 
 function tilTall(v: unknown): number {
@@ -1032,10 +1033,10 @@ function KompaktTimerRad({
             onClick={onRecompute}
             className="rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 hover:bg-amber-100"
             title={t("timer.rediger.brukDefaultHint", {
-              timer: forventetTimer.toFixed(2),
+              timer: formaterTimer(forventetTimer),
             })}
           >
-            ↻ {t("timer.rediger.brukDefault", { timer: forventetTimer.toFixed(2) })}
+            ↻ {t("timer.rediger.brukDefault", { timer: formaterTimer(forventetTimer) })}
           </button>
         </div>
       )}
@@ -1120,7 +1121,7 @@ function KompaktMaskinRad({
           data-testid="maskin-hoyst"
         >
           {t("timer.maskin.hoyst", {
-            timer: hoyst.toLocaleString(i18n.language, { maximumFractionDigits: 2 }),
+            timer: formaterTimer(hoyst, i18n.language),
           })}
         </div>
       )}

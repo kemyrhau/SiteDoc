@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { render, fireEvent, cleanup, act, within } from "@testing-library/react";
+import { render, fireEvent, cleanup, act, within, waitFor, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 
 /**
@@ -24,6 +24,13 @@ const h = vi.hoisted(() => {
         if (p === "useMutation")
           return (felles?: Kall["opts"]) => ({
             mutate: (input: unknown, opts?: Kall["opts"]) => kall.push({ sti: navn, input, opts: opts ?? felles }),
+            mutateAsync: (input: unknown) => {
+              kall.push({ sti: navn, input, opts: felles });
+              // Runde 22 (c1): en feil satt i `data["feil:<sti>"]` avvises av serveren.
+              const feil = data[`feil:${navn}`];
+              if (feil instanceof Error) return Promise.reject(feil);
+              return Promise.resolve({ kortId: "kFlyttet" });
+            },
             isPending: false,
           });
         if (p === "useUtils") return () => lag([]);
@@ -54,7 +61,6 @@ vi.mock("next/link", () => ({ default: ({ href, children, ...r }: { href: string
 vi.mock("@/components/ui/KolonneVelger", () => ({
   KolonneVelger: (p: Record<string, unknown>) => { h.velger.props = p; return null; },
 }));
-vi.mock("@/components/timer/SplittRadModal", () => ({ SplittRadModal: () => <div>splitt-modal</div> }));
 vi.mock("@/components/attestering/ReiseRadMerke", () => ({ ReiseRadMerke: () => <span>reise-merke</span> }));
 vi.mock("@/components/attestering/RedigerRadModal", () => ({ RedigerRadModal: () => <div>rediger-modal</div> }));
 vi.mock("@/components/SignertLenke", () => ({
@@ -227,8 +233,9 @@ describe("w10a (A1, A4) + w15g — fra–til og pause rettes i vinduet bak ✎; 
   it("kortet har ingen åpne felt; ✎ på linja åpner vinduet med fra, til og pause", () => {
     const { container } = vis([sedel()]);
     const panel = aapne(container);
+    // Valg 1 (b): sted-velgeren i hodet er hele jobbens prosjekt og byggeplass, ikke et linjefelt.
     expect(panel.querySelector("input")).toBeNull();
-    expect(panel.querySelector("select")).toBeNull();
+    expect(panel.querySelector("select:not([data-kort-sted] select)")).toBeNull();
     expect(panel.querySelector('[data-timelinje="s1:timer:t1"]')!.textContent).toContain("07:00–15:00");
     const v = aapnePenn(panel);
     expect(v.getAttribute("data-linje-rett-vindu")).toBe("timer");
@@ -846,7 +853,7 @@ describe("w8 — jobbraden åpner registreringen, timeradene gjør det ikke", ()
   });
 });
 
-describe("w5 / WM54 (w10a) — ✂ og «Rediger jobben» i kortet, bare når «rediger ved attestering» er på", () => {
+describe("w5 / WM54 (w10a) — «Rediger jobben» i kortet, bare når «rediger ved attestering» er på (✂ tatt ut i (b) 2026-12-01)", () => {
   it("av: verken «Rediger jobben», ✂, tidsfelter eller del opp i kortet", () => {
     const { container } = vis([sedel({ redigerTillatt: false })]);
     fireEvent.click(dagsrad(container));
@@ -857,28 +864,27 @@ describe("w5 / WM54 (w10a) — ✂ og «Rediger jobben» i kortet, bare når «r
     expect(within(panel).queryByLabelText("timer.attestering.registrering.til")).toBeNull();
   });
 
-  it("på: «Rediger jobben» øverst i kortet og ✂ ved timelinja åpner hver sin dialog", () => {
+  it("på: «Rediger jobben» øverst i kortet åpner dialogen", () => {
     const { container, queryByText } = vis([sedel()]);
     fireEvent.click(dagsrad(container));
     const panel = container.querySelector("[data-registrering]") as HTMLElement;
     const rediger = within(panel).getByRole("button", { name: /registrering\.redigerJobben/ });
     // Øverst: i hodet, før første del.
     expect(rediger.compareDocumentPosition(within(panel).getByText("timer.attestering.registrering.lonnsart", { selector: "*" }) as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    const timelinje = panel.querySelector('[data-timelinje="s1:timer:t1"]') as HTMLElement;
-    fireEvent.click(within(timelinje).getByRole("button", { name: "timer.attestering.meny.splittRad" }));
-    expect(queryByText("splitt-modal")).not.toBeNull();
     fireEvent.click(rediger);
     expect(queryByText("rediger-modal")).not.toBeNull();
   });
 
-  it("S1: ✂ står ved maskinen på egen linje og ved tillegget, ikke ved maskinen på timelinja", () => {
+  it("VAKT (b) 2026-12-01 (Kenneth 30.11: «ja, jeg mener det -> så slipper brukere å lære ny måte i ulike vinduer»): ✂ finnes ikke — verken ved timelinja, maskinen eller tillegget", () => {
     const { container } = vis([sedel({
       maskiner: [{ id: "m1", vehicleId: "v1", timer: "3", mengde: null, enhet: null, kortId: "kA", projectId: "pA", project: P, attestertStatus: "pending", timerRadId: null } as never],
       tillegg: [{ id: "g1", tilleggId: "x", antall: "1", kortId: "kA", projectId: "pA", project: P, attestertStatus: "pending", externalCostObjectId: null } as never],
     })]);
     fireEvent.click(dagsrad(container));
     const panel = container.querySelector("[data-registrering]") as HTMLElement;
-    expect(within(panel).getAllByRole("button", { name: "timer.attestering.meny.splittRad" }).length).toBe(3);
+    expect(within(panel).queryAllByRole("button", { name: "timer.attestering.meny.splittRad" })).toHaveLength(0);
+    // «Del opp» (familien) står i stedet.
+    expect(within(panel).getByRole("button", { name: /registrering\.delOpp/ })).toBeTruthy();
   });
 });
 
@@ -986,10 +992,10 @@ describe("w5b — dagsvisningen, alternativ A", () => {
   it("normen står som merke bare når dagen avviker, med fortegn", () => {
     // A1: timene leses fra linjene (arbeid uten reise), ikke fra `totaltimer`.
     const over = vis([sedel({ dagsnorm: 7.5, timer: [timer("t1", { timer: "8" })] })]);
-    expect(dagsrader(over.container)[0]!.textContent).toContain('normMerke{"avvik":"+0,5"}');
+    expect(dagsrader(over.container)[0]!.textContent).toContain('normMerke{"avvik":"+0,50"}');
     cleanup();
     const under = vis([sedel({ dagsnorm: 7.5, timer: [timer("t1", { timer: "6" })] })]);
-    expect(dagsrader(under.container)[0]!.textContent).toContain('normMerke{"avvik":"−1,5"}');
+    expect(dagsrader(under.container)[0]!.textContent).toContain('normMerke{"avvik":"−1,50"}');
     cleanup();
     const lik = vis([sedel({ totaltimer: 99, dagsnorm: 7.5 })]);
     expect(lik.container.textContent).not.toMatch(/normMerke|normHover/);
@@ -1541,13 +1547,12 @@ describe("w15g (pkt. 32) — kortet er tekst; ✎ på hver ventende linje åpner
   const aapne = (c: HTMLElement) => { fireEvent.click(dagsrad(c)); return c.querySelector("[data-registrering]") as HTMLElement; };
   const medAlt = (over: Partial<AttSedel> = {}) => sedel({ maskiner: [M], tillegg: [G], ...over });
 
-  it("ingen felt i kortet; ✎ på timelinja, maskinlinja og tillegget; «Rediger jobben», «Del opp», ✂ og underprosjektet står", () => {
+  it("ingen felt i kortet; ✎ på timelinja, maskinlinja og tillegget; «Rediger jobben», «Del opp» og underprosjektet står", () => {
     const panel = aapne(vis([medAlt()]).container);
-    expect(panel.querySelectorAll("input, select, textarea")).toHaveLength(0);
+    expect(panel.querySelectorAll(":is(input, select, textarea):not([data-kort-sted] *)")).toHaveLength(0);
     expect(Array.from(panel.querySelectorAll("[data-linje-penn]")).map((b) => b.getAttribute("data-linje-penn"))).toEqual(["timer", "maskin", "tillegg"]);
     expect(within(panel).getByRole("button", { name: /registrering\.redigerJobben/ })).toBeTruthy();
     expect(within(panel).getByRole("button", { name: /registrering\.delOpp/ })).toBeTruthy();
-    expect(within(panel).getAllByRole("button", { name: "timer.attestering.meny.splittRad" }).length).toBeGreaterThan(0);
     expect(within(panel).getByText("timer.attestering.registrering.underprosjekt")).toBeTruthy();
   });
 
@@ -1886,7 +1891,7 @@ describe("O13 — attesteringen etter vedtaksfila § Dagsvisningen pkt 2 og 3", 
       expect((dag.querySelector("[data-navnefelt]") as HTMLElement).style.gridColumn).toBe("span 2");
       const lf = dag.querySelector("[data-lonnsartfelt]") as HTMLElement;
       expect(lf.style.gridColumn).toBe("span 2");
-      expect(lf.textContent).toBe("Ordinær 7,5");
+      expect(lf.textContent).toBe("Ordinær 7,50");
     });
 
     it("ingen av de fire synlige: første tekstkolonne etter Ansatt", () => {
@@ -1916,7 +1921,7 @@ describe("O13 — attesteringen etter vedtaksfila § Dagsvisningen pkt 2 og 3", 
       const b = dag.querySelector("[data-lonnsartfelt]") as HTMLElement;
       expect(b.textContent).toContain("Ordinær 8");
       expect(b.textContent).toContain("Fravær over dagsnorm");
-      expect(b.textContent).toContain('normMerke{"avvik":"+0,5"}');
+      expect(b.textContent).toContain('normMerke{"avvik":"+0,50"}');
       cleanup();
       // Flere jobber: Betegnelse er cella rett etter feltet (span 2 over Pr.nr. og Underprosjekt).
       const etterFeltet = (rad: HTMLElement) => {
@@ -2233,14 +2238,14 @@ describe("A1 (plan § 4.17 del A, B51 A) — gult på dagen", () => {
     const merker = Array.from(dagsrad(container).querySelectorAll("[data-lonnsart-oversikt]")) as HTMLElement[];
     // Testens deps gir alle arter navnet «Ordinær»; varselet kommer fra katalogen (overtidsnivå 50).
     expect(merker.map((m) => [m.textContent, m.getAttribute("data-lonnsart-oversikt")])).toEqual([
-      ["Ordinær 7,5", ""],
-      ["Ordinær 2", "overtid"],
+      ["Ordinær 7,50", ""],
+      ["Ordinær 2,00", "overtid"],
     ]);
     expect(merker[1]!.className).toContain("amber");
     expect(merker[0]!.className).not.toContain("amber");
     const tips = (m: HTMLElement) => document.getElementById(m.getAttribute("aria-describedby")!)?.textContent;
-    expect(tips(merker[1]!)).toBe("15:00–17:00 2 t");
-    expect(tips(merker[0]!)).toBe("07:00–15:00 7,5 t");
+    expect(tips(merker[1]!)).toBe("15:00–17:00 2,00 t");
+    expect(tips(merker[0]!)).toBe("07:00–15:00 7,50 t");
   });
 
   it("overtid og fravær gir gul linje; negativkontroll: ordinær linje er ikke gul", () => {
@@ -2266,7 +2271,7 @@ describe("A1 (plan § 4.17 del A, B51 A) — gult på dagen", () => {
     full.unmount();
     // Negativkontroll: uten fravær står dagen 2,5 t under.
     const under = vis([sedel({ dagsnorm: 7.5, timer: [timer("t1", { timer: "5" })] })]);
-    expect(dagsrad(under.container).textContent).toContain('normMerke{"avvik":"−2,5"}');
+    expect(dagsrad(under.container).textContent).toContain('normMerke{"avvik":"−2,50"}');
   });
 });
 
@@ -2322,9 +2327,11 @@ describe("A3 (plan § 4.17 del D, B55) — «Reise under terskel» på dagen", (
 /*  D2a + D2b — paret etter «Del opp» og flytteknappen                  */
 /* ------------------------------------------------------------------ */
 
-describe("D2a — kort A og B åpne side om side etter «Del opp»", () => {
+describe("D2a / (b) — kort A og B åpne side om side etter «Del opp»; paret kommer fra serveren (`delOppPar`)", () => {
+  // Serveren sender paret etter delingen (`delOppPar` fra loggen) — det er det `useDelOppPar` leser.
+  const PAR = [{ kortIdA: "kA", kortIdB: "kB" }];
   const toKort = (over: Partial<AttSedel> = {}) =>
-    sedel({ timer: [timer("t1", { tilTid: "11:00", timer: "3.5" }), timer("t2", { kortId: "kB", fraTid: "11:00", pauseMin: 0, timer: "4" })], ...over });
+    sedel({ timer: [timer("t1", { tilTid: "11:00", timer: "3.5" }), timer("t2", { kortId: "kB", fraTid: "11:00", pauseMin: 0, timer: "4" })], delOppPar: PAR, ...over });
   const jobbrader = (c: HTMLElement) => Array.from(c.querySelectorAll('[data-rad="jobb"]')) as HTMLElement[];
   const paneler = (c: HTMLElement) => Array.from(c.querySelectorAll("[data-registrering]")) as HTMLElement[];
   const lukk = (panel: HTMLElement) => fireEvent.click(within(panel).getAllByRole("button", { name: "handling.lukk" })[0]!);
@@ -2351,7 +2358,18 @@ describe("D2a — kort A og B åpne side om side etter «Del opp»", () => {
     delOgAapnePar(container);
     const par = container.querySelector("[data-kort-par]") as HTMLElement;
     expect(par).not.toBeNull();
-    expect(par.getAttribute("style")).toContain("minmax(min(100%, 632px), 1fr)");
+    // RETUR (c2) (d) — Kenneth steg 8 «dynamisk med rullefelt»: A og B alltid side om side, hvert
+    // kort minst 632 px og fyller bredden; rekker den ikke, ruller paret vannrett.
+    expect(par.getAttribute("style")).toContain("repeat(2, minmax(632px, 1fr))");
+    expect(par.className).toContain("overflow-x-auto");
+    // (b)/(c) — panelene er kortmalen: ramme (`KortMal`) og rader (`KortRad`) med nummeret lest.
+    for (const p of paneler(par)) {
+      expect(p.hasAttribute("data-kort-mal")).toBe(true);
+      const rader = Array.from(p.querySelectorAll(":scope > [data-del]"));
+      expect(rader.length).toBeGreaterThanOrEqual(3);
+      for (const r of rader) expect(r.querySelector("span")!.textContent).toBe(r.getAttribute("data-del"));
+      expect(rader.slice(0, 3).map((r) => r.getAttribute("data-del"))).toEqual(["1", "2", "3"]);
+    }
     const [a, b] = paneler(par);
     expect(a!.getAttribute("data-registrering")).toBe("s1:kA");
     expect(a!.getAttribute("data-par-rolle")).toBe("a");
@@ -2363,7 +2381,21 @@ describe("D2a — kort A og B åpne side om side etter «Del opp»", () => {
     expect(jobbrader(container).every((r) => r.hasAttribute("data-aapen"))).toBe(true);
   });
 
-  it("test 2: ✕ lukker ett kort om gangen", () => {
+  it("etter omlasting: paret står uten ny deling, også når B åpnes først (A til venstre); uten serverens par står kortet alene", () => {
+    const { container } = vis([toKort()]);
+    fireEvent.click(jobbrader(container)[1]!);
+    const [a, b] = paneler(container.querySelector("[data-kort-par]") as HTMLElement);
+    expect([a!.getAttribute("data-registrering"), a!.getAttribute("data-par-rolle")]).toEqual(["s1:kA", "a"]);
+    expect([b!.getAttribute("data-registrering"), b!.getAttribute("data-par-rolle")]).toEqual(["s1:kB", "b"]);
+    cleanup();
+    // Negativkontroll: samme sedel uten `delOppPar` — ingen par på skjermen.
+    const v = vis([toKort({ delOppPar: [] })]);
+    fireEvent.click(jobbrader(v.container)[0]!);
+    expect(v.container.querySelector("[data-kort-par]")).toBeNull();
+    expect(paneler(v.container).map((p) => p.getAttribute("data-registrering"))).toEqual(["s1:kA"]);
+  });
+
+  it("test 2: ✕ lukker paret; partneren blir stående alene", () => {
     const { container } = vis([toKort()]);
     delOgAapnePar(container);
     lukk(paneler(container)[0]!);
@@ -2373,7 +2405,7 @@ describe("D2a — kort A og B åpne side om side etter «Del opp»", () => {
     expect(paneler(container)).toHaveLength(0);
   });
 
-  it("test 2b: ✕ på B lar A stå; klikk på B-ens rad lukker bare B; en annen rad lukker paret", () => {
+  it("test 2b: ✕ på B lar A stå; klikk på B-ens rad lukker paret og A står; klikk på A lukker A", () => {
     const { container } = vis([toKort()]);
     delOgAapnePar(container);
     lukk(paneler(container)[1]!);
@@ -2459,22 +2491,22 @@ describe("D2b — flytt en linje til et annet kort", () => {
     expect(aapneA(attestert.container).querySelector("[data-flytt-knapp]")).toBeNull();
   });
 
-  it("test 7: vare åpner mengdefeltet — «1,00 av 3,00 sekk · 2,00 sekk blir i dette kortet», Flytt sender mengden", () => {
+  it("test 7: vare åpner mengdefeltet — «1,0 av 3,0 sekk · 2,0 sekk blir i dette kortet», Flytt sender mengden", () => {
     const { container } = vis([dag({ varer: [va()] })]);
     const panel = aapneA(container);
     fireEvent.click(panel.querySelector("[data-varelinje] [data-flytt-knapp]") as HTMLElement);
-    const skjema = panel.querySelector("[data-vare-flytt]") as HTMLElement;
+    const skjema = panel.querySelector("[data-mengde-flytt]") as HTMLElement;
     const felt = within(skjema).getByLabelText("timer.attestering.registrering.flytt.mengde") as HTMLInputElement;
-    expect(felt.value).toBe("1,00");
-    expect(skjema.textContent).toContain('flytt.vareAv{"antall":"3,00","enhet":"sekk"}');
-    expect(skjema.textContent).toContain('flytt.vareBlir{"rest":"2,00","enhet":"sekk","kilde":"timer.attestering.registrering.flytt.detteKortet"}');
+    expect(felt.value).toBe("1,0");
+    expect(skjema.textContent).toContain('flytt.vareAv{"antall":"3,0","enhet":"sekk"}');
+    expect(skjema.textContent).toContain('flytt.vareBlir{"rest":"2,0","enhet":"sekk","kilde":"timer.attestering.registrering.flytt.detteKortet"}');
     fireEvent.change(felt, { target: { value: "4" } });
     expect((within(skjema).getByRole("button", { name: "timer.attestering.registrering.flytt.flytt" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(felt, { target: { value: "1,5" } });
     fireEvent.click(within(skjema).getByRole("button", { name: "timer.attestering.registrering.flytt.flytt" }));
     expect(kallTil("flyttLinjeTilKort")[0]!.input).toEqual({ sheetId: "s1", radType: "vare", radId: "v1", tilKortId: "kB", mengde: 1.5 });
     fireEvent.click(within(skjema).getByRole("button", { name: "handling.avbryt" }));
-    expect(panel.querySelector("[data-vare-flytt]")).toBeNull();
+    expect(panel.querySelector("[data-mengde-flytt]")).toBeNull();
   });
 
   it("test 8: attestert vare og utlegg i kort med attestert linje har ingen knapp; uten «rediger ved attestering» ingen knapper", () => {
@@ -2813,5 +2845,201 @@ describe("K3 (Kenneth 2026-11-30, alternativ B) — statusikon pr. jobb, prikker
   it("negativkontroll: ingen dager → ingen forklaring", () => {
     const { container } = visMed([]);
     expect(container.querySelector('[data-testid="status-forklaring"]')).toBeNull();
+  });
+});
+
+// Leveranse (b) valg 1 (Kenneth 30.11: «så slipper brukere å lære ny måte i ulike vinduer»): prosjekt
+// og byggeplass for hele jobben med prosjektkortets sted-velger (`StedVelger`), i kortets hode.
+describe("valg 1 (b) — prosjekt og byggeplass pr. kort i attesteringen", () => {
+  const aapne = (c: HTMLElement) => { fireEvent.click(dagsrad(c)); return c.querySelector("[data-registrering]") as HTMLElement; };
+  const flyttKall = () => h.kall.filter((k) => k.sti === "timer.dagsseddel.flyttJobb");
+  beforeEach(() => {
+    h.kall.length = 0;
+    h.data["prosjekt.hentForTimer"] = [P, { id: "pB", name: "Prosjekt B", internalProjectNumber: "1002" }];
+    h.data["bygning.hentForFirma"] = [{ id: "bB", projectId: "pB", name: "Bygg B" }];
+  });
+  afterEach(() => {
+    delete h.data["prosjekt.hentForTimer"];
+    delete h.data["bygning.hentForFirma"];
+  });
+
+  it("samme komponent som prosjektkortet: nytt prosjekt sender flyttJobb for hele jobben med byggeplassen (eneste kandidat)", async () => {
+    const panel = aapne(vis([sedel()]).container);
+    const sted = panel.querySelector("[data-kort-sted]") as HTMLElement;
+    const prosjekt = within(sted).getByLabelText("timer.felt.prosjekt") as HTMLSelectElement;
+    expect(prosjekt.value).toBe("pA");
+    fireEvent.change(prosjekt, { target: { value: "pB" } });
+    await waitFor(() => expect(flyttKall()).toHaveLength(1));
+    expect(flyttKall()[0]!.input).toEqual({ sheetId: "s1", kortId: "kA", projectId: "pB", byggeplassId: "bB" });
+  });
+
+  it("jobben har reise: vinduet spør først — ingenting sendes før valget", async () => {
+    const reise = timer("r1", { erReise: true, reiseRetning: "ut", fraTid: "06:30", tilTid: "07:00", timer: "0.5", pauseMin: 0 });
+    const panel = aapne(vis([sedel({ timer: [timer("t1"), reise] })]).container);
+    fireEvent.change(within(panel.querySelector("[data-kort-sted]") as HTMLElement).getByLabelText("timer.felt.prosjekt"), { target: { value: "pB" } });
+    expect(document.querySelector('[data-testid="flytt-reise-vindu"]')).not.toBeNull();
+    expect(flyttKall()).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "timer.jobbSkjema.flyttReise.slett" }));
+    await waitFor(() => expect(flyttKall()).toHaveLength(1));
+    expect(flyttKall()[0]!.input).toMatchObject({ projectId: "pB", reise: { valg: "slett" } });
+  });
+
+  it("negativkontroll: uten firmavalget «rediger ved attestering» står ingen sted-velger", () => {
+    const panel = aapne(vis([sedel({ redigerTillatt: false })]).container);
+    expect(panel.querySelector("[data-kort-sted]")).toBeNull();
+  });
+
+  it("negativkontroll: attestert linje i jobben — ingen sted-velger (serveren flytter bare ventende jobber)", () => {
+    const panel = aapne(vis([sedel({ timer: [timer("t1", { attestertStatus: "attestert" })] })]).container);
+    expect(panel.querySelector("[data-kort-sted]")).toBeNull();
+  });
+});
+
+describe("runde 22 (c1) — stedfeilen på attestantens side", () => {
+  afterEach(() => {
+    delete h.data["feil:timer.dagsseddel.flyttJobb"];
+    delete h.data["prosjekt.hentForTimer"];
+  });
+
+  it("flyttJobb avvises → feilen står ved nedtrekkene i kortet, én gang, og nedtrekket står på det gamle prosjektet", async () => {
+    h.data["prosjekt.hentForTimer"] = [P, { id: "pB", name: "Prosjekt B", internalProjectNumber: "1002" }];
+    h.data["feil:timer.dagsseddel.flyttJobb"] = new Error("Raw query failed");
+    const { container } = vis([sedel()]);
+    fireEvent.click(dagsrad(container));
+    const panel = container.querySelector("[data-registrering]") as HTMLElement;
+    await act(async () => {
+      fireEvent.change(within(panel).getByRole("combobox", { name: "timer.felt.prosjekt" }), { target: { value: "pB" } });
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(kallTil("flyttJobb")).toHaveLength(1);
+    const ved = within(panel).getByTestId("sted-feil");
+    expect(ved.textContent).toContain("Raw query failed");
+    // Feilen gjentas ikke nederst i kortet.
+    expect(panel.textContent!.split("Raw query failed")).toHaveLength(2);
+    expect((within(panel).getByRole("combobox", { name: "timer.felt.prosjekt" }) as HTMLSelectElement).value).toBe("pA");
+  });
+});
+
+describe("runde 25 funn 1 — attestantens prosjektvelger er firmalista med interne", () => {
+  const INTERNT = { id: "pI", name: "Internt arbeid", internalProjectNumber: null, type: "internt" };
+  const valg = (panel: HTMLElement) =>
+    Array.from(
+      (within(panel.querySelector("[data-kort-sted]") as HTMLElement).getByLabelText("timer.felt.prosjekt") as HTMLSelectElement).options,
+    ).map((o) => o.value);
+  beforeEach(() => {
+    h.data["prosjekt.hentForTimer"] = [P, { id: "pB", name: "Prosjekt B", internalProjectNumber: "1002" }, INTERNT];
+  });
+  afterEach(() => {
+    delete h.data["prosjekt.hentForTimer"];
+  });
+
+  it("firmaadmin (ingen prosjektKontekst): det interne prosjektet står i kortets velger", () => {
+    const { container } = vis([sedel()]);
+    fireEvent.click(dagsrad(container));
+    expect(valg(container.querySelector("[data-registrering]") as HTMLElement)).toEqual(expect.arrayContaining(["pA", "pB", "pI"]));
+  });
+
+  it("negativkontroll: prosjektattestant ser bare sine prosjekter (+ kortets eget) — ikke det interne", () => {
+    const { container } = render(
+      <AttesteringTabell
+        dager={byggAttesteringModell([sedel()], deps)}
+        orgId="org1"
+        readOnly={false}
+        verktoy={<span>uke-og-fane</span>}
+        ukeoversikt={() => <div>ukeoversikt-innhold</div>}
+        sedelUrl={(id) => `/sedel/${id}`}
+        onReturnerDag={() => {}}
+        prosjektKontekst={new Set(["pA", "pB"])}
+      />,
+    );
+    fireEvent.click(dagsrad(container));
+    const ider = valg(container.querySelector("[data-registrering]") as HTMLElement);
+    expect(ider).toEqual(expect.arrayContaining(["pA", "pB"]));
+    expect(ider).not.toContain("pI");
+  });
+});
+
+describe("desimalregelen (Kenneth 2026-12-02 «en regel er bedre enn to») — timer to desimaler, mengder én", () => {
+  const panel = (s: AttSedel) => {
+    const { container } = vis([s]);
+    fireEvent.click(dagsrad(container));
+    return container.querySelector("[data-registrering]") as HTMLElement;
+  };
+  const tall = (el: Element | null) => Array.from(el?.querySelectorAll(".tabular-nums") ?? []).map((e) => e.textContent ?? "");
+
+  it("maskin 2,3 t → «2,30 t»; maskinmengde, vare og tillegg (Kost) med én desimal", () => {
+    const p = panel(
+      sedel({
+        maskiner: [{ id: "m1", vehicleId: "v1", timer: "2.3", mengde: "12.5", enhet: "m3", kortId: "kA", projectId: "pA", project: P, attestertStatus: "pending", timerRadId: null } as never],
+        varer: [{ id: "v1", navn: "Pukk", enhet: "tonn", antall: 2.3, projectId: "pA", sheetTimerId: "t1", kortId: "kA", attestert: false }],
+        tillegg: [{ id: "g1", tilleggId: "x", antall: "2.3", kortId: "kA", projectId: "pA", project: P, attestertStatus: "pending", externalCostObjectId: null } as never],
+      }),
+    );
+    const maskin = p.querySelector('[data-maskinlinje="m1"]');
+    expect(tall(maskin)).toContain("2,30 t");
+    expect(maskin?.textContent).toContain("12,5 m3");
+    expect(maskin?.textContent).not.toContain("12,50");
+    expect(tall(p.querySelector('[data-varelinje="v1"]'))).toContain("2,3 tonn");
+    expect(tall(p.querySelector("[data-tilleggslinje]"))).toContain("2,3");
+    expect(p.querySelector("[data-tilleggslinje]")?.textContent).not.toContain("2,30");
+  });
+
+  it("en mengde med hundredeler (eldre data) vises med to, så tallet aldri avrundes bort", () => {
+    const p = panel(sedel({ varer: [{ id: "v1", navn: "Pukk", enhet: "tonn", antall: 2.25, projectId: "pA", sheetTimerId: "t1", kortId: "kA", attestert: false }] }));
+    expect(tall(p.querySelector('[data-varelinje="v1"]'))).toContain("2,25 tonn");
+  });
+
+  it("negativkontroll: timer og utlegg (kr) beholder to desimaler", () => {
+    const p = panel(sedel({ timer: [timer("t1", { timer: "2.3" })], utlegg: [{ id: "u1", belop: "100", expenseCategory: { navn: "Parkering" }, kortId: "kA", projectId: "pA", project: P } as never] }));
+    expect(p.textContent).toContain("2,30");
+    expect(tall(p.querySelector("[data-utleggslinje]"))).toContain("100,00 kr");
+  });
+});
+
+describe("Runde 22 (c2b) — attestantens «+» i radene 4–8", () => {
+  const aapne = (c: HTMLElement) => { fireEvent.click(dagsrad(c)); return c.querySelector("[data-registrering]") as HTMLElement; };
+  const plusser = (panel: HTMLElement) =>
+    Array.from(panel.querySelectorAll("[data-kort-legg-til^='att-']")).map((e) => e.getAttribute("data-kort-legg-til"));
+
+  it("med «rediger ved attestering» står «+» for maskin, vare, tillegg, utlegg og reise; merket står på linja", () => {
+    const { container } = vis([sedel({
+      tillegg: [{ id: "tl9", tilleggId: "x", antall: "1", attestertStatus: "pending", kortId: "kA", projectId: "pA", sheetTimerId: "t1", tillegg: { navn: "Smuss" } } as never],
+      lagtTil: { "tillegg:tl9": { avNavn: "Kari Leder", ved: "2026-11-30T13:32:00.000Z" } },
+    })]);
+    const panel = aapne(container);
+    expect(plusser(panel)).toEqual(["att-maskin", "att-vare", "att-tillegg", "att-utlegg", "att-reise"]);
+    const merke = panel.querySelector('[data-lagt-til-merke="tillegg:tl9"]');
+    expect(merke?.textContent).toContain('"navn":"Kari Leder"');
+  });
+
+  it("vakt (RETUR 7b126468): ingen kodekommentar rendres som tekst i kortet — alene eller i paret", () => {
+    const { container } = vis([sedel()]);
+    const panel = aapne(container);
+    expect(panel.textContent).not.toMatch(/RETUR|\/\/|KortMal/);
+    // Teksten før hodet: kortets første barn er hodet (ingen løs tekstnode foran).
+    expect(Array.from(panel.parentElement!.childNodes).filter((n) => n.nodeType === 3 && n.textContent!.trim() !== "")).toEqual([]);
+  });
+
+  it("uten «rediger ved attestering» står ingen «+»", () => {
+    const { container } = vis([sedel({ redigerTillatt: false })]);
+    expect(plusser(aapne(container))).toEqual([]);
+  });
+});
+
+import { velgFlyttMaal } from "@/components/attestering/attestering-tabell";
+
+/** Runde 23 funn 4 (Kenneth 01.12: paret beholdes som par): partneren er et mål på tvers av prosjekt. */
+describe("runde 23 funn 4 — velgFlyttMaal med partner i et annet prosjekt", () => {
+  const kand = (kortId: string, projectId: string) =>
+    ({ kortId, nokkel: kortId, sheetId: "s1", projectId, alleVenter: true, harTimerad: true, navn: kortId });
+  const kilde = { kortId: "kA", nokkel: "kA", sheetId: "s1", projectId: "p1" };
+  const dagens = [kand("kA", "p1"), kand("kB", "p2"), kand("kC", "p2"), kand("kD", "p1")];
+
+  it("VAKTTEST runde 23 funn 4: i paret er partneren kB i p2 eneste mål", () => {
+    expect(velgFlyttMaal(kilde, dagens, "kB").map((m) => m.kortId)).toEqual(["kB"]);
+  });
+
+  it("negativkontroll: uten par er bare kort på samme prosjekt mål (kC i p2 er ikke med)", () => {
+    expect(velgFlyttMaal(kilde, dagens).map((m) => m.kortId)).toEqual(["kD"]);
   });
 });

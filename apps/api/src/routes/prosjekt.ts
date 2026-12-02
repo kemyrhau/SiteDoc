@@ -13,6 +13,8 @@ import {
   erFirmaAdminForProsjekt,
   kanOppretteProsjekt,
   prosjektTilhørerFirmaWhere,
+  arbeiderProsjektWhere,
+  erFirmaAdmin,
   resolverOrgFraInput,
   aktivtProsjektmedlemWhere,
   aktivtMedlemWhere,
@@ -143,12 +145,23 @@ export const prosjektRouter = router({
   // tilbød «UNN - prosjekter» i et annet firma → skrivingen kastet FORBIDDEN). Dekker eide
   // (inkl. interne, type="internt") og ProjectOrganization-koblede prosjekter. Brukes KUN
   // av timer-flate.
+  //
+  // Runde 24 steg 8 (Kenneth 2026-12-01 «Anbefaling (A)»): arbeideren som fører egne timer får
+  // arbeiderregelen (`arbeiderProsjektWhere`: medlem eller internt prosjekt i firmaet) — samme regel
+  // som skrivevakten `verifiserArbeiderProsjekter`. Firmaadmin og attesteringen
+  // (`rolle: "attestering"`) beholder firmaregelen; `rolle: "navn"` er navneoppslaget for rader som
+  // allerede står (ingen velger) og gir også firmalista — som før, så ingen rad mister navnet.
   hentForTimer: protectedProcedure
-    .input(z.object({ organizationId: z.string().uuid().optional() }).optional())
+    .input(
+      z
+        .object({ organizationId: z.string().uuid().optional(), rolle: z.enum(["attestering", "navn"]).optional() })
+        .optional(),
+    )
     .query(async ({ ctx, input }) => {
       const orgId = await resolverOrgFraInput(ctx.userId, input?.organizationId);
+      const firmaliste = input?.rolle !== undefined || (await erFirmaAdmin(ctx.userId, orgId));
       return ctx.prisma.project.findMany({
-        where: prosjektTilhørerFirmaWhere(orgId),
+        where: firmaliste ? prosjektTilhørerFirmaWhere(orgId) : arbeiderProsjektWhere(ctx.userId, orgId),
         orderBy: [{ type: "asc" }, { updatedAt: "desc" }],
         include: {
           faggrupper: true,
@@ -395,6 +408,14 @@ export const prosjektRouter = router({
   // Kan innlogget bruker opprette prosjekter for orgen? UI-gate (server er porten).
   // Speiler gaten i opprett/opprettTestprosjekt: sitedoc_admin ∪ firma_admin ∪
   // prosjekt_oppretter. Brukes for å skjule «Nytt prosjekt» for dem uten retten.
+  // Runde 26 funn 3 (Kenneth: «firmaadmin skal kunne åpne»): UI-speil av serverens
+  // firma-admin-bypass i verifiserAdmin (`erFirmaAdminForProsjekt` — prosjektets eierfirma,
+  // aldri et annet firmas prosjekt). Endrer ingen tilgang; brukes for å ikke sperre
+  // «Prosjektinnstillinger» for en firmaadmin serveren allerede slipper inn.
+  erFirmaAdmin: protectedProcedure
+    .input(z.object({ projectId: z.string().uuid() }))
+    .query(({ ctx, input }) => erFirmaAdminForProsjekt(ctx.userId!, input.projectId)),
+
   kanOpprette: protectedProcedure
     .input(z.object({ organizationId: z.string().uuid() }))
     .query(async ({ ctx, input }) => {
@@ -501,13 +522,14 @@ export const prosjektRouter = router({
         // prosjekttilgang-regel (retning A). medlemUserIds = forhåndsvalg fra
         // fremtidig avhukings-UI (ingen klient sender det ennå — se
         // createProjectSchema); undefined → regelen alene bestemmer.
-        await provisjonerProsjektmedlemskap(tx, {
+        const tilgang = await provisjonerProsjektmedlemskap(tx, {
           organizationId: valgtOrgId,
           projectIds: [prosjekt.id],
           kandidatUserIds: medlemUserIds,
         });
 
-        return prosjekt;
+        // Additivt (Kenneth 2026-12-01): klienten viser «N ansatte fikk tilgang automatisk».
+        return { ...prosjekt, tilgang };
       });
     }),
 

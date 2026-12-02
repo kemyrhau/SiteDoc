@@ -3,6 +3,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { formaterNorsk } from "@/lib/timer-rapport-eksport";
+import { formaterMengde, formaterTimer } from "@/lib/tallformat";
 
 /**
  * w15g (plan § 4.15 del F): merket «Korrigert av» hos arbeideren. Én komponent for timelinja,
@@ -76,7 +77,11 @@ function visVerdi(t: T, f: KorrigertFelt, v: string | number | null, tekst: stri
   if (tekst) return tekst;
   // Et id-felt uten navn (slettet lønnsart, maskin …) viser aldri rå id.
   if (ID_FELT.has(f.felt)) return "—";
-  if (typeof v === "number") return formaterNorsk(v);
+  if (typeof v === "number") {
+    if (f.felt === "timer") return formaterTimer(v);
+    if (f.felt === "mengde" || f.felt === "antall") return formaterMengde(v);
+    return formaterNorsk(v);
+  }
   return v;
 }
 
@@ -126,6 +131,77 @@ export function KorrigertAvDag({ korrigertAv }: { korrigertAv: DagKorrigertAv | 
   return (
     <span data-korrigert-dag="" className="ml-2 inline-flex items-center rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800">
       {korrigertDagTekst(t, korrigertAv)}
+    </span>
+  );
+}
+
+/**
+ * Runde 22 (c2b) (Kenneth 01.12, svar på (c2b)): merket «Lagt til av {navn} {tid}» på en linje en
+ * annen enn eieren la til ved attestering — tillegg, utlegg, vare, maskin og reise. Kilden er
+ * `lagtTil` (`hentMedId` for eieren, `hentForAttestering` for attestanten), nøkkel `${type}:${id}`.
+ */
+export type LagtTilType = "tillegg" | "utlegg" | "vare" | "maskin" | "reise";
+export type LagtTil = { avNavn: string | null; ved: Date | string };
+export type LagtTilPrRad = Record<string, LagtTil>;
+
+const LagtTilKontekst = createContext<LagtTilPrRad | null>(null);
+
+export function LagtTilProvider({ lagtTil, children }: { lagtTil: LagtTilPrRad | null | undefined; children: ReactNode }) {
+  return <LagtTilKontekst.Provider value={lagtTil ?? null}>{children}</LagtTilKontekst.Provider>;
+}
+
+/** «Lagt til av Kari Leder 21.11. kl. 14:32»; uten navn «Lagt til ved attestering …». */
+export function lagtTilTekst(t: T, l: LagtTil): string {
+  const tid = korrigertTid(t, l.ved);
+  return l.avNavn ? t("timer.korrigert.lagtTilAvMedTid", { navn: l.avNavn, tid }) : t("timer.korrigert.lagtTilVedAttesteringMedTid", { tid });
+}
+
+/** Merket for linja, lest fra `LagtTilKontekst`. Uten kontekst eller post → ingenting. */
+export function LagtTilMerke({ type, radId }: { type: LagtTilType; radId: string }) {
+  const { t } = useTranslation();
+  const lagtTil = useContext(LagtTilKontekst)?.[`${type}:${radId}`];
+  if (!lagtTil) return null;
+  return (
+    <span
+      data-lagt-til-merke={`${type}:${radId}`}
+      className="mt-1 inline-flex items-center rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800"
+    >
+      {lagtTilTekst(t, lagtTil)}
+    </span>
+  );
+}
+
+/**
+ * Runde 23 funn 6 (Kenneth 01.12: arbeideren ser delingen som «Delt av {navn} {tid}» på begge
+ * kortene, ikke «Korrigert av … 7,50 → 3,50»): merket på begge halvdelene av en linje en annen enn
+ * eieren delte — timer, vare, tillegg og maskin. Kilden er `hentMedId.deltAv`, nøkkel `${type}:${id}`.
+ */
+export type DeltAvType = "timer" | "vare" | "tillegg" | "maskin";
+export type DeltAvPrRad = Record<string, LagtTil>;
+
+const DeltAvKontekst = createContext<DeltAvPrRad | null>(null);
+
+export function DeltAvProvider({ deltAv, children }: { deltAv: DeltAvPrRad | null | undefined; children: ReactNode }) {
+  return <DeltAvKontekst.Provider value={deltAv ?? null}>{children}</DeltAvKontekst.Provider>;
+}
+
+/** «Delt av Kari Leder 21.11. kl. 14:32»; uten navn «Delt ved attestering …». */
+export function deltAvTekst(t: T, l: LagtTil): string {
+  const tid = korrigertTid(t, l.ved);
+  return l.avNavn ? t("timer.korrigert.deltAvMedTid", { navn: l.avNavn, tid }) : t("timer.korrigert.deltVedAttesteringMedTid", { tid });
+}
+
+/** Merket for linja, lest fra `DeltAvKontekst`. Uten kontekst eller deling → ingenting. */
+export function DeltAvMerke({ type, radId }: { type: DeltAvType; radId: string }) {
+  const { t } = useTranslation();
+  const delt = useContext(DeltAvKontekst)?.[`${type}:${radId}`];
+  if (!delt) return null;
+  return (
+    <span
+      data-delt-av-merke={`${type}:${radId}`}
+      className="mt-1 inline-flex items-center rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800"
+    >
+      {deltAvTekst(t, delt)}
     </span>
   );
 }

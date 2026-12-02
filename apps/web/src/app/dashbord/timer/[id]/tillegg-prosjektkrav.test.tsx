@@ -188,7 +188,7 @@ describe("VAKTTEST 2026-11-28 (Kenneth: «Ikke rør prosjektkort registreringen�
   function fraJobb2() {
     const kort = screen.getAllByRole("button").find((b) => b.textContent?.includes("TILL-001"));
     fireEvent.click(kort!);
-    fireEvent.click(screen.getByRole("button", { name: "timer.prosjektkort.leggTil" }));
+    fireEvent.click(screen.getByRole("button", { name: "timer.kortMal.nyttTillegg" }));
     fireEvent.click(within(dialog()).getByText("Smusstillegg"));
   }
 

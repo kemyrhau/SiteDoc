@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Pencil, Scissors, Undo2, X } from "lucide-react";
-import { Button } from "@sitedoc/ui";
-import { effektiveTimerFraSpenn, erReiseLonnsart, maskinHoystPerRad, overMaskinHoyst, tolkKlokkeslett, type ErReiseKontekst } from "@sitedoc/shared";
+import { Pencil, X } from "lucide-react";
+import { effektiveTimerFraSpenn, erReiseLonnsart, maskinHoystPerRad, overMaskinHoyst, type ErReiseKontekst } from "@sitedoc/shared";
 import { trpc } from "@/lib/trpc";
 import { formaterNorsk } from "@/lib/timer-rapport-eksport";
+import { formaterMengde, formaterTimer } from "@/lib/tallformat";
 import { rundTilNarmeste } from "@/lib/tidsrunding";
 import { Kvitteringer } from "./Kvitteringer";
 import { ReiseRadMerke } from "./ReiseRadMerke";
@@ -14,6 +14,11 @@ import { ReiseRettVindu } from "./ReiseRettVindu";
 import { LinjeRettVindu, type LinjeRett } from "./LinjeRettVindu";
 import type { AttKort, AttLinje, AttMaskin, AttSedel, AttTimer, AttVare, FlyttMaal } from "./attestering-tabell";
 import { jobbensBeskrivelser } from "../timer/BeskrivelseHover";
+import { KortMal, KortRad } from "@/components/timer/kort";
+import { LagtTilMerke, LagtTilProvider } from "@/components/timer/KorrigertMerke";
+import { LeggTilLinje, type LeggTilJobb, type LeggTilType } from "./LeggTilLinje";
+import { AngreDelOpp, DelOppKnapp, DelOppVindu, DeltLinjeFelt, DeltMerke, StedVelger, finnDelt, useFlyttTilKort, type DeltOppslag, type DeltRadType } from "@/components/timer/del-opp";
+import { attestantProsjekter } from "./attestantProsjekter";
 
 /**
  * Registreringen åpnet under linja (web-timeføring w5, bilde 7 og 8). Viser jobben (kortet)
@@ -27,14 +32,14 @@ import { jobbensBeskrivelser } from "../timer/BeskrivelseHover";
  *    (`LinjeRettVindu`), med én `rettRadFelt` ved «Lagre». Krever firmavalget «rediger ved
  *    attestering» (B10), som før. w10a (A1): timene rettes aldri alene; de regnes ut av fra, til
  *    og pause og sendes i samme kall. Avviser serveren, står grunnen i vinduet.
- *  - w10a (A2): ✂ står ved linjene i kortet, «✎ Rediger jobben» øverst. Linjene i tabellen har
+ *  - «✎ Rediger jobben» øverst; ✂ er tatt ut (§ 4.21, Kenneth 30.11 — «Del opp» og «→ Kort B» erstatter). Linjene i tabellen har
  *    ingen knapper. Beskrivelsen og dagens kommentar kan leses, ikke rettes (A6).
  *  - «Del opp» deler hele jobben ved et klokkeslett (`delJobb`): timene pr. del regner
  *    serveren ut (forhåndsvisning før lagring).
  *  - w12 (§ 4.11 C5–C7): del 1–7 regnes av arbeidsradene. Reisen står i del 8 «Reise», som bare
  *    vises når jobben har reise. Et kort med bare reise har ikke underprosjektvalget i hodet.
  *  - w15f (§ 4.15 del E): reiselinja i del 8 er tekst «fra–til · lønnsart · prosjekt · byggeplass ·
- *    underprosjekt» med ✂ og ✎. ✎ åpner «Rett reisen» (`ReiseRettVindu`): start, slutt, prosjekt,
+ *    underprosjekt» med ✎. ✎ åpner «Rett reisen» (`ReiseRettVindu`): start, slutt, prosjekt,
  *    byggeplass og underprosjekt. Lønnsarten på reisen rettes i «✎ Rediger jobben».
  *  - D2a (skissen `d2ab-losning.png`): etter «Del opp» står kort A og B åpne side om side
  *    (`parRolle`), med merket «Kort A»/«Kort B» i hodet. Del 8 «Reise» vises alltid når
@@ -47,7 +52,7 @@ import { jobbensBeskrivelser } from "../timer/BeskrivelseHover";
 /** Til og med så mange underprosjekter vises som knapper (B11). */
 export const UNDERPROSJEKT_KNAPPER_MAKS = 6;
 
-type Eco = { id: string; proAdmId: string; kortNavn: string };
+export type Eco = { id: string; proAdmId: string; kortNavn: string };
 
 interface Props {
   kort: AttKort;
@@ -61,9 +66,6 @@ interface Props {
   lonnsarter: readonly { id: string; navn: string; satsEnhet?: string | null }[];
   /** Firmaets tidsrunding (minutter) for fra og til, som sedelsiden. */
   tidsrunding?: number | null;
-  /** w10a (A2): ✂ ved linja i kortet — vilkåret er det linja hadde i tabellen. */
-  kanSplitte?: (l: AttLinje) => boolean;
-  onSplitt?: (l: AttLinje) => void;
   /** w10a (A2, B27 A): «✎ Rediger jobben». Utelatt → knappen vises ikke. */
   onRedigerJobb?: () => void;
   onEndret: () => void;
@@ -78,6 +80,8 @@ interface Props {
   onAngret?: (kortIdA: string) => void;
   /** D2b: kortene en linje kan flyttes til (`flyttMaal`). I paret bare partneren. */
   flyttMaal?: readonly FlyttMaal[];
+  /** Valg 1 (b): jobben er flyttet til et annet prosjekt/byggeplass og fikk ny kort-id. */
+  onFlyttet?: (nyKortId: string) => void;
 }
 
 /**
@@ -129,7 +133,14 @@ export function jobbensTidsrom(rader: readonly { fraTid: string | null; tilTid: 
   return { fra: fraMin(Math.min(...fra)), til: fraMin(Math.max(...til)) };
 }
 
-export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, lonnsarter, tidsrunding = null, kanSplitte, onSplitt, onRedigerJobb, onEndret, onLukk, prosjektKontekst, parRolle, onDelt, onAngret, flyttMaal = [] }: Props) {
+/** Runde 23 funn 5: jobbens Fra–til (første start, siste slutt) — null uten klokkeslett. */
+function jobbFraTil(rader: readonly { fraTid?: string | null; tilTid?: string | null }[]): { fra: string; til: string } | null {
+  const fra = rader.map((r) => r.fraTid).filter((x): x is string => !!x).sort()[0];
+  const til = rader.map((r) => r.tilTid).filter((x): x is string => !!x).sort().at(-1);
+  return fra && til ? { fra, til } : null;
+}
+
+export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, lonnsarter, tidsrunding = null, onRedigerJobb, onEndret, onLukk, prosjektKontekst, parRolle, onDelt, onAngret, flyttMaal = [], onFlyttet }: Props) {
   const { t } = useTranslation();
   const [feil, setFeil] = useState<string | null>(null);
   const [delOpp, setDelOpp] = useState(false);
@@ -137,8 +148,6 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
   const [reiseRett, setReiseRett] = useState<AttTimer | null>(null);
   // w15g: linja som rettes i vinduet bak ✎.
   const [linjeRett, setLinjeRett] = useState<LinjeRett | null>(null);
-  // D2b: vare som flyttes — mengdefeltet står under linja.
-  const [vareFlytt, setVareFlytt] = useState<{ v: AttVare; maal: FlyttMaal; tekst: string } | null>(null);
 
   // w12 (A punkt 7): del 1–7 leser bare arbeidsradene; reisen står i del 8.
   const timerLinjer = useMemo(
@@ -229,32 +238,100 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
   const alleVenter = kort.linjer.every((l) => !l.harHandling || l.ventende);
 
   // D2b: flytt én linje til et annet kort i samme prosjekt.
-  const flyttLinje = trpc.timer.dagsseddel.flyttLinjeTilKort.useMutation({
-    onSuccess: (_d: unknown) => { setFeil(null); setVareFlytt(null); onEndret(); },
-    onError: (e: { message: string }) => setFeil(e.message),
-  });
-  const flyttTil = (radType: "maskin" | "tillegg" | "utlegg" | "reise" | "vare", radId: string, maal: FlyttMaal, mengde?: number) =>
-    flyttLinje.mutate({ sheetId: kort.sheetId, radType, radId, tilKortId: maal.kortId, ...(mengde !== undefined ? { mengde } : {}) });
-  const kildeNavn = parRolle === "a" ? t("timer.attestering.registrering.kortA") : parRolle === "b" ? t("timer.attestering.registrering.kortB") : t("timer.attestering.registrering.flytt.detteKortet");
-  // Retur 3 runde 6 (Kenneth: «kan kun flyttes til en annen gyldig timerad»): koblet tillegg og
-  // utlegg tilbys bare kort med timerad. Serveren avviser det samme (`flyttLinjeTilKort`).
-  const flyttKnapp = (radType: "maskin" | "tillegg" | "utlegg" | "reise", radId: string, koblet = false) => (
-    <FlyttKnapp
-      maal={koblet ? flyttMaal.filter((m) => m.harTimerad) : flyttMaal}
-      parRolle={parRolle}
-      disabled={flyttLinje.isPending}
-      onVelg={(m) => flyttTil(radType, radId, m)}
-    />
-  );
+  // Den delte flyttingen (`useFlyttTilKort`, samme som prosjektkortet); feilen står i panelet.
+  const linjeFlytt = useFlyttTilKort({ sheetId: kort.sheetId, parRolle, onFlyttet: onEndret, onFeil: setFeil });
+  const flyttKnapp = (radType: "maskin" | "tillegg" | "utlegg" | "reise", radId: string, koblet = false) =>
+    linjeFlytt.knapp(radType, radId, flyttMaal, { koblet });
+  // Runde 22 (c1), Kenneth 01.12 «delt linje ja»: feltet «Kort A [x] · Kort B y» på vare, tillegg og
+  // maskin i paret (samme som prosjektkortet), og merket «Delt» på radene som ble delt.
+  const deltOppslag: DeltOppslag = {
+    delt: sedel.deltLinjer ?? [],
+    antallFor: (radType, id) => {
+      const n =
+        radType === "vare" ? sedel.varer?.find((v) => v.id === id)?.antall
+        : radType === "tillegg" ? sedel.tillegg.find((r) => r.id === id)?.antall
+        : sedel.maskiner.find((m) => m.id === id)?.timer;
+      return n === undefined || n === null ? null : Number(n);
+    },
+  };
+  const deltFelt = (radType: DeltRadType, radId: string, egen: number | null | undefined, enhet: string | null, kan: boolean) => {
+    const delt = finnDelt(deltOppslag.delt, radType, radId);
+    const medFelt = kan && !!parRolle && flyttMaal.length === 1 && egen != null && (radType !== "tillegg" || egen > 1 || !!delt);
+    if (!medFelt) return delt ? <DeltMerke /> : null;
+    return (
+      <div className="basis-full">
+        <DeltLinjeFelt
+          sheetId={kort.sheetId}
+          radType={radType}
+          radId={radId}
+          egen={Number(egen)}
+          rolle={parRolle!}
+          partnerKortId={flyttMaal[0]!.kortId}
+          oppslag={deltOppslag}
+          enhet={enhet}
+          onLagret={onEndret}
+        />
+      </div>
+    );
+  };
+  const timerDelt = kort.linjer.some((l) => l.kilde.type === "timer" && !!finnDelt(deltOppslag.delt, "timer", l.kilde.rad.id));
   // Eldre rader uten kortId er ingen jobb — serveren avviser «hele jobben» og del opp for dem.
   const jobbId = forste?.kortId ?? tilleggForste?.kortId ?? null;
   const kanFlytte = kanAttestere && alleVenter && kort.projectId !== null && jobbId !== null;
   // D2h: «↶ Angre del opp» på kort B som kom fra «Del opp» — serveren sier hvilke kort (`angreDelOppKort`).
   const kanAngre = kanRette && jobbId !== null && (sedel.angreDelOppKort ?? []).includes(jobbId);
-  const angreDel = trpc.timer.dagsseddel.angreDelJobb.useMutation({
-    onSuccess: (d: { kortIdA: string }) => { setFeil(null); onEndret(); onAngret?.(d.kortIdA); },
-    onError: (e: { message: string }) => setFeil(e.message),
+
+  // Leveranse (b) valg 1 (Kenneth 30.11: «så slipper brukere å lære ny måte i ulike vinduer»):
+  // prosjekt og byggeplass for hele jobben med prosjektkortets sted-velger (`StedVelger`). Serveren
+  // krever attesteringsrett på begge prosjektene og firmavalget «rediger ved attestering».
+  const kanFlytteSted = kanRette && kanFlytte && !kort.reise;
+  // Runde 25 funn 1: firmalista med interne (`attestantProsjekter`), ikke `hentAlle`.
+  const { data: prosjekterRaw } = trpc.prosjekt.hentForTimer.useQuery(
+    { organizationId: orgId, rolle: "attestering" },
+    { enabled: kanFlytteSted },
+  );
+  const { data: byggeplasser } = trpc.bygning.hentForFirma.useQuery({ organizationId: orgId }, { enabled: kanFlytteSted });
+  const { data: matrise } = trpc.oppmotested.hentMatriseForFirma.useQuery({ organizationId: orgId }, { enabled: kanFlytteSted });
+  const stedProsjekter = useMemo(() => {
+    const alle = attestantProsjekter(
+      (prosjekterRaw ?? []) as { id: string; name: string; internalProjectNumber?: string | null }[],
+      prosjektKontekst,
+      [kort.projectId],
+    )
+      .map((p) => ({ id: p.id, navn: [p.internalProjectNumber, p.name].filter(Boolean).join(" — ") }));
+    return kort.projectId && !alle.some((p) => p.id === kort.projectId) ? [{ id: kort.projectId, navn: tittelTekst(kort) }, ...alle] : alle;
+  }, [prosjekterRaw, prosjektKontekst, kort]);
+  // O12 pkt 18: reisene i jobben (reisetid og arbeidstid merket som reise). Kjøretiden leses fra
+  // reisens eget kontor — attestantens egne oppmøteperioder gjelder ikke arbeiderens dag.
+  const stedReiser = kort.linjer.flatMap((l) => {
+    if (l.kilde.type !== "timer") return [];
+    const r = l.kilde.rad;
+    if (!r.erReise && !r.arbeidReiseRetning) return [];
+    const retning = r.erReise ? r.reiseRetning : r.arbeidReiseRetning;
+    return [{
+      id: r.id,
+      retning: retning === "ut" || retning === "retur" ? retning : null,
+      fraTid: r.fraTid ?? null,
+      tilTid: r.tilTid ?? null,
+      oppmotestedId: r.erReise ? (r.reiseOppmotestedId ?? null) : null,
+    }];
   });
+  const nyKjoretid = (r: { byggeplassId: string | null; oppmotestedId: string | null }) => {
+    if (!r.byggeplassId || !r.oppmotestedId) return null;
+    const c = (matrise ?? []).find((m) => m.oppmotestedId === r.oppmotestedId && m.byggeplassId === r.byggeplassId);
+    return c && c.kjoretidMin != null && c.kjoretidMin >= 0 ? c.kjoretidMin : null;
+  };
+  // Runde 22 steg 6: feilen fra stedvalget står ved nedtrekkene (`StedVelger`), ikke her nede.
+  const kjorSted = async (arbeid: Promise<unknown>) => {
+    try {
+      await arbeid;
+      setFeil(null);
+    } catch {
+      // Vist i `StedVelger`.
+    } finally {
+      onEndret();
+    }
+  };
 
   function velgEco(ecoId: string | null) {
     if (ecoId === naaEco) return;
@@ -276,20 +353,8 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
       <Pencil className="h-3.5 w-3.5" />
     </button>
   );
-  const splittKnapp = (l: AttLinje) =>
-    kanSplitte?.(l) && onSplitt ? (
-      <button
-        type="button"
-        onClick={() => onSplitt(l)}
-        aria-label={t("timer.attestering.meny.splittRad")}
-        title={t("timer.attestering.meny.splittRad")}
-        className="inline-flex h-7 w-7 items-center justify-center rounded border border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
-      >
-        <Scissors className="h-3.5 w-3.5" />
-      </button>
-    ) : null;
 
-  /** Én timelinje i kortet (del 2): fra–til, pause, timer og lønnsart som tekst, med ✂ og ✎ (w15g). */
+  /** Én timelinje i kortet (del 2): fra–til, pause, timer og lønnsart som tekst, med ✎ (w15g). */
   const timeLinje = (l: AttLinje & { kilde: { type: "timer" } }) => {
     const r = l.kilde.rad;
     const kan = kanRette && l.ventende && l.harHandling;
@@ -299,11 +364,10 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
         <span className="tabular-nums text-gray-700">
           {tidTekst}
           {(r.pauseMin ?? 0) > 0 && <span className="text-gray-500"> · {t("timer.attestering.registrering.pause", { min: r.pauseMin })}</span>}
-          <span className="font-medium text-gray-900"> · {t("timer.attestering.registrering.timer", { timer: formaterNorsk(l.linje.timer ?? 0) })}</span>
+          <span className="font-medium text-gray-900"> · {t("timer.attestering.registrering.timer", { timer: formaterTimer(l.linje.timer ?? 0) })}</span>
         </span>
         <span>{l.linje.betegnelse}</span>
         <span className="ml-auto flex items-center gap-1.5">
-          {splittKnapp(l)}
           {kan && pennKnapp(t("timer.korrigert.vindu.timer"), {
             type: "timer",
             radId: r.id,
@@ -318,17 +382,43 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
   };
 
   const tom = <span className="text-gray-400">—</span>;
+  // Runde 22 (c2b) (Kenneth steg 9): attestantens «+» i radene 4–8 — samme port som flyttingen
+  // (kanRette: firmavalget og jobben venter), i jobbens kort og sted. Maskin og vare krever arbeid.
+  const leggTilJobb: LeggTilJobb | null =
+    kanRette && !sedel.egneTimer && kort.projectId !== null && jobbId !== null
+      ? {
+          sheetId: kort.sheetId,
+          orgId,
+          projectId: kort.projectId,
+          kortId: jobbId,
+          byggeplassId: forste?.byggeplassId ?? null,
+          externalCostObjectId: naaEco,
+          sheetTimerId: forste?.id ?? null,
+          aktivitetId: forste?.aktivitetId ?? null,
+          dato: sedel.dato,
+          arbeiderNavn: sedel.ansatt?.name ?? null,
+          // Runde 23 funn 5: reisens forslag regnes av dagen og jobbens Fra–til (som arbeiderens vindu).
+          dagsrader: sedel.timer.map((r) => ({ fraTid: r.fraTid ?? null, tilTid: r.tilTid ?? null, erReise: r.erReise === true })),
+          jobbTid: jobbFraTil(timerLinjer.map((l) => l.kilde.rad)),
+        }
+      : null;
+  const leggTil = (type: LeggTilType) =>
+    leggTilJobb && (forste || (type !== "maskin" && type !== "vare")) ? (
+      <LeggTilLinje type={type} jobb={leggTilJobb} lonnsarter={lonnsarter} reiseKtx={reiseKtx} onLagret={onEndret} />
+    ) : null;
   // D2a: del 8 står alltid når kortet kan rettes, så en reise kan flyttes inn.
   const visReise = reiseLinjer.length > 0 || kanRette;
-  const tittel = [kort.prosjektnummer, kort.prosjekt].filter(Boolean).join(" · ");
+  const tittel = tittelTekst(kort);
 
+  // RETUR (c2): kortmalens ramme og hode (`KortMal`), som dagskortets par.
   return (
-    <div
+    <LagtTilProvider lagtTil={sedel.lagtTil}>
+    <KortMal
       data-registrering={kort.nokkel}
-      {...(parRolle ? { "data-par-rolle": parRolle } : {})}
-      className={`${parRolle ? "min-w-0" : "mx-3 my-2"} rounded-lg border border-blue-300 bg-white text-sm text-gray-800 shadow-sm`}
-    >
-      <div className="flex items-center justify-between gap-3 border-b border-gray-200 px-4 py-2">
+      data-par-rolle={parRolle ?? undefined}
+      className={parRolle ? "" : "mx-3 my-2"}
+      hode={
+      <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="flex items-center gap-2 font-semibold text-gray-900">
             {parRolle && (
@@ -345,17 +435,12 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
         </div>
         <span className="flex shrink-0 items-center gap-2">
           {kanAngre && jobbId && (
-            <button
-              type="button"
-              data-angre-del-opp=""
-              onClick={() => angreDel.mutate({ sheetId: kort.sheetId, kortId: jobbId })}
-              disabled={angreDel.isPending}
-              title={t("timer.attestering.registrering.angreDelOppHjelp")}
-              className="inline-flex items-center gap-1.5 rounded-md border border-gray-300 bg-white px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-            >
-              <Undo2 className="h-3.5 w-3.5" />
-              {t("timer.attestering.registrering.angreDelOpp")}
-            </button>
+            <AngreDelOpp
+              sheetId={kort.sheetId}
+              kortId={jobbId}
+              onFeil={setFeil}
+              onAngret={(kortIdA) => { onEndret(); onAngret?.(kortIdA); }}
+            />
           )}
           {onRedigerJobb && (
             <button
@@ -372,6 +457,28 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
           </button>
         </span>
       </div>
+      }
+    >
+
+      {kanFlytteSted && kort.projectId && jobbId && (
+        <div data-kort-sted="" className="border-b border-gray-100 bg-gray-50 px-4 py-1">
+          <StedVelger
+            sheetId={kort.sheetId}
+            kortId={jobbId}
+            projectId={kort.projectId}
+            byggeplassId={forste?.byggeplassId ?? null}
+            prosjekter={stedProsjekter}
+            byggeplasser={byggeplasser ?? []}
+            reiser={stedReiser}
+            nyKjoretid={nyKjoretid}
+            disabled={flytt.isPending}
+            kjor={kjorSted}
+            onFlyttet={(nyKortId) => onFlyttet?.(nyKortId)}
+            radKlasse="flex flex-wrap items-center gap-2 py-1"
+            etikettKlasse="w-28 shrink-0 font-medium text-gray-900"
+          />
+        </div>
+      )}
 
       {/* Underprosjekt for hele jobben (bilde 7, B11) */}
       {/* C7: et kort med bare reise har ikke valget — reisens underprosjekt rettes i «Rett reisen» (w15f). */}
@@ -390,30 +497,23 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
         </div>
       )}
 
-      <Del nr={1} navn={t("timer.attestering.registrering.fraTil")} hoyre={kanRette && tidsrom && kort.projectId !== null && forste?.kortId ? (
-        <button
-          type="button"
-          onClick={() => setDelOpp((v) => !v)}
-          aria-expanded={delOpp}
-          className="inline-flex items-center gap-1.5 rounded-md border border-gray-300 bg-white px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
-        >
-          <Scissors className="h-3.5 w-3.5" />
-          {t("timer.attestering.registrering.delOpp")}
-        </button>
+      <KortRad nr={1} navn={t("timer.attestering.registrering.fraTil")} hoyre={kanRette && tidsrom && kort.projectId !== null && forste?.kortId ? (
+        <DelOppKnapp aapen={delOpp} onKlikk={() => setDelOpp((v) => !v)} />
       ) : undefined}>
         {tidsrom ? (
           <span>
             {tidsrom.fra}–{tidsrom.til}
             <span className="text-gray-500"> · {t("timer.attestering.registrering.pause", { min: sumPause })} · </span>
-            <span className="font-semibold">{t("timer.attestering.registrering.timer", { timer: formaterNorsk(sumTimer) })}</span>
+            <span className="font-semibold">{t("timer.attestering.registrering.timer", { timer: formaterTimer(sumTimer) })}</span>
+            {timerDelt && <span className="ml-2"><DeltMerke /></span>}
           </span>
         ) : timerLinjer.length > 0 ? (
-          <span className="font-semibold">{t("timer.attestering.registrering.timer", { timer: formaterNorsk(sumTimer) })}</span>
+          <span className="font-semibold">{t("timer.attestering.registrering.timer", { timer: formaterTimer(sumTimer) })}</span>
         ) : tom}
-      </Del>
+      </KortRad>
 
       {delOpp && tidsrom && kort.projectId !== null && forste?.kortId && (
-        <DelOppSkjema
+        <DelOppVindu
           sheetId={kort.sheetId}
           kortId={forste.kortId}
           tidsrom={tidsrom}
@@ -424,15 +524,15 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
         />
       )}
 
-      <Del nr={2} navn={t("timer.attestering.registrering.lonnsart")}>
+      <KortRad nr={2} navn={t("timer.attestering.registrering.lonnsart")}>
         {timerLinjer.length === 0 ? tom : (
           <div className="flex flex-col gap-1.5">
             {timerLinjer.map(timeLinje)}
           </div>
         )}
-      </Del>
+      </KortRad>
 
-      <Del nr={3} navn={t("timer.attestering.registrering.hvaGjordeDu")}>
+      <KortRad nr={3} navn={t("timer.attestering.registrering.hvaGjordeDu")}>
         <div data-beskrivelse="" className="flex flex-col gap-1">
           {beskrivelser.length > 0 ? (
             beskrivelser.map((b) => <p key={b} className="whitespace-pre-wrap">{b}</p>)
@@ -449,9 +549,9 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
             </p>
           )}
         </div>
-      </Del>
+      </KortRad>
 
-      <Del nr={4} navn={t("timer.attestering.registrering.maskiner")}>
+      <KortRad nr={4} navn={t("timer.attestering.registrering.maskiner")}>
         {maskiner.length === 0 ? tom : (
           <div className="flex flex-col gap-1.5">
             {maskiner.map(({ m, navn, linje }) => {
@@ -459,11 +559,9 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
               return (
                 <div key={m.id} data-maskinlinje={m.id} className="flex flex-wrap items-center gap-3">
                   <span className="w-48 truncate">{navn ?? "—"}</span>
-                  <span className="tabular-nums">{m.timer == null ? "—" : `${formaterNorsk(Number(m.timer))} t`}</span>
-                  {m.mengde != null && <span className="text-gray-600">{formaterNorsk(Number(m.mengde))} {m.enhet ?? ""}</span>}
+                  <span className="tabular-nums">{m.timer == null ? "—" : `${formaterTimer(Number(m.timer))} t`}</span>
+                  {m.mengde != null && <span className="text-gray-600">{formaterMengde(Number(m.mengde))} {m.enhet ?? ""}</span>}
                   <span className="ml-auto flex items-center gap-1.5">
-                    {/* S1: ✂ på en maskin som står på egen linje; en maskin på timelinja deles med den. */}
-                    {linje.kilde.type === "maskin" && splittKnapp(linje)}
                     {kan && flyttKnapp("maskin", m.id)}
                     {kan && pennKnapp(t("timer.korrigert.vindu.maskin"), {
                       type: "maskin",
@@ -473,60 +571,47 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
                       hoyst: hoystFor.get(m.id) ?? null,
                     })}
                   </span>
+                  {deltFelt("maskin", m.id, m.timer == null ? null : Number(m.timer), t("timer.tEnhet"), kan)}
+                  <span className="basis-full empty:hidden"><LagtTilMerke type="maskin" radId={m.id} /></span>
                 </div>
               );
             })}
           </div>
         )}
-      </Del>
+        {leggTil("maskin")}
+      </KortRad>
 
-      <Del nr={5} navn={t("timer.attestering.registrering.varer")}>
+      <KortRad nr={5} navn={t("timer.attestering.registrering.varer")}>
         {varer.length === 0 ? tom : (
           <div className="flex flex-col gap-1">
             {varer.map((v) => (
               <div key={v.id} data-varelinje={v.id} className="flex flex-col gap-1.5">
                 <div className="flex flex-wrap items-center gap-3">
                   <span className="w-48 truncate">{v.navn ?? "—"}</span>
-                  <span className="tabular-nums">{formaterNorsk(Number(v.antall))} {v.enhet ?? ""}</span>
+                  <span className="tabular-nums">{formaterMengde(Number(v.antall))} {v.enhet ?? ""}</span>
                   <span className="ml-auto flex items-center gap-1.5">
-                    {kanRette && !v.attestert && (
-                      <FlyttKnapp
-                        maal={flyttMaal}
-                        parRolle={parRolle}
-                        disabled={flyttLinje.isPending}
-                        onVelg={(m) => setVareFlytt({ v, maal: m, tekst: tallTekst(Math.min(1, Number(v.antall))) })}
-                      />
-                    )}
+                    {kanRette && !v.attestert && linjeFlytt.knapp("vare", v.id, flyttMaal, { mengde: v })}
                   </span>
                 </div>
-                {vareFlytt?.v.id === v.id && (
-                  <VareFlyttSkjema
-                    vare={v}
-                    maalNavn={maalTekst(vareFlytt.maal, parRolle, t)}
-                    kildeNavn={kildeNavn}
-                    tekst={vareFlytt.tekst}
-                    opptatt={flyttLinje.isPending}
-                    onTekst={(tekst) => setVareFlytt({ ...vareFlytt, tekst })}
-                    onAvbryt={() => setVareFlytt(null)}
-                    onFlytt={(mengde) => flyttTil("vare", v.id, vareFlytt.maal, mengde)}
-                  />
-                )}
+                {deltFelt("vare", v.id, Number(v.antall), v.enhet ?? null, kanRette && !v.attestert)}
+                {linjeFlytt.mengdeSkjema(v.id)}
+                <span className="empty:hidden"><LagtTilMerke type="vare" radId={v.id} /></span>
               </div>
             ))}
           </div>
         )}
-      </Del>
+        {leggTil("vare")}
+      </KortRad>
 
-      <Del nr={6} navn={t("timer.attestering.registrering.tillegg")}>
+      <KortRad nr={6} navn={t("timer.attestering.registrering.tillegg")}>
         {tillegg.length === 0 ? tom : (
           <div className="flex flex-col gap-1.5">
             {tillegg.map((l) => {
               return (
                 <div key={l.nokkel} data-tilleggslinje={l.nokkel} className="flex flex-wrap items-center gap-3">
                   <span className="w-48 truncate">{l.linje.betegnelse}</span>
-                  <span className="tabular-nums">{l.linje.antall == null ? "—" : formaterNorsk(l.linje.antall)}</span>
+                  <span className="tabular-nums">{l.linje.antall == null ? "—" : formaterMengde(l.linje.antall)}</span>
                   <span className="ml-auto flex items-center gap-1.5">
-                    {splittKnapp(l)}
                     {kanRette && l.ventende && l.kilde.type === "tillegg" && flyttKnapp("tillegg", l.kilde.rad.id, !!l.kilde.rad.sheetTimerId)}
                     {kanRette && l.ventende && l.kilde.type === "tillegg" && pennKnapp(t("timer.korrigert.vindu.tillegg"), {
                       type: "tillegg",
@@ -535,32 +620,37 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
                       antall: l.linje.antall,
                     })}
                   </span>
+                  {l.kilde.type === "tillegg" && deltFelt("tillegg", l.kilde.rad.id, l.linje.antall, null, kanRette && l.ventende)}
+                  {l.kilde.type === "tillegg" && <span className="basis-full empty:hidden"><LagtTilMerke type="tillegg" radId={l.kilde.rad.id} /></span>}
                 </div>
               );
             })}
           </div>
         )}
-      </Del>
+        {leggTil("tillegg")}
+      </KortRad>
 
-      <Del nr={7} navn={t("timer.attestering.registrering.utlegg")} sist={!visReise}>
+      <KortRad nr={7} navn={t("timer.attestering.registrering.utlegg")} sist={!visReise}>
         {utlegg.length === 0 ? tom : (
           <div className="flex flex-col gap-1">
             {utlegg.map((l) => (
-              <div key={l.nokkel} data-utleggslinje={l.nokkel} className="flex items-center gap-3">
+              <div key={l.nokkel} data-utleggslinje={l.nokkel} className="flex flex-wrap items-center gap-3">
                 <span className="w-48 truncate">{l.linje.betegnelse}</span>
                 <span className="tabular-nums">{l.linje.belop == null ? "—" : `${formaterNorsk(l.linje.belop)} kr`}</span>
                 {/* w10a (A8, B31 B): kvitteringen også i kortet, samme komponent som på linja. */}
                 {l.kilde.type === "utlegg" && <span className="flex items-center gap-1"><Kvitteringer vedlegg={l.kilde.rad.vedlegg ?? []} /></span>}
                 {/* Lesning 3: utlegg flyttes bare når alle linjene i kortet venter. */}
                 {kanRette && alleVenter && l.kilde.type === "utlegg" && <span className="ml-auto flex items-center gap-1.5">{flyttKnapp("utlegg", l.kilde.rad.id, !!l.kilde.rad.sheetTimerId)}</span>}
+                {l.kilde.type === "utlegg" && <span className="basis-full empty:hidden"><LagtTilMerke type="utlegg" radId={l.kilde.rad.id} /></span>}
               </div>
             ))}
           </div>
         )}
-      </Del>
+        {leggTil("utlegg")}
+      </KortRad>
 
       {visReise && (
-        <Del nr={8} navn={t("timer.attestering.registrering.reise")} sist>
+        <KortRad nr={8} navn={t("timer.attestering.registrering.reise")} sist>
           {reiseLinjer.length === 0 ? tom : (
           <div className="flex flex-col gap-3">
             {reiseLinjer.map((l) => {
@@ -571,7 +661,7 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
               const kanRetteReise = kanAttestere && l.ventende && l.harHandling && !sedel.egneTimer;
               const prosjekt = r.project ? [r.project.internalProjectNumber, r.project.name].filter(Boolean).join(" ") : kort.prosjekt;
               const tekst = [
-                l.linje.fraTid && l.linje.tilTid ? `${l.linje.fraTid}–${l.linje.tilTid}` : t("timer.attestering.registrering.timer", { timer: formaterNorsk(l.linje.timer ?? 0) }),
+                l.linje.fraTid && l.linje.tilTid ? `${l.linje.fraTid}–${l.linje.tilTid}` : t("timer.attestering.registrering.timer", { timer: formaterTimer(l.linje.timer ?? 0) }),
                 l.linje.betegnelse,
                 prosjekt,
                 r.byggeplassNavn ?? null,
@@ -580,10 +670,10 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
               return (
                 <div key={l.nokkel} data-reiselinje={l.nokkel} className="flex flex-col gap-1.5">
                   <ReiseRadMerke rad={r} sedelDato={sedel.dato} />
+                  <span className="empty:hidden"><LagtTilMerke type="reise" radId={r.id} /></span>
                   <div className="flex flex-wrap items-center gap-3">
                     <span data-reise-tekst="" className="tabular-nums text-gray-900">{tekst}</span>
                     <span className="ml-auto flex items-center gap-1.5">
-                      {splittKnapp(l)}
                       {kanRette && l.ventende && l.harHandling && flyttKnapp("reise", r.id)}
                       {kanRetteReise && (
                         <button
@@ -603,7 +693,8 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
             })}
           </div>
           )}
-        </Del>
+          {leggTil("reise")}
+        </KortRad>
       )}
 
       {reiseRett && (
@@ -638,20 +729,15 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
       {sedel.egneTimer && (
         <p className="border-t border-gray-100 px-4 py-2 text-xs text-gray-500">{t("timer.attestering.egneTimer.forklaring")}</p>
       )}
-    </div>
+    </KortMal>
+    </LagtTilProvider>
   );
 }
 
-function Del({ nr, navn, hoyre, sist, children }: { nr: number; navn: string; hoyre?: ReactNode; sist?: boolean; children: ReactNode }) {
-  return (
-    <div data-del={nr} className={`flex items-start gap-3 px-4 py-2 ${sist ? "" : "border-b border-gray-100"}`}>
-      <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-gray-100 text-[11px] font-semibold text-gray-600">{nr}</span>
-      <span className="w-36 shrink-0 font-medium text-gray-900">{navn}</span>
-      <div className="min-w-0 flex-1">{children}</div>
-      {hoyre && <div className="shrink-0">{hoyre}</div>}
-    </div>
-  );
+function tittelTekst(kort: Pick<AttKort, "prosjektnummer" | "prosjekt">): string {
+  return [kort.prosjektnummer, kort.prosjekt].filter(Boolean).join(" · ");
 }
+
 
 const KL = /^([01]\d|2[0-3]):[0-5]\d$/;
 // O19 pkt 23: del 1 av en reise delt ved midnatt slutter 24:00 — gyldig til-tid, aldri fra-tid.
@@ -706,7 +792,7 @@ export function TidFelter({ lagret, tidsrunding, onLagre, onFeil, onEndre }: {
   const [fra, setFra] = useState(startFra);
   const [til, setTil] = useState(startTil);
   const [pause, setPause] = useState(startPause);
-  // Ny verdi fra serveren (lagret retting, ✂, del opp) erstatter feltene.
+  // Ny verdi fra serveren (lagret retting, del opp) erstatter feltene.
   useEffect(() => { setFra(startFra); setTil(startTil); setPause(startPause); }, [startFra, startTil, startPause]);
   const tilbake = () => { setFra(startFra); setTil(startTil); setPause(startPause); };
   const visPause = lagret.pauseMin > 0;
@@ -751,7 +837,7 @@ export function TidFelter({ lagret, tidsrunding, onLagre, onFeil, onEndre }: {
         </span>
       )}
       <span data-utregnet-timer="" className="w-14 font-medium tabular-nums text-gray-900">
-        {t("timer.attestering.registrering.timer", { timer: formaterNorsk(utregnet ?? lagret.timer ?? 0) })}
+        {t("timer.attestering.registrering.timer", { timer: formaterTimer(utregnet ?? lagret.timer ?? 0) })}
       </span>
     </span>
   );
@@ -814,7 +900,7 @@ export function TallFelt({ etikett, verdi, enhet, hoyst = null, onLagre, onEndre
       {enhet && <span className="text-gray-600">{enhet}</span>}
       {hoyst !== null && (
         <span data-testid="maskin-hoyst" className={`text-xs ${over ? "font-medium text-red-600" : "text-gray-500"}`}>
-          {t("timer.maskin.hoyst", { timer: formaterNorsk(hoyst) })}
+          {t("timer.maskin.hoyst", { timer: formaterTimer(hoyst) })}
         </span>
       )}
     </span>
@@ -869,234 +955,5 @@ export function UnderprosjektValg({ eco, valgt, disabled, onVelg }: { eco: reado
         {treff.map((e) => <option key={e.id} value={e.id}>{ecoTekst(e)}</option>)}
       </select>
     </span>
-  );
-}
-
-type MaskinVisning = { id: string; navn: string; timer: number; timerA: number; timerB: number };
-type Forhandsvisning = { timerA: number; timerB: number; maskinPaaA: number; maskiner: MaskinVisning[] };
-type DelingTekst = Record<string, { a: string; b: string }>;
-
-const tallTekst = (n: number) => formaterNorsk(n);
-const lesTall = (tekst: string): number | null => {
-  const t = tekst.trim();
-  if (!/^\d+([.,]\d{1,2})?$/.test(t)) return null;
-  return Number(t.replace(",", "."));
-};
-
-/**
- * «Del opp» ved klokkeslett (bilde 8): del A er jobben som var, del B et eget kort.
- * O15 pkt 1 (plan § 4.16 «s2.ja»): hver maskin står med felt for A og B, fylt ut med serverens
- * forslag. A + B er maskinens timer — retter du den ene, regnes den andre. Varer, tillegg,
- * utlegg og reise blir i A («s3.nei»). O15 pkt 3 (K4): klokkeslettet tolkes (`tolkKlokkeslett`).
- */
-function DelOppSkjema({ sheetId, kortId, tidsrom, eco, naaEco, onAvbryt, onDelt }: {
-  sheetId: string; kortId: string; tidsrom: { fra: string; til: string }; eco: readonly Eco[]; naaEco: string | null; onAvbryt: () => void; onDelt: (kortIdB: string) => void;
-}) {
-  const { t } = useTranslation();
-  const [klTekst, setKlTekst] = useState("");
-  const [klFeil, setKlFeil] = useState(false);
-  const [ecoB, setEcoB] = useState<string | null>(naaEco);
-  const [feil, setFeil] = useState<string | null>(null);
-  const [visning, setVisning] = useState<Forhandsvisning | null>(null);
-  const [deling, setDeling] = useState<DelingTekst>({});
-  const del = trpc.timer.dagsseddel.delJobb.useMutation();
-  const kl = tolkKlokkeslett(klTekst);
-  const gyldig = kl !== null;
-
-  const maskinDeling = (d: DelingTekst) =>
-    (visning?.maskiner ?? []).map((m) => ({ id: m.id, timerA: lesTall(d[m.id]?.a ?? "") ?? -1, timerB: lesTall(d[m.id]?.b ?? "") ?? -1 }));
-  const delingGyldig = maskinDeling(deling).every((d) => d.timerA >= 0 && d.timerB >= 0);
-
-  function forhandsvis(ny: string, medDeling?: DelingTekst) {
-    setFeil(null);
-    if (!medDeling) setVisning(null);
-    del.mutate(
-      { sheetId, kortId, kl: ny, externalCostObjectIdB: ecoB, forhandsvis: true, ...(medDeling ? { maskinDeling: maskinDeling(medDeling) } : {}) },
-      {
-        onSuccess: (d: unknown) => {
-          const v = (d as { forhandsvisning: Forhandsvisning | null }).forhandsvisning;
-          setVisning(v);
-          if (v && !medDeling) setDeling(Object.fromEntries(v.maskiner.map((m) => [m.id, { a: tallTekst(m.timerA), b: tallTekst(m.timerB) }])));
-        },
-        onError: (e: { message: string }) => setFeil(e.message),
-      },
-    );
-  }
-
-  // Forhåndsvisningen kommer når tolkeren gir en gyldig tid (ikke ved 5 tegn), litt etter siste tast.
-  useEffect(() => {
-    // Ugyldig klokkeslett: forhåndsvisningen av forrige tid står ikke igjen.
-    if (!kl) {
-      setVisning(null);
-      setDeling({});
-      return;
-    }
-    const tid = setTimeout(() => forhandsvis(kl), 400);
-    return () => clearTimeout(tid);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- forhandsvis leser state ved kall
-  }, [kl]);
-
-  /** Retter du A, blir B resten — og omvendt (beslutning a: A + B = maskinens timer). */
-  function settDel(m: MaskinVisning, side: "a" | "b", tekst: string) {
-    const tall = lesTall(tekst);
-    const rest = tall === null ? "" : tallTekst(Math.max(0, Math.round((m.timer - tall) * 100) / 100));
-    setDeling((d) => ({ ...d, [m.id]: side === "a" ? { a: tekst, b: rest } : { a: rest, b: tekst } }));
-  }
-
-  function utfor() {
-    if (!kl || !delingGyldig) return;
-    setFeil(null);
-    del.mutate(
-      { sheetId, kortId, kl, externalCostObjectIdB: ecoB, maskinDeling: maskinDeling(deling) },
-      { onSuccess: (d: unknown) => onDelt((d as { kortIdB: string }).kortIdB), onError: (e: { message: string }) => setFeil(e.message) },
-    );
-  }
-
-  const maskinFelt = (m: MaskinVisning, side: "a" | "b") => (
-    <input
-      value={deling[m.id]?.[side] ?? ""}
-      inputMode="decimal"
-      aria-label={t(side === "a" ? "timer.attestering.registrering.maskinTimerA" : "timer.attestering.registrering.maskinTimerB", { maskin: m.navn })}
-      onChange={(e) => settDel(m, side, e.target.value)}
-      // Tomt eller ugyldig felt: ingenting sendes (ingen −1 til serveren), «Del opp» er sperret.
-      onBlur={() => { if (kl && delingGyldig) forhandsvis(kl, deling); }}
-      className="w-16 rounded border border-gray-300 px-2 py-1 text-right text-sm tabular-nums"
-    />
-  );
-
-  return (
-    <div data-del-opp="" className="mx-4 my-2 flex flex-col gap-2 rounded-md border border-gray-200 bg-gray-50 p-3">
-      <label className="flex items-center gap-2">
-        <span className="font-medium text-gray-900">{t("timer.attestering.registrering.delVed")}</span>
-        <input
-          autoFocus
-          value={klTekst}
-          placeholder="11:00"
-          aria-label={t("timer.attestering.registrering.klokkeslett")}
-          onChange={(e) => { setKlTekst(e.target.value); setKlFeil(false); }}
-          onBlur={() => { if (kl) setKlTekst(kl); else setKlFeil(klTekst.trim() !== ""); }}
-          className="w-20 rounded border border-gray-300 px-2 py-1 text-sm tabular-nums"
-        />
-        <span className="text-xs text-gray-500">{t("timer.attestering.registrering.timeneRegnes")}</span>
-      </label>
-      {klFeil && <p data-kl-feil="" className="text-sm text-red-600">{t("timer.attestering.registrering.klokkeslettFeil")}</p>}
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="w-16 font-medium text-gray-900">{t("timer.attestering.registrering.jobbA")}</span>
-        <span className="tabular-nums">
-          {tidsrom.fra}–{kl ?? "…"}
-          {visning && ` · ${formaterNorsk(visning.timerA)} t`}
-        </span>
-        <span className="text-xs text-gray-500">{t("timer.attestering.registrering.somFor")}</span>
-      </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="w-16 font-medium text-gray-900">{t("timer.attestering.registrering.jobbB")}</span>
-        <span className="tabular-nums">
-          {kl ?? "…"}–{tidsrom.til}
-          {visning && ` · ${formaterNorsk(visning.timerB)} t`}
-        </span>
-        <UnderprosjektValg eco={eco} valgt={ecoB} onVelg={setEcoB} />
-      </div>
-      {visning && visning.maskiner.length > 0 && (
-        <div className="flex flex-col gap-1.5 border-t border-gray-200 pt-2">
-          {visning.maskiner.map((m) => (
-            <div key={m.id} data-maskin-deling={m.id} className="flex flex-wrap items-center gap-3">
-              <span className="min-w-[8rem] font-medium text-gray-900">{m.navn}</span>
-              <span className="tabular-nums text-gray-500">{t("timer.attestering.registrering.timer", { timer: formaterNorsk(m.timer) })}</span>
-              <span className="flex items-center gap-1.5">{t("timer.attestering.registrering.jobbA")} {maskinFelt(m, "a")} t</span>
-              <span className="flex items-center gap-1.5">{t("timer.attestering.registrering.jobbB")} {maskinFelt(m, "b")} t</span>
-            </div>
-          ))}
-        </div>
-      )}
-      {feil && <p className="text-sm text-red-600">{feil}</p>}
-      <div className="flex justify-end gap-2">
-        <Button type="button" size="sm" variant="secondary" onClick={onAvbryt}>{t("handling.avbryt")}</Button>
-        <Button type="button" size="sm" disabled={!gyldig || !delingGyldig || del.isPending || !!feil} onClick={utfor}>
-          <Scissors className="mr-1 h-3.5 w-3.5" />
-          {t("timer.attestering.registrering.delOpp")}
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-type T = (k: string, o?: Record<string, unknown>) => string;
-
-/** D2b: teksten på knappen for ett mål — partneren i paret, ellers «underprosjekt · fra–til». */
-function maalTekst(m: FlyttMaal, parRolle: "a" | "b" | undefined, t: T): string {
-  if (parRolle === "a") return t("timer.attestering.registrering.kortB");
-  if (parRolle === "b") return t("timer.attestering.registrering.kortA");
-  return m.navn;
-}
-
-/**
- * D2b: flytteknappen på en linje. I paret «→ Kort B» / «← Kort A»; alene «→ navn» for ett mål,
- * «→ Flytt til ▾» med liste for flere. Ingen mål → ingen knapp.
- */
-function FlyttKnapp({ maal, parRolle, disabled, onVelg }: { maal: readonly FlyttMaal[]; parRolle?: "a" | "b"; disabled?: boolean; onVelg: (m: FlyttMaal) => void }) {
-  const { t } = useTranslation();
-  const [aapen, setAapen] = useState(false);
-  if (maal.length === 0) return null;
-  const stil = "inline-flex h-7 items-center rounded border border-gray-200 bg-white px-2 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50";
-  const tittel = t("timer.attestering.registrering.flytt.tittel");
-  if (maal.length === 1) {
-    const m = maal[0]!;
-    const tekst = parRolle === "a" ? t("timer.attestering.registrering.flytt.tilKortB")
-      : parRolle === "b" ? t("timer.attestering.registrering.flytt.tilKortA")
-      : t("timer.attestering.registrering.flytt.til", { navn: m.navn });
-    return <button type="button" data-flytt-knapp="" title={tittel} disabled={disabled} onClick={() => onVelg(m)} className={stil}>{tekst}</button>;
-  }
-  return (
-    <span className="relative">
-      <button type="button" data-flytt-knapp="" title={tittel} aria-expanded={aapen} disabled={disabled} onClick={() => setAapen((v) => !v)} className={stil}>
-        {t("timer.attestering.registrering.flytt.flyttTil")} ▾
-      </button>
-      {aapen && (
-        <span role="menu" data-flytt-liste="" className="absolute right-0 top-full z-20 mt-1 flex min-w-[12rem] flex-col rounded-md border border-gray-200 bg-white py-1 shadow-lg">
-          {maal.map((m) => (
-            <button key={m.kortId} type="button" role="menuitem" onClick={() => { setAapen(false); onVelg(m); }} className="px-3 py-1.5 text-left text-xs text-gray-800 hover:bg-gray-50">
-              {m.navn}
-            </button>
-          ))}
-        </span>
-      )}
-    </span>
-  );
-}
-
-/** D2b: «Til kort B: [1,00] av 3,00 sekk · 2,00 sekk blir i kort A» med Avbryt og Flytt. */
-function VareFlyttSkjema({ vare, maalNavn, kildeNavn, tekst, opptatt, onTekst, onAvbryt, onFlytt }: {
-  vare: AttVare; maalNavn: string; kildeNavn: string; tekst: string; opptatt: boolean;
-  onTekst: (tekst: string) => void; onAvbryt: () => void; onFlytt: (mengde: number) => void;
-}) {
-  const { t } = useTranslation();
-  const antall = Number(vare.antall);
-  const mengde = lesTall(tekst);
-  const gyldig = mengde !== null && mengde > 0 && mengde <= antall;
-  const enhet = vare.enhet ?? "";
-  return (
-    <div data-vare-flytt="" className="flex flex-wrap items-center gap-2 rounded-md border border-gray-200 bg-gray-50 px-3 py-2">
-      <span className="font-medium text-gray-900">{t("timer.attestering.registrering.flytt.vareTil", { maal: maalNavn })}</span>
-      <input
-        autoFocus
-        value={tekst}
-        inputMode="decimal"
-        aria-label={t("timer.attestering.registrering.flytt.mengde")}
-        onChange={(e) => onTekst(e.target.value)}
-        className="w-16 rounded border border-gray-300 px-2 py-1 text-right text-sm tabular-nums"
-      />
-      <span className="tabular-nums text-gray-700">{t("timer.attestering.registrering.flytt.vareAv", { antall: tallTekst(antall), enhet })}</span>
-      {gyldig && (
-        <span className="tabular-nums text-gray-500">
-          · {t("timer.attestering.registrering.flytt.vareBlir", { rest: tallTekst(Math.round((antall - mengde) * 100) / 100), enhet, kilde: kildeNavn })}
-        </span>
-      )}
-      <span className="ml-auto flex gap-2">
-        <Button type="button" size="sm" variant="secondary" onClick={onAvbryt}>{t("handling.avbryt")}</Button>
-        <Button type="button" size="sm" disabled={!gyldig || opptatt} onClick={() => gyldig && onFlytt(mengde)}>
-          {t("timer.attestering.registrering.flytt.flytt")}
-        </Button>
-      </span>
-    </div>
   );
 }

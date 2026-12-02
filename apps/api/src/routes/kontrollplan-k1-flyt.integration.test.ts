@@ -89,6 +89,8 @@ describe("K1 — Start og kobling bare for punktets flyt", () => {
       data: { id: randomUUID(), projectNumber: NS, name: `${NS} Prosjekt`, primaryOrganizationId: id.orgId },
     });
     id.projectId = project.id;
+    // Kontrollplan-modulen på (modulsperra `krevProsjektModul`, 01.12) — som i et ekte prosjekt med kontrollplan.
+    await prisma.projectModule.create({ data: { projectId: project.id, moduleSlug: "kontrollplan", status: "aktiv" } });
     const annet = await prisma.project.create({
       data: { id: randomUUID(), projectNumber: `${NS}-b`, name: `${NS} Annet`, primaryOrganizationId: null },
     });

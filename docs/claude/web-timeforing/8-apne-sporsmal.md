@@ -10,8 +10,13 @@ B76–B78 (slettede og korrigerte linjer som egen visning, § 4.18) er besvart 2
 B50–B62 (attesteringen, § 4.17) er besvart 2026-11-23 (§ 8.27). B63 og B64 er dekket av B68–B72 (§ 8.27).
 B53 (lesningen) og B79–B85 er besvart 2026-11-24 (§ 8.28).
 B65–B67 (konflikt ved «Del opp») og B86 og B87 (halvdag og firma-fri, dagskort-modus) er besvart 2026-11-24 (§ 8.29).
+B100 (dagvelger også i dagskort-modus) står i § 4.19 D, med bilde. Åpen 2026-11-30. B99 er besvart (A).
+
+B103 og B107 (§ 4.21 D) er åpne; B105, B106 og B108 er avgjort av punkt 1–6 (endelig vedtak 2026-11-30, malen er kortene A og B). B110 (telefonens deling som par på web) står i [mobil-timeforing-plan.md § 9.6](../mobil-timeforing-plan.md).
+B101–B102 (månedsoversikt i attesteringen) står i § 4.20 D, med bilde. Åpne 2026-11-30.
 B88 (sperren mellom to kort attestanten selv kan rette) er besvart med ja 2026-11-24 (§ 8.30).
-**Ingen åpne spørsmål.** Neste nummer er B89.
+B89–B91 (telefonen og GPS-veien) er besvart 2026-11-24 med ja, ja for alle fem regler og ja ([mobil-timeforing-plan.md § 5](../mobil-timeforing-plan.md)).
+**Åpne: B92 og B93.** Begge står i [mobil-timeforing-plan.md § 5](../mobil-timeforing-plan.md) og gjelder også web: B92 (én aktivitet pr. kort, vist i kortets hode) og B93 (attestert linje stengt for arbeideren også på PC). Neste nummer er B94.
 
 Kontrollspørsmålet om overføring til annet kontor er besvart
 (§ 8.22 punkt 2: «Ja, samme regel»).

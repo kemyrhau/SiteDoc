@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { router, protectedProcedure } from "../trpc/trpc";
 import { verifiserProsjektmedlem } from "../trpc/tilgangskontroll";
+import { krevProsjektModul } from "../services/modul/krevProsjektModul";
 import { verifiserByggeplassIProsjekt } from "../services/tegningVakt";
 
 export const kontraktRouter = router({
@@ -32,6 +33,7 @@ export const kontraktRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       await verifiserProsjektmedlem(ctx.userId, input.projectId);
+      await krevProsjektModul(input.projectId, "okonomi");
       // ORDRE 29 #14: byggeplassen MÅ tilhøre prosjektet.
       if (input.byggeplassId) {
         await verifiserByggeplassIProsjekt(ctx.prisma, input.byggeplassId, input.projectId);
@@ -71,6 +73,7 @@ export const kontraktRouter = router({
         select: { projectId: true },
       });
       await verifiserProsjektmedlem(ctx.userId, kontrakt.projectId);
+      await krevProsjektModul(kontrakt.projectId, "okonomi");
       // ORDRE 29 #14: ny byggeplass MÅ tilhøre kontraktens prosjekt. `null` = fjern, ingen sjekk.
       if (data.byggeplassId) {
         await verifiserByggeplassIProsjekt(ctx.prisma, data.byggeplassId, kontrakt.projectId);
@@ -92,6 +95,7 @@ export const kontraktRouter = router({
         select: { projectId: true },
       });
       await verifiserProsjektmedlem(ctx.userId, kontrakt.projectId);
+      await krevProsjektModul(kontrakt.projectId, "okonomi");
       // Fjern kontrakt-kobling fra faggrupper og dokumenter først
       await ctx.prisma.faggruppe.updateMany({
         where: { kontraktId: input.id },

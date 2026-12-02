@@ -14,6 +14,7 @@ import { SonetonetSidehode } from "@/components/layout/SonetonetSidehode";
 import { DashbordPanel } from "@/components/paneler/DashbordPanel";
 import { useToppbarFiltre } from "@/hooks/useToppbarFiltre";
 import { prosjektOnboardingWizard } from "@/lib/onboarding-wizard";
+import { lesTilgang, type TilgangEtterOpprett } from "@/lib/prosjekt-tilgang-linje";
 
 export default function ProsjektOversikt() {
   useToppbarFiltre({ byggeplass: false });
@@ -28,12 +29,26 @@ export default function ProsjektOversikt() {
     { projectId: params.prosjektId },
     { enabled: !!params.prosjektId },
   );
+  const { data: erFirmaAdmin } = trpc.prosjekt.erFirmaAdmin.useQuery(
+    { projectId: params.prosjektId },
+    { enabled: !!params.prosjektId },
+  );
   const utils = trpc.useUtils();
   const gjenapneMutation = trpc.prosjekt.settLivssyklus.useMutation({
     onSuccess: () => {
       void utils.prosjekt.hentMedId.invalidate({ id: params.prosjektId });
     },
   });
+
+  // Linja etter prosjektopprettelse: tallene kommer i adressen fra nytt-prosjekt, vises
+  // én gang og fjernes fra adressen (ingen toast/banner, ingen linje ved 0).
+  const [tilgangEtterOpprett, setTilgangEtterOpprett] = useState<TilgangEtterOpprett | null>(null);
+  useEffect(() => {
+    const lest = lesTilgang(window.location.search);
+    if (!lest) return;
+    setTilgangEtterOpprett(lest);
+    router.replace(`/dashbord/${params.prosjektId}`);
+  }, [params.prosjektId, router]);
 
   const [merMenyAapen, setMerMenyAapen] = useState(false);
   const merRef = useRef<HTMLDivElement>(null);
@@ -66,6 +81,9 @@ export default function ProsjektOversikt() {
       (m.user?.id === session?.user?.id || m.user?.email === session?.user?.email) &&
       (m.role === "admin" || m.role === "owner"),
   );
+  // Runde 26 funn 3: firmaadmin for prosjektets eget firma åpner Prosjektinnstillinger (serveren
+  // slipper firmaadmin inn i verifiserAdmin; firma-grensen sjekkes der).
+  const kanAapneInnstillinger = erAdmin || erFirmaAdmin === true;
 
   // Prøveperiode: basert på trialExpiresAt, fallback til createdAt + 30 dager
   const harFirma = !!(prosjekt as unknown as { projectOrganizations?: unknown[] }).projectOrganizations?.length;
@@ -229,7 +247,7 @@ export default function ProsjektOversikt() {
               {merMenyAapen && (
                 <div className="absolute right-0 top-full z-50 mt-1 w-52 rounded-lg border border-gray-200 bg-white py-1 shadow-xl">
                   <KnappMedForklaring
-                    sperret={!erAdmin}
+                    sperret={!kanAapneInnstillinger}
                     forklaring={t("sperret.kreverProsjektAdmin")}
                     wrapperKlasse="relative flex w-full"
                   >
@@ -238,7 +256,7 @@ export default function ProsjektOversikt() {
                         setMerMenyAapen(false);
                         router.push("/dashbord/oppsett");
                       }}
-                      disabled={!erAdmin}
+                      disabled={!kanAapneInnstillinger}
                       className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <Settings className="h-4 w-4" />
@@ -299,6 +317,18 @@ export default function ProsjektOversikt() {
         {prosjekt.members.length > 0 && (
           <Card>
             <h3 className="mb-3 text-sm font-medium text-gray-500">{t("dashbord.medlemmer")}</h3>
+            {tilgangEtterOpprett && (
+              <p className="-mt-2 mb-3 text-xs text-gray-500">
+                {[
+                  tilgangEtterOpprett.lagtTil > 0 &&
+                    t("prosjekt.tilgangEtterOpprett.lagtTil", { count: tilgangEtterOpprett.lagtTil }),
+                  tilgangEtterOpprett.avdeling > 0 &&
+                    t("prosjekt.tilgangEtterOpprett.avdeling", { count: tilgangEtterOpprett.avdeling }),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            )}
             <div className="divide-y divide-gray-100">
               {(prosjekt.members as Array<{
                 id: string;

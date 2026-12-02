@@ -52,7 +52,6 @@ vi.mock("next/link", () => ({ default: ({ href, children, ...r }: { href: string
 vi.mock("@/components/ui/KolonneVelger", () => ({
   KolonneVelger: (p: Record<string, unknown>) => { h.velger.props = p; return null; },
 }));
-vi.mock("@/components/timer/SplittRadModal", () => ({ SplittRadModal: () => <div>splitt-modal</div> }));
 vi.mock("@/components/attestering/ReiseRadMerke", () => ({ ReiseRadMerke: () => <span>reise-merke</span> }));
 vi.mock("@/components/attestering/RedigerRadModal", () => ({ RedigerRadModal: () => <div>rediger-modal</div> }));
 vi.mock("@/components/SignertLenke", () => ({
@@ -64,7 +63,8 @@ vi.mock("@/components/SignertBilde", () => ({
 
 import { AttesteringTabell } from "@/components/attestering/AttesteringTabell";
 import { byggAttesteringModell, type AttDeps, type AttSedel, type AttTimer } from "@/components/attestering/attestering-tabell";
-import { attesterteMedUkevarsel, dagKanTrekkes, ukeTall, type AttUke } from "@/components/attestering/ukelinje";
+import { attesterteMedUkevarsel, dagKanTrekkes, type AttUke } from "@/components/attestering/ukelinje";
+import { formaterTimer } from "@/lib/tallformat";
 import { beregnUkeregnestykke } from "@sitedoc/shared";
 
 const deps: AttDeps = {
@@ -159,11 +159,11 @@ describe("A4 — ukelinja i «Etter ansatt»", () => {
     expect(linje).toBeTruthy();
     expect(linje.textContent).toContain("Kari Nordmann");
     expect(linje.textContent).toContain('timer.attestering.uke.label{"nr":47}');
-    expect(linje.querySelector("[data-ukesum]")?.textContent).toBe('timer.attestering.tabell.uke.sum{"sum":"36,5","norm":"37,5"}');
+    expect(linje.querySelector("[data-ukesum]")?.textContent).toBe('timer.attestering.tabell.uke.sum{"sum":"36,50","norm":"37,50"}');
     const merker = Array.from(linje.querySelectorAll('[data-ukevarsel="gul"]')).map((m) => m.textContent);
     expect(merker).toEqual([
-      'timer.attestering.tabell.uke.underNorm{"timer":"1,0"}',
-      'timer.attestering.tabell.uke.kanTrekkes{"timer":"1,0","overtid":"2,5"}',
+      'timer.attestering.tabell.uke.underNorm{"timer":"1,00"}',
+      'timer.attestering.tabell.uke.kanTrekkes{"timer":"1,00","overtid":"2,50"}',
     ]);
     expect(linje.querySelector("[data-uke-saa-langt]")).toBeNull();
   });
@@ -171,7 +171,7 @@ describe("A4 — ukelinja i «Etter ansatt»", () => {
   it("dagsmerket «N t kan trekkes» står bare på tirsdagen, med dagens tall", () => {
     const { container } = vis(ukeSedler(lagUke()));
     const treff = Array.from(container.querySelectorAll("span")).filter((e) => e.children.length === 0 && e.textContent?.startsWith(DAG_MERKE));
-    expect(treff.map((e) => e.textContent)).toEqual([`${DAG_MERKE}{"timer":"1,0"}`]);
+    expect(treff.map((e) => e.textContent)).toEqual([`${DAG_MERKE}{"timer":"1,00"}`]);
     expect(dagKanTrekkes(lagUke(), DATOER[1]!)).toBe(1);
     expect(DATOER.filter((d) => d !== DATOER[1]).map((d) => dagKanTrekkes(lagUke(), d))).toEqual([0, 0, 0, 0]);
   });
@@ -217,7 +217,7 @@ describe("A4 — ukelinja i «Etter ansatt»", () => {
     expect(attesterteMedUkevarsel([{ dato: DATOER[1]!, uke: null }])).toEqual([]);
   });
 
-  it("ukeTall: én desimal, to når den andre trengs, komma", () => {
-    expect([ukeTall(1), ukeTall(36.5), ukeTall(0.25), ukeTall(37.5)]).toEqual(["1,0", "36,5", "0,25", "37,5"]);
+  it("ukelinjas tall følger desimalregelen (timer to desimaler, komma)", () => {
+    expect([1, 36.5, 0.25, 37.5].map((n) => formaterTimer(n, "nb"))).toEqual(["1,00", "36,50", "0,25", "37,50"]);
   });
 });

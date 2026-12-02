@@ -25,6 +25,7 @@ import {
   byggStatusEtiketter,
 } from "@/lib/timer-rapport-eksport";
 import { TimerRadTabell, type TimerRadTabellRad } from "@/components/timer/TimerRadTabell";
+import { tallICelle } from "@/lib/tallformat";
 import { useTabelloppsett } from "@/hooks/useTabelloppsett";
 
 /**
@@ -137,15 +138,15 @@ export function TimerRapportDetaljer({
       case "tilTid":
         return r.tilTid ?? "";
       case "timer":
-        return r.timer !== null ? formaterNorsk(r.timer) : "";
+        return r.timer !== null ? tallICelle("timer", r.timer) : "";
       case "maskintimer":
-        return r.maskintimer !== null ? formaterNorsk(r.maskintimer) : "";
+        return r.maskintimer !== null ? tallICelle("maskintimer", r.maskintimer) : "";
       case "antall":
-        return r.antall !== null ? String(r.antall) : "";
+        return r.antall !== null ? tallICelle("antall", r.antall) : "";
       case "belop":
         return r.belop !== null ? formaterNorsk(r.belop) : "";
       case "mengde":
-        return r.mengde !== null ? formaterNorsk(r.mengde) : "";
+        return r.mengde !== null ? tallICelle("mengde", r.mengde) : "";
       case "enhet":
         return r.enhet ?? "";
       case "lonnsartType":
@@ -186,7 +187,8 @@ export function TimerRapportDetaljer({
     if (!felt) return "";
     const verdi = sub[felt];
     if (verdi === null) return "";
-    return felt === "antall" ? String(verdi) : formaterNorsk(verdi);
+    // Desimalregelen: timer to desimaler, antall én; beløp som før.
+    return tallICelle(felt, verdi);
   }
 
   // Første tekst-kolonne subtotalen kan henge etiketten sin på (etter dato/ansatt).

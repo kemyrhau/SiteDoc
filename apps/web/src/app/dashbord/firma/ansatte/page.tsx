@@ -338,9 +338,15 @@ function InviterModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-md rounded-lg bg-white shadow-xl">
-        <div className="flex items-center justify-between border-b border-gray-200 px-5 py-3">
+    // Runde 26 (Kenneth: «mangler scroll»): innholdet ruller innenfor skjermhøyden, knapperaden står
+    // fast nederst og løftes over testpanelet (`--sitedoc-bunn-dekket`, samme kontrakt som resten av appen).
+    <div
+      data-ansatt-dialog=""
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      style={{ paddingBottom: "calc(1rem + var(--sitedoc-bunn-dekket, 0px))" }}
+    >
+      <div className="flex max-h-full w-full max-w-md flex-col rounded-lg bg-white shadow-xl">
+        <div className="flex flex-shrink-0 items-center justify-between border-b border-gray-200 px-5 py-3">
           <h2 className="text-base font-semibold text-gray-900">
             {t("firma.ansatte.inviter.tittel")}
           </h2>
@@ -352,7 +358,8 @@ function InviterModal({
             <X className="h-4 w-4" />
           </button>
         </div>
-        <form onSubmit={handleSubmit} className="space-y-4 px-5 py-4">
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+          <div data-dialog-innhold="" className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
           <p className="text-sm text-gray-500">
             {t("firma.ansatte.inviter.beskrivelse")}
           </p>
@@ -462,7 +469,9 @@ function InviterModal({
             <p className="text-sm text-red-500">{inviter.error.message}</p>
           )}
 
-          <div className="flex justify-end gap-2 border-t border-gray-200 pt-3">
+          </div>
+
+          <div data-dialog-knapper="" className="flex shrink-0 justify-end gap-2 border-t border-gray-200 px-5 py-3">
             <button
               type="button"
               onClick={onLukk}
@@ -623,8 +632,14 @@ function RedigerModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="flex max-h-[90vh] w-full max-w-md flex-col rounded-lg bg-white shadow-xl">
+    // Runde 26 (Kenneth: «mangler scroll»): innholdet ruller innenfor skjermhøyden, knapperaden står
+    // fast nederst og løftes over testpanelet (`--sitedoc-bunn-dekket`, samme kontrakt som resten av appen).
+    <div
+      data-ansatt-dialog=""
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      style={{ paddingBottom: "calc(1rem + var(--sitedoc-bunn-dekket, 0px))" }}
+    >
+      <div className="flex max-h-full w-full max-w-md flex-col rounded-lg bg-white shadow-xl">
         <div className="flex flex-shrink-0 items-center justify-between border-b border-gray-200 px-5 py-3">
           <h2 className="text-base font-semibold text-gray-900">
             {t("firma.ansatte.rediger.tittel")}
@@ -637,7 +652,8 @@ function RedigerModal({
             <X className="h-4 w-4" />
           </button>
         </div>
-        <form onSubmit={handleSubmit} className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+          <div data-dialog-innhold="" className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
           <div>
             <label className="mb-1 block text-sm font-medium text-gray-700">
               {t("firma.ansatte.inviter.navn")}
@@ -859,7 +875,9 @@ function RedigerModal({
             <p className="text-sm text-red-500">{feilmelding}</p>
           )}
 
-          <div className="flex justify-end gap-2 border-t border-gray-200 pt-3">
+          </div>
+
+          <div data-dialog-knapper="" className="flex shrink-0 justify-end gap-2 border-t border-gray-200 px-5 py-3">
             <button
               type="button"
               onClick={onLukk}

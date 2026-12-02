@@ -190,7 +190,7 @@ describe("w3a — vinduene arver jobben", () => {
     fireEvent.click(within(dialog).getAllByRole("button")[0]!);
     fireEvent.click(within(dialog).getByText(/Gravemaskin G-12/));
     // Jobb 2 har 1 t arbeid og gravemaskinen m1 på 1 t fra før: høyst 0 t.
-    expect(within(dialog).getByTestId("maskin-hoyst").textContent).toContain('"timer":"0,0"');
+    expect(within(dialog).getByTestId("maskin-hoyst").textContent).toContain('"timer":"0,00"');
     fireEvent.change(dialog.querySelector('input[type="number"]')!, { target: { value: "0.5" } });
     // Over høyst: lagre er sperret.
     expect(within(dialog).getByRole("button", { name: "handling.lagre" })).toHaveProperty("disabled", true);
@@ -303,9 +303,13 @@ describe("w3a — vinduene arver jobben", () => {
     });
   });
 
-  it("«+ Tillegg/Utlegg» → tillegg: stedet arves og kort-id sendes", () => {
+  // Prosjektkort-kobling (Kenneth 2026-11-30: «Ja, bestill runden»): tillegg og utlegg fra jobben
+  // kobles til jobbens første arbeidsrad (r2), som maskin og vare — uten velger.
+  it("«+ Tillegg» (rad 6) → tillegg: stedet arves, kort-id sendes og jobbens arbeidsrad kobles", () => {
     rendre();
-    fraJobb2("timer.prosjektkort.leggTil");
+    fraJobb2("timer.kortMal.nyttTillegg");
+    // Runde 22 (c2): velgeren fra rad 6 viser bare tilleggene.
+    expect(screen.queryByText("Parkering")).toBeNull();
     fireEvent.click(screen.getByText("Smusstillegg"));
     const dialog = screen.getByRole("dialog");
     utenStedsfelt(dialog);
@@ -313,9 +317,25 @@ describe("w3a — vinduene arver jobben", () => {
     expect(h.kall.at(-1)?.input).toMatchObject({
       projectId: "p1",
       kortId: "k2",
+      sheetTimerId: "r2",
       externalCostObjectId: "e1",
       byggeplassId: "b1",
     });
+  });
+
+  it("«+ Utlegg» (rad 7) → utlegg: kort-id sendes og jobbens arbeidsrad kobles, uten velger", () => {
+    rendre();
+    fraJobb2("timer.kortMal.nyttUtlegg");
+    expect(screen.queryByText("Smusstillegg")).toBeNull();
+    fireEvent.click(screen.getByText("Parkering"));
+    const dialog = screen.getByRole("dialog");
+    utenStedsfelt(dialog);
+    fireEvent.change(dialog.querySelector('input[inputmode="decimal"], input[type="number"], input[type="text"]')!, {
+      target: { value: "120" },
+    });
+    fireEvent.submit(dialog.querySelector("form")!);
+    expect(h.kall.at(-1)?.sti).toBe("timer.dagsseddel.tilfoyUtleggRad");
+    expect(h.kall.at(-1)?.input).toMatchObject({ projectId: "p1", kortId: "k2", sheetTimerId: "r2" });
   });
 
   it("«+ Reise»: jobbens prosjekt og byggeplass står som tekst (O12 pkt 3), underprosjektet forvalgt (S6 A)", () => {
@@ -446,7 +466,7 @@ describe("O5 A — «+ Maskin» trekker fra maskintid ført på jobben (§ 8.22,
   it("førermaskin med Volvo 3 t ført: forslaget er 3 t (som høyst)", () => {
     const dialog = jobb6t([{ ...m1, timer: "3" }]);
     expect(forslagFor(dialog, /Gravemaskin G-12/)).toBe("3");
-    expect(within(dialog).getByTestId("maskin-hoyst").textContent).toContain('"timer":"3,0"');
+    expect(within(dialog).getByTestId("maskin-hoyst").textContent).toContain('"timer":"3,00"');
   });
 
   it("to maskiner ført (Volvo 3 t + Heatwork 1,5 t): forslaget er 1,5 t; maskinen uten jobb (m0) teller ikke", () => {
@@ -457,7 +477,7 @@ describe("O5 A — «+ Maskin» trekker fra maskintid ført på jobben (§ 8.22,
     ]);
     expect(forslagFor(dialog, /Gravemaskin G-12/)).toBe("1.5");
     // Høyst trekker bare fra førermaskinene: 6 − 3 = 3 t.
-    expect(within(dialog).getByTestId("maskin-hoyst").textContent).toContain('"timer":"3,0"');
+    expect(within(dialog).getByTestId("maskin-hoyst").textContent).toContain('"timer":"3,00"');
   });
 
   it("aldri under 0: maskiner ført for mer enn jobbens arbeid gir tomt felt, ikke minus", () => {

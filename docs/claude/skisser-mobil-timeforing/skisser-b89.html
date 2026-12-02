@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<title>Skisse — eksempeldagen ført for hånd på telefonen (prosjektkort-modus)</title>
+<!--
+  FORSLAG (Fabel 2026-11-24, revisjon 2), ikke bygget. Kilde for b89-ny-dag.png (mobil-timeforing-plan.md § 3).
+  Forenklet skisse, ikke skjermbilde. Øverste rad er tegnet etter koden på develop @ bcf29423
+  (bekreft-dag.tsx:1453-1513, 2281-2295; prosjektkort.tsx:378-385; ProsjektkortDagsoversikt.tsx:721-849;
+  kort/[projectId].tsx:576-597; tilleggUtleggSkriv.ts:40-43).
+  Nederste rad er forslaget: samme mønster som web (RegistrerTimerKnapp.tsx:101-136, dagsseddel.ts:2982-3056,
+  JobbSkjema.tsx:538-544 og 694-735, page.tsx:964-990 og 2446-2508).
+  Navn, tider og tall er eksempler (planen § 1).
+  Tegnet med Chrome uten vindu, og beskåret til innholdet:
+    "Google Chrome" --headless=new --hide-scrollbars --force-device-scale-factor=2 \
+      --window-size=1260,2600 --screenshot=b89-ny-dag.png "file://…/skisser-b89.html"
+-->
+<link rel="stylesheet" href="skisser.css">
+</head>
+<body><div class="ark">
+<h1>Eksempeldagen ført for hånd på telefonen — tre kort, tre aktiviteter</h1>
+<div class="under">Firma i prosjektkort-modus. Forenklet skisse, ikke skjermbilde. Navn og tall er eksempler (planen § 1).</div>
+
+<div class="rad-tittel"><span class="et">I DAG</span><span class="tx">Hvert nytt kort føres i skjemaet «Bekreft dagen». Tillegg og utlegg føres på en egen skjerm, uten kortets id.</span><span class="tall">kostnad kan havne på feil kort</span></div>
+<div class="rad">
+  <div class="kol"><div class="steg"><span class="n">1</span>«+» åpner «Bekreft dagen». Verdiene er fylt inn, men ingenting er lagret.</div>
+    <div class="tlf"><div class="topp"><span class="l">‹ Ikke nå</span><span class="t">Bekreft dagen</span><span></span></div>
+      <div class="sum">tir 24. nov · Arbeid 7,5 t · norm 7,5 t</div>
+      <div class="boks"><div class="o">Prosjekt · byggeplass · aktivitet — gjelder hele dagen</div>
+        <div class="linje" style="border:0;margin:0"><span><b>Skolegården</b><br>Parkveien 12 · Anleggsarbeid</span><span class="l" style="color:#2563eb;font-weight:600">Endre</span></div></div>
+      <div class="kort">
+        <div class="to"><div class="felt"><span class="e">Fra</span>07:00</div><div class="felt"><span class="e">Til</span>15:00</div></div>
+        <div class="u" style="margin-top:5px">Arbeid 7,5 t (regnet ut — ikke et felt)</div>
+        <div class="chips"><span class="chip valgt">Timelønn</span><span class="chip">Overtid 50 %</span></div>
+        <div class="felt tom"><span>Hva gjorde du?</span></div>
+        <div class="legg">+ Maskin &nbsp;·&nbsp; + Varer</div></div>
+      <div class="merk">For 4 timer må Til settes til 11:30 for hånd. Aktiviteten endres i boksen øverst og gjelder hele skjemaet.</div>
+      <div class="btn">Bekreft og lagre</div></div></div>
+  <div class="pil">→</div>
+  <div class="kol"><div class="steg"><span class="n">2</span>Kort 2: «+ Nytt prosjektkort» åpner «Bekreft dagen» på nytt.</div>
+    <div class="tlf"><div class="topp"><span class="l">‹ Ikke nå</span><span class="t">Bekreft dagen</span><span></span></div>
+      <div class="sum">tir 24. nov (låst) · Arbeid 2,5 t</div>
+      <div class="boks"><div class="o">Prosjekt · byggeplass · aktivitet — gjelder hele dagen</div>
+        <div class="linje" style="border:0;margin:0"><span><b>Skolegården</b><br>Parkveien 12 · Steinlegging</span><span class="l" style="color:#2563eb;font-weight:600">Endre</span></div></div>
+      <div class="kort">
+        <div class="to"><div class="felt"><span class="e">Fra</span>11:30</div><div class="felt"><span class="e">Til</span>14:00</div></div>
+        <div class="etikett">Underprosjekt</div>
+        <div class="chips" style="margin-top:3px"><span class="chip">Ingen</span><span class="chip valgt">E-014 Ekstra kantstein</span></div>
+        <div class="chips"><span class="chip valgt">Timelønn</span><span class="chip">Overtid 50 %</span></div>
+        <div class="felt"><span>Satt kantstein, felt B</span></div>
+        <div class="legg">+ Maskin &nbsp;·&nbsp; + Varer</div></div>
+      <div class="merk">Fra er forrige korts til-tid. Tillegg og utlegg kan ikke føres her.</div>
+      <div class="btn">Bekreft og lagre</div></div></div>
+  <div class="pil">→</div>
+  <div class="kol"><div class="steg"><span class="n">3</span>Dagen: tre kort med linjer. Hodet viser ikke aktiviteten.</div>
+    <div class="tlf"><div class="topp"><span class="l">‹ Timer</span><span class="t">tir 24. nov</span><span></span></div>
+      <div class="sum">7,5 av 7,5 t · Kladd</div>
+      <div class="kort"><div class="h"><span>Skolegården</span><span>4,0 t</span></div><div class="u">Parkveien 12</div>
+        <div class="linje"><span>07:00–11:30 · Timelønn</span><span class="v">4,0 t</span></div>
+        <div class="linje kost"><span><span class="ty">↳</span> Gravemaskin CAT 308</span><span class="v">3,0 t</span></div>
+        <div class="linje kost"><span><span class="ty">↳</span> Drensrør 110 mm</span><span class="v">12 m</span></div></div>
+      <div class="kort"><div class="h"><span>Skolegården</span><span>2,5 t</span></div><div class="u">Parkveien 12 · E-014 Ekstra kantstein · Tillegg 1</div>
+        <div class="linje"><span>11:30–14:00 · Timelønn</span><span class="v">2,5 t</span></div>
+        <div class="linje kost"><span><span class="ty">↳</span> Kantstein granitt</span><span class="v">18 m</span></div></div>
+      <div class="kort"><div class="h"><span>Torget</span><span>1,0 t</span></div><div class="u">Storgata 3 · Utlegg 1</div>
+        <div class="linje"><span>14:00–15:00 · Timelønn</span><span class="v">1,0 t</span></div>
+        <div class="linje kost"><span><span class="ty">↳</span> Vibroplate</span><span class="v">1,0 t</span></div></div>
+      <div class="kort"><div class="h"><span>Dagen</span></div>
+        <div class="linje kost"><span>Reise · Tur 06:30–07:00</span><span class="v">0,5 t</span></div>
+        <div class="linje kost"><span>Reise · Retur 15:00–15:30</span><span class="v">0,5 t</span></div></div>
+      <div class="btn">Send dagen</div></div></div>
+  <div class="pil">→</div>
+  <div class="kol"><div class="steg"><span class="n">4</span>Tillegg og utlegg: egen skjerm for kortet. Lagres uten kortets id.</div>
+    <div class="tlf"><div class="topp"><span class="l">‹ tir 24. nov</span><span class="t">Skolegården</span><span></span></div>
+      <div class="sum">Parkveien 12 · E-014 Ekstra kantstein</div>
+      <div class="kort"><div class="h"><span>Tillegg</span></div>
+        <div class="linje"><span>Smusstillegg</span><span class="v">2,5 t</span></div>
+        <div class="legg">+ Tillegg</div></div>
+      <div class="kort"><div class="h"><span>Utlegg</span></div>
+        <div class="legg" style="margin-top:3px">+ Utlegg</div></div>
+      <div class="merk">Linja lagres med byggeplass og underprosjekt. Serveren legger den på det eldste kortet med samme sted.</div>
+      <div class="merk galt"><b>Varianten</b> (kort 2 uten underprosjekt, altså samme sted som kort 1): smusstillegget havner på kort 1 (Graving), ikke kort 2 (Steinlegging). Lest ut av koden, ikke kjørt.</div></div></div>
+</div>
+
+<div class="rad-tittel"><span class="et ja">ETTER PLANEN</span><span class="tx">Som på PC: kortet er skjemaet, det er forhåndsutfylt, og alt som hører til jobben, føres i kortet.</span><span class="tall ja">kostnaden står i kortet den hører til</span></div>
+<div class="rad">
+  <div class="kol"><div class="steg"><span class="n">1</span>«+»: dagen er lagret, og kort 1 står åpent med det samme som PC fyller inn.</div>
+    <div class="tlf"><div class="topp"><span class="l">‹ Timer</span><span class="t">tir 24. nov</span><span></span></div>
+      <div class="sum">7,5 av 7,5 t · Kladd</div>
+      <div class="kort aapen"><div class="h"><span>Skolegården</span><span class="lenke">Bytt</span></div><div class="u">2041 · Parkveien 12</div>
+        <div class="etikett">Underprosjekt</div>
+        <div class="chips" style="margin-top:3px"><span class="chip valgt">Ingen</span><span class="chip">E-014 Ekstra kantstein</span></div>
+        <div class="felt"><span class="e">Aktivitet</span>Anleggsarbeid ▾</div>
+        <div class="fire"><div class="felt"><span class="e">Fra</span>07:00</div><div class="felt"><span class="e">Til</span>15:00</div><div class="felt"><span class="e">Pause</span>30</div><div class="felt"><span class="e">Timer</span>7,5</div></div>
+        <div class="kilde">fra firmaets arbeidstid</div>
+        <div class="chips"><span class="chip valgt">Timelønn</span><span class="chip">Overtid 50 %</span></div>
+        <div class="felt tom"><span>Hva gjorde du?</span></div>
+        <div class="legg">+ Reise &nbsp;·&nbsp; + Maskin &nbsp;·&nbsp; + Vare &nbsp;·&nbsp; + Tillegg/utlegg</div></div>
+      <div class="legg">+ Registrer timer</div>
+      <div class="merk ok">Tomt er bare underprosjekt og «Hva gjorde du?» — som på PC.</div></div></div>
+  <div class="pil">→</div>
+  <div class="kol"><div class="steg"><span class="n">2</span>Skriv 4 i Timer: Til blir 11:30. Maskin, vare og reise føres i kortet.</div>
+    <div class="tlf"><div class="topp"><span class="l">‹ Timer</span><span class="t">tir 24. nov</span><span></span></div>
+      <div class="sum">4,0 av 7,5 t · sum i dag 4,5 t · Kladd</div>
+      <div class="kort aapen"><div class="h"><span>Skolegården</span><span>4,0 t</span></div><div class="u">2041 · Parkveien 12</div>
+        <span class="akt">Graving</span>
+        <div class="fire"><div class="felt"><span class="e">Fra</span>07:00</div><div class="felt"><span class="e">Til</span>11:30</div><div class="felt"><span class="e">Pause</span>30</div><div class="felt hev"><span class="e">Timer</span>4</div></div>
+        <div class="chips"><span class="chip valgt">Timelønn</span><span class="chip">Overtid 50 %</span></div>
+        <div class="felt"><span>Gravd grøft for drensrør</span></div>
+        <div class="linje kost"><span><span class="ty">Reise</span> · Tur 06:30–07:00</span><span class="v">0,5 t</span></div>
+        <div class="linje kost"><span><span class="ty">Maskin</span> · Gravemaskin CAT 308</span><span class="v">3,0 t</span></div>
+        <div class="linje kost"><span><span class="ty">Vare</span> · Drensrør 110 mm</span><span class="v">12 m</span></div>
+        <div class="legg">+ Reise &nbsp;·&nbsp; + Maskin &nbsp;·&nbsp; + Vare &nbsp;·&nbsp; + Tillegg/utlegg</div></div>
+      <div class="legg">+ Registrer timer</div>
+      <div class="merk ok">Hvert felt lagres når du går ut av det. Virker uten nett.</div></div></div>
+  <div class="pil">→</div>
+  <div class="kol"><div class="steg"><span class="n">3</span>«+ Registrer timer»: kort 2 åpnes fra 11:30 med egen kort-id.</div>
+    <div class="tlf"><div class="topp"><span class="l">‹ Timer</span><span class="t">tir 24. nov</span><span></span></div>
+      <div class="sum">6,5 av 7,5 t · sum i dag 7,0 t · Kladd</div>
+      <div class="kort"><div class="h"><span>Skolegården</span><span>4,0 t</span></div><div class="u">Parkveien 12 · 07:00–11:30</div><span class="akt">Graving</span></div>
+      <div class="kort aapen"><div class="h"><span>Skolegården</span><span>2,5 t</span></div><div class="u">2041 · Parkveien 12</div>
+        <div class="etikett">Underprosjekt</div>
+        <div class="chips" style="margin-top:3px"><span class="chip">Ingen</span><span class="chip valgt">E-014 Ekstra kantstein</span></div>
+        <div class="felt"><span class="e">Aktivitet</span>Steinlegging ▾</div>
+        <div class="fire"><div class="felt"><span class="e">Fra</span>11:30</div><div class="felt"><span class="e">Til</span>14:00</div><div class="felt"><span class="e">Pause</span>0</div><div class="felt"><span class="e">Timer</span>2,5</div></div>
+        <div class="kilde">fra slutten på forrige jobb</div>
+        <div class="chips"><span class="chip valgt">Timelønn</span><span class="chip">Overtid 50 %</span></div>
+        <div class="felt"><span>Satt kantstein, felt B</span></div>
+        <div class="linje kost"><span><span class="ty">Vare</span> · Kantstein granitt</span><span class="v">18 m</span></div>
+        <div class="linje kost"><span><span class="ty">Tillegg</span> · Smusstillegg</span><span class="v">2,5 t</span></div>
+        <div class="legg">+ Reise &nbsp;·&nbsp; + Maskin &nbsp;·&nbsp; + Vare &nbsp;·&nbsp; + Tillegg/utlegg</div></div>
+      <div class="legg">+ Registrer timer</div></div></div>
+  <div class="pil">→</div>
+  <div class="kol"><div class="steg"><span class="n">4</span>Dagen: tre kort. Kostnaden står i kortet den hører til.</div>
+    <div class="tlf"><div class="topp"><span class="l">‹ Timer</span><span class="t">tir 24. nov</span><span></span></div>
+      <div class="sum">7,5 av 7,5 t · sum i dag 8,5 t · Kladd</div>
+      <div class="kort"><div class="h"><span>Skolegården</span><span>4,0 t</span></div><div class="u">Parkveien 12 · 07:00–11:30</div><span class="akt">Graving</span>
+        <div class="linje kost"><span><span class="ty">Reise</span> · Tur</span><span class="v">0,5 t</span></div>
+        <div class="linje kost"><span><span class="ty">Maskin</span> · Gravemaskin CAT 308</span><span class="v">3,0 t</span></div>
+        <div class="linje kost"><span><span class="ty">Vare</span> · Drensrør 110 mm</span><span class="v">12 m</span></div></div>
+      <div class="kort"><div class="h"><span>Skolegården</span><span>2,5 t</span></div><div class="u">Parkveien 12 · E-014 Ekstra kantstein · 11:30–14:00</div><span class="akt">Steinlegging</span>
+        <div class="linje kost"><span><span class="ty">Vare</span> · Kantstein granitt</span><span class="v">18 m</span></div>
+        <div class="linje kost"><span><span class="ty">Tillegg</span> · Smusstillegg</span><span class="v">2,5 t</span></div></div>
+      <div class="kort"><div class="h"><span>Torget</span><span>1,0 t</span></div><div class="u">Storgata 3 · 14:00–15:00</div><span class="akt">Asfaltering</span>
+        <div class="linje kost"><span><span class="ty">Maskin</span> · Vibroplate</span><span class="v">1,0 t</span></div>
+        <div class="linje kost"><span><span class="ty">Utlegg</span> · Parkering</span><span class="v">85 kr</span></div>
+        <div class="linje kost"><span><span class="ty">Reise</span> · Retur</span><span class="v">0,5 t</span></div></div>
+      <div class="legg">+ Registrer timer</div>
+      <div class="btn">Send dagen (7,5 t · reise 1,0 t)</div></div></div>
+</div>
+
+<div class="fot"><b>Forskjellen:</b> i dag føres hvert nytt kort i «Bekreft dagen», rettes i egne vinduer, og tillegg, utlegg og varer uten timelinje lagres uten kortets id. Etter planen føres og rettes jobben i kortet, og alt som føres i et kort, lagres med det kortets id (M4, M8). <b>Den blå brikken med aktiviteten i kortets hode gjelder ved ja på B92.</b> Ved nei velges aktiviteten i kortet, men vises ikke i hodet. Begge rader virker uten nett.</div>
+</div></body></html>

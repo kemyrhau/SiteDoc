@@ -17,19 +17,18 @@
  * `tilFraAntall`); endres Til eller pause, regnes timer på nytt. Fra/Til er klokkefelt
  * (`type="time"`) med timevinduets steg, rundes ved blur som timevinduet; feilmelding først ved blur.
  */
+import { KORT_RADER, KortRad } from "@/components/timer/kort";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Pencil } from "lucide-react";
-import { Button, Modal } from "@sitedoc/ui";
 import { trpc } from "@/lib/trpc";
 import { useFaarPlassPaaEnLinje } from "@/hooks/useFaarPlassPaaEnLinje";
 import { formaterTimer } from "@/lib/tallformat";
 import { rundTilNarmeste } from "@/lib/tidsrunding";
 import { klokkeSteg, lesPauseMin, tilFraTimer, type SkjemaKilde } from "@/lib/jobbSkjema";
-import { byggeplasserForProsjekt, velgStandardByggeplass, type ByggeplassValg } from "@/lib/timerByggeplass";
+import type { ByggeplassValg } from "@/lib/timerByggeplass";
+import { StedVelger, type SkjemaReise } from "@/components/timer/del-opp/StedVelger";
 import {
-  klokkeTilMin,
-  minTilKlokke,
   regnJobbTid,
   validerJobbTid,
   type JobbTidFeil,
@@ -58,37 +57,18 @@ export type SkjemaLinje = {
 
 export type SkjemaRad47 = { nr: number; etikett: string; innhold: ReactNode };
 
-/** O12 pkt 18: en reise i jobben (reisetid, eller arbeidstid merket som reise). */
-export type SkjemaReise = {
-  id: string;
-  /** "ut" = til byggeplass, "retur" = fra byggeplass. */
-  retning: "ut" | "retur" | null;
-  fraTid: string | null;
-  tilTid: string | null;
-  oppmotestedId: string | null;
-};
-
-/**
- * O12 pkt 18: reisens nye tider med ny kjøretid. «Til byggeplass»: ankomsten står, start =
- * slutt − kjøretid. «Fra byggeplass»: starten står, slutt = start + kjøretid. null = kan ikke
- * regnes (kjøretid mangler, tid mangler eller utenfor døgnet) — gamle tider.
- */
-export function nyReiseTid(
-  r: Pick<SkjemaReise, "retning" | "fraTid" | "tilTid">,
-  kjoretidMin: number | null,
-): { fraTid: string; tilTid: string } | null {
-  if (kjoretidMin == null) return null;
-  const fra = klokkeTilMin(r.fraTid);
-  const til = klokkeTilMin(r.tilTid);
-  if (r.retning === "retur") {
-    if (fra == null || fra + kjoretidMin > 24 * 60 - 1) return null;
-    return { fraTid: minTilKlokke(fra), tilTid: minTilKlokke(fra + kjoretidMin) };
-  }
-  if (til == null || til - kjoretidMin < 0) return null;
-  return { fraTid: minTilKlokke(til - kjoretidMin), tilTid: minTilKlokke(til) };
-}
+// O12 pkt 18: reisen og den nye tiden bor i familien (`StedVelger`, leveranse (b) valg 1).
+export { nyReiseTid, type SkjemaReise } from "@/components/timer/del-opp/StedVelger";
 
 type Lagring = "ingen" | "lagrer" | "lagret" | "feil";
+
+/**
+ * Runde 23 funn 3: «Send dagen» sperres av ulagrede kort som finnes på dagen. Et kort som er borte
+ * (angre del opp, jobben flyttet og fikk ny kort-id) kan ikke lagres og sperrer ikke.
+ */
+export function ulagretPaaDagen(ulagrede: ReadonlySet<string>, kortPaaDagen: readonly string[]): boolean {
+  return kortPaaDagen.some((id) => ulagrede.has(id));
+}
 
 export function JobbSkjema({
   sheetId,
@@ -110,6 +90,7 @@ export function JobbSkjema({
   onAapneVindu,
   rader47,
   onUlagret,
+  dataNokkel = "",
   tidsrundingMinutter = null,
   byggeplassId = null,
   stedValg,
@@ -154,6 +135,11 @@ export function JobbSkjema({
   rader47: readonly SkjemaRad47[];
   /** Noe i skjemaet er ikke lagret (ugyldig felt eller feilet lagring). */
   onUlagret: (kortId: string, ulagret: boolean) => void;
+  /**
+   * Runde 23 funn 3: jobbens rader slik serveren har dem (arbeid, maskin, vare). Endres den mens
+   * en lagring står som avvist, prøves lagringen én gang til (verdien kan være rettet et annet sted).
+   */
+  dataNokkel?: string;
   /** Firmaets tidsrunding (som timevinduet): Fra/Til rundes ved blur, klokkevelgerens steg. */
   tidsrundingMinutter?: number | null;
   /** Jobbens byggeplass (hodet). */
@@ -183,7 +169,6 @@ export function JobbSkjema({
   const tilfoy = trpc.timer.dagsseddel.tilfoyTimerRad.useMutation();
   const oppdater = trpc.timer.dagsseddel.oppdaterTimerRad.useMutation();
   const flyttEco = trpc.timer.dagsseddel.flyttJobbEco.useMutation();
-  const flyttSted = trpc.timer.dagsseddel.flyttJobb.useMutation();
   // L3b: prosjektets underprosjekter. Lukkede hentes også, bare for å kunne vise navnet når
   // jobben står på et underprosjekt som er lukket siden — valgene er de åpne.
   const { data: ecoer } = trpc.eksternKostObjekt.list.useQuery(
@@ -329,7 +314,15 @@ export function JobbSkjema({
     };
   }, [kortId, onUlagret]);
 
-  const ferdig = async (oppdatert: Promise<unknown>) => {
+  // `visTekst: false`: feilen står allerede der handlingen skjedde (stedvalget, `StedVelger`);
+  // nederst står da bare «Ikke lagret · Prøv igjen», uten å gjenta teksten.
+  // Runde 23 funn 3: hva siste lagring gjaldt — bare tid og beskrivelse prøves på nytt av seg selv.
+  const sisteLagring = useRef<"tid" | "flytt">("tid");
+  const ferdig = async (
+    oppdatert: Promise<unknown>,
+    o: { visTekst?: boolean; gjelder?: "tid" | "flytt" } = {},
+  ) => {
+    sisteLagring.current = o.gjelder ?? "tid";
     setLagring("lagrer");
     setServerFeil(null);
     let ok = false;
@@ -337,7 +330,7 @@ export function JobbSkjema({
       await oppdatert;
       ok = true;
     } catch (e) {
-      if (montert.current) setServerFeil((e as { message?: string }).message ?? null);
+      if (montert.current && o.visTekst !== false) setServerFeil((e as { message?: string }).message ?? null);
     } finally {
       // R1: også ved feil — det som ble lagret (helt eller delvis), skal vises uten F5.
       await utils.timer.dagsseddel.hentMedId.invalidate({ id: sheetId });
@@ -435,87 +428,15 @@ export function JobbSkjema({
         await flyttEco.mutateAsync({ sheetId, kortId, externalCostObjectId: nyId });
         ventendeEco.current = null;
       })(),
+      { gjelder: "flytt" },
     );
   };
 
-  // O8 D: prosjekt eller byggeplass endret på lagret jobb — hele jobben flyttes. Nytt prosjekt:
-  // byggeplassen velges som for en ny rad (eneste kandidat, ellers ingen).
-  const ventendeSted = useRef<{ projectId: string; byggeplassId: string | null } | null>(null);
-  // O12 pkt 18: jobben har reise — vinduet viser reisens tider og ny tid før noe endres.
-  const [reiseFlytt, setReiseFlytt] = useState<{
-    projectId: string;
-    byggeplassId: string | null;
-    reiser: { id: string; gammel: string; ny: { fraTid: string; tilTid: string } | null; kjoretidMin: number | null }[];
-  } | null>(null);
-  const flyttJobben = (
-    sted: { projectId: string; byggeplassId: string | null },
-    reise?: { valg: "flytt" | "slett"; tider?: { id: string; fraTid: string; tilTid: string; kjoretidMin: number | null }[] },
-  ) => {
-    if (!stedValg) return;
-    ventendeSted.current = sted;
-    void ferdig(
-      (async () => {
-        const svar = await flyttSted.mutateAsync({
-          sheetId,
-          kortId,
-          projectId: sted.projectId,
-          byggeplassId: sted.byggeplassId,
-          ...(reise ? { reise } : {}),
-        });
-        ventendeSted.current = null;
-        await utils.vareforbruk.hentMineForDato.invalidate();
-        if (svar.kortId !== kortId) stedValg.onFlyttet(svar.kortId);
-      })(),
-    );
-  };
-  const velgReiseFlytt = (valg: "flytt" | "slett") => {
-    if (!reiseFlytt) return;
-    const sted = { projectId: reiseFlytt.projectId, byggeplassId: reiseFlytt.byggeplassId };
-    const tider = reiseFlytt.reiser.flatMap((r) =>
-      r.ny ? [{ id: r.id, fraTid: r.ny.fraTid, tilTid: r.ny.tilTid, kjoretidMin: r.kjoretidMin }] : [],
-    );
-    setReiseFlytt(null);
-    flyttJobben(sted, valg === "slett" ? { valg } : { valg, tider });
-  };
-  const velgSted = (endring: { projectId?: string; byggeplassId?: string | null }) => {
-    if (lagring === "lagrer" || !l1 || !stedValg) return;
-    const nyttProsjekt = endring.projectId ?? projectId;
-    const nyByggeplass =
-      endring.byggeplassId !== undefined
-        ? endring.byggeplassId
-        : velgStandardByggeplass({
-            gjeldende: nyttProsjekt === projectId ? byggeplassId : null,
-            kandidater: byggeplasserForProsjekt(stedValg.byggeplasser, nyttProsjekt),
-            toppbar: null,
-          });
-    if (nyttProsjekt === projectId && nyByggeplass === byggeplassId && !ventendeSted.current) return;
-    // O12 pkt 18: med reise i jobben spør vinduet først — ingenting endres før valget.
-    if (stedValg.reiser && stedValg.reiser.length > 0) {
-      setReiseFlytt({
-        projectId: nyttProsjekt,
-        byggeplassId: nyByggeplass,
-        reiser: stedValg.reiser.map((r) => {
-          const kjoretidMin =
-            stedValg.nyKjoretid?.({ projectId: nyttProsjekt, byggeplassId: nyByggeplass, oppmotestedId: r.oppmotestedId }) ??
-            null;
-          return {
-            id: r.id,
-            gammel: `${r.fraTid ?? "—"}–${r.tilTid ?? "—"}`,
-            ny: nyReiseTid(r, kjoretidMin),
-            kjoretidMin,
-          };
-        }),
-      });
-      return;
-    }
-    flyttJobben({ projectId: nyttProsjekt, byggeplassId: nyByggeplass });
-  };
+  // O8 D: prosjekt eller byggeplass endret på lagret jobb — hele jobben flyttes (`StedVelger`).
+  const stedProvIgjen = useRef<(() => boolean) | null>(null);
 
   const provIgjen = () => {
-    if (ventendeSted.current) {
-      velgSted(ventendeSted.current);
-      return;
-    }
+    if (stedProvIgjen.current?.()) return;
     if (ventendeEco.current) {
       velgEco(ventendeEco.current.id);
       return;
@@ -523,6 +444,34 @@ export function JobbSkjema({
     if (tidEndret || avvik || !l1) lagreTiden();
     if (beskrivelseEndret) lagreBeskrivelse();
   };
+
+  // Runde 23 funn 3: avvist lagring (f.eks. «maskin 4 t, arbeid 3,5 t») og verdien rettes et annet
+  // sted (maskinvinduet, timevinduet). Jobbens data endres da, og lagringen prøves én gang til:
+  // er verdien gyldig nå, lagres den og feilen og sperren forsvinner; avvises den, står den nye
+  // feilen. Står feltene som det lagrede, er det ingenting å lagre. Uendrede data (selve avvisningen
+  // henter skjermen på nytt) gir ingen ny lagring. Feilet sted- eller underprosjektflytting er
+  // brukerens valg og venter på «Prøv igjen».
+  const feilNokkel = useRef<string | null>(null);
+  useEffect(() => {
+    feilNokkel.current = lagring === "feil" ? dataNokkel + lagretNokkel : null;
+    // Bare når lagringen skifter tilstand: nøkkelen der avvisningen skjedde.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lagring]);
+  useEffect(() => {
+    const nokkel = dataNokkel + lagretNokkel;
+    if (lagring !== "feil" || feilNokkel.current === null || feilNokkel.current === nokkel) return;
+    if (sisteLagring.current !== "tid") return;
+    feilNokkel.current = nokkel;
+    if (!tidEndret && !avvik && !beskrivelseEndret && !!l1) {
+      setLagring("ingen");
+      setServerFeil(null);
+      return;
+    }
+    if (tidEndret || avvik || !l1) lagreTiden();
+    if (beskrivelseEndret) lagreBeskrivelse();
+    // Bare når serverens data for jobben endres.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dataNokkel, lagretNokkel]);
 
   const gul = !!kilde && !beroert;
   const felt = (feil: boolean) =>
@@ -558,13 +507,15 @@ export function JobbSkjema({
   const visTidFeil = !skriver && ((visFeil && !!tidFeil) || tilMangler);
   const feilFelt = (feil: boolean) => !skriver && feil;
   const etikett = "w-28 shrink-0 text-xs font-medium text-gray-500";
-  const rad = "flex flex-wrap items-start gap-2 py-2";
+  // Runde 22 (c2) RETUR: radene 1–8 er kortmalens `KortRad` (nummer, etikett, `data-del`), som
+  // attesteringen og dagskortets par. Radene over (kilde, sted, underprosjekt) har malens innrykk.
+  const rad = "flex flex-wrap items-start gap-3 border-b border-gray-100 px-4 py-2";
   const tom = <span className="text-sm text-gray-400">—</span>;
 
   return (
-    <div className="divide-y divide-gray-100" data-testid="jobb-skjema">
+    <div data-testid="jobb-skjema">
       {(kilde || onAapneVindu) && (
-        <div className="flex items-center gap-2 pb-2">
+        <div className="flex items-center gap-2 border-b border-gray-100 px-4 pb-2">
           {kilde && (
             <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs text-green-800" data-testid="skjema-kilde">
               {kilde === "firma" ? t("timer.jobbSkjema.kildeFirma") : t("timer.jobbSkjema.kildeForrige")}
@@ -585,41 +536,22 @@ export function JobbSkjema({
       )}
 
       {l1 && stedValg && (
-        <div className={rad} data-testid="skjema-prosjekt">
-          <span className={etikett}>{t("timer.felt.prosjekt")}</span>
-          <SokbarNedtrekk
-            aria-label={t("timer.felt.prosjekt")}
-            value={projectId}
-            disabled={lagring === "lagrer"}
-            onChange={(e) => velgSted({ projectId: e.target.value })}
-            className="min-w-0 max-w-xs flex-1 rounded border border-gray-300 px-2 py-1 text-sm"
-          >
-            {stedValg.prosjekter.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.navn}
-              </option>
-            ))}
-          </SokbarNedtrekk>
-        </div>
-      )}
-      {l1 && stedValg && byggeplasserForProsjekt(stedValg.byggeplasser, projectId).length > 0 && (
-        <div className={rad} data-testid="skjema-byggeplass">
-          <span className={etikett}>{t("timer.felt.byggeplass")}</span>
-          <SokbarNedtrekk
-            aria-label={t("timer.felt.byggeplass")}
-            value={byggeplassId ?? ""}
-            disabled={lagring === "lagrer"}
-            onChange={(e) => velgSted({ byggeplassId: e.target.value || null })}
-            className="min-w-0 max-w-xs flex-1 rounded border border-gray-300 px-2 py-1 text-sm"
-          >
-            <option value="">{t("timer.byggeplass.ingenValgt")}</option>
-            {byggeplasserForProsjekt(stedValg.byggeplasser, projectId).map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </SokbarNedtrekk>
-        </div>
+        <StedVelger
+          sheetId={sheetId}
+          kortId={kortId}
+          projectId={projectId}
+          byggeplassId={byggeplassId}
+          prosjekter={stedValg.prosjekter}
+          byggeplasser={stedValg.byggeplasser}
+          reiser={stedValg.reiser}
+          nyKjoretid={stedValg.nyKjoretid}
+          disabled={lagring === "lagrer"}
+          kjor={(arbeid) => ferdig(arbeid, { visTekst: false, gjelder: "flytt" })}
+          onFlyttet={stedValg.onFlyttet}
+          provIgjenRef={stedProvIgjen}
+          radKlasse={rad}
+          etikettKlasse={etikett}
+        />
       )}
 
       {visUnderprosjekt && (
@@ -700,8 +632,7 @@ export function JobbSkjema({
         </div>
       )}
 
-      <div className={rad}>
-        <span className={etikett}>1 · {t("timer.jobbSkjema.fraTil")}</span>
+      <KortRad nr={KORT_RADER.fraTil} navn={t("timer.jobbSkjema.fraTil")}>
         <div className="flex flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
             <input
@@ -759,10 +690,9 @@ export function JobbSkjema({
             </p>
           )}
         </div>
-      </div>
+      </KortRad>
 
-      <div className={rad}>
-        <span className={etikett}>2 · {t("timer.jobbSkjema.lonnsart")}</span>
+      <KortRad nr={KORT_RADER.lonnsart} navn={t("timer.jobbSkjema.lonnsart")}>
         {tilMangler || !regnet?.ok ? (
           <span className="text-sm text-gray-400">{tilMangler ? t("timer.jobbSkjema.kommerNaarTil") : "—"}</span>
         ) : (
@@ -842,10 +772,9 @@ export function JobbSkjema({
             })()}
           </div>
         )}
-      </div>
+      </KortRad>
 
-      <div className={rad}>
-        <span className={etikett}>3 · {t("timer.jobbSkjema.hvaGjorde")} *</span>
+      <KortRad nr={KORT_RADER.hvaGjorde} navn={`${t("timer.jobbSkjema.hvaGjorde")} *`}>
         <textarea
           aria-label={t("timer.jobbSkjema.hvaGjorde")}
           value={beskrivelse}
@@ -854,22 +783,19 @@ export function JobbSkjema({
           onBlur={lagreBeskrivelse}
           rows={2}
           placeholder={l1 ? t("timer.jobbSkjema.hvaGjordePlassholder") : t("timer.jobbSkjema.kommerNaarTil")}
-          className={`min-w-[16rem] flex-1 rounded border px-2 py-1 text-sm ${
+          className={`w-full min-w-[16rem] rounded border px-2 py-1 text-sm ${
             l1 && beskrivelse.trim() === "" ? "border-red-400" : "border-gray-300"
           } disabled:bg-gray-50`}
         />
-      </div>
+      </KortRad>
 
       {rader47.map((r) => (
-        <div key={r.nr} className={rad}>
-          <span className={etikett}>
-            {r.nr} · {r.etikett}
-          </span>
-          <div className="min-w-0 flex-1">{l1 ? r.innhold : tom}</div>
-        </div>
+        <KortRad key={r.nr} nr={r.nr} navn={r.etikett}>
+          {l1 ? r.innhold : tom}
+        </KortRad>
       ))}
 
-      <div className="pt-2 text-xs" aria-live="polite">
+      <div className="px-4 pt-2 text-xs" aria-live="polite">
         {lagring === "lagrer" && <span className="text-gray-500">{t("timer.jobbSkjema.lagrer")}</span>}
         {lagring === "lagret" && !ulagret && <span className="text-green-700">{t("timer.jobbSkjema.lagret")}</span>}
         {(lagring === "feil" || (avvik && lagring !== "lagrer")) && (
@@ -882,34 +808,6 @@ export function JobbSkjema({
           </span>
         )}
       </div>
-      {/* O12 pkt 18: jobben flyttes og har reise — reisens tider og ny tid; ingenting endres før valget. */}
-      {reiseFlytt && (
-        <Modal open={true} onClose={() => setReiseFlytt(null)} title={t("timer.jobbSkjema.flyttReise.tittel")}>
-          <div className="space-y-4" data-testid="flytt-reise-vindu">
-            <p className="text-sm text-gray-800">{t("timer.jobbSkjema.flyttReise.tekst")}</p>
-            <ul className="space-y-1 text-sm text-gray-800">
-              {reiseFlytt.reiser.map((r) => (
-                <li key={r.id} data-testid="flytt-reise-rad">
-                  {r.ny
-                    ? t("timer.jobbSkjema.flyttReise.nyTid", { gammel: r.gammel, ny: `${r.ny.fraTid}–${r.ny.tilTid}` })
-                    : t("timer.jobbSkjema.flyttReise.utenKjoretid", { gammel: r.gammel })}
-                </li>
-              ))}
-            </ul>
-            <div className="flex flex-wrap justify-end gap-3">
-              <Button type="button" variant="secondary" onClick={() => setReiseFlytt(null)}>
-                {t("handling.avbryt")}
-              </Button>
-              <Button type="button" variant="secondary" onClick={() => velgReiseFlytt("slett")}>
-                {t("timer.jobbSkjema.flyttReise.slett")}
-              </Button>
-              <Button type="button" onClick={() => velgReiseFlytt("flytt")}>
-                {t("timer.jobbSkjema.flyttReise.flytt")}
-              </Button>
-            </div>
-          </div>
-        </Modal>
-      )}
     </div>
   );
 }

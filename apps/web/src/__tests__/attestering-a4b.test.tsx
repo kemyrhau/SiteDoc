@@ -55,7 +55,6 @@ vi.mock("next/link", () => ({ default: ({ href, children, ...r }: { href: string
 vi.mock("@/components/ui/KolonneVelger", () => ({
   KolonneVelger: (p: Record<string, unknown>) => { h.velger.props = p; return null; },
 }));
-vi.mock("@/components/timer/SplittRadModal", () => ({ SplittRadModal: () => <div>splitt-modal</div> }));
 vi.mock("@/components/attestering/ReiseRadMerke", () => ({ ReiseRadMerke: () => <span>reise-merke</span> }));
 vi.mock("@/components/attestering/RedigerRadModal", () => ({ RedigerRadModal: () => <div>rediger-modal</div> }));
 vi.mock("@/components/SignertLenke", () => ({
@@ -67,7 +66,8 @@ vi.mock("@/components/SignertBilde", () => ({
 
 import { AttesteringTabell } from "@/components/attestering/AttesteringTabell";
 import { byggAttesteringModell, type AttDeps, type AttSedel, type AttTimer } from "@/components/attestering/attestering-tabell";
-import { linjeKanTrekkes, ukeTall, type AttUke } from "@/components/attestering/ukelinje";
+import { linjeKanTrekkes, type AttUke } from "@/components/attestering/ukelinje";
+import { formaterTimer } from "@/lib/tallformat";
 import { beregnUkeregnestykke } from "@sitedoc/shared";
 
 const deps: AttDeps = {
@@ -154,7 +154,7 @@ const linjeDeps: AttDeps = {
   ...deps,
   ukeAvvikTekst: (s, linjeTimer) => {
     const n = linjeKanTrekkes(s.uke, linjeTimer);
-    return n > 0.005 && s.uke ? `${ukeTall(n)} t av ${ukeTall(s.uke.regnestykke.sumOvertid)} t overtid kan trekkes` : null;
+    return n > 0.005 && s.uke ? `${formaterTimer(n)} t av ${formaterTimer(s.uke.regnestykke.sumOvertid)} t overtid kan trekkes` : null;
   },
 };
 function tirsdag(uke: AttUke): AttSedel {
@@ -172,13 +172,13 @@ const avvikPaa = (dager: ReturnType<typeof byggAttesteringModell>, id: string) =
   dager.flatMap((d) => d.kort.flatMap((k) => k.linjer)).find((l) => l.nokkel === `s2:timer:${id}`)!.avvikMerker.map((m) => m.tekst);
 
 describe("A4b (1) — linjevarselet begrenses til linjas overtid", () => {
-  it("to jobber med 0,5 t og 2,0 t overtid: linjene sier 0,5 og 2,0 av 2,5 t", () => {
+  it("to jobber med 0,5 t og 2,0 t overtid: linjene sier 0,50 og 2,00 av 2,50 t", () => {
     const uke = lagUke();
     expect(uke.regnestykke.kanTrekkes).toBe(2.5);
     expect(uke.regnestykke.sumOvertid).toBe(2.5);
     const dager = byggAttesteringModell([tirsdag(uke)], linjeDeps);
-    expect(avvikPaa(dager, "t-ot1")).toContain("0,5 t av 2,5 t overtid kan trekkes");
-    expect(avvikPaa(dager, "t-ot2")).toContain("2,0 t av 2,5 t overtid kan trekkes");
+    expect(avvikPaa(dager, "t-ot1")).toContain("0,50 t av 2,50 t overtid kan trekkes");
+    expect(avvikPaa(dager, "t-ot2")).toContain("2,00 t av 2,50 t overtid kan trekkes");
   });
 
   it("en linje uten overtid får ikke teksten", () => {

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { router, protectedProcedure } from "../trpc/trpc";
 import { verifiserProsjektmedlem } from "../trpc/tilgangskontroll";
+import { krevProsjektModul } from "../services/modul/krevProsjektModul";
 import { hentTilgjengeligeMappeIder } from "../services/folder-tilgang";
 import { byggMappeTilgangsFilter } from "../services/mappe-filter";
 import { prisma } from "@sitedoc/db";
@@ -42,6 +43,7 @@ export const mengdeRouter = router({
     )
     .query(async ({ ctx, input }) => {
       await verifiserProsjektmedlem(ctx.userId, input.projectId);
+      await krevProsjektModul(input.projectId, "okonomi");
       const mappeIder = await hentTilgjengeligeMappeIder(
         ctx.userId,
         input.projectId,
@@ -106,6 +108,7 @@ export const mengdeRouter = router({
     )
     .query(async ({ ctx, input }) => {
       await verifiserProsjektmedlem(ctx.userId, input.projectId);
+      await krevProsjektModul(input.projectId, "okonomi");
       return ctx.prisma.ftdNotaPeriod.findMany({
         where: {
           projectId: input.projectId,
@@ -130,6 +133,7 @@ export const mengdeRouter = router({
     )
     .query(async ({ ctx, input }) => {
       await verifiserProsjektmedlem(ctx.userId, input.projectId);
+      await krevProsjektModul(input.projectId, "okonomi");
 
       const where: { projectId: string; documentId?: string; document?: { kontraktId: string } } = {
         projectId: input.projectId,
@@ -247,6 +251,7 @@ export const mengdeRouter = router({
     .input(z.object({ projectId: z.string().uuid() }))
     .query(async ({ ctx, input }) => {
       await verifiserProsjektmedlem(ctx.userId, input.projectId);
+      await krevProsjektModul(input.projectId, "okonomi");
 
       const specPosts = await ctx.prisma.ftdSpecPost.findMany({
         where: { projectId: input.projectId },
@@ -332,6 +337,7 @@ export const mengdeRouter = router({
         select: { projectId: true },
       });
       await verifiserProsjektmedlem(ctx.userId, post.projectId);
+      await krevProsjektModul(post.projectId, "okonomi");
       return ctx.prisma.ftdSpecPost.update({
         where: { id: input.specPostId },
         data: { eksternNotat: input.tekst },
@@ -348,6 +354,7 @@ export const mengdeRouter = router({
         select: { projectId: true },
       });
       await verifiserProsjektmedlem(ctx.userId, periode.projectId);
+      await krevProsjektModul(periode.projectId, "okonomi");
       return ctx.prisma.ftdNotaPeriod.delete({
         where: { id: input.periodId },
       });
@@ -370,6 +377,7 @@ export const mengdeRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       await verifiserProsjektmedlem(ctx.userId, input.projectId);
+      await krevProsjektModul(input.projectId, "okonomi");
 
       // Sjekk om et soft-slettet dokument med samme filnavn finnes
       const eksisterende = await ctx.prisma.ftdDocument.findUnique({
@@ -431,6 +439,7 @@ export const mengdeRouter = router({
         where: { id: input.documentId },
       });
       await verifiserProsjektmedlem(ctx.userId, doc.projectId);
+      await krevProsjektModul(doc.projectId, "okonomi");
 
       // Nullstill status — sletting av poster skjer i prosesserDokument (atomisk)
       await ctx.prisma.ftdDocument.update({
@@ -458,6 +467,7 @@ export const mengdeRouter = router({
       const { documentId, kontraktId, ...data } = input;
       const doc = await ctx.prisma.ftdDocument.findUniqueOrThrow({ where: { id: documentId } });
       await verifiserProsjektmedlem(ctx.userId, doc.projectId);
+      await krevProsjektModul(doc.projectId, "okonomi");
 
       // Verifiser at kontrakten tilhører samme prosjekt
       if (kontraktId) {
@@ -483,6 +493,7 @@ export const mengdeRouter = router({
         select: { projectId: true },
       });
       await verifiserProsjektmedlem(ctx.userId, doc.projectId);
+      await krevProsjektModul(doc.projectId, "okonomi");
       // Fjern økonomi-kobling — dokumentet beholdes i mapper
       await ctx.prisma.ftdSpecPost.deleteMany({ where: { documentId: input.documentId } });
       return ctx.prisma.ftdDocument.update({
@@ -505,6 +516,7 @@ export const mengdeRouter = router({
     )
     .query(async ({ ctx, input }) => {
       await verifiserProsjektmedlem(ctx.userId, input.projectId);
+      await krevProsjektModul(input.projectId, "okonomi");
       const alle = await ctx.prisma.ftdDocument.findMany({
         where: {
           projectId: input.projectId,
@@ -576,6 +588,7 @@ export const mengdeRouter = router({
     )
     .query(async ({ ctx, input }) => {
       await verifiserProsjektmedlem(ctx.userId, input.projectId);
+      await krevProsjektModul(input.projectId, "okonomi");
 
       // Finn alle sider som matcher postnr, scopet til kontraktens mapper
       const where: Record<string, unknown> = {
@@ -627,6 +640,7 @@ export const mengdeRouter = router({
     )
     .query(async ({ ctx, input }) => {
       await verifiserProsjektmedlem(ctx.userId, input.projectId);
+      await krevProsjektModul(input.projectId, "okonomi");
 
       const mappeNavn = `Post ${input.nsKode}`;
 

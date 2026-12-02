@@ -267,22 +267,26 @@ const normaliser = (v: unknown): string | number | null => {
  * historikkpost for den (originalRadId = radens id, eller forelderens id for
  * rader laget av den gamle rettemåten). Gjenåpninger hoppes over. En rad som
  * bare fikk post fordi en annen rad ble rettet, gir tom liste.
+ * `eierPrSedel`: poster eieren selv skrev (sin egen «Del opp» før innsending) er ingen retting —
+ * samme regel som merket «Korrigert av» (`lastKorrigeringsHendelser`).
  */
 export async function hentRettedeFelter(
   prismaTimer: TimerKlient,
   prisma: Pick<KjerneKlient, "user">,
   rader: ReadonlyArray<{ type: RadType; rad: RadForRetting }>,
+  eierPrSedel?: ReadonlyMap<string, string>,
 ): Promise<Map<string, RettetFelt[]>> {
   const resultat = new Map<string, RettetFelt[]>();
   if (rader.length === 0) return resultat;
   const nokler = unike(rader.flatMap(({ rad }) => [rad.id, rad.parentRadId ?? null]));
   const poster = await prismaTimer.sheetRadHistorikk.findMany({
     where: { originalRadId: { in: nokler } },
-    select: { radType: true, originalRadId: true, snapshot: true, erstattetAvUserId: true, erstattetVed: true },
+    select: { radType: true, originalRadId: true, sheetId: true, snapshot: true, erstattetAvUserId: true, erstattetVed: true },
     orderBy: { erstattetVed: "desc" },
   });
   const sistePr = new Map<string, (typeof poster)[number]>();
   for (const p of poster) {
+    if (eierPrSedel && p.erstattetAvUserId && p.erstattetAvUserId === eierPrSedel.get(p.sheetId)) continue;
     const snap = p.snapshot as Record<string, unknown> | null;
     if (snap && (snap.hendelse === HISTORIKK_HENDELSE_GJENAAPNET || snap.hendelse === HISTORIKK_HENDELSE_SLETTET)) continue;
     const nokkel = `${p.radType}:${p.originalRadId}`;
@@ -467,7 +471,20 @@ export type SedelForKorrigering = {
   maskiner: ReadonlyArray<RadForKorrigering>;
 };
 
-const RETTE_HANDLINGER = ["rett_rad_felt", "rediger_sedel_rader", "splitt_rad", "del_jobb", "flytt_linje", "angre_del_jobb"] as const;
+const RETTE_HANDLINGER = ["rett_rad_felt", "rediger_sedel_rader", "splitt_rad", "del_jobb", "flytt_linje", "angre_del_jobb", "fordel_delt_linje"] as const;
+/**
+ * Runde 23 funn 6 (Kenneth 01.12: arbeideren ser delingen som «Delt av {navn} {tid}», ikke
+ * «Korrigert av … 7,50 → 3,50»): historikken fra «Del opp», «→ Kort B» med mengde, fordeling av en
+ * delt linje og angring er deling, ikke retting. Den gir merket «Delt av» (`deltAvFor`), ikke
+ * «Korrigert av». Ekte feltrettinger (rett_rad_felt, rediger_sedel_rader, ✂) gir «Korrigert av» som før.
+ */
+const erDeling = (l: { action: string; payload: unknown }): boolean => {
+  if (l.action === "del_jobb" || l.action === "angre_del_jobb" || l.action === "fordel_delt_linje") return true;
+  // «→ Kort B» med mengde (ny halvdel, `nyId`) eller inn i halvdelen (`sammenMed`) deler linja; en hel
+  // linje flyttet til et annet kort (D2b) er en retting og gir «Korrigert av» som før.
+  const pl = (l.payload ?? {}) as { nyId?: unknown; sammenMed?: unknown };
+  return l.action === "flytt_linje" && (!!pl.nyId || !!pl.sammenMed);
+};
 
 /**
  * Verdiene en rad fikk, slik merket regner dem — skrives pr. rad-id i loggen fra ✂ og «Del opp»
@@ -528,6 +545,7 @@ async function lastKorrigeringsHendelser(
     const treff = retteLogg
       .filter((l) => l.targetId === p.sheetId && l.actorUserId === p.erstattetAvUserId && l.createdAt.getTime() >= t0 && l.createdAt.getTime() - t0 <= LOGG_VINDU_MS)
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())[0];
+    if (treff && erDeling(treff)) continue;
     const payload = (treff?.payload ?? null) as { nyeSnapshot?: unknown; etterPrRad?: Record<string, Record<string, unknown>> } | null;
     // ✂, «Del opp», «→ Kort B» (D2b) og «↶ Angre del opp» (D2h): verdiene pr. rad-id (eldre poster
     // uten dem faller tilbake på raden nå). Angringen setter verdiene fra før delingen — før = etter gir ingen merke.
@@ -679,6 +697,52 @@ export async function hentKorrigertAvPrDag(
     const siste = regnet.reduce((a, b) => (b.ved > a.ved ? b : a));
     const personer = new Set(regnet.map((r) => r.avUserId ?? "ukjent"));
     ut.set(s.id, { navn: siste.avNavn, flere: personer.size > 1 });
+  }
+  return ut;
+}
+
+// ---------------------------------------------------------------------------
+//  «Lagt til av» (runde 22 (c2b), Kenneth 01.12)
+// ---------------------------------------------------------------------------
+
+/** En linje en annen enn eieren la til: hvem og når. Nøkkelen er `${radType}:${radId}`. */
+export interface LagtTil {
+  /** Navnet til den som la til linja; null = ukjent. */
+  avNavn: string | null;
+  /** Tidspunktet (ISO). */
+  ved: string;
+}
+
+/**
+ * Merket «Lagt til av {navn} {tid}»: aktivitetspostene `linje_lagt_til` for sedlene, pr. sedel og
+ * `${radType}:${radId}`. To spørringer uansett antall sedler. Kalleren sender bare sedler brukeren
+ * har rett til å se, og filtrerer på linjene brukeren ser (`synlige`).
+ */
+export async function hentLagtTil(
+  prisma: Pick<Context["prisma"], "activity" | "user">,
+  sheetIder: readonly string[],
+  synlige?: ReadonlySet<string>,
+): Promise<Map<string, Record<string, LagtTil>>> {
+  const ut = new Map<string, Record<string, LagtTil>>();
+  if (sheetIder.length === 0) return ut;
+  const poster = await prisma.activity.findMany({
+    where: { targetType: "DailySheet", targetId: { in: [...sheetIder] }, action: "linje_lagt_til" },
+    select: { targetId: true, actorUserId: true, createdAt: true, payload: true },
+    orderBy: { createdAt: "asc" },
+  });
+  if (poster.length === 0) return ut;
+  const aktorer = unike(poster.map((p) => p.actorUserId));
+  const brukere = aktorer.length
+    ? await prisma.user.findMany({ where: { id: { in: aktorer } }, select: { id: true, name: true } })
+    : [];
+  const navn = new Map(brukere.map((b) => [b.id, b.name]));
+  for (const p of poster) {
+    const pl = p.payload as { radType?: unknown; radId?: unknown } | null;
+    if (!p.targetId || typeof pl?.radType !== "string" || typeof pl.radId !== "string") continue;
+    if (synlige && !synlige.has(pl.radId)) continue;
+    const pr = ut.get(p.targetId) ?? {};
+    pr[`${pl.radType}:${pl.radId}`] = { avNavn: navn.get(p.actorUserId ?? "") ?? null, ved: p.createdAt.toISOString() };
+    ut.set(p.targetId, pr);
   }
   return ut;
 }

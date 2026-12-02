@@ -4,6 +4,7 @@ import { Fragment, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { formaterNorsk } from "@/lib/timer-rapport-eksport";
+import { formaterMengde, formaterTimer } from "@/lib/tallformat";
 import { HoverKort } from "./DagsKort";
 import { UkevarselMerker, type UkeoversiktApi } from "./AttesteringTabell";
 import type { AttUke } from "./ukelinje";
@@ -57,7 +58,7 @@ export function Ukeoversikt({ api, ukestart, akse, ukeFor }: Props) {
     if (timer === 0) return <span className="text-gray-300">–</span>;
     const knapp = (
       <button type="button" onClick={() => api.velgDato(iso)} className="tabular-nums hover:text-blue-700 hover:underline" title={t("timer.attestering.uke.filtrerDag")}>
-        {formaterNorsk(timer)}
+        {formaterTimer(timer)}
       </button>
     );
     return <HoverKort kort={<DagKort dager={r.dagerPrDato[iso] ?? []} prosjektId={prosjektId} />}>{knapp}</HoverKort>;
@@ -108,7 +109,7 @@ export function Ukeoversikt({ api, ukestart, akse, ukeFor }: Props) {
                     </button>
                   </td>
                   {dager.map((d) => <td key={d.iso} className="px-2 py-1.5 text-right">{celle(r, d.iso, prosjektAv(r))}</td>)}
-                  <td className="px-3 py-1.5 text-right font-semibold tabular-nums">{formaterNorsk(r.sum)}</td>
+                  <td className="px-3 py-1.5 text-right font-semibold tabular-nums">{formaterTimer(r.sum)}</td>
                   {visNorm && <td className="px-3 py-1.5">{uke && <UkevarselMerker uke={uke} />}</td>}
                 </tr>
                 {apen &&
@@ -121,7 +122,7 @@ export function Ukeoversikt({ api, ukestart, akse, ukeFor }: Props) {
                           {celle(u, d.iso, akse === "ansatt" ? prosjektAv(u) : prosjektAv(r))}
                         </td>
                       ))}
-                      <td className="px-3 py-1 text-right text-xs tabular-nums">{formaterNorsk(u.sum)}</td>
+                      <td className="px-3 py-1 text-right text-xs tabular-nums">{formaterTimer(u.sum)}</td>
                       {visNorm && <td />}
                     </tr>
                   ))}
@@ -132,9 +133,9 @@ export function Ukeoversikt({ api, ukestart, akse, ukeFor }: Props) {
             <td className="px-3 py-1.5">{t("timer.attestering.pivot.sum")}</td>
             {dager.map((d) => {
               const s = sumPrDag(d.iso);
-              return <td key={d.iso} className="px-2 py-1.5 text-right tabular-nums">{s > 0 ? formaterNorsk(s) : ""}</td>;
+              return <td key={d.iso} className="px-2 py-1.5 text-right tabular-nums">{s > 0 ? formaterTimer(s) : ""}</td>;
             })}
-            <td className="px-3 py-1.5 text-right tabular-nums">{formaterNorsk(rader.reduce((s, r) => s + r.sum, 0))}</td>
+            <td className="px-3 py-1.5 text-right tabular-nums">{formaterTimer(rader.reduce((s, r) => s + r.sum, 0))}</td>
             {visNorm && <td />}
           </tr>
         </tbody>
@@ -171,16 +172,16 @@ export function DagKort({ dager, prosjektId }: { dager: AttDag[]; prosjektId?: s
                         {l.linje.aktivitet && <span className="text-gray-500"> · {l.linje.aktivitet}</span>}
                       </span>
                       <span className="shrink-0 tabular-nums">
-                        {l.linje.timer != null ? formaterNorsk(l.linje.timer) :
+                        {l.linje.timer != null ? formaterTimer(l.linje.timer) :
                           l.linje.belop != null ? t("timer.attestering.dagskort.kr", { belop: formaterNorsk(l.linje.belop) }) :
-                          l.linje.antall != null ? formaterNorsk(l.linje.antall) : ""}
+                          l.linje.antall != null ? formaterMengde(l.linje.antall) : ""}
                       </span>
                     </div>
                     {l.linje.maskiner.map((m, i) => (
-                      <div key={i} className="pl-3 text-gray-500">{[m.navn, m.timer != null ? formaterNorsk(m.timer) : null].filter(Boolean).join(" · ")}</div>
+                      <div key={i} className="pl-3 text-gray-500">{[m.navn, m.timer != null ? formaterTimer(m.timer) : null].filter(Boolean).join(" · ")}</div>
                     ))}
                     {l.linje.varer.map((v, i) => (
-                      <div key={i} className="pl-3 text-gray-500">{[v.navn, v.mengde != null ? formaterNorsk(v.mengde) : null, v.enhet].filter(Boolean).join(" ")}</div>
+                      <div key={i} className="pl-3 text-gray-500">{[v.navn, v.mengde != null ? formaterMengde(v.mengde) : null, v.enhet].filter(Boolean).join(" ")}</div>
                     ))}
                     {l.linje.beskrivelse && <div className="whitespace-normal pl-3 italic text-gray-500">{l.linje.beskrivelse}</div>}
                     {l.linje.avvik.length > 0 && <div className="whitespace-normal pl-3 text-amber-700">{l.linje.avvik.join(" · ")}</div>}

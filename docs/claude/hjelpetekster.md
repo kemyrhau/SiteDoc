@@ -337,6 +337,15 @@ Ansatte-siden har ingen `?`-komponent; teksten står i feltet (`firma.ansatte.op
 - **Lukket fast sted** har ingen slettknapp. Avviser serveren likevel: «Et avsluttet fast sted er historikk og kan ikke slettes. Sett et nytt fast sted i stedet.»
 - **Spørsmålet til den ansatte (web + mobil, `timer.oppmote.*`):** «Hvor møter du vanligvis?» — «Velg stedet du møter på. Det brukes til å beregne reise. Firmaet kan endre det senere.»
 
+## Web: Prosjekttilgang for ansatte (firmainnstillinger, ansattkortet, linja etter opprettelse; ordre 2026-12-01/02, 🟡 ikke merget)
+
+Sidene har ingen `?`-komponent; teksten står ved feltet.
+
+- **Firma → Innstillinger** (`firma.innstillinger.prosjektTilgangDefault.*`): tittel «Prosjekttilgang for ansatte». «Hvilke prosjekter ansatte blir medlem i automatisk: alle nye prosjekter, og firmaets aktive prosjekter når en ansatt legges til. Endret standard virker ikke bakover. … Deaktivering avslutter medlemskapene; reaktivering åpner dem igjen.»
+- **Ansattkortet** (`firma.ansatte.prosjektTilgang.hjelp`): «… nye prosjekter, og firmaets aktive prosjekter når den ansatte legges til. Endret regel virker ikke bakover på prosjekter som finnes. Deaktivering avslutter medlemskapene; reaktivering åpner dem igjen.»
+- **Inviter ny ansatt / Rediger ansatt** (runde 26): innholdet ruller innenfor skjermhøyden; Avbryt/Lagre står fast nederst, også over testpanelet.
+- **Etter «Opprett prosjekt»** (`[prosjektId]/page.tsx`, Medlemmer-kortet, `prosjekt.tilgangEtterOpprett.*`): én grå linje «12 ansatte fikk tilgang automatisk (regel: Alle prosjekter)», ev. «· 3 med regel «Prosjekter i egen avdeling» ble ikke lagt til (krever prosjekt–avdeling-kobling)». Vises én gang (tallene ligger i adressen og fjernes). 0 → ingen linje (Kenneth 2026-12-02).
+
 ## Web: Deaktiver ansatt (`firma/ansatte/_components/DeaktiverModal.tsx`, ordre 2026-11-05 (11), (12))
 
 Modalen har ingen `?`-komponent; vedtatt tekst, brukes når den får hjelpe-ikon.
@@ -440,7 +449,7 @@ Fra w8 i web-timeføring (🟡 ikke merget, `feat/web-timer-w8`, plan § 8.6 pun
 Fra w10a i web-timeføring (🟡 ikke merget, `feat/web-timer-w10a`, plan § 4.5 / § 8.9 B30 A, B31 B), begge sidene:
 
 - **Handlinger** (`…hjelp.handlinger`, endret): knappene står på de blå radene; linjene under har ingen knapper.
-- **Retting** (`…hjelp.retting`, endret): retting skjer i registreringen — fra, til og pause er felt, timene regnes ut, lagres ved utgang av feltet eller Enter; avvist endring setter feltet tilbake og grunnen står ved linjen; ✂ og «Rediger jobben» står i kortet; cellene i tabellen er bare lesing.
+- **Retting** (`…hjelp.retting`, endret): retting skjer i registreringen — fra, til og pause er felt, timene regnes ut, lagres ved utgang av feltet eller Enter; avvist endring setter feltet tilbake og grunnen står ved linjen; «Del opp» og «Rediger jobben» står i kortet (✂ er tatt ut, leveranse (b), 🟡 `feat/del-opp-b`); cellene i tabellen er bare lesing.
 - **Verktøy** (`…hjelp.verktoy`, endret): avkrysningen står på jobb- og dagsradene; «Attester utvalget» tar hele de avkryssede jobbene, også linjer filteret skjuler.
 - **Kvittering** (`…hjelp.kvittering`, endret): står også under «Utlegg» i registreringen.
 - **Registreringen** (`…hjelp.registrering`, endret): «Ikke utfylt» betyr at den ansatte ikke skrev noe under «Hva gjorde du?».
@@ -456,7 +465,7 @@ Fra w12 i web-timeføring (🟡 ikke merget, `feat/web-timer-w12`, plan § 4.11 
 
 Fra w15f i web-timeføring (🟡 ikke merget, `feat/web-timer-w15f`, plan § 4.15 del E):
 
-- Reiselinja i del 8 er tekst «fra–til · lønnsart · prosjekt · byggeplass · underprosjekt» med ✂ og ✎ («Rett reisen», `timer.attestering.reiseRett.tittel`). «Føres på» og de åpne feltene på reiselinja er tatt ut; `…registrering.foresPaa` står i språkfilene uten bruker.
+- Reiselinja i del 8 er tekst «fra–til · lønnsart · prosjekt · byggeplass · underprosjekt» med ✎ («Rett reisen», `timer.attestering.reiseRett.tittel`; ✂ er tatt ut i leveranse (b)). «Føres på» og de åpne feltene på reiselinja er tatt ut; `…registrering.foresPaa` står i språkfilene uten bruker.
 - Vinduet «Rett reisen»: «Start kl.» / «Slutt kl.» (`…reiseRett.start` / `…slutt`), Lønnsart (`…registrering.lonnsart`, bare reisearter, RETUR w15f), Prosjekt, Byggeplass, Underprosjekt, og linja «Står i jobben på …» / «Står i kortet på …» / «Får eget kort på …» (`timer.reiseKort.havnerJobb` / `havnerKort` (ny) / `havnerEget`). Firmavalget av: «Firmaet tillater ikke at tid og sted rettes ved attestering. Underprosjektet kan rettes.» (`…reiseRett.bareUnderprosjekt`).
 - ?-fanen: nytt avsnitt `timer.attestering.tabell.hjelp.reise` (✎, lønnsarten, lista, linja «havner i», firmavalget; endret i RETUR w15f: lønnsarten rettes i vinduet, ikke i «Rediger jobben» — 13 språk regenerert fra ny kilde).
 

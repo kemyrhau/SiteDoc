@@ -123,6 +123,12 @@ export type AttSedel = {
   utenProsjektAttesteresAv?: "lonnsansvarlig" | null;
   /** D2h: kort-id-ene som får «↶ Angre del opp» (kort B fra «Del opp», regnet av serveren). */
   angreDelOppKort?: string[];
+  /** § 4.21 E: kortparene etter «Del opp» (fra loggen, `delOppParFra`) — `useDelOppPar` leser dem. */
+  delOppPar?: { kortIdA: string; kortIdB: string }[];
+  /** Runde 22 (c1): de delte linjene (fra loggen, `deltLinjerFra`) — «Kort A [x] · Kort B y» og «Delt». */
+  deltLinjer?: { radType: "vare" | "tillegg" | "maskin" | "timer"; aId: string; bId: string }[];
+  /** Runde 22 (c2b): merket «Lagt til av» pr. `${radType}:${radId}` (aktivitetsposten `linje_lagt_til`). */
+  lagtTil?: Record<string, { avNavn: string | null; ved: Date | string }>;
   /** w7 (B15): sedelen er attestantens egen og firmaet sier Nei — vises, men kan ikke attesteres/rettes. */
   egneTimer?: boolean;
   /** w10a (A6): dagens «Kommentar» (`DailySheet.beskrivelse`), vist i kortet som «Kommentar til dagen». */
@@ -1268,28 +1274,67 @@ const minutt = (hhmm: string | null | undefined): number | null => {
 const klokke = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 
 /**
- * D2b (skissen `d2ab-losning.png`): kortene en linje i `kort` kan flyttes til — andre kort på samme
- * dagsseddel og samme prosjekt, med ekte kort-id, der alle linjene venter. Det samme sjekker
- * serveren (`flyttLinjeTilKort`); lista styrer bare hvilken knapp som vises. Navnet er
- * underprosjektets nummer (første ledd), ellers `utenTekst`, og jobbens fra–til.
+ * Ett kort som kandidat for flytting — felles form for attesteringen og prosjektkortet (Kenneth
+ * 2026-11-30: «denne burde utvikles som mal og gjenbrukes. Slik at vi bare lager en versjon»).
  */
-export function flyttMaal(kort: AttKort, dagensKort: readonly AttKort[], utenTekst: string): FlyttMaal[] {
-  if (kort.projectId === null || kortIdAv(kort) === null) return [];
-  const ut: FlyttMaal[] = [];
-  for (const k of dagensKort) {
-    const kortId = kortIdAv(k);
-    if (k.nokkel === kort.nokkel || k.sheetId !== kort.sheetId || k.projectId !== kort.projectId || kortId === null) continue;
-    if (!k.linjer.every((l) => !l.harHandling || l.ventende)) continue;
-    const arbeid = k.linjer.filter(
-      (l) => l.kilde.type === "timer" && l.kilde.rad.erReise !== true && !l.kilde.rad.arbeidReiseRetning,
-    );
-    const fra = arbeid.map((l) => minutt(l.linje.fraTid)).filter((x): x is number => x !== null);
-    const til = arbeid.map((l) => minutt(l.linje.tilTid)).filter((x): x is number => x !== null);
-    const tid = fra.length > 0 && til.length > 0 ? `${klokke(Math.min(...fra))}–${klokke(Math.max(...til))}` : null;
-    const under = k.underprosjekt?.split(" · ")[0]?.trim() || utenTekst;
-    ut.push({ kortId, nokkel: k.nokkel, navn: [under, tid].filter(Boolean).join(" · "), harTimerad: arbeid.length > 0 });
-  }
-  return ut;
+export type FlyttKandidat = {
+  kortId: string | null;
+  nokkel: string;
+  sheetId: string;
+  projectId: string | null;
+  /** Alle linjene i kortet venter (attestert eller ikke ventende linje → ikke et mål). */
+  alleVenter: boolean;
+  harTimerad: boolean;
+  /** «underprosjekt · fra–til». */
+  navn: string;
+};
+
+/**
+ * D2b: kortene en linje i `kilde` kan flyttes til — andre kort på samme dagsseddel og samme
+ * prosjekt, med ekte kort-id, der alle linjene venter. Det samme sjekker serveren
+ * (`flyttLinjeTilKort`); lista styrer bare hvilken knapp som vises. Står kilden i et par
+ * (`partnerKortId`), er bare partneren et mål — også når prosjektbytte har gitt kort B et annet
+ * prosjekt (runde 23 funn 4, Kenneth 01.12: paret beholdes som par; linja føres på hvert korts
+ * prosjekt). Brukes av attesteringen (`flyttMaal`) og prosjektkortet (`page.tsx`).
+ */
+export function velgFlyttMaal(kilde: Pick<FlyttKandidat, "kortId" | "nokkel" | "sheetId" | "projectId">, kandidater: readonly FlyttKandidat[], partnerKortId: string | null = null): FlyttMaal[] {
+  if (kilde.projectId === null || kilde.kortId === null) return [];
+  return kandidater.flatMap((k) =>
+    k.nokkel === kilde.nokkel || k.sheetId !== kilde.sheetId || k.kortId === null || !k.alleVenter ||
+    (partnerKortId !== null ? k.kortId !== partnerKortId : k.projectId !== kilde.projectId)
+      ? []
+      : [{ kortId: k.kortId, nokkel: k.nokkel, navn: k.navn, harTimerad: k.harTimerad }],
+  );
+}
+
+/** «underprosjekt · fra–til» for et kort, fra arbeidslinjenes klokkeslett. */
+export function flyttMaalNavn(under: string | null | undefined, utenTekst: string, fraer: readonly (string | null | undefined)[], tiler: readonly (string | null | undefined)[]): string {
+  const fra = fraer.map(minutt).filter((x): x is number => x !== null);
+  const til = tiler.map(minutt).filter((x): x is number => x !== null);
+  const tid = fra.length > 0 && til.length > 0 ? `${klokke(Math.min(...fra))}–${klokke(Math.max(...til))}` : null;
+  return [under || utenTekst, tid].filter(Boolean).join(" · ");
+}
+
+/** D2b i attesteringen (skissen `d2ab-losning.png`): `velgFlyttMaal` over dagens kort. */
+export function flyttMaal(kort: AttKort, dagensKort: readonly AttKort[], utenTekst: string, partnerKortId: string | null = null): FlyttMaal[] {
+  return velgFlyttMaal(
+    { kortId: kortIdAv(kort), nokkel: kort.nokkel, sheetId: kort.sheetId, projectId: kort.projectId },
+    dagensKort.map((k) => {
+      const arbeid = k.linjer.filter(
+        (l) => l.kilde.type === "timer" && l.kilde.rad.erReise !== true && !l.kilde.rad.arbeidReiseRetning,
+      );
+      return {
+        kortId: kortIdAv(k),
+        nokkel: k.nokkel,
+        sheetId: k.sheetId,
+        projectId: k.projectId,
+        alleVenter: k.linjer.every((l) => !l.harHandling || l.ventende),
+        harTimerad: arbeid.length > 0,
+        navn: flyttMaalNavn(k.underprosjekt?.split(" · ")[0]?.trim(), utenTekst, arbeid.map((l) => l.linje.fraTid), arbeid.map((l) => l.linje.tilTid)),
+      };
+    }),
+    partnerKortId,
+  );
 }
 
 /**

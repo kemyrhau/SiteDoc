@@ -382,6 +382,37 @@ describe("w9 — avvisning pr. skrivevei", () => {
     );
   });
 
+  // VAKTTEST runde 24 steg 1 — Kenneth 2026-12-01: «maskintimer splittes slik at Kort A maks har
+  // like mange maskintimer som arbeidstimer». Uten innsendt deling: A = min(maskin, A-arbeid), rest i B.
+  const maskinerPaaSedel = (sid: string) =>
+    prismaTimer.sheetMachine.findMany({ where: { sheetId: sid }, select: { kortId: true, timer: true } });
+
+  it("VAKTTEST runde 24 steg 1: delJobb uten innsendt deling, maskin 5 t, A-arbeid 4 t → A 4 · B 1", async () => {
+    const sid = await nySedel({ status: "sent" });
+    const k = randomUUID();
+    const r1 = await timerRad(sid, { fra: "07:00", til: "11:00", timer: 4, kortId: k });
+    await timerRad(sid, { fra: "11:00", til: "14:00", timer: 3, kortId: k });
+    await maskinRad(sid, { timer: 5, kortId: k, sheetTimerId: r1 });
+    const res = await dag(ADMIN).delJobb({ sheetId: sid, kortId: k, kl: "11:00", externalCostObjectIdB: ECO_1 });
+    const kortIdB = (res as { kortIdB: string }).kortIdB;
+    const m = await maskinerPaaSedel(sid);
+    expect(m.map((x) => ({ kortId: x.kortId, timer: Number(x.timer) })).sort((a, b) => b.timer - a.timer)).toEqual([
+      { kortId: k, timer: 4 },
+      { kortId: kortIdB, timer: 1 },
+    ]);
+  });
+
+  it("VAKTTEST runde 24 steg 1: delJobb uten innsendt deling, maskin 3 t ≤ A-arbeid 4 t → alt i A", async () => {
+    const sid = await nySedel({ status: "sent" });
+    const k = randomUUID();
+    const r1 = await timerRad(sid, { fra: "07:00", til: "11:00", timer: 4, kortId: k });
+    await timerRad(sid, { fra: "11:00", til: "14:00", timer: 3, kortId: k });
+    await maskinRad(sid, { timer: 3, kortId: k, sheetTimerId: r1 });
+    await dag(ADMIN).delJobb({ sheetId: sid, kortId: k, kl: "11:00", externalCostObjectIdB: ECO_1 });
+    const m = await maskinerPaaSedel(sid);
+    expect(m.map((x) => ({ kortId: x.kortId, timer: Number(x.timer) }))).toEqual([{ kortId: k, timer: 3 }]);
+  });
+
   it("redigerSedelRader (attestering): maskin 7,5 t på 4,5 t arbeid → avvist", async () => {
     const sid = await nySedel({ status: "sent" });
     const k = randomUUID();

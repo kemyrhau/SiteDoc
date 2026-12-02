@@ -48,7 +48,6 @@ vi.mock("@/components/ui/KolonneVelger", () => ({ KolonneVelger: () => null }));
 // A1 (B51 A): linjene er skjult som standard; testene her gjelder linjene, så de vises.
 vi.mock("next-auth/react", () => ({ useSession: () => ({ data: null }) }));
 vi.mock("@/components/attestering/useBareOversikt", () => ({ useBareOversikt: () => [false, () => {}] }));
-vi.mock("@/components/timer/SplittRadModal", () => ({ SplittRadModal: () => null }));
 vi.mock("@/components/attestering/RedigerRadModal", () => ({ RedigerRadModal: () => null }));
 vi.mock("@/components/SignertLenke", () => ({ SignertLenke: ({ children }: { children: ReactNode }) => <span>{children}</span> }));
 vi.mock("@/components/SignertBilde", () => ({ SignertBilde: () => null }));

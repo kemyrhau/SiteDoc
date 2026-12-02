@@ -196,7 +196,7 @@ describe("VAKTTEST 2026-11-29 — negativkontroll: «Prosjekt»-typen og prosjek
     rendre({ modus: "prosjektkort" });
     const kort = screen.getAllByRole("button").find((b) => b.textContent?.includes("TILL-001"));
     fireEvent.click(kort!);
-    fireEvent.click(screen.getByRole("button", { name: "timer.prosjektkort.leggTil" }));
+    fireEvent.click(screen.getByRole("button", { name: "timer.kortMal.nyttTillegg" }));
     fireEvent.click(within(dialog()).getByText("Smusstillegg"));
     expect(prosjekt()).toBeNull();
     expect(within(dialog()).queryByTestId("tillegg-uten-prosjekt")).toBeNull();

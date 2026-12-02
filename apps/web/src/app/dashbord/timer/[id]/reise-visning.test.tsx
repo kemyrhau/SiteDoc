@@ -122,6 +122,8 @@ const LENKER = [
   "timer.prosjektkort.nyVareKort",
   "timer.prosjektkort.nyReise",
   "timer.prosjektkort.leggTil",
+  "timer.kortMal.nyttTillegg",
+  "timer.kortMal.nyttUtlegg",
 ];
 const synligeLenker = () =>
   LENKER.filter((n) => screen.queryAllByRole("button", { name: n }).length > 0);
@@ -149,10 +151,10 @@ describe("w15d — kortet med bare reise (B45 A)", () => {
     ]);
   });
 
-  it("med en timerad har kortet alle fem (§ 8.19)", () => {
+  it("med en timerad har kortet alle (§ 8.19) — runde 22 (c2): «+ Tillegg» og «+ Utlegg» i hver sin rad", () => {
     rendre([TUR, { ...ARBEID1, id: "ra", kortId: "k3", fraTid: "15:00", tilTid: "16:00", timer: "1", pauseMin: 0 }]);
     aapneForste();
-    expect(synligeLenker()).toEqual(LENKER);
+    expect(synligeLenker()).toEqual(LENKER.filter((n) => n !== "timer.prosjektkort.leggTil"));
   });
 
   it("§ 8.22 punkt 2: reise til annet kontor alene har ingen særregel — «+ Timer» står", () => {
@@ -199,10 +201,11 @@ describe("w15d — reiselinja og hodet i jobben", () => {
     expect(tekst).not.toContain("timer.matpause");
     // Underprosjektet er likt jobbens (ingen) — vises ikke.
     expect(tekst).not.toContain("timer.prosjektkort.utenUnderprosjekt");
-    // Knappene står: blyant, del, slett.
-    for (const tittel of ["handling.rediger", "timer.rediger.splittRad", "handling.slett"]) {
+    // Knappene står: blyant og slett. ✂ er tatt ut ((b) 2026-12-01).
+    for (const tittel of ["handling.rediger", "handling.slett"]) {
       expect(linje.querySelector(`[title="${tittel}"]`)).not.toBeNull();
     }
+    expect(linje.querySelector('[title="timer.rediger.splittRad"]')).toBeNull();
   });
 
   it("§ 8.22 punkt 2: reise til annet kontor har ingen egen linjetekst — vanlig reise", () => {
@@ -472,6 +475,58 @@ describe("O17 pkt 21 — kontorreise i kortlisten", () => {
     const tekst = document.querySelector('[data-reiselinje="rl"]')!.textContent ?? "";
     expect(tekst).toContain("timer.prosjektkort.reiseTil");
     expect(tekst).not.toContain("timer.prosjektkort.reiseRute");
+  });
+});
+
+// VAKTTEST runde 24 steg 7 (Kenneth 2026-12-01: «agentens merknad stemmer») — arbeideren ser ruten
+// som attesteringen: retur «{byggeplass} → {oppmøtested}», ut «{oppmøtested} → {byggeplass}».
+describe("VAKTTEST runde 24 steg 7 — vanlig reise med oppmøtested viser ruten hos arbeideren", () => {
+  afterEach(cleanup);
+  const KONTOR = { "oppmotested.hentForFirma": [{ id: "kn", navn: "Kontor Narvik" }] };
+  const HJEM = reise({
+    id: "rh",
+    kortId: "k1",
+    byggeplassId: "b1",
+    reiseRetning: "retur",
+    reiseOppmotestedId: "kn",
+    fraTid: "15:00",
+    tilTid: "15:55",
+    timer: "0.92",
+  });
+  const linjeTekst = (id: string) => document.querySelector(`[data-reiselinje="${id}"]`)!.textContent ?? "";
+
+  it("retur: «Blokk A → Kontor Narvik», ikke bare «Fra Blokk A»", () => {
+    rendre([ARBEID1, HJEM], "prosjektkort", KONTOR);
+    aapneForste();
+    const tekst = linjeTekst("rh");
+    expect(tekst).toContain('timer.prosjektkort.reiseRute{"fra":"Blokk A","til":"Kontor Narvik"}');
+    expect(tekst).not.toContain("timer.prosjektkort.reiseFra");
+  });
+
+  it("ut: «Kontor Narvik → Blokk A»", () => {
+    rendre([{ ...HJEM, id: "ru", reiseRetning: "ut", fraTid: "06:05", tilTid: "07:00" }, ARBEID1], "prosjektkort", KONTOR);
+    aapneForste();
+    expect(linjeTekst("ru")).toContain('timer.prosjektkort.reiseRute{"fra":"Kontor Narvik","til":"Blokk A"}');
+  });
+
+  it("lukket kort med bare reisen: hoveren viser ruten", () => {
+    rendre([ARBEID1, { ...HJEM, kortId: "k9", fraTid: "16:00", tilTid: "16:55" }], "prosjektkort", KONTOR);
+    const hode = kortHoder().find((b) => b.textContent?.includes("16:00–16:55"))!;
+    expect(hode.getAttribute("aria-expanded")).toBe("false");
+    const id = (hode.getAttribute("aria-describedby") ?? "").split(" ").find(Boolean);
+    const node = id ? document.getElementById(id) : null;
+    const linjer = Array.from(node?.querySelectorAll("[data-beskrivelse-hover] > span") ?? []).map((e) => e.textContent);
+    expect(linjer).toEqual(['timer.prosjektkort.reiseRute{"fra":"Blokk A","til":"Kontor Narvik"} · 16:00–16:55']);
+  });
+
+  it("negativkontroll: ukjent oppmøtested eller uten oppmøtested → «Fra {sted}» står", () => {
+    rendre([ARBEID1, HJEM], "prosjektkort", { "oppmotested.hentForFirma": [] });
+    aapneForste();
+    expect(linjeTekst("rh")).toContain('timer.prosjektkort.reiseFra{"sted":"Blokk A"}');
+    rendre([ARBEID1, { ...HJEM, reiseOppmotestedId: null }], "prosjektkort", KONTOR);
+    aapneForste();
+    expect(linjeTekst("rh")).toContain('timer.prosjektkort.reiseFra{"sted":"Blokk A"}');
+    expect(linjeTekst("rh")).not.toContain("timer.prosjektkort.reiseRute");
   });
 });
 

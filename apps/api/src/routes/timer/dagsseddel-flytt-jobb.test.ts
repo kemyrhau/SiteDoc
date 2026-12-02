@@ -26,6 +26,8 @@ const USER = "user-1";
 const R1 = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1";
 
 vi.mock("../../trpc/tilgangskontroll", () => ({
+  // Runde 24 steg 8: medlemsregelen for arbeiderens egne timer måles i arbeider-prosjektvalg.integration.test.ts.
+  verifiserArbeiderProsjekter: vi.fn().mockResolvedValue(undefined),
   verifiserProsjekterTilhørerFirma: vi.fn(async (ider: string[]) => {
     if (ider.includes(P_ANNET_FIRMA)) {
       throw new TRPCError({ code: "FORBIDDEN", message: "Prosjektet tilhører ikke firmaet" });
@@ -182,13 +184,13 @@ function oppsett(
     },
   };
   // Vare-steget er rå SQL på transaksjonen (Kontrollør 138 vilkår 2). Verdiene kommer i
-  // rekkefølgen prosjekt, byggeplass, eco, kort-id, id-lista (`Prisma.join`).
+  // rekkefølgen prosjekt, byggeplass, eco, kort-id, id-lista (én array, `= ANY` — runde 22 steg 6).
   const tx = {
     ...db,
     $executeRaw: async (_s: TemplateStringsArray, ...v: unknown[]) => {
       if (o.vareFeil) throw new Error("tilkoblingen brøt");
-      const [projectId, byggeplassId, externalCostObjectId, kortId, liste] = v as [string, string | null, string | null, string, { values: string[] }];
-      const valgt = d.varer.filter((r) => liste.values.includes(r.id));
+      const [projectId, byggeplassId, externalCostObjectId, kortId, liste] = v as [string, string | null, string | null, string, string[]];
+      const valgt = d.varer.filter((r) => liste.includes(r.id));
       for (const r of valgt) Object.assign(r, { projectId, byggeplassId, externalCostObjectId, kortId });
       return valgt.length;
     },

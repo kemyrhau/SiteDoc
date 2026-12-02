@@ -4,6 +4,7 @@ import { TRPCError } from "@trpc/server";
 import { verifiserProsjektmedlem } from "../trpc/tilgangskontroll";
 import { verifiserByggeplassIProsjekt } from "../services/tegningVakt";
 import type { PrismaClient } from "@sitedoc/db";
+import { krevProsjektModul } from "../services/modul/krevProsjektModul";
 
 /**
  * Mannskap — §15-innsjekk/utsjekk per byggeplass (Fase 4, vy i PSI-modulen).
@@ -23,19 +24,9 @@ import type { PrismaClient } from "@sitedoc/db";
 
 const KILDER = ["manuell", "qr", "geofence", "hmskort", "app"] as const;
 
-// PSI-modulen må være aktiv på prosjektet (mannskap er en vy i PSI).
-async function krevPsiModul(prisma: PrismaClient, projectId: string): Promise<void> {
-  const modul = await prisma.projectModule.findUnique({
-    where: { projectId_moduleSlug: { projectId, moduleSlug: "psi" } },
-    select: { status: true },
-  });
-  if (!modul || modul.status !== "aktiv") {
-    throw new TRPCError({
-      code: "FORBIDDEN",
-      message: "PSI-modulen er ikke aktiv på dette prosjektet",
-    });
-  }
-}
+// PSI-modulen må være aktiv på prosjektet (mannskap er en vy i PSI). Felles sperre med de
+// andre modulskjulte sidene (PRECONDITION_FAILED); ingen kaller avhenger av den gamle FORBIDDEN.
+const krevPsiModul = (projectId: string) => krevProsjektModul(projectId, "psi");
 
 // 12t blindt sikkerhetsnett: retroaktiv utsjekk av glemte innsjekk. Kjøres lazy
 // ved hver hent-sti (api mangler app-scheduler i Fase A). utsjekkTid settes til
@@ -191,7 +182,7 @@ export const mannskapRouter = router({
       if (input.byggeplassId) {
         await verifiserByggeplassIProsjekt(ctx.prisma, input.byggeplassId, input.projectId);
       }
-      await krevPsiModul(ctx.prisma, input.projectId);
+      await krevPsiModul(input.projectId);
 
       // Lukk ev. glemt >12t åpen rad FØR idempotent-sjekken, så en foreldet
       // åpen rad ikke returneres som «allerede innsjekket».
@@ -239,7 +230,7 @@ export const mannskapRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       await verifiserProsjektmedlem(ctx.userId, input.projectId);
-      await krevPsiModul(ctx.prisma, input.projectId);
+      await krevPsiModul(input.projectId);
 
       const aapen = await ctx.prisma.psiTilstedevarelse.findFirst({
         where: {
@@ -270,7 +261,7 @@ export const mannskapRouter = router({
     .input(z.object({ projectId: z.string().uuid() }))
     .query(async ({ ctx, input }) => {
       await verifiserProsjektmedlem(ctx.userId, input.projectId);
-      await krevPsiModul(ctx.prisma, input.projectId);
+      await krevPsiModul(input.projectId);
       await lazyCloseUtsjekk(ctx.prisma, input.projectId);
       const aapen = await ctx.prisma.psiTilstedevarelse.findFirst({
         where: { projectId: input.projectId, userId: ctx.userId, utsjekkTid: null },
@@ -297,7 +288,7 @@ export const mannskapRouter = router({
     )
     .query(async ({ ctx, input }) => {
       await verifiserProsjektmedlem(ctx.userId, input.projectId);
-      await krevPsiModul(ctx.prisma, input.projectId);
+      await krevPsiModul(input.projectId);
       await lazyCloseUtsjekk(ctx.prisma, input.projectId);
 
       const rader = await ctx.prisma.psiTilstedevarelse.findMany({
@@ -327,7 +318,7 @@ export const mannskapRouter = router({
     )
     .query(async ({ ctx, input }) => {
       await verifiserProsjektmedlem(ctx.userId, input.projectId);
-      await krevPsiModul(ctx.prisma, input.projectId);
+      await krevPsiModul(input.projectId);
       await lazyCloseUtsjekk(ctx.prisma, input.projectId);
 
       const rader = await ctx.prisma.psiTilstedevarelse.findMany({

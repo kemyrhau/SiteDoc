@@ -49,6 +49,8 @@ vi.mock("@sitedoc/db-maskin", () => ({
   prismaMaskin: { equipment: { findFirst: vi.fn().mockResolvedValue({ id: "utstyr" }) } },
 }));
 vi.mock("../../trpc/tilgangskontroll", () => ({
+  // Runde 24 steg 8: medlemsregelen for arbeiderens egne timer måles i arbeider-prosjektvalg.integration.test.ts.
+  verifiserArbeiderProsjekter: vi.fn().mockResolvedValue(undefined),
   // POST (14): ekte grense — PROSJEKT_ANNET_FIRMA hører ikke til ORG.
   verifiserProsjekterTilhørerFirma: vi.fn(async (ider: string[], org: string) => {
     const { TRPCError } = await import("@trpc/server");

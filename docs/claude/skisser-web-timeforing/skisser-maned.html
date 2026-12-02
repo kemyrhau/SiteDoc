@@ -1,0 +1,146 @@
+<!doctype html>
+<!--
+  Skisse: månedsoversikt i attesteringen «Etter ansatt» (web). Fabel 2026-11-30.
+  Forenklet skisse, ikke skjermbilde. Dagens skjerm tegnet etter
+  apps/web/src/app/dashbord/attestering/page.tsx:165-191, 360-430, 534-551 og
+  apps/web/src/components/attestering/Ukeoversikt.tsx:21-140.
+  Kilde for teksten: web-timeforing/4-20-manedsoversikt-attestering.md.
+  Tegnes med:
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars \
+    --force-device-scale-factor=2 --window-size=1320,1060 --screenshot=maned.png "file://$PWD/skisser-maned.html"
+-->
+<html lang="nb"><head><meta charset="utf-8"><title>Månedsoversikt</title>
+<style>
+:root{--bg:#f3f4f6;--kant:#e5e7eb;--tekst:#111827;--demp:#6b7280;--primar:#2563eb;--primar-bg:#eff6ff;--gul-bg:#fef3c7;--gul:#92400e;--gronn:#16a34a;--gronn-bg:#ecfdf5;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tekst);font:12.5px/1.4 -apple-system,"Inter","Segoe UI",Helvetica,Arial,sans-serif}
+.ark{width:1320px;padding:22px 26px}
+h1{font-size:17px;margin:0 0 4px}
+.under{color:var(--demp);font-size:12px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.panel .tittel{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;margin-bottom:4px}
+.et{font-size:11px;font-weight:800;padding:2px 9px;border-radius:999px;background:#111827;color:#fff}
+.et.anb{background:var(--primar)}
+.sub{font-size:11.5px;color:#1e3a8a;margin-bottom:8px}
+.pc{background:#fff;border:1px solid #d1d5db;border-radius:10px;padding:12px 14px;box-shadow:0 8px 24px rgba(0,0,0,.08);height:380px;overflow:hidden;position:relative}
+.verk{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.seg{display:inline-flex;border:1px solid #d1d5db;border-radius:6px;overflow:hidden}
+.seg span{font-size:11px;padding:3px 8px;color:#374151;background:#fff;border-left:1px solid #e5e7eb}
+.seg span:first-child{border-left:0}
+.seg span.a{background:var(--primar);color:#fff;font-weight:600}
+.nav{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600}
+.nav .b{border:1px solid #d1d5db;border-radius:4px;padding:0 6px;color:var(--demp);font-weight:400}
+.nav .d{color:var(--demp);font-weight:400}
+.sel{border:1px solid #d1d5db;border-radius:4px;padding:1px 6px;font-size:11px}
+.lnk{color:var(--primar);font-size:11px}
+.markert{outline:2px dashed #2563eb;outline-offset:2px;border-radius:6px}
+table{width:100%;border-collapse:collapse;font-size:11.5px}
+th{background:#f9fafb;font-size:10.5px;font-weight:600;color:#4b5563;padding:5px 5px;text-align:right;border-bottom:1px solid var(--kant)}
+th:first-child,td:first-child{text-align:left}
+th.h{color:#9ca3af}
+td{padding:5px 5px;text-align:right;border-bottom:1px solid #f3f4f6;font-variant-numeric:tabular-nums}
+td.n{text-align:left}
+td.tom{color:#d1d5db}
+td b{font-weight:700}
+tr.sum td{font-weight:700;background:#f9fafb}
+.v{display:inline-block;font-size:9.5px;font-weight:700;padding:0 5px;border-radius:999px;background:var(--gul-bg);color:var(--gul)}
+.ok{display:inline-block;font-size:9.5px;font-weight:700;padding:0 5px;border-radius:999px;background:var(--gronn-bg);color:#166534}
+.del{color:#9ca3af;font-size:9.5px;display:block;font-weight:400}
+.mini td,.mini th{padding:4px 1px;font-size:9.5px}
+.mini th{font-size:8.5px}
+.hm1{background:#dbeafe}.hm2{background:#bfdbfe}.hull{background:#fee2e2;color:#b91c1c}
+.kal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;font-size:10.5px}
+.kal .u{text-align:center;font-size:9.5px;color:var(--demp);font-weight:700}
+.kal .d{border:1px solid #e5e7eb;border-radius:5px;padding:3px 4px;min-height:38px}
+.kal .d .n{font-size:9.5px;color:var(--demp)}
+.kal .d .t{font-weight:700;text-align:right;font-size:11px}
+.kal .d.h{background:#f9fafb}
+.kal .d.x{border:0}
+.kal .d .p{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--gronn);margin-right:2px}
+.kal .d .p.g{background:#9ca3af}
+.kal .d.mangler{background:#fef2f2;border-color:#fecaca}
+.kal .uke{font-size:9.5px;color:var(--demp);align-self:center}
+.merk{font-size:11px;color:#374151;margin-top:8px;line-height:1.45}
+.fot{margin-top:16px;font-size:11.5px;color:#374151}
+</style></head><body><div class="ark">
+<h1>Månedsoversikt i attesteringen «Etter ansatt» — dagens uke og tre forslag (web)</h1>
+<div class="under">FORSLAG, ikke bygget. Attestantens skjerm /dashbord/attestering, visning «Etter ansatt» (standard). Tallene er ført tid pr. dag, med reise, som i dag. Stiplet blå ramme = det nye.</div>
+<div class="grid">
+
+<!-- I DAG -->
+<div class="panel">
+ <div class="tittel"><span class="et">I DAG</span>Én uke, bla med pilene</div>
+ <div class="sub">Ukeoversikt over tabellen: ansatte × 7 dager, sum og «Avvik denne uka». En måned = 5 klikk på pila og 5 bilder.</div>
+ <div class="pc">
+  <div class="verk"><span class="seg"><span>Sedler</span><span>Etter prosjekt</span><span class="a">Etter ansatt</span></span>
+   <span class="nav"><span class="b">‹</span>Uke 48 <span class="d">· 23.11–29.11</span><span class="b">›</span></span><span class="sel">2026 ▾</span><span class="lnk">Denne uka</span></div>
+  <table><tr><th>Ansatt</th><th>ma 23</th><th>ti 24</th><th>on 25</th><th>to 26</th><th>fr 27</th><th class="h">lø 28</th><th class="h">sø 29</th><th>Sum</th><th style="text-align:left">Avvik denne uka</th></tr>
+   <tr><td class="n">▸ Test Arbeider</td><td>7,5</td><td>7,5</td><td>7,5</td><td>7,5</td><td>8,5</td><td class="tom">–</td><td class="tom">–</td><td><b>38,5</b></td><td style="text-align:left"><span class="v">1,0 t over</span></td></tr>
+   <tr><td class="n">▸ Silje Hansen</td><td>7,5</td><td>7,5</td><td>7,5</td><td>7,5</td><td class="tom">–</td><td class="tom">–</td><td class="tom">–</td><td><b>30,0</b></td><td></td></tr>
+   <tr><td class="n">▸ Ola Nordmann</td><td>9,0</td><td>9,0</td><td>7,5</td><td>7,5</td><td>7,5</td><td class="tom">–</td><td class="tom">–</td><td><b>40,5</b></td><td style="text-align:left"><span class="v">3,0 t over</span></td></tr>
+   <tr class="sum"><td class="n">Sum</td><td>24,0</td><td>24,0</td><td>22,5</td><td>22,5</td><td>16,0</td><td></td><td></td><td>109,0</td><td></td></tr>
+  </table>
+  <div class="merk">Klikk på en dag filtrerer tabellen under til den dagen. ▸ åpner prosjektene pr. ansatt.</div>
+ </div>
+</div>
+
+<!-- A -->
+<div class="panel">
+ <div class="tittel"><span class="et anb">A · ANBEFALT</span>«Uke | Måned» — måneden som uker</div>
+ <div class="sub">Samme tabell, men kolonnene er ukene i måneden. Klikk på en uke = den uka i dagens ukevisning.</div>
+ <div class="pc">
+  <div class="verk"><span class="seg"><span>Sedler</span><span>Etter prosjekt</span><span class="a">Etter ansatt</span></span>
+   <span class="seg markert"><span>Uke</span><span class="a">Måned</span></span>
+   <span class="nav"><span class="b">‹</span>November 2026<span class="b">›</span></span><span class="lnk">Denne måneden</span></div>
+  <table><tr><th>Ansatt</th><th>Uke 45<span class="del">2.–8.</span></th><th>Uke 46<span class="del">9.–15.</span></th><th>Uke 47<span class="del">16.–22.</span></th><th>Uke 48<span class="del">23.–29.</span></th><th>Uke 49<span class="del">30.</span></th><th>Sum nov.</th></tr>
+   <tr><td class="n">▸ Test Arbeider</td><td>37,5 <span class="ok">✓</span></td><td>37,5 <span class="ok">✓</span></td><td>37,5</td><td class="markert">38,5 <span class="v">+1,0</span></td><td>7,5</td><td><b>158,5</b></td></tr>
+   <tr><td class="n">▸ Silje Hansen</td><td>37,5 <span class="ok">✓</span></td><td>37,5 <span class="ok">✓</span></td><td>30,0</td><td>30,0</td><td class="tom">–</td><td><b>135,0</b></td></tr>
+   <tr><td class="n">▸ Ola Nordmann</td><td>40,5 <span class="v">+3,0</span></td><td>37,5 <span class="ok">✓</span></td><td>37,5</td><td>40,5 <span class="v">+3,0</span></td><td>9,0</td><td><b>165,0</b></td></tr>
+   <tr class="sum"><td class="n">Sum</td><td>115,5</td><td>112,5</td><td>105,0</td><td>109,0</td><td>16,5</td><td>458,5</td></tr>
+  </table>
+  <div class="merk">Hver uke har sitt avvik fra serverens ukeregnestykke (overtid regnes pr. uke) og ✓ når uka er attestert. Delvise uker teller bare dagene i måneden (uke 49 = 30.11). Smal tabell: passer på en laptop. Silje har 30 t i uke 47 og 48 — synes uten å bla.</div>
+ </div>
+</div>
+
+<!-- B -->
+<div class="panel">
+ <div class="tittel"><span class="et">B</span>Måneden som dager — ansatte × 30 dager</div>
+ <div class="sub">Samme tabell, men med én kolonne pr. dag. Hull (hverdag uten timer) er røde.</div>
+ <div class="pc">
+  <div class="verk"><span class="seg"><span>Sedler</span><span>Etter prosjekt</span><span class="a">Etter ansatt</span></span>
+   <span class="seg markert"><span>Uke</span><span class="a">Måned</span></span>
+   <span class="nav"><span class="b">‹</span>November 2026<span class="b">›</span></span></div>
+  <table class="mini"><tr><th>Ansatt</th>
+   <th class="h">1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th class="h">7</th><th class="h">8</th><th>9</th><th>10</th><th>11</th><th>12</th><th>13</th><th class="h">14</th><th class="h">15</th><th>16</th><th>17</th><th>18</th><th>19</th><th>20</th><th class="h">21</th><th class="h">22</th><th>23</th><th>24</th><th>25</th><th>26</th><th>27</th><th class="h">28</th><th class="h">29</th><th>30</th><th>Sum</th></tr>
+   <tr><td class="n">Test Arb.</td><td></td><td class="hm1">7,5</td><td class="hm1">7,5</td><td class="hm1">7,5</td><td class="hm1">7,5</td><td class="hm1">7,5</td><td></td><td></td><td class="hm1">7,5</td><td class="hm1">7,5</td><td class="hm1">7,5</td><td class="hm1">7,5</td><td class="hm1">7,5</td><td></td><td></td><td class="hm1">7,5</td><td class="hm1">7,5</td><td class="hm1">7,5</td><td class="hm1">7,5</td><td class="hm1">7,5</td><td></td><td></td><td class="hm1">7,5</td><td class="hm1">7,5</td><td class="hm1">7,5</td><td class="hm1">7,5</td><td class="hm2">8,5</td><td></td><td></td><td class="hm1">7,5</td><td><b>158,5</b></td></tr>
+   <tr><td class="n">Silje H.</td><td></td><td class="hm1">7,5</td><td class="hm1">7,5</td><td class="hm1">7,5</td><td class="hm1">7,5</td><td class="hm1">7,5</td><td></td><td></td><td class="hm1">7,5</td><td class="hm1">7,5</td><td class="hm1">7,5</td><td class="hm1">7,5</td><td class="hm1">7,5</td><td></td><td></td><td class="hm1">7,5</td><td class="hm1">7,5</td><td class="hm1">7,5</td><td class="hm1">7,5</td><td class="hull">–</td><td></td><td></td><td class="hm1">7,5</td><td class="hm1">7,5</td><td class="hm1">7,5</td><td class="hm1">7,5</td><td class="hull">–</td><td></td><td></td><td class="hull">–</td><td><b>135,0</b></td></tr>
+   <tr><td class="n">Ola N.</td><td></td><td class="hm2">9,0</td><td class="hm2">9,0</td><td class="hm1">7,5</td><td class="hm1">7,5</td><td class="hm1">7,5</td><td></td><td></td><td class="hm1">7,5</td><td class="hm1">7,5</td><td class="hm1">7,5</td><td class="hm1">7,5</td><td class="hm1">7,5</td><td></td><td></td><td class="hm1">7,5</td><td class="hm1">7,5</td><td class="hm1">7,5</td><td class="hm1">7,5</td><td class="hm1">7,5</td><td></td><td></td><td class="hm2">9,0</td><td class="hm2">9,0</td><td class="hm1">7,5</td><td class="hm1">7,5</td><td class="hm1">7,5</td><td></td><td></td><td class="hm2">9,0</td><td><b>165,0</b></td></tr>
+  </table>
+  <div class="merk">Viser hullene dag for dag. Men 32 kolonner gir små tall (vist her i halv størrelse), ingen plass til avvik pr. uke, og på en laptop må tabellen rulles sidelengs. Avviket hører til uka, så det må vises et annet sted.</div>
+ </div>
+</div>
+
+<!-- C -->
+<div class="panel">
+ <div class="tittel"><span class="et">C</span>Månedskalender for én ansatt</div>
+ <div class="sub">Velg ansatt → kalender med timer pr. dag, status-prikk og ukesum. Samme kalender som dagvelgeren i § 4.19 A.</div>
+ <div class="pc">
+  <div class="verk"><span class="seg"><span>Sedler</span><span>Etter prosjekt</span><span class="a">Etter ansatt</span></span>
+   <span class="seg markert"><span>Uke</span><span class="a">Måned</span></span>
+   <span class="sel markert">Silje Hansen ▾</span><span class="nav"><span class="b">‹</span>November 2026<span class="b">›</span></span></div>
+  <div class="kal" style="grid-template-columns:repeat(7,1fr) 62px">
+   <div class="u">ma</div><div class="u">ti</div><div class="u">on</div><div class="u">to</div><div class="u">fr</div><div class="u">lø</div><div class="u">sø</div><div class="u">Uke</div>
+   <div class="d x"></div><div class="d x"></div><div class="d x"></div><div class="d x"></div><div class="d x"></div><div class="d x"></div><div class="d h"><div class="n">1</div></div><div class="uke">44 · 0</div>
+   <div class="d"><div class="n">2</div><div class="t"><i class="p"></i>7,5</div></div><div class="d"><div class="n">3</div><div class="t"><i class="p"></i>7,5</div></div><div class="d"><div class="n">4</div><div class="t"><i class="p"></i>7,5</div></div><div class="d"><div class="n">5</div><div class="t"><i class="p"></i>7,5</div></div><div class="d"><div class="n">6</div><div class="t"><i class="p"></i>7,5</div></div><div class="d h"><div class="n">7</div></div><div class="d h"><div class="n">8</div></div><div class="uke">45 · 37,5 <span class="ok">✓</span></div>
+   <div class="d"><div class="n">9</div><div class="t"><i class="p"></i>7,5</div></div><div class="d"><div class="n">10</div><div class="t"><i class="p"></i>7,5</div></div><div class="d"><div class="n">11</div><div class="t"><i class="p"></i>7,5</div></div><div class="d"><div class="n">12</div><div class="t"><i class="p"></i>7,5</div></div><div class="d"><div class="n">13</div><div class="t"><i class="p"></i>7,5</div></div><div class="d h"><div class="n">14</div></div><div class="d h"><div class="n">15</div></div><div class="uke">46 · 37,5 <span class="ok">✓</span></div>
+   <div class="d"><div class="n">16</div><div class="t"><i class="p"></i>7,5</div></div><div class="d"><div class="n">17</div><div class="t"><i class="p"></i>7,5</div></div><div class="d"><div class="n">18</div><div class="t"><i class="p"></i>7,5</div></div><div class="d"><div class="n">19</div><div class="t"><i class="p"></i>7,5</div></div><div class="d mangler"><div class="n">20</div><div class="t" style="color:#b91c1c">–</div></div><div class="d h"><div class="n">21</div></div><div class="d h"><div class="n">22</div></div><div class="uke">47 · 30,0</div>
+   <div class="d"><div class="n">23</div><div class="t"><i class="p"></i>7,5</div></div><div class="d"><div class="n">24</div><div class="t"><i class="p"></i>7,5</div></div><div class="d"><div class="n">25</div><div class="t"><i class="p g"></i>7,5</div></div><div class="d"><div class="n">26</div><div class="t"><i class="p g"></i>7,5</div></div><div class="d mangler"><div class="n">27</div><div class="t" style="color:#b91c1c">–</div></div><div class="d h"><div class="n">28</div></div><div class="d h"><div class="n">29</div></div><div class="uke">48 · 30,0</div>
+   <div class="d mangler"><div class="n">30</div><div class="t" style="color:#b91c1c">–</div></div><div class="d x"></div><div class="d x"></div><div class="d x"></div><div class="d x"></div><div class="d x"></div><div class="d x"></div><div class="uke">49 · 0</div>
+  </div>
+  <div class="merk">God for én person (grønn = attestert, grå = venter). Men attestanten ser bare én ansatt om gangen, og må bytte i nedtrekket for neste.</div>
+ </div>
+</div>
+
+</div>
+<div class="fot"><b>Data:</b> spørringen <code>hentTilAttesteringFirma</code> tar fra- og til-dato uten grense, og ukeregnestykket følger hver sedel — ingen serverendring for noen av forslagene. Kilde: web-timeforing/4-20-manedsoversikt-attestering.md.</div>
+</div></body></html>
