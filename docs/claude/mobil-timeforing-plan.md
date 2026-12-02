@@ -1,8 +1,8 @@
 ---
 name: mobil-timeforing-plan
-description: Plan for timeføring på telefonen i begge firmamoduser (prosjektkort og dagskort) så den virker likt med web, for GPS-dagen («Start dag» → «Slutt dag» → «Bekreft dagen») så den lager de samme kortene med få trykk, og for PSI og innsjekk. Dagens telefon er målt i § 2 (MW, MK, MP, MG, MS, PS, MD, GJ). Manuell føring står i § 3 (prosjektkort § 3.1–3.3, dagskort § 3.4), GPS-dagen og PSI i § 4, rekkefølgen med grenser pr. ordre i § 6, vinduene i § 9 og alle åpne spørsmål samlet i § 10. Ingen kode er bestilt.
+description: Plan for timeføring på telefonen i begge firmamoduser (prosjektkort og dagskort) så den virker likt med web, for GPS-dagen («Start dag» → «Slutt dag» → «Bekreft dagen») så den lager de samme kortene med få trykk, og for PSI og innsjekk. Dagens telefon er målt i § 2 (MW, MK, MP, MG, MS, PS, MD, GJ). Manuell føring står i § 3 (prosjektkort § 3.1–3.3, dagskort § 3.4), GPS-dagen og PSI i § 4, rekkefølgen med grenser pr. ordre i § 6, vinduene i § 9, alle åpne spørsmål samlet i § 10 og skissene av telefonens skjermer med samme funksjon som web @ `511bb243` i § 11. Ingen kode er bestilt.
 sist_verifisert_mot_kode: 2026-12-02 (hele § 2 og § 9.6 på nytt: develop @ `c56fcf97`, lik prod `d902fe78` i `apps` og `packages`; MP8, MW9 og MW10 @ `511bb243`, med `20ebb14f` og `ab16a149` som ikke er i prod; rader som bare har flyttet seg, har gamle linjenumre, se § 2. § 9.1–9.5: develop @ `967c4fd2`. Alt er lest, ikke kjørt)
-eier: fabel (plan) — orkestrator gater; Kenneth har besvart B89–B91 (2026-11-24) og B110 (2026-11-30); B92–B98 og B111–B118 (2026-12-02); åpent: geofence-specens B1–B7, B9, B10 og B119 (§ 10)
+eier: fabel (plan) — orkestrator gater; Kenneth har besvart B89–B91 (2026-11-24) og B110 (2026-11-30); B92–B98 og B111–B118 (2026-12-02); åpent: geofence-specens B1–B7, B9, B10 og B119 (§ 10), B120 og B121 (§ 11)
 status: 🟡 2026-12-02, revisjon 3 — målt på nytt og utvidet etter Kenneths ordre 2026-12-02 (dagskort-modus, GPS-dag med få trykk, PSI). FORSLAG; ingenting er bestilt eller bygget. «Mobil venter på web» (2026-11-20) er lest som oppfylt av Kenneths ord 2026-12-02 («Vi mangler dette på telefon»).
 ---
 
@@ -58,7 +58,7 @@ Kortet er stedet (prosjekt, byggeplass, underprosjekt), og aktiviteten er hva so
 **Kenneths svar:** B89 ja, B90 ja for alle fem regler, B91 ja (2026-11-24); B110 ja (2026-11-30).
 **Svar 2026-12-02:** B92–B98, B111, B112 og B114–B118 (§ 5, § 9.4, § 10). Attestering skjer pr. dag (B118); koden
 attesterer i dag pr. rad og kort, og rettingen står i BACKLOG. B113 ja: posisjon i bakgrunnen kommer i et nytt
-app-bygg, høyst tre bygg, prod når timer er ferdig (§ 6.1). **Åpent:** geofence-specens B1–B7, B9, B10 og B119 (§ 10).
+app-bygg, høyst tre bygg, prod når timer er ferdig (§ 6.1). **Åpent:** geofence-specens B1–B7, B9, B10 og B119 (§ 10); B120 og B121 (§ 11, skissene).
 
 ## 1. Eksempeldagen — brukes i hele planen
 
@@ -897,3 +897,61 @@ fyrer (§ 6.1). Stilles ikke.
 - **Ved nei:** økningen holdes på en egen branch til prodbygget, og test-OTA publiseres derfra. Det er en ny rutine
   for OTA og er ikke målt.
 - **Anbefaling: ja.**
+
+## 11. Skisser — telefonens skjermer med samme funksjon som web @ `511bb243` (Kenneth 2026-12-02)
+
+> **Kenneth 2026-12-02, ordrett:** *«be fabel designe bobil»* (lest som «mobil»). Ordren: skisser for telefonens
+> skjermer slik planen beskriver dem, med samme funksjon som web har @ `511bb243`: dagsoversikt → dag,
+> prosjektkort/dagskort, attestert linje stengt, «Kort A»/«Kort B» og dagssum. FORSLAG, ikke bygget, ingen kode
+> bestilt. Forenklet skisse, ikke skjermbilde (§ 8).
+
+**Flyten:** [`skisser-mobil-timeforing/dag-og-laast.png`](skisser-mobil-timeforing/dag-og-laast.png) (kilde
+`skisser-dag-og-laast.html`). Anbefalingen i B120 og B121 er tegnet.
+
+![Telefonen: dagsoversikt → dag, attestert linje, Kort A/B og dagssum](skisser-mobil-timeforing/dag-og-laast.png)
+
+| Skjerm | Funksjon (som web @ `511bb243`) | I dag på telefonen | Leveranse |
+|---|---|---|---|
+| **1 Dagsoversikt** | Alle dager; en dag velges for detaljer (B118). Pr. dag: prosjekt og aktivitet, timer, status, «Korrigert av» (web `apps/web/src/app/dashbord/timer/mine/page.tsx:569-611`) | Dato, «7.50 t», status, «N rader», beskrivelse (`M/src/components/DagsseddelListe.tsx:300-333`). Ingen prosjekt, aktivitet eller «Korrigert av» | M2 («Korrigert av»), S0 (tall, B117). Prosjekt og aktivitet pr. dag: følger M2. Ingenting fjernes |
+| **2 og 5 Dag, utkast** | Prosjektkort: kortene med aktivitet i hodet (B92), alt i kortet. Dagskort: én gruppe pr. prosjekt med «+» for timer, maskin, vare, tillegg, utlegg og reise | § 3.1, § 3.4 | M4, M8, D1, AK1 |
+| **3 og 6 Returnert dag med attestert linje** | Attestert eller erstattet linje uten blyant, søppelkasse og navneklikk; kortet uten «+», «Del opp» og «Slett jobben»; vare på attestert rad stengt (web § 3.1.12, `P:2618-2633`) | Alle linjer kan endres lokalt; serveren lar raden stå (MP8, V0) | M2 (+ M1) |
+| **4 og 7 Sendt/attestert dag etter «Del opp»** | Kortene som vanlige kort med lite blått «Kort A»/«Kort B», uten knapper (web § 3.2.7, `C/del-opp/DelOppKortPar.tsx:141`) | Ingen kort A/B (✂-splitt, MP15) | M5 |
+| **Alle** | Dagssum på utkast, sendt, returnert og attestert dag (web § 3.1.13, `P:2127`, `P:3225`) | Summen står i dag (MW10 gjelder web); hva dagens hode viser, er ikke målt (§ 8) | AK1, M4, D1 |
+
+**Uten nett:** status pr. linje kommer fra siste synk. Attesterer lederen mens telefonen er uten nett, kan arbeideren
+rette linja lokalt; ved neste synk speiles en timerad tilbake fra serveren, mens tillegg og maskin blir stående som
+rettet på telefonen og appen får «ok» (MP8, V0). Telefonen og serveren viser da ulikt til neste nedlasting. M2 må
+dekke det; det er ikke tegnet. Dagssum og «Kort A»/«Kort B» regnes av linjene telefonen har og virker uten nett.
+
+**Valgene:** [`skisser-mobil-timeforing/valg-laast-og-dagshode.png`](skisser-mobil-timeforing/valg-laast-og-dagshode.png)
+(kilde `skisser-valg-laast-og-dagshode.html`).
+
+![B120 og B121](skisser-mobil-timeforing/valg-laast-og-dagshode.png)
+
+### B120 — Hva skjer når arbeideren trykker på en attestert linje på telefonen? (åpent)
+
+- **I dag:** et trykk på en linje åpner vinduet for linja, og alt kan endres lokalt (MP8). Web skjuler blyanten og
+  navneklikket på en attestert linje og viser ingen forklaring på linja (`P:2618-2633`); på web står feltene i kortet.
+- **Ved A (lesevindu):** trykket åpner det samme vinduet som ellers (§ 9) med grå felt, uten «Lagre» og «Slett», og
+  med serverens melding «Linja er attestert. Be attestanten sende dagen tilbake for redigering.»
+  (`timer.feil.linjeAttestert`). Kommentar, bilde og kvittering kan leses. Hvert vindu får en lesemodus.
+- **Ved B (som web):** linja kan ikke trykkes. En ny tekst i kortet forklarer én gang. Kommentar, bilde og kvittering
+  vises ikke på telefonen.
+- **Anbefaling: A.** Et trykk som ikke gjør noe, leses lett som en feil på telefonen, og vedleggene står bare i
+  vinduet.
+
+### B121 — Hva viser dagens hode på telefonen? (åpent)
+
+- **I dag:** B92-vedtaket sier «summere kortene til dagens hode». Web viser én sumlinje: nederst i prosjektkort-modus
+  («Arbeid X t av Y t · maskin · reise · sum i dag», `P:3225`), øverst med trafikklys i dagskort-modus (`P:2127`).
+- **Ved A (én linje):** samme tekst som web, øverst og synlig mens arbeideren blar. Hvert kort viser sin sum i hodet.
+- **Ved B (linje pr. kort):** hodet lister kortene med prosjekt, aktivitet og timer under sumlinja. Hele dagen leses
+  uten å bla, men hodet vokser med én linje pr. kort og gjentar kortenes hode. Web bør da få det samme (AK1), ellers
+  er flatene ulike.
+- **Anbefaling: A.** Samme linje som web, og kortene viser alt sin sum.
+
+### Geofence-spørsmålene og skissene
+
+Ingen av skjermene i § 11 avhenger av geofence-specens B1–B7, B9, B10 eller B119 (§ 10). De gjelder skjermer som ikke
+er tegnet her: B2 merket i attesteringen, B4 bryteren i appen, B7 «mine steder» ved nei, B1, B3 og B9 innstillingene
+i web og kjernen, B5, B6 og B10 hendelsene i bakgrunnen, B119 OTA-perioden. De står åpne til G5.

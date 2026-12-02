@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<title>Skisse — telefonen: dagsoversikt → dag, kort, attestert linje, Kort A/B og dagssum</title>
+<!--
+  FORSLAG (Fabel 2026-12-02), ikke bygget. Kilde for dag-og-laast.png (mobil-timeforing-plan.md § 11).
+  Forenklet skisse, ikke skjermbilde. Funksjonen er webens på develop @ 511bb243:
+    dagsoversikt  apps/web/src/app/dashbord/timer/mine/page.tsx:569-611 (dato, prosjekt, aktivitet, timer, status, «Korrigert av»)
+    attestert linje stengt  page.tsx:2618-2633 (radLaast, kortHarLaastLinje); serveren dagsseddel.ts:2568-2630
+    dagssum alle statuser  page.tsx:2127 (dagskort, trafikklys), page.tsx:3225 (prosjektkort, bunnlinje)
+    Kort A/B på låst dag  components/timer/del-opp/DelOppKortPar.tsx:141, page.tsx:3452, 5094
+  Telefonen i dag: apps/mobile/src/components/DagsseddelListe.tsx:300-333 (dato, «7.50 t», status, «N rader», beskrivelse).
+  Navn, tider og tall er eksemplene i planen § 1.
+  Tegnet med Chrome uten vindu, og beskåret til innholdet:
+    "Google Chrome" --headless=new --hide-scrollbars --force-device-scale-factor=2 \
+      --window-size=1260,2600 --screenshot=dag-og-laast.png "file://…/skisser-dag-og-laast.html"
+-->
+<link rel="stylesheet" href="skisser.css">
+<style>
+  .tlf { min-height:600px; }
+  .steg { min-height:44px; }
+  .ab { display:inline-block; font-size:10px; font-weight:700; padding:1px 6px; border-radius:4px; background:#dbeafe; color:#1d4ed8; margin-right:5px; }
+  .laas { color:#9ca3af; font-size:10px; white-space:nowrap; }
+  .gruppe { border:1px solid var(--kant); border-radius:11px; padding:8px 10px; margin-bottom:7px; background:#fff; }
+  .gruppe .gh { display:flex; justify-content:space-between; font-weight:700; }
+  .lys { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--gronn); margin-right:5px; vertical-align:middle; }
+  .bunn { border:1px solid var(--kant); border-radius:9px; padding:7px 9px; margin-top:8px; font-size:11px; background:#fff; }
+  .dagrad { padding:8px 4px; border-bottom:1px solid #f3f4f6; }
+  .dagrad .a { display:flex; justify-content:space-between; font-weight:600; font-size:13px; }
+  .dagrad .b { color:var(--demp); font-size:11px; margin-top:2px; }
+  .dagrad .c { margin-top:3px; display:flex; gap:5px; align-items:center; font-size:10px; color:var(--demp); }
+  .fy { font-size:10px; color:#9ca3af; }
+  .start { border:1px solid #bbf7d0; background:var(--gronn-bg); color:#166534; border-radius:10px; padding:8px 10px; font-weight:700; margin-bottom:7px; display:flex; justify-content:space-between; }
+</style>
+</head>
+<body><div class="ark">
+<h1>Telefonen etter planen — dagsoversikt → dag, kortene, attestert linje, «Kort A»/«Kort B» og dagssum</h1>
+<div class="under">Samme funksjon som web har @ <code>511bb243</code>. Forenklet skisse, ikke skjermbilde. Eksempeldagen er planens § 1; de andre dagene er oppdiktede eksempler. Valgene B120 og B121 står på eget ark (valg-laast-og-dagshode.png); her er anbefalingen tegnet.</div>
+
+<div class="rad-tittel"><span class="et ja">PROSJEKTKORT-MODUS</span><span class="tx">Oversikten viser alle dager. En dag velges for å se kortene (B118).</span></div>
+<div class="rad">
+  <div class="kol"><div class="steg"><span class="n">1</span>Timer-fanen: alle dager. Trykk på en dag.</div>
+    <div class="tlf"><div class="topp"><span class="t">Timer</span><span class="l">Uke 48 · 30,0 t</span></div>
+      <div class="start"><span>Start dag</span><span>▸</span></div>
+      <div class="banner">Usendte kladder: 1. Trykk for å sende til attestering.</div>
+      <div class="dagrad"><div class="a"><span>ons 25. nov</span><span>7,5 t</span></div><div class="b">2041 Skolegården · Graving</div><div class="c"><span class="st">Utkast</span><span>3 rader</span></div></div>
+      <div class="dagrad" style="background:#eff6ff"><div class="a"><span>tir 24. nov</span><span>7,5 t</span></div><div class="b">2041 Skolegården, 2055 Torget · 3 aktiviteter</div><div class="c"><span class="st ret">Returnert</span><span>9 rader</span><span>Korrigert av Kari L.</span></div></div>
+      <div class="dagrad"><div class="a"><span>man 23. nov</span><span>7,5 t</span></div><div class="b">2055 Torget · Asfaltering</div><div class="c"><span class="st">Sendt</span><span>4 rader</span></div></div>
+      <div class="dagrad"><div class="a"><span>fre 20. nov</span><span>7,5 t</span></div><div class="b">2041 Skolegården · Graving, Steinlegging</div><div class="c"><span class="st att">Attestert</span><span>6 rader</span></div></div>
+      <div class="merk ok">Nytt som web: prosjekt og aktivitet pr. dag, «Korrigert av» (M2) og tall med desimalregelen, «7,5 t» (B117, S0). Står som i dag: status, antall rader, beskrivelse, «Start dag», kladd-påminnelse.</div>
+      <div class="fab">+</div></div></div>
+  <div class="pil">→</div>
+  <div class="kol"><div class="steg"><span class="n">2</span>Eksempeldagen som utkast: tre kort, alt i kortet. Summen i dagens hode.</div>
+    <div class="tlf"><div class="topp"><span class="l">‹ Timer</span><span class="t">tir 24. nov</span><span class="st">Utkast</span></div>
+      <div class="sum"><span class="lys"></span>Arbeid 7,5 t av 7,5 t · reise 1,0 t · sum i dag 8,5 t</div>
+      <div class="kort"><div class="h"><span>Skolegården</span><span>4,0 t</span></div><div class="u">Parkveien 12 · 07:00–11:30</div><span class="akt">Graving</span>
+        <div class="linje kost"><span><span class="ty">Maskin</span> · Gravemaskin CAT 308</span><span class="v">3,0 t ✎</span></div>
+        <div class="linje kost"><span><span class="ty">Vare</span> · Drensrør 110 mm</span><span class="v">12 m ✎</span></div>
+        <div class="legg">+ Maskin · + Vare · + Tillegg · + Utlegg · Del opp</div></div>
+      <div class="kort"><div class="h"><span>Skolegården</span><span>2,5 t</span></div><div class="u">Parkveien 12 · E-014 · 11:30–14:00</div><span class="akt">Steinlegging</span>
+        <div class="linje kost"><span><span class="ty">Tillegg</span> · Smusstillegg</span><span class="v">2,5 t ✎</span></div>
+        <div class="legg">+ Maskin · + Vare · + Tillegg · + Utlegg · Del opp</div></div>
+      <div class="kort"><div class="h"><span>Torget</span><span>1,0 t</span></div><div class="u">Storgata 3 · 14:00–15:00</div><span class="akt">Asfaltering</span>
+        <div class="legg">+ Maskin · + Vare · + Tillegg · + Utlegg · Del opp</div></div>
+      <div class="legg">+ Registrer timer</div>
+      <div class="btn">Send dagen (7,5 t · reise 1,0 t)</div>
+      <div class="kilde">Kortene er lukket her; et trykk åpner kortet som skjema (§ 3, M4).</div></div></div>
+  <div class="pil">→</div>
+  <div class="kol"><div class="steg"><span class="n">3</span>Returnert: kort 1 er attestert og stengt, kort 2 og 3 kan rettes.</div>
+    <div class="tlf"><div class="topp"><span class="l">‹ Timer</span><span class="t">tir 24. nov</span><span class="st ret">Returnert</span></div>
+      <div class="banner"><b>Returnert:</b> «Kantsteinen skal på E-014»</div>
+      <div class="sum"><span class="lys"></span>Arbeid 7,5 t av 7,5 t · reise 1,0 t · sum i dag 8,5 t</div>
+      <div class="kort"><div class="h"><span>Skolegården</span><span class="st att">Attestert</span></div><div class="u">Parkveien 12 · 07:00–11:30 · 4,0 t</div><span class="akt">Graving</span>
+        <div class="linje kost"><span><span class="ty">Arbeid</span> · Timelønn</span><span class="laas">4,0 t 🔒</span></div>
+        <div class="linje kost"><span><span class="ty">Maskin</span> · Gravemaskin CAT 308</span><span class="laas">3,0 t 🔒</span></div>
+        <div class="linje kost"><span><span class="ty">Vare</span> · Drensrør 110 mm</span><span class="laas">12 m 🔒</span></div>
+        <div class="fy">Ingen «+», «Del opp» eller «Slett jobben» på kortet.</div></div>
+      <div class="kort aapen"><div class="h"><span>Skolegården</span><span class="st ret">Returnert</span></div><div class="u">Parkveien 12 · 11:30–14:00 · 2,5 t</div><span class="akt">Steinlegging</span>
+        <div class="chips" style="margin-top:4px"><span class="chip">Ingen</span><span class="chip valgt">E-014 Ekstra kantstein</span></div>
+        <div class="linje kost"><span><span class="ty">Tillegg</span> · Smusstillegg</span><span class="v">2,5 t ✎</span></div>
+        <div class="legg">+ Maskin · + Vare · + Tillegg · + Utlegg · Del opp</div></div>
+      <div class="kort"><div class="h"><span>Torget</span><span class="st ret">Returnert</span></div><div class="u">Storgata 3 · 14:00–15:00 · 1,0 t</div><span class="akt">Asfaltering</span></div>
+      <div class="btn">Send på nytt</div>
+      <div class="merk ok">Som web (W-B93): attestert linje uten blyant, søppelkasse og «+». Serveren avviser endring også fra telefonen.</div></div></div>
+  <div class="pil">→</div>
+  <div class="kol"><div class="steg"><span class="n">4</span>Sendt etter «Del opp»: kortene står som vanlige kort med «Kort A»/«Kort B».</div>
+    <div class="tlf"><div class="topp"><span class="l">‹ Timer</span><span class="t">man 23. nov</span><span class="st">Sendt</span></div>
+      <div class="sum"><span class="lys"></span>Arbeid 7,5 t av 7,5 t · maskin 3,0 t · sum i dag 7,5 t</div>
+      <div class="kort"><div class="h"><span><span class="ab">Kort A</span>Torget</span><span>4,0 t</span></div><div class="u">Storgata 3 · 07:00–11:30</div><span class="akt">Asfaltering</span>
+        <div class="linje kost"><span><span class="ty">Maskin</span> · Vibroplate</span><span class="v">3,0 t</span></div></div>
+      <div class="kort"><div class="h"><span><span class="ab">Kort B</span>Torget</span><span>3,5 t</span></div><div class="u">Storgata 3 · E-021 Kum · 11:30–15:00</div><span class="akt">Asfaltering</span>
+        <div class="linje kost"><span><span class="ty">Vare</span> · Asfalt Ab 11</span><span class="v">1,2 tonn</span></div></div>
+      <div class="btn sek">Gjenåpne</div>
+      <div class="merk ok">Som web (<code>ab16a149</code>): merket bare på sendt og attestert dag, uten knapper. Er dagen redigerbar (utkast, returnert), står paret med «Delt» og «↶ Angre del opp» (§ 9.6, M5).</div>
+      <div class="kilde">Gjenåpne: hele dagen, og bare når ingen linje er attestert (B118).</div></div></div>
+</div>
+
+<div class="rad-tittel"><span class="et ja">DAGSKORT-MODUS</span><span class="tx">Samme dager, gruppert pr. prosjekt. Dagssummen øverst, som web.</span></div>
+<div class="rad">
+  <div class="kol"><div class="steg"><span class="n">5</span>Utkast: én gruppe pr. prosjekt, med de samme knappene som web (B96).</div>
+    <div class="tlf"><div class="topp"><span class="l">‹ Timer</span><span class="t">tir 24. nov</span><span class="st">Utkast</span></div>
+      <div class="sum"><span class="lys"></span>7,5 t av 7,5 t registrert · Reise 1,0 t</div>
+      <div class="gruppe"><div class="gh"><span>2041 Skolegården</span><span>6,5 t</span></div>
+        <div class="linje"><span>07:00–11:30 · Graving</span><span class="v">4,0 t ✎</span></div>
+        <div class="linje"><span>11:30–14:00 · Steinlegging · E-014</span><span class="v">2,5 t ✎</span></div>
+        <div class="linje kost"><span><span class="ty">Maskin</span> · CAT 308 → 07:00</span><span class="v">3,0 t ✎</span></div>
+        <div class="linje kost"><span><span class="ty">Reise</span> · Tur</span><span class="v">0,5 t ✎</span></div>
+        <div class="legg">+ Timer · + Maskin · + Vare · + Tillegg · + Utlegg · + Reise</div></div>
+      <div class="gruppe"><div class="gh"><span>2055 Torget</span><span>1,0 t</span></div>
+        <div class="linje"><span>14:00–15:00 · Asfaltering</span><span class="v">1,0 t ✎</span></div>
+        <div class="linje kost"><span><span class="ty">Reise</span> · Retur</span><span class="v">0,5 t ✎</span></div>
+        <div class="linje kost"><span><span class="ty">Utlegg</span> · Parkering</span><span class="v">85 kr ✎</span></div>
+        <div class="legg">+ Timer · + Maskin · + Vare · + Tillegg · + Utlegg · + Reise</div></div>
+      <div class="btn">Send dagen</div>
+      <div class="kilde">Gruppen «Uten prosjekt» kommer når noe føres uten prosjekt (D1). Hver ny rad får eget kort (B116 nei). Vinduene er de samme som i prosjektkort-modus (§ 9).</div></div></div>
+  <div class="pil">→</div>
+  <div class="kol"><div class="steg"><span class="n">6</span>Returnert: den attesterte raden er stengt; resten kan rettes.</div>
+    <div class="tlf"><div class="topp"><span class="l">‹ Timer</span><span class="t">tir 24. nov</span><span class="st ret">Returnert</span></div>
+      <div class="banner"><b>Returnert:</b> «Kantsteinen skal på E-014»</div>
+      <div class="sum"><span class="lys"></span>7,5 t av 7,5 t registrert · Reise 1,0 t</div>
+      <div class="gruppe"><div class="gh"><span>2041 Skolegården</span><span>6,5 t</span></div>
+        <div class="linje"><span>07:00–11:30 · Graving <span class="st att">Attestert</span></span><span class="laas">4,0 t 🔒</span></div>
+        <div class="linje kost"><span><span class="ty">Maskin</span> · CAT 308 → 07:00</span><span class="laas">3,0 t 🔒</span></div>
+        <div class="linje"><span>11:30–14:00 · Steinlegging <span class="st ret">Returnert</span></span><span class="v">2,5 t ✎</span></div>
+        <div class="legg">+ Timer · + Maskin · + Vare · + Tillegg · + Utlegg · + Reise</div></div>
+      <div class="gruppe"><div class="gh"><span>2055 Torget</span><span>1,0 t</span></div>
+        <div class="linje"><span>14:00–15:00 · Asfaltering <span class="st ret">Returnert</span></span><span class="v">1,0 t ✎</span></div></div>
+      <div class="btn">Send på nytt</div>
+      <div class="merk ok">Som web: ingen blyant og ingen «+ Vare» på den attesterte raden. En vare på den attesterte raden er stengt. Maskin, tillegg og utlegg som selv er attestert, er stengt på samme måte.</div></div></div>
+  <div class="pil">→</div>
+  <div class="kol"><div class="steg"><span class="n">7</span>Attestert etter «Del opp»: summen står, og gruppene fra delingen har «Kort A»/«Kort B».</div>
+    <div class="tlf"><div class="topp"><span class="l">‹ Timer</span><span class="t">fre 20. nov</span><span class="st att">Attestert</span></div>
+      <div class="sum"><span class="lys"></span>7,5 t av 7,5 t registrert · Reise 1,0 t</div>
+      <div class="gruppe"><div><span class="ab">Kort A</span></div><div class="gh"><span>2041 Skolegården</span><span>4,0 t</span></div>
+        <div class="linje"><span>07:00–11:30 · Graving</span><span class="laas">4,0 t</span></div>
+        <div class="linje kost"><span><span class="ty">Reise</span> · Tur</span><span class="laas">0,5 t</span></div></div>
+      <div class="gruppe"><div><span class="ab">Kort B</span></div><div class="gh"><span>2041 Skolegården</span><span>3,5 t</span></div>
+        <div class="linje"><span>11:30–15:00 · Steinlegging · E-014</span><span class="laas">3,5 t</span></div>
+        <div class="linje kost"><span><span class="ty">Reise</span> · Retur</span><span class="laas">0,5 t</span></div></div>
+      <div class="merk ok">Ingen knapper på attestert dag. Summen og merket som web (<code>ab16a149</code>).</div></div></div>
+  <div class="skille"></div>
+  <div class="kol" style="width:250px"><div class="steg">Uten nett</div>
+    <div class="fot" style="font-size:11px; line-height:1.5">
+      <b>Status pr. linje</b> kommer fra siste synk (M2). Attesterer lederen mens telefonen er uten nett, kan arbeideren rette linja lokalt. Ved neste synk lar serveren den stå (V0): en timerad speiles tilbake fra serveren, men tillegg og maskin blir stående som arbeideren rettet dem på telefonen, og appen får «ok» (MP8). <b>Følge:</b> telefonen og serveren viser ulikt til neste nedlasting. Dette er ikke tegnet; M2 må dekke det.<br><br>
+      <b>Dagssum og Kort A/B</b> regnes på telefonen av linjene den har, og virker uten nett.<br><br>
+      <b>Gjenåpne</b> krever nett, som i dag (MP22).
+    </div></div>
+</div>
+
+<div class="fot"><b>Nytt mot telefonen i dag:</b> prosjekt og aktivitet i dagsoversikten, aktivitet i kortets hode (B92), alt i kortet (M4, M8), dagssum i dagens hode på alle statuser, attestert linje stengt (B93, M2), «Kort A»/«Kort B» på låst dag (M5), dagskort-modus med samme knapper (D1). <b>Ingenting fjernes</b> fra dagsoversikten: status, antall rader og beskrivelse står.</div>
+</div></body></html>
