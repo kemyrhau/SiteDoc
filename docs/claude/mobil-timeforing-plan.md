@@ -294,8 +294,10 @@ Dagskort-modus står i § 3.4.
 regel 2 `kontrollerSending`, regel 3 `krevSynkFravaerInnenforTak` (erstatter F9=A, der synken lagret og ga et flagg),
 regel 4 attestert tillegg og maskin speiles tilbake (`serverData.hoppetOverRader`), regel 5 `nullstillReturnerte`.
 Stengt kort (B118, RETUR vilkår 3): `nyeLinjerPaaStengtKort` lar synken aldri legge en ny timer-, tillegg- eller maskinlinje
-på et kort med attestert linje (som web `krevNyLinjeKortAapen`); linja meldes i `hoppetOver`/`hoppetOverRader`. Eldre app:
-timer speiles straks (V19.9), tillegg og maskin forsvinner ved neste pull. Utlegg og linjer uten kort-id er ikke med.
+på et kort med attestert linje (som web `krevNyLinjeKortAapen`); linja meldes i `hoppetOver`/`hoppetOverRader`. Ny app speiler straks og sier fra (RETUR 2 D): en linje telefonen hadde
+som ny (`paaServer` ikke satt, timer uten serverversjon) og serveren ikke har, gir dagen PC-ens melding
+`timer.feil.harAttestertLinje` i det gule banneret på prosjektkortet; en linje slettet på PC (R8) gir ingen melding. Eldre app:
+timer speiles straks (V19.9), tillegg og maskin forsvinner ved neste pull, uten tekst. Utlegg og linjer uten kort-id er ikke med.
 Statusovergangen sjekkes mot `DAGSSEDDEL_OVERGANGER` (`packages/shared/src/utils/timerStatus.ts`) i `send`, synken,
 `gjenaapneDagsseddel` og telefonens «Send dagen». Avvist svar har `serverStatus`, og telefonen setter dagen tilbake dit.
 Test: `apps/api/src/routes/timer/m2-m1-synk-regler.test.ts`, `fravaer-normtak.integration.test.ts` § M1 og

@@ -1,5 +1,5 @@
 import { prosjektFeltFraServer, prosjektFeltTilServer } from "../utils/utenProsjektSynk";
-import { eq, and, gt, gte, lte, inArray, isNull, isNotNull } from "drizzle-orm";
+import { eq, and, gt, gte, lte, inArray, isNull, isNotNull, notInArray } from "drizzle-orm";
 import { finnSedlerÅSlette, radProsjektId } from "@sitedoc/shared";
 import { hentDatabase } from "../db/database";
 import {
@@ -22,7 +22,7 @@ import { leggTilbakeUsendteLinjer, taLokaltOyeblikksbilde, type LokaltOyeblikksb
 import type { LokalDb } from "./dagsforslagInput";
 import { kodSynkFeil } from "../utils/synkFeil";
 import { radStatusFraServer, statusEtterAvvistSending } from "../utils/radStatus";
-import { korrigertAvFraKort, speilHoppedeTilleggOgMaskin, type KortForSpeiling } from "./speilLaasteRader";
+import { korrigertAvFraKort, speilHoppedeTilleggOgMaskin, STOPPET_NOKKEL, type KortForSpeiling } from "./speilLaasteRader";
 
 /**
  * LAG 2 (TILLEGG 1) — reise-/tid-spor på en pull-rad, ALLE valgfrie. En GAMMEL
@@ -591,18 +591,30 @@ async function kjorTimerSync(
         skrivRadVersjoner(r.clientUuid, r.serverData.rader, naa, byggetVed);
         // Plan A: linjene payloaden bar, finnes nå på serveren. En linje opprettet eller
         // endret under pushen (stempel > byggetVed) merkes ikke — den sendes neste gang.
-        for (const tabell of [sheetTilleggLocal, sheetUtleggLocal, sheetMachineLocal] as const) {
-          db.update(tabell)
-            .set({ paaServer: true })
-            .where(and(eq(tabell.dagsseddelId, r.clientUuid), lte(tabell.sistEndretLokalt, byggetVed)))
-            .run();
-        }
-        // V19.9 (RETUR 1, vilkår 3): hoppede rader må speiles fra serveren (ellers
-        // står telefonen med stale innhold + stale versjon → neste redigering gir R4).
+        // RETUR 2 D: linjene serveren hoppet over (`hoppetOverRader`) er ikke skrevet — en ny
+        // linje serveren stoppet, står med paaServer = false, så speilingen kan si fra om den.
         const hoppedeRader = (r.serverData as { hoppetOverRader?: { tillegg?: string[]; maskin?: string[] } })
           .hoppetOverRader;
         const hoppedeTillegg = hoppedeRader?.tillegg ?? [];
         const hoppedeMaskiner = hoppedeRader?.maskin ?? [];
+        for (const [tabell, hoppede] of [
+          [sheetTilleggLocal, hoppedeTillegg],
+          [sheetUtleggLocal, []],
+          [sheetMachineLocal, hoppedeMaskiner],
+        ] as const) {
+          db.update(tabell)
+            .set({ paaServer: true })
+            .where(
+              and(
+                eq(tabell.dagsseddelId, r.clientUuid),
+                lte(tabell.sistEndretLokalt, byggetVed),
+                ...(hoppede.length > 0 ? [notInArray(tabell.id, [...hoppede])] : []),
+              ),
+            )
+            .run();
+        }
+        // V19.9 (RETUR 1, vilkår 3): hoppede rader må speiles fra serveren (ellers
+        // står telefonen med stale innhold + stale versjon → neste redigering gir R4).
         if (
           (r.serverData.hoppetOver && r.serverData.hoppetOver.length > 0) ||
           hoppedeTillegg.length + hoppedeMaskiner.length > 0
@@ -785,14 +797,21 @@ async function kjorTimerSync(
           tidsavbruddMs,
         );
         // M2: tillegg og maskin serveren lot stå — speil serverens linje (status, innhold, merke).
-        speilHoppedeTilleggOgMaskin(db, sp, kort as unknown as KortForSpeiling);
+        let ikkeLagret = speilHoppedeTilleggOgMaskin(db, sp, kort as unknown as KortForSpeiling);
         const korrigeringer = (kort as unknown as KortForSpeiling).korrigeringer;
         const serverRader = (kort as { timer: RaaTimerRad[] }).timer;
         const serverById = new Map(serverRader.map((t) => [t.id, t]));
         for (const id of sp.hoppedeIder) {
           const s = serverById.get(id);
           if (!s) {
-            // R8: raden er slettet på PC → slett lokalt.
+            // R8: raden er slettet på PC → slett lokalt. RETUR 2 D: en rad uten serverversjon var
+            // ny på telefonen — serveren stoppet den (stengt kort, B118), og arbeideren skal se det.
+            const lokalRad = db
+              .select({ serverVersjon: sheetTimerLocal.serverVersjon })
+              .from(sheetTimerLocal)
+              .where(and(eq(sheetTimerLocal.id, id), eq(sheetTimerLocal.dagsseddelId, sp.sheetId)))
+              .all()[0];
+            if (lokalRad && !lokalRad.serverVersjon) ikkeLagret++;
             db.delete(sheetTimerLocal)
               .where(
                 and(
@@ -847,6 +866,14 @@ async function kjorTimerSync(
               }),
               sistEndretLokalt: sp.naa,
             })
+            .run();
+        }
+        // RETUR 2 D (aldri stille tap): samme melding som PC gir for ny linje på stengt kort
+        // (`krevNyLinjeKortAapen`), i dagens eksisterende melding-felt (gult banner på prosjektkortet).
+        if (ikkeLagret > 0) {
+          db.update(dagsseddelLocal)
+            .set({ feilmelding: kodSynkFeil({ feilNokkel: STOPPET_NOKKEL }, i18n.t(STOPPET_NOKKEL)) })
+            .where(eq(dagsseddelLocal.id, sp.sheetId))
             .run();
         }
       } catch {

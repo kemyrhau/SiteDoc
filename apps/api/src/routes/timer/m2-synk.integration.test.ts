@@ -13,7 +13,9 @@ import { dagsseddelRouter } from "./dagsseddel";
  *  J2  Attestert tillegg og maskin synket endret → `serverData.hoppetOverRader` med begge id-ene;
  *      serverradene urørt (status, snapshot, verdier).
  *  J3  Pull (`hentEndringerSiden`) med linje korrigert av attestanten → `korrigertAv: {navn, ved}`.
- *  J5  Regel 5: ny sending etter retur med returnert tillegg → tillegget står som «pending».
+ *  J5  Regel 5: ny sending etter retur med returnert tillegg → tillegget står som «pending». Synken
+ *      skriver tillegget fra payloaden (standard «pending»), så J5 kjøres også gjennom `send` (PC),
+ *      som bruker samme `nullstillReturnerte` og ikke skriver linjene om (RETUR 2 B).
  *  S2  Stengt kort (B118, som web `krevNyLinjeKortAapen`): ny timer-, tillegg- og maskinlinje på et
  *      kort med attestert linje skrives ikke og meldes i `hoppetOver`/`hoppetOverRader` — aldri
  *      stille tap. Ny linje på et åpent kort skrives som før.
@@ -199,7 +201,8 @@ describe("M2 RETUR — synken på telefonens linjer", () => {
       sedler: [
         {
           clientUuid: sheetId, projectId: P, aktivitetId: AKT, dato: iso(dato), status: "sent", pauseMin: 0,
-          timer: [timerRad(t.id, "07:00", "11:00", 4, { kortId, serverVersjon: t.updatedAt.toISOString(), endretLokalt: true })],
+          // Prosjektkort-modus: regel 2 krever beskrivelse før regel 5 prøves (RETUR 2 A).
+          timer: [timerRad(t.id, "07:00", "11:00", 4, { kortId, serverVersjon: t.updatedAt.toISOString(), endretLokalt: true, beskrivelse: "Graving" })],
           tillegg: [{ id: tl.id, projectId: P, tilleggId: TILLEGG, antall: 2, kortId }],
           maskiner: [], utlegg: [],
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -210,6 +213,32 @@ describe("M2 RETUR — synken på telefonens linjer", () => {
     expect((await prismaTimer.dailySheet.findUniqueOrThrow({ where: { id: sheetId } })).status).toBe("sent");
     const etter = await prismaTimer.sheetTillegg.findUniqueOrThrow({ where: { id: tl.id } });
     expect([etter.attestertStatus, Number(etter.antall)]).toEqual(["pending", 2]);
+  });
+
+  it("J5 via send (PC): returnert dag med returnert timer, tillegg og maskin → send → alle «pending»", async () => {
+    const dato = nyDato();
+    const sheetId = randomUUID();
+    const kortId = randomUUID();
+    await prismaTimer.dailySheet.create({
+      data: { id: sheetId, clientUuid: sheetId, organizationId: ORG, userId: ARB, registrertAvUserId: ARB, aktivitetId: AKT, dato, status: "returned" },
+    });
+    const t = await prismaTimer.sheetTimer.create({
+      data: {
+        sheetId, aktivitetId: AKT, projectId: P, kortId, lonnsartId: TL, pauseMin: 0, fraTid: "07:00", tilTid: "11:00", timer: 4,
+        beskrivelse: "Graving", attestertStatus: "returnert",
+      },
+    });
+    const tl = await prismaTimer.sheetTillegg.create({
+      data: { sheetId, tilleggId: TILLEGG, projectId: P, antall: 1, kortId, attestertStatus: "returnert" },
+    });
+    const m = await prismaTimer.sheetMachine.create({
+      data: { sheetId, vehicleId: MASKIN, projectId: P, timer: 2, fraTid: "07:00", tilTid: "09:00", kortId, sheetTimerId: t.id, attestertStatus: "returnert" },
+    });
+    await dag().send({ id: sheetId });
+    expect((await prismaTimer.dailySheet.findUniqueOrThrow({ where: { id: sheetId } })).status).toBe("sent");
+    expect((await prismaTimer.sheetTimer.findUniqueOrThrow({ where: { id: t.id } })).attestertStatus).toBe("pending");
+    expect((await prismaTimer.sheetTillegg.findUniqueOrThrow({ where: { id: tl.id } })).attestertStatus).toBe("pending");
+    expect((await prismaTimer.sheetMachine.findUniqueOrThrow({ where: { id: m.id } })).attestertStatus).toBe("pending");
   });
 
   it("S2: ny timer-, tillegg- og maskinlinje på stengt kort → ikke skrevet, meldt i hoppetOver/hoppetOverRader", async () => {

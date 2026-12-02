@@ -274,7 +274,7 @@ describe("M2 RETUR vilkår 3 — kortet stenges av alle fire linjetyper (paritet
     const i = d.indexOf("const kortErStengt = (kortValg: ProsjektKortValg): boolean => {");
     expect(i).toBeGreaterThan(-1);
     const blokk = d.slice(i, d.indexOf("};", i));
-    for (const felt of ["return kortHarLaastLinje({", "timer: raderPaaKort(", "maskin: maskinRader.filter(", "tillegg: (tilleggRader ?? []).filter(", "varer: varer.filter("]) {
+    for (const felt of ["return kortHarLaastLinje({", "timer: raderPaaKort(", "maskin: maskinRader.filter(", "tillegg: (tilleggRader ?? []).filter(", "varer: varer.filter(", "const vk = kortFor.vare.get(v.id);", "return vk != null && kortNokkel(vk) === n;"]) {
       expect(blokk, felt).toContain(felt);
     }
     expect(lesKilde("app/timer/[id]/kort/[projectId].tsx")).toContain(

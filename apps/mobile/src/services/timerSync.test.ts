@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
 import { createRequire } from "node:module";
 import * as path from "node:path";
+import * as fs from "node:fs";
+import { feilmeldingTekst } from "../utils/synkFeil";
 
 /**
  * Ordre timersync-conflict-vakt — pull-guarden mot datatap på conflict-sedler.
@@ -2012,5 +2014,81 @@ describe("Telefontest A funn 2 — kvitteringen står til serveren har bekreftet
       await pushEnSedel(klientMedVedlegg(kall), "u1", "s-e");
       expect(kall).toEqual([]);
     });
+  });
+});
+
+describe("M2 RETUR 2 D — ny linje stoppet på stengt kort forsvinner aldri stille (B118)", () => {
+  const okMedHopp = (sheetId: string, timer: string[], tillegg: string[], maskin: string[]) =>
+    ({
+      clientUuid: sheetId,
+      resultat: "ok",
+      serverData: {
+        id: sheetId, status: "returned", lederKommentar: null, attestertVed: null,
+        updatedAt: "2026-12-03T10:00:00.000Z", rader: [], hoppetOver: timer,
+        hoppetOverRader: { tillegg, maskin },
+      },
+    }) as unknown as PushResultat;
+  const seedTillegg = (id: string, sheetId: string, paaServer: boolean | null) =>
+    db().insert(schema.sheetTilleggLocal)
+      .values({ id, dagsseddelId: sheetId, projectId: "p1", tilleggId: "t1", antall: 1, paaServer, sistEndretLokalt: 1000 })
+      .run();
+  const seedMaskin = (id: string, sheetId: string, paaServer: boolean | null) =>
+    db().insert(schema.sheetMachineLocal)
+      .values({ id, dagsseddelId: sheetId, projectId: "p1", vehicleId: "v1", timer: 1, paaServer, sistEndretLokalt: 1000 })
+      .run();
+  const tillegg = (id: string) => db().select().from(schema.sheetTilleggLocal).where(eq(schema.sheetTilleggLocal.id, id)).all()[0];
+  const maskin = (id: string) => db().select().from(schema.sheetMachineLocal).where(eq(schema.sheetMachineLocal.id, id)).all()[0];
+
+  it("ny timer-, tillegg- og maskinlinje som serveren ikke har → linjene borte, dagen viser PC-ens melding", async () => {
+    seedSedel({ id: "sheet-d1", dato: "2026-12-01", status: "returned", syncStatus: "pending" });
+    seedTimerRad("ny-timer", "sheet-d1", 1, { serverVersjon: null });
+    seedTillegg("ny-tl", "sheet-d1", null);
+    seedMaskin("ny-ma", "sheet-d1", null);
+    const { klient } = lagKlientFanger([okMedHopp("sheet-d1", ["ny-timer"], ["ny-tl"], ["ny-ma"])]);
+    await syncTimer(klient, "u1");
+    expect(timerRad("ny-timer")).toBeUndefined();
+    expect(tillegg("ny-tl")).toBeUndefined();
+    expect(maskin("ny-ma")).toBeUndefined();
+    const s = sedelFor("sheet-d1");
+    expect(s.syncStatus).toBe("synced");
+    expect(feilmeldingTekst((k) => k, s.feilmelding)).toBe("timer.feil.harAttestertLinje");
+  });
+
+  it("bare tillegg stoppet → samme melding (paaServer settes ikke på en hoppet linje)", async () => {
+    seedSedel({ id: "sheet-d2", dato: "2026-12-02", status: "returned", syncStatus: "pending" });
+    seedTillegg("ny-tl2", "sheet-d2", null);
+    const { klient } = lagKlientFanger([okMedHopp("sheet-d2", [], ["ny-tl2"], [])]);
+    await syncTimer(klient, "u1");
+    expect(tillegg("ny-tl2")).toBeUndefined();
+    expect(feilmeldingTekst((k) => k, sedelFor("sheet-d2").feilmelding)).toBe("timer.feil.harAttestertLinje");
+  });
+
+  it("bare ny timerlinje stoppet → samme melding", async () => {
+    seedSedel({ id: "sheet-d4", dato: "2026-12-04", status: "returned", syncStatus: "pending" });
+    seedTimerRad("ny-timer4", "sheet-d4", 1, { serverVersjon: null });
+    const { klient } = lagKlientFanger([okMedHopp("sheet-d4", ["ny-timer4"], [], [])]);
+    await syncTimer(klient, "u1");
+    expect(timerRad("ny-timer4")).toBeUndefined();
+    expect(feilmeldingTekst((k) => k, sedelFor("sheet-d4").feilmelding)).toBe("timer.feil.harAttestertLinje");
+  });
+
+  it("R8: linje slettet på PC (var på serveren) → slettes lokalt uten melding", async () => {
+    seedSedel({ id: "sheet-d3", dato: "2026-12-03", status: "returned", syncStatus: "pending" });
+    seedTimerRad("gml-timer", "sheet-d3", 1, { serverVersjon: "V1" });
+    seedTillegg("gml-tl", "sheet-d3", true);
+    seedMaskin("gml-ma", "sheet-d3", true);
+    const { klient } = lagKlientFanger([okMedHopp("sheet-d3", ["gml-timer"], ["gml-tl"], ["gml-ma"])]);
+    await syncTimer(klient, "u1");
+    expect(timerRad("gml-timer")).toBeUndefined();
+    expect(tillegg("gml-tl")).toBeUndefined();
+    expect(maskin("gml-ma")).toBeUndefined();
+    expect(sedelFor("sheet-d3").feilmelding).toBeNull();
+  });
+
+  it("meldingen vises i prosjektkortets gule banner (synket dag med feilmelding)", () => {
+    const k = fs
+      .readFileSync(path.join(__dirname, "..", "..", "app/timer/[id]/prosjektkort.tsx"), "utf8")
+      .replace(/\s+/g, " ");
+    expect(k).toContain('{sedel.syncStatus === "synced" && sedel.feilmelding && (');
   });
 });
