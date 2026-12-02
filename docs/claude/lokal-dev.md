@@ -242,6 +242,7 @@ Kenneth 2026-11-27: «under vinduet til sitedoc lager vi et testvindu … Knappe
 - Klikk i panelet lukker ikke vinduet. Esc i et panelfelt med vindu åpent får `preventDefault` og lukker ikke vinduet; Esc slår fortsatt av Tegn.
 - Markering: med vindu åpent velges treff inni vinduet før treff bak det (`finnMarkert`).
 - **Kjent grense:** fokus mistes i øyeblikket vinduet åpnes eller lukkes (verten flyttes); teksten står.
+- **Agentens skriving av runde-fila tar ikke feltet** (runde 25 funn 3, Kenneth 2026-12-02 «Mens agenten jobber, blir jeg kastet ut av skriving i dette feltet»): målt at `agentNaa`, `markering`, status, pause og en halvskrevet fil (500) gir samme textarea med fokus og tekst (test `__tests__/testpanel-fokus.test.tsx`). Fokus mistes når agenten klikker i siden — den styrer samme nettleser — og når et SiteDoc-vindu åpnes eller lukkes (over); teksten står i begge tilfeller (kladden).
 
 **Testagentens regler:**
 - **Planen skrives med alle steg i `status: "klar"`.** Hvert steg får `startUrl` (siden testen begynner på) og, der det finnes, `startMarkering` (det første som skal klikkes).
