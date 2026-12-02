@@ -1,9 +1,9 @@
 ---
 name: web-timeforing-plan
 description: Timeføring på web. § 3 er dagens funksjon målt i koden (arbeider, «Del opp», attestering) og avvikene mellom prosjektkort- og dagskort-modus som påvirker attesteringen (AV1–AV7). Begrepene står i § 0, Kenneths gjeldende vedtak i § 8.20–8.22, rekkefølge og historikk for det som er bygget i § 9, og forslag med bilder i § 4. Reisevinduet står bare i vedtak-timer-web.md § Reisevinduet.
-sist_verifisert_mot_kode: 2026-12-02 (§ 3 hele: develop @ `c56fcf97`, lik prod `d902fe78` i `apps` og `packages`, lest, ikke kjørt). Målingene i § 4 og § 9 står med egen hash i sin seksjon.
+sist_verifisert_mot_kode: 2026-12-02 (§ 3 hele: develop @ `511bb243`, lest, ikke kjørt; prod `d902fe78` mangler `20ebb14f` og `ab16a149`, merket 🟡 i § 3). Målingene i § 4 og § 9 står med egen hash i sin seksjon.
 eier: fabel (plan) — orkestrator gater kode; Kenneth har besvart B1–B49 (§ 8); B68–B71 («Del opp» med begge kortene åpne, § 4.16 del G) er besvart med ja 2026-11-23 (§ 8.23); B72 og B73 (varer og utlegg fra attestanten, og merket «Lagt til av» og «Korrigert av») er besvart med ja 2026-11-23 (§ 8.24); B74 (flytte en linje når et kort åpnes alene, § 4.16 del G) er besvart med ja 2026-11-23 (§ 8.25); versjon 22 (attesteringen, § 4.17): B50–B62 er besvart 2026-11-23 (§ 8.27), B63 og B64 er dekket av B68–B72; B53 (lesningen bekreftet) og B79–B85 er besvart 2026-11-24 (§ 8.28); B65–B67 (A), B86 og B87 (ja) er besvart 2026-11-24 (§ 8.29); B88 er besvart med ja 2026-11-24 (§ 8.30); versjon 24 (slettede og korrigerte linjer som egen visning, § 4.18): B76–B78 er besvart 2026-11-23 med ja, nei og ja (§ 8.26)
-status: 🟡 2026-12-02, versjon 25 — § 3 er dagens timer på web (i prod `d902fe78`). Bygget og merget står i § 3, § 9 og FUNKSJONSENDRINGER.md. Ikke bygget: B99 A (dagvelger, § 4.19), § 4.20 (månedsoversikt), telefonens «Del opp» (§ 4.21). Åpent til Kenneth: § 8 og AV1/AV2/AV4 i § 3.4. Versjonshistorikken 1–24 står i git (`git show c56fcf97:docs/claude/web-timeforing-plan.md`).
+status: 🟡 2026-12-02, versjon 26 — § 3 er dagens timer på web (develop `511bb243`; prod `d902fe78` + W-B93, V0, dagssum og A/B-merke som ikke er deployet). Bygget og merget står i § 3, § 9 og FUNKSJONSENDRINGER.md. Ikke bygget: B99 A (dagvelger, § 4.19), § 4.20 (månedsoversikt), telefonens «Del opp» (§ 4.21). Åpent til Kenneth: § 8. AV1 og AV2 er lukket (`20ebb14f`); AV4 er besvart (B116 nei, W-B116). Versjonshistorikken 1–24 står i git (`git show c56fcf97:docs/claude/web-timeforing-plan.md`).
 ---
 
 # Timeføring på web — dagens funksjon og plan med bilder
@@ -166,10 +166,10 @@ Slik står det 2026-12-02 (prod `d902fe78`). Detaljer og fil:linje i § 3.
 - **Web i dagskort-modus:** skjemaet «Ny dagsseddel» først, deretter rader gruppert pr. prosjekt (§ 3.1.3, § 3.1.7).
 - **Attesteringen** er én side under Firma, med kø pr. eierfirma, retting, nye linjer fra attestanten og «Slettet og
   korrigert» (§ 3.3).
-- 🔴 **To avvik i serveren påvirker attesteringen** (§ 3.4): en attestert rad kan endres eller slettes via veiene
-  dagskortet bruker (AV1), og telefonens synk gjør attesterte rader ventende igjen (AV2). Lønnseksporten tar med det
-  som står i raden nå. **B93 ja (2026-12-02):** attestert linje stengt på PC og telefon; gjenåpning pr. dag (B118), og
-  attestering pr. dag står i BACKLOG (W-B93, [mobil-timeforing-plan.md](mobil-timeforing-plan.md) § 5, § 10).
+- **Attestert linje er stengt for arbeideren** (B93 ja; § 3.1.12, § 3.4 AV1 og AV2; 🟡 `20ebb14f`, ikke i prod).
+  Serveren avviser endring, sletting og ny linje på kortet fra PC og telefon, og telefonens synk lar raden stå.
+  Gjenåpning gjelder hele dagen (B118). At koden attesterer pr. rad og kort, er rettingen i BACKLOG.
+- **Dagssummen og «Kort A»/«Kort B»** står også på låst dag (§ 3.1.13, § 3.2.7; 🟡 `ab16a149`, ikke i prod).
 - **Telefonen er ikke bygget om.** Planen står i [mobil-timeforing-plan.md](mobil-timeforing-plan.md).
 - **GPS-loggen ligger bare på telefonen.** Den sendes aldri til serveren, etter vedtak.
 
@@ -180,7 +180,7 @@ Planen er delt i filer pr. seksjon 2026-11-24 (ordre DEL-PLANEN). Innholdet er u
 
 | Seksjon | Fil | Innhold |
 |---|---|---|
-| § 3 | [3-malt-mot-koden.md](web-timeforing/3-malt-mot-koden.md) | Dagens timer på web (målt @ `c56fcf97`) og avvik prosjektkort ↔ dagskort som påvirker attestering (AV1–AV7). WM1–WM108 ligger i git |
+| § 3 | [3-malt-mot-koden.md](web-timeforing/3-malt-mot-koden.md) | Dagens timer på web (målt @ `511bb243`) og avvik prosjektkort ↔ dagskort som påvirker attestering (AV1–AV7; AV1 og AV2 lukket). WM1–WM108 ligger i git |
 | § 4 innledning og Bilde 1–9 | [4-0-bilde-1-9.md](web-timeforing/4-0-bilde-1-9.md) | Forslaget bilde for bilde: føringen (1–5), attesteringen (6–8), firmainnstillingene (9) |
 | § 4.1 | [4-1-avvik-fra-kortid-spec.md](web-timeforing/4-1-avvik-fra-kortid-spec.md) | Det som avviker fra vedtak i kort-id-specen |
 | § 4.2 | [4-2-dagsvisning-attestering-b14.md](web-timeforing/4-2-dagsvisning-attestering-b14.md) | Dagsvisningen i attesteringen (B14), tre alternativer |
@@ -205,7 +205,7 @@ Planen er delt i filer pr. seksjon 2026-11-24 (ordre DEL-PLANEN). Innholdet er u
 | § 4.18 | [4-18-slettede-korrigerte-linjer.md](web-timeforing/4-18-slettede-korrigerte-linjer.md) | Slettede og korrigerte linjer: egen visning |
 | § 4.19 | [4-19-registrer-annen-dato.md](web-timeforing/4-19-registrer-annen-dato.md) | «+ Registrer timer» for en annen dato: B99 = A vedtatt (dagvelger, 🔴 ikke bygget), B100 åpen |
 | § 4.20 | [4-20-manedsoversikt-attestering.md](web-timeforing/4-20-manedsoversikt-attestering.md) | Månedsoversikt i attesteringen «Etter ansatt»: tre forslag med bilde, B101–B102 (FORSLAG) |
-| § 4.21 | [4-21-en-variant-oppdeling.md](web-timeforing/4-21-en-variant-oppdeling.md) | «Del opp» = kortene A og B overalt (punkt 1–6, arbeider og attestant, web og telefon): ENDELIG VEDTAK 2026-11-30, 🔴 ikke bygget — innføring pr. inngang med bilde, § E én versjon som mal; B103 og B107 åpne |
+| § 4.21 | [4-21-en-variant-oppdeling.md](web-timeforing/4-21-en-variant-oppdeling.md) | «Del opp» = kortene A og B overalt (punkt 1–6, arbeider og attestant, web og telefon): ENDELIG VEDTAK 2026-11-30; web ✅ bygget (`0346be7d`, § 3.2), telefonen 🔴 ikke bygget — innføring pr. inngang med bilde, § E én versjon som mal; B103 og B107 åpne |
 | § 5–7 | [5-7-maskintimer-funn-inventar.md](web-timeforing/5-7-maskintimer-funn-inventar.md) | Maskintimer som del av arbeidstiden, funnene fra skjermbildene, funksjonsinventar |
 | § 8 åpne spørsmål | [8-apne-sporsmal.md](web-timeforing/8-apne-sporsmal.md) | Åpne spørsmål til Kenneth og lesninger som står |
 | § 8 besvarte spørsmål og § 8.1–8.19 | [8-besvart-arkiv.md](web-timeforing/8-besvart-arkiv.md) | Besvarte spørsmål slik de ble stilt, og Kenneths svar § 8.1–8.19 |

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<title>Skisse — B120 (attestert linje på telefonen) og B121 (dagens hode)</title>
+<!--
+  FORSLAG (Fabel 2026-12-02), ikke bygget. Kilde for valg-laast-og-dagshode.png (mobil-timeforing-plan.md § 11).
+  Forenklet skisse, ikke skjermbilde. Web @ 511bb243:
+    B120: page.tsx:2618-2633 (radLaast skjuler blyant, søppelkasse og navneklikk; ingen forklaring på linja);
+          melding timer.feil.linjeAttestert (nb.json) fra dagsseddel.ts:2579-2591.
+          Telefonen i dag: et trykk på linja åpner TimerRadModal (TD/TimerSeksjon.tsx:1022-2479); vinduene i § 9.
+    B121: page.tsx:3225-3240 (prosjektkort: bunnlinje «Arbeid X t av Y t · maskin · reise · sum i dag»);
+          page.tsx:2127 (dagskort: trafikklys øverst). B92-vedtaket: «summere kortene til dagens hode».
+  Tegnet med Chrome uten vindu, og beskåret til innholdet:
+    "Google Chrome" --headless=new --hide-scrollbars --force-device-scale-factor=2 \
+      --window-size=1260,1800 --screenshot=valg-laast-og-dagshode.png "file://…/skisser-valg-laast-og-dagshode.html"
+-->
+<link rel="stylesheet" href="skisser.css">
+<style>
+  .halv { flex:1; }
+  .halv h2 { font-size:14px; margin:0 0 2px; }
+  .halv .sp { color:var(--demp); font-size:12px; margin-bottom:10px; min-height:50px; }
+  .par { display:flex; gap:14px; }
+  .tlf { min-height:500px; }
+  .rad-tittel { margin:0 0 6px; }
+  .rad-tittel .tx { font-size:12px; }
+  .laas { color:#9ca3af; font-size:10px; white-space:nowrap; }
+  .lys { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--gronn); margin-right:5px; vertical-align:middle; }
+  .vindu { position:absolute; left:16px; right:16px; top:150px; background:#fff; border:1px solid #d1d5db; border-radius:14px; box-shadow:0 10px 30px rgba(0,0,0,.25); padding:10px 11px; }
+  .vindu .vt { font-weight:700; font-size:13px; margin-bottom:6px; }
+  .graa { background:#f3f4f6; border-radius:8px; padding:6px 8px; font-size:11px; color:var(--demp); margin-top:5px; }
+  .dim { position:absolute; inset:0; background:rgba(17,24,39,.28); border-radius:22px; }
+  .kons { font-size:11px; line-height:1.45; margin-top:8px; color:#374151; }
+  .kons b { color:#111827; }
+  .anb { display:inline-block; font-size:10px; font-weight:800; padding:1px 7px; border-radius:999px; background:var(--gronn-bg); color:#166534; margin-left:6px; }
+  .kortlinje { display:flex; justify-content:space-between; font-size:11px; padding:2px 0; }
+</style>
+</head>
+<body><div class="ark">
+<h1>B120 og B121 — to valg på telefonen, side om side</h1>
+<div class="under">Prosjektkort-modus, eksempeldagen (planen § 1). Forenklet skisse, ikke skjermbilde. Begge valgene gjelder også dagskort-modus.</div>
+
+<div class="rad">
+  <div class="halv">
+    <h2>B120 — Hva skjer når arbeideren trykker på en attestert linje på telefonen?</h2>
+    <div class="sp">Arbeiderens egen dag, status returnert. Kort 1 er attestert. Web viser ingen blyant og ingen forklaring på linja; der står alle feltene i kortet. På telefonen åpner et trykk på en linje i dag et vindu.</div>
+    <div class="par">
+      <div class="kol"><div class="rad-tittel"><span class="et ja">A — LESEVINDU</span><span class="anb">ANBEFALT</span></div>
+        <div class="tlf"><div class="topp"><span class="l">‹ Timer</span><span class="t">tir 24. nov</span><span class="st ret">Returnert</span></div>
+          <div class="kort"><div class="h"><span>Skolegården</span><span class="st att">Attestert</span></div><div class="u">Parkveien 12 · 07:00–11:30 · 4,0 t</div><span class="akt">Graving</span>
+            <div class="linje kost"><span><span class="ty">Maskin</span> · Gravemaskin CAT 308</span><span class="laas">3,0 t 🔒</span></div>
+            <div class="linje kost"><span><span class="ty">Vare</span> · Drensrør 110 mm</span><span class="laas">12 m 🔒</span></div></div>
+          <div class="kort"><div class="h"><span>Skolegården</span><span class="st ret">Returnert</span></div><div class="u">Parkveien 12 · E-014 · 11:30–14:00</div></div>
+          <div class="dim"></div>
+          <div class="vindu"><div class="vt">🔒 Maskin</div>
+            <div class="graa">2041 Skolegården · Parkveien 12 · 07:00–11:30</div>
+            <div class="felt"><span class="e">Maskin</span>Gravemaskin CAT 308</div>
+            <div class="felt"><span class="e">Antall timer</span>3,0</div>
+            <div class="merk">Linja er attestert. Be attestanten sende dagen tilbake for redigering.</div>
+            <div class="btn sek">Lukk</div></div></div>
+        <div class="kons"><b>Ved A:</b> trykket åpner det samme vinduet som ellers (§ 9), med feltene grå, uten «Lagre» og «Slett», og med serverens egen melding. Arbeideren kan lese kommentar, bilde og kvittering på tillegg og utlegg. <b>Kostnad:</b> hvert vindu får en lesemodus.</div></div>
+      <div class="kol"><div class="rad-tittel"><span class="et">B — SOM WEB</span></div>
+        <div class="tlf"><div class="topp"><span class="l">‹ Timer</span><span class="t">tir 24. nov</span><span class="st ret">Returnert</span></div>
+          <div class="kort"><div class="h"><span>Skolegården</span><span class="st att">Attestert</span></div><div class="u">Parkveien 12 · 07:00–11:30 · 4,0 t</div><span class="akt">Graving</span>
+            <div class="linje kost"><span><span class="ty">Maskin</span> · Gravemaskin CAT 308</span><span class="laas">3,0 t</span></div>
+            <div class="linje kost"><span><span class="ty">Vare</span> · Drensrør 110 mm</span><span class="laas">12 m</span></div>
+            <div class="merk" style="margin-bottom:0">Kortet er attestert. Be attestanten sende dagen tilbake for redigering.</div></div>
+          <div class="kort aapen"><div class="h"><span>Skolegården</span><span class="st ret">Returnert</span></div><div class="u">Parkveien 12 · E-014 · 11:30–14:00</div>
+            <div class="linje kost"><span><span class="ty">Tillegg</span> · Smusstillegg</span><span class="v">2,5 t ✎</span></div></div></div>
+        <div class="kons"><b>Ved B:</b> linja kan ikke trykkes, som på web. Forklaringen står én gang i kortet (web har ingen; den er ny tekst). Arbeideren ser bare det som står på linja; kommentar, bilde og kvittering vises ikke. <b>Kostnad:</b> minst; ingen lesemodus.</div></div>
+    </div>
+  </div>
+  <div class="skille"></div>
+  <div class="halv">
+    <h2>B121 — Hva viser dagens hode på telefonen?</h2>
+    <div class="sp">B92-vedtaket: «summere kortene til dagens hode», i begge moduser. Web viser i dag én sumlinje: nederst i prosjektkort-modus, øverst med trafikklys i dagskort-modus. Telefonen har en smal skjerm; kortene er høye når de er åpne.</div>
+    <div class="par">
+      <div class="kol"><div class="rad-tittel"><span class="et ja">A — ÉN LINJE</span><span class="anb">ANBEFALT</span></div>
+        <div class="tlf"><div class="topp"><span class="l">‹ Timer</span><span class="t">tir 24. nov</span><span class="st">Utkast</span></div>
+          <div class="sum"><span class="lys"></span>Arbeid 7,5 t av 7,5 t · reise 1,0 t · sum i dag 8,5 t</div>
+          <div class="kort"><div class="h"><span>Skolegården</span><span>4,0 t</span></div><div class="u">Parkveien 12 · 07:00–11:30</div><span class="akt">Graving</span></div>
+          <div class="kort"><div class="h"><span>Skolegården</span><span>2,5 t</span></div><div class="u">Parkveien 12 · E-014 · 11:30–14:00</div><span class="akt">Steinlegging</span></div>
+          <div class="kort"><div class="h"><span>Torget</span><span>1,0 t</span></div><div class="u">Storgata 3 · 14:00–15:00</div><span class="akt">Asfaltering</span></div>
+          <div class="legg">+ Registrer timer</div>
+          <div class="btn">Send dagen (7,5 t · reise 1,0 t)</div></div>
+        <div class="kons"><b>Ved A:</b> samme tekst som webens sumlinje, øverst og alltid synlig mens du blar. Hvert kort viser sin egen sum i hodet. Én linje høy. <b>Følge:</b> for å se hvor mange timer som står på Graving, leser du kortets hode.</div></div>
+      <div class="kol"><div class="rad-tittel"><span class="et">B — LINJE PR. KORT</span></div>
+        <div class="tlf"><div class="topp"><span class="l">‹ Timer</span><span class="t">tir 24. nov</span><span class="st">Utkast</span></div>
+          <div class="sum"><span class="lys"></span>Arbeid 7,5 t av 7,5 t · reise 1,0 t · sum i dag 8,5 t
+            <div class="kortlinje" style="margin-top:4px"><span>Skolegården · Graving</span><span>4,0 t</span></div>
+            <div class="kortlinje"><span>Skolegården · E-014 · Steinlegging</span><span>2,5 t</span></div>
+            <div class="kortlinje"><span>Torget · Asfaltering</span><span>1,0 t</span></div></div>
+          <div class="kort"><div class="h"><span>Skolegården</span><span>4,0 t</span></div><div class="u">Parkveien 12 · 07:00–11:30</div><span class="akt">Graving</span></div>
+          <div class="kort"><div class="h"><span>Skolegården</span><span>2,5 t</span></div><div class="u">Parkveien 12 · E-014 · 11:30–14:00</div><span class="akt">Steinlegging</span></div>
+          <div class="kort"><div class="h"><span>Torget</span><span>1,0 t</span></div><div class="u">Storgata 3 · 14:00–15:00</div><span class="akt">Asfaltering</span></div>
+          <div class="legg">+ Registrer timer</div></div>
+        <div class="kons"><b>Ved B:</b> hodet lister kortene med sum, så hele dagen leses uten å bla. Hodet vokser med én linje pr. kort (tre kort = fire linjer), og gjentar det kortenes hode viser. Ulikt web, som har én linje. <b>Følge:</b> web bør da få det samme (AK1), ellers er flatene ulike.</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="fot"><b>Anbefaling B120 A:</b> på telefonen er et trykk som ikke gjør noe, lett å lese som en feil, og kommentar, bilde og kvittering står bare i vinduet. <b>Anbefaling B121 A:</b> samme linje som web, og kortene viser alt sin egen sum; B bruker plass på en smal skjerm og gjør flatene ulike.</div>
+</div></body></html>
