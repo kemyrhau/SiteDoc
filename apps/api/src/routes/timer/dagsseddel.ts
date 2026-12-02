@@ -2561,6 +2561,16 @@ function avvisTimerAvvik(
 }
 
 /**
+ * V0 (Kenneth 2026-12-02, B93): attestert eller erstattet rad er låst for telefonens synk —
+ * arbeideren må be attestanten sende dagen tilbake. `syncBatch` skriver aldri om, sletter eller
+ * nullstiller en slik rad (timer, tillegg, maskin).
+ */
+const LAASTE_ATTESTERT_STATUSER = ["attestert", "erstattet"] as const;
+function erLaastRad(status: string | null): boolean {
+  return status === "attestert" || status === "erstattet";
+}
+
+/**
  * PK6 — hodet `DailySheet.pauseMin` = Σ aktive rad.pauseMin, utledet server-side
  * etter hver radskriving. ÉN kilde; ingen klient skriver hodet direkte. Kjøres i
  * samme tx som radskrivingen, og speiles til mobil ved pull. `erstattet`-rader
@@ -14515,6 +14525,24 @@ export const dagsseddelRouter = router({
                 } as OverlappPayloadRad & { grunn: string };
               });
 
+              // V0 (Kenneth 2026-12-02, B93): en attestert eller erstattet timerad er låst —
+              // telefonen skriver aldri om, sletter eller lager forslag mot den. Den går til
+              // `hoppetOver`, så telefonen speiler serverens rad (V19.9-kanalen); eldre apper
+              // som ikke kjenner feltet får `ok` og synker resten av dagen som før.
+              const laasteTimer = new Set(
+                serverTimerFull.filter((s) => erLaastRad(s.attestertStatus)).map((s) => s.id),
+              );
+              if (laasteTimer.size > 0) {
+                const beroert = [
+                  ...lokal.timer.map((t) => t.id),
+                  ...tombstones.map((d) => d.id),
+                ].filter((id) => laasteTimer.has(id));
+                skrivTimerIder = new Set([...skrivTimerIder].filter((id) => !laasteTimer.has(id)));
+                slettTimerIder = slettTimerIder.filter((id) => !laasteTimer.has(id));
+                avvikForslag = avvikForslag.filter((a) => !laasteTimer.has(a.id));
+                hoppetOverIder = [...new Set([...hoppetOverIder, ...beroert])];
+              }
+
               // V19.1 har FORRANG (V19.9.5): post-state-unionen = overlevende
               // serverrader (hoppede/avvikende/uberørte) ∪ «skriv»-rader. Overlapp
               // i TID der → HELE payloaden blir forslag som i V19-A (grunn pr. rad:
@@ -14639,8 +14667,37 @@ export const dagsseddelRouter = router({
             // under). Hoppede/avvikende serverrader står urørt. tillegg/maskin/utlegg
             // er IKKE versjonert → full payload-replace som før.
             const skrivTimerListe = lokal.timer.filter((t) => skrivTimerIder.has(t.id));
-            const tilleggIder = lokal.tillegg.map((tl) => tl.id);
-            const maskinIder = lokal.maskiner.map((m) => m.id);
+            // V0: attestert/erstattet tillegg og maskin står urørt (verken payload-replace eller
+            // sletting). Ingen `hoppetOver`-kanal for disse ennå → telefonen får `ok`, serveren beholder raden.
+            // Slås bare opp når telefonen faktisk sender eller sletter slike rader.
+            const laasteIder = async (
+              tabell: "tillegg" | "maskin",
+              ider: string[],
+            ): Promise<Set<string>> => {
+              if (!eksisterendeITx || ider.length === 0) return new Set();
+              const hvor = {
+                sheetId: eksisterendeITx.id,
+                id: { in: ider },
+                attestertStatus: { in: [...LAASTE_ATTESTERT_STATUSER] },
+              };
+              const rader =
+                tabell === "tillegg"
+                  ? await tx.sheetTillegg.findMany({ where: hvor, select: { id: true } })
+                  : await tx.sheetMachine.findMany({ where: hvor, select: { id: true } });
+              return new Set(rader.map((r) => r.id));
+            };
+            const laastTillegg = await laasteIder("tillegg", [
+              ...lokal.tillegg.map((tl) => tl.id),
+              ...(lokal.slettedeIder?.tillegg ?? []),
+            ]);
+            const laastMaskin = await laasteIder("maskin", [
+              ...lokal.maskiner.map((m) => m.id),
+              ...(lokal.slettedeIder?.maskiner ?? []),
+            ]);
+            const skrivTillegg = lokal.tillegg.filter((tl) => !laastTillegg.has(tl.id));
+            const skrivMaskiner = lokal.maskiner.filter((m) => !laastMaskin.has(m.id));
+            const tilleggIder = skrivTillegg.map((tl) => tl.id);
+            const maskinIder = skrivMaskiner.map((m) => m.id);
             const utleggIderPayload = lokal.utlegg.map((u) => u.id);
             // Kort-id (spec § 4.1): regel 2 trenger radens LAGREDE id og nøkkel — les dem
             // før payload-replace sletter radene. Regel 3 + K6 + validering: sikreKortId under.
@@ -14670,8 +14727,8 @@ export const dagsseddelRouter = router({
             const lagretTimerad = await lesLagretTimerad(tx, sedel.id, tilleggIder, utleggIderPayload);
             const oppgitteKortIder = [
               ...skrivTimerListe.filter((t) => !reiseFelterMap.get(t.id)?.erReise),
-              ...lokal.tillegg,
-              ...lokal.maskiner,
+              ...skrivTillegg,
+              ...skrivMaskiner,
               ...lokal.utlegg,
             ].flatMap((r) => (r.kortId ? [r.kortId] : []));
             if (skrivTimerListe.length > 0) {
@@ -14711,8 +14768,8 @@ export const dagsseddelRouter = router({
               // tombstone mot en PC-endret rad ble avvik (slettet_telefon), ikke en
               // stille sletting. tillegg/maskin/utlegg er uendret (ikke versjonert).
               const slettTimer = slettTimerIder;
-              const slettTillegg = lokal.slettedeIder.tillegg;
-              const slettMaskin = lokal.slettedeIder.maskiner;
+              const slettTillegg = lokal.slettedeIder.tillegg.filter((id) => !laastTillegg.has(id));
+              const slettMaskin = lokal.slettedeIder.maskiner.filter((id) => !laastMaskin.has(id));
               const slettUtlegg = lokal.slettedeIder.utlegg;
               // SL1: appens slettinger på en returnert dag til historikken først — bare rader som
               // faktisk står på sedelen nå, så samme batch sendt to ganger gir én post.
@@ -14826,9 +14883,9 @@ export const dagsseddelRouter = router({
             // Ignorerer payloadens lokal.pauseMin (satt på sedelen over) — hodet
             // er utledet, ikke klient-skrevet.
             await synkroniserHodePause(tx, sedel.id);
-            if (lokal.tillegg.length > 0) {
+            if (skrivTillegg.length > 0) {
               await tx.sheetTillegg.createMany({
-                data: lokal.tillegg.map((tl) => {
+                data: skrivTillegg.map((tl) => {
                   if (tilleggUtenProsjektIder.has(tl.id)) {
                     const uten = { projectId: null, byggeplassId: null, externalCostObjectId: null };
                     return {
@@ -14858,9 +14915,9 @@ export const dagsseddelRouter = router({
                 }),
               });
             }
-            if (lokal.maskiner.length > 0) {
+            if (skrivMaskiner.length > 0) {
               await tx.sheetMachine.createMany({
-                data: lokal.maskiner.map((m) => ({
+                data: skrivMaskiner.map((m) => ({
                   id: m.id,
                   sheetId: sedel.id,
                   // Del B pkt 1: bevar koblingen til timer-raden gjennom sync.
@@ -14931,7 +14988,7 @@ export const dagsseddelRouter = router({
             // kobling står bare hvis timeraden fortsatt finnes i samme prosjekt, ellers NULL.
             // Ingen oppgitt og ingen lagret kobling (prosjektkort, eldre data) → ingenting å sjekke.
             const oppgitteKoblinger = [
-              ...lokal.tillegg.filter((r) => r.sheetTimerId).map((r) => r.id),
+              ...skrivTillegg.filter((r) => r.sheetTimerId).map((r) => r.id),
               ...lokal.utlegg.filter((r) => r.sheetTimerId).map((r) => r.id),
             ];
             if (oppgitteKoblinger.length > 0 || [...lagretTimerad.values()].some(Boolean)) {
