@@ -2855,11 +2855,11 @@ describe("valg 1 (b) — prosjekt og byggeplass pr. kort i attesteringen", () =>
   const flyttKall = () => h.kall.filter((k) => k.sti === "timer.dagsseddel.flyttJobb");
   beforeEach(() => {
     h.kall.length = 0;
-    h.data["prosjekt.hentAlle"] = [P, { id: "pB", name: "Prosjekt B", internalProjectNumber: "1002" }];
+    h.data["prosjekt.hentForTimer"] = [P, { id: "pB", name: "Prosjekt B", internalProjectNumber: "1002" }];
     h.data["bygning.hentForFirma"] = [{ id: "bB", projectId: "pB", name: "Bygg B" }];
   });
   afterEach(() => {
-    delete h.data["prosjekt.hentAlle"];
+    delete h.data["prosjekt.hentForTimer"];
     delete h.data["bygning.hentForFirma"];
   });
 
@@ -2898,11 +2898,11 @@ describe("valg 1 (b) — prosjekt og byggeplass pr. kort i attesteringen", () =>
 describe("runde 22 (c1) — stedfeilen på attestantens side", () => {
   afterEach(() => {
     delete h.data["feil:timer.dagsseddel.flyttJobb"];
-    delete h.data["prosjekt.hentAlle"];
+    delete h.data["prosjekt.hentForTimer"];
   });
 
   it("flyttJobb avvises → feilen står ved nedtrekkene i kortet, én gang, og nedtrekket står på det gamle prosjektet", async () => {
-    h.data["prosjekt.hentAlle"] = [P, { id: "pB", name: "Prosjekt B", internalProjectNumber: "1002" }];
+    h.data["prosjekt.hentForTimer"] = [P, { id: "pB", name: "Prosjekt B", internalProjectNumber: "1002" }];
     h.data["feil:timer.dagsseddel.flyttJobb"] = new Error("Raw query failed");
     const { container } = vis([sedel()]);
     fireEvent.click(dagsrad(container));
@@ -2917,6 +2917,82 @@ describe("runde 22 (c1) — stedfeilen på attestantens side", () => {
     // Feilen gjentas ikke nederst i kortet.
     expect(panel.textContent!.split("Raw query failed")).toHaveLength(2);
     expect((within(panel).getByRole("combobox", { name: "timer.felt.prosjekt" }) as HTMLSelectElement).value).toBe("pA");
+  });
+});
+
+describe("runde 25 funn 1 — attestantens prosjektvelger er firmalista med interne", () => {
+  const INTERNT = { id: "pI", name: "Internt arbeid", internalProjectNumber: null, type: "internt" };
+  const valg = (panel: HTMLElement) =>
+    Array.from(
+      (within(panel.querySelector("[data-kort-sted]") as HTMLElement).getByLabelText("timer.felt.prosjekt") as HTMLSelectElement).options,
+    ).map((o) => o.value);
+  beforeEach(() => {
+    h.data["prosjekt.hentForTimer"] = [P, { id: "pB", name: "Prosjekt B", internalProjectNumber: "1002" }, INTERNT];
+  });
+  afterEach(() => {
+    delete h.data["prosjekt.hentForTimer"];
+  });
+
+  it("firmaadmin (ingen prosjektKontekst): det interne prosjektet står i kortets velger", () => {
+    const { container } = vis([sedel()]);
+    fireEvent.click(dagsrad(container));
+    expect(valg(container.querySelector("[data-registrering]") as HTMLElement)).toEqual(expect.arrayContaining(["pA", "pB", "pI"]));
+  });
+
+  it("negativkontroll: prosjektattestant ser bare sine prosjekter (+ kortets eget) — ikke det interne", () => {
+    const { container } = render(
+      <AttesteringTabell
+        dager={byggAttesteringModell([sedel()], deps)}
+        orgId="org1"
+        readOnly={false}
+        verktoy={<span>uke-og-fane</span>}
+        ukeoversikt={() => <div>ukeoversikt-innhold</div>}
+        sedelUrl={(id) => `/sedel/${id}`}
+        onReturnerDag={() => {}}
+        prosjektKontekst={new Set(["pA", "pB"])}
+      />,
+    );
+    fireEvent.click(dagsrad(container));
+    const ider = valg(container.querySelector("[data-registrering]") as HTMLElement);
+    expect(ider).toEqual(expect.arrayContaining(["pA", "pB"]));
+    expect(ider).not.toContain("pI");
+  });
+});
+
+describe("runde 25 funn 2 — mengdene i kortet med én desimal, timer og utlegg som før", () => {
+  const panel = (s: AttSedel) => {
+    const { container } = vis([s]);
+    fireEvent.click(dagsrad(container));
+    return container.querySelector("[data-registrering]") as HTMLElement;
+  };
+  const tall = (el: Element | null) => Array.from(el?.querySelectorAll(".tabular-nums") ?? []).map((e) => e.textContent ?? "");
+
+  it("maskin 2,30 t → «2,3 t», maskinmengde, vare og tillegg (Kost) med én desimal", () => {
+    const p = panel(
+      sedel({
+        maskiner: [{ id: "m1", vehicleId: "v1", timer: "2.3", mengde: "12.5", enhet: "m3", kortId: "kA", projectId: "pA", project: P, attestertStatus: "pending", timerRadId: null } as never],
+        varer: [{ id: "v1", navn: "Pukk", enhet: "tonn", antall: 2.3, projectId: "pA", sheetTimerId: "t1", kortId: "kA", attestert: false }],
+        tillegg: [{ id: "g1", tilleggId: "x", antall: "2.3", kortId: "kA", projectId: "pA", project: P, attestertStatus: "pending", externalCostObjectId: null } as never],
+      }),
+    );
+    const maskin = p.querySelector('[data-maskinlinje="m1"]');
+    expect(tall(maskin)).toContain("2,3 t");
+    expect(maskin?.textContent).toContain("12,5 m3");
+    expect(maskin?.textContent).not.toContain("2,30");
+    expect(tall(p.querySelector('[data-varelinje="v1"]'))).toContain("2,3 tonn");
+    expect(tall(p.querySelector("[data-tilleggslinje]"))).toContain("2,3");
+    expect(p.querySelector("[data-tilleggslinje]")?.textContent).not.toContain("2,30");
+  });
+
+  it("en mengde med hundredeler (eldre data) vises med to, så tallet aldri avrundes bort", () => {
+    const p = panel(sedel({ maskiner: [{ id: "m1", vehicleId: "v1", timer: "2.25", mengde: null, enhet: null, kortId: "kA", projectId: "pA", project: P, attestertStatus: "pending", timerRadId: null } as never] }));
+    expect(tall(p.querySelector('[data-maskinlinje="m1"]'))).toContain("2,25 t");
+  });
+
+  it("negativkontroll: timer og utlegg (kr) beholder to desimaler", () => {
+    const p = panel(sedel({ timer: [timer("t1", { timer: "2.3" })], utlegg: [{ id: "u1", belop: "100", expenseCategory: { navn: "Parkering" }, kortId: "kA", projectId: "pA", project: P } as never] }));
+    expect(p.textContent).toContain("2,30");
+    expect(tall(p.querySelector("[data-utleggslinje]"))).toContain("100,00 kr");
   });
 });
 

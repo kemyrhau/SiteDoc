@@ -261,6 +261,7 @@ export function AttesteringDetalj({
           timerRader={timerRader}
           tilleggRader={tilleggRader}
           maskinRader={maskinRader}
+          prosjektKontekst={prosjektKontekst}
           onAvbryt={() => setRedigerModus(false)}
           onLagret={() => setRedigerModus(false)}
         />

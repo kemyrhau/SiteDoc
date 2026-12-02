@@ -16,7 +16,8 @@ import { jobbensBeskrivelser } from "../timer/BeskrivelseHover";
 import { KortMal, KortRad } from "@/components/timer/kort";
 import { LagtTilMerke, LagtTilProvider } from "@/components/timer/KorrigertMerke";
 import { LeggTilLinje, type LeggTilJobb, type LeggTilType } from "./LeggTilLinje";
-import { AngreDelOpp, DelOppKnapp, DelOppVindu, DeltLinjeFelt, DeltMerke, StedVelger, finnDelt, useFlyttTilKort, type DeltOppslag, type DeltRadType } from "@/components/timer/del-opp";
+import { AngreDelOpp, DelOppKnapp, DelOppVindu, DeltLinjeFelt, DeltMerke, StedVelger, finnDelt, tallTekst, useFlyttTilKort, type DeltOppslag, type DeltRadType } from "@/components/timer/del-opp";
+import { attestantProsjekter } from "./attestantProsjekter";
 
 /**
  * Registreringen åpnet under linja (web-timeføring w5, bilde 7 og 8). Viser jobben (kortet)
@@ -283,15 +284,19 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
   // prosjekt og byggeplass for hele jobben med prosjektkortets sted-velger (`StedVelger`). Serveren
   // krever attesteringsrett på begge prosjektene og firmavalget «rediger ved attestering».
   const kanFlytteSted = kanRette && kanFlytte && !kort.reise;
-  const { data: prosjekterRaw } = trpc.prosjekt.hentAlle.useQuery(
-    { organizationId: orgId, inkluderFrosne: true },
+  // Runde 25 funn 1: firmalista med interne (`attestantProsjekter`), ikke `hentAlle`.
+  const { data: prosjekterRaw } = trpc.prosjekt.hentForTimer.useQuery(
+    { organizationId: orgId, rolle: "attestering" },
     { enabled: kanFlytteSted },
   );
   const { data: byggeplasser } = trpc.bygning.hentForFirma.useQuery({ organizationId: orgId }, { enabled: kanFlytteSted });
   const { data: matrise } = trpc.oppmotested.hentMatriseForFirma.useQuery({ organizationId: orgId }, { enabled: kanFlytteSted });
   const stedProsjekter = useMemo(() => {
-    const alle = ((prosjekterRaw ?? []) as { id: string; name: string; internalProjectNumber?: string | null }[])
-      .filter((p) => p.id === kort.projectId || !prosjektKontekst || prosjektKontekst.has(p.id))
+    const alle = attestantProsjekter(
+      (prosjekterRaw ?? []) as { id: string; name: string; internalProjectNumber?: string | null }[],
+      prosjektKontekst,
+      [kort.projectId],
+    )
       .map((p) => ({ id: p.id, navn: [p.internalProjectNumber, p.name].filter(Boolean).join(" — ") }));
     return kort.projectId && !alle.some((p) => p.id === kort.projectId) ? [{ id: kort.projectId, navn: tittelTekst(kort) }, ...alle] : alle;
   }, [prosjekterRaw, prosjektKontekst, kort]);
@@ -553,8 +558,8 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
               return (
                 <div key={m.id} data-maskinlinje={m.id} className="flex flex-wrap items-center gap-3">
                   <span className="w-48 truncate">{navn ?? "—"}</span>
-                  <span className="tabular-nums">{m.timer == null ? "—" : `${formaterNorsk(Number(m.timer))} t`}</span>
-                  {m.mengde != null && <span className="text-gray-600">{formaterNorsk(Number(m.mengde))} {m.enhet ?? ""}</span>}
+                  <span className="tabular-nums">{m.timer == null ? "—" : `${tallTekst(Number(m.timer))} t`}</span>
+                  {m.mengde != null && <span className="text-gray-600">{tallTekst(Number(m.mengde))} {m.enhet ?? ""}</span>}
                   <span className="ml-auto flex items-center gap-1.5">
                     {kan && flyttKnapp("maskin", m.id)}
                     {kan && pennKnapp(t("timer.korrigert.vindu.maskin"), {
@@ -582,7 +587,7 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
               <div key={v.id} data-varelinje={v.id} className="flex flex-col gap-1.5">
                 <div className="flex flex-wrap items-center gap-3">
                   <span className="w-48 truncate">{v.navn ?? "—"}</span>
-                  <span className="tabular-nums">{formaterNorsk(Number(v.antall))} {v.enhet ?? ""}</span>
+                  <span className="tabular-nums">{tallTekst(Number(v.antall))} {v.enhet ?? ""}</span>
                   <span className="ml-auto flex items-center gap-1.5">
                     {kanRette && !v.attestert && linjeFlytt.knapp("vare", v.id, flyttMaal, { mengde: v })}
                   </span>
@@ -604,7 +609,7 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
               return (
                 <div key={l.nokkel} data-tilleggslinje={l.nokkel} className="flex flex-wrap items-center gap-3">
                   <span className="w-48 truncate">{l.linje.betegnelse}</span>
-                  <span className="tabular-nums">{l.linje.antall == null ? "—" : formaterNorsk(l.linje.antall)}</span>
+                  <span className="tabular-nums">{l.linje.antall == null ? "—" : tallTekst(l.linje.antall)}</span>
                   <span className="ml-auto flex items-center gap-1.5">
                     {kanRette && l.ventende && l.kilde.type === "tillegg" && flyttKnapp("tillegg", l.kilde.rad.id, !!l.kilde.rad.sheetTimerId)}
                     {kanRette && l.ventende && l.kilde.type === "tillegg" && pennKnapp(t("timer.korrigert.vindu.tillegg"), {

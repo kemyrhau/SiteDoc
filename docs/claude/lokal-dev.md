@@ -241,7 +241,8 @@ Kenneth 2026-11-27: «under vinduet til sitedoc lager vi et testvindu … Knappe
 - Panelet, tegnelaget og markeringen rendres derfor via portal i én fast vert som flyttes inn i det øverste åpne vinduet og tilbake til `body` når det lukkes (`components/testpanel/Vert.ts`, `useVert`). Verten flyttes, portalen byttes ikke, så merknad, vurdering og tegning står.
 - Klikk i panelet lukker ikke vinduet. Esc i et panelfelt med vindu åpent får `preventDefault` og lukker ikke vinduet; Esc slår fortsatt av Tegn.
 - Markering: med vindu åpent velges treff inni vinduet før treff bak det (`finnMarkert`).
-- **Kjent grense:** fokus mistes i øyeblikket vinduet åpnes eller lukkes (verten flyttes); teksten står.
+- **Fokus står når vinduet åpnes eller lukkes** (runde 25 funn 3, Kenneth 2026-12-02 «tiltak 1»): skrivefeltet i panelet som hadde fokus rett før verten flyttes — har fokus nå, eller mistet det i samme oppgave fordi vinduet tok fokus — får fokus og markørposisjon tilbake etter flyttingen. Fokus som er flyttet ut av panelet før det, hentes ikke tilbake, og agentens klikk i siden tar fortsatt fokus (vedtatt, ikke rettet) (`Vert.ts`, test `__tests__/testpanel-vertfokus.test.tsx`).
+- **Agentens skriving av runde-fila tar ikke feltet** (runde 25 funn 3, Kenneth 2026-12-02 «Mens agenten jobber, blir jeg kastet ut av skriving i dette feltet»): målt at `agentNaa`, `markering`, status, pause og en halvskrevet fil (500) gir samme textarea med fokus og tekst (test `__tests__/testpanel-fokus.test.tsx`). Fokus mistes når agenten klikker i siden — den styrer samme nettleser; teksten står (kladden).
 
 **Testagentens regler:**
 - **Planen skrives med alle steg i `status: "klar"`.** Hvert steg får `startUrl` (siden testen begynner på) og, der det finnes, `startMarkering` (det første som skal klikkes).

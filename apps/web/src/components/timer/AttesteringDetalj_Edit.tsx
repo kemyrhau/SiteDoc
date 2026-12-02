@@ -20,6 +20,7 @@ import type {
   RedigerMaskinRadData,
   ProsjektValg,
 } from "./rediger-types";
+import { attestantProsjekter } from "@/components/attestering/attestantProsjekter";
 
 function tilTall(v: unknown): number {
   if (v === null || v === undefined) return 0;
@@ -77,6 +78,8 @@ type Props = {
   timerRader: TimerRad[];
   tilleggRader: TilleggRad[];
   maskinRader: MaskinRad[];
+  /** Attestantens prosjekter (`undefined` = alle i firmaet: firmaadmin). */
+  prosjektKontekst?: ReadonlySet<string>;
   onAvbryt: () => void;
   onLagret: () => void;
 };
@@ -91,6 +94,7 @@ export function AttesteringDetaljEdit({
   timerRader,
   tilleggRader,
   maskinRader,
+  prosjektKontekst,
   onAvbryt,
   onLagret,
 }: Props) {
@@ -99,8 +103,10 @@ export function AttesteringDetaljEdit({
 
   // Timer er utenfor prosjekt-frysen — attestering må se også avsluttede/arkiverte
   // prosjekter (glemte timer på et arkivert prosjekt skal fortsatt kunne behandles).
-  const { data: prosjekter } = trpc.prosjekt.hentAlle.useQuery(
-    { organizationId, inkluderFrosne: true },
+  // Runde 25 funn 1: firmalista med interne prosjekter (`hentForTimer`, `rolle: "attestering"`;
+  // alle statuser), avgrenset til attestantens prosjekter (`attestantProsjekter`).
+  const { data: prosjekter } = trpc.prosjekt.hentForTimer.useQuery(
+    { organizationId, rolle: "attestering" },
     { enabled: !!organizationId },
   );
 
@@ -111,11 +117,15 @@ export function AttesteringDetaljEdit({
   );
   const tidsrundingMinutter = setting?.tidsrundingMinutter ?? null;
 
-  const prosjektListe = (prosjekter ?? []) as Array<{
-    id: string;
-    name: string;
-    internalProjectNumber: string | null;
-  }>;
+  const prosjektListe = attestantProsjekter(
+    (prosjekter ?? []) as Array<{
+      id: string;
+      name: string;
+      internalProjectNumber: string | null;
+    }>,
+    prosjektKontekst,
+    [...timerRader, ...tilleggRader, ...maskinRader].map((r) => r.projectId),
+  );
   const prosjektValg: ProsjektValg[] = prosjektListe.map((p) => ({
     id: p.id,
     name: `${p.internalProjectNumber ?? ""} ${p.name}`.trim(),
