@@ -12,6 +12,7 @@
 > - Hvis ingen av delene: kort fri beskrivelse (eller tom)
 
 **Sist oppdatert:** 2026-12-02
+- 2026-12-02 — **NY fil `godkjenning-modul-utredning.md` (+1)** (branch `docs/fabel`, docs-only, Fabel, 🔴 utredning — ikke bygget, B1–B7 til Kenneth): fremtidig Godkjenning-modul etter Kenneths tekst 2026-12-02. Felles ord (anbefalt Kontraktssak; A.31 «Avklaring» må avgjøres på nytt), egen modul ja (samme motor), saken = oppgave + sakstabell, Kenneths eksempel steg for steg mot flytmotoren, utvidet malbygger a1/a2 og b1/b2, målt gjenbruk (`Godkjenning`-tabellen og `DocumentTransfer.godkjenningId` ubrukt, underprosjekt bare lesing), faser S–XL med ProAdm-avhengighet.
 - 2026-12-02 — **`web.md` § Runde 26-funn (livssyklus-feiltekst, prosjektlister invalideres ved opprettelse, firmaadmin åpner Prosjektinnstillinger) + `api.md` § Auth-nivåer `prosjekt.erFirmaAdmin`** (branch `fix/runde26-funn`, kode + docs, w5). Tellingene er uendret.
 - 2026-12-02 — **`arkitektur.md` § prosjektTilgang (evaluatoren bygget; ny ansatt → bare aktive prosjekter; `opprett` returnerer `tilgang`) + `hjelpetekster.md` § Prosjekttilgang for ansatte** (branch `fix/prosjekttilgang-tekst`, kode + docs, w5). Tellingene er uendret.
 - 2026-12-01 — «Del opp» redesign merget (`0346be7d`) og Kenneths runde 22-svar (kortmal ja · delt linje ja · par ≠ vanlige kort · maskin ≤ arbeid står) ført inn: `web-timeforing/4-21-en-variant-oppdeling.md` status (web ✅, telefon 🔴), punkt 1–2 rettet mot koden (`fordelVedDelJobb`, `delMengde`), ny blokk «Runde 22» i § B, § E skrevet om fra spesifikasjon til bygget kode (komponent → `fil:linje`, avvik, fjernet, funksjoner som forsvinner); `mobil-timeforing-plan.md` § 9.6 samme mal (kortmal, delt linje, par, maskin), tabell rettet, serverkrav om logging av delvis flytt, `splittRad`/`splittRadEier` til M5.
@@ -636,6 +637,7 @@ T7-3a/b1/b2 er deployet til prod (`223afc17` på main, server-route-endringer ak
 
 | Fil | Sist verifisert | Kommentar |
 |---|---|---|
+| godkjenning-modul-utredning.md | 2026-12-02 | **🔴 UTREDNING 2026-12-02 (Fabel, ingen kode; B1–B7 til Kenneth):** fremtidig Godkjenning-modul — felles ord (Kontraktssak anbefalt, A.31 åpnes), egen modul på felles motor, saken = oppgave + sakstabell, utvidet malbygger (a1 felt pr. ledd, b1 barnedokument), målt gjenbruk mot `2764a849`, faser 0–6 |
 | arkitektur.md | 2026-04-27 | **Sannhetskilde:** Fundament. + YAML-header + K(2026-06-08): firmamodul-isolasjon (org vs prosjekt) + planlagte timer-entiteter (Oppmotested, Project.type, vehicleId) |
 | arkitektur-syntese.md | 2026-05-01 | **Sannhetskilde:** Anker for Fase 0-koding (sammen med fase-0-beslutninger.md). 3A komplett. § 5 Fase 0.5: A.30 byggeplassId-NULL = A1 vedtatt. § 6.1.1 Cross-modul-tilgang via service-lag. K(2026-06-08): § 2.6 firma-isolasjon + § 3.4 fra/til-isolasjon (reconciling) |
 | dokumentflyt.md | 2026-04-27 | **Sannhetskilde:** Fundament. § 2 HMS er fra 2026-11-23 en peker til `hms-domenemodell.md` § HMS-flyt (HMS-tabellen og A.27-avsnittet er tatt ut) |
