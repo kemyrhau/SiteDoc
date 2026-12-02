@@ -87,7 +87,7 @@ ikke posisjon i bakgrunnen eller nytt app-bygg (målt 2026-12-02): posisjonen ta
 
 **Form:** én målerunde (lesing, ingen kode) som leverer en funnliste pr. spørsmål med fil:linje, dagens atferd og konsekvens; deretter legger orkestrator fram vedtakspunkter for Kenneth. Ingen retting før vedtak. Testdata: to testfirma i lokaltest, aldri prod.
 
-### 🟡 PDF-UTSKRIFT MISTER LINJESKIFT I TEKSTFELT (Kenneth 2026-12-02)
+### 🟡 PDF-UTSKRIFT MISTER LINJESKIFT I TEKSTFELT (Kenneth 2026-12-02; «ta pdf-saken sammen med noe annet»)
 
 Kenneth: «#1 viser hvordan registreringer ønskes vist på utskriften. #2 viser hvordan pdf skrives ut. Da vises ingen linjeskift. Dette gjør rapporten tunglest for mennesker».
 - **Sett:** Dagbok BLD-034 (mobil → Forhåndsvis PDF), feltet «Avtalt oppfølging». Skjemaet viser linjeskift og avsnitt; PDF-en skriver alt som én løpende tekst.
