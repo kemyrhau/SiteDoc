@@ -36,9 +36,11 @@ import { VelgerFelt } from "./VelgerFelt";
 import { TastaturFerdig, TASTATUR_FERDIG_ID } from "./TastaturFerdig";
 import { SplittRadModal } from "./SplittRadModal";
 import { skrivLonnstillegg } from "../../services/tilleggUtleggSkriv";
-import { useKortLaas } from "./prosjektkortKontekst";
+import { useKortLaas, useProsjektkortModus } from "./prosjektkortKontekst";
 import { KortLaasFelt } from "./KortLaasFelt";
 import { vedleggKilde } from "../../lib/vedleggKilde";
+import { LESEMODUS_STIL, LesemodusMelding, LinjeMerke } from "./prosjektkort/LinjeStatus";
+import { erLinjeStengt } from "../../utils/radStatus";
 
 interface TilleggSeksjonProps {
   sheetId: string;
@@ -46,6 +48,8 @@ interface TilleggSeksjonProps {
   projectId: string;
   rader: TilleggRad[];
   redigerbar: boolean;
+  /** M2 (S2): kortet har en attestert linje — «+» vises ikke (som web og B118). Standard false. */
+  kortStengt?: boolean;
   onEndret: () => void;
   /**
    * ORDRE Tillegg/Utlegg (B2): ?-ikon ved overskriften. Prosjektkortet sender
@@ -67,11 +71,13 @@ export function TilleggSeksjon({
   projectId,
   rader,
   redigerbar,
+  kortStengt = false,
   onEndret,
   hjelpIkon,
   kortFelt,
 }: TilleggSeksjonProps) {
   const { t } = useTranslation();
+  const kortModus = useProsjektkortModus();
   const [visModal, setVisModal] = useState(false);
   const [redigerRadId, setRedigerRadId] = useState<string | null>(null);
   // P2 (arbeider-splitt): raden som splittes (kun draft/returned via redigerbar).
@@ -169,7 +175,7 @@ export function TilleggSeksjon({
           </Text>
           {hjelpIkon}
         </View>
-        {redigerbar && (
+        {redigerbar && !kortStengt && (
           <Pressable
             onPress={() => {
               setRedigerRadId(null);
@@ -213,6 +219,9 @@ export function TilleggSeksjon({
           }
           organizationId={organizationId}
           defaultProjectId={projectId}
+          lesemodus={
+            kortModus && erLinjeStengt(rader.find((r) => r.id === redigerRadId)?.attestertStatus)
+          }
           onLagre={(radProjectId, tilleggId, antall, kommentar) => {
             if (redigerRadId) {
               oppdater(redigerRadId, radProjectId, tilleggId, antall, kommentar);
@@ -286,12 +295,21 @@ function TilleggRadVis({
       .all().length;
   }, [rad.id]);
 
+  // M2 / B120 A: i prosjektkort-modus er en attestert linje stengt — ingen blyant, deling eller
+  // søppelkasse; et trykk åpner vinduet som lesevindu. Dagskortet (S3) står som før.
+  const kortModus = useProsjektkortModus();
+  const stengt = kortModus && erLinjeStengt(rad.attestertStatus);
   return (
-    <View className="flex-row items-center gap-2 border-b border-gray-100 bg-white px-4 py-3">
+    <Pressable
+      disabled={!stengt}
+      onPress={onRediger}
+      className="flex-row items-center gap-2 border-b border-gray-100 bg-white px-4 py-3"
+    >
       <View className="flex-1">
         <Text className="text-base text-gray-900">
           {tillegg?.navn ?? rad.tilleggId}
         </Text>
+        {kortModus && <LinjeMerke attestertStatus={rad.attestertStatus} korrigertAv={rad.korrigertAv} />}
         {rad.kommentar && (
           <Text className="text-xs text-gray-500">{rad.kommentar}</Text>
         )}
@@ -303,7 +321,7 @@ function TilleggRadVis({
         )}
       </View>
       <Text className="font-mono text-base text-gray-900">{rad.antall.toFixed(2)}</Text>
-      {redigerbar && (
+      {redigerbar && !stengt && (
         <View className="flex-row gap-1">
           <Pressable
             onPress={onRediger}
@@ -328,7 +346,7 @@ function TilleggRadVis({
           </Pressable>
         </View>
       )}
-    </View>
+    </Pressable>
   );
 }
 
@@ -532,6 +550,7 @@ function VedleggSeksjon({
 }
 
 export function TilleggRadModal({
+  lesemodus = false,
   eksisterendeRad,
   organizationId,
   defaultProjectId,
@@ -547,6 +566,9 @@ export function TilleggRadModal({
     antall: number,
     kommentar: string | null,
   ) => void;
+  /** M2 / B120 A: attestert linje — samme vindu med grå felt, uten «Lagre», «Slett» og radhandlinger,
+   *  og serverens melding øverst. Standard false = som før (dagskortet sender den aldri). */
+  lesemodus?: boolean;
   onLukk: () => void;
 }) {
   const { t } = useTranslation();
@@ -624,6 +646,8 @@ export function TilleggRadModal({
           className="flex-1"
           contentContainerClassName="p-4 gap-4"
         >
+          {lesemodus && <LesemodusMelding />}
+          <View pointerEvents={lesemodus ? "none" : "auto"} className="gap-4" style={lesemodus ? LESEMODUS_STIL : undefined}>
           <View>
             <Text className="mb-1 text-sm font-medium text-gray-700">
               {t("timer.felt.prosjekt")} *
@@ -691,6 +715,7 @@ export function TilleggRadModal({
 
           {feil && <Text className="text-sm text-red-600">{feil}</Text>}
 
+          {!lesemodus && (
           <Pressable
             onPress={lagre}
             className="mt-4 items-center rounded-lg bg-blue-600 px-6 py-4 active:bg-blue-700"
@@ -699,6 +724,8 @@ export function TilleggRadModal({
               {t("handling.lagre")}
             </Text>
           </Pressable>
+          )}
+          </View>
         </TastaturScrollView>
         <TastaturFerdig />
 

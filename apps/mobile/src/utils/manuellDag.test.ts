@@ -498,8 +498,9 @@ describe("RETUR 36c-3 — testhull K10 og K12/P12 (kildevakter)", () => {
 
   it("🔴 K12/P12: «+ Legg til arbeid/maskin» vises bare når sedelen er redigerbar (ikke låst)", () => {
     const kort = les("../components/timer-detalj/prosjektkort/ProsjektkortDagsoversikt.tsx");
-    expect(kort).toContain('leggTil={redigerbar ? t("timer.prosjektkort.leggTilArbeid") : undefined}');
-    expect(kort).toContain('leggTil={redigerbar ? t("timer.prosjektkort.leggTilMaskin") : undefined}');
+    // M2 (S2): kort med attestert linje (`stengt`) mister også «+».
+    expect(kort).toContain('leggTil={redigerbar && !stengt ? t("timer.prosjektkort.leggTilArbeid") : undefined}');
+    expect(kort).toContain('leggTil={redigerbar && !stengt ? t("timer.prosjektkort.leggTilMaskin") : undefined}');
     expect(kort).not.toMatch(/leggTil=\{t\(/);
   });
 });

@@ -21,6 +21,8 @@ import { varsleKoen } from "../lib/koTrigger";
 import { leggTilbakeUsendteLinjer, taLokaltOyeblikksbilde, type LokaltOyeblikksbilde } from "../lib/konfliktWebUsendte";
 import type { LokalDb } from "./dagsforslagInput";
 import { kodSynkFeil } from "../utils/synkFeil";
+import { radStatusFraServer, statusEtterAvvistSending } from "../utils/radStatus";
+import { korrigertAvFraKort, speilHoppedeTilleggOgMaskin, type KortForSpeiling } from "./speilLaasteRader";
 
 /**
  * LAG 2 (TILLEGG 1) — reise-/tid-spor på en pull-rad, ALLE valgfrie. En GAMMEL
@@ -74,7 +76,14 @@ export function kortFeltFraServer(server: Partial<KortFelt>, lokal: KortFelt | u
   };
 }
 
-type HoppetSpeiling = { sheetId: string; hoppedeIder: string[]; naa: number };
+type HoppetSpeiling = {
+  sheetId: string;
+  hoppedeIder: string[];
+  naa: number;
+  // M2 (regel 4): attestert tillegg og maskin serveren lot stå (`serverData.hoppetOverRader`).
+  hoppedeTillegg?: string[];
+  hoppedeMaskiner?: string[];
+};
 /** ORDRE 36e: per sedel-id — `sistEndretLokalt` og tombstone-id-ene payloaden bar. */
 type LestVedBygg = { endret: Map<string, number>; tombstoneIder: Map<string, string[]> };
 
@@ -590,11 +599,20 @@ async function kjorTimerSync(
         }
         // V19.9 (RETUR 1, vilkår 3): hoppede rader må speiles fra serveren (ellers
         // står telefonen med stale innhold + stale versjon → neste redigering gir R4).
-        if (r.serverData.hoppetOver && r.serverData.hoppetOver.length > 0) {
+        const hoppedeRader = (r.serverData as { hoppetOverRader?: { tillegg?: string[]; maskin?: string[] } })
+          .hoppetOverRader;
+        const hoppedeTillegg = hoppedeRader?.tillegg ?? [];
+        const hoppedeMaskiner = hoppedeRader?.maskin ?? [];
+        if (
+          (r.serverData.hoppetOver && r.serverData.hoppetOver.length > 0) ||
+          hoppedeTillegg.length + hoppedeMaskiner.length > 0
+        ) {
           speilinger.push({
             sheetId: r.clientUuid,
-            hoppedeIder: r.serverData.hoppetOver,
+            hoppedeIder: r.serverData.hoppetOver ?? [],
             naa,
+            hoppedeTillegg,
+            hoppedeMaskiner,
           });
         }
         // S-A KRAV 3: sedelen er bekreftet synket — server har kjørt deleteMany
@@ -717,11 +735,23 @@ async function kjorTimerSync(
         // (stopper retry) og settes til "avvist" så [id].tsx + statusbar viser
         // rødt banner med feilmeldingen. Arbeideren må rette (redigering setter
         // syncStatus tilbake til "pending") eller slette sedelen.
+        // M1 (B90 ja, plan § 3.3): en avvist SENDING står ikke som «sendt» — dagen går tilbake til
+        // serverens status (ny dag → kladd), så arbeideren kan rette den og sende på nytt. Eldre
+        // server uten `serverStatus` → status urørt (som før).
+        const tilbake = statusEtterAvvistSending(
+          db
+            .select({ status: dagsseddelLocal.status })
+            .from(dagsseddelLocal)
+            .where(eq(dagsseddelLocal.id, r.clientUuid))
+            .all()[0]?.status,
+          (r as { serverStatus?: string | null }).serverStatus,
+        );
         db.update(dagsseddelLocal)
           .set({
             syncStatus: "avvist",
             feilmelding: kodSynkFeil(r, "Avvist av server"),
             sistSynkronisert: naa,
+            ...(tilbake ? { status: tilbake } : {}),
           })
           .where(eq(dagsseddelLocal.id, r.clientUuid))
           .run();
@@ -746,12 +776,17 @@ async function kjorTimerSync(
   // server_versjon, og la neste `ok` med hoppetOver prøve speilingen igjen.
   const speilHoppedeRader = async (speilinger: HoppetSpeiling[]): Promise<void> => {
     for (const sp of speilinger) {
-      if (sp.hoppedeIder.length === 0) continue;
+      const hoppedeTillegg = sp.hoppedeTillegg ?? [];
+      const hoppedeMaskiner = sp.hoppedeMaskiner ?? [];
+      if (sp.hoppedeIder.length + hoppedeTillegg.length + hoppedeMaskiner.length === 0) continue;
       try {
         const kort = await medTimeout(
           klient.timer.dagsseddel.hentMedId.query({ id: sp.sheetId }),
           tidsavbruddMs,
         );
+        // M2: tillegg og maskin serveren lot stå — speil serverens linje (status, innhold, merke).
+        speilHoppedeTilleggOgMaskin(db, sp, kort as unknown as KortForSpeiling);
+        const korrigeringer = (kort as unknown as KortForSpeiling).korrigeringer;
         const serverRader = (kort as { timer: RaaTimerRad[] }).timer;
         const serverById = new Map(serverRader.map((t) => [t.id, t]));
         for (const id of sp.hoppedeIder) {
@@ -805,6 +840,11 @@ async function kjorTimerSync(
               reiseRegel,
               tidKilde: s.tidKilde ?? null,
               serverVersjon: tilIsoVersjon(s.updatedAt),
+              // M2: linjas status og «Korrigert av» fra serverens kort.
+              ...radStatusFraServer({
+                attestertStatus: (s as { attestertStatus?: string }).attestertStatus,
+                korrigertAv: korrigertAvFraKort(korrigeringer?.timer?.[s.id]),
+              }),
               sistEndretLokalt: sp.naa,
             })
             .run();
@@ -812,6 +852,7 @@ async function kjorTimerSync(
       } catch {
         // Henting/timeout feilet: restemple hoppede rader (endretLokalt=false → R3
         // neste push) UTEN å røre server_versjon. Neste `ok` med hoppetOver prøver igjen.
+        // M2: hoppede tillegg/maskin står som de er til neste synk eller pull.
         for (const id of sp.hoppedeIder) {
           db.update(sheetTimerLocal)
             .set({ sistEndretLokalt: sp.naa })
@@ -1621,6 +1662,8 @@ async function kjorTimerSync(
             // → null (ukjent versjon, innhold avgjør på server). Test 10/(c) feiler
             // hvis en hentet rad får NULL mot en ny server.
             serverVersjon: tr.updatedAt ?? null,
+            // M2: linjas status og «Korrigert av» (eldre server → null).
+            ...radStatusFraServer(t),
             sistEndretLokalt: serverTidMs,
           })
           .run();
@@ -1640,6 +1683,8 @@ async function kjorTimerSync(
             // Runde 8: koblingen til timeraden (eldre server uten feltet → null).
             sheetTimerId: (tl as { sheetTimerId?: string | null }).sheetTimerId ?? null,
             paaServer: true,
+            // M2: linjas status og «Korrigert av» (eldre server → null).
+            ...radStatusFraServer(tl),
             sistEndretLokalt: serverTidMs,
           })
           .run();
@@ -1700,6 +1745,8 @@ async function kjorTimerSync(
             fraTid: m.fraTid ?? null,
             tilTid: m.tilTid ?? null,
             paaServer: true,
+            // M2: linjas status og «Korrigert av» (eldre server → null).
+            ...radStatusFraServer(m),
             sistEndretLokalt: serverTidMs,
           })
           .run();

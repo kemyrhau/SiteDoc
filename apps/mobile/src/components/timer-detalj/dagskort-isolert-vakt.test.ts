@@ -307,7 +307,7 @@ describe("ORDRE 36b — rad-modalenes nye props rører ikke dagskortet", () => {
     }
   });
 
-  it.each(["handlinger", "fokusBeskrivelse", "RadHandlinger", "ProsjektkortDagsoversikt"])(
+  it.each(["handlinger", "fokusBeskrivelse", "RadHandlinger", "ProsjektkortDagsoversikt", "lesemodus", "LinjeMerke"])(
     "🔴 dagskortet og ProsjektGruppe inneholder ikke «%s»",
     (navn) => {
       expect(DAGSKORT).not.toContain(navn);
@@ -319,10 +319,12 @@ describe("ORDRE 36b — rad-modalenes nye props rører ikke dagskortet", () => {
     expect(TIMER_SEKSJON).toContain("fokusBeskrivelse = false,");
     expect(TIMER_SEKSJON).toContain("handlinger?: RadHandlingerProps;");
     expect(MASKIN).toContain("handlinger?: RadHandlingerProps;");
-    // RadHandlinger rendres kun når handlinger er sendt.
+    // RadHandlinger rendres kun når handlinger er sendt. M2: lesemodus er av som standard
+    // (dagskortet sender den aldri), så standarden er uendret.
     for (const kilde of [TIMER_SEKSJON, MASKIN]) {
       expect(kilde.match(/<RadHandlinger/g)?.length).toBe(1);
-      expect(kilde).toContain("{handlinger && <RadHandlinger handlinger={handlinger} />}");
+      expect(kilde).toContain("lesemodus = false,");
+      expect(kilde).toContain("{handlinger && !lesemodus && <RadHandlinger handlinger={handlinger} />}");
     }
   });
 

@@ -130,6 +130,7 @@ import { maskinNavnLokalt, utleieEnhetLokalt } from "../../services/maskinKoblin
 import { DatoVelgerFelt } from "../DatoVelgerFelt";
 import { formatNorskDato } from "../../utils/dato";
 import { prosjektVisningsnavn } from "../../utils/prosjektNavn";
+import { LESEMODUS_STIL, LesemodusMelding } from "./prosjektkort/LinjeStatus";
 
 
 interface TimerSeksjonProps {
@@ -1020,6 +1021,7 @@ type MaskinLinjeSkjema = {
 };
 
 export function TimerRadModal({
+  lesemodus = false,
   sheetId,
   organizationId,
   defaultProjectId,
@@ -1119,6 +1121,9 @@ export function TimerRadModal({
     maskiner: MaskinEndringer,
     // w9m (WM108): tekst = lagringen ble stoppet; modalen viser den og blir stående.
   ) => string | void;
+  /** M2 / B120 A: attestert linje — samme vindu med grå felt, uten «Lagre», «Slett» og radhandlinger,
+   *  og serverens melding øverst. Standard false = som før (dagskortet sender den aldri). */
+  lesemodus?: boolean;
   onLukk: () => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -1970,6 +1975,8 @@ export function TimerRadModal({
           className="flex-1"
           contentContainerClassName="p-4 gap-4"
         >
+          {lesemodus && <LesemodusMelding />}
+          <View pointerEvents={lesemodus ? "none" : "auto"} className="gap-4" style={lesemodus ? LESEMODUS_STIL : undefined}>
           {opprettelse && (
             <View>
               <Text className="mb-1 text-sm font-medium text-gray-700">
@@ -2368,6 +2375,7 @@ export function TimerRadModal({
 
           {feil && <Text className="text-sm text-red-600">{feil}</Text>}
 
+          {!lesemodus && (
           <KnappMedForklaring sperret={!kanLagre} forklaring={t("sperret.timerRad")}>
             <Pressable
               onPress={() => lagre(autoOvertidForslag ?? undefined)}
@@ -2381,9 +2389,11 @@ export function TimerRadModal({
               </Text>
             </Pressable>
           </KnappMedForklaring>
-          {handlinger && <RadHandlinger handlinger={handlinger} />}
+          )}
+          {handlinger && !lesemodus && <RadHandlinger handlinger={handlinger} />}
           </>
           )}
+          </View>
         </TastaturScrollView>
         <TastaturFerdig />
 

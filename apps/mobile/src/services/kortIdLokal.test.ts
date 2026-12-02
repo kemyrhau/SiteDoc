@@ -428,6 +428,8 @@ describe("vakt — lokale innsettinger i radtabellene kaller sikreLokalKortId", 
     "src/services/timerSync.ts": "kaller selv (pull + push)",
     // Kalles fra pull i timerSync, som normaliserer sedelen rett etter (`leggTilbakeUsendteLinjer`).
     "src/lib/konfliktWebUsendte.ts": "normaliseres av kalleren i timerSync",
+    // M2: speiler serverens attesterte tillegg/maskin med serverens kortId; push normaliserer sedelen.
+    "src/services/speilLaasteRader.ts": "serverens kortId; normaliseres før neste push i timerSync",
   };
   const rot = path.resolve(__dirname, "../..");
   const filer: string[] = [];

@@ -94,6 +94,8 @@ import { skrivKortBeskrivelse } from "./kortBeskrivelse";
 import { BekreftSlettModal } from "./BekreftSlettModal";
 import { TastaturFerdig, TASTATUR_FERDIG_ID } from "../TastaturFerdig";
 import type { Sedel, TimerRad, MaskinRad } from "../../../types/timer-detalj";
+import { LinjeMerke } from "./LinjeStatus";
+import { erLinjeStengt } from "../../../utils/radStatus";
 
 /**
  * ORDRE 36b (spec `dagsoversikt-beskrivelse-spec.md` § 2): dagsoversikten i
@@ -115,6 +117,8 @@ type TimerModal = {
   radId: string | null;
   kort: ProsjektKortValg;
   fokusBeskrivelse: boolean;
+  /** M2 / B120 A: attestert linje åpnes som lesevindu. */
+  lesemodus?: boolean;
 };
 
 type Flytt =
@@ -281,8 +285,8 @@ export function ProsjektkortDagsoversikt({
         beskrivelse: r.beskrivelse,
         erReise: erReiseRadVisning(r.erReise, r.lonnsartId, reiseLonnsartId),
         overtidsnivaa: finnLonnsartLokalt(r.lonnsartId)?.overtidsnivaa ?? null,
-        // Lokale rader bærer ikke attesteringsstatus.
-        attestertStatus: null,
+        // M2: linjas status fra siste synk (null = ukjent / ikke pullet).
+        attestertStatus: r.attestertStatus ?? null,
       })),
     [timerRader, sedel.projectId, reiseLonnsartId],
   );
@@ -296,7 +300,7 @@ export function ProsjektkortDagsoversikt({
         kortId: r.kortId ?? null,
         vehicleId: r.vehicleId,
         timer: r.timer,
-        attestertStatus: null,
+        attestertStatus: r.attestertStatus ?? null,
       })),
     [maskinRader, sedel.projectId],
   );
@@ -443,8 +447,12 @@ export function ProsjektkortDagsoversikt({
   const t2 = (n: number) => `${formatKortTall(n)} ${t("timer.tEnhet")}`;
 
   const aapneTimer = (kortValg: ProsjektKortValg, radId: string | null, fokusBeskrivelse = false) => {
-    if (!redigerbar) return;
-    setTimerModal({ radId, kort: kortValg, fokusBeskrivelse });
+    // M2 / B120 A: en attestert linje åpnes som lesevindu — også når dagen ikke er redigerbar.
+    const lesemodus = radId != null && erLinjeStengt(timerRader.find((r) => r.id === radId)?.attestertStatus);
+    if (!redigerbar && !lesemodus) return;
+    // M2 (S2): ny linje på et kort med attestert linje åpnes ikke.
+    if (radId == null && kortErStengt(kortValg)) return;
+    setTimerModal({ radId, kort: kortValg, fokusBeskrivelse, ...(lesemodus ? { lesemodus } : {}) });
   };
   // Maskinrader bærer aldri `uten_prosjekt` (K8) → alltid et prosjektkort.
   const kortForRad = (r: {
@@ -487,6 +495,12 @@ export function ProsjektkortDagsoversikt({
         fraTid: r.fraTid,
         tilTid: r.tilTid,
       })),
+    );
+  // M2 (S2): kortet har en attestert linje → kortet mister «+» og «Del opp» (paritet med web, B118).
+  const kortErStengt = (kortValg: ProsjektKortValg): boolean =>
+    raderPaaKort(timerRader, sedelKontekst, kortValg, utenId).some((r) => erLinjeStengt(r.attestertStatus)) ||
+    maskinRader.some(
+      (m) => erLinjeStengt(m.attestertStatus) && kortNokkel(kortForRad(m)) === kortNokkel(kortValg),
     );
   const startFlytt = (f: Flytt) => {
     setFlyttFeil(null);
@@ -738,15 +752,18 @@ export function ProsjektkortDagsoversikt({
     r.fraTid && r.tilTid ? `${r.fraTid}–${r.tilTid}` : t("timer.dagsoversikt.utenTid");
 
   const maskinLinje = (m: MaskinRad) => (
-    <Verdi
-      key={m.id}
-      onPress={() => {
-        if (!redigerbar) return;
-        setMaskinModal(m);
-      }}
-    >
-      {maskinNavn(m.vehicleId)} · {t2(m.timer)}
-    </Verdi>
+    <View key={m.id}>
+      <Verdi
+        onPress={() => {
+          // M2 / B120 A: attestert maskinlinje åpnes som lesevindu.
+          if (!redigerbar && !erLinjeStengt(m.attestertStatus)) return;
+          setMaskinModal(m);
+        }}
+      >
+        {maskinNavn(m.vehicleId)} · {t2(m.timer)}
+      </Verdi>
+      <LinjeMerke attestertStatus={m.attestertStatus} korrigertAv={m.korrigertAv} />
+    </View>
   );
   const vareLinje = (v: VisVarelinje) => {
     const valg = kortFor.vare.get(v.id);
@@ -796,9 +813,14 @@ export function ProsjektkortDagsoversikt({
             {[tidTekst(rad), t2(rad.timer), lonnsart].filter(Boolean).join(" · ")}
           </Text>
         </Pressable>
+        {/* M2 (MP18): «Returnert», «Attestert», «Korrigert av» fra siste synk. */}
+        <LinjeMerke
+          attestertStatus={timerRad(rad.id)?.attestertStatus}
+          korrigertAv={timerRad(rad.id)?.korrigertAv}
+        />
         {maskin.map((m) => maskinLinje(maskinRader.find((x) => x.id === m.id)!))}
         {radVarer.map(vareLinje)}
-        {kanForeVare(rad.projectId) && (
+        {kanForeVare(rad.projectId) && !kortErStengt(valg) && (
           <Pressable
             onPress={() => {
               setVareRadId(rad.id);
@@ -824,6 +846,7 @@ export function ProsjektkortDagsoversikt({
     // Én beskrivelse pr. kort (ORDRE 24); gamle rader med ulik tekst vises alle, aldri skjult.
     const beskrivelser = [...new Set(rader.map((b) => (b.rad.beskrivelse ?? "").trim()).filter(Boolean))];
     const forsteRad = rader[0]?.rad ?? null;
+    const stengt = kortErStengt(valg);
     return (
       <View
         key={kortNokkel(valg)}
@@ -873,13 +896,13 @@ export function ProsjektkortDagsoversikt({
           <>
             <Tom
               onPress={() => aapneTimer(valg, null)}
-              leggTil={redigerbar ? t("timer.prosjektkort.leggTilArbeid") : undefined}
+              leggTil={redigerbar && !stengt ? t("timer.prosjektkort.leggTilArbeid") : undefined}
             />
             {/* Som før: tom maskin åpner ny timer-rad med maskinseksjonen (P1). */}
             {blokkFor(valg)?.linjer.visMaskin && (
               <Tom
                 onPress={() => aapneTimer(valg, null)}
-                leggTil={redigerbar ? t("timer.prosjektkort.leggTilMaskin") : undefined}
+                leggTil={redigerbar && !stengt ? t("timer.prosjektkort.leggTilMaskin") : undefined}
               />
             )}
             {kanForeVare(valg.projectId) && (
@@ -939,7 +962,7 @@ export function ProsjektkortDagsoversikt({
         </Pressable>
       )}
 
-      {redigerbar && enkeltProsjekt && kort[0] && (
+      {redigerbar && enkeltProsjekt && kort[0] && !kortErStengt(kort[0]) && (
         <Pressable
           onPress={() => aapneTimer(kort[0]!, null)}
           className="mx-4 mt-2 min-h-[44px] justify-center active:bg-gray-50"
@@ -1109,6 +1132,7 @@ export function ProsjektkortDagsoversikt({
           tvungetValg={null}
           sedelByggeplassId={sedel.byggeplassId ?? null}
           fokusBeskrivelse={timerModal.fokusBeskrivelse}
+          lesemodus={timerModal.lesemodus ?? false}
           // V21 (Kenneth 2026-11-12): overtidsforslaget krever begge — samme
           // som dagskortets TimerSeksjon. Normal-delen lagres via onLagre,
           // overtid-delen som ny rad på samme kort (ingen koblet maskin).
@@ -1153,10 +1177,14 @@ export function ProsjektkortDagsoversikt({
                     setTimerModal(null);
                     startFlytt({ radType: "timer", rad: redigert, fra: timerModal.kort });
                   },
-                  onDelOpp: () => {
-                    setTimerModal(null);
-                    setSplitt({ radType: "timer", original: redigert });
-                  },
+                  ...(kortErStengt(timerModal.kort)
+                    ? {}
+                    : {
+                        onDelOpp: () => {
+                          setTimerModal(null);
+                          setSplitt({ radType: "timer", original: redigert });
+                        },
+                      }),
                   onSlett: () => {
                     // Kort-id d2c-2 (R24): maskiner som krever raden slettes med den —
                     // bekreftelsen navngir dem. Uten slike maskiner: som før.
@@ -1229,6 +1257,7 @@ export function ProsjektkortDagsoversikt({
           defaultEcoId={maskinModal.externalCostObjectId ?? null}
           dato={sedel.dato}
           eksisterendeRad={maskinModal}
+          lesemodus={erLinjeStengt(maskinModal.attestertStatus)}
           kortArbeidsrader={arbeidsraderPaaKort(kortForRad(maskinModal))}
           handlinger={{
             // TILLEGG 2026-11-12 regel 1: koblet maskin følger raden (flyttes med den).
@@ -1240,10 +1269,14 @@ export function ProsjektkortDagsoversikt({
                     startFlytt({ radType: "maskin", rad: maskinModal, fra: kortForRad(maskinModal) });
                   },
                 }),
-            onDelOpp: () => {
-              setMaskinModal(null);
-              setSplitt({ radType: "maskin", original: maskinModal });
-            },
+            ...(kortErStengt(kortForRad(maskinModal))
+              ? {}
+              : {
+                  onDelOpp: () => {
+                    setMaskinModal(null);
+                    setSplitt({ radType: "maskin", original: maskinModal });
+                  },
+                }),
             onSlett: () => {
               fjernMaskinRad(db(), k, maskinModal.id);
               setMaskinModal(null);

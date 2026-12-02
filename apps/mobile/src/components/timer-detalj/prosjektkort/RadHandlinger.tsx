@@ -17,7 +17,8 @@ export type RadHandlingerProps = {
   onFlytt?: () => void;
   /** TILLEGG 2026-11-12: koblet maskin følger raden — merknad i stedet for egen flytt. */
   folgerRaden?: boolean;
-  onDelOpp: () => void;
+  /** M2 (S2): udefinert = kortet har en attestert linje, «Del opp» vises ikke. */
+  onDelOpp?: () => void;
   onSlett: () => void;
   matpause?: { avhuket: boolean; trukketMin: number; onToggle: () => void };
 };
@@ -46,9 +47,11 @@ export function RadHandlinger({ handlinger }: { handlinger: RadHandlingerProps }
           <Text className="text-sm text-gray-500">{t("timer.dagsoversikt.folgerRaden")}</Text>
         </View>
       )}
-      <Pressable onPress={handlinger.onDelOpp} className="min-h-[44px] justify-center active:bg-gray-50">
-        <Text className="text-base text-gray-700">{t("timer.dagsoversikt.delOpp")}</Text>
-      </Pressable>
+      {handlinger.onDelOpp && (
+        <Pressable onPress={handlinger.onDelOpp} className="min-h-[44px] justify-center active:bg-gray-50">
+          <Text className="text-base text-gray-700">{t("timer.dagsoversikt.delOpp")}</Text>
+        </Pressable>
+      )}
       <Pressable onPress={() => setBekreft(true)} className="min-h-[44px] justify-center active:bg-gray-50">
         <Text className="text-base text-red-600">{t("timer.dagsoversikt.slettRad")}</Text>
       </Pressable>

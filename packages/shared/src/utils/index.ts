@@ -467,7 +467,16 @@ export type {
   UkeRef,
 } from "./kontrollplanFremdrift";
 export { perspektivEtikett, utledPerspektiv, kvitteringEtikett, noeytralEtikett } from "./perspektivEtikett";
-export { timerStatusEtikett } from "./timerStatus";
+export {
+  timerStatusEtikett,
+  DAGSSEDDEL_STATUSER,
+  DAGSSEDDEL_OVERGANGER,
+  erGyldigDagsseddelOvergang,
+  LAASTE_RAD_STATUSER,
+  erLaastRadStatus,
+  type DagsseddelStatus,
+  type DagsseddelRolle,
+} from "./timerStatus";
 export type {
   BadgeVariant,
   Perspektiv,

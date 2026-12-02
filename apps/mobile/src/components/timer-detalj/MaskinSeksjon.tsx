@@ -77,6 +77,7 @@ import {
   timeradSperre,
   type TimeradKandidat,
 } from "../../utils/maskinTimerad";
+import { LESEMODUS_STIL, LesemodusMelding } from "./prosjektkort/LinjeStatus";
 
 type MaskinKategori = "kjoretoy" | "anleggsmaskin" | "smautstyr";
 const MASKIN_KATEGORIER: MaskinKategori[] = [
@@ -461,6 +462,7 @@ function MaskinRadVis({
 }
 
 export function MaskinRadModal({
+  lesemodus = false,
   sheetId,
   organizationId,
   defaultProjectId,
@@ -495,6 +497,9 @@ export function MaskinRadModal({
     tilTid: string | null,
     sheetTimerId: string | null,
   ) => void;
+  /** M2 / B120 A: attestert linje — samme vindu med grå felt, uten «Lagre», «Slett» og radhandlinger,
+   *  og serverens melding øverst. Standard false = som før (dagskortet sender den aldri). */
+  lesemodus?: boolean;
   onLukk: () => void;
 }) {
   const { t } = useTranslation();
@@ -821,6 +826,8 @@ export function MaskinRadModal({
           className="flex-1"
           contentContainerClassName="p-4 gap-4"
         >
+          {lesemodus && <LesemodusMelding />}
+          <View pointerEvents={lesemodus ? "none" : "auto"} className="gap-4" style={lesemodus ? LESEMODUS_STIL : undefined}>
           <View>
             <Text className="mb-1 text-sm font-medium text-gray-700">
               {t("timer.felt.prosjekt")} *
@@ -949,6 +956,7 @@ export function MaskinRadModal({
 
           {feil && <Text className="text-sm text-red-600">{feil}</Text>}
 
+          {!lesemodus && (
           <Pressable
             onPress={lagre}
             disabled={!!jobb.bruddTekst}
@@ -966,7 +974,9 @@ export function MaskinRadModal({
               {t("handling.lagre")}
             </Text>
           </Pressable>
-          {handlinger && <RadHandlinger handlinger={handlinger} />}
+          )}
+          {handlinger && !lesemodus && <RadHandlinger handlinger={handlinger} />}
+          </View>
         </TastaturScrollView>
         <TastaturFerdig />
 

@@ -1,0 +1,71 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+/**
+ * M2 + M1 (Kenneth 2026-12-02: «Nå er timer "nesten" perfekt. Vi mangler dette på telefon»; B90 ja,
+ * alle fem regler; B93 ja). Kildevakt på serveren — rød mot 30025a60: ingen av reglene sto i
+ * `syncBatch`, og pull-svaret bar verken linjas status eller «Korrigert av».
+ * Atferden måles mot ekte Postgres i `m1-synk-regler.integration.test.ts`.
+ */
+const KILDE = readFileSync(join(__dirname, "dagsseddel.ts"), "utf8").replace(/\/\/[^\n]*/g, "");
+const blokk = (start: string, slutt: string) => {
+  const i = KILDE.indexOf(start);
+  expect(i, start).toBeGreaterThan(0);
+  return KILDE.slice(i, KILDE.indexOf(slutt, i + start.length));
+};
+const SYNK = blokk("  syncBatch: protectedProcedure", "\n  hentDagstotal: protectedProcedure");
+const PULL = blokk("  hentEndringerSiden: protectedProcedure", "  syncBatch: protectedProcedure");
+const SEND = blokk("  send: protectedProcedure", "\n  }),\n");
+const GJEN = blokk("  gjenaapneDagsseddel: protectedProcedure", "\n    }),\n");
+
+describe("M1 — de fem reglene i syncBatch", () => {
+  it("statustabellen: samme funksjon i send, synken og gjenåpning", () => {
+    expect(SYNK).toContain('if (!erGyldigDagsseddelOvergang(statusFoer, innkommendeStatus, "arbeider")');
+    expect(SYNK).toContain('"timer.feil.ugyldigStatusovergang"');
+    expect(SEND).toContain('if (!erGyldigDagsseddelOvergang(sheet.status, "sent", "arbeider")');
+    expect(GJEN).toContain('if (!erGyldigDagsseddelOvergang(sheet.status, "draft", "arbeider")');
+  });
+  it("regel 1: dagen eldre enn firmaets grense avvises (samme sjekk som PC)", () => {
+    expect(SYNK).toContain("await sjekkAldersgrense(orgId, statusFoer, dato)");
+  });
+  it("regel 2: sending uten arbeidslinje eller beskrivelse — samme kontroll som send", () => {
+    expect(SYNK).toContain("await kontrollerSending(tx, { id: sedel.id, organizationId: orgId })");
+    expect(SEND).toContain("await kontrollerSending(ctx.prismaTimer, sheet)");
+  });
+  it("regel 3: fravær over dagsnormen avvises i synken (før og etter)", () => {
+    expect(SYNK).toContain("lastNormtakRader(tx, eksisterendeITx.id, orgId)");
+    expect(SYNK).toContain("await krevSynkFravaerInnenforTak(tx,");
+  });
+  it("regel 4: attestert tillegg og maskin meldes tilbake (hoppetOverRader)", () => {
+    expect(SYNK).toContain("const hoppetOverRader = { tillegg: [...laastTillegg], maskin: [...laastMaskin] }");
+    expect(SYNK.match(/hoppetOverRader: txResultat\.hoppetOverRader/g)?.length).toBe(2);
+  });
+  it("regel 5: ny sending etter retur nullstiller returnerte linjer, som send", () => {
+    expect(SYNK).toContain('if (statusFoerITx === "returned") await nullstillReturnerte(tx, sedel.id)');
+    expect(SEND).toContain("nullstillReturnerte(tx, sheet.id)");
+  });
+  it("avvist bærer serverens status, så telefonen ikke står med «sendt»", () => {
+    expect(SYNK.match(/serverStatus: serverStatusFoer/g)?.length).toBe(2);
+  });
+  it("reglene kaster nokkelFeil med i18n-nøkkel", () => {
+    for (const n of ["timer.feil.eldreEnnGrense", "timer.feil.manglerBeskrivelseSend", "timer.feil.fravaerOverNorm", "timer.feil.minstEnTimerRad"]) {
+      expect(KILDE).toContain(`"${n}"`);
+    }
+  });
+});
+
+describe("M2 — pull-svaret bærer linjas status og «Korrigert av»", () => {
+  it("batchet korrigeringsleser, bare egne sedler", () => {
+    expect(PULL).toContain("await hentKorrigeringerForSedler(");
+    expect(PULL).toContain("userId: ctx.userId");
+  });
+  it.each([
+    ["timer", "t"],
+    ["tillegg", "tl"],
+    ["maskin", "m"],
+  ])("%s: attestertStatus og korrigertAv på linja", (type, v) => {
+    expect(PULL).toContain(`attestertStatus: ${v}.attestertStatus,`);
+    expect(PULL).toContain(`korrigertAv: korrigertAv(s.id, "${type}", ${v}.id),`);
+  });
+});
