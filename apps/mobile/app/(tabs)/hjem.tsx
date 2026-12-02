@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useEffect, useMemo } from "react";
 import {
   View,
   Text,
@@ -44,7 +44,8 @@ import { HjemTimerChip } from "../../src/components/HjemTimerChip";
 import { MannskapInnsjekkKort } from "../../src/components/MannskapInnsjekkKort";
 import { ByggeplassChip } from "../../src/components/ByggeplassChip";
 import { useListeLogg } from "../../src/hooks/useListeLogg";
-import { hjemModulFlagg, type ProsjektModulRad } from "../../src/utils/prosjektModul";
+import { hjemModulFlagg, velgHjemModuler, type ProsjektModulRad } from "../../src/utils/prosjektModul";
+import { hentSisteKjenteModuler, lagreSisteKjenteModuler } from "../../src/lib/hjemModulLagring";
 
 const AKTIVE_STATUSER = ["sent", "received", "in_progress"];
 
@@ -149,8 +150,33 @@ export default function HjemSkjerm() {
   );
   // Lean cast (som prosjektListe): tRPC-modul-output har dyp config-Json.
   // P0: serveren sender `status` («aktiv»), ikke `active` — lesingen bor i hjemModulFlagg.
-  const moduler = modulQuery.data as ProsjektModulRad[] | undefined;
-  const { psi: erPsiAktiv, tredje: er3dAktiv } = useMemo(() => hjemModulFlagg(moduler), [moduler]);
+  const serverModuler = modulQuery.data as ProsjektModulRad[] | undefined;
+  // R33-H (Kenneth 2026-12-03: «kun skjul når en modul er avslått»): siste kjente status pr.
+  // prosjekt på enheten brukes når serveren ikke har svart (uten nett). Ukjent → vis.
+  const [lagretModuler, setLagretModuler] = useState<{ projectId: string; moduler: ProsjektModulRad[] | null } | null>(null);
+  useEffect(() => {
+    if (!valgtProsjektId) return;
+    let avbrutt = false;
+    void hentSisteKjenteModuler(valgtProsjektId).then((m) => {
+      if (!avbrutt) setLagretModuler({ projectId: valgtProsjektId, moduler: m });
+    });
+    return () => {
+      avbrutt = true;
+    };
+  }, [valgtProsjektId]);
+  useEffect(() => {
+    if (valgtProsjektId && serverModuler) void lagreSisteKjenteModuler(valgtProsjektId, serverModuler);
+  }, [valgtProsjektId, serverModuler]);
+  const moduler = velgHjemModuler(
+    serverModuler,
+    lagretModuler?.projectId === valgtProsjektId ? lagretModuler.moduler : null,
+  );
+  const {
+    psi: erPsiAktiv,
+    tredje: er3dAktiv,
+    kontrollplan: erKontrollplanAktiv,
+    hms: erHmsAktiv,
+  } = useMemo(() => hjemModulFlagg(moduler), [moduler]);
 
   // Hent PSI-er og status per PSI
   const psiQuery = trpc.psi.hentForProsjekt.useQuery(
@@ -586,6 +612,8 @@ export default function HjemSkjerm() {
                 <ChevronRight size={20} color="#9ca3af" />
               </Pressable>
 
+              {/* R33-H: skjules bare når modulen er avslått (mangler/arkivert) — ukjent vises. */}
+              {erKontrollplanAktiv && (
               <Pressable
                 onPress={() => router.push("/kontrollplan")}
                 className="flex-row items-center justify-between border-b border-gray-200 bg-white px-4 py-3"
@@ -595,7 +623,9 @@ export default function HjemSkjerm() {
                 </Text>
                 <ChevronRight size={20} color="#9ca3af" />
               </Pressable>
+              )}
 
+              {erHmsAktiv && (
               <Pressable
                 onPress={() => router.push("/hms")}
                 className="flex-row items-center justify-between border-b border-gray-200 bg-white px-4 py-3"
@@ -605,6 +635,7 @@ export default function HjemSkjerm() {
                 </Text>
                 <ChevronRight size={20} color="#9ca3af" />
               </Pressable>
+              )}
 
               {harIfcModeller && (
               <Pressable

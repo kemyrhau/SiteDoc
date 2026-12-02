@@ -12,10 +12,58 @@ export function prosjektModulAktiv(
   return !!moduler?.some((m) => m.moduleSlug === slug && m.status === "aktiv");
 }
 
-/** P0 (mobil-timeforing-plan § 6): flaggene Hjem viser PSI-kortet, innsjekken og 3D-lenkene etter. */
-export function hjemModulFlagg(moduler: ReadonlyArray<ProsjektModulRad> | null | undefined): {
-  psi: boolean;
-  tredje: boolean;
-} {
-  return { psi: prosjektModulAktiv(moduler, "psi"), tredje: prosjektModulAktiv(moduler, "3d-visning") };
+/** Modulene Hjem styrer etter. Oppgaver og Sjekklister er fundament (Kenneth-vedtak 2026-08-28), ikke moduler. */
+export const HJEM_MODULER = {
+  psi: "psi",
+  tredje: "3d-visning",
+  kontrollplan: "kontrollplan",
+  hms: "hms-avvik",
+} as const;
+
+export type HjemModulFlagg = Record<keyof typeof HJEM_MODULER, boolean>;
+
+/**
+ * Flaggene Hjem viser PSI-kortet, innsjekken, 3D-lenkene, Kontrollplaner og HMS etter
+ * (P0, R33-H). R33-H (Kenneth 2026-12-03: «kun skjul når en modul er avslått»): ukjent
+ * modulstatus (`undefined`/`null`, aldri hentet og ingen lagret) → alt vises. En kjent liste
+ * skjuler modulen som mangler eller ikke er `aktiv` (arkivert, slettet).
+ */
+export function hjemModulFlagg(moduler: ReadonlyArray<ProsjektModulRad> | null | undefined): HjemModulFlagg {
+  const vis = (slug: string) => moduler == null || prosjektModulAktiv(moduler, slug);
+  return {
+    psi: vis(HJEM_MODULER.psi),
+    tredje: vis(HJEM_MODULER.tredje),
+    kontrollplan: vis(HJEM_MODULER.kontrollplan),
+    hms: vis(HJEM_MODULER.hms),
+  };
+}
+
+/**
+ * R33-H: serverens svar går foran; uten svar (uten nett, eller før første svar) brukes siste
+ * kjente status lagret på enheten. Ingen av delene → `undefined` (ukjent → vis).
+ */
+export function velgHjemModuler(
+  server: ReadonlyArray<ProsjektModulRad> | null | undefined,
+  lagret: ReadonlyArray<ProsjektModulRad> | null | undefined,
+): ReadonlyArray<ProsjektModulRad> | undefined {
+  return server ?? lagret ?? undefined;
+}
+
+/** Lagringsformen: bare de aktive slugene (mangler = av). Liten verdi, tåler SecureStore. */
+export function modulerTilLagring(moduler: ReadonlyArray<ProsjektModulRad>): string {
+  return JSON.stringify(moduler.filter((m) => m.status === "aktiv").map((m) => m.moduleSlug));
+}
+
+/** Tilbake til modulrader. Ugyldig eller tom verdi → `null` (ukjent). */
+export function modulerFraLagring(raw: string | null | undefined): ProsjektModulRad[] | null {
+  if (!raw) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return null;
+    return parsed
+      .filter((v): v is string => typeof v === "string")
+      .map((moduleSlug) => ({ moduleSlug, status: "aktiv" }));
+  } catch {
+    return null;
+  }
 }
