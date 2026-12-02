@@ -19,7 +19,7 @@ import {
   verifiserProsjekterTilhørerFirma,
 } from "../trpc/tilgangskontroll";
 import { verifiserByggeplassIProsjekt } from "../services/tegningVakt";
-import { krevAttestantNyLinje, loggLinjeLagtTil } from "./timer/dagsseddel";
+import { krevAttestantNyLinje, krevNyLinjeKortAapen, loggLinjeLagtTil } from "./timer/dagsseddel";
 import {
   krevVarelagerAktivert,
   erVarelagerAktivert,
@@ -77,6 +77,45 @@ async function krevVareforbrukLinjeAapen(
     select: { userId: true, status: true, organizationId: true },
   });
   if (sheet) await krevVareforbrukPaaSedel(userId, sheet, projectId);
+}
+
+/**
+ * W-B93 RETUR runde 28 (Kenneth 2026-12-02, B93: «arbeideren må be attestant om å sende tilbake for
+ * redigering»): en vare er låst når den selv er attestert eller står på en attestert/erstattet
+ * timerad (ordre d2a). Eieren av dagen får samme melding som timer-, tillegg- og maskinlinjene
+ * (`timer.feil.linjeAttestert`). Admin/attestant på en annens dag beholder sitt råd: varen selv
+ * attestert → som før; timeraden attestert → gjenåpne raden (`vareforbruk.feil.timeradAttestert`).
+ */
+async function krevVareIkkeLaast(
+  prismaTimer: Context["prismaTimer"],
+  userId: string,
+  rad: { attestertSnapshot: unknown; sheetTimerId: string | null; dagsseddelId: string | null; registrertAvUserId: string },
+  handling: "endres" | "slettes",
+): Promise<void> {
+  const timerad = rad.sheetTimerId
+    ? await prismaTimer.sheetTimer.findUnique({ where: { id: rad.sheetTimerId }, select: { attestertStatus: true } })
+    : null;
+  const timeradLaast = timerad?.attestertStatus === "attestert" || timerad?.attestertStatus === "erstattet";
+  if (rad.attestertSnapshot === null && !timeradLaast) return;
+  const sheet = rad.dagsseddelId
+    ? await prismaTimer.dailySheet.findUnique({ where: { id: rad.dagsseddelId }, select: { userId: true } })
+    : null;
+  const eier = (sheet?.userId ?? rad.registrertAvUserId) === userId;
+  if (eier) {
+    throw nokkelFeil(
+      "PRECONDITION_FAILED",
+      "Linja er attestert. Be attestanten sende dagen tilbake for redigering.",
+      "timer.feil.linjeAttestert",
+    );
+  }
+  if (rad.attestertSnapshot !== null) {
+    throw new TRPCError({ code: "FORBIDDEN", message: `Vareforbruket er attestert og kan ikke ${handling}` });
+  }
+  throw nokkelFeil(
+    "FORBIDDEN",
+    "Timeraden varen står på er attestert. Gjenåpne raden for å rette varen.",
+    "vareforbruk.feil.timeradAttestert",
+  );
 }
 
 /**
@@ -606,6 +645,9 @@ export const vareforbrukRouter = router({
           await krevVareforbrukPaaSedel(userId, sheet, input.projectId);
         }
         lagtTilSedel = sheet;
+        // W-B93 runde 28: webens dagskort (`krevTimerad`) legger ikke ny vare på et kort med låst
+        // linje. Telefonens kø sender ikke flagget og er uendret (V0/M1).
+        if (input.krevTimerad) await krevNyLinjeKortAapen(ctx.prismaTimer, userId, sheet, [input.kortId]);
       }
 
       const sheetTimerId = await gyldigVareRad(
@@ -736,28 +778,11 @@ export const vareforbrukRouter = router({
           sheetTimerId: true,
           // Ordre d2a: loggen bærer antallet før rettingen.
           antall: true,
+          registrertAvUserId: true,
         },
       });
       if (!rad) throw new TRPCError({ code: "NOT_FOUND" });
-      if (rad.attestertSnapshot !== null) {
-        throw new TRPCError({
-          code: "FORBIDDEN",
-          message: "Vareforbruket er attestert og kan ikke endres",
-        });
-      }
-      // Ordre d2a: varen står på en timerad som er attestert — den er låst med raden.
-      if (rad.sheetTimerId) {
-        const timerad = await ctx.prismaTimer.sheetTimer.findUnique({
-          where: { id: rad.sheetTimerId },
-          select: { attestertStatus: true },
-        });
-        if (timerad?.attestertStatus === "attestert") {
-          throw new TRPCError({
-            code: "FORBIDDEN",
-            message: "Timeraden varen står på er attestert. Gjenåpne raden for å rette varen.",
-          });
-        }
-      }
+      await krevVareIkkeLaast(ctx.prismaTimer, ctx.userId, rad, "endres");
 
       // ORDRE 36b «Flytt raden»: prosjektbytte krever samme tilgang til målprosjektet
       // som `opprett` (medlem → byggeplass → modul aktiv → tilgang-policy) + firma-
@@ -900,15 +925,12 @@ export const vareforbrukRouter = router({
           vareId: true,
           attestertSnapshot: true,
           dagsseddelId: true,
+          sheetTimerId: true,
+          registrertAvUserId: true,
         },
       });
       if (!rad) throw new TRPCError({ code: "NOT_FOUND" });
-      if (rad.attestertSnapshot !== null) {
-        throw new TRPCError({
-          code: "FORBIDDEN",
-          message: "Vareforbruket er attestert og kan ikke slettes",
-        });
-      }
+      await krevVareIkkeLaast(ctx.prismaTimer, ctx.userId, rad, "slettes");
 
       await krevVareProsjektTilgang(ctx.userId, rad.projectId);
       await krevVareforbrukLinjeAapen(ctx.prismaTimer, ctx.userId, rad.dagsseddelId, rad.projectId);

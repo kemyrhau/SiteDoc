@@ -496,8 +496,8 @@ Gjelder arbeiderens egen dag med en eller flere linjer attestanten har attestert
     ventende.
   - Det finnes ingen funksjon for å be attestanten om retur; det skjer utenfor programmet.
 - **Det som mangler** (W-B93, § 6):
-  1. Én felles vakt i alle rad-prosedyrene mot attestert og erstattet rad (AV1), og ingen blyant og søppelkasse på
-     attestert linje på web.
+  1. 🟡 Én felles vakt i alle rad-prosedyrene mot attestert og erstattet rad (AV1), og ingen blyant og søppelkasse på
+     attestert linje på web (`krevIkkeLaast`, `krevJobbIkkeLaast`, `radLaast`; 🟡 merget til develop 2026-12-02, ikke deployet).
   2. Knappen og teksten på web og telefon følger serveren.
 - **Gjenåpning gjelder hele dagen (B118, § 10).** Vakten i `D:9740-9755` står: er én rad attestert, ber arbeideren
   attestanten returnere. At en dag i dag kan være delvis attestert, er rettingen i BACKLOG (B118).
@@ -510,8 +510,8 @@ ordre eller venter på svar.
 
 | Leveranse | Innhold | Rører | Avhenger av | Migrering | App | Uten nett | Ikke med |
 |---|---|---|---|---|---|---|---|
-| **V0** (hull) | `syncBatch` skriver aldri om, sletter eller nullstiller en attestert eller erstattet rad (AV2). Test: returnert dag med én attestert linje sendt på nytt fra telefonen; linja står som «attestert» med snapshot | `apps/api` | — | Ingen | Server-deploy; eldre apper tåler svaret | — | PC-prosedyrene (W-B93), de fem reglene (M1) |
-| **W-B93** (web + server; bestilt 2026-12-02) | B93 ja (§ 5): felles vakt mot attestert og erstattet rad i alle rad-prosedyrene (AV1); ingen blyant og søppelkasse på attestert linje på web; knappene følger serveren. Gjenåpning står som i dag, pr. dag (B118) | `apps/api`, `apps/web` | V0 | Ingen | Server- og web-deploy | — | Telefonens knapper (M2); attestering pr. dag (BACKLOG) |
+| **V0** (hull; 🟡 merget til develop 2026-12-02, ikke deployet — attestert timerrad går i `hoppetOver`, attestert tillegg/maskin står urørt, svaret er `ok`) | `syncBatch` skriver aldri om, sletter eller nullstiller en attestert eller erstattet rad (AV2). Test: returnert dag med én attestert linje sendt på nytt fra telefonen; linja står som «attestert» med snapshot | `apps/api` | — | Ingen | Server-deploy; eldre apper tåler svaret | — | PC-prosedyrene (W-B93), de fem reglene (M1) |
+| **W-B93** (web + server; 🟡 merget til develop 2026-12-02, ikke deployet — se AV1 i [3-malt-mot-koden.md](web-timeforing/3-malt-mot-koden.md)) | B93 ja (§ 5): felles vakt mot attestert og erstattet rad i alle rad-prosedyrene (AV1); ingen blyant og søppelkasse på attestert linje på web; knappene følger serveren. Gjenåpning står som i dag, pr. dag (B118) | `apps/api`, `apps/web` | V0 | Ingen | Server- og web-deploy | — | Telefonens knapper (M2); attestering pr. dag (BACKLOG) |
 | **W-B116** (web + server) | B116 nei: en ny rad i dagskort-modus får eget kort. I dag sender webens dagskort-vindu ingen kort-id, og serveren gir raden regel 3 (eldste kort med samme nøkkel, `apps/api/src/services/timer/kortId.ts:276-292`); `syncBatch` gjør det samme (`sikreKortId`). Maskin, tillegg og utlegg som er koblet til en timerad, følger timeradens kort. Rader som alt er slått sammen, står | `apps/api`, `apps/web` | — | Ingen | Server- og web-deploy | — | Telefonen (D1) |
 | **P0** (hull) | Hjem leser `status` for modulene; PSI-kortet og innsjekken vises der PSI er aktiv (PS2). 3D-flagget på samme linje rettes og meldes | `apps/mobile` | — | Ingen | OTA | Uendret | Ny PSI-funksjon (P1) |
 | **S0** | Tallformat, forvalg og kortmalens data flyttes til `packages/shared` (GJ4, GJ5, GJ7). Web bytter import; ingen synlig endring på web | `packages/shared`, `apps/web` | — | Ingen | Web-deploy | — | Bruk på telefonen (D1, M4, G4) |

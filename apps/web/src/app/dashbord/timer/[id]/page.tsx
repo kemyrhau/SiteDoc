@@ -310,6 +310,9 @@ function useSedelFirma(): string | undefined {
 }
 // O19 pkt 23: sedelens dato (YYYY-MM-DD) — merket «fortsetter / fortsatt fra» på en delt reise.
 const SedelDatoKontekst = createContext<string | undefined>(undefined);
+// W-B93 runde 28: id-ene til dagens låste timerader (attestert/erstattet). En vare på en slik rad er
+// låst med raden (serverens `krevVareIkkeLaast`), også når varen selv ikke er attestert.
+const LaasteTimeraderKontekst = createContext<ReadonlySet<string>>(new Set());
 
 export default function DagsseddelDetaljSide() {
   const { t } = useTranslation();
@@ -715,6 +718,7 @@ export default function DagsseddelDetaljSide() {
   // R1 (a): radene som teller — uten `erstattet` (leders revisjonsspor), samme utvalg som serverens
   // overlappsperre. Brukt av overlappvarselet, forslaget for ny rad/jobb, modal-sjekken og visningen.
   const aktiveRader = aktiveTimerRader(timerRader);
+  const laasteTimerIder = new Set(timerRader.filter((r) => radLaast(r.attestertStatus)).map((r) => r.id));
   // Kenneth-vedtak 2026-11-15 (17): overlappende rader vises med varsel i
   // kortet. Kun prosjektkort-modus — dagskortet står urørt.
   const overlappVarsel = finnOverlappVarsel(aktiveRader);
@@ -1797,6 +1801,7 @@ export default function DagsseddelDetaljSide() {
   return (
     <SedelFirmaKontekst.Provider value={sheet.organizationId ?? undefined}>
     <SedelDatoKontekst.Provider value={new Date(sheet.dato).toISOString().slice(0, 10)}>
+    <LaasteTimeraderKontekst.Provider value={laasteTimerIder}>
     {/* Runde 22 (c2): med et kortpar åpent bruker prosjektkortet hele bredden, så A og B står side om side.
         Runde 23 funn 7: dagskortet beholder smal kolonne — bare paret bryter ut (`DelOppKortPar brytUt`). */}
     <div
@@ -2543,6 +2548,7 @@ export default function DagsseddelDetaljSide() {
         />
       )}
     </div>
+    </LaasteTimeraderKontekst.Provider>
     </SedelDatoKontekst.Provider>
     </SedelFirmaKontekst.Provider>
   );
@@ -2599,6 +2605,25 @@ type JobbKortData = {
  * 2026-11-23): på egen returnert sedel regnes `returnert` som ventende — samme regel som serveren
  * (`linjeKanFlyttes`).
  */
+/**
+ * W-B93 (Kenneth 2026-12-02, B93 + B118): en attestert linje er stengt for arbeideren — ingen
+ * blyant, søppelkasse eller navneklikk. Samme regel som serveren (`krevIkkeLaast`); erstattet
+ * historikk er like stengt. Arbeideren ber attestanten sende dagen tilbake.
+ */
+function radLaast(status: string | null | undefined): boolean {
+  return status === "attestert" || status === "erstattet";
+}
+
+/** W-B93 jobbnivå: én attestert linje i jobben skjuler «Del opp» og «Slett jobben» (`krevJobbIkkeLaast`). */
+function kortHarLaastLinje(k: JobbKortData): boolean {
+  return (
+    k.timer.some((r) => r.attestertStatus === "attestert") ||
+    k.maskin.some((m) => m.attestertStatus === "attestert") ||
+    k.varer.some((v) => v.attestert) ||
+    k.linjer.some((l) => l.type === "tillegg" && l.rad.attestertStatus === "attestert")
+  );
+}
+
 function alleLinjerVenter(k: JobbKortData, sedelStatus: string): boolean {
   const venter = (s: string | null) =>
     s === "erstattet" || linjeKanFlyttes(s, { status: sedelStatus, egenSedel: true });
@@ -2901,6 +2926,9 @@ function ProsjektkortSamleside({
           // reise har dem ikke før det får en. § 8.22: reise til annet kontor har ingen
           // særregel — alle kort får «+ Timer».
           const harArbeid = k.linjer.some((l) => l.type === "timer");
+          // W-B93: en jobb med attestert linje deles ikke opp og slettes ikke av arbeideren
+          // (jobbskjemaet stenger seg selv for attestert kort, MP8; serveren avviser `lagreJobbTid`).
+          const laast = kortHarLaastLinje(k);
           const skjema = skjemaFor(k);
           return (
             <JobbKortRamme
@@ -2941,16 +2969,18 @@ function ProsjektkortSamleside({
               {skjema ? (
                 <>
                   <JobbSkjema {...skjema} rader47={rader47For(k, jobb)} />
-                  <div className="mt-3 text-sm">
-                    <button type="button" onClick={() => onNyTimer(jobb)} className={lenke}>
-                      {t("timer.prosjektkort.nyTimer")}
-                    </button>
-                  </div>
+                  {!laast && (
+                    <div className="mt-3 text-sm">
+                      <button type="button" onClick={() => onNyTimer(jobb)} className={lenke}>
+                        {t("timer.prosjektkort.nyTimer")}
+                      </button>
+                    </div>
+                  )}
                 </>
               ) : (
                 renderLinjer(k.linjer, jobb)
               )}
-              {erRedigerbar && !skjema && (
+              {erRedigerbar && !skjema && !laast && (
                 <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
                   <button type="button" onClick={() => onNyTimer(jobb)} className={lenke}>
                     {t("timer.prosjektkort.nyTimer")}
@@ -2998,7 +3028,7 @@ function ProsjektkortSamleside({
               )}
               {/* Retur O8 tillegg 2 (b): kortets hode er selve knappen som åpner/lukker kortet,
                   så slettingen står nederst i det åpne kortet. */}
-              {delOpp && erRedigerbar && harArbeid && jobb.fra && jobb.til && (
+              {delOpp && erRedigerbar && !laast && harArbeid && jobb.fra && jobb.til && (
                 <div className="mt-3">
                   {delOppAapen === jobb.kortId ? (
                     <DelOppVindu
@@ -3018,7 +3048,7 @@ function ProsjektkortSamleside({
                   )}
                 </div>
               )}
-              {erRedigerbar && (
+              {erRedigerbar && !laast && (
                 <div className="mt-3 flex items-start justify-end gap-3 text-sm">
                   {!parRolle && delOpp?.angreKort.includes(jobb.kortId) && (
                     <span className="mr-auto">
@@ -3479,6 +3509,7 @@ function RaderVare({
 }) {
   const { t } = useTranslation();
   const utils = trpc.useUtils();
+  const laasteTimerIder = useContext(LaasteTimeraderKontekst);
   const [bekreft, setBekreft] = useState<KortVare | null>(null);
   const slett = trpc.vareforbruk.slett.useMutation({
     onSuccess: () => {
@@ -3533,7 +3564,7 @@ function RaderVare({
               <span className="font-mono text-sm text-gray-900">
                 {formaterMengde(v.antall)} {v.vare.enhet}
               </span>
-              {erRedigerbar && !v.attestert && (
+              {erRedigerbar && !v.attestert && !(v.sheetTimerId && laasteTimerIder.has(v.sheetTimerId)) && (
                 <div className="flex gap-1">
                   <button
                     onClick={() => onRediger(v)}
@@ -4268,7 +4299,7 @@ function ReiseLinje({
       <ul>
         <li className="flex items-center justify-between py-2" data-reiselinje={rad.id}>
           <div className="min-w-0">
-            {erRedigerbar ? (
+            {erRedigerbar && !radLaast(rad.attestertStatus) ? (
               <button type="button" onClick={() => onRediger(rad)} className="block text-left hover:underline">
                 {hoved}
               </button>
@@ -4283,7 +4314,7 @@ function ReiseLinje({
             <span className="font-mono text-sm text-gray-900">
               {formaterTimer(tilTall(rad.timer))} {t("timer.timerEnhet")}
             </span>
-            {erRedigerbar && (
+            {erRedigerbar && !radLaast(rad.attestertStatus) && (
               <div className="flex gap-1">
                 <button
                   onClick={() => onRediger(rad)}
@@ -4504,7 +4535,7 @@ function RaderTimer({
               )}
               {/* V22: «Prosjekt · Byggeplass» (speiler mobil F3). Klikk åpner
                   rad-dialogen, der byggeplass-feltet står. */}
-              {erRedigerbar ? (
+              {erRedigerbar && !radLaast(rad.attestertStatus) ? (
                 <button
                   type="button"
                   onClick={() => onRediger(rad)}
@@ -4523,7 +4554,7 @@ function RaderTimer({
               <span className="font-mono text-sm text-gray-900">
                 {formaterTimer(tilTall(rad.timer))} {t("timer.timerEnhet")}
               </span>
-              {erRedigerbar && (
+              {erRedigerbar && !radLaast(rad.attestertStatus) && (
                 <div className="flex gap-1">
                   <button
                     onClick={() => onRediger(rad)}
@@ -4627,7 +4658,7 @@ function RaderTillegg({
                     : "—"
                   : formaterMengde(tilTall(rad.antall))}
               </span>
-              {erRedigerbar && (
+              {erRedigerbar && !radLaast(rad.attestertStatus) && (
                 <div className="flex gap-1">
                   <button
                     onClick={() => onRediger(rad)}
@@ -4753,7 +4784,7 @@ function RaderMaskinKompakt({
                 <span className="font-mono text-sm text-gray-900">
                   {formaterTimer(tilTall(rad.timer))} {t("timer.timerEnhet")}
                 </span>
-                {erRedigerbar && (
+                {erRedigerbar && !radLaast(rad.attestertStatus) && (
                   <div className="flex gap-1">
                     <button
                       onClick={() => onRediger(rad)}
@@ -4947,8 +4978,14 @@ function DagskortParKort({
   const harArbeid = arbeidOgReise(timer).arbeid > 0;
   const tom = { maskin: [], varer: [], tillegg: [], utlegg: [] };
   const lister = (innhold: Partial<DagskortInnhold>) => <InnholdLister innhold={{ ...tom, ...innhold }} h={innholdHandlinger} />;
+  // W-B93 runde 28 (B118): kortet med én attestert linje får ingen ny linje.
+  const laast =
+    timer.some((r) => r.attestertStatus === "attestert") ||
+    maskin.some((m) => m.attestertStatus === "attestert") ||
+    varer.some((v) => v.attestert) ||
+    tillegg.some((r) => r.attestertStatus === "attestert");
   const lenke = (tekst: string, onKlikk: ((j: JobbKontekst) => void) | null | undefined, testId: string) =>
-    jobb && onKlikk ? <KortLeggTil tekst={tekst} onKlikk={() => onKlikk(jobb)} testId={testId} /> : null;
+    jobb && onKlikk && !laast ? <KortLeggTil tekst={tekst} onKlikk={() => onKlikk(jobb)} testId={testId} /> : null;
   const hodeBotte: EcoBucket = {
     ecoId: jobb?.ecoId ?? timer[0]?.externalCostObjectId ?? null,
     kortB: rolle === "b" ? kortId : null,
