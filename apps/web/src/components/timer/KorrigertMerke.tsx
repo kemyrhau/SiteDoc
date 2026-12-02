@@ -3,6 +3,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { formaterNorsk } from "@/lib/timer-rapport-eksport";
+import { formaterMengde, formaterTimer } from "@/lib/tallformat";
 
 /**
  * w15g (plan § 4.15 del F): merket «Korrigert av» hos arbeideren. Én komponent for timelinja,
@@ -76,7 +77,11 @@ function visVerdi(t: T, f: KorrigertFelt, v: string | number | null, tekst: stri
   if (tekst) return tekst;
   // Et id-felt uten navn (slettet lønnsart, maskin …) viser aldri rå id.
   if (ID_FELT.has(f.felt)) return "—";
-  if (typeof v === "number") return formaterNorsk(v);
+  if (typeof v === "number") {
+    if (f.felt === "timer") return formaterTimer(v);
+    if (f.felt === "mengde" || f.felt === "antall") return formaterMengde(v);
+    return formaterNorsk(v);
+  }
   return v;
 }
 

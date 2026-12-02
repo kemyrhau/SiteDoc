@@ -27,6 +27,7 @@ import {
 import { AttesteringTabell, UkeBanner } from "@/components/attestering/AttesteringTabell";
 import { useAttesteringModell } from "@/components/attestering/useAttesteringModell";
 import type { AttSedel } from "@/components/attestering/attestering-tabell";
+import { formaterTimer } from "@/lib/tallformat";
 
 function formatDato(d: Date | string): string {
   return new Date(d).toLocaleDateString("no-NB", {
@@ -286,8 +287,8 @@ export function AttesteringDetalj({
       {reisetimer > 0 && (
         <div className="mb-4 text-sm text-gray-600">
           {t("timer.attestering.arbeidReiseSplit", {
-            arbeid: arbeidstimer.toFixed(2),
-            reise: reisetimer.toFixed(2),
+            arbeid: formaterTimer(arbeidstimer),
+            reise: formaterTimer(reisetimer),
           })}
         </div>
       )}
@@ -323,9 +324,7 @@ export function AttesteringDetalj({
             <span className="inline-flex items-center gap-1 rounded-full border border-red-300 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-900">
               <AlertTriangle className="h-3.5 w-3.5" />
               {t("timer.attestering.arbeidstidVarsel", {
-                timer: timerRader
-                  .reduce((s, r) => s + Number(r.timer), 0)
-                  .toFixed(2),
+                timer: formaterTimer(timerRader.reduce((s, r) => s + Number(r.timer), 0)),
                 terskel: sheet.arbeidstidVarselTimer,
               })}
             </span>

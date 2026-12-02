@@ -10,7 +10,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { trpc } from "@/lib/trpc";
-import { lesTall, rund1, tallTekst } from "./DelOppVindu";
+import { lesTall, rund1, rund2, tallTekst, timerTekst } from "./DelOppVindu";
 import type { ParRolle } from "./useDelOppPar";
 
 /** Serverens delte linjer (`hentMedId.deltLinjer`, attesteringens sedel): A er kilden, B halvdelen. */
@@ -64,9 +64,12 @@ export function DeltLinjeFelt({ sheetId, radType, radId, egen, rolle, partnerKor
   const partnerId = par ? (par.aId === radId ? par.bId : par.aId) : null;
   const partner = partnerId ? oppslag.antallFor(radType, partnerId) ?? 0 : 0;
   const sum = Math.round((egen + partner) * 100) / 100;
-  const [tekst, setTekst] = useState(tallTekst(egen));
+  // Desimalregelen (Kenneth 2026-12-02): maskintimer med to desimaler, mengder (vare, tillegg) med én.
+  const tekstAv = radType === "maskin" ? timerTekst : tallTekst;
+  const rund = radType === "maskin" ? rund2 : rund1;
+  const [tekst, setTekst] = useState(tekstAv(egen));
   const [feil, setFeil] = useState<string | null>(null);
-  useEffect(() => setTekst(tallTekst(egen)), [egen]);
+  useEffect(() => setTekst(tekstAv(egen)), [egen]);
   const ferdig = {
     onSuccess: (_d: unknown) => {
       setFeil(null);
@@ -74,7 +77,7 @@ export function DeltLinjeFelt({ sheetId, radType, radId, egen, rolle, partnerKor
     },
     onError: (e: { message: string }) => {
       setFeil(e.message);
-      setTekst(tallTekst(egen));
+      setTekst(tekstAv(egen));
     },
   };
   const fordel = trpc.timer.dagsseddel.fordelDeltLinje.useMutation(ferdig);
@@ -84,12 +87,12 @@ export function DeltLinjeFelt({ sheetId, radType, radId, egen, rolle, partnerKor
   const lagre = () => {
     const ny = lesTall(tekst);
     if (ny === null || ny < 0 || ny > sum) {
-      setFeil(t("timer.delOpp.feil.fordelingUtenfor", { maks: tallTekst(sum) }));
-      setTekst(tallTekst(egen));
+      setFeil(t("timer.delOpp.feil.fordelingUtenfor", { maks: tekstAv(sum) }));
+      setTekst(tekstAv(egen));
       return;
     }
-    // Runde 24 SPØRSMÅL 2: feltet runder til én desimal (høyst summen); partneren får resten eksakt.
-    const v = Math.min(rund1(ny), sum);
+    // Feltet runder etter desimalregelen (høyst summen); partneren får resten eksakt.
+    const v = Math.min(rund(ny), sum);
     if (v === Math.round(egen * 100) / 100) return;
     if (par) {
       const antallA = par.aId === radId ? v : Math.round((sum - v) * 100) / 100;
@@ -114,12 +117,12 @@ export function DeltLinjeFelt({ sheetId, radType, radId, egen, rolle, partnerKor
       onBlur={lagre}
       onKeyDown={(e) => {
         if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-        if (e.key === "Escape") setTekst(tallTekst(egen));
+        if (e.key === "Escape") setTekst(tekstAv(egen));
       }}
       className="w-16 rounded border border-gray-300 px-1.5 py-0.5 text-right text-xs tabular-nums"
     />
   );
-  const verdi = <span className="tabular-nums text-gray-800">{tallTekst(partner)}</span>;
+  const verdi = <span className="tabular-nums text-gray-800">{tekstAv(partner)}</span>;
   return (
     <div data-delt-linje={`${radType}:${radId}`} className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-gray-600">
       {par && <DeltMerke />}

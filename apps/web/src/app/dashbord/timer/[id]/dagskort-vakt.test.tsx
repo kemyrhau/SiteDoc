@@ -7,6 +7,9 @@
  * hvilke maskin(er)-> hvilke vare(r) -> og hvilket tillegg» og «jeg har ikke sakt at maskin og vare
  * skal være knyttet til hverandre». Det som hører til en timerad står under den, resten i
  * «Ingen timerad».
+ *
+ * Desimalregelen (2026-12-02) oppdaterte snapshotet med Kenneths hjemmel «la timer stå med to
+ * desimaler, en regel er bedre enn to»: bare tallene endret seg (timer «7,5» → «7,50», mengde «5» → «5,0»).
  */
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";

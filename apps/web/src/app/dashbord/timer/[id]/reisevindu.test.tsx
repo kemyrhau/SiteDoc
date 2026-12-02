@@ -929,7 +929,7 @@ describe("O20 (vedtak-timer-web § Reisevinduet pkt 26) — «Flytt jobbens star
     expect(d.textContent).toContain("timer.feil.overlappKort");
     expect(lagreKnapp(d).disabled).toBe(true);
     const boks = flyttBoks(d)!;
-    expect(boks.textContent).toContain('timer.reiseKort.flyttJobb.blir{"fra":"07:50","til":"17:30","timer":"9,2"}');
+    expect(boks.textContent).toContain('timer.reiseKort.flyttJobb.blir{"fra":"07:50","til":"17:30","timer":"9,17"}');
     fireEvent.click(within(boks).getByRole("button", { name: 'timer.reiseKort.flyttJobb.start{"tid":"07:50"}' }));
     await new Promise((r) => setTimeout(r, 0));
     expect(tilfoyKall()).toMatchObject({
@@ -948,7 +948,7 @@ describe("O20 (vedtak-timer-web § Reisevinduet pkt 26) — «Flytt jobbens star
     fireEvent.change(start(d), { target: { value: "17:00" } });
     fireEvent.change(slutt(d), { target: { value: "17:40" } });
     const boks = flyttBoks(d)!;
-    expect(boks.textContent).toContain('timer.reiseKort.flyttJobb.blir{"fra":"07:00","til":"17:00","timer":"9,5"}');
+    expect(boks.textContent).toContain('timer.reiseKort.flyttJobb.blir{"fra":"07:00","til":"17:00","timer":"9,50"}');
     fireEvent.click(within(boks).getByRole("button", { name: 'timer.reiseKort.flyttJobb.slutt{"tid":"17:00"}' }));
     await new Promise((r) => setTimeout(r, 0));
     expect(tilfoyKall()).toMatchObject({ fraTid: "17:00", tilTid: "17:40", flyttRad: { radId: "r1", nyTil: "17:00" } });
@@ -998,27 +998,27 @@ describe("O20 TILLEGG — jobb delt i normal + overtid (O5) viser ny fordeling",
   const OVER = { ...REGEL, reiseTerskelMin: 2 };
   const tilfoyKall = () => h.kall.find((k) => k.key === "timer.dagsseddel.tilfoyTimerRad")?.input;
 
-  it("Til 07:00–07:50: linja viser 7,5 t + 1,7 t overtid, og bare kanten sendes (serveren regner fordelingen)", async () => {
+  it("Til 07:00–07:50: linja viser 7,50 t + 1,67 t overtid, og bare kanten sendes (serveren regner fordelingen)", async () => {
     const d = rendre({ timer: o5Jobb(), o5: true, regel: OVER });
     fireEvent.change(slutt(d), { target: { value: "07:50" } });
     fireEvent.change(start(d), { target: { value: "07:00" } });
     const boks = within(d).getByTestId("reise-flytt-jobb");
     expect(boks.textContent).toContain(
-      'timer.reiseKort.flyttJobb.blirOvertid{"fra":"07:50","til":"17:30","normal":"7,5","overtid":"1,7"}',
+      'timer.reiseKort.flyttJobb.blirOvertid{"fra":"07:50","til":"17:30","normal":"7,50","overtid":"1,67"}',
     );
     fireEvent.click(within(boks).getByRole("button", { name: 'timer.reiseKort.flyttJobb.start{"tid":"07:50"}' }));
     await new Promise((r) => setTimeout(r, 0));
     expect(tilfoyKall()).toMatchObject({ flyttRad: { radId: "r1", nyFra: "07:50" } });
   });
 
-  it("Fra 17:00–17:40: linja viser 7,5 t + 2,0 t overtid (overtiden tas først)", () => {
+  it("Fra 17:00–17:40: linja viser 7,50 t + 2,00 t overtid (overtiden tas først)", () => {
     const d = rendre({ timer: o5Jobb(), o5: true, regel: OVER });
     fireEvent.click(knapp(d, "timer.reiseKort.retur"));
     fireEvent.change(start(d), { target: { value: "17:00" } });
     fireEvent.change(slutt(d), { target: { value: "17:40" } });
     const boks = within(d).getByTestId("reise-flytt-jobb");
     expect(boks.textContent).toContain(
-      'timer.reiseKort.flyttJobb.blirOvertid{"fra":"07:00","til":"17:00","normal":"7,5","overtid":"2,0"}',
+      'timer.reiseKort.flyttJobb.blirOvertid{"fra":"07:00","til":"17:00","normal":"7,50","overtid":"2,00"}',
     );
     expect(within(boks).getByRole("button", { name: 'timer.reiseKort.flyttJobb.slutt{"tid":"17:00"}' })).toBeTruthy();
   });
@@ -1028,7 +1028,7 @@ describe("O20 TILLEGG — jobb delt i normal + overtid (O5) viser ny fordeling",
     fireEvent.change(slutt(d), { target: { value: "09:30" } });
     fireEvent.change(start(d), { target: { value: "07:00" } });
     const boks = within(d).getByTestId("reise-flytt-jobb");
-    expect(boks.textContent).toContain('timer.reiseKort.flyttJobb.blir{"fra":"09:30","til":"17:30","timer":"7,5"}');
+    expect(boks.textContent).toContain('timer.reiseKort.flyttJobb.blir{"fra":"09:30","til":"17:30","timer":"7,50"}');
   });
 
   it("regresjon: jobb med én arbeidsrad viser sum som før, også med norm", () => {
@@ -1036,7 +1036,7 @@ describe("O20 TILLEGG — jobb delt i normal + overtid (O5) viser ny fordeling",
     fireEvent.change(slutt(d), { target: { value: "07:50" } });
     fireEvent.change(start(d), { target: { value: "07:00" } });
     expect(within(d).getByTestId("reise-flytt-jobb").textContent).toContain(
-      'timer.reiseKort.flyttJobb.blir{"fra":"07:50","til":"17:30","timer":"9,2"}',
+      'timer.reiseKort.flyttJobb.blir{"fra":"07:50","til":"17:30","timer":"9,17"}',
     );
   });
 });

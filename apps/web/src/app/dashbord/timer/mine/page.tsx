@@ -13,7 +13,8 @@ import { SlettDagModal } from "@/components/timer/SlettDagModal";
 import { lokalIsoDato, medRetur, mineTimerIntervall } from "@/lib/tilbake-adresse";
 import { HjelpKnapp, HjelpFane } from "@/components/hjelp/HjelpModal";
 import { useProsjekt } from "@/kontekst/prosjekt-kontekst";
-import { spennerFlereAar, standardRegistrerDato, visDagDato, visTimerTall } from "@/lib/registrerTimer";
+import { spennerFlereAar, standardRegistrerDato, visDagDato } from "@/lib/registrerTimer";
+import { formaterTimer } from "@/lib/tallformat";
 import { Clock, FileText, Briefcase, Activity, Info, ChevronRight, Trash2 } from "lucide-react";
 import { KorrigertAvDag, type DagKorrigertAv } from "@/components/timer/KorrigertMerke";
 
@@ -459,7 +460,7 @@ export default function MineTimerSide() {
         <OppsummeringKort
           ikon={<Clock className="h-4 w-4 text-blue-600" />}
           label={t("timer.mine.totaltTimer")}
-          verdi={`${visTimerTall(oppsummering.totalt)} t`}
+          verdi={`${formaterTimer(oppsummering.totalt)} t`}
         />
         <OppsummeringKort
           ikon={<FileText className="h-4 w-4 text-purple-600" />}
@@ -513,7 +514,7 @@ export default function MineTimerSide() {
                   <tr key={a.navn} className="border-b border-gray-100 last:border-b-0">
                     <td className="py-1.5 text-gray-700">{a.navn}</td>
                     <td className="py-1.5 text-right font-mono text-gray-900">
-                      {visTimerTall(a.timer)} t
+                      {formaterTimer(a.timer)} t
                     </td>
                     <td className="py-1.5 pl-2 text-right text-xs text-gray-500">
                       {oppsummering.totalt > 0
@@ -540,7 +541,7 @@ export default function MineTimerSide() {
                     </td>
                     <td className="py-1.5 text-right text-gray-600">{s.antall}</td>
                     <td className="py-1.5 pl-2 text-right font-mono text-gray-900">
-                      {visTimerTall(s.timer)} t
+                      {formaterTimer(s.timer)} t
                     </td>
                   </tr>
                 ))}
@@ -583,7 +584,7 @@ export default function MineTimerSide() {
                       {rad.aktivitet?.navn ?? "—"}
                     </td>
                     <td className="px-2 py-1.5 text-right font-mono text-gray-900">
-                      {visTimerTall(rad.totaltimer)}
+                      {formaterTimer(rad.totaltimer)}
                     </td>
                     <td className="px-2 py-1.5 text-xs text-gray-500">
                       {t(`timer.statusType.${rad.status}`)}

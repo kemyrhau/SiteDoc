@@ -10,7 +10,8 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useFirma } from "@/kontekst/firma-kontekst";
 import { RegistrerTimerKnapp } from "@/components/timer/RegistrerTimerKnapp";
 import { lesUkeParam, medRetur, prosjektTimerAdresse, ukeIntervall } from "@/lib/tilbake-adresse";
-import { spennerFlereAar, standardRegistrerDato, visDagDato, visTimerTall } from "@/lib/registrerTimer";
+import { spennerFlereAar, standardRegistrerDato, visDagDato } from "@/lib/registrerTimer";
+import { formaterTimer } from "@/lib/tallformat";
 import { StatusBadge } from "@/components/timer/StatusBadge";
 import { useToppbarFiltre } from "@/hooks/useToppbarFiltre";
 import { SonetonetSidehode } from "@/components/layout/SonetonetSidehode";
@@ -144,7 +145,7 @@ export default function TimerListSide() {
           {t("timer.ukeNr", { nr: ukenummer })} —{" "}
           {formatDato(ukeStart, ukeMedAar)} – {formatDato(ukeSlutt, ukeMedAar)}
           <span className="ml-2 text-gray-500">
-            · {t("timer.ukeSum", { timer: visTimerTall(ukeSum) })}
+            · {t("timer.ukeSum", { timer: formaterTimer(ukeSum) })}
           </span>
         </span>
         <button
@@ -212,7 +213,7 @@ export default function TimerListSide() {
                     {rad.aktivitet?.navn ?? "—"}
                   </td>
                   <td className="px-3 py-2 text-right font-mono text-gray-900">
-                    {visTimerTall(rad.totaltimer)}
+                    {formaterTimer(rad.totaltimer)}
                   </td>
                   <td className="px-3 py-2 text-right text-gray-600">
                     {rad.antallRader}

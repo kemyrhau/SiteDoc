@@ -13,7 +13,7 @@ import {
   type DelOppFordeling,
   type DelOppKoblet,
 } from "@sitedoc/shared";
-import { formaterBelop, formaterTimer } from "@/lib/tallformat";
+import { formaterBelop, formaterMengde, formaterTimer } from "@/lib/tallformat";
 import { lesTallFelt } from "@/lib/tallFelt";
 
 export type FolgerMedData = {
@@ -97,7 +97,9 @@ export function FolgerMedSeksjon({ deler, data, fordeling, feil, onEndre, valg }
     }
     if (f.some((x) => x.type === "maskinSum" || x.type === "vareSum")) {
       const s = sum.reduce((a, b) => a + b, 0);
-      return t("timer.splitt.folgerMed.sumFeil", { sum: formaterTimer(s), skal: formaterTimer(skal) });
+      // Desimalregelen: maskinens sum er timer (to desimaler), varens er mengde (én).
+      const fmt = f.some((x) => x.type === "maskinSum") ? formaterTimer : formaterMengde;
+      return t("timer.splitt.folgerMed.sumFeil", { sum: fmt(s), skal: fmt(skal) });
     }
     return null;
   };
@@ -178,7 +180,7 @@ export function FolgerMedSeksjon({ deler, data, fordeling, feil, onEndre, valg }
           tallRad(
             "varer",
             v.id,
-            `${t("timer.splitt.folgerMed.vare")}: ${v.navn} · ${formaterTimer(v.antall)} ${v.enhet}`,
+            `${t("timer.splitt.folgerMed.vare")}: ${v.navn} · ${formaterMengde(v.antall)} ${v.enhet}`,
             v.antall,
             fordeling.varer.find((f) => f.id === v.id)?.antall ?? [],
           ),
@@ -187,7 +189,7 @@ export function FolgerMedSeksjon({ deler, data, fordeling, feil, onEndre, valg }
           delValg(
             "tillegg",
             r.id,
-            `${t("timer.splitt.folgerMed.tillegg")}: ${r.navn} · ${formaterTimer(r.antall)}`,
+            `${t("timer.splitt.folgerMed.tillegg")}: ${r.navn} · ${formaterMengde(r.antall)}`,
             fordeling.tillegg.find((f) => f.id === r.id)?.del ?? 0,
             t("timer.splitt.folgerMed.horerTil"),
           ),

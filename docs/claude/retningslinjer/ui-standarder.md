@@ -214,9 +214,15 @@ Et felt som venter på en menneskelig avgjørelse skal ikke se ut som et felt no
 i `perspektivEtikett`). Andre amber-bruk (favorittstjerne, «start dag»-knapp) flyttes når flaten
 røres. `accent` og `warning` har i dag samme verdi. Ryddingen er en egen sak (audit § 6 pkt 3).
 
-### Tallformat for timer, antall, mengde og beløp (web, 2026-11-21)
+### Tallformat for timer, mengde og beløp (web, desimalregelen 2026-12-02)
 
-Timer, antall og mengde vises med `formaterTimer` i `apps/web/src/lib/tallformat.ts`: minst 1, høyst 2 desimaler, desimaltegn etter språket («4,0 t», «4,5 t», «4,25 t»). Beløp vises med `formaterBelop` (nøyaktig 2 desimaler, «250,00 kr»). Aldri `toFixed` til visning — det gir punktum («4.00 t»). Kun visning: skjemafelt og verdier til serveren formateres ikke. Tatt i bruk på dagssiden (`dashbord/timer/[id]/page.tsx`) og i `SplittRadModal.tsx`; test `apps/web/src/__tests__/web-timer-timeformat.test.tsx`. ⚠️ Ikke tatt i bruk ennå: `AttesteringDetalj.tsx`, `AttesteringDetalj_Edit.tsx`, `attestering/RedigerRadModal.tsx` (`toFixed` i visning).
+Én regel i hele timer-web (Kenneth 2026-12-02: «la timer stå med to desimaler, en regel er bedre enn to» + «ja» på «timer to desimaler, mengder én desimal»). Én formatter pr. type i `apps/web/src/lib/tallformat.ts`, desimaltegn etter språket:
+
+- **Timer** (arbeid, reise, overtid, maskintimer, summer og merker): `formaterTimer` — alltid to desimaler («4,00 t», «7,50», «2,30 t»).
+- **Mengder** (vare, maskinmengde, antall på tillegg som Kost): `formaterMengde` — én desimal («2,3 tonn», «5,0 m3»); lagrede hundredeler vises med to («2,25»), avrundes aldri bort.
+- **Beløp** (utlegg, kr): `formaterBelop` (nøyaktig 2 desimaler, «250,00 kr»).
+
+Tabellene velger pr. kolonne med `tallICelle` (samme fil): attesteringstabellen «Etter ansatt»/«Etter prosjekt» (`AttesteringTabell.tsx`) og timerapportens Detaljer, linjer og sumrad (`TimerRapportDetaljer.tsx`). Firmarapportens summer (`dashbord/firma/timer/rapport/page.tsx`) bruker `formaterTimer` (orkestrator-RETUR 686e4ca4 med Kenneths hjemmel over). Delingsfeltet «A x · B y» velger pr. linjetype: maskin `timerTekst`/`rund2`, vare og tillegg `tallTekst`/`rund1` (`components/timer/del-opp/DelOppVindu.tsx`); feltet runder det skrevne til samme presisjon og B = summen − A. Aldri `toFixed` til visning — det gir punktum («4.00 t»). Verdier til serveren formateres ikke. Utenfor regelen: km/min, `<input type="number">` (nettleserens format) og eksportene (PDF/Excel). VAKTTEST: `apps/web/src/__tests__/web-timer-timeformat.test.tsx` (formatterne, `tallICelle`, delingsfeltet, dagssiden), `desimalregel-flater.test.tsx` (rendrer delingsfeltet for maskin og vare, sedelsidens «Rediger», «Høyst» i «Rediger arbeid», «Følger med», timerapportens Detaljer og firmarapporten) og `attestering-tabell.test.tsx` «desimalregelen» (attesteringskortet).
 
 ## Fargepalett
 

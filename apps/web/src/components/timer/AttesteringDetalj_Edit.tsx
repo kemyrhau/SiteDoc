@@ -21,6 +21,7 @@ import type {
   ProsjektValg,
 } from "./rediger-types";
 import { attestantProsjekter } from "@/components/attestering/attestantProsjekter";
+import { formaterTimer } from "@/lib/tallformat";
 
 function tilTall(v: unknown): number {
   if (v === null || v === undefined) return 0;
@@ -557,7 +558,7 @@ function OriginalKomprimering({
         {timer.length > 0 && (
           <p>
             <strong>{t("timer.detalj.timerRader")}:</strong>{" "}
-            {timer.map((r) => `${tilTall(r.timer).toFixed(2)}t`).join(" · ")}
+            {timer.map((r) => `${formaterTimer(tilTall(r.timer))}t`).join(" · ")}
           </p>
         )}
         {tillegg.length > 0 && (
@@ -568,7 +569,7 @@ function OriginalKomprimering({
         {maskin.length > 0 && (
           <p>
             <strong>{t("timer.detalj.maskinRader")}:</strong>{" "}
-            {maskin.map((r) => `${tilTall(r.timer).toFixed(2)}t`).join(" · ")}
+            {maskin.map((r) => `${formaterTimer(tilTall(r.timer))}t`).join(" · ")}
           </p>
         )}
       </div>
@@ -795,11 +796,11 @@ function EcoBucketEdit({
           <h5 className="text-xs font-semibold uppercase tracking-wide text-gray-700">
             {t("timer.gruppe.arbeidstimer")}{" "}
             <span className="font-mono font-normal text-gray-500">
-              ({sumTimer.toFixed(2)} {t("timer.timerEnhet")})
+              ({formaterTimer(sumTimer)} {t("timer.timerEnhet")})
             </span>
             {sumReise > 0 && (
               <span className="ml-2 font-mono font-normal normal-case text-gray-500">
-                {t("timer.gruppe.reise", { timer: sumReise.toFixed(2) })}
+                {t("timer.gruppe.reise", { timer: formaterTimer(sumReise) })}
               </span>
             )}
           </h5>
@@ -841,7 +842,7 @@ function EcoBucketEdit({
           <h5 className="text-xs font-semibold uppercase tracking-wide text-gray-600">
             {t("timer.gruppe.maskintimer")}{" "}
             <span className="font-mono font-normal text-gray-500">
-              ({sumMaskin.toFixed(2)} {t("timer.timerEnhet")})
+              ({formaterTimer(sumMaskin)} {t("timer.timerEnhet")})
             </span>
           </h5>
           <button
@@ -882,7 +883,7 @@ function EcoBucketEdit({
         <div
           className="mt-3 rounded border px-3 py-1.5 text-xs font-medium border-gray-200 bg-white text-gray-700"
         >
-          {t("timer.gruppe.maskin", { maskin: sumMaskin.toFixed(2) })}
+          {t("timer.gruppe.maskin", { maskin: formaterTimer(sumMaskin) })}
         </div>
       )}
     </div>

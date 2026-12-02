@@ -992,10 +992,10 @@ describe("w5b — dagsvisningen, alternativ A", () => {
   it("normen står som merke bare når dagen avviker, med fortegn", () => {
     // A1: timene leses fra linjene (arbeid uten reise), ikke fra `totaltimer`.
     const over = vis([sedel({ dagsnorm: 7.5, timer: [timer("t1", { timer: "8" })] })]);
-    expect(dagsrader(over.container)[0]!.textContent).toContain('normMerke{"avvik":"+0,5"}');
+    expect(dagsrader(over.container)[0]!.textContent).toContain('normMerke{"avvik":"+0,50"}');
     cleanup();
     const under = vis([sedel({ dagsnorm: 7.5, timer: [timer("t1", { timer: "6" })] })]);
-    expect(dagsrader(under.container)[0]!.textContent).toContain('normMerke{"avvik":"−1,5"}');
+    expect(dagsrader(under.container)[0]!.textContent).toContain('normMerke{"avvik":"−1,50"}');
     cleanup();
     const lik = vis([sedel({ totaltimer: 99, dagsnorm: 7.5 })]);
     expect(lik.container.textContent).not.toMatch(/normMerke|normHover/);
@@ -1891,7 +1891,7 @@ describe("O13 — attesteringen etter vedtaksfila § Dagsvisningen pkt 2 og 3", 
       expect((dag.querySelector("[data-navnefelt]") as HTMLElement).style.gridColumn).toBe("span 2");
       const lf = dag.querySelector("[data-lonnsartfelt]") as HTMLElement;
       expect(lf.style.gridColumn).toBe("span 2");
-      expect(lf.textContent).toBe("Ordinær 7,5");
+      expect(lf.textContent).toBe("Ordinær 7,50");
     });
 
     it("ingen av de fire synlige: første tekstkolonne etter Ansatt", () => {
@@ -1921,7 +1921,7 @@ describe("O13 — attesteringen etter vedtaksfila § Dagsvisningen pkt 2 og 3", 
       const b = dag.querySelector("[data-lonnsartfelt]") as HTMLElement;
       expect(b.textContent).toContain("Ordinær 8");
       expect(b.textContent).toContain("Fravær over dagsnorm");
-      expect(b.textContent).toContain('normMerke{"avvik":"+0,5"}');
+      expect(b.textContent).toContain('normMerke{"avvik":"+0,50"}');
       cleanup();
       // Flere jobber: Betegnelse er cella rett etter feltet (span 2 over Pr.nr. og Underprosjekt).
       const etterFeltet = (rad: HTMLElement) => {
@@ -2029,10 +2029,10 @@ describe("O15 — «Del opp» og attesteringen etter Kenneths test på 722d394b"
     const rad = skjema.querySelector('[data-maskin-deling="m1"]') as HTMLElement;
     expect(rad).toBeTruthy();
     const [a, b] = within(rad).getAllByRole("textbox") as HTMLInputElement[];
-    expect(a!.value).toBe("3,0");
-    expect(b!.value).toBe("1,5");
+    expect(a!.value).toBe("3,00");
+    expect(b!.value).toBe("1,50");
     fireEvent.change(a!, { target: { value: "2" } });
-    expect(b!.value).toBe("2,5");
+    expect(b!.value).toBe("2,50");
     const knapper = within(skjema).getAllByRole("button", { name: /registrering\.delOpp/ });
     fireEvent.click(knapper[knapper.length - 1]!);
     const alle = kallTil("delJobb");
@@ -2238,14 +2238,14 @@ describe("A1 (plan § 4.17 del A, B51 A) — gult på dagen", () => {
     const merker = Array.from(dagsrad(container).querySelectorAll("[data-lonnsart-oversikt]")) as HTMLElement[];
     // Testens deps gir alle arter navnet «Ordinær»; varselet kommer fra katalogen (overtidsnivå 50).
     expect(merker.map((m) => [m.textContent, m.getAttribute("data-lonnsart-oversikt")])).toEqual([
-      ["Ordinær 7,5", ""],
-      ["Ordinær 2", "overtid"],
+      ["Ordinær 7,50", ""],
+      ["Ordinær 2,00", "overtid"],
     ]);
     expect(merker[1]!.className).toContain("amber");
     expect(merker[0]!.className).not.toContain("amber");
     const tips = (m: HTMLElement) => document.getElementById(m.getAttribute("aria-describedby")!)?.textContent;
-    expect(tips(merker[1]!)).toBe("15:00–17:00 2 t");
-    expect(tips(merker[0]!)).toBe("07:00–15:00 7,5 t");
+    expect(tips(merker[1]!)).toBe("15:00–17:00 2,00 t");
+    expect(tips(merker[0]!)).toBe("07:00–15:00 7,50 t");
   });
 
   it("overtid og fravær gir gul linje; negativkontroll: ordinær linje er ikke gul", () => {
@@ -2271,7 +2271,7 @@ describe("A1 (plan § 4.17 del A, B51 A) — gult på dagen", () => {
     full.unmount();
     // Negativkontroll: uten fravær står dagen 2,5 t under.
     const under = vis([sedel({ dagsnorm: 7.5, timer: [timer("t1", { timer: "5" })] })]);
-    expect(dagsrad(under.container).textContent).toContain('normMerke{"avvik":"−2,5"}');
+    expect(dagsrad(under.container).textContent).toContain('normMerke{"avvik":"−2,50"}');
   });
 });
 
@@ -2959,7 +2959,7 @@ describe("runde 25 funn 1 — attestantens prosjektvelger er firmalista med inte
   });
 });
 
-describe("runde 25 funn 2 — mengdene i kortet med én desimal, timer og utlegg som før", () => {
+describe("desimalregelen (Kenneth 2026-12-02 «en regel er bedre enn to») — timer to desimaler, mengder én", () => {
   const panel = (s: AttSedel) => {
     const { container } = vis([s]);
     fireEvent.click(dagsrad(container));
@@ -2967,7 +2967,7 @@ describe("runde 25 funn 2 — mengdene i kortet med én desimal, timer og utlegg
   };
   const tall = (el: Element | null) => Array.from(el?.querySelectorAll(".tabular-nums") ?? []).map((e) => e.textContent ?? "");
 
-  it("maskin 2,30 t → «2,3 t», maskinmengde, vare og tillegg (Kost) med én desimal", () => {
+  it("maskin 2,3 t → «2,30 t»; maskinmengde, vare og tillegg (Kost) med én desimal", () => {
     const p = panel(
       sedel({
         maskiner: [{ id: "m1", vehicleId: "v1", timer: "2.3", mengde: "12.5", enhet: "m3", kortId: "kA", projectId: "pA", project: P, attestertStatus: "pending", timerRadId: null } as never],
@@ -2976,17 +2976,17 @@ describe("runde 25 funn 2 — mengdene i kortet med én desimal, timer og utlegg
       }),
     );
     const maskin = p.querySelector('[data-maskinlinje="m1"]');
-    expect(tall(maskin)).toContain("2,3 t");
+    expect(tall(maskin)).toContain("2,30 t");
     expect(maskin?.textContent).toContain("12,5 m3");
-    expect(maskin?.textContent).not.toContain("2,30");
+    expect(maskin?.textContent).not.toContain("12,50");
     expect(tall(p.querySelector('[data-varelinje="v1"]'))).toContain("2,3 tonn");
     expect(tall(p.querySelector("[data-tilleggslinje]"))).toContain("2,3");
     expect(p.querySelector("[data-tilleggslinje]")?.textContent).not.toContain("2,30");
   });
 
   it("en mengde med hundredeler (eldre data) vises med to, så tallet aldri avrundes bort", () => {
-    const p = panel(sedel({ maskiner: [{ id: "m1", vehicleId: "v1", timer: "2.25", mengde: null, enhet: null, kortId: "kA", projectId: "pA", project: P, attestertStatus: "pending", timerRadId: null } as never] }));
-    expect(tall(p.querySelector('[data-maskinlinje="m1"]'))).toContain("2,25 t");
+    const p = panel(sedel({ varer: [{ id: "v1", navn: "Pukk", enhet: "tonn", antall: 2.25, projectId: "pA", sheetTimerId: "t1", kortId: "kA", attestert: false }] }));
+    expect(tall(p.querySelector('[data-varelinje="v1"]'))).toContain("2,25 tonn");
   });
 
   it("negativkontroll: timer og utlegg (kr) beholder to desimaler", () => {

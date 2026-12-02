@@ -36,7 +36,8 @@ import { AttesteringTabell } from "@/components/attestering/AttesteringTabell";
 import { Ukeoversikt } from "@/components/attestering/Ukeoversikt";
 import { useAttesteringModell } from "@/components/attestering/useAttesteringModell";
 import type { AttSedel } from "@/components/attestering/attestering-tabell";
-import { attesterteMedUkevarsel, linjeKanTrekkes, ukeTall, type AttUke } from "@/components/attestering/ukelinje";
+import { attesterteMedUkevarsel, linjeKanTrekkes, type AttUke } from "@/components/attestering/ukelinje";
+import { formaterTimer } from "@/lib/tallformat";
 import { HjelpKnapp, HjelpFane } from "@/components/hjelp/HjelpModal";
 import { aarValg, isoUke, ukeOffsetForAar } from "@/components/attestering/ukevalg";
 import { SokbarNedtrekk } from "@/components/timer/SokbarNedtrekk";
@@ -307,10 +308,10 @@ export default function AttesteringSide() {
       if (r.kanTrekkes > 0.005) {
         const n = linjeKanTrekkes(uke, linjeTimer);
         if (n <= 0.005) return null;
-        return t("timer.attestering.tabell.uke.linjeKanTrekkes", { timer: ukeTall(n), overtid: ukeTall(r.sumOvertid) });
+        return t("timer.attestering.tabell.uke.linjeKanTrekkes", { timer: formaterTimer(n), overtid: formaterTimer(r.sumOvertid) });
       }
       if (r.overIkkeFort > 0.005)
-        return t("timer.attestering.tabell.ukeAvvikOver", { uke: nr, timer: ukeTall(r.overIkkeFort), norm: ukeTall(r.ukenorm) });
+        return t("timer.attestering.tabell.ukeAvvikOver", { uke: nr, timer: formaterTimer(r.overIkkeFort), norm: formaterTimer(r.ukenorm) });
       return null;
     },
     [t],

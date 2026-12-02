@@ -14,8 +14,8 @@ import {
   standardAktivitetId,
   standardRegistrerDato,
   visDagDato,
-  visTimerTall,
 } from "../registrerTimer";
+import { formaterTimer } from "../tallformat";
 
 describe("registrerTimerSteg", () => {
   it("ny dag med prosjekt: serveren laget første jobb — ingenting mer å åpne", () => {
@@ -78,10 +78,10 @@ describe("nyKortId", () => {
 });
 
 describe("komma og dd.mm.", () => {
-  it("timer med komma og to desimaler", () => {
-    expect(visTimerTall(7.5)).toBe("7,50");
-    expect(visTimerTall(0)).toBe("0,00");
-    expect(visTimerTall(12.25)).toBe("12,25");
+  it("timer med komma og to desimaler (desimalregelen: én formatter, formaterTimer)", () => {
+    expect(formaterTimer(7.5, "nb")).toBe("7,50");
+    expect(formaterTimer(0, "nb")).toBe("0,00");
+    expect(formaterTimer(12.25, "nb")).toBe("12,25");
   });
   it("dato som dd.mm., med år ved behov", () => {
     expect(visDagDato("2026-11-17", false)).toBe("17.11.");
