@@ -16,11 +16,12 @@ import { dagsseddelRouter } from "./dagsseddel";
  *       (`timer.feil.linjeAttestert` / `timer.feil.harAttestertLinje`), og raden står urørt.
  *  8    Godtatt forslag/sletting på PC (`forsonDagskort`) mot en attestert linje avvises.
  *  9    Synkens koblingsretting (`sikreTimeradKoblingEtterSync`) skriver ikke et attestert tillegg.
+ *  10   Reise delt ved midnatt (`fjernDeltReise`): attestert del — denne eller partneren — slettes ikke.
  *  N1–N3 Negativkontroll: en ikke-attestert linje endres som før; attestanten gjenåpner og
  *       returnerer fortsatt;
  *       sletting av jobben avvises som før (eksisterende vakt, `krevKortSlettbar`).
  *
- * Rød på `c2a2f4f5` (V0): 1–9.
+ * Rød på `c2a2f4f5` (V0): 1–10.
  */
 
 const id = (n: string) => `0b930000-0000-4000-8000-0000000000${n}`;
@@ -271,6 +272,38 @@ describe("W-B93 — attestert linje er stengt for arbeideren (server, PC og tele
     expect(svar.resultat).toBe("ok");
     const t = await prismaTimer.sheetTillegg.findUniqueOrThrow({ where: { id: d.tillegg.id } });
     expect(t.sheetTimerId).toBe(e.id);
+  });
+
+  it("🔴 10: reise delt ved midnatt — en attestert del (denne eller partneren) slettes ikke", async () => {
+    /** To sedler (dag og neste dag), hver med én del av samme reise. */
+    async function deltReise(attestertDel: 1 | 2) {
+      const delId = randomUUID();
+      const ider: string[] = [];
+      for (const del of [1, 2] as const) {
+        const sheetId = randomUUID();
+        await prismaTimer.dailySheet.create({
+          data: { id: sheetId, clientUuid: sheetId, organizationId: ORG, userId: ARB, registrertAvUserId: ARB, aktivitetId: AKT, dato: nyDato(), status: "returned" },
+        });
+        const r = await prismaTimer.sheetTimer.create({
+          data: {
+            sheetId, aktivitetId: AKT, projectId: P, lonnsartId: TL, pauseMin: 0, erReise: true,
+            fraTid: del === 1 ? "22:00" : "00:00", tilTid: del === 1 ? "24:00" : "02:00", timer: 2,
+            reiseRegel: { midnatt: { delId, del } },
+            ...(del === attestertDel ? { attestertStatus: "attestert", attestertSnapshot: SNAPSHOT } : {}),
+          },
+        });
+        ider.push(r.id);
+      }
+      return ider as [string, string];
+    }
+    // Delen arbeideren trykker på er attestert.
+    const [a1, a2] = await deltReise(1);
+    await avvist(dag().fjernDeltReise({ id: a1 }), LINJE);
+    // Delen arbeideren trykker på er åpen, men partneren på neste dag er attestert.
+    const [b1, b2] = await deltReise(2);
+    await avvist(dag().fjernDeltReise({ id: b1 }), LINJE);
+    expect(await prismaTimer.sheetTimer.count({ where: { id: { in: [a1, a2, b1, b2] } } })).toBe(4);
+    expect((await prismaTimer.sheetTimer.findUniqueOrThrow({ where: { id: b2 } })).attestertStatus).toBe("attestert");
   });
 
   it("N1: en ikke-attestert linje på samme dag endres som før (B93: kan gjenåpnes)", async () => {

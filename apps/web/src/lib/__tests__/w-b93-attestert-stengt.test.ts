@@ -43,6 +43,26 @@ describe("W-B93 — attestert linje viser ikke blyant eller søppelkasse", () =>
     });
   }
 
+  it("🔴 kortHarLaastLinje: én attestert timer, maskin, vare eller tillegg gir true; alt ventende gir false", () => {
+    const kropp = komponent("kortHarLaastLinje");
+    const fn = new Function("k", kropp.slice(kropp.indexOf("{") + 1, kropp.lastIndexOf("}"))) as (k: unknown) => boolean;
+    const kort = (o: { timer?: string; maskin?: string; vare?: boolean; tillegg?: string } = {}) => ({
+      timer: [{ attestertStatus: o.timer ?? "pending" }],
+      maskin: [{ attestertStatus: o.maskin ?? "pending" }],
+      varer: [{ attestert: o.vare ?? false }],
+      linjer: [
+        { type: "timer", rad: { attestertStatus: o.timer ?? "pending" } },
+        { type: "tillegg", rad: { attestertStatus: o.tillegg ?? "pending" } },
+      ],
+    });
+    expect(fn(kort())).toBe(false);
+    expect(fn(kort({ timer: "returnert", maskin: "returnert", tillegg: "returnert" }))).toBe(false);
+    expect(fn(kort({ timer: "attestert" }))).toBe(true);
+    expect(fn(kort({ maskin: "attestert" }))).toBe(true);
+    expect(fn(kort({ vare: true }))).toBe(true);
+    expect(fn(kort({ tillegg: "attestert" }))).toBe(true);
+  });
+
   it("🔴 jobbkortet: én attestert linje skjuler «Del opp» og «Slett jobben»", () => {
     expect(side).toMatch(/const laast = kortHarLaastLinje\(k\);/);
     expect(side).toMatch(/\{delOpp && erRedigerbar && !laast && harArbeid/);
