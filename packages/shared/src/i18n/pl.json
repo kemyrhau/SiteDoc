@@ -5987,6 +5987,7 @@
   "timer.attestering.tabell.gjenaapne": "Otworzyć na nowo",
   "timer.attestering.registrering.underprosjekt": "Podprojekt",
   "timer.attestering.registrering.ikkeAlleVenter": "Część pracy została zatwierdzona. Otwórz go ponownie przed przeniesieniem podprojektu.",
+  "timer.attestering.registrering.ikkeAlleVenterDelOpp": "Część pracy została zatwierdzona. Otwórz je ponownie przed podzieleniem zadania.",
   "timer.attestering.registrering.fraTil": "Od–do",
   "timer.attestering.registrering.delOpp": "Podział",
   "timer.attestering.registrering.pause": "przerwa {{min}} min",

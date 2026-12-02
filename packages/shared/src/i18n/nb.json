@@ -5987,6 +5987,7 @@
   "timer.attestering.tabell.gjenaapne": "Gjenåpne",
   "timer.attestering.registrering.underprosjekt": "Underprosjekt",
   "timer.attestering.registrering.ikkeAlleVenter": "Noe i jobben er attestert. Gjenåpne det før du flytter underprosjektet.",
+  "timer.attestering.registrering.ikkeAlleVenterDelOpp": "Noe i jobben er attestert. Gjenåpne det før du deler opp jobben.",
   "timer.attestering.registrering.fraTil": "Fra–til",
   "timer.attestering.registrering.delOpp": "Del opp",
   "timer.attestering.registrering.pause": "pause {{min}} min",

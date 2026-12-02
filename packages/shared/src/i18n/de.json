@@ -5987,6 +5987,7 @@
   "timer.attestering.tabell.gjenaapne": "Wieder öffnen",
   "timer.attestering.registrering.underprosjekt": "Teilprojekt",
   "timer.attestering.registrering.ikkeAlleVenter": "Ein Teil des Auftrags ist genehmigt. Öffnen Sie es erneut, bevor Sie das Unterprojekt verschieben.",
+  "timer.attestering.registrering.ikkeAlleVenterDelOpp": "Ein Teil des Auftrags ist genehmigt. Öffnen Sie es erneut, bevor Sie den Auftrag aufteilen.",
   "timer.attestering.registrering.fraTil": "Von–bis",
   "timer.attestering.registrering.delOpp": "Teilt",
   "timer.attestering.registrering.pause": "Pause {{min}} min",

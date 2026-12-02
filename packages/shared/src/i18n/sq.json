@@ -5987,6 +5987,7 @@
   "timer.attestering.tabell.gjenaapne": "Rihap",
   "timer.attestering.registrering.underprosjekt": "Nënprojekt",
   "timer.attestering.registrering.ikkeAlleVenter": "Një pjesë e punës është miratuar. Rihapni atë përpara se të zhvendosni nënprojektin.",
+  "timer.attestering.registrering.ikkeAlleVenterDelOpp": "Një pjesë e punës është miratuar. Rihape atë përpara se të ndash punën.",
   "timer.attestering.registrering.fraTil": "Nga–për",
   "timer.attestering.registrering.delOpp": "Ndarë",
   "timer.attestering.registrering.pause": "pushim {{min}} min",

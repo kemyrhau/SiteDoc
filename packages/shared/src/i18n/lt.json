@@ -5987,6 +5987,7 @@
   "timer.attestering.tabell.gjenaapne": "Atidarykite iš naujo",
   "timer.attestering.registrering.underprosjekt": "Subprojektas",
   "timer.attestering.registrering.ikkeAlleVenter": "Dalis darbo patvirtinta. Iš naujo atidarykite jį prieš perkeldami subprojektą.",
+  "timer.attestering.registrering.ikkeAlleVenterDelOpp": "Dalis darbo patvirtinta. Iš naujo atidarykite jį prieš padalindami darbą.",
   "timer.attestering.registrering.fraTil": "Nuo–iki",
   "timer.attestering.registrering.delOpp": "Padalinti",
   "timer.attestering.registrering.pause": "pertrauka {{min}} min",

@@ -234,3 +234,21 @@ describe("w5b — blokkvisningen", () => {
     expect(l("b").textContent).toContain("Berit");
   });
 });
+
+describe("Runde 30 funn 2 — virtuelle rader plasseres med top, ikke transform", () => {
+  // En `transform` på raden gjør den til containing block for `position: fixed`: prosjektnedtrekket
+  // (`SokbarNedtrekk` → `useFlytendeListe`) i attestantens åpnede kort havnet langt fra knappen.
+  it("🔴 ingen rad (heller ikke panelraden) har transform; top = radens start", () => {
+    const medPanel: TimerRadTabellRad<D>[] = [
+      ...rader,
+      { kind: "panel", nokkel: "p", innhold: <span>panel</span> } as TimerRadTabellRad<D>,
+    ];
+    const { container } = render(<TimerRadTabell kolonner={["ansatt", "timer"]} rader={medPanel} celle={celle} />);
+    const plasserte = Array.from(container.querySelectorAll<HTMLElement>("[data-index]"));
+    expect(plasserte.length).toBe(medPanel.length);
+    for (const el of plasserte) {
+      expect(el.style.transform, `rad ${el.getAttribute("data-index")}`).toBe("");
+      expect(el.style.top).toBe(`${Number(el.getAttribute("data-index")) * 30}px`);
+    }
+  });
+});

@@ -5987,6 +5987,7 @@
   "timer.attestering.tabell.gjenaapne": "Atkārtoti atvērt",
   "timer.attestering.registrering.underprosjekt": "Apakšprojekts",
   "timer.attestering.registrering.ikkeAlleVenter": "Daļa darba ir apstiprināta. Atkārtoti atveriet to pirms apakšprojekta pārvietošanas.",
+  "timer.attestering.registrering.ikkeAlleVenterDelOpp": "Daļa darba ir apstiprināta. Atkārtoti atveriet to pirms darba sadalīšanas.",
   "timer.attestering.registrering.fraTil": "No–līdz",
   "timer.attestering.registrering.delOpp": "Sadalīt",
   "timer.attestering.registrering.pause": "pārtraukums {{min}} min",

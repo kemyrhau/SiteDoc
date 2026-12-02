@@ -5987,6 +5987,7 @@
   "timer.attestering.tabell.gjenaapne": "Redeschide",
   "timer.attestering.registrering.underprosjekt": "Subproiect",
   "timer.attestering.registrering.ikkeAlleVenter": "O parte din job este aprobată. Redeschideți-l înainte de a muta subproiectul.",
+  "timer.attestering.registrering.ikkeAlleVenterDelOpp": "O parte din job este aprobată. Redeschideți-l înainte de a împărți lucrarea.",
   "timer.attestering.registrering.fraTil": "De la–la",
   "timer.attestering.registrering.delOpp": "Despică",
   "timer.attestering.registrering.pause": "pauză {{min}} min",

@@ -5987,6 +5987,7 @@
   "timer.attestering.tabell.gjenaapne": "Знову відкрити",
   "timer.attestering.registrering.underprosjekt": "Підпроект",
   "timer.attestering.registrering.ikkeAlleVenter": "Частину роботи затверджено. Відкрийте його ще раз перед переміщенням підпроекту.",
+  "timer.attestering.registrering.ikkeAlleVenterDelOpp": "Частину роботи затверджено. Відкрийте його ще раз, перш ніж розділити роботу.",
   "timer.attestering.registrering.fraTil": "Від–до",
   "timer.attestering.registrering.delOpp": "Спліт",
   "timer.attestering.registrering.pause": "перерва {{min}} хв",

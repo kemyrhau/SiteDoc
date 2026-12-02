@@ -5987,6 +5987,7 @@
   "timer.attestering.tabell.gjenaapne": "Öppna igen",
   "timer.attestering.registrering.underprosjekt": "Delprojekt",
   "timer.attestering.registrering.ikkeAlleVenter": "En del av jobbet är godkänt. Öppna det igen innan du flyttar delprojektet.",
+  "timer.attestering.registrering.ikkeAlleVenterDelOpp": "En del av jobbet är godkänt. Öppna den igen innan du delar upp jobbet.",
   "timer.attestering.registrering.fraTil": "Från–till",
   "timer.attestering.registrering.delOpp": "Split",
   "timer.attestering.registrering.pause": "paus {{min}} min",

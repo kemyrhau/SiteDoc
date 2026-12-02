@@ -374,12 +374,14 @@ function Tabell<R>({
         {virtualizer.getVirtualItems().map((vi) => {
           const rad = synlige[vi.index];
           if (!rad) return null;
+          // Runde 30 funn 2 (målt av testagenten): `transform` på raden gjør den til containing block
+          // for `position: fixed`, så en flytende nedtrekksliste i panelet (`useFlytendeListe`)
+          // havnet forskjøvet med radens posisjon — langt fra knappen. `top` gir samme plass uten det.
           const plass: CSSProperties = {
             position: "absolute",
-            top: 0,
+            top: vi.start,
             left: 0,
             width: "100%",
-            transform: `translateY(${vi.start}px)`,
           };
           // w5b: luft etter en dagsblokk. Rada pakkes i en ytre div med bunnmarg, så målingen
           // tar luften med. Rader uten blokk tegnes nøyaktig som før (timerapporten).

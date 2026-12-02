@@ -278,7 +278,10 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
   // Eldre rader uten kortId er ingen jobb — serveren avviser «hele jobben» og del opp for dem.
   const jobbId = forste?.kortId ?? tilleggForste?.kortId ?? null;
   const kanFlytte = kanAttestere && alleVenter && kort.projectId !== null && jobbId !== null;
-  const kanDeleOpp = kanRette && alleVenter && !!tidsrom && kort.projectId !== null && !!forste?.kortId;
+  // Runde 30 steg 4: forklaringen står der «Del opp» ville stått også når INGEN linje venter
+  // (helt attestert kort) — `kanRette` krever en ventende linje og ville skjult den.
+  const delOppStedet = kanAttestere && !!sedel.redigerTillatt && !!tidsrom && kort.projectId !== null && !!forste?.kortId;
+  const kanDeleOpp = kanRette && alleVenter && delOppStedet;
   // D2h: «↶ Angre del opp» på kort B som kom fra «Del opp» — serveren sier hvilke kort (`angreDelOppKort`).
   const kanAngre = kanRette && jobbId !== null && (sedel.angreDelOppKort ?? []).includes(jobbId);
 
@@ -503,8 +506,8 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
           som alltid avvises — attestanten gjenåpner linja først. */}
       <KortRad nr={1} navn={t("timer.attestering.registrering.fraTil")} hoyre={kanDeleOpp ? (
         <DelOppKnapp aapen={delOpp} onKlikk={() => setDelOpp((v) => !v)} />
-      ) : kanRette && !alleVenter ? (
-        <span className="text-xs text-gray-500">{t("timer.attestering.registrering.ikkeAlleVenter")}</span>
+      ) : delOppStedet && !alleVenter ? (
+        <span className="text-xs text-gray-500" data-testid="del-opp-ikke-alle-venter">{t("timer.attestering.registrering.ikkeAlleVenterDelOpp")}</span>
       ) : undefined}>
         {tidsrom ? (
           <span>

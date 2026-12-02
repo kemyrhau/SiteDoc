@@ -5987,6 +5987,7 @@
   "timer.attestering.tabell.gjenaapne": "Открыть заново",
   "timer.attestering.registrering.underprosjekt": "Подпроект",
   "timer.attestering.registrering.ikkeAlleVenter": "Часть работы одобрена. Откройте его повторно, прежде чем перемещать подпроект.",
+  "timer.attestering.registrering.ikkeAlleVenterDelOpp": "Часть работы одобрена. Откройте его повторно, прежде чем разделить задание.",
   "timer.attestering.registrering.fraTil": "От-до",
   "timer.attestering.registrering.delOpp": "Расколоть",
   "timer.attestering.registrering.pause": "перерыв {{min}} мин.",

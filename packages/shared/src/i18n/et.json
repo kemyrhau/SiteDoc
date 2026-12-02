@@ -5987,6 +5987,7 @@
   "timer.attestering.tabell.gjenaapne": "Ava uuesti",
   "timer.attestering.registrering.underprosjekt": "Alamprojekt",
   "timer.attestering.registrering.ikkeAlleVenter": "Osa tööst on kinnitatud. Enne alamprojekti teisaldamist avage see uuesti.",
+  "timer.attestering.registrering.ikkeAlleVenterDelOpp": "Osa tööst on kinnitatud. Enne töö jagamist avage see uuesti.",
   "timer.attestering.registrering.fraTil": "Alates–kuni",
   "timer.attestering.registrering.delOpp": "Lõhestatud",
   "timer.attestering.registrering.pause": "paus {{min}} min",
