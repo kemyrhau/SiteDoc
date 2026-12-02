@@ -7527,6 +7527,9 @@ export const dagsseddelRouter = router({
         // O25: «Føres som» i reisevinduet — reisetid (true) eller arbeidstid (false).
         // Utelatt = radens flagg står, også ved bytte av lønnsart.
         erReise: z.boolean().optional(),
+        // W-B116 (Kenneth 2026-12-02, SPØRSMÅL 1 ja): dagskortets nye kort-id for en arbeidsrad
+        // som får ny nøkkel. Brukes bare når nøkkelen er endret (ellers står kortet); uten id → regel 3.
+        kortId: z.string().uuid().optional(),
       }).superRefine(refineFraForTil),
     )
     .mutation(async ({ ctx, input }) => {
@@ -7853,17 +7856,26 @@ export const dagsseddelRouter = router({
         }
         const reiseFoer = rad.erReise || rad.arbeidReiseRetning != null;
         const reiseEtter = postErReise || retningEtter != null;
-        data.kortId = kortIdForSkriving(await lastSedelKortKontekst(tx, rad.sheetId), {
+        const radKortKontekst = await lastSedelKortKontekst(tx, rad.sheetId);
+        const nyNokkel = {
+          projectId: prosjektEtter,
+          byggeplassId: input.byggeplassId !== undefined ? input.byggeplassId : rad.byggeplassId,
+          externalCostObjectId:
+            input.externalCostObjectId !== undefined ? input.externalCostObjectId : rad.externalCostObjectId,
+        };
+        data.kortId = kortIdForSkriving(radKortKontekst, {
           // Kortet står når raden er reise før og etter (Reisetid ↔ Arbeidstid), eller ved
           // uendret arbeid/reise. Ny nøkkel (underprosjekt) gir fortsatt eget kort.
           lagret: rad.erReise === postErReise || (reiseFoer && reiseEtter) ? rad : null,
-          ny: {
-            projectId: prosjektEtter,
-            byggeplassId: input.byggeplassId !== undefined ? input.byggeplassId : rad.byggeplassId,
-            externalCostObjectId:
-              input.externalCostObjectId !== undefined ? input.externalCostObjectId : rad.externalCostObjectId,
-          },
+          ny: nyNokkel,
         });
+        // W-B116: arbeidsrad med ny nøkkel og oppgitt kort-id (dagskortet) → det kortet, ikke
+        // regel 3. K1–K4 og låst kort sjekkes før skrivingen. Reise velger kort som før.
+        if (data.kortId === null && input.kortId && !reiseEtter && prosjektEtter !== null) {
+          await validerOppgittKortId(tx, radKortKontekst, input.kortId, nyNokkel);
+          await krevNyLinjeKortAapen(tx, ctx.userId, sheet, [input.kortId]);
+          data.kortId = input.kortId;
+        }
         // A7-vakt (Kenneth 2026-11-27: «La den følge»): ukoblet førermaskin i radens kort
         // kobles til raden før den skrives, så updateMany under tar den med. Erstatter S4
         // («ukoblet maskin står») for førermaskin.
