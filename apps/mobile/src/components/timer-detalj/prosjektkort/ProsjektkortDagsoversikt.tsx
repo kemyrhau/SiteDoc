@@ -1294,6 +1294,7 @@ export function ProsjektkortDagsoversikt({
           sedelByggeplassId={sedel.byggeplassId ?? null}
           kortLaas={{ byggeplassId: vareByggeplassForKort(vareKort), ecoId: vareKort.ecoId }}
           sheetTimerId={vareRadId}
+          kortId={vareKort.kortId ?? null}
           onAvbryt={() => {
             setVareKort(null);
             setVareRadId(null);

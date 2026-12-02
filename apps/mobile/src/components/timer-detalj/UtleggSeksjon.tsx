@@ -80,8 +80,10 @@ interface UtleggSeksjonProps {
   /**
    * Spec tillegg-utlegg-prosjektkort (B1/T11): kortets lagrede felt på nye rader.
    * Prosjektkortet sender det; dagskortet sender ingenting → `null, null` = arv.
+   * M8 (MK5): `kortId` = kortets id, så linja står i DETTE kortet også når to kort har samme
+   * prosjekt/byggeplass/underprosjekt. Utelatt = regel 3 (eldste kort med samme nøkkel), som før.
    */
-  kortFelt?: { byggeplassId: string | null; externalCostObjectId: string | null };
+  kortFelt?: { byggeplassId: string | null; externalCostObjectId: string | null; kortId?: string | null };
 }
 
 /** Pille-tekst per ordning (undertekst, aldri et valg). */
@@ -505,7 +507,7 @@ export function UtleggRadModal({
    * Spec tillegg-utlegg-prosjektkort (B1/T11): kortets lagrede felt på nye rader.
    * Prosjektkortet sender det; dagskortet sender ingenting → `null, null` = arv.
    */
-  kortFelt?: { byggeplassId: string | null; externalCostObjectId: string | null };
+  kortFelt?: { byggeplassId: string | null; externalCostObjectId: string | null; kortId?: string | null };
   /** Sedelen raden skrives på. Ubrukt når `onOpprett` er satt. */
   sheetId: string;
   onLagreEndring: (belop: number | null, kommentar: string | null) => void;
@@ -656,6 +658,8 @@ export function UtleggRadModal({
       kvittering: pendingFoto,
       byggeplassId: kortFelt?.byggeplassId ?? null,
       externalCostObjectId: kortFelt?.externalCostObjectId ?? null,
+      // M8: kortets id når utlegget føres på kortets eget prosjekt; utelatt = regel 3.
+      ...(kortFelt?.kortId && projectId === startProjectId ? { kortId: kortFelt.kortId } : {}),
     };
     if (onOpprett) {
       onOpprett(nytt);

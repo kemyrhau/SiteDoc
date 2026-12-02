@@ -55,8 +55,10 @@ interface TilleggSeksjonProps {
   /**
    * Spec tillegg-utlegg-prosjektkort (B1/T11): kortets lagrede felt på nye rader.
    * Prosjektkortet sender det; dagskortet sender ingenting → `null, null` = arv.
+   * M8 (MK5): `kortId` = kortets id, så linja står i DETTE kortet også når to kort har samme
+   * prosjekt/byggeplass/underprosjekt. Utelatt = regel 3 (eldste kort med samme nøkkel), som før.
    */
-  kortFelt?: { byggeplassId: string | null; externalCostObjectId: string | null };
+  kortFelt?: { byggeplassId: string | null; externalCostObjectId: string | null; kortId?: string | null };
 }
 
 export function TilleggSeksjon({
@@ -95,12 +97,14 @@ export function TilleggSeksjon({
           kommentar,
           byggeplassId: kortFelt?.byggeplassId ?? null,
           externalCostObjectId: kortFelt?.externalCostObjectId ?? null,
+          // M8: kortets id når linja føres på kortets eget prosjekt.
+          ...(kortFelt?.kortId && radProjectId === projectId ? { kortId: kortFelt.kortId } : {}),
         },
         Date.now(),
       );
       onEndret();
     },
-    [sheetId, onEndret, kortFelt?.byggeplassId, kortFelt?.externalCostObjectId],
+    [sheetId, projectId, onEndret, kortFelt?.byggeplassId, kortFelt?.externalCostObjectId, kortFelt?.kortId],
   );
 
   const oppdater = useCallback(
