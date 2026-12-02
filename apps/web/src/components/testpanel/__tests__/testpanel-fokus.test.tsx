@@ -9,7 +9,7 @@ import { Testpanel } from "../Testpanel";
  * dette feltet»). Målt: at agenten skriver runde-fila (agentNaa, markering, status, pause — også en
  * halvskrevet fil som gir 500) tar verken fokus eller tekst fra feltet Kenneth skriver i; pollingen
  * rendrer samme textarea på nytt. Vakten holder det slik. Fokus mistes når agenten klikker i siden
- * (samme nettleser) og når et SiteDoc-vindu åpnes/lukkes (verten flyttes) — se lokal-dev.md § 7.
+ * (samme nettleser); vertflytting ved vindu: se testpanel-vertfokus.test.tsx.
  */
 function runde(agentNaa: string, status: "venter_agent" | "venter_kenneth" = "venter_agent", over: Partial<Runde> = {}): Runde {
   return {
