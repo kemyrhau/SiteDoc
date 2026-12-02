@@ -5,24 +5,15 @@
  * mangler å kunne legge til varer, tillegg, utlegg og reise»): én jobb tegnes med de nummererte
  * radene 1 Fra–til · 2 Lønnsart · 3 Hva gjorde du · 4 Maskiner · 5 Varer · 6 Tillegg · 7 Utlegg ·
  * 8 Reise, med attesteringens utseende (rundt nummermerke, etikett `w-36`). Malen er presentasjon:
- * innholdet leveres av inngangen (attesteringen, prosjektkortet, dagskortets par), radene og numrene
- * bor bare her.
+ * innholdet leveres av inngangen (attesteringen, prosjektkortet, dagskortets par). Radene, numrene
+ * og etikettnøklene bor i `@sitedoc/shared` (`utils/kortMal.ts`, S0).
  */
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { KORT_RAD_NOKKEL, type KortRadNavn } from "@sitedoc/shared";
 
-/** Radene i fast rekkefølge; nummeret er radens plass i malen. */
-export const KORT_RADER = {
-  fraTil: 1,
-  lonnsart: 2,
-  hvaGjorde: 3,
-  maskiner: 4,
-  varer: 5,
-  tillegg: 6,
-  utlegg: 7,
-  reise: 8,
-} as const;
-export type KortRadNavn = keyof typeof KORT_RADER;
+// Radenes rekkefølge og etikettnøkler bor i shared (S0, Kenneth 2026-12-02 «B117. ja»).
+export { KORT_RADER, type KortRadNavn } from "@sitedoc/shared";
 
 /** Nummermerket og etiketten — også for innganger som har sine egne rad-elementer (`JobbSkjema`). */
 export function KortEtikett({ nr, navn }: { nr: number; navn: ReactNode }) {
@@ -81,17 +72,7 @@ export function KortTom() {
 /** Etiketten for en rad i malen (samme tekst overalt). */
 export function useKortEtikett(): (rad: KortRadNavn) => string {
   const { t } = useTranslation();
-  const nokkel: Record<KortRadNavn, string> = {
-    fraTil: "timer.attestering.registrering.fraTil",
-    lonnsart: "timer.attestering.registrering.lonnsart",
-    hvaGjorde: "timer.attestering.registrering.hvaGjordeDu",
-    maskiner: "timer.attestering.registrering.maskiner",
-    varer: "timer.attestering.registrering.varer",
-    tillegg: "timer.attestering.registrering.tillegg",
-    utlegg: "timer.attestering.registrering.utlegg",
-    reise: "timer.attestering.registrering.reise",
-  };
-  return (rad) => t(nokkel[rad]);
+  return (rad) => t(KORT_RAD_NOKKEL[rad]);
 }
 
 /** Skallet: hodet (merke, sted, Del opp/Angre — fra inngangen) og radene. */

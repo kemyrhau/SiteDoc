@@ -10,7 +10,7 @@ import {
   RadByggeplassFelt,
   useRadByggeplass,
 } from "@/components/timer/RadByggeplassFelt";
-import type { ByggeplassValg } from "@/lib/timerByggeplass";
+import type { TimerByggeplassValg as ByggeplassValg } from "@sitedoc/shared";
 import { SokbarNedtrekk } from "@/components/timer/SokbarNedtrekk";
 import { lesTallFelt } from "@/lib/tallFelt";
 

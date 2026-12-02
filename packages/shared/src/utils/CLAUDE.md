@@ -349,6 +349,16 @@ Kenneth 2026-11-28 «Ja, begge». `foreslaDelOppFordeling` (maskin/vare forholds
 
 Én regel for server, web og senere mobil. `planleggJobbDeling(rader, kl, fordelPause)` → plan (`paaA`/`tilB`/`delt`) eller feil (`manglerKlokkeslett`/`klUtenforJobben`/`tomDel`; tekst i `JOBB_DELING_FEILTEKST`, nøkkel i `JOBB_DELING_FEILNOKKEL`). `fordelVedDelJobb(input)` → linjene som går til B (punkt 2): koblet linje følger timeradens deler, ukoblet jobbens; vare forholdsmessig (`mengde` når bare en del går), tillegg/utlegg hele til delen med flest timer (A ved likhet), reise ut → A, retur → B. `delMengde(antall, mengde?)` → `{ tilB, blirIgjen, hel }` eller `{ feil: "utenfor", maks }` («flytt y enh → Kort B»; `tilB + blirIgjen = antall`). Re-eksporterer `fordelPauseVedSplitt`/`timerForSplittDeler` og `beregnDelOppFordeling`/`foreslaDelOppFordeling`. Fasit: `delOpp.test.ts`.
 
+### Delt timerlogikk (S0, Kenneth 2026-12-02 «B117. ja») — flyttet fra web
+
+| Fil | Funksjoner |
+|-----|------------|
+| `tallformat.ts` | `formaterTimer`, `formaterMengde`, `formaterBelop`, `tallICelle`, `tallLokale` — `sprak` påkrevd, ugyldig → `nb` |
+| `timerForvalg.ts` | `standardAktivitetId`, `byggeplassForRegistrering`, `standardRegistrerDato`, `gyldigRegistrerDato`, `senesteTilTid`, `nyJobbForslag` |
+| `timerByggeplass.ts` | `byggeplasserForProsjekt`, `velgStandardByggeplass`, `byggeplassErEndret`, `byggeplassPayload`, `radByggeplassLinje`, `foreslaByggeplassVedProsjektbytte`, type `TimerByggeplassValg` |
+| `fordelPaaTimerad.ts` | `fordelPaaTimerad`, `botteNokkel`, `harInnhold` |
+| `kortMal.ts` | `KORT_RADER`, `KORT_RAD_NOKKEL`, `KortLinjeAv`, `kortLinjerPerRad` |
+
 ## Fallgruver
 
 - `gpsTilTegning` clamper til 0-100 — bruk `erInnenforTegning` for å sjekke gyldighet først

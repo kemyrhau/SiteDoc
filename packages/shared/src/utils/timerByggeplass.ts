@@ -1,9 +1,12 @@
 /**
  * Ordre 2026-11-05 (10) — byggeplass per timer-/maskin-rad i web-dagsseddelen.
  * Rene hjelpere for dialogens adaptive felt (0 = skjult, 1 = auto, 2+ = nedtrekk).
+ * S0 (Kenneth 2026-12-02 «B117. ja»): flyttet fra `apps/web/src/lib/timerByggeplass.ts`, så
+ * telefonen kan bruke samme forvalg (M4/D1). Typen het `ByggeplassValg` på web; navnet er
+ * opptatt i shared (`prosjektByggeplassValg.ts`), derfor `TimerByggeplassValg`.
  */
 
-export type ByggeplassValg = { id: string; projectId: string; name: string };
+export type TimerByggeplassValg = { id: string; projectId: string; name: string };
 
 /** Byggeplassene som hører til radens prosjekt — kun disse er gyldige valg. */
 export function byggeplasserForProsjekt<T extends { projectId: string }>(
@@ -64,7 +67,7 @@ export function radByggeplassLinje(args: {
   radByggeplassId: string | null;
   sedelByggeplassId: string | null;
   projectId: string;
-  byggeplasser: readonly ByggeplassValg[] | undefined;
+  byggeplasser: readonly TimerByggeplassValg[] | undefined;
   kortModus: boolean;
   t: (nokkel: string) => string;
 }): { tekst: string; arvet: boolean; ingen: boolean } {

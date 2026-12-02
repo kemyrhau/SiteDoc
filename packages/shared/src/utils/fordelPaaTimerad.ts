@@ -14,6 +14,9 @@
  *   prosjekt der alt arbeid er på underprosjekt) havner i `utenBotte`.
  *
  * Hver rad havner på nøyaktig ett sted — ingenting forsvinner.
+ *
+ * S0 (Kenneth 2026-12-02 «B117. ja»): flyttet fra `apps/web/src/app/dashbord/timer/[id]/`, så
+ * telefonens kortmal kan bruke samme fordeling (M4/D1).
  */
 
 type MedTimerad = { id: string; sheetTimerId?: string | null; externalCostObjectId?: string | null; kortId?: string | null };

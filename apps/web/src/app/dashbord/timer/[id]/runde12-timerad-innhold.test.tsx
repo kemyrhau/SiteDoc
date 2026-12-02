@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DAG7_SEDEL, dag7Data } from "./testdata-dag7";
-import { fordelPaaTimerad } from "./fordelPaaTimerad";
+import { fordelPaaTimerad } from "@sitedoc/shared";
 
 type Kall = { sti: string; input: Record<string, unknown> };
 type MutOpt = { onSuccess?: (d: unknown) => void; onError?: (e: { message: string }) => void };

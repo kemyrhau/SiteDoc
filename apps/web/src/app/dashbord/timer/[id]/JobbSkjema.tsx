@@ -26,7 +26,7 @@ import { useFaarPlassPaaEnLinje } from "@/hooks/useFaarPlassPaaEnLinje";
 import { formaterTimer } from "@/lib/tallformat";
 import { rundTilNarmeste } from "@/lib/tidsrunding";
 import { klokkeSteg, lesPauseMin, tilFraTimer, type SkjemaKilde } from "@/lib/jobbSkjema";
-import type { ByggeplassValg } from "@/lib/timerByggeplass";
+import type { TimerByggeplassValg as ByggeplassValg } from "@sitedoc/shared";
 import { StedVelger, type SkjemaReise } from "@/components/timer/del-opp/StedVelger";
 import {
   regnJobbTid,
