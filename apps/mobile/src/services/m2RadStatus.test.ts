@@ -47,7 +47,15 @@ import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/sql-js";
 import * as schema from "../db/schema";
 import { kjorMigreringer, RAD_STATUS_KOLONNER } from "../db/migreringer";
-import { radStatusFraServer, lesKorrigertAv, statusEtterAvvistSending, erLinjeStengt } from "../utils/radStatus";
+import {
+  radStatusFraServer,
+  lesKorrigertAv,
+  statusEtterAvvistSending,
+  erLinjeStengt,
+  kortHarLaastLinje,
+  linjeTrykk,
+  linjeMerkeNokkel,
+} from "../utils/radStatus";
 import { speilHoppedeTilleggOgMaskin } from "./speilLaasteRader";
 
 const { dagsseddelLocal, sheetMachineLocal, sheetTilleggLocal } = schema;
@@ -248,5 +256,68 @@ describe("M2 S3 — attestert linje stenges også i dagskort-modus (Kenneth 2026
   it("dagskortet og ProsjektGruppe sender ingen `laast` — stengingen avgjøres pr. linje i seksjonen", () => {
     expect(lesKilde("app/timer/[id].tsx")).not.toContain("laast=");
     expect(lesKilde("src/components/timer-detalj/ProsjektGruppe.tsx")).not.toContain("laast=");
+  });
+});
+
+describe("M2 RETUR vilkår 3 — kortet stenges av alle fire linjetyper (paritet med web og `hentKortInnhold`)", () => {
+  const tom = { timer: [], maskin: [], tillegg: [], varer: [] };
+  it("ingen attestert linje → åpent kort", () => {
+    expect(kortHarLaastLinje(tom)).toBe(false);
+    expect(kortHarLaastLinje({ ...tom, timer: [{ attestertStatus: "returnert" }], varer: [{ attestert: false }, {}] })).toBe(false);
+  });
+  it("timer", () => expect(kortHarLaastLinje({ ...tom, timer: [{ attestertStatus: "attestert" }] })).toBe(true));
+  it("maskin (K6)", () => expect(kortHarLaastLinje({ ...tom, maskin: [{ attestertStatus: "attestert" }] })).toBe(true));
+  it("tillegg (K10)", () => expect(kortHarLaastLinje({ ...tom, tillegg: [{ attestertStatus: "erstattet" }] })).toBe(true));
+  it("vare", () => expect(kortHarLaastLinje({ ...tom, varer: [{ attestert: true }] })).toBe(true));
+  it("kortoversikten og kortskjermen sender alle fire typene", () => {
+    const d = lesKilde("src/components/timer-detalj/prosjektkort/ProsjektkortDagsoversikt.tsx");
+    const i = d.indexOf("const kortErStengt = (kortValg: ProsjektKortValg): boolean => {");
+    expect(i).toBeGreaterThan(-1);
+    const blokk = d.slice(i, d.indexOf("};", i));
+    for (const felt of ["return kortHarLaastLinje({", "timer: raderPaaKort(", "maskin: maskinRader.filter(", "tillegg: (tilleggRader ?? []).filter(", "varer: varer.filter("]) {
+      expect(blokk, felt).toContain(felt);
+    }
+    expect(lesKilde("app/timer/[id]/kort/[projectId].tsx")).toContain(
+      "const kortStengt = kortHarLaastLinje({ timer: kTimer, maskin: kMaskin, tillegg: kTillegg, varer: kVarer });",
+    );
+  });
+  it("«Del opp» og «+» forsvinner på stengt kort (K7)", () => {
+    const d = lesKilde("src/components/timer-detalj/prosjektkort/ProsjektkortDagsoversikt.tsx");
+    expect(d.match(/kortErStengt\(/g)!.length).toBeGreaterThanOrEqual(5);
+    expect(d).toContain("...(kortErStengt(timerModal.kort) ? {} : { onDelOpp: () => {");
+    expect(d).toContain("...(kortErStengt(kortForRad(maskinModal)) ? {} : { onDelOpp: () => {");
+  });
+});
+
+describe("M2 RETUR vilkår 4 — lesevindu på sendt dag (K5) og «Returnert»-merket (K16)", () => {
+  it.each([
+    [false, "attestert", "les"],
+    [false, "erstattet", "les"],
+    [true, "attestert", "les"],
+    [true, "pending", "rediger"],
+    [true, null, "rediger"],
+    [false, "pending", null],
+    [false, "returnert", null],
+  ] as const)("redigerbar %s, linje %s → %s", (redigerbar, status, forventet) => {
+    expect(linjeTrykk(redigerbar, status)).toBe(forventet);
+  });
+  it("kortoversiktens timer- og maskinlinje bruker linjeTrykk", () => {
+    const d = lesKilde("src/components/timer-detalj/prosjektkort/ProsjektkortDagsoversikt.tsx");
+    expect(d).toContain("linjeTrykk(redigerbar, timerRader.find((r) => r.id === radId)?.attestertStatus)");
+    expect(d).toContain("if (linjeTrykk(redigerbar, m.attestertStatus) == null) return;");
+  });
+  it.each([
+    ["returnert", "timer.prosjektkort.status.returnert"],
+    ["attestert", "timer.prosjektkort.status.attestert"],
+    ["erstattet", "timer.prosjektkort.status.attestert"],
+    ["pending", null],
+    [null, null],
+  ] as const)("merket for %s → %s", (status, nokkel) => {
+    expect(linjeMerkeNokkel(status)).toBe(nokkel);
+  });
+  it("LinjeMerke viser nøkkelen fra linjeMerkeNokkel", () => {
+    const k = lesKilde("src/components/timer-detalj/prosjektkort/LinjeStatus.tsx");
+    expect(k).toContain("const nokkel = linjeMerkeNokkel(attestertStatus);");
+    expect(k).toContain("tekst: t(nokkel)");
   });
 });

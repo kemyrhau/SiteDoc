@@ -132,6 +132,9 @@ const aktiveRader = (sid: string) =>
     where: { sheetId: sid, attestertStatus: { not: "erstattet" } },
     select: { id: true, lonnsartId: true, timer: true, attestertStatus: true, attestertSnapshot: true },
   });
+/** Radversjonen telefonen fikk ved pull (V19.9.1): `SheetTimer.updatedAt` som ISO. */
+const versjon = async (radId: string) =>
+  (await prismaTimer.sheetTimer.findUniqueOrThrow({ where: { id: radId }, select: { updatedAt: true } })).updatedAt.toISOString();
 const status = async (sid: string) => (await prismaTimer.dailySheet.findUnique({ where: { id: sid } }))!.status;
 
 // ── Oppsett / rydding ───────────────────────────────────────────────────────
@@ -542,10 +545,66 @@ describe("M1 — synken følger PC-reglene (B90 ja, Kenneth 2026-12-02)", () => 
     const rad = await arbeid(sid);
     await prismaTimer.sheetTimer.update({ where: { id: rad }, data: { attestertStatus: "returnert" } });
     const dato = (await prismaTimer.dailySheet.findUnique({ where: { id: sid } }))!.dato.toISOString().slice(0, 10);
-    const r = (await dag().syncBatch({ sedler: [sedelInn(sid, dato, "sent", [arbeidInn(rad)])] })).resultater[0]!;
+    // RETUR vilkår 1: telefonen sender radversjonen den fikk ved pull (V19.9.1) — uten den er raden
+    // «ukjent versjon» og regel 5 prøves ikke.
+    const r = (
+      await dag().syncBatch({
+        sedler: [sedelInn(sid, dato, "sent", [{ ...arbeidInn(rad), serverVersjon: await versjon(rad), endretLokalt: true }])],
+      })
+    ).resultater[0]!;
     expect(r.resultat).toBe("ok");
     expect(await status(sid)).toBe("sent");
     expect((await aktiveRader(sid)).map((x) => x.attestertStatus)).toEqual(["pending"]);
+  });
+
+  // RETUR vilkår 2b (J3): attestanten retter linja på PC → telefonens pull bærer «Korrigert av» med
+  // navn og tidspunkt (aldri e-post). Den ekte rette-veien (`redigerSedelRader`), ikke håndlagd historikk.
+  it("pull: linje korrigert av attestanten → korrigertAv {navn, ved}", async () => {
+    const sid = await nySedel({ status: "sent" });
+    const a = await arbeid(sid, 2);
+    const f = await fravaer(sid, 5);
+    await dag(ADMIN).redigerSedelRader({
+      sheetId: sid,
+      nyeRader: {
+        timer: [
+          { originalId: a, projectId: P1, lonnsartId: ORD, aktivitetId: AKT, fraTid: "07:00", tilTid: "09:00", timer: 2, pauseMin: 0 },
+          { originalId: f, projectId: null, utenProsjekt: true, lonnsartId: EGEN, aktivitetId: AKT, timer: 4, pauseMin: 0 },
+        ],
+        tillegg: [],
+        maskin: [],
+      },
+    });
+    const pull = await dag().hentEndringerSiden({ organizationId: ORG, maksDagerTilbake: 365 });
+    const s = pull.sedler.find((x) => x.id === sid);
+    expect(s).toBeDefined();
+    const rettet = s!.timer.find((t) => Number(t.timer) === 4);
+    expect(rettet?.korrigertAv).toMatchObject({ navn: "Admin" });
+    expect(Number.isNaN(Date.parse(rettet!.korrigertAv!.ved))).toBe(false);
+    expect(JSON.stringify(rettet!.korrigertAv)).not.toContain("@");
+  });
+
+  // RETUR vilkår 2c (J4): regel 3 avviser bare økning — en dag som allerede er over taket kan senkes.
+  it("regel 3: dag over taket der synken senker fraværet → ok, fraværet senket", async () => {
+    const sid = await nySedel();
+    const a = await arbeid(sid, 2);
+    const f = await fravaer(sid, 7.5); // 2 + 7,5 > 7,5 → over taket (lagt inn rått, før regelen)
+    const dato = (await prismaTimer.dailySheet.findUnique({ where: { id: sid } }))!.dato.toISOString().slice(0, 10);
+    const r = (
+      await dag().syncBatch({
+        sedler: [
+          sedelInn(sid, dato, "draft", [
+            { ...arbeidInn(a), serverVersjon: await versjon(a), endretLokalt: false },
+            {
+              id: f, utenProsjekt: true, lonnsartId: EGEN, aktivitetId: AKT, timer: 6, fraTid: null, tilTid: null,
+              pauseMin: 0, beskrivelse: "Syk", serverVersjon: await versjon(f), endretLokalt: true,
+            },
+          ]),
+        ],
+      })
+    ).resultater[0]!;
+    expect(r.resultat).toBe("ok");
+    expect(r.feilNokkel).toBeUndefined();
+    expect((await aktiveRader(sid)).map((x) => Number(x.timer)).sort((x, y) => x - y)).toEqual([2, 6]);
   });
 });
 

@@ -69,3 +69,17 @@ describe("M2 — pull-svaret bærer linjas status og «Korrigert av»", () => {
     expect(PULL).toContain(`korrigertAv: korrigertAv(s.id, "${type}", ${v}.id),`);
   });
 });
+
+describe("M2 RETUR vilkår 3 — synken legger ingen ny linje på et stengt kort (B118)", () => {
+  const VAKT = blokk("export async function nyeLinjerPaaStengtKort(", "\n}\n");
+  it("samme kort-regel som web: hentKortInnhold(...).attestert, bare nye id-er", () => {
+    expect(VAKT).toContain("(await hentKortInnhold(tx, sheet.id, kortId)).attestert");
+    expect(VAKT).toContain(".filter((n) => !finnes.has(n.id) && n.kort)");
+  });
+  it("syncBatch kaller vakten og melder linjene — timer i hoppetOver, tillegg og maskin i hoppetOverRader", () => {
+    expect(SYNK).toContain("await nyeLinjerPaaStengtKort(tx, eksisterendeITx ?? null, lokal)");
+    expect(SYNK).toContain("hoppetOverIder = [...new Set([...hoppetOverIder, ...paaStengtKort.timer])]");
+    expect(SYNK).toContain("for (const id of paaStengtKort.tillegg) laastTillegg.add(id)");
+    expect(SYNK).toContain("for (const id of paaStengtKort.maskin) laastMaskin.add(id)");
+  });
+});

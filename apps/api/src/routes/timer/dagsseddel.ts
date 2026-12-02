@@ -2626,6 +2626,58 @@ export async function krevNyLinjeKortAapen(
 }
 
 /**
+ * M2 RETUR vilkår 3 (B118; Kenneth 2026-12-02 «Vi mangler dette på telefon»): synken legger aldri
+ * en NY linje på et kort med en attestert linje — samme regel som web-mutasjonene
+ * (`krevNyLinjeKortAapen`). Ny = id-en finnes ikke på serveren. Kortet regnes som `hentKortInnhold`
+ * (timer, maskin, tillegg, vare). Maskin og tillegg uten egen kort-id følger timeradens kort (fra
+ * payloaden, ellers serverens rad).
+ * Linjene som stoppes, meldes i `hoppetOver` (timer) og `hoppetOverRader` (tillegg, maskin), så
+ * telefonen speiler serverens dag — aldri stille tap. Utlegg har ingen slik kanal og er ikke med.
+ * En kladd kan ikke ha attesterte linjer (B118 sperrer gjenåpning), så den slås ikke opp.
+ */
+export async function nyeLinjerPaaStengtKort(
+  tx: Prisma.TransactionClient,
+  sheet: { id: string; status: string } | null,
+  lokal: {
+    timer: { id: string; kortId?: string | null }[];
+    tillegg: { id: string; kortId?: string | null; sheetTimerId?: string | null }[];
+    maskiner: { id: string; kortId?: string | null; sheetTimerId?: string | null }[];
+  },
+): Promise<{ timer: Set<string>; tillegg: Set<string>; maskin: Set<string> }> {
+  const ut = { timer: new Set<string>(), tillegg: new Set<string>(), maskin: new Set<string>() };
+  if (!sheet || sheet.status === "draft") return ut;
+  const timerKort = new Map(lokal.timer.map((t) => [t.id, t.kortId ?? null]));
+  // Timeraden tillegget/maskinen henger på kan stå bare på serveren (ikke i payloaden).
+  const mangler = [...lokal.tillegg, ...lokal.maskiner]
+    .filter((r) => !r.kortId && r.sheetTimerId && !timerKort.has(r.sheetTimerId))
+    .map((r) => r.sheetTimerId!);
+  if (mangler.length) {
+    const rader = await tx.sheetTimer.findMany({ where: { sheetId: sheet.id, id: { in: mangler } }, select: { id: true, kortId: true } });
+    for (const r of rader) timerKort.set(r.id, r.kortId);
+  }
+  const kortFor = (r: { kortId?: string | null; sheetTimerId?: string | null }) =>
+    r.kortId ?? (r.sheetTimerId ? timerKort.get(r.sheetTimerId) ?? null : null);
+  const ider = (rader: { id: string }[]) => ({ sheetId: sheet.id, id: { in: rader.map((r) => r.id) } });
+  const [finnesT, finnesTl, finnesM] = await Promise.all([
+    lokal.timer.length ? tx.sheetTimer.findMany({ where: ider(lokal.timer), select: { id: true } }) : [],
+    lokal.tillegg.length ? tx.sheetTillegg.findMany({ where: ider(lokal.tillegg), select: { id: true } }) : [],
+    lokal.maskiner.length ? tx.sheetMachine.findMany({ where: ider(lokal.maskiner), select: { id: true } }) : [],
+  ]);
+  const finnes = new Set([...finnesT, ...finnesTl, ...finnesM].map((r) => r.id));
+  const nye: { type: "timer" | "tillegg" | "maskin"; id: string; kort: string | null }[] = [
+    ...lokal.timer.map((t) => ({ type: "timer" as const, id: t.id, kort: t.kortId ?? null })),
+    ...lokal.tillegg.map((t) => ({ type: "tillegg" as const, id: t.id, kort: kortFor(t) })),
+    ...lokal.maskiner.map((m) => ({ type: "maskin" as const, id: m.id, kort: kortFor(m) })),
+  ].filter((n) => !finnes.has(n.id) && n.kort);
+  const stengte = new Set<string>();
+  for (const kortId of new Set(nye.map((n) => n.kort!))) {
+    if ((await hentKortInnhold(tx, sheet.id, kortId)).attestert) stengte.add(kortId);
+  }
+  for (const n of nye) if (stengte.has(n.kort!)) ut[n.type].add(n.id);
+  return ut;
+}
+
+/**
  * PK6 — hodet `DailySheet.pauseMin` = Σ aktive rad.pauseMin, utledet server-side
  * etter hver radskriving. ÉN kilde; ingen klient skriver hodet direkte. Kjøres i
  * samme tx som radskrivingen, og speiles til mobil ved pull. `erstattet`-rader
@@ -14850,6 +14902,13 @@ export const dagsseddelRouter = router({
             // V19.9: KUN «skriv»-radene erstattes (deleteMany deres id + createMany
             // under). Hoppede/avvikende serverrader står urørt. tillegg/maskin/utlegg
             // er IKKE versjonert → full payload-replace som før.
+            // M2 RETUR vilkår 3 (B118): ny linje på et kort med attestert linje skrives ikke.
+            const paaStengtKort = await nyeLinjerPaaStengtKort(tx, eksisterendeITx ?? null, lokal);
+            if (paaStengtKort.timer.size > 0) {
+              skrivTimerIder = new Set([...skrivTimerIder].filter((id) => !paaStengtKort.timer.has(id)));
+              avvikForslag = avvikForslag.filter((a) => !paaStengtKort.timer.has(a.id));
+              hoppetOverIder = [...new Set([...hoppetOverIder, ...paaStengtKort.timer])];
+            }
             const skrivTimerListe = lokal.timer.filter((t) => skrivTimerIder.has(t.id));
             // V0: attestert/erstattet tillegg og maskin står urørt (verken payload-replace eller
             // sletting). Ingen `hoppetOver`-kanal for disse ennå → telefonen får `ok`, serveren beholder raden.
@@ -14878,6 +14937,8 @@ export const dagsseddelRouter = router({
               ...lokal.maskiner.map((m) => m.id),
               ...(lokal.slettedeIder?.maskiner ?? []),
             ]);
+            for (const id of paaStengtKort.tillegg) laastTillegg.add(id);
+            for (const id of paaStengtKort.maskin) laastMaskin.add(id);
             const skrivTillegg = lokal.tillegg.filter((tl) => !laastTillegg.has(tl.id));
             const skrivMaskiner = lokal.maskiner.filter((m) => !laastMaskin.has(m.id));
             const tilleggIder = skrivTillegg.map((tl) => tl.id);

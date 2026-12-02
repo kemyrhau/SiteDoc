@@ -95,7 +95,7 @@ import { BekreftSlettModal } from "./BekreftSlettModal";
 import { TastaturFerdig, TASTATUR_FERDIG_ID } from "../TastaturFerdig";
 import type { Sedel, TimerRad, MaskinRad } from "../../../types/timer-detalj";
 import { LinjeMerke } from "./LinjeStatus";
-import { erLinjeStengt } from "../../../utils/radStatus";
+import { erLinjeStengt, kortHarLaastLinje, linjeTrykk } from "../../../utils/radStatus";
 
 /**
  * ORDRE 36b (spec `dagsoversikt-beskrivelse-spec.md` § 2): dagsoversikten i
@@ -191,7 +191,7 @@ export function ProsjektkortDagsoversikt({
    * Spec tillegg-utlegg-prosjektkort § 3.1: dagens tillegg/utlegg — telles pr.
    * kort i kortlinja («Tillegg n · Utlegg n»). Kortskjermen sender dem ikke.
    */
-  tilleggRader?: readonly KortRad[];
+  tilleggRader?: readonly (KortRad & { attestertStatus?: string | null })[];
   utleggRader?: readonly KortRad[];
   /** Dagens reise — under kortene, over sum og Send. */
   dagSeksjon?: ReactNode;
@@ -448,8 +448,9 @@ export function ProsjektkortDagsoversikt({
 
   const aapneTimer = (kortValg: ProsjektKortValg, radId: string | null, fokusBeskrivelse = false) => {
     // M2 / B120 A: en attestert linje åpnes som lesevindu — også når dagen ikke er redigerbar.
-    const lesemodus = radId != null && erLinjeStengt(timerRader.find((r) => r.id === radId)?.attestertStatus);
-    if (!redigerbar && !lesemodus) return;
+    const trykk = radId != null ? linjeTrykk(redigerbar, timerRader.find((r) => r.id === radId)?.attestertStatus) : null;
+    const lesemodus = trykk === "les";
+    if (radId != null ? trykk == null : !redigerbar) return;
     // M2 (S2): ny linje på et kort med attestert linje åpnes ikke.
     if (radId == null && kortErStengt(kortValg)) return;
     setTimerModal({ radId, kort: kortValg, fokusBeskrivelse, ...(lesemodus ? { lesemodus } : {}) });
@@ -497,11 +498,19 @@ export function ProsjektkortDagsoversikt({
       })),
     );
   // M2 (S2): kortet har en attestert linje → kortet mister «+» og «Del opp» (paritet med web, B118).
-  const kortErStengt = (kortValg: ProsjektKortValg): boolean =>
-    raderPaaKort(timerRader, sedelKontekst, kortValg, utenId).some((r) => erLinjeStengt(r.attestertStatus)) ||
-    maskinRader.some(
-      (m) => erLinjeStengt(m.attestertStatus) && kortNokkel(kortForRad(m)) === kortNokkel(kortValg),
-    );
+  // M2 RETUR vilkår 3: samme fire linjetyper som web og serveren (`hentKortInnhold`).
+  const kortErStengt = (kortValg: ProsjektKortValg): boolean => {
+    const n = kortNokkel(kortValg);
+    return kortHarLaastLinje({
+      timer: raderPaaKort(timerRader, sedelKontekst, kortValg, utenId),
+      maskin: maskinRader.filter((m) => kortNokkel(kortForRad(m)) === n),
+      tillegg: (tilleggRader ?? []).filter((r) => kortNokkelFor(r, sedelKontekst) === n),
+      varer: varer.filter((v) => {
+        const vk = kortFor.vare.get(v.id);
+        return vk != null && kortNokkel(vk) === n;
+      }),
+    });
+  };
   const startFlytt = (f: Flytt) => {
     setFlyttFeil(null);
     setFlytt(f);
@@ -756,7 +765,7 @@ export function ProsjektkortDagsoversikt({
       <Verdi
         onPress={() => {
           // M2 / B120 A: attestert maskinlinje åpnes som lesevindu.
-          if (!redigerbar && !erLinjeStengt(m.attestertStatus)) return;
+          if (linjeTrykk(redigerbar, m.attestertStatus) == null) return;
           setMaskinModal(m);
         }}
       >

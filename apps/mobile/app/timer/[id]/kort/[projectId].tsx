@@ -85,7 +85,7 @@ import type {
   TilleggRad,
   UtleggRad,
 } from "../../../../src/types/timer-detalj";
-import { erLinjeStengt } from "../../../../src/utils/radStatus";
+import { kortHarLaastLinje } from "../../../../src/utils/radStatus";
 
 /**
  * Prosjektkort L2 (spec § 4.3): ett prosjekts del av dagen. Samme DailySheet
@@ -378,7 +378,9 @@ export default function ProsjektkortSkjerm() {
   const kUtlegg = raderPaaKort(utleggRader, kontekst, valg, utenId);
   const tomt = kTimer.length + kMaskin.length + kVarer.length + kTillegg.length + kUtlegg.length === 0;
   // M2 (S2): kortet har en attestert linje → ingen «+», «Del opp» eller «Slett jobben» (som web, B118).
-  const kortStengt = [...kTimer, ...kMaskin, ...kTillegg].some((r) => erLinjeStengt(r.attestertStatus));
+  // M2 RETUR vilkår 3: samme fire linjetyper som web og serveren (`hentKortInnhold`): timer, maskin,
+  // tillegg og vare (varen er attestert når serveren har snapshot, `attestert`).
+  const kortStengt = kortHarLaastLinje({ timer: kTimer, maskin: kMaskin, tillegg: kTillegg, varer: kVarer });
 
   // ORDRE 36c-kort: kortets innhold (arbeid uten reise, maskin + koblet, varer,
   // tillegg og utlegg — B4: Endre/Slett kort tar dem med).

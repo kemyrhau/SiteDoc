@@ -1,6 +1,6 @@
 import { Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { erLinjeStengt, lesKorrigertAv } from "../../../utils/radStatus";
+import { lesKorrigertAv, linjeMerkeNokkel } from "../../../utils/radStatus";
 
 /**
  * M2 (Kenneth 2026-12-02 «Vi mangler dette på telefon»; MP18): linjas merker på telefonen, som PC-ens
@@ -16,12 +16,10 @@ export function LinjeMerke({
 }) {
   const { t } = useTranslation();
   const korrigert = lesKorrigertAv(korrigertAv);
-  const status =
-    attestertStatus === "returnert"
-      ? { tekst: t("timer.prosjektkort.status.returnert"), klasse: "text-amber-700" }
-      : erLinjeStengt(attestertStatus)
-        ? { tekst: t("timer.prosjektkort.status.attestert"), klasse: "text-green-700" }
-        : null;
+  const nokkel = linjeMerkeNokkel(attestertStatus);
+  const status = nokkel
+    ? { tekst: t(nokkel), klasse: nokkel === "timer.prosjektkort.status.returnert" ? "text-amber-700" : "text-green-700" }
+    : null;
   if (!status && !korrigert) return null;
   return (
     <View className="flex-row flex-wrap gap-x-2" testID="linje-merke">

@@ -56,3 +56,38 @@ export function statusEtterAvvistSending(
   if (serverStatus === "returned") return "returned";
   return null;
 }
+
+/**
+ * M2 / B120 A: hva et trykk på en eksisterende linje åpner. Attestert eller erstattet linje → lesevindu,
+ * også på en sendt dag (K5). Ellers redigering på redigerbar dag, og ingenting på låst dag.
+ */
+export function linjeTrykk(redigerbar: boolean, status: string | null | undefined): "les" | "rediger" | null {
+  if (erLinjeStengt(status)) return "les";
+  return redigerbar ? "rediger" : null;
+}
+
+/** M2 (MP18): merket linja får — «Returnert» (K16), «Attestert» eller ingen. */
+export function linjeMerkeNokkel(
+  status: string | null | undefined,
+): "timer.prosjektkort.status.returnert" | "timer.prosjektkort.status.attestert" | null {
+  if (status === "returnert") return "timer.prosjektkort.status.returnert";
+  if (erLinjeStengt(status)) return "timer.prosjektkort.status.attestert";
+  return null;
+}
+
+/**
+ * M2 RETUR vilkår 3 (B118, S2): kortet er stengt når én av linjene er attestert — timer, maskin,
+ * tillegg eller vare, de samme fire typene som serverens `hentKortInnhold` og web. Varen er attestert
+ * når serveren har snapshot (`attestert`). Kortoversikten og kortskjermen bruker begge denne.
+ */
+export function kortHarLaastLinje(linjer: {
+  timer: readonly { attestertStatus?: string | null }[];
+  maskin: readonly { attestertStatus?: string | null }[];
+  tillegg: readonly { attestertStatus?: string | null }[];
+  varer: readonly { attestert?: boolean }[];
+}): boolean {
+  return (
+    [...linjer.timer, ...linjer.maskin, ...linjer.tillegg].some((r) => erLinjeStengt(r.attestertStatus)) ||
+    linjer.varer.some((v) => v.attestert === true)
+  );
+}

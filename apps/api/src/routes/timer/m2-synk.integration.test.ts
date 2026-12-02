@@ -1,0 +1,260 @@
+import { randomUUID } from "node:crypto";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { prisma } from "@sitedoc/db";
+import { prismaTimer } from "@sitedoc/db-timer";
+import { prismaMaskin } from "@sitedoc/db-maskin";
+import { prismaVarelager } from "@sitedoc/db-varelager";
+import { dagsseddelRouter } from "./dagsseddel";
+
+/**
+ * M2 + M1 RETUR (Kenneth 2026-12-02 «Nå er timer "nesten" perfekt. Vi mangler dette på telefon»;
+ * B90 ja, B118, B120 A) — synken mot EKTE Postgres (engangs-DB), gjennom prosedyrene (`createCaller`).
+ *
+ *  J2  Attestert tillegg og maskin synket endret → `serverData.hoppetOverRader` med begge id-ene;
+ *      serverradene urørt (status, snapshot, verdier).
+ *  J3  Pull (`hentEndringerSiden`) med linje korrigert av attestanten → `korrigertAv: {navn, ved}`.
+ *  J5  Regel 5: ny sending etter retur med returnert tillegg → tillegget står som «pending».
+ *  S2  Stengt kort (B118, som web `krevNyLinjeKortAapen`): ny timer-, tillegg- og maskinlinje på et
+ *      kort med attestert linje skrives ikke og meldes i `hoppetOver`/`hoppetOverRader` — aldri
+ *      stille tap. Ny linje på et åpent kort skrives som før.
+ *
+ * Fiksturene er V0-fila sine (egne id-er, prefiks 0a720000). J4 (regel 3, senking godtas) står i
+ * `fravaer-normtak.integration.test.ts` sammen med de andre normtak-testene.
+ */
+
+const id = (n: string) => `0a720000-0000-4000-8000-0000000000${n}`;
+const ARB = id("02");
+const ORG = id("01");
+const P = id("11");
+const TL = id("41");
+const AKT = id("44");
+const TILLEGG = id("48");
+const MASKIN = id("51");
+const SNAPSHOT = { lonnsart: { navn: "Timelønn", sats: 412.5 }, attestertAv: "attestant" };
+
+function ctx(userId: string) {
+  return {
+    prisma,
+    prismaMaskin,
+    prismaTimer,
+    prismaVarelager,
+    userId,
+    actualUserId: userId,
+    imperseringAktiv: false,
+    sessionToken: null,
+    tokenKilde: null,
+    ipAddress: null,
+    userAgent: null,
+    req: { log: { info: () => {}, warn: () => {}, error: () => {} } },
+    nyttSessionTokenForRespons: { value: null },
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  } as any;
+}
+const dag = (userId = ARB) => dagsseddelRouter.createCaller(ctx(userId));
+
+let datoTeller = 0;
+const nyDato = () => new Date(Date.UTC(2026, 10, 2) + datoTeller++ * 86_400_000);
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+
+/** Returnert dag: linje A attestert (07–11), linje B ikke attestert (12–15), tillegg og maskin attestert. */
+async function nyDag(laast: "attestert" | "erstattet" = "attestert") {
+  const dato = nyDato();
+  const sheetId = randomUUID();
+  const kortId = randomUUID();
+  await prismaTimer.dailySheet.create({
+    data: { id: sheetId, clientUuid: sheetId, organizationId: ORG, userId: ARB, registrertAvUserId: ARB, aktivitetId: AKT, dato, status: "returned" },
+  });
+  const felles = { sheetId, aktivitetId: AKT, projectId: P, kortId, lonnsartId: TL, pauseMin: 0 };
+  const a = await prismaTimer.sheetTimer.create({
+    data: { ...felles, fraTid: "07:00", tilTid: "11:00", timer: 4, beskrivelse: "Attestert", attestertStatus: laast, attestertSnapshot: SNAPSHOT },
+  });
+  const b = await prismaTimer.sheetTimer.create({
+    data: { ...felles, fraTid: "12:00", tilTid: "15:00", timer: 3, beskrivelse: "Åpen" },
+  });
+  const tillegg = await prismaTimer.sheetTillegg.create({
+    data: { sheetId, tilleggId: TILLEGG, projectId: P, antall: 1, kommentar: "Attestert", kortId, attestertStatus: laast, attestertSnapshot: SNAPSHOT },
+  });
+  const maskin = await prismaTimer.sheetMachine.create({
+    data: { sheetId, vehicleId: MASKIN, projectId: P, timer: 2, fraTid: "07:00", tilTid: "09:00", kortId, attestertStatus: laast, attestertSnapshot: SNAPSHOT },
+  });
+  return { sheetId, kortId, dato, a, b, tillegg, maskin };
+}
+type Dag = Awaited<ReturnType<typeof nyDag>>;
+
+const sedel = (d: Dag, ekstra: Record<string, unknown>) => ({
+  clientUuid: d.sheetId, projectId: P, aktivitetId: AKT, dato: iso(d.dato), status: "returned" as const,
+  pauseMin: 0, timer: [], tillegg: [], maskiner: [], utlegg: [], ...ekstra,
+});
+async function synk(s: ReturnType<typeof sedel>) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const svar = await dag().syncBatch({ sedler: [s as any] });
+  return svar.resultater[0]!;
+}
+const timerRad = (rid: string, fra: string, til: string, timer: number, ekstra: Record<string, unknown> = {}) => ({
+  id: rid, projectId: P, lonnsartId: TL, aktivitetId: AKT, timer, fraTid: fra, tilTid: til, pauseMin: 0, ...ekstra,
+});
+
+/** Raden står nøyaktig som før synken: status, snapshot, verdier og updatedAt. */
+async function forventUrort(d: Dag, laast = "attestert") {
+  const a = await prismaTimer.sheetTimer.findUnique({ where: { id: d.a.id } });
+  expect(a).not.toBeNull();
+  expect(a!.attestertStatus).toBe(laast);
+  expect(a!.attestertSnapshot).toEqual(SNAPSHOT);
+  expect([a!.fraTid, a!.tilTid, Number(a!.timer), a!.beskrivelse]).toEqual(["07:00", "11:00", 4, "Attestert"]);
+  expect(a!.updatedAt.toISOString()).toBe(d.a.updatedAt.toISOString());
+}
+async function forventTilleggMaskinUrort(d: Dag, laast = "attestert") {
+  const t = await prismaTimer.sheetTillegg.findUnique({ where: { id: d.tillegg.id } });
+  const m = await prismaTimer.sheetMachine.findUnique({ where: { id: d.maskin.id } });
+  expect(t).not.toBeNull();
+  expect(m).not.toBeNull();
+  expect([t!.attestertStatus, Number(t!.antall), t!.kommentar]).toEqual([laast, 1, "Attestert"]);
+  expect(t!.attestertSnapshot).toEqual(SNAPSHOT);
+  expect([m!.attestertStatus, Number(m!.timer), m!.fraTid, m!.tilTid]).toEqual([laast, 2, "07:00", "09:00"]);
+  expect(m!.attestertSnapshot).toEqual(SNAPSHOT);
+}
+
+async function ryddOpp() {
+  const sedler = await prismaTimer.dailySheet.findMany({ where: { userId: ARB }, select: { id: true } });
+  const sids = sedler.map((s) => s.id);
+  if (sids.length > 0) {
+    for (const t of ["sheet_timer_forslag", "sheet_rad_historikk", "sheet_machines", "sheet_tillegg", "sheet_utlegg", "sheet_timer"]) {
+      await prismaTimer.$executeRawUnsafe(`DELETE FROM "timer"."${t}" WHERE sheet_id = ANY($1::text[])`, sids);
+    }
+    await prismaTimer.dailySheet.deleteMany({ where: { id: { in: sids } } });
+  }
+  await prismaMaskin.equipment.deleteMany({ where: { id: MASKIN } });
+  await prismaTimer.tillegg.deleteMany({ where: { id: TILLEGG } });
+  await prismaTimer.lonnsart.deleteMany({ where: { id: TL } });
+  await prismaTimer.aktivitet.deleteMany({ where: { id: AKT } });
+  await prisma.activity.deleteMany({ where: { actorUserId: ARB } });
+  await prisma.projectModule.deleteMany({ where: { projectId: P } });
+  await prisma.projectMember.deleteMany({ where: { projectId: P } });
+  await prisma.project.deleteMany({ where: { id: P } });
+  await prisma.organizationSetting.deleteMany({ where: { organizationId: ORG } });
+  await prisma.organizationModule.deleteMany({ where: { organizationId: ORG } });
+  await prisma.organizationMember.deleteMany({ where: { organizationId: ORG } });
+  await prisma.organization.deleteMany({ where: { id: ORG } });
+  await prisma.user.deleteMany({ where: { id: ARB } });
+}
+
+beforeAll(async () => {
+  await ryddOpp();
+  await prisma.user.create({ data: { id: ARB, email: "m2-arbeider@sitedoc.test", name: "Arbeider M2", role: "user" } });
+  await prisma.organization.create({ data: { id: ORG, name: "M2-firma" } });
+  await prisma.organizationMember.create({ data: { userId: ARB, organizationId: ORG, status: "aktiv" } });
+  await prisma.organizationModule.createMany({
+    data: ["timer", "maskin"].map((moduleSlug) => ({ organizationId: ORG, moduleSlug, status: "aktiv" })),
+  });
+  await prisma.organizationSetting.create({ data: { organizationId: ORG, timerRegistreringsmodus: "prosjektkort" } });
+  await prisma.project.create({ data: { id: P, projectNumber: "M2-1", name: "M2 prosjekt", primaryOrganizationId: ORG } });
+  await prisma.projectModule.create({ data: { projectId: P, moduleSlug: "timer", organizationId: ORG, status: "aktiv" } });
+  await prisma.projectMember.create({ data: { userId: ARB, projectId: P, role: "member" } });
+  await prismaTimer.lonnsart.create({
+    data: { id: TL, organizationId: ORG, type: "ordinaer", navn: "Timelønn", erStandardvalg: true, aktiv: true, rekkefolge: 1 },
+  });
+  await prismaTimer.aktivitet.create({ data: { id: AKT, organizationId: ORG, navn: "Anleggsarbeid" } });
+  await prismaTimer.tillegg.create({ data: { id: TILLEGG, organizationId: ORG, navn: "Smuss", type: "avhuking" } });
+  await prismaMaskin.equipment.create({
+    data: { id: MASKIN, organizationId: ORG, kategori: "anleggsmaskin", type: "gravemaskin", internNavn: "Graver", utleieEnhet: "time" },
+  });
+});
+afterAll(ryddOpp);
+
+type SynkData = {
+  hoppetOver?: string[];
+  hoppetOverRader?: { tillegg: string[]; maskin: string[] };
+  rader: { id: string }[];
+};
+const data = (svar: unknown) => (svar as { serverData: SynkData }).serverData;
+
+describe("M2 RETUR — synken på telefonens linjer", () => {
+  it("J2: attestert tillegg og maskin synket endret → hoppetOverRader med begge id-ene, serverradene urørt", async () => {
+    const d = await nyDag();
+    const svar = await synk(
+      sedel(d, {
+        tillegg: [{ id: d.tillegg.id, projectId: P, tilleggId: TILLEGG, antall: 3, kommentar: "Endret", kortId: d.kortId }],
+        maskiner: [{ id: d.maskin.id, projectId: P, vehicleId: MASKIN, timer: 5, fraTid: "07:00", tilTid: "12:00", kortId: d.kortId }],
+      }),
+    );
+    expect(svar.resultat).toBe("ok");
+    expect(data(svar).hoppetOverRader).toEqual({ tillegg: [d.tillegg.id], maskin: [d.maskin.id] });
+    await forventTilleggMaskinUrort(d);
+  });
+
+  it("J5: regel 5 — ny sending etter retur med returnert tillegg → tillegget «pending», dagen sendt", async () => {
+    const dato = nyDato();
+    const sheetId = randomUUID();
+    const kortId = randomUUID();
+    await prismaTimer.dailySheet.create({
+      data: { id: sheetId, clientUuid: sheetId, organizationId: ORG, userId: ARB, registrertAvUserId: ARB, aktivitetId: AKT, dato, status: "returned" },
+    });
+    const t = await prismaTimer.sheetTimer.create({
+      data: { sheetId, aktivitetId: AKT, projectId: P, kortId, lonnsartId: TL, pauseMin: 0, fraTid: "07:00", tilTid: "11:00", timer: 4, attestertStatus: "returnert" },
+    });
+    const tl = await prismaTimer.sheetTillegg.create({
+      data: { sheetId, tilleggId: TILLEGG, projectId: P, antall: 1, kortId, attestertStatus: "returnert" },
+    });
+    const svar = await dag().syncBatch({
+      sedler: [
+        {
+          clientUuid: sheetId, projectId: P, aktivitetId: AKT, dato: iso(dato), status: "sent", pauseMin: 0,
+          timer: [timerRad(t.id, "07:00", "11:00", 4, { kortId, serverVersjon: t.updatedAt.toISOString(), endretLokalt: true })],
+          tillegg: [{ id: tl.id, projectId: P, tilleggId: TILLEGG, antall: 2, kortId }],
+          maskiner: [], utlegg: [],
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        } as any,
+      ],
+    });
+    expect(svar.resultater[0]!.resultat).toBe("ok");
+    expect((await prismaTimer.dailySheet.findUniqueOrThrow({ where: { id: sheetId } })).status).toBe("sent");
+    const etter = await prismaTimer.sheetTillegg.findUniqueOrThrow({ where: { id: tl.id } });
+    expect([etter.attestertStatus, Number(etter.antall)]).toEqual(["pending", 2]);
+  });
+
+  it("S2: ny timer-, tillegg- og maskinlinje på stengt kort → ikke skrevet, meldt i hoppetOver/hoppetOverRader", async () => {
+    const d = await nyDag();
+    const nyTimer = randomUUID();
+    const nyttTillegg = randomUUID();
+    const nyttViaTimer = randomUUID(); // uten kortId — kortet utledes fra timeraden (sheetTimerId)
+    const nyMaskin = randomUUID();
+    const svar = await synk(
+      sedel(d, {
+        timer: [timerRad(nyTimer, "15:00", "16:00", 1, { kortId: d.kortId, endretLokalt: true })],
+        tillegg: [
+          { id: nyttTillegg, projectId: P, tilleggId: TILLEGG, antall: 1, kortId: d.kortId },
+          { id: nyttViaTimer, projectId: P, tilleggId: TILLEGG, antall: 1, sheetTimerId: d.b.id },
+        ],
+        maskiner: [{ id: nyMaskin, projectId: P, vehicleId: MASKIN, timer: 1, fraTid: "15:00", tilTid: "16:00", kortId: d.kortId }],
+      }),
+    );
+    expect(svar.resultat).toBe("ok");
+    expect(data(svar).hoppetOver).toContain(nyTimer);
+    expect(data(svar).hoppetOverRader?.tillegg.sort()).toEqual([nyttTillegg, nyttViaTimer].sort());
+    expect(data(svar).hoppetOverRader?.maskin).toEqual([nyMaskin]);
+    expect(await prismaTimer.sheetTimer.findUnique({ where: { id: nyTimer } })).toBeNull();
+    expect(await prismaTimer.sheetTillegg.findUnique({ where: { id: nyttTillegg } })).toBeNull();
+    expect(await prismaTimer.sheetTillegg.findUnique({ where: { id: nyttViaTimer } })).toBeNull();
+    expect(await prismaTimer.sheetMachine.findUnique({ where: { id: nyMaskin } })).toBeNull();
+    await forventUrort(d);
+    await forventTilleggMaskinUrort(d);
+  });
+
+  it("S2 kontroll: ny linje på et åpent kort samme dag skrives som før", async () => {
+    const d = await nyDag();
+    const aapentKort = randomUUID();
+    const nyTimer = randomUUID();
+    const nyttTillegg = randomUUID();
+    const svar = await synk(
+      sedel(d, {
+        timer: [timerRad(nyTimer, "15:00", "16:00", 1, { kortId: aapentKort, endretLokalt: true })],
+        tillegg: [{ id: nyttTillegg, projectId: P, tilleggId: TILLEGG, antall: 1, kortId: aapentKort }],
+      }),
+    );
+    expect(svar.resultat).toBe("ok");
+    expect(data(svar).hoppetOver ?? []).not.toContain(nyTimer);
+    expect(data(svar).hoppetOverRader).toBeUndefined();
+    expect(await prismaTimer.sheetTimer.findUnique({ where: { id: nyTimer } })).not.toBeNull();
+    expect(await prismaTimer.sheetTillegg.findUnique({ where: { id: nyttTillegg } })).not.toBeNull();
+  });
+});
