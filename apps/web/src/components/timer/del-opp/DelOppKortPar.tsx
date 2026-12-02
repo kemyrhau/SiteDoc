@@ -132,3 +132,17 @@ export function KortRolleMerke({ rolle }: { rolle: ParRolle }) {
     </p>
   );
 }
+
+/**
+ * Låst dag (Kenneth 2026-12-02: «jeg hadde foretrukket at de fikk et merke som kun er synlig i UI
+ * når dagen åpnes, gjerne A og B»): kortene står etter hverandre som vanlige kort, med et lite
+ * «Kort A»/«Kort B»-merke (samme ord som utkastet). Ingen side om side, ingen knapper.
+ */
+export function LaastParMerke({ rolle }: { rolle: ParRolle }) {
+  const { t } = useTranslation();
+  return (
+    <span data-laast-par={rolle} className="shrink-0 rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700">
+      {t(rolle === "a" ? "timer.attestering.registrering.kortA" : "timer.attestering.registrering.kortB")}
+    </span>
+  );
+}
