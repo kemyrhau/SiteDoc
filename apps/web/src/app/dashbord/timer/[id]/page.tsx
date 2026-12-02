@@ -105,7 +105,7 @@ import { ReiseKort } from "./ReiseKort";
 import { SlettDeltReise, midnattTekst } from "@/components/timer/SlettDeltReise";
 import { JobbSkjema, ulagretPaaDagen } from "./JobbSkjema";
 import { KORT_RADER, KortLeggTil, KortMal, KortRad, KortTom, useKortEtikett } from "@/components/timer/kort";
-import { AngreDelOpp, DelOppKnapp, DelOppKortPar, DelOppVindu, FlyttTilKort, KortRolleMerke, DeltMerke, useDelOppPar, type DelOppParTilstand, type FlyttMengde, type ParRolle, type DeltOppslag, type DeltLinjeServer, finnDelt } from "@/components/timer/del-opp";
+import { AngreDelOpp, DelOppKnapp, DelOppKortPar, DelOppVindu, FlyttTilKort, KortRolleMerke, LaastParMerke, DeltMerke, useDelOppPar, type DelOppParTilstand, type FlyttMengde, type ParRolle, type DeltOppslag, type DeltLinjeServer, finnDelt } from "@/components/timer/del-opp";
 import { flyttMaalNavn, velgFlyttMaal, type FlyttMaal } from "@/components/attestering/attestering-tabell";
 import type { Eco } from "@/components/attestering/RegistreringPanel";
 import { TimeradVelger, useTimeradValg } from "./TimeradVelger";
@@ -1232,6 +1232,7 @@ export default function DagsseddelDetaljSide() {
       onRedigerVare: (v: KortVare) => setVareModal({ projectId: v.projectId, rad: v }),
       // Leveranse (b) valg 2: «Del opp», merket og flytt i dagskortet — samme familie som prosjektkortet.
       delOpp: delOppOppsett,
+      laastParRolle,
       parDagen: delPar.par.length > 0 ? lagParDagen() : null,
       jobbFor,
       flytt: dagFlytt,
@@ -1619,6 +1620,9 @@ export default function DagsseddelDetaljSide() {
         pakk: (radType, radId, kortId, el, mengde, koblet) =>
           iPar(jobbFor(kortId), radType, radId, `${radType}:${radId}`, el, mengde, koblet),
       };
+  // Låst dag (Kenneth 2026-12-02): delte kort står som vanlige kort i tidsrekkefølge, men med et lite
+  // «Kort A»/«Kort B»-merke (`LaastParMerke`). Paret fra serveren (`synligePar`), bare i UI.
+  const laastParRolle = erRedigerbar ? undefined : delPar.rolleFor;
   const delOppOppsett: DelOppOppsett | null =
     erRedigerbar && sheet?.organizationId
       ? {
@@ -2089,6 +2093,7 @@ export default function DagsseddelDetaljSide() {
           }}
           onSend={sendMedPauseSporsmaal}
           delOpp={delOppOppsett}
+          laastParRolle={laastParRolle}
         />
         </DeltAvProvider>
         </LagtTilProvider>
@@ -2119,8 +2124,8 @@ export default function DagsseddelDetaljSide() {
       {/* Topp-sum — tre-veis trafikklys relativt til dagsnorm (paritet m/ mobil
           SummeringsBanner). Rund KUN for farge (nærmeste 15 min, T.5-konsistent);
           vist tall uendret. grønn = treffer · gul = over · blå = under (akseptert). */}
+      {/* B92 (Kenneth 2026-12-02): dagssummen står også på sendt, returnert og attestert dag. */}
       {!prosjektkortModus &&
-        erRedigerbar &&
         (() => {
           // Post 2026-11-14 (7) punkt 6: dekningen måles på arbeid UTEN reise
           // (samme regel som prosjektkortet og maskin-kontrollen); reise vises
@@ -2750,9 +2755,12 @@ function ProsjektkortSamleside({
   onSlettKort,
   onSend,
   delOpp,
+  laastParRolle,
 }: {
   /** «Del opp» for arbeideren (2026-11-30); null = ingen (f.eks. låst dag). */
   delOpp: DelOppOppsett | null;
+  /** Låst dag: rollen et delt kort har i paret («Kort A»/«Kort B»-merket), ellers undefined. */
+  laastParRolle?: (kortId: string | null | undefined) => ParRolle | null;
   jobbKort: JobbKortData[];
   /** Prosjekter lagt til på dagen uten jobb ennå — tomt kort med «+ Timer». */
   tommeProsjektKort: string[];
@@ -2953,6 +2961,7 @@ function ProsjektkortSamleside({
                 onVelgKort(aapen ? null : jobb.kortId);
               }}
               manglerBeskrivelse={manglerJobber.includes(jobb.kortId)}
+              parMerke={parRolle === null ? (laastParRolle?.(jobb.kortId) ?? null) : null}
             >
               {parRolle && (
                 // Runde 22 (c1): parets hode — Kort A/B, «Delt» og «Angre del opp» synlig, ikke gjemt nederst.
@@ -3213,9 +3222,9 @@ function ProsjektkortSamleside({
         )}
       </div>
 
-      {/* Bunnlinje — sum i dag + innsending pr. dag. */}
-      {erRedigerbar && (
-        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-gray-200 bg-white p-4">
+      {/* Bunnlinje — sum i dag + innsending pr. dag. B92 (Kenneth 2026-12-02): summen står også på
+          sendt, returnert og attestert dag; knappene bare på redigerbar dag. */}
+      <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-gray-200 bg-white p-4">
           <span className={`h-2.5 w-2.5 rounded-full ${prikk}`} aria-hidden />
           <span className="text-sm text-gray-700">
             {t("timer.prosjektkort.sumArbeid", {
@@ -3228,6 +3237,7 @@ function ProsjektkortSamleside({
               ` · ${t("timer.prosjektkort.sumReise", { timer: formaterTimer(dag.reise) })}`}
             {` · ${t("timer.prosjektkort.sumTotalt", { timer: formaterTimer(dag.totalt) })}`}
           </span>
+          {erRedigerbar && (
           <div className="ml-auto flex gap-2">
             {kanSlette && (
               <Button variant="secondary" onClick={onSlett} disabled={sletter}>
@@ -3270,13 +3280,13 @@ function ProsjektkortSamleside({
               </Button>
             </KnappMedForklaring>
           </div>
-          {sendSperret && manglerJobber.length > 0 && (
+          )}
+          {erRedigerbar && sendSperret && manglerJobber.length > 0 && (
             <p className="w-full text-sm text-red-600" role="alert">
               {t("timer.prosjektkort.sendSperretBeskrivelse")}
             </p>
           )}
-        </div>
-      )}
+      </div>
     </section>
   );
 }
@@ -3300,8 +3310,11 @@ function JobbKortRamme({
   onVelg,
   stiplet,
   manglerBeskrivelse,
+  parMerke = null,
   children,
 }: {
+  /** Låst dag: «Kort A»/«Kort B» på et kort fra en deling (Kenneth 2026-12-02). */
+  parMerke?: ParRolle | null;
   tittel: string;
   undertittel?: string;
   /** null = samlekortet (ingen byggeplass/underprosjekt i hodet). */
@@ -3436,6 +3449,7 @@ function JobbKortRamme({
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <span className="truncate text-sm font-semibold text-gray-900">{tittel}</span>
+            {parMerke && <LaastParMerke rolle={parMerke} />}
             {status === "returnert" && (
               <span className="rounded bg-orange-100 px-1.5 py-0.5 text-[10px] font-semibold text-orange-700">
                 {t("timer.prosjektkort.status.returnert")}
@@ -3635,6 +3649,7 @@ function ProsjektGruppe({
   onNyVare,
   onRedigerVare,
   delOpp = null,
+  laastParRolle,
   parDagen = null,
   jobbFor,
   flytt,
@@ -3682,6 +3697,8 @@ function ProsjektGruppe({
   onRedigerVare?: (rad: KortVare) => void;
   // Leveranse (b) valg 2: «Del opp» pr. bøtte, merket «Kort A»/«Kort B», «Angre del opp» og flytt.
   delOpp?: DelOppOppsett | null;
+  // Låst dag (Kenneth 2026-12-02): bøtta til et delt kort får «Kort A»/«Kort B»-merket, ingen knapper.
+  laastParRolle?: (kortId: string | null | undefined) => ParRolle | null;
   // Runde 23 funn 4: dagens linjer for paret, også fra andre prosjektgrupper.
   parDagen?: ParDagen | null;
   jobbFor?: (kortId: string | null | undefined) => JobbKontekst | undefined;
@@ -3820,6 +3837,8 @@ function ProsjektGruppe({
             kortHode={
               delOpp && !iKort ? (
                 <DagskortKortHode bucket={bucket} delOpp={delOpp} jobbFor={jobbFor} erRedigerbar={erRedigerbar} />
+              ) : laastParRolle && !iKort ? (
+                <LaastBotteMerke bucket={bucket} rolleFor={laastParRolle} />
               ) : null
             }
             ecoId={bucket.ecoId}
@@ -5068,6 +5087,30 @@ function DagskortParKort({
  * en dagskort-bøtte — merket «Kort A»/«Kort B» i paret, «Del opp» pr. jobb i bøtta og «Angre del
  * opp». Samme komponenter som prosjektkortet og attesteringen (`del-opp`-familien).
  */
+/**
+ * Låst dag i dagskortet (Kenneth 2026-12-02): bøtta til et kort fra en deling får «Kort A»/«Kort B».
+ * Samme rolle-regel som `DagskortKortHode` (B-bøtta, eller bøtta der A sine arbeidsrader står).
+ */
+function LaastBotteMerke({
+  bucket,
+  rolleFor,
+}: {
+  bucket: EcoBucket;
+  rolleFor: (kortId: string | null | undefined) => ParRolle | null;
+}) {
+  const rolle = bucket.kortB
+    ? "b"
+    : bucket.timer.some((r) => !r.erReise && !erArbeidstidReise(r) && r.attestertStatus !== "erstattet" && rolleFor(r.kortId) === "a")
+      ? "a"
+      : null;
+  if (!rolle) return null;
+  return (
+    <div data-par-hode="" className="mb-2 flex items-center gap-2">
+      <LaastParMerke rolle={rolle} />
+    </div>
+  );
+}
+
 function DagskortKortHode({
   bucket,
   delOpp,
