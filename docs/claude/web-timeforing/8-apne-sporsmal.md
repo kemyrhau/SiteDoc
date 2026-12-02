@@ -16,7 +16,7 @@ B103 og B107 (§ 4.21 D) er åpne; B105, B106 og B108 er avgjort av punkt 1–6 
 B101–B102 (månedsoversikt i attesteringen) står i § 4.20 D, med bilde. Åpne 2026-11-30.
 B88 (sperren mellom to kort attestanten selv kan rette) er besvart med ja 2026-11-24 (§ 8.30).
 B89–B91 (telefonen og GPS-veien) er besvart 2026-11-24 med ja, ja for alle fem regler og ja ([mobil-timeforing-plan.md § 5](../mobil-timeforing-plan.md)).
-**Åpne: B92 og B93.** Begge står i [mobil-timeforing-plan.md § 5](../mobil-timeforing-plan.md) og gjelder også web: B92 (én aktivitet pr. kort, vist i kortets hode) og B93 (attestert linje stengt for arbeideren også på PC). Neste nummer er B94.
+**Åpen: B92** (én aktivitet pr. kort, vist i kortets hode), i [mobil-timeforing-plan.md § 5](../mobil-timeforing-plan.md), gjelder også web. **B93 er besvart ja 2026-12-02:** en attestert linje er stengt for arbeideren på PC og telefon, og arbeideren kan gjenåpne det som er sendt og ikke attestert ennå (samme fil § 5; W-B93). B94–B98 og B111–B118 står i samme fil (§ 9.4, § 10). Neste nummer er B119.
 
 Kontrollspørsmålet om overføring til annet kontor er besvart
 (§ 8.22 punkt 2: «Ja, samme regel»).
