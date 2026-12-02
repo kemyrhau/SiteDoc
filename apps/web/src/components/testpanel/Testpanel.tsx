@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Markering } from "./Markering";
 import { FARGER, TegneLag, useTegning, VERKTØY, type Farge, type Verktøy } from "./Tegning";
-import { aktivtSteg, kanNeste, type Post, type Runde, type Vurdering } from "./schema";
+import { aktivtSteg, kanNeste, type Post, type Runde, type Steg, type Vurdering } from "./schema";
 import { useVert } from "./Vert";
 
 /**
@@ -165,6 +165,24 @@ export function Testpanel() {
   }, [panelEl, høyde]);
 
   const steg = runde ? aktivtSteg(runde) : null;
+
+  // Bla i stegene (Kenneth 2026-12-02: «bla frem og tilbake i agentens teststeg for å analysere hva
+  // som skjedde. pil frem og pil tilbake»). Kun visning: ingen POST, status og kladd røres ikke.
+  // `null` = følg aktivt steg som før.
+  const [visNr, setVisNr] = useState<number | null>(null);
+  const rundeId = runde ? `${runde.runde}:${runde.hash}` : null;
+  useEffect(() => setVisNr(null), [rundeId]);
+  const sortert = runde ? [...runde.steg].sort((a, b) => a.nr - b.nr) : [];
+  const visteSteg = visNr === null ? null : (sortert.find((s) => s.nr === visNr && s.nr !== steg?.nr) ?? null);
+  const pos = visteSteg ? sortert.indexOf(visteSteg) : steg ? sortert.indexOf(steg) : sortert.length;
+  function gåTil(i: number) {
+    const mål = sortert[i];
+    setVisNr(!mål || mål.nr === steg?.nr ? null : mål.nr);
+  }
+  const tilbakeÅpen = pos > 0;
+  // Forbi siste steg: tilbake til «Runden er ferdig» når runden er ferdig, ellers stopp.
+  const fremÅpen = pos < sortert.length - 1 || (!!visteSteg && !steg);
+
   const nøkkel = runde && steg ? kladdNøkkel(runde, steg.nr) : null;
 
   // Nytt steg (eller omlasting) → stegets egen kladd, tom om ingen finnes. Uten aktivt steg
@@ -283,7 +301,31 @@ export function Testpanel() {
           {runde ? (
             <span className="text-gray-600">
               {runde.runde} · <code>{runde.hash.slice(0, 8)}</code> ·{" "}
-              {steg ? `steg ${stegIndeks} av ${antall}` : `${ferdige} av ${antall} ferdig`}
+              <button
+                type="button"
+                aria-label="Forrige steg"
+                title="Forrige steg"
+                disabled={!tilbakeÅpen}
+                onClick={() => gåTil(pos - 1)}
+                className="rounded px-1 font-semibold text-amber-800 hover:bg-amber-100 disabled:text-gray-300"
+              >
+                ‹
+              </button>
+              {visteSteg
+                ? `viser steg ${pos + 1} av ${antall}`
+                : steg
+                  ? `steg ${stegIndeks} av ${antall}`
+                  : `${ferdige} av ${antall} ferdig`}
+              <button
+                type="button"
+                aria-label="Neste steg"
+                title="Neste steg"
+                disabled={!fremÅpen}
+                onClick={() => gåTil(pos + 1)}
+                className="rounded px-1 font-semibold text-amber-800 hover:bg-amber-100 disabled:text-gray-300"
+              >
+                ›
+              </button>
               {klar && <span className="font-medium text-amber-800"> · venter på deg</span>}
             </span>
           ) : (
@@ -374,6 +416,12 @@ export function Testpanel() {
           <div className="flex min-h-0 flex-1 gap-4 overflow-y-auto p-3">
             {!runde ? (
               <p className="text-gray-500">Venter på at agenten legger en runde i aktiv.json …</p>
+            ) : visteSteg ? (
+              <StegVisning
+                steg={visteSteg}
+                tilbakeTekst={steg ? "Tilbake til aktivt steg" : "Tilbake til runden"}
+                onTilbake={() => setVisNr(null)}
+              />
             ) : !steg ? (
               <p className="font-medium text-green-700">
                 Runden er ferdig. Agenten rapporterer til orkestrator.
@@ -546,5 +594,98 @@ export function Testpanel() {
       </div>
     </>,
     vert,
+  );
+}
+
+const KL = { hour: "2-digit", minute: "2-digit" } as const;
+const klokke = (tid: string) => new Date(tid).toLocaleTimeString("nb-NO", KL);
+
+/**
+ * Et tidligere eller senere steg, kun til lesing (bla med ‹ ›). Viser det agenten testet og så,
+ * agentens kommentarer i steget (`agentLogg`) og Kenneths svar. Ingen knapp her endrer noe.
+ */
+function StegVisning({ steg, tilbakeTekst, onTilbake }: { steg: Steg; tilbakeTekst: string; onTilbake: () => void }) {
+  const svar = steg.kenneth;
+  return (
+    <div data-testid="testpanel-bla" className="flex min-w-0 flex-1 gap-4">
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <div>
+          <div className="text-xs font-semibold uppercase text-gray-500">Hva agenten tester</div>
+          <div>{steg.hvaTestes}</div>
+          {steg.handling && <div className="font-bold text-gray-900">{steg.handling}</div>}
+        </div>
+        <div>
+          <div className="text-xs font-semibold uppercase text-gray-500">Forventet</div>
+          <div className="font-bold text-gray-900">{steg.forventet}</div>
+        </div>
+        <div>
+          <div className="text-xs font-semibold uppercase text-gray-500">Agenten så</div>
+          {steg.agentSa ? (
+            <div>
+              {steg.agentSa}
+              {steg.agentVurdering && (
+                <span
+                  className={`ml-2 rounded px-1.5 text-xs font-semibold ${
+                    steg.agentVurdering === "godkjent" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"
+                  }`}
+                >
+                  {steg.agentVurdering === "godkjent" ? "Agent: godkjent" : "Agent: avvik"}
+                </span>
+              )}
+            </div>
+          ) : (
+            <div className="italic text-gray-500">
+              {steg.status === "klar" ? "Steget er ikke startet." : "Ingenting registrert."}
+            </div>
+          )}
+        </div>
+        {steg.agentLogg && steg.agentLogg.length > 0 && (
+          <div>
+            <div className="text-xs font-semibold uppercase text-gray-500">Agentens kommentarer</div>
+            <ul data-testid="testpanel-agentlogg" className="text-amber-800">
+              {steg.agentLogg.map((l, i) => (
+                <li key={`${l.tid}-${i}`}>
+                  <span className="text-gray-500">{klokke(l.tid)}</span> {l.tekst}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+      <div className="flex w-80 shrink-0 flex-col gap-2">
+        <div className="text-xs font-semibold uppercase text-gray-500">Ditt svar</div>
+        {svar ? (
+          <div data-testid="testpanel-bla-svar" className="flex flex-col gap-1">
+            <span
+              className={`self-start rounded px-1.5 text-xs font-semibold ${
+                svar.vurdering === "godkjent" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"
+              }`}
+            >
+              {svar.vurdering === "godkjent" ? "Godkjent" : "Avvik"} · {klokke(svar.tid)}
+            </span>
+            {svar.merknad && <div>Merknad: {svar.merknad}</div>}
+            {svar.forbedring && <div>Forbedring: {svar.forbedring}</div>}
+          </div>
+        ) : (
+          <div className="italic text-gray-500">Ikke besvart.</div>
+        )}
+        {steg.forbedringer && steg.forbedringer.length > 0 && (
+          <ul className="text-xs text-gray-600">
+            {steg.forbedringer.map((f) => (
+              <li key={f.tid}>
+                {klokke(f.tid)} {f.tekst}
+              </li>
+            ))}
+          </ul>
+        )}
+        <button
+          type="button"
+          onClick={onTilbake}
+          className="mt-auto rounded bg-amber-600 px-3 py-1.5 font-semibold text-white"
+        >
+          {tilbakeTekst}
+        </button>
+      </div>
+    </div>
   );
 }
