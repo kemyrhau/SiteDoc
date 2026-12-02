@@ -2,7 +2,10 @@
  * Plan § 8.22 L3a (Bilde 2-jobben): regler for jobbskjemaet på dagssiden (prosjektkort-modus).
  * Rene funksjoner — testes uten React. Tidsregnestykket er delt med serveren (`regnJobbTid`).
  */
-import { erGyldigHhmm, hhmmTilMin, lesMidnattDel, tilFraAntall } from "@sitedoc/shared";
+import { erGyldigHhmm, hhmmTilMin, tilFraAntall } from "@sitedoc/shared";
+
+// Forvalget for neste jobb bor i shared (S0, Kenneth 2026-12-02 «B117. ja»).
+export { nyJobbForslag, senesteTilTid, type SkjemaKilde } from "@sitedoc/shared";
 
 export type SkjemaArbeidsrad = {
   id: string;
@@ -33,34 +36,6 @@ export function jobbSkjemaLinjer<R extends SkjemaArbeidsrad>(
     if (erOvertidsart(l1.lonnsartId)) return null;
   }
   return sortert;
-}
-
-/** Seneste til-tid på dagen (alle rader), eller null. O19 pkt 23: del 1 av en reise delt ved
- *  midnatt (slutter 24:00) hoppes over — neste jobb foreslås ikke fra 24:00. */
-export function senesteTilTid(rader: readonly { tilTid: string | null; reiseRegel?: unknown }[]): string | null {
-  return rader
-    .filter((r) => lesMidnattDel(r.reiseRegel)?.del !== 1)
-    .map((r) => r.tilTid)
-    .filter((t): t is string => !!t)
-    .reduce<string | null>((s, t) => (s === null || hhmmTilMin(t) > hhmmTilMin(s) ? t : s), null);
-}
-
-export type SkjemaKilde = "firma" | "forrige";
-
-/**
- * Neste jobb (dagen finnes): Fra = slutten på forrige jobb (ellers firmaets start), Til =
- * firmaets slutt bare når den ligger etter Fra — ellers tom. Pausen er dagens pause på en ny
- * dag og 0 på neste jobb (pausen er tatt i forrige jobb). Kilden vises som merke.
- */
-export function nyJobbForslag(a: {
-  sisteTil: string | null;
-  firmaStart: string;
-  firmaSlutt: string;
-  firmaPauseMin: number;
-}): { fraTid: string; tilTid: string; pauseMin: number; kilde: SkjemaKilde } {
-  const fraTid = a.sisteTil ?? a.firmaStart;
-  const tilTid = hhmmTilMin(a.firmaSlutt) > hhmmTilMin(fraTid) ? a.firmaSlutt : "";
-  return { fraTid, tilTid, pauseMin: a.sisteTil ? 0 : a.firmaPauseMin, kilde: a.sisteTil ? "forrige" : "firma" };
 }
 
 /** Pausefeltet som heltall minutter; tomt = 0, ugyldig = NaN (valideres av `validerJobbTid`). */

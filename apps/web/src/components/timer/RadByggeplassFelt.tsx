@@ -7,8 +7,8 @@ import {
   byggeplassErEndret,
   byggeplasserForProsjekt,
   velgStandardByggeplass,
-  type ByggeplassValg,
-} from "@/lib/timerByggeplass";
+  type TimerByggeplassValg as ByggeplassValg,
+} from "@sitedoc/shared";
 import { SokbarNedtrekk } from "@/components/timer/SokbarNedtrekk";
 
 /**

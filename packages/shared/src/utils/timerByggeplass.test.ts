@@ -6,7 +6,7 @@ import {
   byggeplassErEndret,
   byggeplassPayload,
   radByggeplassLinje,
-} from "../timerByggeplass";
+} from "./timerByggeplass";
 
 const A1 = { id: "a1", projectId: "A", name: "Lab 16" };
 const A2 = { id: "a2", projectId: "A", name: "Lab 17" };

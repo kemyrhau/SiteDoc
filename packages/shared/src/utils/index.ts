@@ -816,3 +816,27 @@ export type { TilleggUtenProsjektGrunn } from "./tilleggProsjektkrav";
 export type { TilleggProsjektkrav } from "./tilleggProsjektkrav";
 export { sisteTimerad } from "./sisteTimerad";
 export type { SisteTimeradRad } from "./sisteTimerad";
+// S0 (Kenneth 2026-12-02 «B117. ja»): timerlogikk flyttet fra web, så telefonen kan bruke samme regler.
+export { tallLokale, formaterTimer, formaterMengde, formaterBelop, tallICelle } from "./tallformat";
+export {
+  standardAktivitetId,
+  byggeplassForRegistrering,
+  standardRegistrerDato,
+  gyldigRegistrerDato,
+  senesteTilTid,
+  nyJobbForslag,
+} from "./timerForvalg";
+export type { SkjemaKilde } from "./timerForvalg";
+export {
+  byggeplasserForProsjekt,
+  velgStandardByggeplass,
+  byggeplassErEndret,
+  byggeplassPayload,
+  radByggeplassLinje,
+  foreslaByggeplassVedProsjektbytte,
+} from "./timerByggeplass";
+export type { TimerByggeplassValg } from "./timerByggeplass";
+export { fordelPaaTimerad, botteNokkel, harInnhold } from "./fordelPaaTimerad";
+export type { TimeradInnhold, TimeradFordeling } from "./fordelPaaTimerad";
+export { KORT_RADER, KORT_RAD_NOKKEL, kortLinjerPerRad } from "./kortMal";
+export type { KortRadNavn, KortLinjeAv } from "./kortMal";

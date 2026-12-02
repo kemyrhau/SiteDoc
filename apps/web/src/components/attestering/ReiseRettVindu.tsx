@@ -6,7 +6,7 @@ import { Button, Modal } from "@sitedoc/ui";
 import { effektiveTimerFraSpenn } from "@sitedoc/shared";
 import { trpc } from "@/lib/trpc";
 import { rundTilNarmeste } from "@/lib/tidsrunding";
-import { byggeplasserForProsjekt, velgStandardByggeplass } from "@/lib/timerByggeplass";
+import { byggeplasserForProsjekt, velgStandardByggeplass } from "@sitedoc/shared";
 import { RadByggeplassFelt } from "@/components/timer/RadByggeplassFelt";
 import { reiseHavnerI, type ReiseHavnerAnnenRad } from "@/hooks/useManuellReiseWeb";
 import { UnderprosjektValg, tillatteLonnsarter } from "./RegistreringPanel";

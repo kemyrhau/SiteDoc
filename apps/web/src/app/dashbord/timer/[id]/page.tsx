@@ -43,7 +43,7 @@ import {
 } from "@/lib/registrerTimer";
 import { MaskinVelger } from "@/components/timer/MaskinVelger";
 import { KortVareforbrukModal } from "@/components/timer/KortVareforbrukModal";
-import { botteNokkel, fordelPaaTimerad, harInnhold, type TimeradInnhold } from "./fordelPaaTimerad";
+import { botteNokkel, fordelPaaTimerad, harInnhold, type TimeradInnhold } from "@sitedoc/shared";
 import { VareVelger, type VareValg } from "@/components/varelager/VareVelger";
 import {
   RadByggeplassFelt,
@@ -55,8 +55,8 @@ import {
   foreslaByggeplassVedProsjektbytte,
   radByggeplassLinje,
   velgStandardByggeplass,
-  type ByggeplassValg,
-} from "@/lib/timerByggeplass";
+  type TimerByggeplassValg as ByggeplassValg,
+} from "@sitedoc/shared";
 import {
   maskinHoystPerRad,
   maskinForslagFraJobb,
@@ -97,6 +97,8 @@ import {
   reiseUtenforArbeid,
   linjeKanFlyttes,
   annetStedTekst,
+  kortLinjerPerRad,
+  type KortLinjeAv,
 } from "@sitedoc/shared";
 import { dagensProsjekterForst } from "@/lib/reiseProsjekt";
 import { rundTilNarmeste } from "@/lib/tidsrunding";
@@ -2584,13 +2586,8 @@ type KortVare = {
 };
 
 // w3a: én linje i et kort (delt `grupperPaaKort`).
-type KortLinje =
-  | { type: "timer"; rad: TimerRad; maskiner: MaskinRad[]; varer: KortVare[] }
-  | { type: "maskin"; rad: MaskinRad }
-  | { type: "vare"; rad: KortVare }
-  | { type: "tillegg"; rad: TilleggRad }
-  | { type: "utlegg"; rad: UtleggRad }
-  | { type: "reise"; rad: TimerRad };
+// Linjetypen bor i shared (S0, `kortLinjerPerRad`): timerad, maskin, vare, tillegg, utlegg, reise.
+type KortLinje = KortLinjeAv<TimerRad, MaskinRad, KortVare, TilleggRad, UtleggRad>;
 
 type SkjemaOppsett = Omit<React.ComponentProps<typeof JobbSkjema>, "rader47">;
 
@@ -2860,19 +2857,9 @@ function ProsjektkortSamleside({
 
   // § 8.22 L3a rad 4–7: dagens linjer med blyant og vinduer, og lenken for en ny linje.
   const rader47For = (k: JobbKortData, jobb: JobbKontekst) => {
-    const maskiner = k.linjer.flatMap((l): KortLinje[] =>
-      l.type === "maskin" ? [l] : l.type === "timer" ? l.maskiner.map((rad) => ({ type: "maskin", rad })) : [],
-    );
-    const varer = k.linjer.flatMap((l): KortLinje[] =>
-      l.type === "vare" ? [l] : l.type === "timer" ? l.varer.map((rad) => ({ type: "vare", rad })) : [],
-    );
-    // O14 pkt 5: arbeidstid-reisen står her som reiselinje (maskin og vare på den står i 4 og 5).
-    const reise = k.linjer.flatMap((l): KortLinje[] =>
-      l.type === "reise" ? [l] : l.type === "timer" && erArbeidstidReise(l.rad) ? [{ type: "reise", rad: l.rad }] : [],
-    );
-    // Runde 22 (c2): kortmalens rader — 6 Tillegg og 7 Utlegg hver for seg, 8 Reise sist.
-    const tillegg = k.linjer.filter((l) => l.type === "tillegg");
-    const utlegg = k.linjer.filter((l) => l.type === "utlegg");
+    // Linjene fordelt på radene 4–8 (shared `kortLinjerPerRad`, S0): arbeidstid-reisen står som
+    // reiselinje (O14 pkt 5); 6 Tillegg og 7 Utlegg hver for seg, 8 Reise sist (runde 22 c2).
+    const { maskiner, varer, reise, tillegg, utlegg } = kortLinjerPerRad(k.linjer, erArbeidstidReise);
     const blokk = (linjer: KortLinje[], lenkeTekst: string | null, onLenke: () => void) => (
       <>
         {linjer.length > 0 && renderLinjer(linjer, jobb)}

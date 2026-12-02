@@ -34,7 +34,7 @@ import { trpc } from "@/lib/trpc";
 import { formaterTimer } from "@/lib/tallformat";
 import { KnappMedForklaring } from "@/components/KnappMedForklaring";
 import { RadByggeplassFelt, useRadByggeplass } from "@/components/timer/RadByggeplassFelt";
-import { byggeplasserForProsjekt, velgStandardByggeplass, type ByggeplassValg } from "@/lib/timerByggeplass";
+import { byggeplasserForProsjekt, velgStandardByggeplass, type TimerByggeplassValg as ByggeplassValg } from "@sitedoc/shared";
 import {
   reiseHavnerI,
   useManuellReiseWeb,
