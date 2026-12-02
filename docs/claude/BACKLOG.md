@@ -51,6 +51,10 @@ allerede har.**
 
 **Form:** én målerunde (lesing, ingen kode) som leverer en funnliste pr. spørsmål med fil:linje, dagens atferd og konsekvens; deretter legger orkestrator fram vedtakspunkter for Kenneth. Ingen retting før vedtak. Testdata: to testfirma i lokaltest, aldri prod.
 
+### 🟢 LAV PRIORITET — TO SMÅFUNN FRA RUNDE 27 (Kenneth 2026-12-02: «backlogg lav prioritet», tas sammen med noe annet)
+1. **«Rediger arbeid» (attesteringens sedelside, `RedigerRadModal`):** timer- og maskintimefeltene viser «4»/«2,3», ikke «4,00»/«2,30» som desimalregelen sier (`lib/tallformat.ts`). «høyst»-teksten er alt riktig. Tas sammen med pkt. 2.
+2. **«Prosjektinnstillinger» for vanlig arbeider:** valget står gråtonet i prosjektets ⋮-meny (som før `bc1b11c7`), ikke skjult. Avgjøres/rettes sammen med pkt. 1.
+
 ## 🔴 FORTSATT EKTE — målt ikke bygget, to søkeformer hver
 
 **Blokkerer pilot i felt:**
