@@ -2,7 +2,7 @@
 name: mobil-timeforing-plan
 description: Plan for timeføring på telefonen i begge firmamoduser (prosjektkort og dagskort) så den virker likt med web, for GPS-dagen («Start dag» → «Slutt dag» → «Bekreft dagen») så den lager de samme kortene med få trykk, og for PSI og innsjekk. Dagens telefon er målt i § 2 (MW, MK, MP, MG, MS, PS, MD, GJ). Manuell føring står i § 3 (prosjektkort § 3.1–3.3, dagskort § 3.4), GPS-dagen og PSI i § 4, rekkefølgen med grenser pr. ordre i § 6, vinduene i § 9 og alle åpne spørsmål samlet i § 10. Ingen kode er bestilt.
 sist_verifisert_mot_kode: 2026-12-02 (hele § 2 og § 9.6 på nytt: develop @ `c56fcf97`, lik prod `d902fe78` i `apps` og `packages`; rader som bare har flyttet seg, har gamle linjenumre, se § 2. § 9.1–9.5: develop @ `967c4fd2`. Alt er lest, ikke kjørt)
-eier: fabel (plan) — orkestrator gater; Kenneth har besvart B89–B91 (2026-11-24) og B110 (2026-11-30); åpne: B92–B98 og B111–B117 (§ 10)
+eier: fabel (plan) — orkestrator gater; Kenneth har besvart B89–B91 (2026-11-24) og B110 (2026-11-30); B93 ja (2026-12-02); åpne: B92, B94–B98 og B111–B118 (§ 10)
 status: 🟡 2026-12-02, revisjon 3 — målt på nytt og utvidet etter Kenneths ordre 2026-12-02 (dagskort-modus, GPS-dag med få trykk, PSI). FORSLAG; ingenting er bestilt eller bygget. «Mobil venter på web» (2026-11-20) er lest som oppfylt av Kenneths ord 2026-12-02 («Vi mangler dette på telefon»).
 ---
 
@@ -49,13 +49,15 @@ Kortet er stedet (prosjekt, byggeplass, underprosjekt), og aktiviteten er hva so
 5. **PSI og innsjekk er ikke koblet til timer** (PS5). Innsjekk og PSI krever nett (PS1, PS4). **Feil:** Hjem viser
    aldri PSI-kortet og innsjekken, fordi appen leser `m.active` og serveren sender `status` (PS2).
 6. **🔴 Serveren beskytter ikke attesterte rader fra telefonen.** `syncBatch` lager rader på nytt som «venter» (AV2 i
-   web § 3.4, MP8). Det må rettes før telefonen sender mer (V0, § 6).
+   web § 3.4, MP8). Det må rettes før telefonen sender mer (V0, § 6). PC-veiene sperrer heller ikke (AV1);
+   B93 ja retter det (W-B93).
 7. **Mye kan gjenbrukes, men ikke alt er delt.** Kort-id, gruppering, pause, overtidsforslag og «Del opp»-fordelingen
    ligger i `packages/shared` og brukes alt av telefonen (GJ1). Tallformat, forvalg og kortmalens rader ligger bare på
    web og må flyttes til shared først (GJ4–GJ7, S0).
 
 **Kenneths svar:** B89 ja, B90 ja for alle fem regler, B91 ja (2026-11-24); B110 ja (2026-11-30).
-**Åpent:** B92–B98 og B111–B117, samlet i § 10.
+**B93 ja** (2026-12-02): attestert linje stengt på PC og telefon; det som ikke er attestert, kan arbeideren
+gjenåpne. **Åpent:** B92, B94–B98 og B111–B118, samlet i § 10.
 
 ## 1. Eksempeldagen — brukes i hele planen
 
@@ -275,7 +277,7 @@ linje. Telefonen i dag legger smusstillegget og en vare uten timelinje på kort 
 | **Fravær** | Ingen føring funnet (MP17) | Eget fraværskort | Telefonen har mer enn PC | Uendret. Meldt til web-planen |
 | **Gjenåpne sendt dag** | «Gjenåpne» | «Gjenåpne», krever nett | Ingen | Uendret |
 | **Slett linje, kort, dag** | Viser hva som blir slettet først | Bekreftelse uten oversikt (MP19) | Ingen oversikt på telefonen | M6 |
-| **Retting etter retur** | Gult banner, «returnert» og «attestert» på kortet. Jobbskjemaet er stengt for et attestert kort, men blyanten på linja virker (MP8) | Gult banner for hele dagen; ingen merke pr. kort; alle linjer kan endres og mister «attestert» (MP8) | Telefonen kjenner ikke linjas status; PC-en har et hull | M2, M1, **B93** |
+| **Retting etter retur** | Gult banner, «returnert» og «attestert» på kortet. Jobbskjemaet er stengt for et attestert kort, men blyanten på linja virker (MP8) | Gult banner for hele dagen; ingen merke pr. kort; alle linjer kan endres og mister «attestert» (MP8) | Telefonen kjenner ikke linjas status; PC-en har et hull | W-B93, M2, M1 (B93 ja) |
 | **Merker og varsler** | «Mangler beskrivelse», «returnert», «attestert», «Korrigert av», overlappvarsel, maskinførerbevis | «Mangler beskrivelse», overlappvarsel, maskinførerbevis, synk-merker | Mangler «returnert», «attestert», «Korrigert av» (MP18) | M2 (= w15gm) |
 | **Overlapp PC ↔ telefon** | Banner; forslag fra telefonen kan velges | Konflikt-banner med sammenligning | Ingen | Uendret |
 | **Varer uten nett** | — | Endre, slette og flytte en sendt vare krever nett (MP13) | Bryter «må virke uten nett» | M7 |
@@ -289,7 +291,7 @@ Dagskort-modus står i § 3.4.
 | 1. Dagen er eldre enn firmaets grense for etterføring | Stoppes | Lagres | Synken avviser dagen |
 | 2. Sending uten arbeidslinje eller uten «Hva gjorde du?» | Serveren stopper | Bare appen stopper | Synken avviser sendingen |
 | 3. Fravær over dagsnormen | Stoppes | Lagres, appen får et flagg | Synken avviser dagen |
-| 4. Endring av en linje attestanten har attestert | Jobbskjemaet stopper. Blyanten på linja lagrer, og linja står som «attestert» (MP8) | Linja skrives på nytt og står som «venter»; maskin og tillegg mister «attestert» ved hver ny sending (MP8, antatt) | Synken skriver aldri om en attestert linje. Hva som skjer når arbeideren har endret den, følger **B93** |
+| 4. Endring av en linje attestanten har attestert | Jobbskjemaet stopper. Blyanten på linja lagrer, og linja står som «attestert» (MP8) | Linja skrives på nytt og står som «venter»; maskin og tillegg mister «attestert» ved hver ny sending (MP8, antatt) | En attestert linje kan ikke endres eller slettes fra PC eller telefon; serveren avviser, og synken skriver den aldri om (B93 ja). Arbeideren ber attestanten sende den tilbake |
 | 5. Ny sending etter retur | Returnerte linjer settes til «venter»; attesterte beholdes | Linjene telefonen skriver, blir «venter» uansett; de den ikke skriver, beholder «returnert» (MP8, antatt) | Som `send`: returnerte linjer til «venter», attesterte beholdes |
 
 En avvist dag står som kladd på telefonen med rødt banner «Avvist» og grunnen (banneret finnes,
@@ -313,7 +315,7 @@ som webens dagskort, med de samme vinduene (§ 9) og kortmalens rader.
 | **Overtid** | Klienten deler med to kall (AV3) | Deler ved «Lagre» (MD8) | Uendret i D1. AV3 er en serversak | — |
 | **Del opp** | Kortene A og B | ✂-splitt (MD9) | Kortene A og B (§ 9.6) | M5 |
 | **Tall** | Desimalregelen (`tallformat.ts`) | Egen formatering (GJ4) | Felles regel fra shared, følger **B117** | S0 |
-| **Attestert linje** | Kan endres (AV1) | Skrives om som «venter» (AV2) | Synken rører aldri en attestert linje | V0, M1 |
+| **Attestert linje** | Kan endres (AV1) | Skrives om som «venter» (AV2) | Stengt; serveren avviser (B93 ja) | V0, W-B93, M1 |
 
 **Ikke med i D1:** fravær på PC, sammenslåing av dagskort-rader til ett kort (AV4, **B116**), og overtid på serveren
 (AV3).
@@ -435,7 +437,7 @@ dagens "start dag"»*.
 | Spørsmål | Svar | Ført inn |
 |---|---|---|
 | **B89** — ny dag og ny jobb på telefonen som på PC | **Ja.** Kortet er ikke tomt: telefonen fyller inn det samme som web (MW1–MW4) | § 3.1 steg 1 og 8; M4 |
-| **B90** — serveren stopper telefonen på de samme reglene som PC-en | **Ja, alle fem** | § 3.3; M1. Regel 4 er rettet (MP8) og følger B93 |
+| **B90** — serveren stopper telefonen på de samme reglene som PC-en | **Ja, alle fem** | § 3.3; M1. Regel 4 følger B93 ja (2026-12-02) |
 | **B91** — merke for tid foreslått av telefonen og rettet av arbeideren | **Ja** | § 4.3 punkt 5; G3 |
 
 **Lesning, ikke spørsmål — si fra hvis du mente noe annet:** «Jeg kan ikke føre på 4 timer» er lest som at du skal
@@ -464,27 +466,36 @@ Bilde: [`skisser-mobil-timeforing/b92-b93.png`](skisser-mobil-timeforing/b92-b93
 **Anbefaling: ja.** Det er det du beskriver («prosjekt/byggeplass/underprosjekt → aktivitet»), og det gjør
 kostnaden lesbar pr. aktivitet uten nytt felt i databasen. Leveransen heter AK1 (§ 6) og rører PC, telefon og server.
 
-### B93 — Skal en attestert linje være stengt for arbeideren også på PC?
+### B93 — Attestert linje stengt for arbeideren, også på PC — **besvart 2026-12-02: ja**
 
-Gjelder arbeiderens egen dag med status returnert, der attestanten har attestert noen linjer og returnert andre.
-Bilde: samme fil, høyre halvdel.
+> **Kenneth 2026-12-02, ordrett:** *«ja, B93 ja -> arbeideren må be attestant om å sende tilbake for redigering -> arbeider kan gjenåpne timerad som enda ikke er attestert, men sendt inn til attesteringskø»*
 
-- **I dag, PC:** kortet med en attestert linje vises som linjer i stedet for skjema. Blyanten og søppelkassa står på
-  den attesterte linja. Retter du tiden med blyanten, lagres endringen, og linja står fortsatt som «attestert».
-  Attestanten får ikke vite det (MP8). Det gjelder timelinjer, reise, maskin og tillegg. Varer er stengt.
-- **I dag, telefon:** alle linjer kan endres, og ved ny sending står de som «venter» (MP8, antatt).
-- **Ved ja:** en attestert linje har ingen blyant og ingen søppelkasse, på PC og på telefonen. Serveren avviser
-  endring og sletting fra begge. Arbeideren retter de returnerte og ventende linjene. Må en attestert linje
-  rettes, gjenåpner attestanten den (↺ finnes), og da er den ventende. Dette er regel 4 i B90.
-- **Ved nei:** PC som i dag. Regel 4 blir da for telefonen det PC-en gjør: endringen lagres, og linja står som
-  «attestert».
+Gjelder arbeiderens egen dag med en eller flere linjer attestanten har attestert. Bilde: samme fil, høyre halvdel
+(skissen viser spørsmålet, ikke svaret).
 
-**Anbefaling: ja.** En attestert linje som endres uten at attestanten ser det, er lønn utbetalt på noe annet enn det
-som ble attestert.
-
-**Målt på nytt 2026-12-02 @ `c56fcf97`: uendret.** PC-delen er AV1 og telefondelen AV2 i
-[web § 3.4](web-timeforing/3-malt-mot-koden.md). Lønnseksporten leser radens verdier, ikke snapshot, så en endret
-attestert rad eksporteres som attestert. Telefondelen (AV2) rettes i V0 uansett svar; B93 avgjør PC-delen.
+- **Vedtatt:** en attestert linje har ingen blyant og ingen søppelkasse, på PC og på telefonen. Serveren avviser
+  endring og sletting fra alle veier. Må den rettes, ber arbeideren attestanten sende den tilbake (↺ og «Returner»
+  finnes hos attestanten). Dette er regel 4 i B90.
+- **Vedtatt:** arbeideren kan selv gjenåpne det som er sendt til attesteringskøen og ikke attestert ennå.
+- **I dag** (målt @ `c56fcf97`, lest, ikke kjørt):
+  - Rad-prosedyrene dagskortet bruker, sperrer ikke en attestert rad (AV1 i [web § 3.4](web-timeforing/3-malt-mot-koden.md)),
+    og telefonens synk gjør den ventende igjen (AV2). Lønnseksporten leser radens verdier, ikke snapshot.
+  - Gjenåpning finnes bare for hele dagen: «Gjenåpne» på en sendt dag, på web og telefon, setter dagen til kladd og
+    alle rader til «venter» (`D:9711-9790`). Har attestanten attestert én rad, avviser serveren
+    (`D:9740-9755`), og knappen er grå med teksten «be leder returnere» (web `P:1833-1850`; telefon
+    `M/src/components/timer-detalj/prosjektkort/gjenaapne.ts:20`). Telefonen krever nett.
+  - Arbeideren har ingen gjenåpning pr. rad. `gjenaapneRader` (`D:12282`) er attestantens og gjør attesterte rader
+    ventende.
+  - Det finnes ingen funksjon for å be attestanten om retur; det skjer utenfor programmet.
+- **Det som mangler** (W-B93, § 6):
+  1. Én felles vakt i alle rad-prosedyrene mot attestert og erstattet rad (AV1), og ingen blyant og søppelkasse på
+     attestert linje på web.
+  2. Gjenåpning av en sendt dag med delvis attestering: vakten i `D:9740-9755` tas bort, og
+     nullstillingen i `D:9757-9782` hopper over attesterte rader. Da er de ikke-attesterte radene åpne igjen, og de
+     attesterte står attestert og stengt. `send` rører alt i dag bare rader med «returnert» (`D:9663-9690`), så de
+     attesterte står ved ny sending.
+  3. Knappen og teksten på web og telefon følger serveren.
+- **B118** (§ 10) avgjør om gjenåpningen gjelder dagens ikke-attesterte rader samlet eller én rad om gangen.
 
 ## 6. Rekkefølge og grenser pr. ordre
 
@@ -494,11 +505,12 @@ ordre eller venter på svar.
 
 | Leveranse | Innhold | Rører | Avhenger av | Migrering | App | Uten nett | Ikke med |
 |---|---|---|---|---|---|---|---|
-| **V0** (hull) | `syncBatch` skriver aldri om, sletter eller nullstiller en attestert eller erstattet rad (AV2). Test: returnert dag med én attestert linje sendt på nytt fra telefonen; linja står som «attestert» med snapshot | `apps/api` | — | Ingen | Server-deploy; eldre apper tåler svaret | — | PC-prosedyrene (AV1, B93), de fem reglene (M1) |
+| **V0** (hull) | `syncBatch` skriver aldri om, sletter eller nullstiller en attestert eller erstattet rad (AV2). Test: returnert dag med én attestert linje sendt på nytt fra telefonen; linja står som «attestert» med snapshot | `apps/api` | — | Ingen | Server-deploy; eldre apper tåler svaret | — | PC-prosedyrene (W-B93), de fem reglene (M1) |
+| **W-B93** (web + server; orkestrator bestiller som kode) | B93 ja (§ 5): felles vakt mot attestert og erstattet rad i alle rad-prosedyrene (AV1); ingen blyant og søppelkasse på attestert linje på web; gjenåpning av sendt dag med delvis attestering, der attesterte rader står | `apps/api`, `apps/web` | V0. **B118** for gjenåpning pr. rad | Ingen | Server- og web-deploy | — | Telefonens knapper (M2) |
 | **P0** (hull) | Hjem leser `status` for modulene; PSI-kortet og innsjekken vises der PSI er aktiv (PS2). 3D-flagget på samme linje rettes og meldes | `apps/mobile` | — | Ingen | OTA | Uendret | Ny PSI-funksjon (P1) |
 | **S0** | Tallformat, forvalg og kortmalens data flyttes til `packages/shared` (GJ4, GJ5, GJ7). Web bytter import; ingen synlig endring på web | `packages/shared`, `apps/web` | — | Ingen | Web-deploy | — | Bruk på telefonen (D1, M4, G4) |
 | **M8** | Kostnad på rett kort i prosjektkort-modus (§ 3.1). Test: tillegg ført i kort 2 står i kort 2 etter synk | `apps/mobile` | — | Ingen | OTA | Virker | Dagskort (D1) |
-| **M2 + M1** | M2: telefonen viser linjas status og «Korrigert av» (= w15gm); pull-svaret bærer «korrigert av». M1: de fem reglene i § 3.3 for telefonen og én felles statustabell for `send` og synken. Ved B93 ja: PC-prosedyrene avviser endring og sletting av attestert linje (AV1) | `apps/mobile`, `apps/api`, `packages/shared`, `apps/web` (ved B93 ja) | V0. **B93** for PC-delen | Ingen på server; én lokal kolonne | OTA + server-deploy samme dag | Status vises fra siste synk | Dagskort-felt (D1) |
+| **M2 + M1** | M2: telefonen viser linjas status og «Korrigert av» (= w15gm); pull-svaret bærer «korrigert av». M2 viser også at en attestert linje er stengt (ingen blyant, ingen søppelkasse), og «Gjenåpne» følger W-B93. M1: de fem reglene i § 3.3 for telefonen og én felles statustabell for `send` og synken | `apps/mobile`, `apps/api`, `packages/shared` | V0, W-B93 | Ingen på server; én lokal kolonne | OTA + server-deploy samme dag | Status vises fra siste synk | Dagskort-felt (D1) |
 | **M3 + G1** | Reisen i jobbens kort (= w12m), deling over midnatt, maskin uten fra–til i begge moduser (**B98**); GPS-forslaget legger reisen i jobbens kort | `apps/mobile` | Migreringene i MG6 kjørt i prod | Ingen | OTA | Virker | Ny reise i dagskort (D1) |
 | **M4 (+ AK1)** | Kortet som skjema i prosjektkort-modus (§ 3.1 steg 1–14, § 9), med forvalg og kortmal fra S0. AK1 ved **B92** ja | `apps/mobile` (+ `apps/web`, `apps/api` ved AK1) | S0, M3, M8. **B94–B97** | Ingen | OTA (+ server-deploy ved AK1) | Virker | Dagskort (D1), Del opp (M5) |
 | **D1** | Dagskort-modus som web (§ 3.4): «+ Reise», vare, tillegg og utlegg med timerad-velger og «Føres mot», gruppen «Uten prosjekt», samme vinduer som M4 | `apps/mobile` | M4 (samme vinduer), S0 | Ingen | OTA | Virker, unntatt synket vare | Sammenslåing av rader (B116), fravær på PC |
@@ -515,7 +527,7 @@ ordre eller venter på svar.
   `aktivitetId`). Telefonens lokale database endres av kode i appen (`M/src/db/migreringer.ts`).
 - **Bare G5 (og P2) krever nytt app-bygg (EAS).** Resten er TypeScript og går som OTA så lenge det native laget ikke
   endres (`apps/mobile/app.config.js:59-77`).
-- **V0 og P0 er hull, ikke funksjon.** V0 står først fordi hver dag telefonen sender på nytt, kan fjerne «attestert».
+- **W-B93 er Kenneths vedtak 2026-12-02** og bestilles som kode av orkestrator. **V0 og P0 er hull, ikke funksjon.** V0 står først fordi hver dag telefonen sender på nytt, kan fjerne «attestert».
   P0 er en linje.
 - **S0 før M4 og D1,** så telefonen bruker de samme reglene for tall og forvalg som web i stedet for en tredje kopi.
 - **D1 etter M4,** fordi vinduene (§ 9) bygges én gang og brukes i begge moduser. **M5 etter D1,** fordi «Del opp»
@@ -764,8 +776,8 @@ M5 (`apps/api/src/routes/timer/dagsseddel.ts:12394, 12701`). M5 gjelder begge mo
 
 ## 10. Åpne spørsmål — samlet
 
-Står fra før: **B92** (kortets aktivitet, § 5), **B93** (attestert linje stengt på PC, § 5; målt på nytt, uendret),
-**B94–B98** (vinduene, § 9.4). Nye 2026-12-02:
+Står fra før: **B92** (kortets aktivitet, § 5) og **B94–B98** (vinduene, § 9.4). **B93** er besvart ja 2026-12-02
+(§ 5). Nye 2026-12-02:
 
 ### B111 — «Bekreft og send» i ett trykk?
 
@@ -827,3 +839,14 @@ Gjelder web og telefon, dagskort-modus.
 - **Ved ja:** regelen flyttes til shared i S0 og brukes på telefonen.
 - **Ved nei:** tallene kan vises ulikt på PC og telefon.
 - **Anbefaling: ja.**
+
+### B118 — Gjenåpner arbeideren dagens ikke-attesterte rader samlet, eller én rad om gangen?
+
+Gjelder en sendt dag der attestanten har attestert noen rader (B93 ja).
+- **I dag:** «Gjenåpne» gjelder hele dagen og avvises når én rad er attestert (§ 5, B93).
+- **Samlet (dag):** «Gjenåpne» på dagen åpner alle rader som ikke er attestert; dagen blir kladd og går ut av køen
+  til den sendes igjen. De attesterte står attestert og stengt. Liten endring: vakten og nullstillingen i
+  `gjenaapneDagsseddel`.
+- **Én rad:** «Gjenåpne» på hver ikke-attestert rad; resten av dagen står i køen. Krever ny prosedyre for arbeideren og
+  at en dag kan være delvis i køen, noe statusene ikke har i dag.
+- **Anbefaling: samlet.** Det dekker «gjenåpne timerad som enda ikke er attestert» uten en ny tilstand for dagen.
