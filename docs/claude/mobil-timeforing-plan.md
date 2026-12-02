@@ -1,7 +1,7 @@
 ---
 name: mobil-timeforing-plan
 description: Plan for timeføring på telefonen i begge firmamoduser (prosjektkort og dagskort) så den virker likt med web, for GPS-dagen («Start dag» → «Slutt dag» → «Bekreft dagen») så den lager de samme kortene med få trykk, og for PSI og innsjekk. Dagens telefon er målt i § 2 (MW, MK, MP, MG, MS, PS, MD, GJ). Manuell føring står i § 3 (prosjektkort § 3.1–3.3, dagskort § 3.4), GPS-dagen og PSI i § 4, rekkefølgen med grenser pr. ordre i § 6, vinduene i § 9, alle åpne spørsmål samlet i § 10 og skissene av telefonens skjermer med samme funksjon som web @ `511bb243` i § 11. Ingen kode er bestilt.
-sist_verifisert_mot_kode: 2026-12-02 (hele § 2 og § 9.6 på nytt: develop @ `c56fcf97`, lik prod `d902fe78` i `apps` og `packages`; MP8, MW9 og MW10 @ `511bb243`, med `20ebb14f` og `ab16a149` som ikke er i prod; rader som bare har flyttet seg, har gamle linjenumre, se § 2. § 9.1–9.5: develop @ `967c4fd2`. Alt er lest, ikke kjørt)
+sist_verifisert_mot_kode: 2026-12-02 (hele § 2 og § 9.6 på nytt: develop @ `c56fcf97`, lik prod `d902fe78` i `apps` og `packages`; MP8, MW9 og MW10 @ `511bb243`, med `20ebb14f` og `ab16a149`, i prod `7af1f0c0` fra 2026-12-02; rader som bare har flyttet seg, har gamle linjenumre, se § 2. § 9.1–9.5: develop @ `967c4fd2`. Alt er lest, ikke kjørt)
 eier: fabel (plan) — orkestrator gater; Kenneth har besvart B89–B91 (2026-11-24) og B110 (2026-11-30); B92–B98, B111–B118, B120 og B121 (2026-12-02); åpent: geofence-specens B1–B7, B9, B10 og B119 (§ 10)
 status: 🟡 2026-12-02, revisjon 3 — målt på nytt og utvidet etter Kenneths ordre 2026-12-02 (dagskort-modus, GPS-dag med få trykk, PSI). FORSLAG; ingenting er bestilt eller bygget. «Mobil venter på web» (2026-11-20) er lest som oppfylt av Kenneths ord 2026-12-02 («Vi mangler dette på telefon»).
 ---
@@ -49,7 +49,7 @@ Kortet er stedet (prosjekt, byggeplass, underprosjekt), og aktiviteten er hva so
    koster i dag minst fem trykk, og eksempeldagen kan ikke føres riktig der (§ 4.1).
 5. **PSI og innsjekk er ikke koblet til timer** (PS5). Innsjekk og PSI krever nett (PS1, PS4). **Feil:** Hjem viser
    aldri PSI-kortet og innsjekken, fordi appen leser `m.active` og serveren sender `status` (PS2).
-6. **Serveren beskytter attesterte rader** fra PC og telefon (V0 og W-B93 i `20ebb14f`, 🟡 ikke i prod; AV1 og AV2 i
+6. **Serveren beskytter attesterte rader** fra PC og telefon (V0 og W-B93 i `20ebb14f`, i prod `7af1f0c0`; AV1 og AV2 i
    web § 3.4, MP8). Telefonen viser ennå ikke at en linje er stengt; det er M2.
 7. **Mye kan gjenbrukes, men ikke alt er delt.** Kort-id, gruppering, pause, overtidsforslag og «Del opp»-fordelingen
    ligger i `packages/shared` og brukes alt av telefonen (GJ1). Tallformat, forvalg og kortmalens rader ligger bare på
@@ -89,7 +89,7 @@ skilles bare av aktiviteten (Graving og Steinlegging).
 ## 2. Målt mot koden
 
 Develop @ `c56fcf97` (= prod `d902fe78` i `apps` og `packages`), målt på nytt 2026-12-02. MP8, MW9 og MW10 er målt @ `511bb243`
-(W-B93, V0, dagssum og A/B-merke; 🟡 ikke i prod). Rader med nytt innhold er
+(W-B93, V0, dagssum og A/B-merke; i prod `7af1f0c0`). Rader med nytt innhold er
 skrevet om. Rader der bare linjenumrene har flyttet seg (MW2–MW5, MK1, MK2, MK4, MK7, MP1, MP3–MP5, MP7, MP12, MP19, MP20,
 MG1–MG7, MG9–MG13), har gamle numre; innholdet stemmer. MG6 (migreringene i prod) er ikke kontrollert på nytt. Alt er
 lest, ikke kjørt. Det som er antatt, står som **ANTATT**. Forkortelser:
@@ -111,8 +111,8 @@ lest, ikke kjørt. Det som er antatt, står som **ANTATT**. Forkortelser:
 | **MW7** | **Kortets hode** viser prosjekt, byggeplass, klokke fra–til, underprosjekt og merkene «Returnert», «Attestert» og «Mangler beskrivelse». Et par etter «Del opp» viser i tillegg «Kort A»/«Kort B», «Delt» og «↶ Angre del opp». **Aktiviteten vises ikke**; den velges under «Sted og aktivitet». Prosjekt og byggeplass kan byttes i en lagret jobb (`StedVelger`). | `P:3258-3463` (merkene `:3409-3424`), `P:2929-2940`; `J:517-555`; `C/del-opp/StedVelger.tsx:87-152` |
 | **MW8** | **Én linje kan flyttes til et annet kort.** `flyttLinjeTilKort` flytter én maskin-, vare-, tillegg-, utlegg- eller reiselinje til et annet kort samme dag og samme prosjekt; vare, tillegg og maskin kan deles på mengde («flytt y enh → Kort B»). I prosjektkort-modus må alle linjene i begge kortene vente på attestering; i dagskort-modus gjelder det bare paret etter «Del opp». | `D:11282`, `D:11308`; `C/del-opp/FlyttTilKort.tsx:24-209`; `P:1546-1609` |
 
-| **MW9** | **Attestert linje er stengt for arbeideren** (B93 ja, 🟡 `20ebb14f`): se MP8. Meldingen er «Linja er attestert. Be attestanten sende dagen tilbake for redigering.» | `D:2579-2591`; web § 3.1.12 |
-| **MW10** | **Dagssummen og «Kort A»/«Kort B» på låst dag** (🟡 `ab16a149`). Dagssummen står på kladd, sendt, returnert og attestert dag. På sendt og attestert dag står kortene fra en deling som vanlige kort med et lite blått merke «Kort A»/«Kort B», uten knapper. | `P:2127`, `P:3225`, `P:3452`; `C/del-opp/DelOppKortPar.tsx:141`; web § 3.1.13, § 3.2.7 |
+| **MW9** | **Attestert linje er stengt for arbeideren** (B93 ja, `20ebb14f`, i prod `7af1f0c0`): se MP8. Meldingen er «Linja er attestert. Be attestanten sende dagen tilbake for redigering.» | `D:2579-2591`; web § 3.1.12 |
+| **MW10** | **Dagssummen og «Kort A»/«Kort B» på låst dag** (`ab16a149`, i prod `7af1f0c0`). Dagssummen står på kladd, sendt, returnert og attestert dag. På sendt og attestert dag står kortene fra en deling som vanlige kort med et lite blått merke «Kort A»/«Kort B», uten knapper. | `P:2127`, `P:3225`, `P:3452`; `C/del-opp/DelOppKortPar.tsx:141`; web § 3.1.13, § 3.2.7 |
 ### 2.2 Kort, aktivitet og kostnad
 
 | Nr. | Funn | Kode |
@@ -139,7 +139,7 @@ lest, ikke kjørt. Det som er antatt, står som **ANTATT**. Forkortelser:
 | **MP5** | **Reisen.** Telefonen gir aldri reisen kort-id lokalt og sender `null`. Serveren velger kortet (`velgReiseKort`: samme prosjekt **og** samme byggeplass, utreise i første jobb, retur i siste). PC-en viser reisen i jobbens kort. Telefonen viser den i en egen seksjon «Dagen». | `kortIdNormalisering.ts:106-111`; `timerSync.ts:951-952`; `SK/reiseKort.ts:112-141`; `PK/DagSeksjon.tsx:104-167`; `apps/web/src/app/dashbord/timer/[id]/ReiseKort.tsx:556-569` |
 | **MP6** | **Kontroller PC-veien har og synken mangler.** (a) Dag eldre enn firmaets grense: 16 kall til `sjekkAldersgrense` i PC-veiene (det nye er i `tilfoyTilleggUtenProsjekt`, `D:3686`), 0 i synken. Linjenumrene (b)–(e) har flyttet seg; innholdet står. (b) Fra og til er påkrevd: synken avstår. (c) Byggeplass eller underprosjekt som ikke hører til prosjektet: PC-en får feil, synken nuller feltet stille. (d) Fravær over dagsnormen: PC-en får feil, synken lagrer og svarer med et flagg. (e) Timetall som ikke stemmer med fra–til og pause: PC-en får feil, synken regner om. | (a) `D:2816` (b) `D:4740-4745` mot `D:11565-11570` (c) `D:4795-4797` mot `D:10965-11050` (d) `D:4812-4817` mot `D:11777-11785` (e) `D:4897-4905` mot `D:11069-11101` |
 | **MP7** | **Sending.** `send` krever minst én arbeidslinje og «Hva gjorde du?» pr. jobb, og setter returnerte linjer tilbake til «venter». Attesterte linjer beholder «attestert». Telefonen kaller ikke `send`: den setter status lokalt, og synken tar statusen som den er. Appen har egne sperrer for arbeidslinje og beskrivelse, men serveren kontrollerer dem ikke. | `D:7156-7231`, `D:11100-11105`; `PK/useProsjektkortSedel.ts:630-663`; `PK/ProsjektkortDagsoversikt.tsx:1024-1061` |
-| **MP8** | **Attestert linje på en returnert dag (målt @ `511bb243`; 🟡 `20ebb14f`, ikke i prod).** **PC:** en attestert eller erstattet linje har ingen blyant, søppelkasse eller navneklikk. Et kort med én attestert linje har ingen «+», «Del opp» eller «Slett jobben». Serveren avviser endring, sletting, vedlegg og ny linje på kortet (W-B93). **Telefon:** appen lar arbeideren endre linja lokalt. `syncBatch` lar en låst rad stå: timerraden meldes i `hoppetOver`, og telefonen speiler serverens rad; tillegg og maskin står urørt på serveren, og telefonen får `ok` uten å vite det (V0). | PC: `D:2569-2630` (vaktene), `P:2618-2633` (`radLaast`, `kortHarLaastLinje`). Telefon: `D:14607-14618`, `D:14748-14780` |
+| **MP8** | **Attestert linje på en returnert dag (målt @ `511bb243`; `20ebb14f`, i prod `7af1f0c0`).** **PC:** en attestert eller erstattet linje har ingen blyant, søppelkasse eller navneklikk. Et kort med én attestert linje har ingen «+», «Del opp» eller «Slett jobben». Serveren avviser endring, sletting, vedlegg og ny linje på kortet (W-B93). **Telefon:** appen lar arbeideren endre linja lokalt. `syncBatch` lar en låst rad stå: timerraden meldes i `hoppetOver`, og telefonen speiler serverens rad; tillegg og maskin står urørt på serveren, og telefonen får `ok` uten å vite det (V0). | PC: `D:2569-2630` (vaktene), `P:2618-2633` (`radLaast`, `kortHarLaastLinje`). Telefon: `D:14607-14618`, `D:14748-14780` |
 | **MP9** | Telefonen har to veier for samme dag, styrt av firmavalget. Dagskort-modus bruker `M/app/timer/[id].tsx`. Prosjektkort-modus sendes videre til `M/app/timer/[id]/prosjektkort.tsx`. Lagringskoden finnes i to kopier med en test som skal feile hvis bare den ene endres. | `SK/prosjektkort.ts:13-15`; `M/app/timer/[id].tsx:602-607`; `M/app/timer/[id]/prosjektkort.tsx:73-75`; `PK/radLagring.ts:17-27` |
 
 ### 2.4 Skjermene
@@ -488,7 +488,7 @@ Gjelder arbeiderens egen dag med en eller flere linjer attestanten har attestert
 - **Vedtatt:** arbeideren kan selv gjenåpne en dag som er sendt til attesteringskøen og ikke attestert ennå (B118:
   hele dagen).
 - **I dag** (målt @ `511bb243`, lest, ikke kjørt):
-  - PC og server: bygget (W-B93 og V0 i `20ebb14f`, 🟡 ikke i prod; MP8, AV1 og AV2 i
+  - PC og server: bygget (W-B93 og V0 i `20ebb14f`, i prod `7af1f0c0`; MP8, AV1 og AV2 i
     [web § 3.4](web-timeforing/3-malt-mot-koden.md)). Telefonen viser ikke at linja er stengt.
   - Gjenåpning finnes bare for hele dagen: «Gjenåpne» på en sendt dag, på web og telefon, setter dagen til kladd og
     alle rader til «venter» (`D:9711-9790`). Har attestanten attestert én rad, avviser serveren
@@ -509,8 +509,8 @@ ordre eller venter på svar.
 
 | Leveranse | Innhold | Rører | Avhenger av | Migrering | App | Uten nett | Ikke med |
 |---|---|---|---|---|---|---|---|
-| **V0** (hull; ✅ merget `20ebb14f`, 🟡 ikke i prod — attestert timerrad går i `hoppetOver`, attestert tillegg/maskin står urørt, svaret er `ok`) | `syncBatch` skriver aldri om, sletter eller nullstiller en attestert eller erstattet rad (AV2). Test: returnert dag med én attestert linje sendt på nytt fra telefonen; linja står som «attestert» med snapshot | `apps/api` | — | Ingen | Server-deploy; eldre apper tåler svaret | — | PC-prosedyrene (W-B93), de fem reglene (M1) |
-| **W-B93** (web + server; ✅ merget `20ebb14f`, 🟡 ikke i prod — se AV1 i [3-malt-mot-koden.md](web-timeforing/3-malt-mot-koden.md)) | B93 ja (§ 5): felles vakt mot attestert og erstattet rad i alle rad-prosedyrene (AV1); ingen blyant og søppelkasse på attestert linje på web; knappene følger serveren. Gjenåpning står som i dag, pr. dag (B118) | `apps/api`, `apps/web` | V0 | Ingen | Server- og web-deploy | — | Telefonens knapper (M2); attestering pr. dag (BACKLOG) |
+| **V0** (hull; ✅ `20ebb14f`, i prod `7af1f0c0` — attestert timerrad går i `hoppetOver`, attestert tillegg/maskin står urørt, svaret er `ok`) | `syncBatch` skriver aldri om, sletter eller nullstiller en attestert eller erstattet rad (AV2). Test: returnert dag med én attestert linje sendt på nytt fra telefonen; linja står som «attestert» med snapshot | `apps/api` | — | Ingen | Server-deploy; eldre apper tåler svaret | — | PC-prosedyrene (W-B93), de fem reglene (M1) |
+| **W-B93** (web + server; ✅ `20ebb14f`, i prod `7af1f0c0` — se AV1 i [3-malt-mot-koden.md](web-timeforing/3-malt-mot-koden.md)) | B93 ja (§ 5): felles vakt mot attestert og erstattet rad i alle rad-prosedyrene (AV1); ingen blyant og søppelkasse på attestert linje på web; knappene følger serveren. Gjenåpning står som i dag, pr. dag (B118) | `apps/api`, `apps/web` | V0 | Ingen | Server- og web-deploy | — | Telefonens knapper (M2); attestering pr. dag (BACKLOG) |
 | **W-B116** (web + server) | B116 nei: en ny rad i dagskort-modus får eget kort. I dag sender webens dagskort-vindu ingen kort-id, og serveren gir raden regel 3 (eldste kort med samme nøkkel, `apps/api/src/services/timer/kortId.ts:276-292`); `syncBatch` gjør det samme (`sikreKortId`). Maskin, tillegg og utlegg som er koblet til en timerad, følger timeradens kort. Rader som alt er slått sammen, står | `apps/api`, `apps/web` | — | Ingen | Server- og web-deploy | — | Telefonen (D1) |
 | **P0** (hull) | Hjem leser `status` for modulene; PSI-kortet og innsjekken vises der PSI er aktiv (PS2). 3D-flagget på samme linje rettes og meldes | `apps/mobile` | — | Ingen | OTA | Uendret | Ny PSI-funksjon (P1) |
 | **S0** | Tallformat, forvalg og kortmalens data flyttes til `packages/shared` (GJ4, GJ5, GJ7). Web bytter import; ingen synlig endring på web | `packages/shared`, `apps/web` | — | Ingen | Web-deploy | — | Bruk på telefonen (D1, M4, G4) |
@@ -531,7 +531,7 @@ ordre eller venter på svar.
   `aktivitetId`). Telefonens lokale database endres av kode i appen (`M/src/db/migreringer.ts`).
 - **Bare G5 krever nytt app-bygg (EAS).** PSI trenger det ikke, heller ikke P2 når den tas opp (§ 4.7). Resten er
   TypeScript og går som OTA så lenge det native laget ikke endres (`apps/mobile/app.config.js:59-77`). Byggene: § 6.1.
-- **W-B93 (Kenneths vedtak 2026-12-02) og V0 (hull) er merget** i `20ebb14f` og venter på deploy. **P0 er et hull, ikke
+- **W-B93 (Kenneths vedtak 2026-12-02) og V0 (hull) er i prod** (`20ebb14f`, deployet i `7af1f0c0` 2026-12-02). **P0 er et hull, ikke
   funksjon,** og er en linje.
 - **S0 før M4 og D1,** så telefonen bruker de samme reglene for tall og forvalg som web i stedet for en tredje kopi.
 - **D1 etter M4,** fordi vinduene (§ 9) bygges én gang og brukes i begge moduser. **M5 etter D1,** fordi «Del opp»
