@@ -12,6 +12,7 @@
 > - Hvis ingen av delene: kort fri beskrivelse (eller tom)
 
 **Sist oppdatert:** 2026-12-02
+- 2026-12-02 — **Attestanten kan Del opp: knappen bak alleVenter** — `web-timeforing/3-malt-mot-koden.md` ny linje 3.2.5 (attestantens «Del opp» vises bare når alle linjene venter, ellers forklaringen) (branch `feat/attestant-del-opp`, ikke merget).
 - 2026-12-02 — **W-B93 RETUR runde 28 (B118): vare og ny linje på et kort med attestert linje** — `web-timeforing/3-malt-mot-koden.md` «det som mangler» punkt 1 utvidet med vare-vakt, ny-linje-vakt og to kjente rester for M1 (regel 3, delt reise del 2) (branch `fix/w-b93-attestert-stengt`, kode + docs, w5). Tellingene er uendret.
 - 2026-12-02 — **W-B93 (B93 ja, AV1): attestert linje stengt for arbeideren på PC og server** — `web-timeforing/3-malt-mot-koden.md` AV1 og «det som mangler», `mobil-timeforing-plan.md` § 5 og § 6 W-B93 merket 🟡 med kode-referanse; gjenåpning pr. rad står 🔴 (B118) (branch `fix/w-b93-attestert-stengt`, kode + docs, w5). Tellingene er uendret.
 - 2026-12-02 — **V0 (hull AV2): `syncBatch` rører aldri en attestert eller erstattet rad** — `web-timeforing/3-malt-mot-koden.md` AV2 og `mobil-timeforing-plan.md` § 6 V0 merket 🟡 med kode-referanse (branch `fix/v0-synk-attestert`, kode + docs, w5). Tellingene er uendret.

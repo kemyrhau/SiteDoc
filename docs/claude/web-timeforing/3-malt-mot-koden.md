@@ -41,6 +41,7 @@ Forkortelser: `WS` = `apps/web/src/app/dashbord/timer/[id]/page.tsx` (dagssiden)
 | 3.2.2 | **Angre** oppdelingen, **flytt en linje** til det andre kortet, og feltet **«Delt»** på delte linjer. | begge | `KT/del-opp/AngreDelOpp.tsx:9–39`; `KT/del-opp/FlyttTilKort.tsx:26–135`; `KT/del-opp/DeltLinjeFelt.tsx:30–115` |
 | 3.2.3 | **«Splitt rad» finnes ikke lenger i UI.** `SplittRadModal.tsx` ble slettet i `625e53d0`. Prosedyrene `splittRad` og `splittRadEier` står fortsatt på serveren. | — | `D:12394`, `D:12701` |
 | 3.2.4 | Reiser tas med pr. kort i PK og pr. prosjekt i DK (AV7). | begge | `D:4723–4750` |
+| 3.2.5 | **Attestanten** har «Del opp» i jobbpanelet som åpnes ved klikk på jobbraden i attesteringslista og i «Åpne dagsseddelen» (ikke i «Rediger sedel»). Knappen vises bare når alle linjene i jobben venter (`kanDeleOpp`, samme krav som serverens `delJobb`); med en attestert linje står `timer.attestering.registrering.ikkeAlleVenter` ved Fra–til i stedet. 🟡 branch `feat/attestant-del-opp`, ikke merget. | attestering | `AT/RegistreringPanel.tsx` `kanDeleOpp`; test `apps/web/src/lib/__tests__/attestant-del-opp.test.ts` |
 
 ### 3.3 Attestering
 
