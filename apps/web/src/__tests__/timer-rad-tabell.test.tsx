@@ -234,3 +234,78 @@ describe("w5b — blokkvisningen", () => {
     expect(l("b").textContent).toContain("Berit");
   });
 });
+
+describe("Runde 30 funn 2 — virtuelle rader plasseres med top, ikke transform", () => {
+  // En `transform` på raden gjør den til containing block for `position: fixed`: prosjektnedtrekket
+  // (`SokbarNedtrekk` → `useFlytendeListe`) i attestantens åpnede kort havnet langt fra knappen.
+  it("🔴 ingen rad (heller ikke panelraden) har transform; top = radens start", () => {
+    const medPanel: TimerRadTabellRad<D>[] = [
+      ...rader,
+      { kind: "panel", nokkel: "p", innhold: <span>panel</span> } as TimerRadTabellRad<D>,
+    ];
+    const { container } = render(<TimerRadTabell kolonner={["ansatt", "timer"]} rader={medPanel} celle={celle} />);
+    const plasserte = Array.from(container.querySelectorAll<HTMLElement>("[data-index]"));
+    expect(plasserte.length).toBe(medPanel.length);
+    for (const el of plasserte) {
+      expect(el.style.transform, `rad ${el.getAttribute("data-index")}`).toBe("");
+      expect(el.style.top).toBe(`${Number(el.getAttribute("data-index")) * 30}px`);
+    }
+  });
+});
+
+import { SokbarNedtrekk } from "@/components/timer/SokbarNedtrekk";
+
+describe("Runde 30 funn 2 — prosjektnedtrekket i et åpnet kort ligger inntil knappen", () => {
+  // Kenneth: «muspeker klikker i ruten for prosjekt -> ned til høyre dukket nedtreksmenyen opp»
+  // (lista under knappen); testagenten: lista over knappen, 249 px til høyre. Felles årsak: lista
+  // (`fixed`, viewport-koordinater) lå i en rad med `transform`, så koordinatene ble regnet fra
+  // radens boks. Vakten: lista er venstrejustert mot knappen, rett under eller rett over, og ingen
+  // forelder mellom lista og tabellen gjør seg til containing block.
+  const prosjekter = ["P1", "P2", "P3", "P4", "P5", "P6", "P7"];
+  function aapne(knapp: { top: number; bottom: number }) {
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 1031 });
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 1975 });
+    const panel = (
+      <SokbarNedtrekk aria-label="Prosjekt" value="P1" onChange={() => {}} className="w-40">
+        {prosjekter.map((p) => <option key={p} value={p}>{p}</option>)}
+      </SokbarNedtrekk>
+    );
+    const medPanel: TimerRadTabellRad<D>[] = [
+      ...rader,
+      { kind: "panel", nokkel: "p", innhold: panel } as TimerRadTabellRad<D>,
+    ];
+    const r = render(<TimerRadTabell kolonner={["ansatt", "timer"]} rader={medPanel} celle={celle} />);
+    const k = r.container.querySelector('[role="combobox"]') as HTMLElement;
+    k.getBoundingClientRect = () =>
+      ({ top: knapp.top, bottom: knapp.bottom, left: 1227, right: 1360, width: 133, height: knapp.bottom - knapp.top, x: 1227, y: knapp.top, toJSON: () => ({}) }) as DOMRect;
+    fireEvent.click(k);
+    const liste = r.container.querySelector("[data-flytende-liste]") as HTMLElement;
+    expect(liste, "lista åpnet ikke").not.toBeNull();
+    return { liste, rot: r.container };
+  }
+  function ingenContainingBlock(liste: HTMLElement, rot: HTMLElement) {
+    for (let el = liste.parentElement; el && el !== rot; el = el.parentElement) {
+      const cs = getComputedStyle(el);
+      for (const egenskap of ["transform", "filter", "perspective", "will-change", "contain"] as const) {
+        const v = cs.getPropertyValue(egenskap) || el.style.getPropertyValue(egenskap);
+        expect(v === "" || v === "none" || v === "auto", `${egenskap}: ${v} på ${el.className}`).toBe(true);
+      }
+    }
+  }
+
+  it("🔴 Kenneths tilfelle: plass under → lista rett under knappen, venstrejustert", () => {
+    const { liste, rot } = aapne({ top: 300, bottom: 329 });
+    expect(liste.style.left).toBe("1227px");
+    expect(liste.style.top).toBe("333px");
+    expect(liste.style.bottom).toBe("");
+    ingenContainingBlock(liste, rot);
+  });
+
+  it("🔴 testagentens tilfelle: lite plass under → lista rett over knappen, venstrejustert", () => {
+    const { liste, rot } = aapne({ top: 801, bottom: 830 });
+    expect(liste.style.left).toBe("1227px");
+    expect(liste.style.bottom).toBe(`${1031 - 801 + 4}px`);
+    expect(liste.style.top).toBe("");
+    ingenContainingBlock(liste, rot);
+  });
+});

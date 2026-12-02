@@ -99,6 +99,10 @@ function lagCtx() {
       aktivitet: { findFirst: vi.fn().mockResolvedValue({ id: AKTIVITET }) },
       sheetTimer: { findMany: vi.fn().mockResolvedValue([]), create: timerCreate },
       sheetMachine: { findMany: vi.fn().mockResolvedValue([]) },
+      // W-B93 runde 28: ny-linje-vakten leser kortet (`hentKortInnhold`) — tomt kort er åpent.
+      sheetTillegg: { findMany: vi.fn().mockResolvedValue([]) },
+      sheetUtlegg: { findMany: vi.fn().mockResolvedValue([]) },
+      $queryRaw: vi.fn().mockResolvedValue([]),
     },
   };
   return { ctx, timerCreate };

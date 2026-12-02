@@ -2395,6 +2395,18 @@ describe("D2a / (b) — kort A og B åpne side om side etter «Del opp»; paret 
     expect(paneler(v.container).map((p) => p.getAttribute("data-registrering"))).toEqual(["s1:kA"]);
   });
 
+  it("låst dag (Kenneth 2026-12-02 «gjerne A og B»): jobbradene har «Kort A»/«Kort B» uten å åpnes; uten par ingen merke", () => {
+    const { container } = vis([toKort()]);
+    const [a, b] = jobbrader(container);
+    expect(a!.querySelector("[data-laast-par]")?.getAttribute("data-laast-par")).toBe("a");
+    expect(a!.querySelector("[data-laast-par]")?.textContent).toBe("timer.attestering.registrering.kortA");
+    expect(b!.querySelector("[data-laast-par]")?.getAttribute("data-laast-par")).toBe("b");
+    expect(container.querySelector("[data-kort-par]")).toBeNull();
+    cleanup();
+    const v = vis([toKort({ delOppPar: [] })]);
+    expect(v.container.querySelector("[data-laast-par]")).toBeNull();
+  });
+
   it("test 2: ✕ lukker paret; partneren blir stående alene", () => {
     const { container } = vis([toKort()]);
     delOgAapnePar(container);

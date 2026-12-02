@@ -1,5 +1,5 @@
 ---
-status: 🟡 UTKAST 2026-11-15 — spec levert til Kenneth via orkestrator; B1–B10 åpne. Ingen kode. Reverserer vedtakene i `timer-gps-lag3-4-spec.md` § 2.3/§ 2.5, `timer-gps-helhetsplan.md` LAG 4/K3 og `mannskap.md:45` med Kenneth-hjemmel 2026-11-15.
+status: 🟡 UTKAST 2026-11-15 — spec levert til Kenneth via orkestrator; B113 ja 2026-12-02 (bygges som G5 i `mobil-timeforing-plan.md`); B8 besvart av byggerammen (`mobil-timeforing-plan.md` § 6.1); B1–B7, B9, B10 åpne. Ingen kode. Reverserer vedtakene i `timer-gps-lag3-4-spec.md` § 2.3/§ 2.5, `timer-gps-helhetsplan.md` LAG 4/K3 og `mannskap.md:45` med Kenneth-hjemmel 2026-11-15.
 sist_verifisert_mot_kode: 2026-11-15 (develop @ d409fca4)
 eier: Fabel (spec) → Redesign/kode-Opus (kode)
 ordre: «ORDRE — spec: målt avreise/ankomst via lokal geofence (GPS-kilde for forslag i timer) — orkestrator 2026-11-15» (relay/inbox-fabel.md)
@@ -111,8 +111,8 @@ region-overvåking, men vi følger Expo-pluginen.
 | Tekst for `locationAlwaysPermission` (nb + en) | **Ja** | Info.plist. Teksten må si *hva* og *hvorfor* (§ 6). |
 | Kode i `geofenceHendelse.ts`, SQLite-tabell, innstillingsskjerm, (17)-kobling | Nei | JS, går med OTA — men virker ikke før bygget over er installert. Koden må derfor sjekke `TaskManager.isAvailableAsync()` og vise «Krever oppdatert app» i innstillingen. |
 
-**Ingen agent fyrer bygget.** Specen ber om *ett* EAS-bygg (iOS + Android) når G2 (§ 7) er gatet, samlet med andre
-native endringer som venter — Kenneth avgjør tidspunkt mot kvoten (`eas-build-veileder.md`) (B8).
+**Ingen agent fyrer bygget.** Det native over går i testbygg 1 når G2 (§ 7) er gatet; Kenneth fyrer. Rammen er høyst
+tre bygg, to på test og ett på prod (Kenneth 2026-12-02, [mobil-timeforing-plan.md](mobil-timeforing-plan.md) § 6.1) (B8).
 
 ### 2.3 Batteri
 
@@ -400,7 +400,7 @@ Ingen leveranse rører dagskortet, `syncBatch` eller besøksmodellen.
 | **B5** | Reservesletting: 14 d (som besøk) eller kortere? | **14 d**, én konstant å forholde seg til. |
 | **B6** | Soner (polygon) som omskrevet sirkel i OS-geofencen, med S1 (forgrunn) som skarp bekreftelse? | **Ja.** OS tar bare sirkler; forslaget rettes uansett av arbeideren. |
 | **B7** | Prioritering ved > 20 kjente steder (§ 2.1, 1–4)? | Som foreslått. Alternativ: la arbeideren velge «mine steder» — mer UI, ikke anbefalt nå. |
-| **B8** | Når fyres EAS-bygget (iOS + Android)? Kvote ~15/mnd. | Etter G2-gate, samlet med andre native endringer som venter. Kenneth fyrer. |
+| **B8** | Når fyres EAS-bygget? | **Besvart 2026-12-02** av byggerammen: testbygg 1 etter G2-gate; Kenneth fyrer ([mobil-timeforing-plan.md](mobil-timeforing-plan.md) § 6.1). |
 | **B9** | Tabellplassering: `OrganizationMember`-kolonner + `GeofenceSamtykkeLogg` i `packages/db` (ansettelsesforhold) eller `db-timer` (timer-modul)? | **`packages/db`** — det gjelder ansettelsen og personvern, ikke lønnsberegning. |
 | **B10** | Demping-terskel for kant-flimring: 10 min? | **10 min.** Lavere gir doble hendelser i kanten; høyere mister korte stopp. |
 

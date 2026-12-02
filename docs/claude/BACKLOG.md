@@ -28,6 +28,42 @@ Legenda: 🔴 ikke startet · 🟡 delvis · ⏸️ parkert · ❓ trenger avkla
 måle den mot kode først.** ⚠️ **Det gjelder også — særlig — når posten støtter konklusjonen du
 allerede har.**
 
+## 🟡 TIMER — ATTESTERING SKJER PR. DAG, KODEN ATTESTERER PR. RAD OG KORT (Kenneth 2026-12-02, B118, ikke bestilt)
+
+> **Kenneth 2026-12-02, ordrett:** *«arbeideren ser ale dager i en oversikt. en dag velges for å se detaljer. I Vi skal
+> attestere en dag, ikke kort for kort. vi kan ikke redigere et kort uten at vi risikerer å måtte røre et attestert
+> kort. mulig dette bryter med gjeldende kode. vi må da legge en retting til backlogg.»*
+
+**Målt @ `2fe0f717` (lest, ikke kjørt):** koden attesterer pr. rad. En dag kan derfor stå delvis attestert.
+- Server: `attesterRader` er hovedveien (T7-2b1, 2026-05-14), og dagen blir «accepted» først når alle rader er
+  attestert (`apps/api/src/routes/timer/dagsseddel.ts:11620-11632`). `returnerRader` (`:11832`) og `gjenaapneRader`
+  (`:12282`) virker også pr. rad. `attester` (`:12973`) og `returner` (`:13154`) er tynne innpakninger for dagen.
+- Web, attesteringen (`apps/web/src/components/attestering/AttesteringTabell.tsx`): «Attester kort» (`:445`),
+  «Gjenåpne kort» (`:473`, `:513`), «Attester dine prosjekter» (`:505`, attesterer bare radene på attestantens
+  prosjekter), «Attester utvalget» (hele jobber, `:323`, `:1170`) og «Attester dagen» (`:527`).
+- Telefon, attestantens visning: `attesterRader` (`apps/mobile/src/components/timer-attestering/AttesteringDetaljMobil.tsx:77, 141`)
+  og `returnerRader` (`ReturnerModal.tsx:28`).
+- Arbeideren: «Gjenåpne» gjelder hele dagen og avvises når én rad er attestert (`dagsseddel.ts:9740-9755`). Det står
+  (B118).
+
+**Rettingen:** én attestering pr. dag. Det rører kort- og radknappene på web og telefon og prosedyrene over.
+**Må avklares før bestilling:**
+- En dag med prosjekter der attestanten bare har rett på noen: i dag attesterer hen «sine prosjekter» og lar resten stå
+  til en annen.
+- Lønnsansvarlig: meldingen «står igjen for lønnsansvarlig» (`:505`).
+- Retur av én linje: `returnerRader`.
+
+Se [mobil-timeforing-plan.md](mobil-timeforing-plan.md) § 10 (B118).
+
+## 🟢 PSI — GEOFENCE-HÅNDHEVING (Kenneth 2026-12-02, B115: «ok -> Backlogg til timer er ferdig»)
+
+Tas opp når timer er ferdig. I dag håndheves geofence aldri for PSI. Innsjekken er en knapp med kilde «app», og
+posisjonen kontrolleres ikke (`apps/api/src/routes/mannskap.ts:25, 171-222`). Utredningen står i
+[psi-geofence-handhevning-utredning.md](psi-geofence-handhevning-utredning.md) (parkert 2026-07-15). Krever
+ikke posisjon i bakgrunnen eller nytt app-bygg (målt 2026-12-02): posisjonen tas i det innsjekken skjer, mens appen er
+åpen, og serveren regner avstanden. Den kan gå som OTA + server-deploy. Planraden var P2 i
+[mobil-timeforing-plan.md](mobil-timeforing-plan.md) § 4.7.
+
 ## 🔴 KRYSSFIRMA-PROSJEKT — GJENNOMGANG AV LEKKASJE, KONTROLL OG «GJEST»-VISNING (Kenneth 2026-11-30, ikke bestilt)
 
 > **Kenneth 2026-11-30 (ordrett):** «vi skal ikke registrere timer utenfor firmaets prosjekter. hvis en ansatt er invitert inn i et prosjekt et annet firma eier -> det skal vi løse i backlogg -> vi har en registrert sak på det. hvis vi er i et prosjekt utenfor firmaet og registrerer timer -> da varsler vi den ansatte og han må velge et av firmaets prosjekter for timeføring»
@@ -50,6 +86,13 @@ allerede har.**
 4. **Prosjektnavn på seddelen (åpent fra RETUR 8 w5, punkt 4):** skal den som kan se seddelen alltid se prosjektnavnet, også når prosjektet eies av et annet firma? RETUR 8 bygger nå bare samme-firma-tilfellet.
 
 **Form:** én målerunde (lesing, ingen kode) som leverer en funnliste pr. spørsmål med fil:linje, dagens atferd og konsekvens; deretter legger orkestrator fram vedtakspunkter for Kenneth. Ingen retting før vedtak. Testdata: to testfirma i lokaltest, aldri prod.
+
+### 🟡 PDF-UTSKRIFT MISTER LINJESKIFT I TEKSTFELT (Kenneth 2026-12-02; «ta pdf-saken sammen med noe annet»)
+
+Kenneth: «#1 viser hvordan registreringer ønskes vist på utskriften. #2 viser hvordan pdf skrives ut. Da vises ingen linjeskift. Dette gjør rapporten tunglest for mennesker».
+- **Sett:** Dagbok BLD-034 (mobil → Forhåndsvis PDF), feltet «Avtalt oppfølging». Skjemaet viser linjeskift og avsnitt; PDF-en skriver alt som én løpende tekst.
+- **Målt (lest, ikke kjørt):** standard-CSS har `white-space: pre-wrap` på `.tekst-verdi` (`packages/pdf/src/css.ts:120`); arkivmal-CSS-en har det ikke (`packages/pdf/src/arkivmal/arkiv-css.ts:83`). Sannsynlig årsak — bekreftes med test før retting.
+- **Krav:** tekstfelt skrives ut med linjeskift og tomme linjer slik brukeren skrev dem, i alle PDF-veier (web og mobil). Vakttest med flerlinjet tekst.
 
 ### 🟢 LAV PRIORITET — TO SMÅFUNN FRA RUNDE 27 (Kenneth 2026-12-02: «backlogg lav prioritet», tas sammen med noe annet)
 1. **«Rediger arbeid» (attesteringens sedelside, `RedigerRadModal`):** timer- og maskintimefeltene viser «4»/«2,3», ikke «4,00»/«2,30» som desimalregelen sier (`lib/tallformat.ts`). «høyst»-teksten er alt riktig. Tas sammen med pkt. 2.

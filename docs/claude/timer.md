@@ -634,7 +634,7 @@ Utstyr-velgeren oppfyller kravet om søk på **både maskinnummer og -navn** (in
 - **Synkfeil på brukerens språk (plan § 5):** `syncBatch` sender `feilNokkel` + `feilParam` ved siden av `feilmelding` når avvisningen er en `NokkelFeil`. Telefonen lagrer dem i den eksisterende kolonnen `dagsseddel_local.feilmelding` som `nokkel:{…}` (ingen lokal migrering) og viser dem med `feilmeldingTekst` (`apps/mobile/src/utils/synkFeil.ts`). Ren tekst vises som før.
 - **Fjernet:** bøtte-kapasiteten (`maskinBucketKapasitet`, `overstigerMaskinTak`, `beregnMaskinBrudd`, infolinja «Arbeid i gruppen …») og nøklene `timer.maskin.kapasitet`, `timer.maskinSeksjon.kapasitet`, `timer.maskin.overstigerArbeid`. Vakt: `apps/mobile/src/utils/w9m-opprydding-vakt.test.ts`.
 
-### Reise skilt fra arbeid — «+ Reise», sumvisning, maskinlinje (ordre 2026-11-14 (6)) — 🟡 `feat/timer-reise-skille` (ikke merget)
+### Reise skilt fra arbeid — «+ Reise», sumvisning, maskinlinje (ordre 2026-11-14 (6)) — ✅ merget `87e55bbc` (2026-11-14, `feat/timer-reise-skille`), i prod `d902fe78`
 
 Kenneth-hjemmel. Tre delte regler i `packages/shared/src/utils/reiseSkille.ts` (vakt: `reiseSkille.test.ts`):
 
@@ -688,7 +688,9 @@ Kenneth-hjemmel. Tre delte regler i `packages/shared/src/utils/reiseSkille.ts` (
 
 **Sumlinja på web-samlesiden (Kenneth 2026-11-21, `web-timeforing-plan.md` § 8.21 og § 8.22; 🟡 `feat/web-timer-sumlinje`):** bunnlinja viser arbeid mot normen («Arbeid 8,0 t av 7,5 t») og sum i dag = arbeid + reise (`sumlinjeDag`, `packages/shared/src/utils/prosjektkort.ts`). Maskintimer vises, men legges ikke til. Trafikklyset regnes fortsatt uten reise — reise er ikke overtid (`sumlinjeMotNorm`). Detaljer og eksempler: § Prosjektkort L1, punktet «Tall». Gruppelinjene («Arbeid og reise hver for seg») og «Send dagen» over er uendret: arbeid uten reise, reise separat.
 
-### Prosjektkort L1 — visningsmodus for web-sedelen — 🟡 `feat/prosjektkort-l1` (2026-11-05, ikke merget)
+**Dagssummen på sendt/låst dag (B92, Kenneth 2026-12-02; 🟡 merget til develop 2026-12-02, ikke deployet):** dagssummen står med samme tall på utkast, sendt, returnert og attestert dag. I prosjektkort-visning er det bunnlinja (`ProsjektkortSamleside`), i dagskort-visning topp-summen («X t av Y t registrert · Reise Z t»). Før sto den bare på redigerbar dag (`erRedigerbar`). Slett og «Send dagen» står fortsatt bare på redigerbar dag. Ingen ny beregning: `sumlinjeDag` og `arbeidOgReise` som før. Vakttest: `apps/web/src/app/dashbord/timer/[id]/dagssum-last-dag.test.tsx`.
+
+### Prosjektkort L1 — visningsmodus for web-sedelen — ✅ merget `1b049074` (2026-11-05, `feat/prosjektkort-l1`), i prod `d902fe78`
 
 Spec: `relay/prosjektkort/spec-prosjektkort.md` (vedtak 1–10, Kenneth «ok for 1-10»).
 
@@ -701,7 +703,7 @@ Spec: `relay/prosjektkort/spec-prosjektkort.md` (vedtak 1–10, Kenneth «ok for
 - **Raddialog:** i prosjektkort-modus er prosjektet låst til kortets (`laastProsjekt`), og overlapp-meldingen navngir det andre kortet (`timer.feil.overlappKort`).
 - **Ikke i L1:** mobil, pivot, attestering, lønnseksport, GPS, syncBatch.
 
-### Prosjektkort L2 — mobil — 🟡 `feat/prosjektkort-l2` (2026-11-06, ikke merget)
+### Prosjektkort L2 — mobil — ✅ merget `8a175724` (2026-11-06, `feat/prosjektkort-l2`), i prod `d902fe78`
 
 Spec: `relay/prosjektkort/spec-prosjektkort.md` § 4.2/§ 4.3/§ 7/§ 9. Samme modell A som web: samme `DailySheet`, samme rader og innsending; ingen nye tRPC-kontrakter, ingen ny Prisma-migrering.
 
@@ -713,7 +715,7 @@ Spec: `relay/prosjektkort/spec-prosjektkort.md` § 4.2/§ 4.3/§ 7/§ 9. Samme m
 - **Tom samleside:** «Ingen prosjektkort ennå. Velg «Nytt prosjektkort» for å registrere timer.» (`timer.prosjektkort.ingenKort`, fra 16c — samme på web-samlesiden; dagskortet beholder `timer.detalj.ingenProsjektGrupper`).
 - **Ikke i L2:** pivot, attestering, lønnseksport, GPS, syncBatch, «+ Vareforbruk».
 
-### Prosjektkort L3 — vareforbruk fra kortet — 🟡 `feat/prosjektkort-l3` (2026-11-06, ikke merget)
+### Prosjektkort L3 — vareforbruk fra kortet — ✅ merget `3fddd96d` (2026-11-06, `feat/prosjektkort-l3`), i prod `d902fe78`
 
 Kenneth-vedtak «A» (2026-11-06): «+ Vareforbruk» på det åpne prosjektkortet, web og mobil. Ingen Prisma-migrering; kun additive, valgfrie tRPC-felt. Dagskortet og vareforbruk-siden under prosjektet er uendret i atferd.
 
@@ -752,7 +754,7 @@ Denne seksjonen er fasit for hva et prosjektkort og et dagskort er. Tekst lenger
 - **Avvik 3** — Kortet har ingen egen identitet: det utledes av `kortNokkel` = prosjekt|byggeplass|underprosjekt (`apps/mobile/src/lib/prosjektkortMobil.ts`). To kort på samme prosjekt med samme byggeplass og underprosjekt (grøft/skifer) kan derfor ikke skilles. **Kenneth 2026-11-16: «ja, legg til kort-id».** Hver rad (timer, maskin, varer, tillegg/utlegg som hører til kortet) skal bære kortets id, så to kort på samme prosjekt, byggeplass og underprosjekt holdes adskilt. Skjemaendring (additiv migrering, Kenneth kjører); spec før kode.
 - **Avvik 5** — Splitt av foreslått føring til eget prosjektkort: ikke målt om «Del opp» (`SplittRadModal`) kan gi et nytt kort.
 
-### Attesteringens grunnlag (ordre d2a) — 🟡 `feat/kortid-d2a-grunnlag` (2026-11-16, ikke merget)
+### Attesteringens grunnlag (ordre d2a) — ✅ merget `274be011` (2026-11-16, `feat/kortid-d2a-grunnlag`), i prod `d902fe78`
 
 Serveren leverer alt attesteringen trenger for å vise kortene; skjermen er uendret til d2b. Leserne (`hentTilAttesteringFirma` — fra w10b også prosjektlederens liste, med hans omfang — og `hentForAttestering` i `apps/api/src/routes/timer/dagsseddel.ts`; prosjektlista `hentTilAttestering` er fjernet i w10b) gir i tillegg:
 - `varer[]` pr. sedel, med `sheetTimerId` og `kortId`;
@@ -784,7 +786,7 @@ Web-timeføring w7 — B15 egne timer (🟡 `feat/web-timer-w7`, ikke merget, `a
 - Firma → Innstillinger, under «Rediger ved attestering»: Ja/Nei-bryter (`organisasjon.oppdaterSetting.tillattSelvAttestering`). Advarselen om attestant uten annen attestant (§ 4.3) er ikke med.
 - Vakter: `w7-egne-timer.integration.test.ts` (alle elleve med Nei/annen attestant/Ja), `selvattestering-migrering.test.ts`, `attestering-tabell.test.tsx` § w7.
 
-### Sperren ved føring på PC (ordre d2c-1) — 🟢 merget `274e7fb2` 2026-11-16, ikke deployet
+### Sperren ved føring på PC (ordre d2c-1) — 🟢 merget `274e7fb2` 2026-11-16, i prod `d902fe78`
 
 R24 gjelder nå også når arbeideren fører på PC (`apps/api/src/routes/timer/dagsseddel.ts`):
 - `maskin.tilfoy` og `maskin.oppdater` tar `sheetTimerId`. De avviser en maskin som krever timerad (alt unntatt `doegn`, H15 = A) når den mangler gyldig kobling. En oppgitt kobling må være gyldig også for døgn-maskin. Koblet maskin følger timeradens kort-id.
@@ -795,7 +797,7 @@ R24 gjelder nå også når arbeideren fører på PC (`apps/api/src/routes/timer/
 
 Telefonen fører lokalt og synker med `syncBatch`, som er uendret (vakt i `kortid-d2c1.integration.test.ts`). Telefonens sperre kommer i d2c-2. Kode og tester: [prosjektkort-kortid-spec.md § 12.10](prosjektkort-kortid-spec.md).
 
-### Sperren ved føring på telefonen (ordre d2c-2) — 🟡 `feat/kortid-d2c2-mobil`, ikke merget
+### Sperren ved føring på telefonen (ordre d2c-2) — ✅ merget `338de16a` (2026-11-17, `feat/kortid-d2c2-mobil`), i prod `d902fe78`
 
 R24 gjelder nå også når arbeideren fører på telefonen, uten nett:
 - Maskinlista lagrer maskinens utleieenhet lokalt (`equipment_local.utleie_enhet`). Ukjent enhet krever timerad.
@@ -805,7 +807,7 @@ R24 gjelder nå også når arbeideren fører på telefonen, uten nett:
 
 Kode og tester: [prosjektkort-kortid-spec.md § 12.12](prosjektkort-kortid-spec.md).
 
-### Attesteringstabellen (ordre d2b-1) — 🟢 merget 2026-11-16, ikke deployet
+### Attesteringstabellen (ordre d2b-1) — ✅ merget `80f165cf` (2026-11-17, `feat/kortid-d2b1-tabell`), i prod `d902fe78`
 
 Sedler-fanen på `/dashbord/firma/timer/attestering` er en tabell (`AttesteringTabell.tsx`, modell `attestering-tabell.ts` i `apps/web/src/components/attestering/`):
 - Én dag er én dagsseddel. Under den står prosjektsedlene, hver med en oversiktsrad (✓ / ↩ / ↺ for hele kortet), og linjene. Reise står som eget kort først.
@@ -821,7 +823,7 @@ Kode og tester: [prosjektkort-kortid-spec.md § 12.11](prosjektkort-kortid-spec.
 
 > ⚠️ **Endret i w10a** (🟡 `feat/web-timer-w10a`, ikke merget; plan § 4.5, § 8.9, [web-timeforing-plan.md § 9.5](web-timeforing-plan.md)): linjene har ingen knapper og ingen avkrysning, og cellene er bare lesing. ✓ ↩ ↺ og avkrysningen står på jobbraden og dagsraden (et kryss på dagsraden velger alle jobbene). «Attester utvalget» tar hele jobber, også linjer filteret skjuler (`byggJobbUtvalg`, `attestering-tabell.ts`), og knappen teller jobber. Retting skjer i registreringen (`RegistreringPanel.tsx`): fra, til og pause som felt (`TidFelter`) på timebaserte lønnsarter (`satsEnhet` null/`per_time`, `erTimebasertLonnsart`; `per_km`/`per_dag`/`per_natt` beholder tallfeltet for antallet), urørte felt viser lagret `timer` og timene regnes ut først når et felt endres, og ett `rettRadFelt` sender `fraTid`, `tilTid`, `timer` og `pauseMin`; avvisning setter feltet tilbake (også tallfeltet) og står ved linjen. ✂ og «Rediger jobben» står i kortet. Lønnsartvalget følger linjetypen: en reiselinje (`erReise`) tilbyr bare reisearter, en arbeidslinje ingen (`tillatteLonnsarter`, regelen er `erReiseLonnsart`). Del 3 viser radenes «Hva gjorde du?», aldri aktiviteten; «Ikke utfylt» når teksten mangler, og dagens «Kommentar» under. Kolonneoppsettet lagres under `timer-attestering-v2` (gamle oppsett nullstilles én gang).
 
-### Attesteringen på samme tabell overalt (ordre d2b-2) — 🟡 `feat/kortid-d2b2-attestering` (2026-11-17, ikke merget)
+### Attesteringen på samme tabell overalt (ordre d2b-2) — ✅ merget `acc97b70` (2026-11-17, `feat/kortid-d2b2-attestering`), i prod `d902fe78`
 
 - «Sedler», «Etter prosjekt» og «Etter ansatt» på `/dashbord/firma/timer/attestering` er samme tabell med ulik gruppering (`gruppering`-prop i `AttesteringTabell.tsx`, `grupperModell` i `attestering-tabell.ts`). Pivotene og nedtrekkene er borte; filtrering skjer i kolonnehodet.
 - «Ukeoversikt» (`Ukeoversikt.tsx`) står over tabellen: timer pr. dag fra tabellens linjer, norm og avviksbadge pr. ansatt, klikk på dag filtrerer tabellen, hover på tallet viser dagskortet med prosjektet i hodet.
@@ -830,11 +832,11 @@ Kode og tester: [prosjektkort-kortid-spec.md § 12.11](prosjektkort-kortid-spec.
 - Detaljer og grenser: [prosjektkort-kortid-spec.md § 12.12](prosjektkort-kortid-spec.md).
 - 🟡 Oppfølger d2b-3 (`feat/kortid-d2b3`, ikke merget): ukeavviket heter «Avvik denne uka», detaljsiden har dagsnorm fra firmaets innstillinger, kvitteringen på et utlegg åpnes fra linja (miniatyr/binders, signert, bare for den som kan attestere raden), og navn på andre prosjekter, underprosjekter og byggeplasser sendes ikke uten tilgang — [prosjektkort-kortid-spec.md § 12.13](prosjektkort-kortid-spec.md).
 
-### Kort-id på telefonen og fraværskortet (ordre c) — 🟡 `feat/kortid-c-mobil` (2026-11-16, ikke merget)
+### Kort-id på telefonen og fraværskortet (ordre c) — ✅ merget `5f2004f5` (2026-11-16, `feat/kortid-c-mobil`), i prod `d902fe78`
 
 Avvik 3 over er løst på mobil: dagskortet, kortskjermen og Bekreft dag grupperer på kort-id (`KortValg.kortId`, `kortNokkel` i `apps/mobile/src/lib/prosjektkortMobil.ts`), så to kort på samme prosjekt, byggeplass og underprosjekt holdes adskilt. Bekreft dag har «Del til eget kort» (`tildelKortIder`, `apps/mobile/src/utils/kortIdForslag.ts`); «Flytt raden» har «Flytt til nytt kort»; «+ Nytt prosjektkort» gir alltid nytt kort. «Endre kort» til et prosjekt som alt har kort sjekker tidskollisjon med samme regel som lagring av en rad (`finnKortKollisjon` i `prosjektkort/kortRadFlytt.ts`); uten overlapp står kortene hver for seg med egen beskrivelse (Kenneth 2026-11-16, E1). «Sum i dag» og «Send dagen (N t)» tar med fraværstimer (`dagSumTimer`, E2). Maskin og vare som flyttes alene («Flytt raden»), og synkede varer etter server-flytt, får målkortets id (`flyttMaskinRad`/`flyttVareLokalt`, gate (70) A1). Fravær føres i eget fraværskort uten prosjekt («+ Fravær», `apps/mobile/src/utils/fravaerKort.ts`, `prosjektkort/fravaerKortLagring.ts`) med B10-taket; «Fravær til» (a3) er fjernet (F12 = A). Dagskort-modus viser fravær uten prosjekt i en lese-gruppe (F6, `apps/mobile/src/utils/dagskortFravaer.ts`). Full kode-liste, tester og avvik: [prosjektkort-kortid-spec.md § 8.2](prosjektkort-kortid-spec.md).
 
-### Reisen i jobbens kort (w12, B32 B, B34 B) — 🟡 `feat/web-timer-w12`, ikke merget
+### Reisen i jobbens kort (w12, B32 B, B34 B) — ✅ merget `c19cad6c` (2026-11-20, `feat/web-timer-w12`), i prod `d902fe78`
 
 Reiseraden bærer kort-id og står i jobbens kort på prosjektet. Spec: `web-timeforing-plan.md` § 4.11; `prosjektkort-kortid-spec.md` § 2.2–2.4.
 
@@ -861,7 +863,7 @@ Spec: `web-timeforing-plan.md` § 4.15 del E (regelen), del F punkt 2, rad w15c 
 - **Kjent avvik til w15f:** pennen på en reiselinje kalte `reiseHavnerI` uten `reiseKilde`. ✅ Rettet i w15f (under).
 - **Tester:** `reiseKort.test.ts` (40, shared: byggeplass som krav, underprosjekt, kontor, bilde 8, `egetReiseKort`), `reise-havner-i.test.ts` (8), `reisevindu.test.tsx` (10; uten `reiseKilde` i `RK` → rød), `attestering-tabell-modell.test.ts` (F31), `kortid-skriveveier.integration.test.ts` § «w15c» (H 2, 6, 7, 9, 18, 19), `reise-kortid-migrering.integration.test.ts` § «w15c» (riktig kort pr. rad, stille tomhet, paritet w12 + w15c mot regelen, to kjøringer, urørte felt).
 
-### Reisens kort uten særregler (§ 8.22 punkt 1–3, svar «1A, 2A») — 🟡 levert på `feat/web-timer-forenkle`, venter gate
+### Reisens kort uten særregler (§ 8.22 punkt 1–3, svar «1A, 2A») — ✅ merget `e4b1208f` (2026-11-21, `feat/web-timer-forenkle`), i prod `d902fe78`
 
 Spec: `web-timeforing-plan.md` § 8.22 og raden i § 9; LØSNING og ORDRE 2026-11-21 i `relay/inbox-web-timer-w5.md`. Reisevinduet: se [vedtak-timer-web.md § Reisevinduet](vedtak-timer-web.md). Ingen migrering, ingen kolonne, mobilen er urørt (mobilens `reiseKilde «overforing»` tas imot som før).
 
@@ -881,6 +883,7 @@ Spec: `web-timeforing-plan.md` § 8.22 og raden i § 9; LØSNING og ORDRE 2026-1
   - **Web:** flytteknappen på maskin (`kanRette && ventende`), vare (`!attestert`), tillegg (`ventende`), utlegg (alle venter) og reise (`ventende && harHandling`). I paret «→ Kort B»/«← Kort A»; alene viser `flyttMaal` (`attestering-tabell.ts`) målene — ett gir «→ TILL-001 · 11:00–15:00» (uten underprosjekt «Uten · fra–til»), flere «→ Flytt til ▾», ingen gir ingen knapp. Vare åpner «Til kort B: [1,00] av 3,00 sekk · 2,00 sekk blir i kort A» med Avbryt og Flytt.
   - **Tester:** `apps/api/src/routes/d2b-flytt-linje.integration.test.ts` (26), `apps/web/src/__tests__/attestering-tabell.test.tsx` § «D2a»/«D2b».
 - **«Angre del opp» (D2h)** (🟡 `fix/del-opp-r1-d2h`, ikke merget): `angreDelJobb` (`apps/api/src/routes/timer/dagsseddel.ts:8904`) legger kort B tilbake i kort A. Verdiene hentes fra historikken «Del opp» skrev, ikke fra en sum; B-delene slettes, maskin og vare slås sammen, linjer flyttet til B går tilbake. Regelen (`apps/api/src/services/timer/angreDelOpp.ts`: `vurderAngre`, `angreDelOppKort`) avviser når en linje i A eller B er attestert (også vare og utlegg i retur), når de delte radene er rettet etter delingen, eller når B har linjer fra et tredje kort; bare ett steg tilbake. Loggen er `angre_del_jobb` med `etterPrRad`; «Korrigert av» gir ingen markør der før = etter. `flyttLinjeTilKort` avviser også når målkortet har en attestert vare. Spesifikasjon og `fil:linje`: [web-timeforing/4-16-del-opp.md § Del H](web-timeforing/4-16-del-opp.md). Test: `apps/api/src/routes/d2h-angre-del-opp.integration.test.ts` (23).
+- **A/B-merke på låst dag** (Kenneth 2026-12-02: «jeg hadde foretrukket at de fikk et merke som kun er synlig i UI når dagen åpnes, gjerne A og B»; 🟡 merget til develop 2026-12-02, ikke deployet): på sendt og attestert dag står delte kort som vanlige kort i tidsrekkefølge, med et lite «Kort A»/«Kort B»-merke (`LaastParMerke`, `del-opp/DelOppKortPar.tsx`, `data-laast-par`). Merket står i prosjektkortets hode (`JobbKortRamme` `parMerke`), over dagskortets bøtte (`LaastBotteMerke`) og på attestantens jobbrad (`AttesteringTabell` `navnInnhold`). Paret kommer fra `useDelOppPar` (`synligePar`, kjede A→B→C viser B/C). Ingen side om side og ingen knapper på låst dag. Returnert dag er redigerbar for arbeideren (`erRedigerbar`) og viser paret som utkastet. Attestantens åpnede par side om side (D2a) er uendret. Bare i UI, ikke PDF, eksport eller lønn. Vakttest: `apps/web/src/app/dashbord/timer/[id]/delt-merke-last-dag.test.tsx` og `attestering-tabell.test.tsx` (D2a, «låst dag»).
 - **«Del opp» for arbeideren i prosjektkortet** (🟡 `feat/prosjektkort-deljobb-eier`, ikke merget; Kenneth 2026-11-30: «Personlig liker bedre oppdelingen i attestering vininduet»): `delJobb`, `flyttLinjeTilKort` og `angreDelJobb` går gjennom én port, `krevDelJobbTilgang` (`apps/api/src/routes/timer/dagsseddel.ts:943`). Eier av sedelen med redigerbar status (utkast/retur, `erRedigerbar`) slipper gjennom; alle andre får de fire attestant-sjekkene som før (attesteringsrett, ikke egen sedel, «rediger ved attestering», `sent`). Lederen på egen innsendt sedel avvises fortsatt i alle tre. For eieren teller `returnert` som ventende (`venterFor`, linje 969; brukes også av `vurderAngre`/`angreDelOppKort` i `angreDelOpp.ts`), og delingen kaller `touchSedel`. `hentMedId` gir `angreDelOppKort` (kort B-ene som kan angres) bare til eieren av en redigerbar sedel. Eierens egne poster gir ingen «rettet»-markør i attesteringen: `hentRettedeFelter` (`kortLeser.ts`) hopper over poster der `erstattetAvUserId` er sedelens eier, som `lastKorrigeringsHendelser` allerede gjorde. Ingen migrering.
   - **Web — én versjon** (Kenneth 2026-11-30: «denne burde utvikles som mal og gjenbrukes. Slik at vi bare lager en versjon»): knappen, vinduet, kortparet, flyttingen og angringen bor bare i familien `apps/web/src/components/timer/del-opp/` (eksport via `index.ts`) — `DelOppVindu.tsx` (`DelOppKnapp`, `DelOppVindu`), `useDelOppPar.ts` (`useDelOppPar`, `synligePar`, `rolleIPar`/`partnerIPar`), `DelOppKortPar.tsx` (`DelOppKortPar`, `KortRolleMerke`), `FlyttTilKort.tsx` (`useFlyttTilKort`: flytteknapp + mengde i `MengdeFlyttSkjema` + koblet tillegg/utlegg bare til kort med timerad; `FlyttTilKort`: linje med knapp ved siden av) og `AngreDelOpp.tsx`. Målene velges av én regel, `velgFlyttMaal` i `attestering-tabell.ts` (andre kort på samme dagsseddel og prosjekt med ekte kort-id der alle linjene venter; i paret bare partneren, også i et annet prosjekt — runde 23 funn 4 under), navnet av `flyttMaalNavn` (underprosjekt · fra–til). Attesteringen (`RegistreringPanel`, `flyttMaal`) og prosjektkortet (`page.tsx`, `flyttMaalFor`) bruker disse; forskjellene er props (`onFeil` til panelets feillinje i attesteringen; `aapen` på knappen bare der vinduet står ved siden av). I prosjektkort-modus på redigerbar dag har et åpent kort med arbeid «✂ Del opp», som åpner `DelOppVindu` i knappens sted; underprosjektene hentes pr. prosjekt i dagens kort (`trpc.useQueries`). Etter delingen står kort A og B side om side (`DelOppKortPar`, `data-del-par`); paret kommer fra serveren (`useDelOppPar(sheet)` leser `hentMedId.delOppPar`), så det står også etter omlasting, og flere par kan stå samtidig; i paret har maskin, vare, tillegg, utlegg og reise «→ Kort B» / «← Kort A». Klikk på hodet til et kort i paret lukker paret (bare på skjermen, `lukk`). **Retur runde 21 punkt 1:** flytt og angre står også etter omlasting, som i attesteringen: et kort alene har en «→»-meny med dagens andre kort på samme prosjekt der alle linjene venter, og «↶ Angre del opp» står på kort B når serveren har det i `angreDelOppKort`. Vare, tillegg med antall over 1 og maskintimer flyttes med mengde («Til Kort B: 1,00 av 3,00 m3 · 2,00 m3 blir i Kort A»); et avhukingstillegg (antall 1) flyttes helt. Dagskort-modus bruker ingenting av dette. Arbeiderens timerad-✂ (`splittRadEier`) er uendret.
   - **Pausevindu (retur runde 21 punkt 4):** `delJobb` fordeler pausen med `fordelPauseVedSplitt` (`packages/shared/src/utils/splittPause.ts`) mot firmaets pausevindu — pausen havner på delen som krysser vinduet, uavgjort på A. Målt mot ✂ etter `ca9f12e7` (`timerForSplittDeler`): samme pause og samme timer pr. del ved kl. 10:00, 11:00, 11:15 og 12:00 med vinduet 11:00–11:30. Ingen forskjell.
@@ -964,7 +967,7 @@ Vedtak: `web-timeforing-plan.md` § 8.22 (Kenneth 2026-11-21, «det gir ikke men
 - **Telefonen** kaller samme prosedyre (dagskort og prosjektkort). Mobil-UI er ikke endret: telefonen tilbyr fortsatt sletting av returnert dag online og får serverens avslag.
 - **Tester:** `apps/api/src/routes/timer/slett-dagsseddel-alt.integration.test.ts` (9, ekte Postgres: ingen rad med sedelens id i noen tabell i begge skjema, ny dag samme dato uten gamle varer, returnert dag med og uten attestert rad står, vare uten sedel står, feil i vare-steget og i siste steg lar dagen stå; 7 røde mot develops `slett`), `dagsseddel-slett-returnert.test.ts` (4), `apps/web/src/__tests__/web-timer-slett-dag.test.tsx` (4).
 
-### Kortet pr. jobb på PC (w3a, A7) — 🟡 `feat/web-timer-w3a`, ikke merget
+### Kortet pr. jobb på PC (w3a, A7) — ✅ merget `67a4a114` (2026-11-20, `feat/web-timer-w3a`), i prod `d902fe78`
 
 Tilleggene er hektet på jobben arbeideren fører timer på. Spec: `web-timeforing-plan.md` § 4.13 (A1, A6–A12) og § 8.13; beslutninger S1–S8 i `relay/inbox-web-timer-w5.md` (SVAR w3a, 2026-11-20).
 
@@ -989,7 +992,7 @@ Spec: `web-timeforing-plan.md` § 4.15 del G og § 8.18; LØSNING GODKJENT i `re
 - **Tester:** `apps/web/src/app/dashbord/timer/[id]/registrer-flyt.test.tsx` (3, alle røde før endringen) og `lib/__tests__/registrerTimer.test.ts` § `loesAapentKort`/`adresseEtterRegistrering`. `dagskort-vakt.test.tsx` + snapshot urørt.
 - **Skjermbilder (1 440 px, lokal seed):** `skisser-web-timeforing/w15a-kort-aapent.png` (Timer → «+ Registrer timer» på ny dag 23.11.: jobbens kort åpent, ingen vindu, adressen bare `?retur`), `w15a-omlasting.png` (etter omlasting: samme, ingen vindu).
 
-### «Velg dato» på «+ Registrer timer» (REGISTRER-DATO) — ✅ merget `75f36aa1` (2026-11-25), ikke deployet
+### «Velg dato» på «+ Registrer timer» (REGISTRER-DATO) — ✅ merget `75f36aa1` (2026-11-25), i prod `d902fe78`
 
 Vedtak, Kenneth 2026-11-25 ordrett: «vi må sørge for at silje kan føre timer tilbake i tid selv om hun har skrevet timer i dag» og «Ja, bestill» på forslaget om datovalg på knappen. Bare `apps/web`, prosjektkort-modus. Dagskort-modusens `/dashbord/timer/ny` (har datofelt fra før), mobil og serveren er urørt.
 
@@ -998,7 +1001,7 @@ Vedtak, Kenneth 2026-11-25 ordrett: «vi må sørge for at silje kan føre timer
 - **Forhåndsutfylt dato** (`dato`-propen, `standardRegistrerDato` `registrerTimer.ts:104`): prosjektets Timer sender uka siden står på (`[prosjektId]/timer/page.tsx:129`) — denne uka gir i dag, en tidligere uke gir ukas mandag, en senere uke gir i dag. Siden har ikke klikk på en tom dag (radene åpner en eksisterende seddel), så dag fra klikk finnes ikke. Mine timer (`timer/mine/page.tsx:317`) har perioder, ikke uke: datosøket (én dato) brukes når det er satt, ellers i dag. **Godtatt av Kenneth 2026-11-25 («ja, godtar begge»):** mandag som forslag for en tidligere uke, og at `dato`-propen bare er startverdien i velgeren — hovedknappen «I dag» sender alltid dagens dato.
 - **Tester:** `apps/web/src/components/timer/__tests__/RegistrerTimerKnapp.test.tsx` — «Velg dato» → 24.11 sender 24.11 til `opprett` med prosjektet fra toppen (Silje-tilfellet), velgeren starter på `dato`-propen, dag etter i dag sperres (alle tre røde før rettingen); «I dag» sender dagens dato og dagskort-modus er uendret (grønne før og etter). `lib/__tests__/registrerTimer.test.ts` § `standardRegistrerDato`/`gyldigRegistrerDato`.
 
-### «Ikke ferdig»: jobb uten «Hva gjorde du?» (plan § 8.22 L2) — 🟡 `feat/web-timer-l2-ikke-ferdig`, venter gate
+### «Ikke ferdig»: jobb uten «Hva gjorde du?» (plan § 8.22 L2) — ✅ merget `7965ffb0` (2026-11-21, `feat/web-timer-l2-ikke-ferdig`), i prod `d902fe78`
 
 Gjelder prosjektkort-modus (Kenneth 2026-11-21 «Ja, alle fire»). Dagskort-modus er urørt.
 - **Regelen** (`packages/shared/src/utils/prosjektkort.ts`): `jobbManglerBeskrivelse(rader)` er sann når jobben har arbeidsrader og ingen av dem har tekst etter trim. Ett kort = én beskrivelse, som mobilens `manglerBeskrivelse` (ORDRE 24), så overtidsraden uten tekst gjør ikke jobben uferdig. Reise, erstattede rader og fravær uten prosjekt teller ikke. `jobberSomManglerBeskrivelse(rader)` gir jobbene i radenes rekkefølge, nøkkel kort-id, `rad:<id>` for rader uten kort-id. Test: `prosjektkort-beskrivelse.test.ts`.
@@ -1010,7 +1013,7 @@ Gjelder prosjektkort-modus (Kenneth 2026-11-21 «Ja, alle fire»). Dagskort-modu
 - **Hjelpetekst:** Mine timer ?-fanen, avsnitt `timer.mine.hjelp.ferdig`.
 - Tester: `apps/web/src/__tests__/web-timer-l2-ikke-ferdig.test.tsx`, `apps/api/src/routes/timer/send-mangler-beskrivelse.integration.test.ts`. Skjermbilder: `skisser-web-timeforing/l2-*.png`.
 
-### Jobbskjemaet: Bilde 2-jobben (plan § 8.22 L3a) — 🟡 `feat/web-timer-l3-jobbskjema`, venter gate
+### Jobbskjemaet: Bilde 2-jobben (plan § 8.22 L3a) — ✅ merget `f28b4c4b` (2026-11-21, `feat/web-timer-l3-jobbskjema`), i prod `d902fe78`
 
 Gjelder prosjektkort-modus på redigerbar dag (Kenneth 2026-11-21 «Jeg godtar alle anbefalingene», skisser `skisser-web-timeforing/l3-a/b/c.png`, kilde `l3-jobbskjema.html`). Dagskort-modus, sendt/attestert dag, mobil og attesteringen er urørt.
 - **Skjemaet** (`apps/web/src/app/dashbord/timer/[id]/JobbSkjema.tsx`, vist av `ProsjektkortSamleside` i `page.tsx`): radene Underprosjekt (L3b, se under), 1 Fra–Til + pause, 2 lønnsart (overtidslinja under med egen lønnsart), 3 «Hva gjorde du?», 4 Maskiner, 5 Varer, 6 Reise, 7 Tillegg/utlegg. Rad 4–7 viser dagens linjer med blyant og vinduer og lenken for en ny linje; «+ Timer» står under skjemaet. Ingen Lagre-knapp.
@@ -1047,7 +1050,7 @@ Reisevinduet: se [vedtak-timer-web.md § Reisevinduet](vedtak-timer-web.md). LØ
 - **Tester:** `reiseManuell.test.ts` § «w15b — start og slutt kan rettes» (8), `apps/web/src/app/dashbord/timer/[id]/reisevindu.test.tsx` (9), `apps/web/src/hooks/reise-havner-i.test.ts` (6). Negativkontroll mot develop `45a388c5`: 6 av 8 (shared) og 14 av 15 (web) røde; de grønne er bevaringstestene. `dagskort-vakt.test.tsx` + snapshot urørt.
 - **Skjermbilder (1 440 px, lokal seed):** `skisser-web-timeforing/w15b-etter-arbeid.png` («+ Reise» → «Til annet kontor» → «Etter arbeid»: Kontor Narvik, 12:00–15:50, 230 min), `w15b-byttet-prosjekt.png` («Til byggeplass», prosjektet byttet til Agent-testprosjekt: Byggeplass 1, 06:25–07:00, «Får eget kort på Agent-testprosjekt.»).
 
-### Runde 9 timer-web: søk i nedtrekk, slett i modal, Lagre over testpanelet — 🟡 `fix/timer-runde9`, ikke merget
+### Runde 9 timer-web: søk i nedtrekk, slett i modal, Lagre over testpanelet — ✅ merget `0c96f380` (2026-11-28, `fix/timer-runde9`), i prod `d902fe78`
 
 Kenneth 2026-11-28, «Ja, start»: tre UI-rettinger. Løsningen er godkjent av orkestrator. Ingen serverendring.
 
@@ -1071,7 +1074,7 @@ Hjemmel (Kenneth 2026-11-27): «Ja, arv timeraden» · «vi må kunne dele opp e
 - **Uendret:** `delJobb` og `flyttLinjeTilKort` (holder regelen, bekreftet med test), `RedigerTimerRad`/`RedigerTilleggRad` (fritt underprosjekt per del ligger til Kenneth), mobil, attestantens «Rediger sedel».
 - **Tester:** `timer-r7-arv-timerad.integration.test.ts` (13, 8 røde uten rettingen), `runde7-arv-timerad.test.tsx` (3), `web-timer-w1.test.tsx` (`krevTimerad`), `web-timer-maskin-uten-fratil.test.tsx` (ingen underprosjekt i «Del opp maskin»).
 
-### Runde 5 timer: vare på maskinen + flere varer i maskinvinduet — 🟡 `fix/timer-r5`, ikke merget
+### Runde 5 timer: vare på maskinen + flere varer i maskinvinduet — ✅ merget `7f7e97aa` (2026-11-27, `fix/timer-r5`), i prod `d902fe78`
 
 Hjemmel (Kenneth 2026-11-27): «varer tilhører denne maskinen, men det kan jeg ikke se» · «savner nå en + linje for å legge til flere varer dersom både pukk og bærelag ble levert» · «ja til A, merge runde 3 nå, A som runde 5».
 
@@ -1082,7 +1085,7 @@ Hjemmel (Kenneth 2026-11-27): «varer tilhører denne maskinen, men det kan jeg 
 - **Uendret:** prosjektkortet (bruker ikke koblingen), attestering og eksport (`kortLeser.ts` velger feltene eksplisitt; varen står under timeraden), mobil (leser `hentMineForDato`, sender `opprett` uten feltet).
 - **Tester:** `runde5-vare-paa-maskin.test.tsx` (6, (f) = maskin flyttet til annet underprosjekt), `vareforbruk-maskin-r5.integration.test.ts` (9, stille tomhet: første test feiler hvis maskinvinduets vare lagres uten maskin-id). `runde3-retur1.test.tsx` (c)(e) er tilpasset linjelista og `sheetMachineId`.
 
-### Runde 3 timer: maskin og vare i dagskortet — 🟡 `fix/timer-r3`, ikke merget
+### Runde 3 timer: maskin og vare i dagskortet — ✅ merget `e146308a` (2026-11-27, `fix/timer-r3`), i prod `d902fe78`
 
 Hjemmel: Kenneth 2026-11-26 i dagskort-modus: «ingen varelager og maskiner», og på spørsmålet om egne knapper: «Ja, egen runde». 2026-11-27: «ok, maskin og vare først, hjemreise rett etter.» Løsningen ble godkjent av orkestrator 2026-11-27 (vakttest-variant A). Gjelder bare dagskort-modus på web (`ProsjektGruppe`/`EcoGruppe` i `apps/web/src/app/dashbord/timer/[id]/page.tsx`). Prosjektkortet (`ProsjektKortListe`), serveren, mobilen og `syncBatch` er urørt.
 
@@ -1095,7 +1098,7 @@ Hjemmel: Kenneth 2026-11-26 i dagskort-modus: «ingen varelager og maskiner», o
 - **RETUR 1 punkt 2 (Kenneth 2026-11-27: «ved registrering av dagskort der vi styrer vare og maskin mot en timerad -> da kan vi legge på en nedtreksmeny for å hente varer samtidig som vi registrerer maskin»):** `MaskinRadDialog` har fått «Vare (valgfritt)» (`VareVelger`, propen `vare`). Den vises bare ved ny maskinrad uten jobb (dagskortet) når `visVareforbrukKnapp` er sann. Uten Varelager vises ikke nedtrekket; firmaadministrator ser `VarelagerLenke` (B37 A). Velges en vare, vises «Mengde ({enhet})» med varens enhet som fast tekst. Lagringen går i to kall: `maskin.tilfoy` først. Når det lykkes, går `vareforbruk.opprett` (`kortVareforbrukInput`) med maskinens timerad, byggeplass og underprosjekt og sedelen (`kortDagsseddelId`). Feiler varen, låses maskinfeltene (`fieldset disabled`). Feilen vises som `timer.maskinVare.vareFeilet`, og Lagre sender bare varen. Det blir aldri dobbel maskin. Ingen serverendring. Tester: `runde3-retur1.test.tsx` (c)(d)(e).
 - **Tester:** `runde3-dagskort.test.tsx` (7). `prosjektkort-vakt.test.tsx` med snapshot fra develop `f73fc6ca`. `dagskort-vakt.test.tsx`-snapshotet er urørt: `fjernRunde3` (`fjern-runde3.ts`) tar ut elementene merket `data-runde3` før sammenligningen. `prosjektkort-visning.test.tsx` «dagskort er uendret når katalogen finnes» er skrevet om på samme måte, fordi «Legg til vare» nå vises når katalogen finnes.
 
-### Reiseprosjekt kan byttes, B33-forvalg og beskrivelse i «Rett» — 🟡 `fix/timer-reise-prosjekt`, ikke merget
+### Reiseprosjekt kan byttes, B33-forvalg og beskrivelse i «Rett» — ✅ merget `477662d6` (2026-11-29, `fix/timer-reise-prosjekt`), i prod `d902fe78`
 
 Kenneth 2026-11-28: «4i.ja, kanskje han førte mot feil prosjekt» · «4.ii. Ja, men hvis forslaget er feil, la arbeider overstyre» · «5.ja». Vedtak: `vedtak-timer-web.md` § Reisevinduet punkt 32 og 33, § Dagsvisningen i attesteringen punkt 7.
 
@@ -1104,7 +1107,7 @@ Kenneth 2026-11-28: «4i.ja, kanskje han førte mot feil prosjekt» · «4.ii. J
 - **Beskrivelse i «Rett» (punkt 7).** `rettRadFelt` (timer) tar `beskrivelse` (trimmet, tom → null) og skriver via `utforRedigerSedelRader`/`planleggRedigering` med historikkpost; raden beholder id. `redigerSedelRader` sitt offentlige skjema er uendret. `LinjeRettVindu.tsx` har feltet «Hva gjorde du», forhåndsutfylt (`RegistreringPanel.tsx` `lagret.beskrivelse`), og sender det bare når det er endret. Test: `attestering-tabell.test.tsx` «punkt 7», `w15g-korrigert-av.integration.test.ts` «punkt 7».
 - **Ikke bygget (funn):** «Korrigert av»-merket teller ikke beskrivelse (`KORRIGERBARE_FELT` i `kortLeser.ts`, `FELT_NOKKEL` i `KorrigertMerke.tsx`; berører også mobilvisningen). Byggeplass endret alene i reisevinduets redigering sendes ikke (fra før).
 
-### Tillegg pr. type, leveranse A: «Føres mot: Prosjekt / Prosjekt og timerad» — ✅ merget `565d2799` (2026-11-29), ikke deployet
+### Tillegg pr. type, leveranse A: «Føres mot: Prosjekt / Prosjekt og timerad» — ✅ merget `565d2799` (2026-11-29), i prod `d902fe78`
 
 Hjemmel (Kenneth 2026-11-28): «3.ja. Men mange tillegg trenger ikke timerad eller prosjekt. Andre trenger prosjekt og timerad» · «1: prosjekt og byggeplass arves fra hvor tillegget bestilles fra. Underprosjekt velges fra nedtrekksmeny med søk og scroll» · «2: ja» (A på web og server, telefonen egen runde) · «1(1)» (byggeplass foreslås fra valgt timerad). [vedtak-timer-web.md § Dagskort-modus](vedtak-timer-web.md) punkt 10. Leveranse B («Ingen» = uten prosjekt) er ikke bygget.
 
@@ -1117,7 +1120,7 @@ Hjemmel (Kenneth 2026-11-28): «3.ja. Men mange tillegg trenger ikke timerad ell
 - **Tester:** `tillegg-prosjektkrav.test.tsx` (web, 5) og `tillegg-utlegg-timerad.integration.test.ts` (+4, `sitedoc_w1`). Negativkontroll mot develop: web 4 av 5 røde, integrasjon 2 av 4 røde (de to grønne vokter uendret oppførsel).
 - **Tester, RETUR 1 (Kontrollør):** `timer/[id]/tillegg-prosjektkrav.test.tsx` +2 (prosjektkort-vakt: fra jobb og rediger i jobb, Lagre åpent og uten `fraDagskort`) og stjernen; `firma/timer/tillegg/tillegg-prosjektkrav.test.tsx` (web, 3: lagret verdi vises, valget sendes ved opprett og rediger); `apps/api/src/routes/timer/tillegg-prosjektkrav.integration.test.ts` (7: opprett/oppdater lagrer, utelatt = «prosjekt»/urørt, ukjent verdi avvises av Zod). Negativkontroll: T7, T10b, T12, T13, T14, T15 og T16 gir hver minst én rød.
 
-### Tillegg «Prosjekt og timerad», V1–V3: forvalgt timerad, byggeplass fra timeraden, hvorfor-tekst — ✅ merget `f1416e06` (2026-11-29), ikke deployet
+### Tillegg «Prosjekt og timerad», V1–V3: forvalgt timerad, byggeplass fra timeraden, hvorfor-tekst — ✅ merget `f1416e06` (2026-11-29), i prod `d902fe78`
 
 Hjemmel (Kenneth 2026-11-29, testrunde 14 steg 4): «det bør foreslå sist førte timerad» · «dersom timeraden er på feil prosjekt, må den flyttes og smusstillegg arver flyttingen» · forbedring steg 2: «Hvor forklarer vi brukerne hvorfor det er viktig å sette korekt verdi på tillegg» · «anbefalingen på alle 3 spørsmålene». SVAR V1 (Kenneth 2026-11-29): «Sist opprettet»; tillegget følger timeraden helt i alle stier (KLARSIGNAL V1–V3). Gjelder bare typen «Prosjekt og timerad» i dagskortets tilleggsvindu. «Prosjekt»-typen, prosjektkort-modus og telefonen er uendret. Leveranse B («Ingen»): se § V4 under.
 
@@ -1127,7 +1130,7 @@ Hjemmel (Kenneth 2026-11-29, testrunde 14 steg 4): «det bør foreslå sist før
 - **V3 hvorfor-tekst**: `firma.timer.tillegg.foresMotHjelp` og `firma.timer.tillegg.hjelp.foresMot.tekst` sier at timeraden bestemmer jobben, underprosjektet og byggeplassen tillegget kostnadsføres på, og at «Prosjekt» fører det på prosjektet uten fordeling. ?-fanen nevner også forvalget og at tillegget følger timeraden. 15 språk; engelsk kilde bruker «building site» (ikke «site», som ble oversatt til nettsted).
 - **Tester:** `packages/shared/src/utils/sisteTimerad.test.ts` (5), `tillegg-timerad-v1v2.test.tsx` (web, 8), `tillegg-prosjektkrav.test.tsx` (første VAKTTEST endret med Kenneths ord: forvalgt timerad, sperren gjelder «Ingen timerad»), `tillegg-timerad-byggeplass.integration.test.ts` (15, `sitedoc_w1`: føring, endring, typebytte, hver flyttesti, attestert står, «Prosjekt» står, ukoblet står, prosjektkort-vakt, og tre målinger av attestantens retting mot forvalget). Negativkontroll: ni mutanter (forvalg av, omvendt rekkefølge, tekst av, byggeplass sendt, server-føring, server-endring, arv, typevakt i arv, typevakt ved føring) gir hver minst én rød.
 
-### Tillegg «Ingen», V4: tillegg uten prosjekt + H1 — ✅ merget `864ecbe3` (2026-11-30), ikke deployet
+### Tillegg «Ingen», V4: tillegg uten prosjekt + H1 — ✅ merget `864ecbe3` (2026-11-30), i prod `d902fe78`
 
 Hjemmel (Kenneth 2026-11-29, KLARSIGNAL V4): «direkte valg, som for reise»; testrunde 15 steg 6: «…Bør ikke teksten fortelle hva denne instillingen gjør». Vedtak punkt 10 (attestering «3. b», «Uten prosjekt», aldri «Fravær»). Bare web og server.
 
@@ -1142,7 +1145,7 @@ Hjemmel (Kenneth 2026-11-29, KLARSIGNAL V4): «direkte valg, som for reise»; te
 - 🔴 **Ikke bygget**: telefonen (visning og føring av tillegg uten prosjekt; `hentEndringerSiden` sender `projectId: null`) og prosjektkort-modus. Reise uten prosjekt er bygget (§ Reise uten prosjekt under). Samkjøringen står der.
 - **Tester:** `tilleggProsjektkrav.test.ts` (shared, 5), `timer/[id]/tillegg-uten-prosjekt.test.tsx` (web, 11: også typebytte uten prosjekt og nytt «Ingen»-tillegg i prosjektkort-modus), `tillegg-uten-prosjekt.integration.test.ts` (24, `sitedoc_w1`: også føring uten `fraDagskort`, «Prosjekt» P1 → P2, `attester`/`gjenaapneAttestering` og `hentForAttestering` på sedel med bare tillegg uten prosjekt). `tillegg-prosjektkrav.integration.test.ts`: «ukjent verdi» bruker nå `timerad` (`ingen` er gyldig). Negativkontroll: seks mutanter (typesperre, tillegg-regel = fraværsregel, firmakø, sync-settet, `erIngen`, direkte valg) gir hver minst én rød. RETUR 1 (Kontrollør): S15, S16, S8, W2, `fraDagskort` ved føring, og W4 (to) gir hver én rød.
 
-### Tillegg «Valgfritt»: «Føres mot» i tilleggslisten — ✅ merget `76559952` (2026-11-30, `fix/timer-tillegg-valgfritt` @ `d595cccb`), ikke deployet
+### Tillegg «Valgfritt»: «Føres mot» i tilleggslisten — ✅ merget `76559952` (2026-11-30, `fix/timer-tillegg-valgfritt` @ `d595cccb`), i prod `d902fe78`
 
 Hjemmel (Kenneth 2026-11-30): «i bilde #1 vises ikke valg gjort i #2. dette er et problem for bruker» · «ordet ingen -> det betyr egentlig at smusstillegg kan føres mot alt, også ingen prosjekt. misvisende ord» · «2 , med hover som forklarer». Bare web og server; mobil, prosjektkort-modus og reglene er uendret.
 
@@ -1151,7 +1154,7 @@ Hjemmel (Kenneth 2026-11-30): «i bilde #1 vises ikke valg gjort i #2. dette er 
 - **R8-avvisningen** (`timer.reise.tilleggHindrerUtenProsjekt`) fikk ny tekst her; KØ V5 under rettet både tekst og regel (et «Valgfritt»-tillegg følger nå reisen).
 - **Tester:** `firma/timer/tillegg/tillegg-fores-mot.test.tsx` (web, 3: kolonnen, ukjent verdi, Tooltip bare på «Valgfritt»). Negativkontroll: kolonnen fjernet, Tooltip på feil verdi og lesing forbi `lesTilleggProsjektkrav` gir hver minst én rød.
 
-### KØ V5: «Valgfritt»-tillegg følger reisen til «Uten prosjekt» — ✅ merget `a4c9492d` (2026-11-30, `fix/timer-valgfritt-folger-reise` @ `0d8d5c0d`), ikke deployet
+### KØ V5: «Valgfritt»-tillegg følger reisen til «Uten prosjekt» — ✅ merget `a4c9492d` (2026-11-30, `fix/timer-valgfritt-folger-reise` @ `0d8d5c0d`), i prod `d902fe78`
 
 Hjemmel (Kenneth 2026-11-30): «ja» (et «Valgfritt»-tillegg koblet til en reise følger reisen; «Prosjekt»/«Prosjekt og timerad» og blandet sperrer) og «b» (koblingen beholdes, med migrering, samme mønster som utlegg i R9). Bare web og server.
 
@@ -1163,7 +1166,7 @@ Hjemmel (Kenneth 2026-11-30): «ja» (et «Valgfritt»-tillegg koblet til en rei
 - 🔴 **Ikke bygget:** telefonen setter ikke kobling for tillegg uten prosjekt; prosjektkort-modus er uendret.
 - **Tester:** `tilleggProsjektkrav.test.ts` § KØ V5 (4), `tillegg-uten-prosjekt.test.tsx` (web, +3: velgeren viser bare reisen, kobling sendes ved føring og redigering), `reise-uten-prosjekt.integration.test.ts` § KØ V5 (8: følger til uten, blandet sperrer, attestert flyttes ikke, tilbake til prosjekt, føring kobles til reise, fravær/arbeid avvises, oppdatering, syncBatch beholder koblingen). CHECK-testen i § «Samkjøring w1 V4 + R8» er snudd med FASIT. Negativkontroll: fravær i velgeren, payload fjernet, velgeren fjernet, reisekravet fjernet (shared og server), alle tillegg sperrer, R8 teller alle, `tilleggFoelgerUtenProsjekt` ikke kalt, tilbakeflytting uten null-tilfellet og sync som nuller koblingen gir hver minst én rød. Målt: et tillegg som følger reisen til null, får ny kort-id etter regel 3 (`sikreKortId`, som ved føring; RETUR 7 V1). **RETUR KØ V5 (Kontrollør):** vakter for fire serversperrer — reise på annen sedel og erstattet reise avvises ved føring (V1), et tillegg uten prosjekt koblet til fravær mister koblingen i synken (V2), og den nye delen når «Rediger sedel» deler et tillegg, arver koblingen til reisen uten prosjekt (V3; bare `pending`-rader redigeres). V2 avdekket at synken talte den beholdte koblingen som oppgitt av telefonen og avviste sedelen; rettet. Tester: `reise-uten-prosjekt.integration.test.ts` § «RETUR KØ V5» (4). Negativkontroll: oppslaget uten `sheetId`, uten erstattet-filteret, kontrollen `return false`, arven bare med prosjekt, den gamle sync-linja og skrivingen uten `lagretTimerad` gir hver én eller to røde.
 
-### Prosjektkort-kobling: tillegg og utlegg fra jobben følger timeraden — 🟡 `fix/prosjektkort-timerad-kobling` (2026-11-30), ikke merget
+### Prosjektkort-kobling: tillegg og utlegg fra jobben følger timeraden — ✅ merget `5e9d959a` (2026-11-30, `fix/prosjektkort-timerad-kobling`), i prod `d902fe78`
 
 Kenneth 2026-11-30: «er det noe i prosjektkort på web som må sjekkes mot dagskort?» · «Ja, bestill runden».
 
@@ -1176,7 +1179,7 @@ Kenneth 2026-11-30: «er det noe i prosjektkort på web som må sjekkes mot dags
   - `prosjektkort-timerad-kobling.integration.test.ts` (4): føring kobles; (a) attestantens prosjektbytte flytter tillegg og utlegg; (b) «Del opp» lar dem stå på en del; en rad uten kobling står på det gamle prosjektet.
   - Før rettingen var føring, (a) og (b) røde. Negativkontroll: `jobbKobling` som alltid gir `{}` gir 2 røde, og utlegget uten koblingen gir 1 rød.
 
-### Funn 6: timer fra klokka i «Splitt rad»-vinduet — 🟡 `fix/splitt-timer-fra-klokka` (2026-11-30), ikke merget
+### Funn 6: timer fra klokka i «Splitt rad»-vinduet — ✅ merget `ca9f12e7` (2026-11-30, `fix/splitt-timer-fra-klokka`), i prod `d902fe78`
 
 Kenneth 2026-11-30 (runde 20): delevinduet regnet ikke timer fra klokka. Del 2 sto på 0 til timene var skrevet for hånd. Orkestrator: «rettes for alle tre bruksstedene. Det er en regnefeil, ikke en funksjon.» Vinduet brukes i attestering (`AttesteringTabell`, `AttesteringDetalj_Edit` → `splittRad`) og hos arbeideren i dagskort og prosjektkortets linjevisning (`timer/[id]/page.tsx` → `splittRadEier`).
 
@@ -1191,7 +1194,7 @@ Kenneth 2026-11-30 (runde 20): delevinduet regnet ikke timer fra klokka. Del 2 s
   - Serveren er uendret: `v20-pause-en-kilde.test.ts` og `jobb-deling.test.ts` er grønne.
 - **Negativkontroll** (hver gir rødt): ingen omregning; vinduet ignorert; pausen ikke utledet.
 
-### Reise uten prosjekt (Dagskort-modus punkt 4, mekanisme A) — ✅ merget `1bb6fe62` (2026-11-30), ikke deployet
+### Reise uten prosjekt (Dagskort-modus punkt 4, mekanisme A) — ✅ merget `1bb6fe62` (2026-11-30), i prod `d902fe78`
 
 Kenneth 2026-11-28: «reise kan starte dersom man skal på kurs eller møte. Da er ikke prosjekt opprettet. … Vi skal foreslå, la bruker fylle ut og bestemme ved lagring» og «3. dine anbefalinger» (attestering (b), bare dagskort, CHECK-utvidelse, telefonen egen runde).
 
@@ -1215,7 +1218,7 @@ Kenneth 2026-11-28: «reise kan starte dersom man skal på kurs eller møte. Da 
 - **Ikke bygget:** reise uten prosjekt over midnatt (`tilfoyDeltReise` krever prosjekt), telefonens visning og føring. Arkivplass for kvitteringer på utlegg uten prosjekt (eget vedtak). Serveren sperrer ikke bytte til «Uten prosjekt» for en reise delt ved midnatt (bare webvinduene gjør det).
 - **Tester:** `utenProsjekt.test.ts` (16), `reise-uten-prosjekt.integration.test.ts` (RU1–RU6, krever migreringen), `fravaer-uten-prosjekt.integration.test.ts` TF1 (reise uten knytning er nå lov), `reisevindu.test.tsx` § Dagskort-modus punkt 4.
 
-### Statusikon pr. jobb i attesteringen (K3, alternativ B) — ✅ merget `6cce078b` (2026-11-30, `feat/attestering-statusikon` @ `5128275a`), ikke deployet
+### Statusikon pr. jobb i attesteringen (K3, alternativ B) — ✅ merget `6cce078b` (2026-11-30, `feat/attestering-statusikon` @ `5128275a`), i prod `d902fe78`
 
 Kenneth 2026-11-30: «jeg liker alternativ b» (skisse `relay/attestering-status-forslag.html`). Dagens attesteringsregel gjelder: ingen firmavalg, ingen migrering.
 
@@ -1227,7 +1230,7 @@ Kenneth 2026-11-30: «jeg liker alternativ b» (skisse `relay/attestering-status
 - **RETUR 8 (runde 18, Kenneth 2026-11-30):** (1) prikkene på dagsraden står utenfor teksten som avkortes (`data-antall-jobber` er `flex`, teksten i egen `truncate`, `StatusPrikker` `shrink-0`). (2) Blandet jobb — noe attestert og noe ventende, eller ventende deler til ulike mottakere — lister delene i hover/trykk-teksten og prikkens `title`: «Smusstilleg: attestert av deg 30.11 kl. 09:01 · Reise: attesteres av lønnsansvarlig» (`JobbStatus.deler`, `statusTekst`). Delens navn er tillegget/lønnsarten, «Reise» for reiselinja. Ikonet er jobbens som før; attestert av deg og av andre er samme gruppe (ingen deler). (3) Boblen tegnes i en portal på `document.body` med `position: fixed` og `z-[1000]`, så raden under eller tabellens overflow ikke dekker den; den lukkes ved rulling og endret størrelse. (4) Prosjektnavn i stedet for «Annet prosjekt» når prosjektet eies av sedelens firma og seeren er aktivt firmamedlem — `navnSynlighet`, se [prosjektkort-kortid-spec.md § 12.13](prosjektkort-kortid-spec.md) (Tilgangssjekk). Gjelder alle visninger av en annens sedel: `hentForAttestering`, `hentTilAttesteringFirma`, `slettetOgKorrigert`. Tester: `attestering-tabell.test.tsx` § K3 (punkt 1–3), `attestering-navn-vedlegg.test.ts` (punkt 4 + negativkontroll: annet firmas prosjekt og prosjekt uten eier forblir skjult); `w10b-attestering-omfang.integration.test.ts` § O4 er skrevet om etter vedtaket — navneskjulet måles med P3 eid av ORG2, og ny test viser navnet når sedelens firma eier P3. Mutanter (prikker tilbake i truncate, deler fjernet, portal inn i cellen, samme-firma-leddet fjernet, eieren ignorert) gir røde tester.
 - **Ikke verifisert i nettleser** (dev-portene deles med lokaltest).
 
-### Runde 12 timer: timeraden viser det som hører til den — 🟡 `fix/timer-runde12`, ikke merget
+### Runde 12 timer: timeraden viser det som hører til den — ✅ merget `76206a74` (2026-11-28, `fix/timer-runde12`), i prod `d902fe78`
 
 Hjemmel (Kenneth 2026-11-28): «en timerad skal vise -> hvilke maskin(er)-> hvilke vare(r) -> og hvilket tillegg» · «jeg har ikke sakt at maskin og vare skal være knyttet til hverandre» · på «Skal «Legg til vare» alltid vise timerad-velgeren, med «Ingen timerad», forvalgt første arbeidsrad?»: «ja». Fra testen av runde 11: «smusstillegget ser nesten ut til å være frittstående» (steg 3) og «nå står smusstillegg og overtidsmat sammen med timelønn 15-16» etter at 16–17 ble slettet (steg 6). Gjelder bare dagskort-modus på web (`ProsjektGruppe`/`EcoGruppe` i `apps/web/src/app/dashbord/timer/[id]/page.tsx`). Prosjektkortet, serveren, mobilen og attesteringen er urørt.
 
@@ -1239,7 +1242,7 @@ Hjemmel (Kenneth 2026-11-28): «en timerad skal vise -> hvilke maskin(er)-> hvil
 - **«Legg til vare»** (`KortVareforbrukModal` uten jobb): timerad-velgeren står alltid, med «Ingen timerad» øverst (`data-testid="vare-timerad-velger"`). Første arbeidsrad er forvalgt. Med timerad sendes `krevTimerad` som før (runde 7). Med «Ingen timerad» sendes varen uten timerad og uten `krevTimerad`, med underprosjekt null.
 - **Tester:** `runde12-timerad-innhold.test.tsx` (5: dagen fra #7, rekkefølge, steg 6 før/etter, uten bøtte, `fordelPaaTimerad`). Runde 5 (d)(e)(f) er skrevet om som `VAKTTEST 2026-11-28 (Kenneth: «jeg har ikke sakt at maskin og vare skal være knyttet til hverandre»)`. `web-timer-w1.test.tsx` (+2: velgeren med én arbeidsrad, «Ingen timerad» uten `krevTimerad`). `dagskort-vakt`-snapshotet er oppdatert med Kenneths ord som hjemmel; `prosjektkort-vakt` er urørt. Negativkontroll: koden fra develop → 10 røde; død kobling regnet som gyldig → 2 røde.
 
-### Runde 11 timer: timerad valgfri for tillegg og utlegg — 🟡 `fix/timer-runde11`, ikke merget
+### Runde 11 timer: timerad valgfri for tillegg og utlegg — ✅ merget `1db0cc5f` (2026-11-28, `fix/timer-runde11`), i prod `d902fe78`
 
 Hjemmel: Kenneth 2026-11-28: «diett og tillegg trenger i utgangspunktet ikke en timerad. men det er viktig at man kan velge prosjekt å føre tillegg og utlegg mot rett prosjet.» På spørsmålet «Skal timerad bli valgfri for tillegg og utlegg, med prosjekt påkrevd?»: «Ja, valgfri». Løsningen godkjent av orkestrator 2026-11-28, med forvalg «Ingen timerad» (svar A). Endrer runde 6 ([vedtak-timer-web.md § Dagskort-modus](vedtak-timer-web.md) punkt 3).
 
@@ -1251,7 +1254,7 @@ Hjemmel: Kenneth 2026-11-28: «diett og tillegg trenger i utgangspunktet ikke en
 - **i18n:** `timer.timeradValg.ingen` (ny) og `timer.mine.hjelp.tilleggUtleggTimerad` (omskrevet), 15 språk. `timer.tilleggTimerad.velg`/`timer.utleggTimerad.velg` brukes ikke lenger; nøklene står.
 - **Tester:** `tillegg-utlegg-timerad.test.tsx` (web, 12; tre runde 6-vakter snudd etter vedtaket) og `tillegg-utlegg-timerad.integration.test.ts` (29, sitedoc_o25; «uten timerad avvises» og «null avvises» snudd). Negativkontroll: serverkravet tilbake → 5 røde; forvalg av eneste rad tilbake → 1 rød.
 
-### Runde 8 timer: «Del opp» deler maskin, vare, tillegg, utlegg og reise med timeraden — 🟡 bygget på `fix/timer-runde8`, ikke merget
+### Runde 8 timer: «Del opp» deler maskin, vare, tillegg, utlegg og reise med timeraden — ✅ merget `9ea8bc9c` (2026-11-28, `fix/timer-runde8`), i prod `d902fe78`
 
 Hjemmel: Kenneth 2026-11-27: «del opp en timerad, må ha mulighet å tillegne underprosjekt på hver av valgene -> vi må samtidig dele opp tilhørende maskin, varer, tillegg/utlegg. reise må tilordnes rett prosjekt/underprosjekt». Godkjent 2026-11-28 «Ja, begge»: (a) maskintimer og vareantall fordeles forholdsmessig etter delenes timer som et forslag arbeideren kan justere; tillegg og utlegg flyttes hele til delen med flest timer. (b) Reise ut følger delen som starter først, reise hjem delen som slutter sist («Reise hører til»). Mobil: Kenneth «A» 2026-11-28.
 
@@ -1295,7 +1298,7 @@ Hjemmel: Kenneth 2026-11-26 (b) «Føring av reisekort med transport fra kl 07:0
 - **Tester:** `reisevindu.test.tsx` § «Runde 2 (b)», «Runde 2 (c)», «Runde 2 — kursreise «Annet sted»»; `reise-visning.test.tsx` § «Runde 2 — reise til «Annet sted»»; `components/attestering/__tests__/reise-rad-merke-annet-sted.test.tsx`; `packages/shared/src/utils/reiseManuell-annetsted.test.ts`; `apps/api/src/routes/timer/annet-sted-reise.integration.test.ts`. RETUR 1: `reisevindu.test.tsx` § «RETUR 1 runde 2» (6) og `o20-flytt-jobb.integration.test.ts` § «RETUR 1 runde 2» (5). RETUR 2: `reisevindu.test.tsx` § «RETUR 2 runde 2» (4; to røde mot `c5379da6`). R2-5: `reisevindu.test.tsx` § «RETUR 2 runde 2 R2-5» (3; to røde uten rettingen). R2-6: `reisevindu.test.tsx` § «RETUR 3 runde 2 R2-6» (2; begge røde med `step="0.25"`). V2: `jobb-vinduer.test.tsx` § «RETUR 4 runde 2 V2» (3) og `web-timer-maskin-uten-fratil.test.tsx` § «RETUR 4 runde 2 V2» (3) — alle røde med `step="0.25"`. `dagskort-vakt.test.tsx` + snapshot urørt.
 
 
-### Runde 4 timer: hjemreise fra «Annet sted» (web) — 🟡 bygget på `fix/timer-r4`, ikke merget
+### Runde 4 timer: hjemreise fra «Annet sted» (web) — ✅ merget `e614b0d7` (2026-11-27, `fix/timer-r4`), i prod `d902fe78`
 
 Kenneth 2026-11-26: «annet sted, foreslå hjemmreise men ikke bloker annen registrering». Regelen står i [vedtak-timer-web.md § Reisevinduet](vedtak-timer-web.md) pkt 31.
 
@@ -1316,7 +1319,7 @@ Spec: `web-timeforing-plan.md` § 4.15 del C pkt. 1–4, rad w15d i del G og del
 - **Tester:** `apps/web/src/app/dashbord/timer/[id]/reise-visning.test.tsx` (12). Negativkontroll mot develop: se leveransen i `relay/inbox-orkestrator.md`. `dagskort-vakt.test.tsx` + snapshot urørt.
 - **Skjermbilder (1 440 px, lokal engangs-DB):** `skisser-web-timeforing/w15d-dagen.png` (kortet med bare reise åpent: «Reise · Byggeplass 1 · 06:25–07:00», tre lenker; jobben på Skole med «sommerfeldtsgt 65 · 07:00–12:00»), `w15d-pennen-reise.png` (blyanten på overføringen i Skole-jobben: «Dette er reise. Den står i jobben på sommerfeldtsgt 65.»).
 
-### Maskin er utstyr og antall timer (w3b, A3–A5, A13) — 🟡 `feat/web-timer-w3b`, ikke merget
+### Maskin er utstyr og antall timer (w3b, A3–A5, A13) — ✅ merget `ed518b7d` (2026-11-20, `feat/web-timer-w3b`), i prod `d902fe78`
 
 Spec: `web-timeforing-plan.md` § 4.13 (A3–A5, A13) og § 9 w3b; beslutninger S1–S6 (alle A) i `relay/inbox-web-timer-w5.md` (SVAR w3b, 2026-11-20). Gjelder bare prosjektkort-modus på web; dagskort-modus og `apps/mobile` er urørt.
 
@@ -1328,7 +1331,7 @@ Spec: `web-timeforing-plan.md` § 4.13 (A3–A5, A13) og § 9 w3b; beslutninger 
 - **Skjermbilder (1440 px, lokal seed):** `skisser-web-timeforing/w3b-maskin-fra-jobben.png`, `w3b-rediger-timerrad-maskindel.png`, `w3b-legg-til-timerrad-maskindel.png`, `w3b-varelager-av-admin.png`, `w3b-losning.png`.
 - **Funn F1 (ikke rettet, eldre):** en eldre maskinrad uten kort-id på samme prosjekt trekkes inn i jobben av `sikreKortId` ved neste skriving. Klientens høyst kjenner ikke raden, så serveren kan avvise et tall klienten viste som lovlig (END-002). Egen sak.
 
-### «Legg til timer-rad»: maskin og underprosjekt (O3, O4) — 🟡 `feat/web-timer-o3-o4`, ikke merget
+### «Legg til timer-rad»: maskin og underprosjekt (O3, O4) — ✅ merget `8b858340` (2026-11-21, `feat/web-timer-o3-o4`), i prod `d902fe78`
 
 Hjemmel: `web-timeforing-plan.md` § 8.22, «Kenneths test av L3a», punkt 3 og 7 (2026-11-21). Gjelder `TimerRadDialog` (`apps/web/src/app/dashbord/timer/[id]/page.tsx`) i prosjektkort-modus, ny rad (`!rad`). «Rediger timer-rad» (punkt 6: «ikke endre noe enda her»), «+ Maskin» (`MaskinRadDialog`), dagskort-modus og `apps/mobile` er urørt.
 
@@ -1396,7 +1399,7 @@ Hjemmel: punkt 1, 1b og 2 — Reisevinduet: se [vedtak-timer-web.md § Reisevind
   - **Én transaksjon (Kontrollør 138 vilkår 2):** varene flyttes i samme `$transaction` som resten, med rå SQL på `tx` mot `"varelager"."vareforbruk"` (prosjekt, byggeplass, underprosjekt, kort-id), som `slettKortMedAlt`. Feiler vare-steget, står hele jobben på gammelt sted. Steget ligger sist i transaksjonen, etter `sikreKortId`, fordi `sikreVareKortId` skriver vare-kort-id på egen tilkobling og ville ventet på radlåsen.
 - **Tester:** `reise-terskel-dialog.test.tsx` § O10 (11: tider, antall og underprosjekt ved Arbeidstid under og over terskel; «Lagre» fører arbeidsraden med kort-id og forklaringen med art; «Lukk», «Lagre kontor» og «Ingenting føres» borte; sperretekster; «Bytte til reisetid?» beholder rettede tider / forslaget uten retting; spørsmålet bare over terskel; forslagsteksten avrundet og aldri 0) + § O8 avrunding (7) + O1-testene fra før O8, `reisevindu.test.tsx` § O10 (1: annet kontor + Arbeidstid — «Lagre» skriver perioden og fører raden). Negativkontroll mot O8 (`634a1d9d`): 9 av 11 i § O10 røde; de 2 grønne er vaktene for spørsmålet og «uten retting». `ny-jobb-sted.test.tsx` (5: prosjektvalget åpent, annet prosjekt med valgt byggeplass og utkastets kort-id, byggeplass byttes, rettede tider følger med, vakt lagret jobb). Negativkontroll mot develop `5549dc46`: 4 røde; vakten grønn. «Slett jobben»: `apps/api/src/routes/timer/dagsseddel-slett-kort.test.ts` (9, mocket transaksjon: bare kort A slettes, også maskin via timeraden; erstattet rad og dagen står; returnert tillatt; sendt/godkjent, attestert rad og attestert vare blokkerer; ukjent kort; oversikten), `slett-jobbkort.integration.test.ts` (7, ekte Postgres — ikke kjørt: lokal sandkasse mangler `sheet_utlegg_vedlegg`, samme for S1-testen), `slett-jobben.test.tsx` (4: bare i åpent kort, vinduet med kortets antall og `slettKort`, ingen på sendt dag, vakt «Slett dagen» uendret), `web-timer-slett-dag.test.tsx` § kortId (2). Negativkontroll: vakten og timerad-koblingen fjernet → 5 av 9 server-tester røde; mot develops `page.tsx`/`SlettDagModal.tsx` → 2 av 4 web-tester røde (fravær og «Slett dagen» grønne). `jobb-skjema-underprosjekt.test.tsx` § O8 (5, mocket bredde og ResizeObserver). Punkt 6: `apps/api/src/routes/timer/dagsseddel-flytt-jobb.test.ts` (19, mocket transaksjon som ruller tilbake ved feil; feil i vare-steget lar hele jobben stå; alt unntatt reise og erstattet rad flyttes med ny felles kort-id, jobb B står; reisen står med kort-id null; returnert tillatt; sendt/accepted/godkjent, attestert timer/reise/tillegg/maskin/vare, annet firma og byggeplass utenfor prosjektet avvises uendret; varer følger til prosjekt uten varelager (ingen igjen); utlegg ulik/lik ordning; byggeplass alene beholder underprosjekt; likt sted er no-op), `flytt-jobb-prosjekt.integration.test.ts` (7, ekte Postgres — grønn mot Kontrollørens sandkasse `sitedoc_gate138`; reisen havner i jobb B eller eget kort), `jobb-skjema-sted.test.tsx` (6) og `flytt-jobb-sted.test.tsx` (6, siden; returnert dag med returnert timelinje eller tillegg har ingen nedtrekk, med ventende linjer har den). Negativkontroll: reisen flyttet → 2 røde; statussperre, firmasperre, glemt tillegg → 3/1/1 røde; varer ikke flyttet → 2 røde; vare-steget etter commit → vilkår 2-testen rød; vakten `alleLinjerVenter` fjernet → 2/6 røde; gammel varesperre (`44a3ad79`) → varetesten rød; mot `9919242e` → 19/19 (før varesvaret), 5/6 og 2/3 røde (utkast uten nedtrekk og sendt dag er vakter).
 
-### Reisevinduet etter vedtaksfila (O12) — ✅ merget `ac0a146c` (2026-11-22, migrering ikke kjørt, ikke deployet)
+### Reisevinduet etter vedtaksfila (O12) — ✅ merget `ac0a146c` (2026-11-22, migrering ikke kjørt, i prod `d902fe78`)
 
 Hjemmel: [vedtak-timer-web.md § Reisevinduet](vedtak-timer-web.md) punkt 3, 9, 10, 12, 14, 16, 17, 18 (@ `4398e6d1`). Bare web i prosjektkort-modus; dagskort-modus og mobilen er uendret (mobilen kaller `løsReiseKort` uten `tillatUtenKjoretid` og sender ingen `reiseIKort`/`arbeidReiseRetning`).
 
@@ -1413,7 +1416,7 @@ Hjemmel: [vedtak-timer-web.md § Reisevinduet](vedtak-timer-web.md) punkt 3, 9, 
 - **Pkt 3, attestantens underprosjekt (RETUR O12 vilkår 2) — Før:** attesteringspanelet (`RegistreringPanel.tsx`) leste jobbens underprosjekt og «hele jobben»-raden fra første timerad etter Fra; en arbeidstid-reise kl. 06:30 ble `forste`, så valgt underprosjekt viste reisens, og `flyttTimerRadEco` med `helJobb` fikk reiseradens id. Serveren avviste bare `erReise`. **Nå:** panelet tar første jobbrad (uten `arbeidReiseRetning`, som `JOBBRAD`; feltet lå alt i payloaden, nå i `TimerRad`-typen), og serveren avviser `helJobb` på en arbeidstid-reise med `reiseErIkkeJobb`. Test: `attestering-tabell.test.tsx` § w8 «RETUR O12 vilkår 2», `jobbrad-reise-i-kort.test.ts` § flyttTimerRadEco helJobb (begge røde på `19464588`, negativkontrollen grønn).
 - **Tester:** `reise-terskel-dialog.test.tsx` § O12 pkt 3/9/10/12/14, `reisevindu.test.tsx`, `jobb-vinduer.test.tsx`, `w15f-penn.test.tsx` § O12 pkt 17, `flytt-jobb-sted.test.tsx` § O12 pkt 18, `reiseManuell.test.ts` § O12 pkt 14 (med mobilkallet uendret), `prosjektkort.test.ts`/`reiseSkille.test.ts` § O12 pkt 16, `dagsseddel-flytt-jobb.test.ts`, `forson-dagskort.test.ts` § O12, `reise-kort-web-spor.test.ts` § O12. `o1-reise-under-terskel.integration.test.ts` § O12 (3) er skrevet, ikke kjørt (krever migreringen).
 
-### Reisevinduet etter Kenneths test (O14) — 🟡 `feat/web-timer-o14-reise` (2026-11-22, venter gate)
+### Reisevinduet etter Kenneths test (O14) — ✅ merget `50f480c8` (2026-11-23, `feat/web-timer-o14-reise`), i prod `d902fe78`
 
 Hjemmel: [vedtak-timer-web.md § Reisevinduet](vedtak-timer-web.md) punkt 16, 17, 19 og [web-timeforing-plan.md](web-timeforing-plan.md) § 8.22 L2 («s4 ja») (@ `7de118c6`). Bare web i prosjektkort-modus; firmavalget dagskort-modus og mobilen (`syncBatch`, `radManglerBeskrivelse`) er uendret. Ingen migrering.
 
@@ -1426,7 +1429,7 @@ Hjemmel: [vedtak-timer-web.md § Reisevinduet](vedtak-timer-web.md) punkt 16, 17
 - **Pkt 7 — Før:** linja sa «Fra {kontor}» i begge retninger. **Nå:** «Til {kontor}» ved «Fra byggeplass» (`timer.reiseKort.tilOppmotested`, nb+en, øvrige språk generert med `--only`).
 - **Tester:** `o14-reise-forblir-reise.test.ts` (API, pkt 1/2/5), `o14-penn-reise.test.tsx` (pkt 2/3/4), `send-mangler-beskrivelse.integration.test.ts` (pkt 4 mot ekte Postgres), `jobb-skjema.test.tsx` «O14 pkt 5», `reise-visning.test.tsx` «O14 pkt 6», `reisevindu.test.tsx` «O14 pkt 7», `prosjektkort-beskrivelse.test.ts`, mobilens vakttest i `dagsoversiktRader.test.ts`.
 
-### Reisevinduet: oppmøtestedet som ett felt, tur 3 og periodene (O16) — 🟡 `feat/web-timer-o16-oppmote` (2026-11-23, venter gate)
+### Reisevinduet: oppmøtestedet som ett felt, tur 3 og periodene (O16) — ✅ merget `0e650523` (2026-11-23, `feat/web-timer-o16-oppmote`), i prod `d902fe78`
 
 Hjemmel: [vedtak-timer-web.md § Reisevinduet](vedtak-timer-web.md) punkt 1 og 2 (@ `0afc9977`). Bare web; mobilen er urørt (kl. 12-regelen `periodeDatoFraOverforing` er uendret). Ingen migrering: `OppmotePeriode` har `tilDato` fra før.
 
@@ -1439,7 +1442,7 @@ Hjemmel: [vedtak-timer-web.md § Reisevinduet](vedtak-timer-web.md) punkt 1 og 2
 - **Riktig periode (V2):** «Siste dag» i boksen og «Avslutt» sender `periodeId` for perioden de navngir; serveren krever at den er medlemmets egen overføring i firmaet (ellers NOT_FOUND/FORBIDDEN) og lukker eller sletter nettopp den. «… fjernes» regnes fra samme periode.
 - **Tester:** `oppmote-o16.test.ts` (R1, R2, V2, H2, H3, R4, R7a, R7b, R8), `oppmotePeriode.test.ts` «O16», `reisevindu.test.tsx` «O16 …», `o14-penn-reise.test.tsx` «O16 pkt 5 (R5)», `reise-terskel-dialog.test.tsx` (hooken bruker de delte funksjonene).
 
-### Kontorreise i kortliste og eksport, «fjernes» ved Avslutt (O17) — ✅ merget `6ee3b632` (2026-11-23, ikke deployet)
+### Kontorreise i kortliste og eksport, «fjernes» ved Avslutt (O17) — ✅ merget `6ee3b632` (2026-11-23, i prod `d902fe78`)
 
 Hjemmel: [vedtak-timer-web.md § Reisevinduet](vedtak-timer-web.md) punkt 21 og 22 (@ `2130523e`). Bare web og eksport; mobilen, plasseringen av reisen (pkt 20) og maskinregelen er urørt. Ingen migrering.
 
@@ -1448,7 +1451,7 @@ Hjemmel: [vedtak-timer-web.md § Reisevinduet](vedtak-timer-web.md) punkt 21 og 
 - **Pkt 22 — Før:** «Avslutt» med «Siste dag» før periodens start slettet perioden uten å si det. **Nå:** linja `reise-avslutt` sier «Perioden din {navn} {periode} fjernes.» (`periodeFjernes`, R4-ordlyden) før trykket. Teksten og kallet kommer fra samme plan, `planleggAvslutt` (`oppmote.ts`), som `avsluttOverforing` sender (`periodeId`, V2).
 - **Tester:** `oppmote-o17.test.ts` (shared), `reise-visning.test.tsx` «O17 pkt 21», `attestering-tabell.test.tsx` «O17 pkt 21», `reise-rad-merke-o17.test.tsx`, `reise-steder.test.ts`, `reisevindu.test.tsx` «O17 pkt 22», integrasjon `o17-kontorreise-eksport.integration.test.ts` (`detaljEksport` mot ekte Postgres).
 
-### Reisevinduet: reise under terskel føres ikke som reise (O18) — ✅ merget `4bc05499` (2026-11-23, ikke deployet)
+### Reisevinduet: reise under terskel føres ikke som reise (O18) — ✅ merget `4bc05499` (2026-11-23, i prod `d902fe78`)
 
 Hjemmel: [vedtak-timer-web.md § Reisevinduet](vedtak-timer-web.md) punkt 20 (Kenneth «s1 ja / s3 ja / s4 ja», S2 ja, S5 = A). Bare web-`ReiseKort.tsx`; serveren, shared og mobilen er urørt. Ingen migrering, ingen data endres.
 
@@ -1484,7 +1487,7 @@ Hjemmel: [vedtak-timer-web.md § Reisevinduet](vedtak-timer-web.md) punkt 20 (bl
 - **i18n:** 17 nye nøkler (`timer.reiseKort.delesVedMidnatt`, `startetKveldenFoer`, `naboSedel*`, `sperre.paaKontor`, `delLaast`, `rettDel.*`; `timer.reise.fortsetter`, `fortsattFra`, `deltSlettLaast`, `deltSlett.*`), alle 15 språk.
 - **Tester:** `packages/shared/src/utils/reiseManuell-o19.test.ts`; `reisevindu.test.tsx` «O19 — reisevinduet: pkt 20, 23–25»; `o14-penn-reise.test.tsx` «O19»; `jobbSkjema.test.ts` `senesteTilTid`; `components/attestering/__tests__/reise-rad-merke-o19.test.tsx`; `apps/api/src/routes/timer/dagsseddel-delt-reise.integration.test.ts` (10).
 
-### Reisevinduet: «Flytt jobbens start/slutt» (O20) — 🟡 `feat/reise-flytt-jobb`, ikke merget
+### Reisevinduet: «Flytt jobbens start/slutt» (O20) — ✅ merget `17517eb4` (2026-11-25, `feat/reise-flytt-jobb`), i prod `d902fe78`
 
 Hjemmel: [vedtak-timer-web.md § Reisevinduet](vedtak-timer-web.md) punkt 26 (ordre REISE-FLYTT-JOBB 2026-11-25). Bare web. Ingen migrering.
 
@@ -1496,7 +1499,7 @@ Hjemmel: [vedtak-timer-web.md § Reisevinduet](vedtak-timer-web.md) punkt 26 (or
 - **i18n:** `timer.reiseKort.flyttJobb.start`, `.slutt`, `.blir`, `.blirOvertid`, `.blirUtenTimer`, alle 15 språk.
 - **Tester:** `reiseManuell-o20.test.ts` (13), `reisevindu.test.tsx` «O20» (6) + «O20 TILLEGG» (4), `o20-flytt-jobb.integration.test.ts` (15, ekte Postgres; § TILLEGG 5: forutsetning, Til og Fra lik `lagreJobbTid` for samme Fra–til, overtid 0, én arbeidsrad). Negativkontroll: integrasjonstestene mot develops `dagsseddel.ts` → 4 av 10 røde (Til, Fra, ikke-kant, Zod); de grønne er sperre- og rettighetsvaktene. TILLEGG mot `d95660a4`: server 2 av 15 røde (Til, overtid 0; Fra var riktig fra før), web 2 av 65 røde (Til, Fra).
 
-### Reisevinduet: Start inne i jobben flytter Slutt (O21) — ✅ Merget `4abc6187` (2026-11-25), ikke deployet
+### Reisevinduet: Start inne i jobben flytter Slutt (O21) — ✅ Merget `4abc6187` (2026-11-25), i prod `d902fe78`
 
 Vedtak: `vedtak-timer-web.md` § Reisevinduet pkt 27 (Kenneth 2026-11-25).
 - **Regel:** «Til byggeplass», ny reise fra prosjektkortet. Start rettet til jobbens start ≤ Start < jobbens slutt (jobb = som `finnKantFlytt`: kortets rader som ikke er reise, ikke arbeidstid-reise, ikke erstattet) og Start ≥ Slutt → Slutt = Start + firmaets kjøretid (`sluttEtterStartIJobb`, `packages/shared/src/utils/reiseManuell.ts:497`). Reisen overlapper da jobbens start, og O20-knappen kommer.
@@ -1504,7 +1507,7 @@ Vedtak: `vedtak-timer-web.md` § Reisevinduet pkt 27 (Kenneth 2026-11-25).
 - **Står som før:** Start før jobben (pkt 6), etter jobben (pkt 24), kort uten jobb, uten kjøretid (`utenKjoretid` → sperren «Slutt-tid må være etter start-tid»), O14-retting, dagskort-visning. «Fra byggeplass» har speilregelen (O23, under).
 - **Tester:** `reiseManuell-o21.test.ts` (8), `reisevindu.test.tsx` «O21» (7). Negativkontroll: «O21» mot develops `ReiseKort.tsx` → 3 av 7 røde (Kenneths tilfelle, mellomverdi, Slutt rettes etterpå); de fire regresjonene er grønne.
 
-### Reisevinduet: Slutt inne i jobben flytter Start (O23) — ✅ Merget `23f9f8ec` (2026-11-25), ikke deployet
+### Reisevinduet: Slutt inne i jobben flytter Start (O23) — ✅ Merget `23f9f8ec` (2026-11-25), i prod `d902fe78`
 
 Vedtak: `vedtak-timer-web.md` § Reisevinduet pkt 29 (Kenneth 2026-11-25).
 - **Regel:** «Fra byggeplass», ny reise fra prosjektkortet. Slutt rettet til jobbens start < Slutt ≤ jobbens slutt (samme jobb som `finnKantFlytt`) og Slutt ≤ Start → Start = Slutt − firmaets kjøretid (`startEtterSluttIJobb`, `packages/shared/src/utils/reiseManuell.ts:566`). `ReiseKort.tsx` holder `startFolger` mens Start er satt av regelen (tidsfeltets mellomverdier); rettet Start eller «Antall timer» slår den av.
@@ -1513,7 +1516,7 @@ Vedtak: `vedtak-timer-web.md` § Reisevinduet pkt 29 (Kenneth 2026-11-25).
 - **Står som før:** Slutt før/på jobbens start, Slutt etter jobben, kort uten jobb, O14-retting, dagskort-visning (uten `jobbKortId` sendes ingen jobb, og Slutt før Start deles over midnatt som før), mobil, «Til byggeplass».
 - **Tester:** `reiseManuell-o23.test.ts` (12), `reisevindu.test.tsx` «O23» (8). Negativkontroll: «O23» mot `0a7fc689`s `ReiseKort.tsx` + `useManuellReiseWeb.ts` → 5 av 8 røde (17:00 → 16:56, 17:30 → knapp, mellomverdi, uten kjøretid, uten oppmøtested); de tre regresjonene er grønne.
 
-### Attestering: merket «uten oppmøtested» (O24) — ✅ Merget `07d9afb2` (2026-11-26), ikke deployet
+### Attestering: merket «uten oppmøtested» (O24) — ✅ Merget `07d9afb2` (2026-11-26), i prod `d902fe78`
 
 Vedtak: `vedtak-timer-web.md` § Reisevinduet pkt 30 (Kenneth 2026-11-25).
 - **Regel:** `erReiseUtenOppmote(rad)` (`apps/web/src/components/attestering/ReiseRadMerke.tsx:27`) er sann når `erReise`, `reiseKilde = "manuell"`, `reiseOppmotestedId = null` og `reiseRetning` er satt. Da viser `ReiseRadMerke` «uten oppmøtested» (`timer.attestering.reise.utenOppmote`) etter rutelinja, med hover `…reise.utenOppmoteForklaring`.
@@ -1521,7 +1524,7 @@ Vedtak: `vedtak-timer-web.md` § Reisevinduet pkt 30 (Kenneth 2026-11-25).
 - **Grensen mot eldre rader:** O22 lagrer alltid retning («ut»/«retur») via `løsReiseKortUtenKjoretid` → `tilManuellReiseSpor`. «+ Reise» før L2 (POST 2026-11-14 (9)/(11), `8e074671`/`bab9dd94`) lagret `manuell` uten retning, og oppmøtestedet kunne mangle der uten at det betydde noe — retning null gir derfor aldri merket. Mellom L2 og O22 sperret `oppmoteIkkeValgt` lagring, så ingen slike rader finnes. Manglende kjøretid / uten byggeplass bærer oppmøtestedet og får ikke merket. Overføring krever oppmøtested (`apps/api/src/routes/timer/reise-sporbarhet.ts:341`); matrise krever bare retning, kjøretid, avstand og regel (`:321–333`). Andre kilder enn `manuell` får aldri merket.
 - **Tester:** `reise-rad-merke-o24.test.tsx` (4). 1 av 4 er rød på atferd («merket vises»); de 3 andre (ingen merke med oppmøtested, andre kilder, eldre rad uten retning) er regresjonsvakter. Mot develop feiler 3 av 4 fordi `erReiseUtenOppmote` ikke finnes der — ikke fordi atferden er feil.
 
-### Returnert sedel: overlappmelding, flytting og spor ved sletting (R1) — ✅ Merget `641bcd41` (2026-11-23), ikke deployet
+### Returnert sedel: overlappmelding, flytting og spor ved sletting (R1) — ✅ Merget `641bcd41` (2026-11-23), i prod `d902fe78`
 
 Kenneth 2026-11-23: (a) ja, b1 ja, b2 nei, b3 ja. Delte regler i `packages/shared/src/utils/returSedel.ts` (`aktiveTimerRader`, `beskrivOverlapp`, `reiseUtenforArbeid`, `linjeKanFlyttes`).
 
@@ -1533,7 +1536,7 @@ Kenneth 2026-11-23: (a) ja, b1 ja, b2 nei, b3 ja. Delte regler i `packages/share
 - **b3:** på `returned` skriver `fjernTimerRad` og `slettKortMedAlt` de slettede timer-, maskin- og tilleggsradene til `sheet_rad_historikk` med `hendelse: "slettet"` (`HISTORIKK_HENDELSE_SLETTET` i `services/timer/kortLeser.ts`) og logger `fjern_timer_rad` / `slett_kort` i `activity_log`. Varer og utlegg logges med id-er i `activity_log`; fra SL1 (under) står de også i historikken med innholdet. Slettingen er fortsatt lov. «Rettet»-markeringen (`hentRettedeFelter`, korrigeringer) hopper over slette-postene. **Ingen visning:** leder har i dag ingen flate som viser slettede rader (`lesRevisjoner` i `services/arkiv/logg-lesere.ts` har ingen kallere) — sporet skrives, visning er ikke bygd.
 - **Tester:** `packages/shared/src/utils/returSedel.test.ts`, `apps/api/src/routes/timer/r1-retur-sedel.integration.test.ts`, `apps/web/src/app/dashbord/timer/[id]/r1-retur-sedel.test.tsx`, `flytt-jobb-sted.test.tsx` (returnert → tilbys, attestert → ingen nedtrekk), `jobb-skjema-underprosjekt.test.tsx` «R1 b1».
 
-### Slettet og korrigert — SL1: sporet tettes — ✅ Merget `8f7f863f` (2026-11-23), ikke deployet
+### Slettet og korrigert — SL1: sporet tettes — ✅ Merget `8f7f863f` (2026-11-23), i prod `d902fe78`
 
 Vedtak: [vedtak-timer-web.md](vedtak-timer-web.md) § Slettet og korrigert (Kenneth 2026-11-23 «s1 nei», «s2 ja», «B76: ja · B77: nei · B78: ja»). Spec: [web-timeforing-plan.md](web-timeforing-plan.md) § 4.18 del D → SL1. Bare server, ingen migrering, ingenting synlig før SL2 (siden «Slettet og korrigert»).
 
@@ -1556,7 +1559,7 @@ Vedtak: [vedtak-timer-web.md](vedtak-timer-web.md) § Slettet og korrigert punkt
 - **Tester:** `apps/api/src/routes/timer/sl2-slettet-korrigert.integration.test.ts` (13, ekte Postgres; 12 røde med `dagsseddel.ts` fra `0bdee142`, 13 grønne etter — test 6 «attesteringskortet viser ingen slettede linjer» er kontroll og grønn begge veier).
 - **Målt (lokal Postgres, `sitedoc_o13`, midlertidig test, slettet etterpå):** 60 ansatte × 93 dager = 5 580 sedler, 11 160 timelinjer, 558 slettede og 558 korrigerte linjer → `slettetOgKorrigert` for firma-admin 432–488 ms for 93 dager (fire kjøringer), 35–59 ms for én uke (det Attestering henter for lenken og merket). Ikke målt: større firma, og på serveren.
 
-### Prosjektkort-rute — egen skjerm for samlesiden (ORDRE 35, I2) — 🟡 `feat/prosjektkort-isolert` (2026-11-07, ikke merget)
+### Prosjektkort-rute — egen skjerm for samlesiden (ORDRE 35, I2) — ✅ merget `e8bcccde` (2026-11-07, `feat/prosjektkort-isolert`), i prod `d902fe78`
 
 Kenneth-vedtak I2: prosjektkortets samleside på mobil er flyttet ut av dagskortet til egen rute, så endringer i prosjektkortet ikke kan treffe dagskortet.
 
@@ -1566,7 +1569,7 @@ Kenneth-vedtak I2: prosjektkortets samleside på mobil er flyttet ut av dagskort
 - **Dagskort-vakt:** `dagskort-isolert-vakt.test.ts` krever at `[id].tsx` ikke importerer prosjektkort-komponentene, har nøyaktig én `<Redirect` i `if (kortModus)`, og fryser JSX-taggsekvensen (SHA-256) — endret dagskort-markup gir rødt.
 - `ProsjektkortSamleside.tsx` ble flyttet til `src/components/timer-detalj/prosjektkort/` (samlesiden ble senere erstattet av `ProsjektkortDagsoversikt` i `8afb3007`, ORDRE 36b; fila bærer i dag bare `KortHode` i bruk, `app/timer/[id]/kort/[projectId].tsx:75`). `kortIder` og `kortProsjektIder` står igjen i `[id].tsx` fordi `ProsjektVelgerModal`-linja (`ekskluderIder={kortModus ? kortIder : aktiveProsjektIder}`) ikke er rørt.
 
-### Dagsoversikt i prosjektkort-modus (ORDRE 36b) — 🟡 `feat/dagsoversikt-36b` (2026-11-07, ikke merget)
+### Dagsoversikt i prosjektkort-modus (ORDRE 36b) — ✅ merget `3ff60370` (2026-11-08, `feat/dagsoversikt-36b`), i prod `d902fe78`
 
 Spec: `dagsoversikt-beskrivelse-spec.md` § 2.1–2.4. Samlesiden (`app/timer/[id]/prosjektkort.tsx`) og kortskjermen (`app/timer/[id]/kort/[projectId].tsx`) bruker samme komponent, `src/components/timer-detalj/prosjektkort/ProsjektkortDagsoversikt.tsx`. Kortskjermen sender `enkeltProsjekt`, som skjuler navneraden, sum-kortet, Send og «+ Nytt prosjektkort», og viser «+ Timer». Lenken «+ Nytt prosjektkort» er blå (`text-sitedoc-primary`) og `text-base` (funn 4, 🟡 `fix/timer-telefontest-1311`, ikke merget; var grå `text-sm`). Kortskjermen er `KortHode` (fra `ProsjektkortSamleside.tsx`) med oversikt-linjene under. `TilleggSeksjon` og `UtleggSeksjon` rendres direkte og uendret under linjene.
 
@@ -1594,7 +1597,7 @@ Spec: `dagsoversikt-beskrivelse-spec.md` § 2.1–2.4. Samlesiden (`app/timer/[i
   - Oversikten tar `onPauseToggle`. Bare kortskjermen sender den, og dagskortet ser ingenting.
 - **Ingen funksjon fjernet:** «+ Ny vare» er erstattet av Varer-linjen, og ECO-bøttenes maskin-tak vises per prosjekt.
 
-#### RETUR 3 — kortet = prosjekt + byggeplass + underprosjekt (🟡 `feat/dagsoversikt-36b`, ikke merget)
+#### RETUR 3 — kortet = prosjekt + byggeplass + underprosjekt (✅ merget `3ff60370` (2026-11-08, `feat/dagsoversikt-36b`), i prod `d902fe78`)
 
 Kenneth GO 2026-11-07 (§ 7: ingen backfill, valg kun når relevant (K3), SQLite OK). Ingen Prisma-migrering; kun additive, valgfrie tRPC-felt.
 
@@ -1611,14 +1614,14 @@ Kenneth GO 2026-11-07 (§ 7: ingen backfill, valg kun når relevant (K3), SQLite
 - **Bekreft dag — beskrivelse pr. kort** (`apps/mobile/src/utils/beskrivelseKort.ts`): `kortMedArbeid` gir ett felt pr. (prosjekt, effektiv byggeplass) med arbeid; underprosjekt finnes ikke i Bekreft dag. Nøkkelen i `beskrivelsePerKort` er `projectId` når prosjektet har ett kort (identisk med 36a), ellers kortnøkkelen. `manglerBeskrivelse` sperrer pr. nøkkel (`BekreftDagHandling.nokler`); `anvendDagsforslag` skriver tekst fra radens eget kort (`beskrivelseForRad`). Feltet viser byggeplassnavnet når flere kort deler prosjekt; bytte av dagens byggeplass tar med teksten. Tester: `bekreftDagBeskrivelse.test.ts` § ORDRE 36b.
 - **Dagskortet urørt:** vakt `dagskort-isolert-vakt.test.ts` § «ORDRE 36b — kortvalg og dag-seksjonen rører ikke dagskortet» (optional props, `REISE_VILKAAR`, `UTLEGG_CHIPS`, kontekst-default `false`, negativkontroll). Flytt-vakter: `dagsoversikt-kilde-vakt.test.ts`.
 
-#### Kenneths telefontest 2026-11-12 — del 1–4 (🟡 `fix/timer-mobil-kenneth-1211`, ⚠️ venter Kontrollør-gate)
+#### Kenneths telefontest 2026-11-12 — del 1–4 (✅ merget `a0e8e193` (2026-11-12, `fix/timer-mobil-kenneth-1211`), i prod `d902fe78`)
 
 - **V21 i kortvisningen:** `ProsjektkortDagsoversikt` sender `dagsnormTimer={normTimer}` og `onLeggTilOvertidDel` til `TimerRadModal` som `TimerSeksjon` gjør. Overtid-delen lagres som ny rad på samme kort (`leggTilTimerRad`, byggeplass via `lagretByggeplassForKort`). `kort/[projectId].tsx` henter normen fra svar-cachen (`hentDagsnormLokalt`) i stedet for `null`. Kenneths dag (07–15 normal, 15–17 OT 50 %, 17–18 normal, norm 7,5) gir forslaget OT 50 % for 17–18.
 - **Prosjektnavn på mobil — én kilde:** `prosjektVisningsnavn` (`apps/mobile/src/utils/prosjektNavn.ts`) returnerer bare navnet. Prosjektnummeret («SD-nummer») vises ikke på noen mobilflate (kort, overskrifter, prosjektvelgere, attestering); `prosjektNummer`-propen på `ProsjektFelt` er fjernet. Nummeret er fortsatt søkbart i `timer-detalj/ProsjektVelger.tsx` og `TimerSeksjon.tsx`. Ukjent prosjekt (ikke i lokal cache) vises som «Ukjent prosjekt» (`timer.detalj.ukjentProsjekt`), aldri som ID — også i GPS-mismatch-meldingene. Web er uendret.
 - **Overtidsrader med fra–til:** overtidslinja i dagsoversikten rendres som arbeidslinja: «15:00–17:00 · 2,0 t · Overtid 50 %» (`timer.dagsoversikt.overtid` = «Overtid {{prosent}} %»).
 - **Test:** `prosjektkort/kenneth-1211-vakt.test.ts` (rene tester + kildevakter; negativkontroll per del).
 
-#### Dagsoversikt i radform (🟡 `feat/timer-dagsoversikt-radform`, Kenneth 2026-11-12, ⚠️ venter Kontrollør-gate, migrering ikke kjørt)
+#### Dagsoversikt i radform (✅ merget `cdafad72` (2026-11-13, `feat/timer-dagsoversikt-radform`), i prod `d902fe78`)
 
 Godkjent plan «Dagsoversikt i radform»: beslutning 1 = B (varer kobles til rad), 2 og 3 som anbefalt. Maskin/vare i Bekreft dag: se «TILLEGG 2026-11-12» under.
 
@@ -1657,7 +1660,7 @@ Godkjent plan «Dagsoversikt i radform»: beslutning 1 = B (varer kobles til rad
 - **Dagskortet urørt.**
 - **Test:** `dagsoversiktRader.test.ts`, `prosjektkortEttKort.test.ts` (ORDRE 24; erstatter `beskrivelsePerRad.test.ts`), `kobledeMaskiner.test.ts`, `radLagring.test.ts` § maskinkobling (8+3 t, over raden avvist, ingen stille endring/sletting, ukoblet 3 t forblir 3 t — hver med negativkontroll), `kortRadFlytt.test.ts` (alle maskiner følger), `kortHele.test.ts` § TILLEGG (flytt av rad tar med maskin + varer, nabo-rad/ukoblet urørt, negativkontroll uten varer), `retur-radform-vakt.test.ts` (lagre-sperre + R10 Del opp, med mutanter), `nyTimerRad.test.ts` (ingen tom sedel ved maskin over raden), api `vareforbruk-gyldig-rad.test.ts` (R17: annen sedel/annet prosjekt → null), `migreringer.radformLocal.test.ts`, `vareforbrukSync.test.ts`, `bekreftDagTillegg.test.ts` § PRESISERING TILLEGG (flere rader → ingenting uten rad, ORDRE 24: linje på rad 2 havner på kortets første rad, 7 t fordeles 4 + 3, over kortets sum stopper, forsvunnet rad → `tilleggUtenRad`, fra-tid-retting beholder linjene, bytte av rekkefølge beholder linjen på samme rad — hver med negativkontroll; bytte-testen er rød med nøkkel etter posisjon), `dagsoversiktRader.test.ts` § gruppering (ECO A under A, ukoblet B under B), kildevakter `prosjektkort/radform-vakt.test.ts` (M10: feiler når `leggTilTimerRad` i `onLeggTilOvertidDel` byttes med `void` — kjørt), `dagsoversikt-kilde-vakt.test.ts` (kun `Clock`), `kenneth-1211-vakt.test.ts` del 4.
 
-### «+» og «+ Nytt prosjektkort» → Bekreft dag uten GPS (ORDRE 36c) — 🟡 `feat/pluss-manuell-36c` (2026-11-08, ikke merget)
+### «+» og «+ Nytt prosjektkort» → Bekreft dag uten GPS (ORDRE 36c) — ✅ merget `8ba055ff` (2026-11-08, `feat/pluss-manuell-36c`), i prod `d902fe78`
 
 Kenneth: «Den åpner samme skjerm som «Start dag», bare uten GPS.» Prosjektkortet er primærenheten: P1 og P4 oppretter aldri en ny dagsseddel når datoen alt har en.
 
@@ -1681,7 +1684,7 @@ Kenneth: «Den åpner samme skjerm som «Start dag», bare uten GPS.» Prosjektk
   - **36c-kort-3 (🟡 `fix/36c-kort-3`, ikke merget; PLAN alternativ 1 godkjent):** «Endre kort» til et nytt prosjekt med synkede varer ga BAD_REQUEST, fordi `vareforbruk.oppdater` krever at server-sedelen har en timer-rad på målprosjektet (RETUR 4-sjekken). `flyttKort` flytter derfor nå i denne rekkefølgen: bruddsjekk → én lokal transaksjon (timer, maskin, lokale varer; sedelen settes `pending` når kortet har synkede varer) → push av den ene sedelen (`pushSedel` fra `TimerSyncProvider`, venter på pågående sync og tar samme lås) → `vareforbruk.oppdater` pr. synket vare → lokal vareflytt først etter server-OK. Uten synkede varer pushes ingenting; sedelen synkes som før. Feiler pushen eller avviser serveren en vare, blir utfallet `delvis`: timene er flyttet, varene som ikke ble flyttet står igjen på fra-kortet, og brukeren blir stående der med `timer.kort.delvisFlyttet` (serverens grunn legges bak). Nytt «Endre kort» på fra-kortet flytter resten. `pushEnSedel` i `services/timerSync.ts` er en parameterisering av samme kropp som `syncTimer` (`kjorTimerSync` med `kunSedelId`): bare den sedelen pushes, og ingen pull. `syncTimer` sender `null` og oppfører seg som før. Endret atferd: serverfeil på en vare ved flytt gir nå `delvis` med timene flyttet (før: `serverFeil` uten lokal skriving). Grense: ved `delvis` midt i vare-løkka er de første varene flyttet både lokalt og på server. Tester: `kortHele.test.ts` (30) + `timerSync.test.ts` (3 nye, 29 i alt); mutanter 7/7 røde (varer før push, lokal vare før server-OK, push-feil = ok, `delvis` uten tekst i kode og i én språkfil, `syncTimer` filtrerer på sedel, `syncTimer` hopper over pull).
 - Tester: `manuellDag.test.ts` (ekte SQLite: inn i eksisterende sedel, negativkontroll annen dato, sendt sedel blokkert, S3-måling med negativkontroll, underprosjekt lagret/tomt/skjult/aldri forhåndsvalgt, RETUR 36c byggeplass A+B/A+A/ny sedel/GPS-vei/reise, kildevakter), `forslagVeksling.test.ts`, `nyRadTider.test.ts`, vakt `dagskort-isolert-vakt.test.ts` § ORDRE 36c.
 
-### Utkast for prosjektkort — 🟡 `feat/timer-prosjektkort-utkast` (2026-11-13, ikke merget)
+### Utkast for prosjektkort — ✅ merget `1499458a` (2026-11-13, `feat/timer-prosjektkort-utkast`), i prod `d902fe78`
 
 Plan: `relay/inbox-orkestrator.md` «PLAN — Utkast for prosjektkort», Kenneth-beslutninger 2026-11-13 (alle «som anbefalt»).
 
@@ -1703,7 +1706,7 @@ Plan: `relay/inbox-orkestrator.md` «PLAN — Utkast for prosjektkort», Kenneth
 - **Ikke gjenopprettet:** `sluttGodkjent` — anslått slutt må godkjennes på nytt ved gjenåpning. Kjent kant: fjernes et utlegg og appen drepes innen 2 s, står utlegget med kvittering igjen i utkastet (fila er ikke slettet, så utkastet er helt).
 - Tester: `migreringer.utkastLocal.test.ts` (T1), `prosjektkortUtkast.test.ts` (T2–T5, T8, T10, T12, GPS-rydding), `bekreftDagUtkast.test.ts` (T6 Bekreft sletter, T7 utkast urørt ved hvert stopp, T9 Avslutt uten timer, T11 gjenoppretting, V1–V6 kildevakter: `beforeRemove`, `AppState`, «Fortsett senere» skriver før `router.back`, utkast-eide kvitteringer spares, timer avbrytes før Bekreft, gjenoppretting kaller ikke `endret()`). `utkastRetur.test.ts` (V10 utsatt kvitteringssletting, V12 felles `forberedSluttDag`, 9 tester). Vaktene i `glemtDag.test.ts` (kvitteringsrydding, M9 nå med callback-grenen) og `manuellDag.test.ts` (ecoId-nullstilling) er oppdatert til den nye formen.
 
-### Telefontest A/B — forsoning og kvittering — 🟡 `fix/timer-forsoning-ab` (2026-11-13, ikke merget)
+### Telefontest A/B — forsoning og kvittering — ✅ merget `9bac6caf` (2026-11-13, `fix/timer-forsoning-ab`), i prod `d902fe78`
 
 Ordre fra orkestrator 2026-11-13 (Kenneth «Ja, alle fire»). Rotårsakene står i `relay/inbox-orkestrator.md` (SJEKKPUNKT 1 og 2, telefontest A).
 
@@ -1715,7 +1718,7 @@ Ordre fra orkestrator 2026-11-13 (Kenneth «Ja, alle fire»). Rotårsakene står
 - **Punkt 6 — konflikt-teksten sier hva som allerede er lagret (Kenneth 2026-11-13, ordlyd godkjent):** innledningen på mobil (`timer.sammenlign.innledning`) og web (`timer.forslagValg.innledning`) sier nå at det bare én side endret, allerede er lagret, og at bare uenige tidsrom vises. Kolonnen heter «Står på dagskortet nå», og knappene heter «Behold dagskortet i alle tidsrom» / «Velg appen …» (mobil) / «Bruk mobilen …» (web). Web har fått `timer.forslagValg.bekreftHjelp` under Bekreft-knappen (`ForslagValgSeksjon.tsx`). Den vises ikke i lesevisning. Test: `forslag-valg-seksjon.test.tsx`, med negativkontroll for lesevisning.
 - **Punkt 7 — «Endre mengde» og «Slett varen» i vare-arket (Kenneth 2026-11-13):** vare-arket i `ProsjektkortDagsoversikt.tsx` har fått to knapper for alle redigerbare varer, også de som er koblet til en rad. Knappene bruker de samme kallene som kortskjermen (`vareforbruk.oppdater` og `vareforbruk.slett`), og ventende `vareforbruk_local` endres eller slettes bare lokalt (`endreVareMengde`/`slettVarelinje` i `kortRadFlytt.ts`). En vare som finnes på serveren går først til serveren. Uten nett vises `timer.dagsoversikt.offlineVare`, og NOT_FOUND ved sletting regnes som allerede slettet. Sletting bekreftes i `BekreftSlettModal`. En låst vare får ingen knapper (`kanEndreVare`), altså en som er attestert, avvist eller ligger på en dag som ikke kan redigeres. For å vite om en vare er attestert sender `vareforbruk.hentMineForDato` nå `attestert: boolean`. Feltet utledes av `attestertSnapshot !== null`, og selve snapshotet sendes ikke. Feltet er bare lagt til, uten migrering. Begrensning: offline er `attestert` ukjent, så knappene vises, men serverkallet gir enten offline-teksten eller serverens FORBIDDEN. Tester: `kortRadFlytt.test.ts` (Punkt 7, med negativkontroll for låst vare, offline og serverfeil) og `vareforbruk-mine-for-dato.test.ts`.
 
-### Plan A — konflikt løst på web, telefonen beholder usendte linjer — 🟡 `fix/timer-konflikt-web-usendte` (2026-11-13, ikke merget)
+### Plan A — konflikt løst på web, telefonen beholder usendte linjer — ✅ merget `7b43b592` (2026-11-13, `fix/timer-konflikt-web-usendte`), i prod `d902fe78`
 
 Hjemmel: Kenneth «Ja, plan A» 2026-11-13. Kun mobil; ingen server- eller Prisma-endring.
 
@@ -1726,7 +1729,7 @@ Hjemmel: Kenneth «Ja, plan A» 2026-11-13. Kun mobil; ingen server- eller Prism
 - **Restrisiko:** linjer synket før appoppdateringen har `paa_server` null. Slettes en slik linje på web mens konflikten står åpen, kommer den tilbake én gang ved neste pull.
 - Tester: `timerSync.konfliktWeb.test.ts` (🔴 usendt tillegg/utlegg/maskin står og sedelen er `pending`; 🔴 relink med én kandidat, «Uten rad» ved to og ingen; 🔴 push `ok` merker, linje skrevet under push merkes ikke; negativkontroller: `paa_server` sann slettet på web, levende tombstone, sendt vare, konfliktårsak `laast`, overlapp ikke løst) og `migreringer.paaServer.test.ts` (kolonne, ingen backfill, idempotent).
 
-### Synlig konflikt i Timer-lista — 🟡 `fix/timer-til-ramme-konflikt` (2026-11-13, ikke merget)
+### Synlig konflikt i Timer-lista — ✅ merget `0f53386f` (2026-11-13, `fix/timer-til-ramme-konflikt`), i prod `d902fe78`
 
 Hjemmel: Kenneth, ordre «Bekreft dag Til/ramme + synlig konflikt» punkt 3. Kun mobil.
 
@@ -1738,7 +1741,7 @@ Hjemmel: Kenneth, ordre «Bekreft dag Til/ramme + synlig konflikt» punkt 3. Kun
 - **Punkt 1 (Til = faktisk slutt) er ikke kodet:** venter på Kenneths valg (bryter invarianten `timer = effektiveTimerFraSpenn(fra, til, …)`).
 - Tester: `dagsseddelListeVisning.test.ts` (🔴 tom konflikt ved sedel med innhold vises; 🔴 konflikt ved tom plassholder; 🔴 eldste konflikt velges; 🔴 banner åpner og synker; vakter: plassholder skjules uten konflikt, divergens, ingen navigering utenfor konflikt). Mutanter: konflikt-filter fjernet → 2 røde; åpning fjernet → 1 rød; nyeste i stedet for eldste → 1 rød.
 
-### Firmafilter på mobil + firmahull på server — 🟡 `fix/timer-firmafilter` (2026-11-15, ikke merget)
+### Firmafilter på mobil + firmahull på server — ✅ merget `089c86e0` (2026-11-15, `fix/timer-firmafilter`), i prod `d902fe78`
 
 Hjemmel: POST + RETUR 2026-11-15 (14). Kenneth: en bruker er ansatt i ett firma og skal ikke kunne åpne dagssedler i andre firmaer. `@@unique([userId, dato])` står; ingen skjemaendring, ingen ny tekst.
 
@@ -1753,7 +1756,7 @@ Hjemmel: POST + RETUR 2026-11-15 (14). Kenneth: en bruker er ansatt i ett firma 
 - **Ikke med (meldt):** `HjemTimerChip.lesDagensDagskort` filtrerer ikke på firma. `tilfoyTimerRad` og timerrad-oppdatering validerer ikke ECO mot firma/prosjekt.
 - Tester: `timerListeLokal.test.ts` (liste, ukesum, statusbar, tellere pr. firma), `timerSync-firma-gruppering.test.ts` (iii), `ansattSjekk.test.ts` (ii-a: sjekken + koblingstest for alle innganger, negativkontroll), `dagsseddelOpprett.test.ts` (ii-c: vakten), `timer-firmahull.test.ts` (iv, v, ii-b: opprett/syncBatch/tilfoyTimerRad avviser ikke-ansatt; v gate 34: ECO fra annet firma/prosjekt i tilfoyTimerRad/oppdaterTimerRad), `nyTimerRad.test.ts` + `bekreftDag.test.ts` (gate 34: sedel i annet firma → ingenting skrives, kildevakt for UI-Alert). Mutanter: vakt fjernet, gate i opprett/syncBatch/eier-sti fjernet → røde.
 
-### Bekreft dag — dobbel pause og avrunding av Fra/Til — 🟡 `fix/timer-bekreft-pause-avrunding` (2026-11-13, ikke merget)
+### Bekreft dag — dobbel pause og avrunding av Fra/Til — ✅ merget `9bb79f37` (2026-11-14, `fix/timer-bekreft-pause-avrunding`), i prod `d902fe78`
 
 Hjemmel: Kenneth 13.11 «rett dobbelpause, benytt fra til -> rund av til nærmeste 15 minutter -> la den ansatte korrigere», og ORDRE 13.11 «pausen trekkes etter 4 ARBEIDStimer». Mobil, web, server og delt kode; ingen Prisma-endring, ingen migrering, ingen ny API.
 
@@ -1789,7 +1792,7 @@ Anvendt på alle fire rad-skrive-stiene i `dagsseddel.ts`:
 | `redigerSedelRader` | inline ProjectOrganization-sjekk | refaktorert til helper (+ eier-gren) |
 | `splittRad` | inline ProjectOrganization-sjekk | refaktorert til helper (+ eier-gren) |
 
-### Firma-grense på attestering (H1) og tillegg/utlegg (H3) — 🟡 på `fix/firmagrense-attestering`, venter gate
+### Firma-grense på attestering (H1) og tillegg/utlegg (H3) — ✅ merget `1b6b856e` (2026-11-08, `fix/firmagrense-attestering`), i prod `d902fe78`
 
 Kenneth 2026-11-08: prosjektdokumentasjon og kontaktinfo deles mellom firmaene på et prosjekt; firmaets interne timer- og lønnsdata (timer, lønnsart, prissnapshot) deles ikke. Et firma B som deltar på firma A sitt prosjekt attesterer derfor sine egne sedler — A ser dem ikke.
 

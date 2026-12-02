@@ -28,7 +28,7 @@ import {
   type TimerRadTabellRad,
   type TimerRadTabellSortering,
 } from "@/components/timer/TimerRadTabell";
-import { DelOppKortPar, useDelOppPar } from "@/components/timer/del-opp";
+import { DelOppKortPar, LaastParMerke, useDelOppPar } from "@/components/timer/del-opp";
 import { ProsjektHover, type ProsjektHoverJobb } from "./ProsjektHover";
 import { RedigerRadModal } from "./RedigerRadModal";
 import { Kvitteringer } from "./Kvitteringer";
@@ -800,11 +800,14 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
    * (`ProsjektHover`) i stedet for på linje 2. For langt navn kuttes med «…».
    */
   function navnInnhold(kort: AttKort): ReactNode {
+    // Låst dag (Kenneth 2026-12-02): jobbraden til et kort fra en deling får «Kort A»/«Kort B».
+    const parRolle = delPar.rolleFor(kortIdAv(kort));
     return (
       <ProsjektHover jobber={[hoverJobb(kort)]}>
         <span data-prosjektnavn="" className="flex min-w-0 items-baseline gap-1">
           <span className="truncate font-semibold">{kort.prosjekt}</span>
           {kort.underprosjekt && <span data-underprosjekt-pil="" aria-hidden className="shrink-0 font-normal text-gray-500">↳</span>}
+          {parRolle && <LaastParMerke rolle={parRolle} />}
         </span>
       </ProsjektHover>
     );
