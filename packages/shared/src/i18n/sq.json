@@ -505,6 +505,8 @@
   "timer.aapneDagen": "Hape ditën",
   "timer.ingenGeoForslag": "Nuk ka projekte të afërta",
   "timer.feil.ugyldigInput": "Vlera e pavlefshme.",
+  "timer.feil.linjeAttestert": "Kjo linjë është miratuar. Kërkojini miratuesit të dërgojë ditën për modifikim.",
+  "timer.feil.harAttestertLinje": "Dita ose puna ka një linjë të miratuar. Kërkojini miratuesit të dërgojë ditën për modifikim.",
   "timer.detalj.ingenProsjektGrupper": "Asnjë projekt i shtuar ende. Klikoni \"Shto projekt\" për të regjistruar orët.",
   "timer.detalj.ukjentEco": "Nënprojekt i panjohur",
   "timer.gruppe.arbeidstimer": "Orari i punës",

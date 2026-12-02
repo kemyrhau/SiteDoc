@@ -505,6 +505,8 @@
   "timer.aapneDagen": "Deschide ziua",
   "timer.ingenGeoForslag": "Nu există proiecte în apropiere",
   "timer.feil.ugyldigInput": "Valoare nevalidă.",
+  "timer.feil.linjeAttestert": "Această linie este aprobată. Cereți aprobatorului să trimită ziua înapoi pentru editare.",
+  "timer.feil.harAttestertLinje": "Ziua sau locul de muncă are o linie aprobată. Cereți aprobatorului să trimită ziua înapoi pentru editare.",
   "timer.detalj.ingenProsjektGrupper": "Nu au fost adăugate proiecte încă. Faceți clic pe „Adăugați proiect” pentru a înregistra orele.",
   "timer.detalj.ukjentEco": "Subproiect necunoscut",
   "timer.gruppe.arbeidstimer": "Program de lucru",

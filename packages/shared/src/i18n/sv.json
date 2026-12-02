@@ -505,6 +505,8 @@
   "timer.aapneDagen": "Öppna dagen",
   "timer.ingenGeoForslag": "Inga närliggande projekt",
   "timer.feil.ugyldigInput": "Ogiltigt värde.",
+  "timer.feil.linjeAttestert": "Denna linje är godkänd. Be godkännaren skicka tillbaka dagen för redigering.",
+  "timer.feil.harAttestertLinje": "Dagen eller jobbet har en godkänd linje. Be godkännaren skicka tillbaka dagen för redigering.",
   "timer.detalj.ingenProsjektGrupper": "Inga projekt har lagts till ännu. Klicka på «Lägg till projekt» för att registrera timmar.",
   "timer.detalj.ukjentEco": "Okänt delprojekt",
   "timer.gruppe.arbeidstimer": "Arbetstider",

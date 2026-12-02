@@ -505,6 +505,8 @@
   "timer.aapneDagen": "Eröffne den Tag",
   "timer.ingenGeoForslag": "Keine Projekte in der Nähe",
   "timer.feil.ugyldigInput": "Ungültiger Wert.",
+  "timer.feil.linjeAttestert": "Diese Linie ist genehmigt. Bitten Sie den Genehmiger, den Tag zur Bearbeitung zurückzusenden.",
+  "timer.feil.harAttestertLinje": "Der Tag oder Job verfügt über eine genehmigte Zeile. Bitten Sie den Genehmiger, den Tag zur Bearbeitung zurückzusenden.",
   "timer.detalj.ingenProsjektGrupper": "Noch keine Projekte hinzugefügt. Klicken Sie auf „Projekt hinzufügen“, um Stunden zu registrieren.",
   "timer.detalj.ukjentEco": "Unbekanntes Teilprojekt",
   "timer.gruppe.arbeidstimer": "Arbeitszeiten",

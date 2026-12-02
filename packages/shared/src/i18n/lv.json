@@ -505,6 +505,8 @@
   "timer.aapneDagen": "Atver dienu",
   "timer.ingenGeoForslag": "Tuvumā nav projektu",
   "timer.feil.ugyldigInput": "Nederīga vērtība.",
+  "timer.feil.linjeAttestert": "Šī līnija ir apstiprināta. Lūdziet apstiprinātāju nosūtīt dienu atpakaļ rediģēšanai.",
+  "timer.feil.harAttestertLinje": "Dienai vai darbam ir apstiprināta rinda. Lūdziet apstiprinātāju nosūtīt dienu atpakaļ rediģēšanai.",
   "timer.detalj.ingenProsjektGrupper": "Vēl nav pievienots neviens projekts. Noklikšķiniet uz \"Pievienot projektu\", lai reģistrētu stundas.",
   "timer.detalj.ukjentEco": "Nezināms apakšprojekts",
   "timer.gruppe.arbeidstimer": "Darba laiks",

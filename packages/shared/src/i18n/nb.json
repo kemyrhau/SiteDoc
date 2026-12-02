@@ -505,6 +505,8 @@
   "timer.aapneDagen": "Åpne dagen",
   "timer.ingenGeoForslag": "Ingen prosjekter i nærheten",
   "timer.feil.ugyldigInput": "Ugyldig verdi.",
+  "timer.feil.linjeAttestert": "Linja er attestert. Be attestanten sende dagen tilbake for redigering.",
+  "timer.feil.harAttestertLinje": "Dagen eller jobben har en attestert linje. Be attestanten sende dagen tilbake for redigering.",
   "timer.detalj.ingenProsjektGrupper": "Ingen prosjekter lagt til ennå. Klikk «Legg til prosjekt» for å registrere timer.",
   "timer.detalj.ukjentEco": "Ukjent underprosjekt",
   "timer.gruppe.arbeidstimer": "Arbeidstimer",

@@ -505,6 +505,8 @@
   "timer.aapneDagen": "Open the day",
   "timer.ingenGeoForslag": "No nearby projects",
   "timer.feil.ugyldigInput": "Invalid value.",
+  "timer.feil.linjeAttestert": "This line is approved. Ask the approver to send the day back for editing.",
+  "timer.feil.harAttestertLinje": "The day or job has an approved line. Ask the approver to send the day back for editing.",
   "timer.detalj.ingenProsjektGrupper": "No projects added yet. Click «Add project» to register hours.",
   "timer.detalj.ukjentEco": "Unknown subproject",
   "timer.gruppe.arbeidstimer": "Work hours",

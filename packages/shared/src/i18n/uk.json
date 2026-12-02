@@ -505,6 +505,8 @@
   "timer.aapneDagen": "Відкрийте день",
   "timer.ingenGeoForslag": "Немає найближчих проектів",
   "timer.feil.ugyldigInput": "Недійсне значення.",
+  "timer.feil.linjeAttestert": "Ця лінія затверджена. Попросіть затверджувача надіслати день для редагування.",
+  "timer.feil.harAttestertLinje": "День або робота має затверджений рядок. Попросіть затверджувача надіслати день для редагування.",
   "timer.detalj.ingenProsjektGrupper": "Ще жодного проекту не додано. Натисніть «Додати проект», щоб зареєструвати години.",
   "timer.detalj.ukjentEco": "Невідомий підпроект",
   "timer.gruppe.arbeidstimer": "Час роботи",

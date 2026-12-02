@@ -505,6 +505,8 @@
   "timer.aapneDagen": "Otwórz dzień",
   "timer.ingenGeoForslag": "Brak projektów w pobliżu",
   "timer.feil.ugyldigInput": "Nieprawidłowa wartość.",
+  "timer.feil.linjeAttestert": "Linia ta została zatwierdzona. Poproś osobę zatwierdzającą o odesłanie danego dnia do edycji.",
+  "timer.feil.harAttestertLinje": "Dzień lub praca ma zatwierdzoną linię. Poproś osobę zatwierdzającą o odesłanie danego dnia do edycji.",
   "timer.detalj.ingenProsjektGrupper": "Nie dodano jeszcze żadnych projektów. Kliknij «Dodaj projekt», aby zarejestrować godziny.",
   "timer.detalj.ukjentEco": "Nieznany podprojekt",
   "timer.gruppe.arbeidstimer": "Godziny pracy",

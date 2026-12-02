@@ -505,6 +505,8 @@
   "timer.aapneDagen": "Otevřete den",
   "timer.ingenGeoForslag": "Žádné blízké projekty",
   "timer.feil.ugyldigInput": "Neplatná hodnota.",
+  "timer.feil.linjeAttestert": "Tato linka je schválena. Požádejte schvalovatele, aby odeslal den zpět k úpravě.",
+  "timer.feil.harAttestertLinje": "Den nebo úloha má schválený řádek. Požádejte schvalovatele, aby odeslal den zpět k úpravě.",
   "timer.detalj.ingenProsjektGrupper": "Zatím nebyly přidány žádné projekty. Klikněte na „Přidat projekt“ pro registraci hodin.",
   "timer.detalj.ukjentEco": "Neznámý dílčí projekt",
   "timer.gruppe.arbeidstimer": "Pracovní doba",

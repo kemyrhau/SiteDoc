@@ -505,6 +505,8 @@
   "timer.aapneDagen": "Avaa päivä",
   "timer.ingenGeoForslag": "Ei lähiprojekteja",
   "timer.feil.ugyldigInput": "Virheellinen arvo.",
+  "timer.feil.linjeAttestert": "Tämä rivi on hyväksytty. Pyydä hyväksyjää lähettämään päivä takaisin muokattavaksi.",
+  "timer.feil.harAttestertLinje": "Päivällä tai työllä on hyväksytty rivi. Pyydä hyväksyjää lähettämään päivä takaisin muokattavaksi.",
   "timer.detalj.ingenProsjektGrupper": "Projekteja ei ole vielä lisätty. Napsauta \"Lisää projekti\" rekisteröidäksesi tunnit.",
   "timer.detalj.ukjentEco": "Tuntematon osaprojekti",
   "timer.gruppe.arbeidstimer": "Työajat",

@@ -505,6 +505,8 @@
   "timer.aapneDagen": "Открыть день",
   "timer.ingenGeoForslag": "Нет близлежащих проектов",
   "timer.feil.ugyldigInput": "Недопустимое значение.",
+  "timer.feil.linjeAttestert": "Эта линия одобрена. Попросите утверждающего отправить день назад на редактирование.",
+  "timer.feil.harAttestertLinje": "День или работа имеет утвержденную линию. Попросите утверждающего отправить день назад на редактирование.",
   "timer.detalj.ingenProsjektGrupper": "Проекты пока не добавлены. Нажмите «Добавить проект», чтобы зарегистрировать часы.",
   "timer.detalj.ukjentEco": "Неизвестный подпроект",
   "timer.gruppe.arbeidstimer": "Часы работы",

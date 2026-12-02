@@ -2599,6 +2599,25 @@ type JobbKortData = {
  * 2026-11-23): på egen returnert sedel regnes `returnert` som ventende — samme regel som serveren
  * (`linjeKanFlyttes`).
  */
+/**
+ * W-B93 (Kenneth 2026-12-02, B93 + B118): en attestert linje er stengt for arbeideren — ingen
+ * blyant, søppelkasse eller navneklikk. Samme regel som serveren (`krevIkkeLaast`); erstattet
+ * historikk er like stengt. Arbeideren ber attestanten sende dagen tilbake.
+ */
+function radLaast(status: string | null | undefined): boolean {
+  return status === "attestert" || status === "erstattet";
+}
+
+/** W-B93 jobbnivå: én attestert linje i jobben skjuler «Del opp» og «Slett jobben» (`krevJobbIkkeLaast`). */
+function kortHarLaastLinje(k: JobbKortData): boolean {
+  return (
+    k.timer.some((r) => r.attestertStatus === "attestert") ||
+    k.maskin.some((m) => m.attestertStatus === "attestert") ||
+    k.varer.some((v) => v.attestert) ||
+    k.linjer.some((l) => l.type === "tillegg" && l.rad.attestertStatus === "attestert")
+  );
+}
+
 function alleLinjerVenter(k: JobbKortData, sedelStatus: string): boolean {
   const venter = (s: string | null) =>
     s === "erstattet" || linjeKanFlyttes(s, { status: sedelStatus, egenSedel: true });
@@ -2901,6 +2920,9 @@ function ProsjektkortSamleside({
           // reise har dem ikke før det får en. § 8.22: reise til annet kontor har ingen
           // særregel — alle kort får «+ Timer».
           const harArbeid = k.linjer.some((l) => l.type === "timer");
+          // W-B93: en jobb med attestert linje deles ikke opp og slettes ikke av arbeideren
+          // (jobbskjemaet stenger seg selv for attestert kort, MP8; serveren avviser `lagreJobbTid`).
+          const laast = kortHarLaastLinje(k);
           const skjema = skjemaFor(k);
           return (
             <JobbKortRamme
@@ -2998,7 +3020,7 @@ function ProsjektkortSamleside({
               )}
               {/* Retur O8 tillegg 2 (b): kortets hode er selve knappen som åpner/lukker kortet,
                   så slettingen står nederst i det åpne kortet. */}
-              {delOpp && erRedigerbar && harArbeid && jobb.fra && jobb.til && (
+              {delOpp && erRedigerbar && !laast && harArbeid && jobb.fra && jobb.til && (
                 <div className="mt-3">
                   {delOppAapen === jobb.kortId ? (
                     <DelOppVindu
@@ -3018,7 +3040,7 @@ function ProsjektkortSamleside({
                   )}
                 </div>
               )}
-              {erRedigerbar && (
+              {erRedigerbar && !laast && (
                 <div className="mt-3 flex items-start justify-end gap-3 text-sm">
                   {!parRolle && delOpp?.angreKort.includes(jobb.kortId) && (
                     <span className="mr-auto">
@@ -4268,7 +4290,7 @@ function ReiseLinje({
       <ul>
         <li className="flex items-center justify-between py-2" data-reiselinje={rad.id}>
           <div className="min-w-0">
-            {erRedigerbar ? (
+            {erRedigerbar && !radLaast(rad.attestertStatus) ? (
               <button type="button" onClick={() => onRediger(rad)} className="block text-left hover:underline">
                 {hoved}
               </button>
@@ -4283,7 +4305,7 @@ function ReiseLinje({
             <span className="font-mono text-sm text-gray-900">
               {formaterTimer(tilTall(rad.timer))} {t("timer.timerEnhet")}
             </span>
-            {erRedigerbar && (
+            {erRedigerbar && !radLaast(rad.attestertStatus) && (
               <div className="flex gap-1">
                 <button
                   onClick={() => onRediger(rad)}
@@ -4504,7 +4526,7 @@ function RaderTimer({
               )}
               {/* V22: «Prosjekt · Byggeplass» (speiler mobil F3). Klikk åpner
                   rad-dialogen, der byggeplass-feltet står. */}
-              {erRedigerbar ? (
+              {erRedigerbar && !radLaast(rad.attestertStatus) ? (
                 <button
                   type="button"
                   onClick={() => onRediger(rad)}
@@ -4523,7 +4545,7 @@ function RaderTimer({
               <span className="font-mono text-sm text-gray-900">
                 {formaterTimer(tilTall(rad.timer))} {t("timer.timerEnhet")}
               </span>
-              {erRedigerbar && (
+              {erRedigerbar && !radLaast(rad.attestertStatus) && (
                 <div className="flex gap-1">
                   <button
                     onClick={() => onRediger(rad)}
@@ -4627,7 +4649,7 @@ function RaderTillegg({
                     : "—"
                   : formaterMengde(tilTall(rad.antall))}
               </span>
-              {erRedigerbar && (
+              {erRedigerbar && !radLaast(rad.attestertStatus) && (
                 <div className="flex gap-1">
                   <button
                     onClick={() => onRediger(rad)}
@@ -4753,7 +4775,7 @@ function RaderMaskinKompakt({
                 <span className="font-mono text-sm text-gray-900">
                   {formaterTimer(tilTall(rad.timer))} {t("timer.timerEnhet")}
                 </span>
-                {erRedigerbar && (
+                {erRedigerbar && !radLaast(rad.attestertStatus) && (
                   <div className="flex gap-1">
                     <button
                       onClick={() => onRediger(rad)}

@@ -505,6 +505,8 @@
   "timer.aapneDagen": "Avage päev",
   "timer.ingenGeoForslag": "Lähedal pole projekte",
   "timer.feil.ugyldigInput": "Kehtetu väärtus.",
+  "timer.feil.linjeAttestert": "See rida on heaks kiidetud. Paluge kinnitajal saata päev tagasi toimetamiseks.",
+  "timer.feil.harAttestertLinje": "Päeval või tööl on kinnitatud rida. Paluge kinnitajal saata päev tagasi toimetamiseks.",
   "timer.detalj.ingenProsjektGrupper": "Projekte pole veel lisatud. Tundide registreerimiseks klõpsake nuppu \"Lisa projekt\".",
   "timer.detalj.ukjentEco": "Tundmatu alamprojekt",
   "timer.gruppe.arbeidstimer": "Tööaeg",

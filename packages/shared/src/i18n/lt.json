@@ -505,6 +505,8 @@
   "timer.aapneDagen": "Atidarykite dieną",
   "timer.ingenGeoForslag": "Netoliese nėra projektų",
   "timer.feil.ugyldigInput": "Netinkama vertė.",
+  "timer.feil.linjeAttestert": "Ši eilutė patvirtinta. Paprašykite patvirtintojo atsiųsti dieną redaguoti.",
+  "timer.feil.harAttestertLinje": "Diena arba darbas turi patvirtintą eilutę. Paprašykite patvirtintojo atsiųsti dieną redaguoti.",
   "timer.detalj.ingenProsjektGrupper": "Dar nėra pridėtų projektų. Norėdami užregistruoti valandas, spustelėkite „Pridėti projektą“.",
   "timer.detalj.ukjentEco": "Nežinomas subprojektas",
   "timer.gruppe.arbeidstimer": "Darbo valandos",

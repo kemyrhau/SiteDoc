@@ -2571,6 +2571,41 @@ function erLaastRad(status: string | null): boolean {
 }
 
 /**
+ * W-B93 (Kenneth 2026-12-02, B93 + B118): felles vakt i arbeiderens rad-prosedyrer — en
+ * attestert eller erstattet linje kan verken endres, slettes eller få vedlegg av arbeideren,
+ * fra PC eller telefon. `hel: true` når sletting av hele dagen eller jobben treffer en låst
+ * linje. Attestantens prosedyrer (retur, gjenåpning, retting) kaller den ikke.
+ */
+function krevIkkeLaast(rader: { attestertStatus: string | null }[], opts: { hel?: boolean } = {}): void {
+  if (!rader.some((r) => erLaastRad(r.attestertStatus))) return;
+  throw opts.hel
+    ? nokkelFeil(
+        "PRECONDITION_FAILED",
+        "Dagen eller jobben har en attestert linje. Be attestanten sende dagen tilbake for redigering.",
+        "timer.feil.harAttestertLinje",
+      )
+    : nokkelFeil(
+        "PRECONDITION_FAILED",
+        "Linja er attestert. Be attestanten sende dagen tilbake for redigering.",
+        "timer.feil.linjeAttestert",
+      );
+}
+
+/**
+ * W-B93 jobbnivå: en jobb (kort) med én attestert linje — timer, maskin, tillegg eller vare —
+ * endres, flyttes eller deles ikke av arbeideren. Samme telling som slettevakten (`hentKortInnhold`):
+ * erstattede rader er spor etter rettinger og teller ikke.
+ */
+async function krevJobbIkkeLaast(
+  tx: Prisma.TransactionClient | PrismaClientTimer,
+  sheetId: string,
+  kortId: string,
+): Promise<void> {
+  const kort = await hentKortInnhold(tx, sheetId, kortId);
+  if (kort.attestert) krevIkkeLaast([{ attestertStatus: "attestert" }], { hel: true });
+}
+
+/**
  * PK6 — hodet `DailySheet.pauseMin` = Σ aktive rad.pauseMin, utledet server-side
  * etter hver radskriving. ÉN kilde; ingen klient skriver hodet direkte. Kjøres i
  * samme tx som radskrivingen, og speiles til mobil ved pull. `erstattet`-rader
@@ -3837,7 +3872,8 @@ async function sikreTimeradKoblingEtterSync(
   const koblet = { sheetId, sheetTimerId: { not: null } };
   const sel = { id: true, sheetTimerId: true, projectId: true } as const;
   const [tillegg, utlegg] = await Promise.all([
-    tx.sheetTillegg.findMany({ where: koblet, select: sel }),
+    // W-B93: et attestert/erstattet tillegg skrives aldri av arbeiderens synk — heller ikke koblingen.
+    tx.sheetTillegg.findMany({ where: { ...koblet, ...APEN_RAD }, select: sel }),
     tx.sheetUtlegg.findMany({ where: koblet, select: sel }),
   ]);
   if (tillegg.length === 0 && utlegg.length === 0) return;
@@ -7386,7 +7422,7 @@ export const dagsseddelRouter = router({
     .mutation(async ({ ctx, input }) => {
       const rad = await ctx.prismaTimer.sheetTimer.findUnique({
         where: { id: input.id },
-        select: { id: true, sheetId: true, reiseRegel: true },
+        select: { id: true, sheetId: true, reiseRegel: true, attestertStatus: true },
       });
       if (!rad) throw new TRPCError({ code: "NOT_FOUND" });
       const sheet = await hentEgenDagsseddel(ctx.prismaTimer, ctx.userId, rad.sheetId);
@@ -7395,6 +7431,11 @@ export const dagsseddelRouter = router({
       }
       const partner = await finnMidnattPartner(ctx.prismaTimer, sheet, rad);
       if (!partner) throw new TRPCError({ code: "BAD_REQUEST", message: "Raden er ikke del av en reise delt ved midnatt" });
+      // W-B93: begge delene må være åpne — en attestert del slettes ikke av arbeideren.
+      krevIkkeLaast([
+        rad,
+        ...(await ctx.prismaTimer.sheetTimer.findMany({ where: { id: partner.id }, select: { attestertStatus: true } })),
+      ]);
       if (!erRedigerbar(partner.status)) {
         const d = partner.dato;
         const kort = `${d.slice(8, 10)}.${d.slice(5, 7)}`;
@@ -7492,6 +7533,7 @@ export const dagsseddelRouter = router({
           message: `Dagsseddel er låst (status: ${sheet.status})`,
         });
       }
+      krevIkkeLaast([rad]); // W-B93
       await sjekkAldersgrense(sheet.organizationId, sheet.status, sheet.dato);
 
       // LAG 0a (H5): lønnsart-bevisst tak. Handleren laster ikke lønnsarten ellers,
@@ -7898,6 +7940,7 @@ export const dagsseddelRouter = router({
           message: `Dagsseddel er låst (status: ${sheet.status})`,
         });
       }
+      krevIkkeLaast([rad]); // W-B93
 
       // Ordre d2c-1 (R24): maskiner som krever raden, slettes bare etter bekreftelse
       // som navngir dem. Døgn-maskiner og varer blir stående uten kobling.
@@ -8041,12 +8084,8 @@ export const dagsseddelRouter = router({
           message: "Jobben har endret seg — last siden på nytt.",
         });
       }
-      if (jobbRader.some((r) => r.attestertStatus === "attestert")) {
-        throw new TRPCError({
-          code: "PRECONDITION_FAILED",
-          message: "Jobben har attesterte timer og kan ikke endres.",
-        });
-      }
+      // W-B93: hele jobben er stengt når én linje i den er attestert (også tillegg, maskin, vare).
+      await krevJobbIkkeLaast(ctx.prismaTimer, input.sheetId, input.kortId);
       const [rad1, rad2Foer] = jobbRader as [(typeof jobbRader)[number], (typeof jobbRader)[number] | undefined];
       const linje1LonnsartId = (input.linjer[0] as { lonnsartId: string }).lonnsartId;
 
@@ -8511,6 +8550,10 @@ export const dagsseddelRouter = router({
       // slettet rad telt i overlapp-/maskinvakten mot en ny rad som tar dens plass.
       const slettingerSet = new Set(input.slettinger);
       const naavaerende = naavaerendeAlle.filter((r) => !slettingerSet.has(r.id));
+      // W-B93: et godtatt forslag eller en sletting som treffer en attestert/erstattet linje
+      // avvises — telefonens synk hopper over samme rader (V0).
+      const beroerteIder = new Set([...input.slettinger, ...input.oppdateringer.map((o) => o.id)]);
+      krevIkkeLaast(naavaerendeAlle.filter((r) => beroerteIder.has(r.id)));
       // 🔴 Hver oppdatering MÅ treffe en eksisterende rad på DETTE kortet (in-place, ingen
       // duplikat, ingen kryss-sedel-skriving). Ukjent id → avvis.
       for (const o of input.oppdateringer) {
@@ -8842,6 +8885,7 @@ export const dagsseddelRouter = router({
       if (!rad) throw new TRPCError({ code: "NOT_FOUND" });
       // Firma-grense: brukeren må eie dagsseddelen tillegg-raden ligger på.
       await hentEgenDagsseddel(ctx.prismaTimer, ctx.userId, rad.sheetId, { krevAnsatt: false });
+      krevIkkeLaast([rad]); // W-B93: vedlegget er en del av det attestanten godkjente
       const data = {
         sheetTilleggId: input.sheetTilleggId,
         fileUrl: input.fileUrl,
@@ -8933,6 +8977,7 @@ export const dagsseddelRouter = router({
           message: `Dagsseddel er låst (status: ${sheet.status})`,
         });
       }
+      krevIkkeLaast([rad]); // W-B93
       // F4-1d: rad-write + touchSedel atomisk (sheet = sedelen tillegg-raden ligger på).
       const [slettet] = await ctx.prismaTimer.$transaction([
         ctx.prismaTimer.sheetTilleggVedlegg.delete({
@@ -9080,6 +9125,7 @@ export const dagsseddelRouter = router({
           message: `Dagsseddel er låst (status: ${sheet.status})`,
         });
       }
+      krevIkkeLaast([rad]); // W-B93
       await sjekkAldersgrense(sheet.organizationId, sheet.status, sheet.dato);
 
       // Leveranse B: prosjektet raden får (null = uten prosjekt). Byttes det, følger ikke
@@ -9223,6 +9269,7 @@ export const dagsseddelRouter = router({
           message: `Dagsseddel er låst (status: ${sheet.status})`,
         });
       }
+      krevIkkeLaast([rad]); // W-B93
 
       // F4-1d: rad-write + touchSedel atomisk. SL1: på returnert dag skrives sporet i samme
       // transaksjon.
@@ -12756,6 +12803,7 @@ export const dagsseddelRouter = router({
           message: `Kun utkast/returnerte dagssedler kan splittes av eier (status: ${sheet.status})`,
         });
       }
+      krevIkkeLaast([original]); // W-B93: arbeideren deler ikke en attestert linje
 
       // 5) Delt validerings-kjerne (samme som leder-splittRad).
       const originalSum =
@@ -15402,6 +15450,7 @@ export const dagsseddelRouter = router({
             message: `Dagsseddel er låst (status: ${sheet.status})`,
           });
         }
+        krevIkkeLaast([rad]); // W-B93
         await sjekkAldersgrense(sheet.organizationId, sheet.status, sheet.dato);
 
         // §2.D: valider ny vehicleId mot firmaets maskinregister når en ID
@@ -15491,6 +15540,7 @@ export const dagsseddelRouter = router({
             message: `Dagsseddel er låst (status: ${sheet.status})`,
           });
         }
+        krevIkkeLaast([rad]); // W-B93
 
         // F4-1d: rad-write + touchSedel atomisk. SL1: på returnert dag skrives sporet i samme
         // transaksjon.

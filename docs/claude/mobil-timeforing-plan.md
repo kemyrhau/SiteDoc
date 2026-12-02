@@ -488,9 +488,9 @@ Gjelder arbeiderens egen dag med en eller flere linjer attestanten har attestert
     ventende.
   - Det finnes ingen funksjon for å be attestanten om retur; det skjer utenfor programmet.
 - **Det som mangler** (W-B93, § 6):
-  1. Én felles vakt i alle rad-prosedyrene mot attestert og erstattet rad (AV1), og ingen blyant og søppelkasse på
-     attestert linje på web.
-  2. Gjenåpning av en sendt dag med delvis attestering: vakten i `D:9740-9755` tas bort, og
+  1. 🟡 Én felles vakt i alle rad-prosedyrene mot attestert og erstattet rad (AV1), og ingen blyant og søppelkasse på
+     attestert linje på web — kode på branch `fix/w-b93-attestert-stengt` (`krevIkkeLaast`, `krevJobbIkkeLaast`, `radLaast`), ikke merget.
+  2. 🔴 Ikke bygget (venter B118). Gjenåpning av en sendt dag med delvis attestering: vakten i `D:9740-9755` tas bort, og
      nullstillingen i `D:9757-9782` hopper over attesterte rader. Da er de ikke-attesterte radene åpne igjen, og de
      attesterte står attestert og stengt. `send` rører alt i dag bare rader med «returnert» (`D:9663-9690`), så de
      attesterte står ved ny sending.
@@ -506,7 +506,7 @@ ordre eller venter på svar.
 | Leveranse | Innhold | Rører | Avhenger av | Migrering | App | Uten nett | Ikke med |
 |---|---|---|---|---|---|---|---|
 | **V0** (hull; 🟡 kode på branch `fix/v0-synk-attestert`, ikke merget — attestert timerrad går i `hoppetOver`, attestert tillegg/maskin står urørt, svaret er `ok`) | `syncBatch` skriver aldri om, sletter eller nullstiller en attestert eller erstattet rad (AV2). Test: returnert dag med én attestert linje sendt på nytt fra telefonen; linja står som «attestert» med snapshot | `apps/api` | — | Ingen | Server-deploy; eldre apper tåler svaret | — | PC-prosedyrene (W-B93), de fem reglene (M1) |
-| **W-B93** (web + server; orkestrator bestiller som kode) | B93 ja (§ 5): felles vakt mot attestert og erstattet rad i alle rad-prosedyrene (AV1); ingen blyant og søppelkasse på attestert linje på web; gjenåpning av sendt dag med delvis attestering, der attesterte rader står | `apps/api`, `apps/web` | V0. **B118** for gjenåpning pr. rad | Ingen | Server- og web-deploy | — | Telefonens knapper (M2) |
+| **W-B93** (web + server; 🟡 punkt 1 og 2 kode på branch `fix/w-b93-attestert-stengt`, ikke merget — se AV1 i [3-malt-mot-koden.md](web-timeforing/3-malt-mot-koden.md); gjenåpning pr. rad 🔴 ikke bygget, venter B118, `gjenaapneDagsseddel` uendret) | B93 ja (§ 5): felles vakt mot attestert og erstattet rad i alle rad-prosedyrene (AV1); ingen blyant og søppelkasse på attestert linje på web; gjenåpning av sendt dag med delvis attestering, der attesterte rader står | `apps/api`, `apps/web` | V0. **B118** for gjenåpning pr. rad | Ingen | Server- og web-deploy | — | Telefonens knapper (M2) |
 | **P0** (hull) | Hjem leser `status` for modulene; PSI-kortet og innsjekken vises der PSI er aktiv (PS2). 3D-flagget på samme linje rettes og meldes | `apps/mobile` | — | Ingen | OTA | Uendret | Ny PSI-funksjon (P1) |
 | **S0** | Tallformat, forvalg og kortmalens data flyttes til `packages/shared` (GJ4, GJ5, GJ7). Web bytter import; ingen synlig endring på web | `packages/shared`, `apps/web` | — | Ingen | Web-deploy | — | Bruk på telefonen (D1, M4, G4) |
 | **M8** | Kostnad på rett kort i prosjektkort-modus (§ 3.1). Test: tillegg ført i kort 2 står i kort 2 etter synk | `apps/mobile` | — | Ingen | OTA | Virker | Dagskort (D1) |
