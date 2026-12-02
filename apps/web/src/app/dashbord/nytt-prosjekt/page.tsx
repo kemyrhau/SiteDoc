@@ -8,6 +8,7 @@ import { trpc } from "@/lib/trpc";
 import { Card, Button, Input, Textarea } from "@sitedoc/ui";
 import { Building2 } from "lucide-react";
 import { useFirma } from "@/kontekst/firma-kontekst";
+import { invaliderProsjektlister } from "@/lib/invalider-prosjektlister";
 
 // w14 (leveranse 2): siden leser `?retur` (useSearchParams) og er statisk — Next 14 krever Suspense-grense.
 export default function NyttProsjektSide() {
@@ -39,8 +40,12 @@ function NyttProsjektSideInnhold() {
 
   // _data: unknown unngår TS2589 «Type instantiation excessively deep» som
   // utløses av Zod-required-felter på createProjectSchema (CLAUDE.md § tRPC).
+  const utils = trpc.useUtils();
   const opprettMutation = trpc.prosjekt.opprett.useMutation({
     onSuccess: (_data: unknown) => {
+      // Runde 26 funn 2: toppbaren og venstre prosjektliste (prosjektkonteksten: hentAlle/hentMine)
+      // og Firma → Prosjekter skal vise det nye prosjektet straks, uten ny innlasting.
+      invaliderProsjektlister(utils);
       const prosjekt = _data as { id: string };
       router.push(`/dashbord/${prosjekt.id}`);
     },

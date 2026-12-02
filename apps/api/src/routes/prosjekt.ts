@@ -408,6 +408,14 @@ export const prosjektRouter = router({
   // Kan innlogget bruker opprette prosjekter for orgen? UI-gate (server er porten).
   // Speiler gaten i opprett/opprettTestprosjekt: sitedoc_admin ∪ firma_admin ∪
   // prosjekt_oppretter. Brukes for å skjule «Nytt prosjekt» for dem uten retten.
+  // Runde 26 funn 3 (Kenneth: «firmaadmin skal kunne åpne»): UI-speil av serverens
+  // firma-admin-bypass i verifiserAdmin (`erFirmaAdminForProsjekt` — prosjektets eierfirma,
+  // aldri et annet firmas prosjekt). Endrer ingen tilgang; brukes for å ikke sperre
+  // «Prosjektinnstillinger» for en firmaadmin serveren allerede slipper inn.
+  erFirmaAdmin: protectedProcedure
+    .input(z.object({ projectId: z.string().uuid() }))
+    .query(({ ctx, input }) => erFirmaAdminForProsjekt(ctx.userId!, input.projectId)),
+
   kanOpprette: protectedProcedure
     .input(z.object({ organizationId: z.string().uuid() }))
     .query(async ({ ctx, input }) => {

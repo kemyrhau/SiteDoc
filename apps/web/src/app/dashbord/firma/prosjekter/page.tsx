@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import { useFirma } from "@/kontekst/firma-kontekst";
 import { SonetonetSidehode } from "@/components/layout/SonetonetSidehode";
 import { IngenFirmaValgt } from "@/components/firma/IngenFirmaValgt";
+import { livssyklusFeiltekst } from "@/lib/livssyklus-feil";
 
 // Status → chip-farger (speiler mockup: aktiv=grønn, avsluttet=indigo, arkivert=grå,
 // deaktivert=rød) + i18n-nøkkel. Ukjent status faller til grå + rå verdi.
@@ -249,7 +250,7 @@ export default function FirmaProsjekter() {
       </div>
 
       {settLivssyklus.error && (
-        <p className="mt-3 text-sm text-red-600">{settLivssyklus.error.message}</p>
+        <p className="mt-3 text-sm text-red-600">{livssyklusFeiltekst(settLivssyklus.error, t)}</p>
       )}
     </div>
   );
