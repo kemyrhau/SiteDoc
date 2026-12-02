@@ -200,6 +200,7 @@ export function TilleggSeksjon({
             key={rad.id}
             rad={rad}
             redigerbar={redigerbar}
+            laast={redigerbar && erLinjeStengt(rad.attestertStatus)}
             onRediger={() => {
               setRedigerRadId(rad.id);
               setVisModal(true);
@@ -219,9 +220,7 @@ export function TilleggSeksjon({
           }
           organizationId={organizationId}
           defaultProjectId={projectId}
-          lesemodus={
-            kortModus && erLinjeStengt(rader.find((r) => r.id === redigerRadId)?.attestertStatus)
-          }
+          lesemodus={erLinjeStengt(rader.find((r) => r.id === redigerRadId)?.attestertStatus)}
           onLagre={(radProjectId, tilleggId, antall, kommentar) => {
             if (redigerRadId) {
               oppdater(redigerRadId, radProjectId, tilleggId, antall, kommentar);
@@ -263,12 +262,15 @@ export function TilleggSeksjon({
 function TilleggRadVis({
   rad,
   redigerbar,
+  laast = false,
   onRediger,
   onSplitt,
   onSlett,
 }: {
   rad: TilleggRad;
   redigerbar: boolean;
+  /** M2 S3: attestert linje på redigerbar dag i dagskort-modus. Standard av = som før. */
+  laast?: boolean;
   onRediger: () => void;
   onSplitt: () => void;
   onSlett: () => void;
@@ -296,9 +298,10 @@ function TilleggRadVis({
   }, [rad.id]);
 
   // M2 / B120 A: i prosjektkort-modus er en attestert linje stengt — ingen blyant, deling eller
-  // søppelkasse; et trykk åpner vinduet som lesevindu. Dagskortet (S3) står som før.
+  // søppelkasse; et trykk åpner vinduet som lesevindu. S3 (Kenneth 2026-12-02 «ja»): i dagskort-modus
+  // det samme på en returnert dag (`laast`, standard av).
   const kortModus = useProsjektkortModus();
-  const stengt = kortModus && erLinjeStengt(rad.attestertStatus);
+  const stengt = (kortModus && erLinjeStengt(rad.attestertStatus)) || laast;
   return (
     <Pressable
       disabled={!stengt}
@@ -309,7 +312,7 @@ function TilleggRadVis({
         <Text className="text-base text-gray-900">
           {tillegg?.navn ?? rad.tilleggId}
         </Text>
-        {kortModus && <LinjeMerke attestertStatus={rad.attestertStatus} korrigertAv={rad.korrigertAv} />}
+        {(kortModus || laast) && <LinjeMerke attestertStatus={rad.attestertStatus} korrigertAv={rad.korrigertAv} />}
         {rad.kommentar && (
           <Text className="text-xs text-gray-500">{rad.kommentar}</Text>
         )}

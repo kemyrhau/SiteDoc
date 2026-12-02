@@ -221,3 +221,32 @@ describe("M2 / B120 A — attestert linje er stengt og åpnes som lesevindu", ()
     expect(lesKilde("src/components/timer-detalj/UtleggSeksjon.tsx")).toContain("{redigerbar && !kortStengt && (");
   });
 });
+
+describe("M2 S3 — attestert linje stenges også i dagskort-modus (Kenneth 2026-12-02 «ja»)", () => {
+  it.each([
+    ["TimerSeksjon.tsx", "TimerRadVis"],
+    ["MaskinSeksjon.tsx", "MaskinRadVis"],
+    ["TilleggSeksjon.tsx", "TilleggRadVis"],
+  ])("%s: `laast` er av som standard og settes bare for attestert linje på redigerbar dag", (fil, vis) => {
+    const k = lesKilde(`src/components/timer-detalj/${fil}`);
+    expect(k).toContain(`function ${vis}({`);
+    expect(k).toContain("laast = false,");
+    expect(k).toContain("laast={redigerbar && erLinjeStengt(rad.attestertStatus)}");
+    expect(k).toContain("lesemodus={erLinjeStengt(rader.find((r) => r.id === redigerRadId)?.attestertStatus)}");
+  });
+  it.each(["TimerSeksjon.tsx", "MaskinSeksjon.tsx"])("%s: stengt linje har ingen blyant/deling/søppel, men lås som åpner lesevinduet", (fil) => {
+    const k = lesKilde(`src/components/timer-detalj/${fil}`);
+    expect(k).toContain("redigerbar={redigerbar && !erLinjeStengt(rad.attestertStatus)}");
+    expect(k).toContain('{laast && ( <Pressable testID="linje-laast" onPress={onRediger}');
+    expect(k).toContain("{laast && <LinjeMerke attestertStatus={rad.attestertStatus} korrigertAv={rad.korrigertAv} />}");
+  });
+  it("TilleggRadVis: stengt i kortmodus eller når `laast`", () => {
+    const k = lesKilde("src/components/timer-detalj/TilleggSeksjon.tsx");
+    expect(k).toContain("const stengt = (kortModus && erLinjeStengt(rad.attestertStatus)) || laast;");
+    expect(k).toContain("{(kortModus || laast) && <LinjeMerke");
+  });
+  it("dagskortet og ProsjektGruppe sender ingen `laast` — stengingen avgjøres pr. linje i seksjonen", () => {
+    expect(lesKilde("app/timer/[id].tsx")).not.toContain("laast=");
+    expect(lesKilde("src/components/timer-detalj/ProsjektGruppe.tsx")).not.toContain("laast=");
+  });
+});

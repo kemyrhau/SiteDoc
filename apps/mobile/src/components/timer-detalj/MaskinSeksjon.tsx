@@ -22,6 +22,7 @@ import {
   Wrench,
   Hammer,
   Split,
+  Lock,
 } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { eq } from "drizzle-orm";
@@ -77,7 +78,8 @@ import {
   timeradSperre,
   type TimeradKandidat,
 } from "../../utils/maskinTimerad";
-import { LESEMODUS_STIL, LesemodusMelding } from "./prosjektkort/LinjeStatus";
+import { LESEMODUS_STIL, LesemodusMelding, LinjeMerke } from "./prosjektkort/LinjeStatus";
+import { erLinjeStengt } from "../../utils/radStatus";
 
 type MaskinKategori = "kjoretoy" | "anleggsmaskin" | "smautstyr";
 const MASKIN_KATEGORIER: MaskinKategori[] = [
@@ -274,7 +276,8 @@ export function MaskinSeksjon({
         <MaskinRadVis
           key={rad.id}
           rad={rad}
-          redigerbar={redigerbar}
+          redigerbar={redigerbar && !erLinjeStengt(rad.attestertStatus)}
+          laast={redigerbar && erLinjeStengt(rad.attestertStatus)}
           onRediger={() => {
             setRedigerRadId(rad.id);
             setVisModal(true);
@@ -287,6 +290,7 @@ export function MaskinSeksjon({
       {visModal && (
         <MaskinRadModal
           sheetId={sheetId}
+          lesemodus={erLinjeStengt(rader.find((r) => r.id === redigerRadId)?.attestertStatus)}
           organizationId={organizationId}
           defaultProjectId={projectId}
           defaultEcoId={defaultEcoId}
@@ -368,12 +372,15 @@ export function MaskinSeksjon({
 function MaskinRadVis({
   rad,
   redigerbar,
+  laast = false,
   onRediger,
   onSplitt,
   onSlett,
 }: {
   rad: MaskinRad;
   redigerbar: boolean;
+  /** M2 S3: attestert linje på redigerbar dag i dagskort-modus. Standard av = som før. */
+  laast?: boolean;
   onRediger: () => void;
   onSplitt: () => void;
   onSlett: () => void;
@@ -410,6 +417,7 @@ function MaskinRadVis({
           </View>
           <Text className="flex-1 text-base text-gray-900">{navn}</Text>
         </View>
+        {laast && <LinjeMerke attestertStatus={rad.attestertStatus} korrigertAv={rad.korrigertAv} />}
         <View className="flex-row flex-wrap gap-2">
           {equipment?.internNummer && (
             <Text className="text-xs text-gray-500">#{equipment.internNummer}</Text>
@@ -456,6 +464,18 @@ function MaskinRadVis({
             <Trash2 size={16} color="#dc2626" />
           </Pressable>
         </View>
+      )}
+      {/* M2 S3 (Kenneth 2026-12-02 «ja»): attestert linje på en returnert dag i dagskort-modus —
+          ingen blyant, deling eller søppelkasse; låsen åpner vinduet som lesevindu (B120 A). */}
+      {laast && (
+        <Pressable
+          testID="linje-laast"
+          onPress={onRediger}
+          hitSlop={8}
+          className="rounded p-1.5 active:bg-gray-100"
+        >
+          <Lock size={16} color="#6b7280" />
+        </Pressable>
       )}
     </View>
   );
