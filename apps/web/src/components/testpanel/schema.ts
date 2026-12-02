@@ -37,6 +37,14 @@ export const startUrlSchema = z.string().regex(/^\/(?![/\\])[^\s\\]*$/, "startUr
 
 const forbedringSchema = z.object({ tekst: z.string().min(1), tid: z.string().datetime() });
 
+/**
+ * Agentens kommentarer i steget (Kenneth 2026-12-02: «bla frem og tilbake i agentens teststeg …
+ * da vises også agentens kommentar som tilhører hva agenten tester»). `runde.agentNaa` overskrives
+ * for hver melding; agenten legger samme tekst til her, så den står igjen på steget. Valgfri:
+ * eldre runder har ingen logg.
+ */
+const agentLoggSchema = z.object({ tekst: z.string().min(1), tid: z.string().datetime() });
+
 export const stegSchema = z
   .object({
     nr: z.number().int().positive(),
@@ -51,6 +59,7 @@ export const stegSchema = z
     forbedringer: z.array(forbedringSchema).optional(),
     startUrl: startUrlSchema.nullable().optional(),
     startMarkering: markeringSchema.nullable().optional(),
+    agentLogg: z.array(agentLoggSchema).optional(),
   })
   .superRefine((s, ctx) => {
     if ((s.status === "ferdig") !== (s.kenneth !== null)) {
