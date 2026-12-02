@@ -87,6 +87,13 @@ ikke posisjon i bakgrunnen eller nytt app-bygg (målt 2026-12-02): posisjonen ta
 
 **Form:** én målerunde (lesing, ingen kode) som leverer en funnliste pr. spørsmål med fil:linje, dagens atferd og konsekvens; deretter legger orkestrator fram vedtakspunkter for Kenneth. Ingen retting før vedtak. Testdata: to testfirma i lokaltest, aldri prod.
 
+### 🟡 PDF-UTSKRIFT MISTER LINJESKIFT I TEKSTFELT (Kenneth 2026-12-02)
+
+Kenneth: «#1 viser hvordan registreringer ønskes vist på utskriften. #2 viser hvordan pdf skrives ut. Da vises ingen linjeskift. Dette gjør rapporten tunglest for mennesker».
+- **Sett:** Dagbok BLD-034 (mobil → Forhåndsvis PDF), feltet «Avtalt oppfølging». Skjemaet viser linjeskift og avsnitt; PDF-en skriver alt som én løpende tekst.
+- **Målt (lest, ikke kjørt):** standard-CSS har `white-space: pre-wrap` på `.tekst-verdi` (`packages/pdf/src/css.ts:120`); arkivmal-CSS-en har det ikke (`packages/pdf/src/arkivmal/arkiv-css.ts:83`). Sannsynlig årsak — bekreftes med test før retting.
+- **Krav:** tekstfelt skrives ut med linjeskift og tomme linjer slik brukeren skrev dem, i alle PDF-veier (web og mobil). Vakttest med flerlinjet tekst.
+
 ### 🟢 LAV PRIORITET — TO SMÅFUNN FRA RUNDE 27 (Kenneth 2026-12-02: «backlogg lav prioritet», tas sammen med noe annet)
 1. **«Rediger arbeid» (attesteringens sedelside, `RedigerRadModal`):** timer- og maskintimefeltene viser «4»/«2,3», ikke «4,00»/«2,30» som desimalregelen sier (`lib/tallformat.ts`). «høyst»-teksten er alt riktig. Tas sammen med pkt. 2.
 2. **«Prosjektinnstillinger» for vanlig arbeider:** valget står gråtonet i prosjektets ⋮-meny (som før `bc1b11c7`), ikke skjult. Avgjøres/rettes sammen med pkt. 1.
