@@ -20,6 +20,8 @@ import { vareforbrukRouter } from "../vareforbruk";
  *  N1 Oppgitt kort-id med UENDRET nøkkel: raden står i sitt kort.
  *  N2 Tillegg uten timerad og uten kort-id: regel 3 (eldste kort) som før.
  *  N3 Oppgitt kort-id som står på en annen sedel avvises (K1).
+ *  H5 Utlegg koblet til rad 2, men med en annen byggeplass (annen nøkkel): regel 3, ikke rad 2s kort.
+ *  H2 Oppgitt kort-id på en arbeidsrad som blir reise ignoreres: kortet velges som før (regel 3).
  *
  * Rød på `84da2e21`: 1 (tillegg, utlegg) og 2.
  */
@@ -35,6 +37,7 @@ const TILLEGG = id("48");
 const KATEGORI = id("49");
 const MASKIN = id("51");
 const VARE = id("61");
+const BP = id("31");
 
 function ctx(userId: string) {
   return {
@@ -104,6 +107,7 @@ async function ryddOpp() {
   await prismaTimer.aktivitet.deleteMany({ where: { id: AKT } });
   await prisma.activity.deleteMany({ where: { actorUserId: ARB } });
   await prisma.externalCostObject.deleteMany({ where: { id: ECO } });
+  await prisma.byggeplass.deleteMany({ where: { id: BP } });
   await prisma.projectModule.deleteMany({ where: { projectId: P } });
   await prisma.projectMember.deleteMany({ where: { projectId: P } });
   await prisma.project.deleteMany({ where: { id: P } });
@@ -131,6 +135,7 @@ beforeAll(async () => {
   await prisma.externalCostObject.create({
     data: { id: ECO, organizationId: ORG, projectId: P, proAdmId: "B116-E1", kortNavn: "Grøft", kilde: "manuell", opprettetAvUserId: ARB },
   });
+  await prisma.byggeplass.create({ data: { id: BP, projectId: P, name: "W-B116 B1" } });
   await prismaTimer.lonnsart.create({
     data: { id: TL, organizationId: ORG, type: "ordinaer", navn: "Timelønn", erStandardvalg: true, aktiv: true, rekkefolge: 1 },
   });
@@ -194,5 +199,28 @@ describe("W-B116 — ny rad i dagskort-modus får eget kort", () => {
       .then(() => null, (e: unknown) => e as { code?: string });
     expect(feil?.code).toBe("BAD_REQUEST");
     expect((await prismaTimer.sheetTimer.findUniqueOrThrow({ where: { id: b.r2.id } })).kortId).toBe(b.k2);
+  });
+
+  it("H5: utlegg koblet til rad 2 med annen byggeplass enn raden får regel 3, ikke rad 2s kort", async () => {
+    const d = await nyDag();
+    // Eldste kort med nøkkelen P/B1 — regel 3 legger utlegget her.
+    const k3 = randomUUID();
+    await dag().tilfoyTimerRad({ sheetId: d.sheetId, ...rad("16:00", "17:00", 1), byggeplassId: BP, kortId: k3 });
+    const ut = await dag().tilfoyUtleggRad({
+      sheetId: d.sheetId, projectId: P, byggeplassId: BP, expenseCategoryId: KATEGORI, belop: 50, sheetTimerId: d.r2.id,
+    });
+    const lagret = await prismaTimer.sheetUtlegg.findUniqueOrThrow({ where: { id: ut.id } });
+    expect(lagret.sheetTimerId).toBe(d.r2.id);
+    expect(lagret.byggeplassId).toBe(BP);
+    expect(lagret.kortId).toBe(k3);
+  });
+
+  it("H2: oppgitt kort-id på arbeidsrad som blir reise ignoreres — regel 3 som før", async () => {
+    const d = await nyDag();
+    const nytt = randomUUID();
+    const o = await dag().oppdaterTimerRad({ id: d.r2.id, fraTid: "12:00", tilTid: "15:00", erReise: true, kortId: nytt });
+    expect(o.erReise).toBe(true);
+    expect(o.kortId).not.toBe(nytt);
+    expect((await prismaTimer.sheetTimer.findUniqueOrThrow({ where: { id: d.r2.id } })).kortId).toBe(d.k1);
   });
 });
