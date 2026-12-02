@@ -44,6 +44,7 @@ import { HjemTimerChip } from "../../src/components/HjemTimerChip";
 import { MannskapInnsjekkKort } from "../../src/components/MannskapInnsjekkKort";
 import { ByggeplassChip } from "../../src/components/ByggeplassChip";
 import { useListeLogg } from "../../src/hooks/useListeLogg";
+import { hjemModulFlagg, type ProsjektModulRad } from "../../src/utils/prosjektModul";
 
 const AKTIVE_STATUSER = ["sent", "received", "in_progress"];
 
@@ -147,16 +148,9 @@ export default function HjemSkjerm() {
     { enabled: !!valgtProsjektId },
   );
   // Lean cast (som prosjektListe): tRPC-modul-output har dyp config-Json.
-  const moduler = modulQuery.data as Array<{ moduleSlug: string; active: boolean }> | undefined;
-  const er3dAktiv = useMemo(() => {
-    if (!moduler) return false;
-    return moduler.some((m) => m.moduleSlug === "3d-visning" && m.active);
-  }, [moduler]);
-
-  const erPsiAktiv = useMemo(() => {
-    if (!moduler) return false;
-    return moduler.some((m) => m.moduleSlug === "psi" && m.active);
-  }, [moduler]);
+  // P0: serveren sender `status` («aktiv»), ikke `active` — lesingen bor i hjemModulFlagg.
+  const moduler = modulQuery.data as ProsjektModulRad[] | undefined;
+  const { psi: erPsiAktiv, tredje: er3dAktiv } = useMemo(() => hjemModulFlagg(moduler), [moduler]);
 
   // Hent PSI-er og status per PSI
   const psiQuery = trpc.psi.hentForProsjekt.useQuery(

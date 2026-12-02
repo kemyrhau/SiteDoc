@@ -199,6 +199,8 @@ PSI er en personlig sikkerhetsgjennomgang, IKKE en sjekkliste. Gjennomføres via
 - Amber: PSI pågår eller utdatert (ny versjon krever re-signering)
 - Rød: PSI ikke gjennomført
 
+**Hjem viser PSI-kortet, `MannskapInnsjekkKort` og 3D-lenkene bare når modulen er aktiv:** `hjemModulFlagg` (`src/utils/prosjektModul.ts`) leser `status === "aktiv"` på radene fra `modul.hentForProsjekt`, samme regel som web og serverens `krevProsjektModul`. Før P0 (`fix/p0-hjem-moduler`, 🟡 ikke merget) leste Hjem `m.active`, et felt serveren ikke sender, så alle tre var alltid av. Vakttest: `src/utils/prosjektModul.test.ts`.
+
 **Nye rapportobjekter:** `info_text`, `info_image`, `video` (WebView), `quiz`
 
 **Viktig:** PSI-maler har `category = "psi"` — IKKE `"sjekkliste"`. Skal ALDRI vises i sjekkliste-opprettelsesdialogen.
