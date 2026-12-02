@@ -2193,7 +2193,7 @@
   "firma.innstillinger.tilgangVerdi.sertifiserte.tittel": "Tik sertifikuota",
   "firma.innstillinger.tilgangVerdi.sertifiserte.beskrivelse": "Registruotis gali tik darbuotojai, turintys atitinkamą kompetencijos pažymėjimą (kompetencijos matricą). Labiausiai ribojantis.",
   "firma.innstillinger.prosjektTilgangDefault.tittel": "Prieiga prie projekto darbuotojams",
-  "firma.innstillinger.prosjektTilgangDefault.beskrivelse": "Kurių projektų nariais automatiškai tampa darbuotojai: visų naujų projektų ir aktyvių įmonės projektų, kai pridedamas darbuotojas. Pakeistas numatytasis dydis netaikomas atgaline data. Prieiga prie projekto suteikia ne tik laiko įvedimo, bet ir projekto dokumentų įžvalgos – „Visi projektai“ kiekvienam darbuotojui suteikia prieigą prie visos korespondencijos. Galima nepaisyti vienam darbuotojui.",
+  "firma.innstillinger.prosjektTilgangDefault.beskrivelse": "Kurių projektų nariais automatiškai tampa darbuotojai: visų naujų projektų ir aktyvių įmonės projektų, kai pridedamas darbuotojas. Pakeistas numatytasis dydis netaikomas atgaline data. Prieiga prie projekto suteikia ne tik laiko įvedimo, bet ir projekto dokumentų įžvalgos – „Visi projektai“ kiekvienam darbuotojui suteikia prieigą prie visos korespondencijos. Galima nepaisyti vienam darbuotojui. Deaktyvavimas nutraukia darbuotojo narystes; iš naujo juos atidaro.",
   "firma.innstillinger.prosjektTilgangVerdi.alle.tittel": "Visi projektai",
   "firma.innstillinger.prosjektTilgangVerdi.alle.beskrivelse": "Nauji darbuotojai tampa visų aktyvių įmonės projektų nariais. Mažiausia trinties, didžiausia įžvalga.",
   "firma.innstillinger.prosjektTilgangVerdi.avdeling.tittel": "Projektai savo skyriuje",

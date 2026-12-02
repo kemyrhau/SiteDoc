@@ -2193,7 +2193,7 @@
   "firma.innstillinger.tilgangVerdi.sertifiserte.tittel": "Doar certificat",
   "firma.innstillinger.tilgangVerdi.sertifiserte.beskrivelse": "Numai angajații cu certificat de competență relevant (matricea de competențe) se pot înscrie. Cel mai restrictiv.",
   "firma.innstillinger.prosjektTilgangDefault.tittel": "Accesul la proiecte pentru angajați",
-  "firma.innstillinger.prosjektTilgangDefault.beskrivelse": "La ce proiecte devin automat membri angajații: toate proiectele noi și proiectele active ale companiei atunci când este adăugat un angajat. O valoare implicită modificată nu se aplică retroactiv. Accesul la proiect oferă o perspectivă asupra documentelor proiectului, nu doar introducerea timpului - „Toate proiectele” oferă fiecărui angajat acces la toată corespondența. Poate fi anulat per angajat.",
+  "firma.innstillinger.prosjektTilgangDefault.beskrivelse": "La ce proiecte devin automat membri angajații: toate proiectele noi și proiectele active ale companiei atunci când este adăugat un angajat. O valoare implicită modificată nu se aplică retroactiv. Accesul la proiect oferă o perspectivă asupra documentelor proiectului, nu doar introducerea timpului - „Toate proiectele” oferă fiecărui angajat acces la toată corespondența. Poate fi anulat per angajat. Dezactivarea pune capăt abonamentului angajatului; reactivarea le redeschide.",
   "firma.innstillinger.prosjektTilgangVerdi.alle.tittel": "Toate proiectele",
   "firma.innstillinger.prosjektTilgangVerdi.alle.beskrivelse": "Noii angajați devin membri ai tuturor proiectelor active ale companiei. Cea mai mică frecare, cea mai mare perspectivă.",
   "firma.innstillinger.prosjektTilgangVerdi.avdeling.tittel": "Proiecte in departamentul propriu",

@@ -2193,7 +2193,7 @@
   "firma.innstillinger.tilgangVerdi.sertifiserte.tittel": "Vain sertifioitu",
   "firma.innstillinger.tilgangVerdi.sertifiserte.beskrivelse": "Vain työntekijät, joilla on asianmukainen pätevyystodistus (pätevyysmatriisi), voivat rekisteröityä. Kaikkein rajoittavin.",
   "firma.innstillinger.prosjektTilgangDefault.tittel": "Työntekijöiden pääsy projektiin",
-  "firma.innstillinger.prosjektTilgangDefault.beskrivelse": "Mihin projekteihin työntekijät tulevat automaattisesti jäseniksi: kaikki uudet projektit ja yrityksen aktiiviset projektit, kun työntekijä lisätään. Muutettu oletus ei ole voimassa takautuvasti. Projektin käyttöoikeus antaa käsityksen projektin asiakirjoista, ei vain ajan syöttöä – \"Kaikki projektit\" antaa jokaiselle työntekijälle pääsyn kaikkeen kirjeenvaihtoon. Voidaan ohittaa työntekijää kohden.",
+  "firma.innstillinger.prosjektTilgangDefault.beskrivelse": "Mihin projekteihin työntekijät tulevat automaattisesti jäseniksi: kaikki uudet projektit ja yrityksen aktiiviset projektit, kun työntekijä lisätään. Muutettu oletus ei ole voimassa takautuvasti. Projektin käyttöoikeus antaa käsityksen projektin asiakirjoista, ei vain ajan syöttöä – \"Kaikki projektit\" antaa jokaiselle työntekijälle pääsyn kaikkeen kirjeenvaihtoon. Voidaan ohittaa työntekijää kohden. Deaktivointi lopettaa työntekijän jäsenyydet; uudelleenaktivointi avaa ne uudelleen.",
   "firma.innstillinger.prosjektTilgangVerdi.alle.tittel": "Kaikki projektit",
   "firma.innstillinger.prosjektTilgangVerdi.alle.beskrivelse": "Uusia työntekijöitä tulee jäseniksi kaikkiin yhtiön aktiivisiin projekteihin. Vähiten kitkaa, eniten ymmärrystä.",
   "firma.innstillinger.prosjektTilgangVerdi.avdeling.tittel": "Projekteja omalla osastolla",

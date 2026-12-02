@@ -2193,7 +2193,7 @@
   "firma.innstillinger.tilgangVerdi.sertifiserte.tittel": "Ainult sertifitseeritud",
   "firma.innstillinger.tilgangVerdi.sertifiserte.beskrivelse": "Registreerida saavad ainult vastava pädevustunnistusega töötajad (pädevusmaatriks). Kõige piiravam.",
   "firma.innstillinger.prosjektTilgangDefault.tittel": "Töötajate juurdepääs projektile",
-  "firma.innstillinger.prosjektTilgangDefault.beskrivelse": "Millistes projektides saavad töötajad automaatselt liikmeks: kõik uued projektid ja ettevõtte aktiivsed projektid töötaja lisandumisel. Muudetud vaikeseade ei kehti tagasiulatuvalt. Juurdepääs projektile annab ülevaate projekti dokumentidest, mitte ainult aja sisestamisest – „Kõik projektid” annab igale töötajale juurdepääsu kogu kirjavahetusele. Saab alistada töötaja kohta.",
+  "firma.innstillinger.prosjektTilgangDefault.beskrivelse": "Millistes projektides saavad töötajad automaatselt liikmeks: kõik uued projektid ja ettevõtte aktiivsed projektid töötaja lisandumisel. Muudetud vaikeseade ei kehti tagasiulatuvalt. Juurdepääs projektile annab ülevaate projekti dokumentidest, mitte ainult aja sisestamisest – „Kõik projektid” annab igale töötajale juurdepääsu kogu kirjavahetusele. Saab alistada töötaja kohta. Deaktiveerimine lõpetab töötaja liikmelisuse; taasaktiveerimine avab need uuesti.",
   "firma.innstillinger.prosjektTilgangVerdi.alle.tittel": "Kõik projektid",
   "firma.innstillinger.prosjektTilgangVerdi.alle.beskrivelse": "Uued töötajad saavad kõigi ettevõtte aktiivsete projektide liikmeks. Vähim hõõrdumine, kõige rohkem ülevaadet.",
   "firma.innstillinger.prosjektTilgangVerdi.avdeling.tittel": "Projektid oma osakonnas",

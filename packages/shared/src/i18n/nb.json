@@ -2193,7 +2193,7 @@
   "firma.innstillinger.tilgangVerdi.sertifiserte.tittel": "Kun sertifiserte",
   "firma.innstillinger.tilgangVerdi.sertifiserte.beskrivelse": "Kun ansatte med relevant kompetanse-sertifikat (kompetansematrise) kan registrere. Mest restriktivt.",
   "firma.innstillinger.prosjektTilgangDefault.tittel": "Prosjekttilgang for ansatte",
-  "firma.innstillinger.prosjektTilgangDefault.beskrivelse": "Hvilke prosjekter ansatte blir medlem i automatisk: alle nye prosjekter, og firmaets aktive prosjekter når en ansatt legges til. Endret standard virker ikke bakover. Prosjekttilgang gir innsyn i prosjektets dokumenter, ikke bare timeføring — «Alle prosjekter» gir enhver ansatt innsyn i all korrespondanse. Kan overstyres per ansatt.",
+  "firma.innstillinger.prosjektTilgangDefault.beskrivelse": "Hvilke prosjekter ansatte blir medlem i automatisk: alle nye prosjekter, og firmaets aktive prosjekter når en ansatt legges til. Endret standard virker ikke bakover. Prosjekttilgang gir innsyn i prosjektets dokumenter, ikke bare timeføring — «Alle prosjekter» gir enhver ansatt innsyn i all korrespondanse. Kan overstyres per ansatt. Deaktivering avslutter medlemskapene; reaktivering åpner dem igjen.",
   "firma.innstillinger.prosjektTilgangVerdi.alle.tittel": "Alle prosjekter",
   "firma.innstillinger.prosjektTilgangVerdi.alle.beskrivelse": "Nye ansatte blir medlem i alle firmaets aktive prosjekter. Minst friksjon, mest innsyn.",
   "firma.innstillinger.prosjektTilgangVerdi.avdeling.tittel": "Prosjekter i egen avdeling",

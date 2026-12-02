@@ -2193,7 +2193,7 @@
   "firma.innstillinger.tilgangVerdi.sertifiserte.tittel": "Certified only",
   "firma.innstillinger.tilgangVerdi.sertifiserte.beskrivelse": "Only employees with relevant competence certificate (competence matrix) can register. Most restrictive.",
   "firma.innstillinger.prosjektTilgangDefault.tittel": "Přístup k projektu pro zaměstnance",
-  "firma.innstillinger.prosjektTilgangDefault.beskrivelse": "Které projekty se zaměstnanci automaticky stávají členy: všechny nové projekty a aktivní projekty společnosti, když je přidán zaměstnanec. Změněné výchozí nastavení neplatí zpětně. Přístup k projektu umožňuje nahlédnout do dokumentů projektu, nikoli pouze zadávat čas – „Všechny projekty“ umožňuje každému zaměstnanci přístup k veškeré korespondenci. Lze přepsat na zaměstnance.",
+  "firma.innstillinger.prosjektTilgangDefault.beskrivelse": "Které projekty se zaměstnanci automaticky stávají členy: všechny nové projekty a aktivní projekty společnosti, když je přidán zaměstnanec. Změněné výchozí nastavení neplatí zpětně. Přístup k projektu umožňuje nahlédnout do dokumentů projektu, nikoli pouze zadávat čas – „Všechny projekty“ umožňuje každému zaměstnanci přístup k veškeré korespondenci. Lze přepsat na zaměstnance. Deaktivací končí členství zaměstnance; reaktivace je znovu otevře.",
   "firma.innstillinger.prosjektTilgangVerdi.alle.tittel": "Všechny projekty",
   "firma.innstillinger.prosjektTilgangVerdi.alle.beskrivelse": "Noví zaměstnanci se stávají členy všech aktivních projektů společnosti. Nejméně tření, nejvíce pochopení.",
   "firma.innstillinger.prosjektTilgangVerdi.avdeling.tittel": "Projekty ve vlastním oddělení",

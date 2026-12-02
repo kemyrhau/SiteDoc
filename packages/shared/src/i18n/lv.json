@@ -2193,7 +2193,7 @@
   "firma.innstillinger.tilgangVerdi.sertifiserte.tittel": "Tikai sertificēts",
   "firma.innstillinger.tilgangVerdi.sertifiserte.beskrivelse": "Reģistrēties var tikai darbinieki ar atbilstošu kompetences sertifikātu (kompetenču matricu). Visvairāk ierobežojošs.",
   "firma.innstillinger.prosjektTilgangDefault.tittel": "Projekta pieejamība darbiniekiem",
-  "firma.innstillinger.prosjektTilgangDefault.beskrivelse": "Kuru projektu darbinieki automātiski kļūst par dalībniekiem: visos jaunajos projektos un uzņēmuma aktīvajos projektos, kad tiek pievienots darbinieks. Mainītā noklusējuma vērtība netiek piemērota ar atpakaļejošu datumu. Piekļuve projektam sniedz ieskatu projekta dokumentos, ne tikai laika ievadē — “Visi projekti” katram darbiniekam nodrošina piekļuvi visai sarakstei. Var ignorēt uz vienu darbinieku.",
+  "firma.innstillinger.prosjektTilgangDefault.beskrivelse": "Kuru projektu darbinieki automātiski kļūst par dalībniekiem: visos jaunajos projektos un uzņēmuma aktīvajos projektos, kad tiek pievienots darbinieks. Mainītā noklusējuma vērtība netiek piemērota ar atpakaļejošu datumu. Piekļuve projektam sniedz ieskatu projekta dokumentos, ne tikai laika ievadē — “Visi projekti” katram darbiniekam nodrošina piekļuvi visai sarakstei. Var ignorēt uz vienu darbinieku. Deaktivizēšana izbeidz darbinieka dalību; atkārtota aktivizēšana tos atkal atver.",
   "firma.innstillinger.prosjektTilgangVerdi.alle.tittel": "Visi projekti",
   "firma.innstillinger.prosjektTilgangVerdi.alle.beskrivelse": "Jauni darbinieki kļūst par visu uzņēmuma aktīvo projektu dalībniekiem. Mazākā berze, vislielākais ieskats.",
   "firma.innstillinger.prosjektTilgangVerdi.avdeling.tittel": "Projekti savā nodaļā",

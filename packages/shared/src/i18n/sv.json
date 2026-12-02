@@ -2193,7 +2193,7 @@
   "firma.innstillinger.tilgangVerdi.sertifiserte.tittel": "Endast certifierad",
   "firma.innstillinger.tilgangVerdi.sertifiserte.beskrivelse": "Endast anställda med relevant kompetensbevis (kompetensmatris) kan anmäla sig. Mest restriktiva.",
   "firma.innstillinger.prosjektTilgangDefault.tittel": "Projektåtkomst för anställda",
-  "firma.innstillinger.prosjektTilgangDefault.beskrivelse": "Vilka projekt anställda automatiskt blir medlemmar i: alla nya projekt, och företagets aktiva projekt när en anställd tillkommer. En ändrad standard gäller inte retroaktivt. Projektåtkomst ger insikt i projektets dokument, inte bara tidsinmatning - \"Alla projekt\" ger varje anställd tillgång till all korrespondens. Kan åsidosättas per anställd.",
+  "firma.innstillinger.prosjektTilgangDefault.beskrivelse": "Vilka projekt anställda automatiskt blir medlemmar i: alla nya projekt, och företagets aktiva projekt när en anställd tillkommer. En ändrad standard gäller inte retroaktivt. Projektåtkomst ger insikt i projektets dokument, inte bara tidsinmatning - \"Alla projekt\" ger varje anställd tillgång till all korrespondens. Kan åsidosättas per anställd. Avaktivering avslutar den anställdes medlemskap; återaktivering öppnar dem igen.",
   "firma.innstillinger.prosjektTilgangVerdi.alle.tittel": "Alla projekt",
   "firma.innstillinger.prosjektTilgangVerdi.alle.beskrivelse": "Nyanställda blir medlemmar i företagets alla aktiva projekt. Minst friktion, mest insikt.",
   "firma.innstillinger.prosjektTilgangVerdi.avdeling.tittel": "Projekt på egen avdelning",

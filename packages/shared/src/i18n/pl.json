@@ -2193,7 +2193,7 @@
   "firma.innstillinger.tilgangVerdi.sertifiserte.tittel": "Tylko certyfikowane",
   "firma.innstillinger.tilgangVerdi.sertifiserte.beskrivelse": "Rejestrować mogą się wyłącznie pracownicy posiadający odpowiedni certyfikat kompetencji (matryca kompetencji). Najbardziej restrykcyjne.",
   "firma.innstillinger.prosjektTilgangDefault.tittel": "Dostęp do projektu dla pracowników",
-  "firma.innstillinger.prosjektTilgangDefault.beskrivelse": "Które projekty, do których pracownicy automatycznie stają się członkami: wszystkie nowe projekty i aktywne projekty firmy po dodaniu pracownika. Zmienione ustawienie domyślne nie obowiązuje z mocą wsteczną. Dostęp do projektu zapewnia wgląd w dokumenty projektu, a nie tylko zapis czasu — „Wszystkie projekty” zapewnia każdemu pracownikowi dostęp do całej korespondencji. Można zastąpić dla każdego pracownika.",
+  "firma.innstillinger.prosjektTilgangDefault.beskrivelse": "Które projekty, do których pracownicy automatycznie stają się członkami: wszystkie nowe projekty i aktywne projekty firmy po dodaniu pracownika. Zmienione ustawienie domyślne nie obowiązuje z mocą wsteczną. Dostęp do projektu zapewnia wgląd w dokumenty projektu, a nie tylko zapis czasu — „Wszystkie projekty” zapewnia każdemu pracownikowi dostęp do całej korespondencji. Można zastąpić dla każdego pracownika. Dezaktywacja kończy członkostwo pracownika; reaktywacja ponownie je otwiera.",
   "firma.innstillinger.prosjektTilgangVerdi.alle.tittel": "Wszystkie projekty",
   "firma.innstillinger.prosjektTilgangVerdi.alle.beskrivelse": "Nowi pracownicy stają się członkami wszystkich aktywnych projektów firmy. Najmniejsze tarcie, najwięcej wglądu.",
   "firma.innstillinger.prosjektTilgangVerdi.avdeling.tittel": "Projekty we własnym dziale",

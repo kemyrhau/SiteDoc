@@ -2193,7 +2193,7 @@
   "firma.innstillinger.tilgangVerdi.sertifiserte.tittel": "Vetëm i certifikuar",
   "firma.innstillinger.tilgangVerdi.sertifiserte.beskrivelse": "Mund të regjistrohen vetëm punonjësit me certifikatë përkatëse të kompetencës (matrica e kompetencës). Më kufizuese.",
   "firma.innstillinger.prosjektTilgangDefault.tittel": "Akses në projekt për punonjësit",
-  "firma.innstillinger.prosjektTilgangDefault.beskrivelse": "Në cilat projekte punonjësit bëhen automatikisht anëtarë: të gjitha projektet e reja dhe projektet aktive të kompanisë kur shtohet një punonjës. Një ndryshim i paracaktuar nuk zbatohet në mënyrë retroaktive. Aksesi i projektit jep njohuri për dokumentet e projektit, jo vetëm hyrjen në kohë - \"Të gjitha projektet\" i jep çdo punonjësi akses në të gjithë korrespondencën. Mund të anashkalohet për punonjës.",
+  "firma.innstillinger.prosjektTilgangDefault.beskrivelse": "Në cilat projekte punonjësit bëhen automatikisht anëtarë: të gjitha projektet e reja dhe projektet aktive të kompanisë kur shtohet një punonjës. Një ndryshim i paracaktuar nuk zbatohet në mënyrë retroaktive. Aksesi i projektit jep njohuri për dokumentet e projektit, jo vetëm hyrjen në kohë - \"Të gjitha projektet\" i jep çdo punonjësi akses në të gjithë korrespondencën. Mund të anashkalohet për punonjës. Çaktivizimi përfundon anëtarësimin e punonjësit; riaktivizimi i rihap ato.",
   "firma.innstillinger.prosjektTilgangVerdi.alle.tittel": "Të gjitha projektet",
   "firma.innstillinger.prosjektTilgangVerdi.alle.beskrivelse": "Punonjësit e rinj bëhen anëtarë të të gjitha projekteve aktive të kompanisë. Më pak fërkime, më shumë mprehtësi.",
   "firma.innstillinger.prosjektTilgangVerdi.avdeling.tittel": "Projektet në departamentin e vet",

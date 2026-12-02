@@ -2193,7 +2193,7 @@
   "firma.innstillinger.tilgangVerdi.sertifiserte.tittel": "Certified only",
   "firma.innstillinger.tilgangVerdi.sertifiserte.beskrivelse": "Only employees with relevant competence certificate (competence matrix) can register. Most restrictive.",
   "firma.innstillinger.prosjektTilgangDefault.tittel": "Project access for employees",
-  "firma.innstillinger.prosjektTilgangDefault.beskrivelse": "Which projects employees automatically become members of: all new projects, and the company’s active projects when an employee is added. A changed default does not apply retroactively. Project access grants insight into the project’s documents, not just time entry — “All projects” gives every employee access to all correspondence. Can be overridden per employee.",
+  "firma.innstillinger.prosjektTilgangDefault.beskrivelse": "Which projects employees automatically become members of: all new projects, and the company’s active projects when an employee is added. A changed default does not apply retroactively. Project access grants insight into the project’s documents, not just time entry — “All projects” gives every employee access to all correspondence. Can be overridden per employee. Deactivation ends the employee’s memberships; reactivation reopens them.",
   "firma.innstillinger.prosjektTilgangVerdi.alle.tittel": "All projects",
   "firma.innstillinger.prosjektTilgangVerdi.alle.beskrivelse": "New employees become members of all the company's active projects. Least friction, most insight.",
   "firma.innstillinger.prosjektTilgangVerdi.avdeling.tittel": "Projects in own department",
