@@ -514,13 +514,14 @@ export const prosjektRouter = router({
         // prosjekttilgang-regel (retning A). medlemUserIds = forhåndsvalg fra
         // fremtidig avhukings-UI (ingen klient sender det ennå — se
         // createProjectSchema); undefined → regelen alene bestemmer.
-        await provisjonerProsjektmedlemskap(tx, {
+        const tilgang = await provisjonerProsjektmedlemskap(tx, {
           organizationId: valgtOrgId,
           projectIds: [prosjekt.id],
           kandidatUserIds: medlemUserIds,
         });
 
-        return prosjekt;
+        // Additivt (Kenneth 2026-12-01): klienten viser «N ansatte fikk tilgang automatisk».
+        return { ...prosjekt, tilgang };
       });
     }),
 

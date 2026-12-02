@@ -337,6 +337,15 @@ Ansatte-siden har ingen `?`-komponent; teksten står i feltet (`firma.ansatte.op
 - **Lukket fast sted** har ingen slettknapp. Avviser serveren likevel: «Et avsluttet fast sted er historikk og kan ikke slettes. Sett et nytt fast sted i stedet.»
 - **Spørsmålet til den ansatte (web + mobil, `timer.oppmote.*`):** «Hvor møter du vanligvis?» — «Velg stedet du møter på. Det brukes til å beregne reise. Firmaet kan endre det senere.»
 
+## Web: Prosjekttilgang for ansatte (firmainnstillinger, ansattkortet, linja etter opprettelse; ordre 2026-12-01/02, 🟡 ikke merget)
+
+Sidene har ingen `?`-komponent; teksten står ved feltet.
+
+- **Firma → Innstillinger** (`firma.innstillinger.prosjektTilgangDefault.*`): tittel «Prosjekttilgang for ansatte». «Hvilke prosjekter ansatte blir medlem i automatisk: alle nye prosjekter, og firmaets aktive prosjekter når en ansatt legges til. Endret standard virker ikke bakover. … Deaktivering avslutter medlemskapene; reaktivering åpner dem igjen.»
+- **Ansattkortet** (`firma.ansatte.prosjektTilgang.hjelp`): «… nye prosjekter, og firmaets aktive prosjekter når den ansatte legges til. Endret regel virker ikke bakover på prosjekter som finnes. Deaktivering avslutter medlemskapene; reaktivering åpner dem igjen.»
+- **Inviter ny ansatt / Rediger ansatt** (runde 26): innholdet ruller innenfor skjermhøyden; Avbryt/Lagre står fast nederst, også over testpanelet.
+- **Etter «Opprett prosjekt»** (`[prosjektId]/page.tsx`, Medlemmer-kortet, `prosjekt.tilgangEtterOpprett.*`): én grå linje «12 ansatte fikk tilgang automatisk (regel: Alle prosjekter)», ev. «· 3 med regel «Prosjekter i egen avdeling» ble ikke lagt til (krever prosjekt–avdeling-kobling)». Vises én gang (tallene ligger i adressen og fjernes). 0 → ingen linje (Kenneth 2026-12-02).
+
 ## Web: Deaktiver ansatt (`firma/ansatte/_components/DeaktiverModal.tsx`, ordre 2026-11-05 (11), (12))
 
 Modalen har ingen `?`-komponent; vedtatt tekst, brukes når den får hjelpe-ikon.
