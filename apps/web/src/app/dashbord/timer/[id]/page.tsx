@@ -2114,8 +2114,8 @@ export default function DagsseddelDetaljSide() {
       {/* Topp-sum — tre-veis trafikklys relativt til dagsnorm (paritet m/ mobil
           SummeringsBanner). Rund KUN for farge (nærmeste 15 min, T.5-konsistent);
           vist tall uendret. grønn = treffer · gul = over · blå = under (akseptert). */}
+      {/* B92 (Kenneth 2026-12-02): dagssummen står også på sendt, returnert og attestert dag. */}
       {!prosjektkortModus &&
-        erRedigerbar &&
         (() => {
           // Post 2026-11-14 (7) punkt 6: dekningen måles på arbeid UTEN reise
           // (samme regel som prosjektkortet og maskin-kontrollen); reise vises
@@ -3183,9 +3183,9 @@ function ProsjektkortSamleside({
         )}
       </div>
 
-      {/* Bunnlinje — sum i dag + innsending pr. dag. */}
-      {erRedigerbar && (
-        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-gray-200 bg-white p-4">
+      {/* Bunnlinje — sum i dag + innsending pr. dag. B92 (Kenneth 2026-12-02): summen står også på
+          sendt, returnert og attestert dag; knappene bare på redigerbar dag. */}
+      <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-gray-200 bg-white p-4">
           <span className={`h-2.5 w-2.5 rounded-full ${prikk}`} aria-hidden />
           <span className="text-sm text-gray-700">
             {t("timer.prosjektkort.sumArbeid", {
@@ -3198,6 +3198,7 @@ function ProsjektkortSamleside({
               ` · ${t("timer.prosjektkort.sumReise", { timer: formaterTimer(dag.reise) })}`}
             {` · ${t("timer.prosjektkort.sumTotalt", { timer: formaterTimer(dag.totalt) })}`}
           </span>
+          {erRedigerbar && (
           <div className="ml-auto flex gap-2">
             {kanSlette && (
               <Button variant="secondary" onClick={onSlett} disabled={sletter}>
@@ -3240,13 +3241,13 @@ function ProsjektkortSamleside({
               </Button>
             </KnappMedForklaring>
           </div>
-          {sendSperret && manglerJobber.length > 0 && (
+          )}
+          {erRedigerbar && sendSperret && manglerJobber.length > 0 && (
             <p className="w-full text-sm text-red-600" role="alert">
               {t("timer.prosjektkort.sendSperretBeskrivelse")}
             </p>
           )}
-        </div>
-      )}
+      </div>
     </section>
   );
 }

@@ -688,6 +688,8 @@ Kenneth-hjemmel. Tre delte regler i `packages/shared/src/utils/reiseSkille.ts` (
 
 **Sumlinja på web-samlesiden (Kenneth 2026-11-21, `web-timeforing-plan.md` § 8.21 og § 8.22; 🟡 `feat/web-timer-sumlinje`):** bunnlinja viser arbeid mot normen («Arbeid 8,0 t av 7,5 t») og sum i dag = arbeid + reise (`sumlinjeDag`, `packages/shared/src/utils/prosjektkort.ts`). Maskintimer vises, men legges ikke til. Trafikklyset regnes fortsatt uten reise — reise er ikke overtid (`sumlinjeMotNorm`). Detaljer og eksempler: § Prosjektkort L1, punktet «Tall». Gruppelinjene («Arbeid og reise hver for seg») og «Send dagen» over er uendret: arbeid uten reise, reise separat.
 
+**Dagssummen på sendt/låst dag (B92, Kenneth 2026-12-02; 🟡 `fix/dagssum-last-dag`, ikke merget):** dagssummen står med samme tall på utkast, sendt, returnert og attestert dag. I prosjektkort-visning er det bunnlinja (`ProsjektkortSamleside`), i dagskort-visning topp-summen («X t av Y t registrert · Reise Z t»). Før sto den bare på redigerbar dag (`erRedigerbar`). Slett og «Send dagen» står fortsatt bare på redigerbar dag. Ingen ny beregning: `sumlinjeDag` og `arbeidOgReise` som før. Vakttest: `apps/web/src/app/dashbord/timer/[id]/dagssum-last-dag.test.tsx`.
+
 ### Prosjektkort L1 — visningsmodus for web-sedelen — ✅ merget `1b049074` (2026-11-05, `feat/prosjektkort-l1`), i prod `d902fe78`
 
 Spec: `relay/prosjektkort/spec-prosjektkort.md` (vedtak 1–10, Kenneth «ok for 1-10»).
