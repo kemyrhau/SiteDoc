@@ -53,6 +53,7 @@ export function KortVareforbrukModal({
   fortIDag = [],
   kortLaas,
   sheetTimerId,
+  kortId,
 }: {
   synlig: boolean;
   userId: string;
@@ -70,6 +71,8 @@ export function KortVareforbrukModal({
   kortLaas?: { byggeplassId: string | null; ecoId: string | null };
   /** Radform (2026-11-12): timerraden varen føres fra. Mangler = ukoblet («Uten rad»). */
   sheetTimerId?: string | null;
+  /** M8 (MK5): kortets id (prosjektkortet). Mangler = regel 3, som før. */
+  kortId?: string | null;
 }) {
   const { t } = useTranslation();
   const [sok, setSok] = useState("");
@@ -147,6 +150,7 @@ export function KortVareforbrukModal({
             ...v,
             externalCostObjectId: kortLaas?.ecoId ?? null,
             sheetTimerId: sheetTimerId ?? null,
+            kortId: kortId ?? null,
           });
         },
       },

@@ -43,7 +43,8 @@ describe("T8 — Del på tillegg arver kortets felt", () => {
   });
 });
 
-const KORTFELT_PROP = "kortFelt?: { byggeplassId: string | null; externalCostObjectId: string | null };";
+const KORTFELT_PROP =
+  "kortFelt?: { byggeplassId: string | null; externalCostObjectId: string | null; kortId?: string | null };";
 const TILLEGG_SKRIV = [
   "skrivLonnstillegg(",
   "byggeplassId: kortFelt?.byggeplassId ?? null,",
@@ -115,7 +116,8 @@ const KORTSKJERM_KRAV = [
   "<ProsjektkortKontekst.Provider value={{ byggeplassId: valg.byggeplassId, ecoId: valg.ecoId }}>",
   "rader={kTillegg}",
   "rader={kUtlegg}",
-  "kortFelt={{ byggeplassId: lagretByggeplassForKort(valg, kontekst), externalCostObjectId: valg.ecoId }}",
+  // M8: objektet fortsetter med `kortId: valg.kortId ?? null` (egen test under).
+  "kortFelt={{ byggeplassId: lagretByggeplassForKort(valg, kontekst), externalCostObjectId: valg.ecoId,",
 ];
 
 describe("T7 — kortskjermen fører tillegg og utlegg", () => {
@@ -193,4 +195,30 @@ describe("T12 — Bekreft dag fører tillegg og utlegg pr. kort (B6)", () => {
     for (const k of KRAV_SENDT) expect(SKJERM).toContain(k);
     expect(SKJERM.replace(KRAV_SENDT[2]!, "periodeVersjon]);")).not.toContain(KRAV_SENDT[2]);
   });
+});
+
+// M8 (MK5; Kenneth 2026-12-02 «Vi mangler dette på telefon»): prosjektkortet sender kortets id
+// til tillegg, utlegg og vare uten timelinje. Atferden (DB + sending) står i
+// `services/kortIdLokal.test.ts` og `services/vareforbrukSync.test.ts` (M8).
+const DAGSOVERSIKT = flat(les("prosjektkort/ProsjektkortDagsoversikt.tsx"));
+const VAREMODAL = flat(les("KortVareforbrukModal.tsx"));
+
+describe("M8 — kortets id følger kostnaden fra prosjektkortet", () => {
+  it("🔴 kortskjermen sender valg.kortId til både tillegg og utlegg", () => {
+    expect(KORTSKJERM.split("kortId: valg.kortId ?? null,").length - 1).toBe(2);
+  });
+
+  it("🔴 seksjonene skriver kortets id (kun på kortets eget prosjekt)", () => {
+    expect(TILLEGG).toContain("...(kortFelt?.kortId && radProjectId === projectId ? { kortId: kortFelt.kortId } : {}),");
+    const i = UTLEGG.indexOf("const nytt: NyttUtlegg = {");
+    expect(UTLEGG.slice(i, UTLEGG.indexOf("};", i))).toContain(
+      "...(kortFelt?.kortId && projectId === startProjectId ? { kortId: kortFelt.kortId } : {}),",
+    );
+  });
+
+  it("🔴 vare: dagsoversikten sender kortets id, modalen lagrer den", () => {
+    expect(DAGSOVERSIKT).toContain("kortId={vareKort.kortId ?? null}");
+    expect(VAREMODAL).toContain("kortId: kortId ?? null,");
+  });
+
 });

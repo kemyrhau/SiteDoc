@@ -22,7 +22,12 @@ type TrpcKlient = ReturnType<typeof trpc.useUtils>["client"];
 type VareLinjeLokal = typeof vareforbrukLocal.$inferSelect;
 type SedelLokal = { id: string; projectId: string; syncStatus: string };
 
-export type Varesending = { handling: "vent" } | { handling: "send"; input: KortVareforbrukInput };
+/**
+ * M8 (MK5): `kortId` legges på utenfor den delte byggeren (som web, `KortVareforbrukModal`),
+ * kun for ukoblet vare på en synket sedel. Serveren godtar feltet (`vareforbruk.opprett`).
+ */
+export type VaresendingInput = KortVareforbrukInput & { kortId?: string };
+export type Varesending = { handling: "vent" } | { handling: "send"; input: VaresendingInput };
 
 /**
  * Ren beslutning: send nå eller vent på sedelen.
@@ -34,7 +39,7 @@ export function planleggVaresending(
   linje: Pick<
     VareLinjeLokal,
     "id" | "sheetId" | "projectId" | "dato" | "vareId" | "antall" | "byggeplassId" | "externalCostObjectId"
-  > & { sheetTimerId?: string | null },
+  > & { sheetTimerId?: string | null; kortId?: string | null },
   sedel: SedelLokal | null,
   timerRader: readonly { id?: string; projectId: string | null }[],
 ): Varesending {
@@ -58,13 +63,16 @@ export function planleggVaresending(
   const rad = linje.sheetTimerId
     ? timer.find((r) => r.id === linje.sheetTimerId && r.projectId === linje.projectId)
     : undefined;
+  const dagsseddelId = kortDagsseddelId(sedel.id, timer, linje.projectId);
+  // M8 (MK5): ukoblet vare bærer kortets id, så den står i DETTE kortet og ikke i eldste kort
+  // med samme nøkkel. Koblet vare følger timerraden (K6, serveren); uten sedel blir id NULL.
+  const kortId = !rad && dagsseddelId && linje.kortId ? linje.kortId : null;
   return {
     handling: "send",
-    input: kortVareforbrukInput({
-      ...basis,
-      dagsseddelId: kortDagsseddelId(sedel.id, timer, linje.projectId),
-      sheetTimerId: rad?.id ?? null,
-    }),
+    input: {
+      ...kortVareforbrukInput({ ...basis, dagsseddelId, sheetTimerId: rad?.id ?? null }),
+      ...(kortId ? { kortId } : {}),
+    },
   };
 }
 
@@ -205,6 +213,8 @@ export function lagreLokalVarelinje(args: {
   externalCostObjectId?: string | null;
   /** Radform: timerraden varen føres fra (null = ikke koblet). */
   sheetTimerId?: string | null;
+  /** M8 (MK5): kortet varen føres i. Utelatt = regel 3 (eldste kort med samme nøkkel). */
+  kortId?: string | null;
 }): void {
   const db = hentDatabase();
   if (!db) throw new Error("Database ikke tilgjengelig");
@@ -213,6 +223,7 @@ export function lagreLokalVarelinje(args: {
       ...args,
       externalCostObjectId: args.externalCostObjectId ?? null,
       sheetTimerId: args.sheetTimerId ?? null,
+      kortId: args.kortId ?? null,
       syncStatus: "pending",
       feilmelding: null,
       sistEndretLokalt: Date.now(),

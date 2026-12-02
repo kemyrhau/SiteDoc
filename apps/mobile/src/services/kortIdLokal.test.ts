@@ -54,7 +54,7 @@ import { sikreLokalKortId } from "./kortIdLokal";
 import { settInnTimerRad } from "./nyTimerRad";
 import { skrivLonnstillegg, skrivUtlegg } from "./tilleggUtleggSkriv";
 import { skrivKobledeMaskiner } from "./kobledeMaskiner";
-import { lagreLokalVarelinje } from "./vareforbrukSync";
+import { lagreLokalVarelinje, planleggVaresending } from "./vareforbrukSync";
 import { leggTilMaskinRad, oppdaterTimerRad } from "../components/timer-detalj/prosjektkort/radLagring";
 import { anvendForsonetLokalt } from "../lib/forsoningSpeil";
 
@@ -455,5 +455,76 @@ describe("vakt — lokale innsettinger i radtabellene kaller sikreLokalKortId", 
       .filter((rel) => !UNNTAK[rel])
       .filter((rel) => !fs.readFileSync(path.join(rot, rel), "utf8").includes("sikreLokalKortId("));
     expect(mangler).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// M8 (MK5, mobil-timeforing-plan § 3.1 steg 6 og 11; Kenneth 2026-12-02 «Vi mangler dette på
+// telefon»): to kort samme dag med SAMME prosjekt/byggeplass/underprosjekt. Kostnad uten
+// timelinje ført i kort 2 står i kort 2 — lokalt, etter normalisering (før push) og i
+// varesendingen. Uten id: regel 3 (eldste kort), som før.
+// ---------------------------------------------------------------------------
+
+describe("M8 — kostnad uten timelinje på rett kort (to kort, samme nøkkel)", () => {
+  const K1 = "55555555-5555-4555-8555-555555555551";
+  const K2 = "55555555-5555-4555-8555-555555555552";
+  const toKort = () => {
+    timerRad("t1", { kortId: K1 });
+    timerRad("t2", { kortId: K2 });
+  };
+  const utlegg = {
+    projectId: P1,
+    expenseCategoryId: "c",
+    belop: 10,
+    kommentar: null,
+    ordningVedFoering: "utlegg" as const,
+    foertVed: 1,
+    kvittering: null,
+  };
+  const vare = {
+    userId: USER,
+    organizationId: ORG,
+    sheetId: SHEET,
+    projectId: P1,
+    dato: DATO,
+    vareId: "vare",
+    vareNavn: "Vare",
+    enhet: "stk",
+    antall: 1,
+    byggeplassId: null,
+  };
+
+  it("🔴 tillegg, utlegg og vare ført med kort 2s id står i kort 2 — også etter ny normalisering (før push)", () => {
+    toKort();
+    skrivLonnstillegg(db(), SHEET, { lokalId: "tl1", projectId: P1, tilleggId: "x", antall: 1, kommentar: null, kortId: K2 }, 1);
+    skrivUtlegg(db(), SHEET, { ...utlegg, id: "u1", kortId: K2 }, () => "v1");
+    lagreLokalVarelinje({ ...vare, id: "vl1", kortId: K2 });
+    sikreLokalKortId(db(), SHEET); // som `syncTimer` før payload (timerSync.ts)
+    expect(db().select().from(sheetTilleggLocal).all()[0]!.kortId).toBe(K2);
+    expect(db().select().from(sheetUtleggLocal).all()[0]!.kortId).toBe(K2);
+    expect(db().select().from(vareforbrukLocal).all()[0]!.kortId).toBe(K2);
+    expect(kortAv("t1")).toBe(K1);
+    expect(kortAv("t2")).toBe(K2);
+  });
+
+  it("uten id: regel 3 som før — eldste kort med samme nøkkel", () => {
+    toKort();
+    skrivLonnstillegg(db(), SHEET, { lokalId: "tl1", projectId: P1, tilleggId: "x", antall: 1, kommentar: null }, 1);
+    skrivUtlegg(db(), SHEET, { ...utlegg, id: "u1" }, () => "v1");
+    lagreLokalVarelinje({ ...vare, id: "vl1" });
+    expect(db().select().from(sheetTilleggLocal).all()[0]!.kortId).toBe(K1);
+    expect(db().select().from(sheetUtleggLocal).all()[0]!.kortId).toBe(K1);
+    expect(db().select().from(vareforbrukLocal).all()[0]!.kortId).toBe(K1);
+  });
+
+  it("🔴 uten nett: varen venter på sedelen, og sendes deretter med kort 2s id", () => {
+    toKort();
+    lagreLokalVarelinje({ ...vare, id: "vl1", kortId: K2 });
+    const l = db().select().from(vareforbrukLocal).all()[0]!;
+    const rader = [{ id: "t1", projectId: P1 }, { id: "t2", projectId: P1 }];
+    expect(planleggVaresending(l, { id: SHEET, projectId: P1, syncStatus: "pending" }, rader).handling).toBe("vent");
+    const plan = planleggVaresending(l, { id: SHEET, projectId: P1, syncStatus: "synced" }, rader);
+    expect(plan.handling).toBe("send");
+    if (plan.handling === "send") expect(plan.input).toMatchObject({ dagsseddelId: SHEET, kortId: K2 });
   });
 });

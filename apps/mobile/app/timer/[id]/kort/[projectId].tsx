@@ -582,7 +582,12 @@ export default function ProsjektkortSkjerm() {
             redigerbar={erRedigerbar}
             onEndret={markerEndretOgLes}
             hjelpIkon={<HjelpIkon tittel={t("hjelp.tillegg.tittel")} tekst={t("hjelp.tillegg.tekst")} />}
-            kortFelt={{ byggeplassId: lagretByggeplassForKort(valg, kontekst), externalCostObjectId: valg.ecoId }}
+            kortFelt={{
+              byggeplassId: lagretByggeplassForKort(valg, kontekst),
+              externalCostObjectId: valg.ecoId,
+              // M8 (MK5): linja står i DETTE kortet, ikke eldste kort med samme nøkkel.
+              kortId: valg.kortId ?? null,
+            }}
           />
           <UtleggSeksjon
             sheetId={sheetId}
@@ -592,7 +597,12 @@ export default function ProsjektkortSkjerm() {
             redigerbar={erRedigerbar}
             onEndret={markerEndretOgLes}
             hjelpIkon={<HjelpIkon tittel={t("hjelp.utlegg.tittel")} tekst={t("hjelp.utlegg.tekst")} />}
-            kortFelt={{ byggeplassId: lagretByggeplassForKort(valg, kontekst), externalCostObjectId: valg.ecoId }}
+            kortFelt={{
+              byggeplassId: lagretByggeplassForKort(valg, kontekst),
+              externalCostObjectId: valg.ecoId,
+              // M8 (MK5): linja står i DETTE kortet, ikke eldste kort med samme nøkkel.
+              kortId: valg.kortId ?? null,
+            }}
           />
         </ProsjektkortKontekst.Provider>
 
