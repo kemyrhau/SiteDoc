@@ -20,7 +20,7 @@ import {
 import { trpc } from "@/lib/trpc";
 import { kontorReiseTekst, useKontorNavn } from "@/hooks/useKontorReiseTekst";
 import { formaterNorsk } from "@/lib/timer-rapport-eksport";
-import { formaterMengde, formaterTimer } from "@/lib/tallformat";
+import { formaterMengde, formaterTimer, tallICelle } from "@/lib/tallformat";
 import { useTabelloppsett } from "@/hooks/useTabelloppsett";
 import { KolonneVelger } from "@/components/ui/KolonneVelger";
 import {
@@ -1355,19 +1355,6 @@ function AvvikMerker({ merker }: { merker: readonly AvvikMerke[] }) {
       )}
     </span>
   );
-}
-
-/**
- * Desimalregelen (Kenneth 2026-12-02 «timer to desimaler, mengder én desimal» → «ja»): tallet i en
- * tabellcelle eller «var»-tekst etter kolonnen. Timer (arbeid, maskin, reise, overtid) to
- * desimaler, mengder (maskinmengde, varemengde, antall på tillegg) én; beløp, km og minutter som før.
- */
-const TIMER_KOLONNER: ReadonlySet<string> = new Set(["timer", "maskintimer", "reisetimer", "overtid"]);
-const MENGDE_KOLONNER: ReadonlySet<string> = new Set(["mengde", "varemengde", "antall"]);
-export function tallICelle(k: string, n: number): string {
-  if (TIMER_KOLONNER.has(k)) return formaterTimer(n);
-  if (MENGDE_KOLONNER.has(k)) return formaterMengde(n);
-  return formaterNorsk(n);
 }
 
 /**

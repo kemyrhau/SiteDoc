@@ -35,3 +35,17 @@ export function formaterMengde(n: number, sprak?: string): string {
 export function formaterBelop(n: number, sprak?: string): string {
   return n.toLocaleString(lokale(sprak), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
+
+/**
+ * Tallet i en tabellcelle etter kolonnen (`TIMER_TABELL_KOL`-nøklene): timer (arbeid, maskin, reise,
+ * overtid) to desimaler, mengder (maskinmengde, varemengde, antall på tillegg) én. Øvrige
+ * (beløp, km) to desimaler med komma, uten tusenskille — som før. Brukes av attesteringstabellen
+ * og timerapportens Detaljer, så de følger samme regel.
+ */
+const TIMER_KOLONNER: ReadonlySet<string> = new Set(["timer", "maskintimer", "reisetimer", "overtid"]);
+const MENGDE_KOLONNER: ReadonlySet<string> = new Set(["mengde", "varemengde", "antall"]);
+export function tallICelle(k: string, n: number): string {
+  if (TIMER_KOLONNER.has(k)) return formaterTimer(n);
+  if (MENGDE_KOLONNER.has(k)) return formaterMengde(n);
+  return n.toFixed(2).replace(".", ",");
+}

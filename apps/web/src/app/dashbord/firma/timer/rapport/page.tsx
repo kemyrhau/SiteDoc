@@ -23,6 +23,7 @@ import { SonetonetSidehode } from "@/components/layout/SonetonetSidehode";
 import { TimerRapportDetaljer } from "@/components/timer/TimerRapportDetaljer";
 import { KolonneVelger, type KolonneVelgerGruppe } from "@/components/ui/KolonneVelger";
 import { kolTekst } from "@/lib/timer-rapport-eksport";
+import { formaterTimer } from "@/lib/tallformat";
 
 type StatusFordeling = { kladd: number; sent: number; attestert: number };
 
@@ -226,10 +227,6 @@ function isoUkeNokkel(datoStr: string): string {
   const diff = (dag.getTime() - firstThursday.getTime()) / 86400000;
   const uke = 1 + Math.round((diff - 3 + ((firstThursday.getUTCDay() + 6) % 7)) / 7);
   return `${dag.getUTCFullYear()}-U${String(uke).padStart(2, "0")}`;
-}
-
-function formaterTimer(t: number): string {
-  return t.toFixed(2).replace(/\.?0+$/, "");
 }
 
 function førsteOgSisteIMåneden(): { fra: string; til: string } {

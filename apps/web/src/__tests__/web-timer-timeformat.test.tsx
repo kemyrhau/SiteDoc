@@ -45,7 +45,7 @@ vi.mock("@/kontekst/prosjekt-kontekst", () => ({ useProsjekt: () => ({ prosjektI
 vi.mock("@/kontekst/firma-kontekst", () => ({ useFirma: () => ({ firmaId: "o1", firma: null }) }));
 
 import { formaterBelop, formaterMengde, formaterTimer } from "@/lib/tallformat";
-import { tallICelle } from "@/components/attestering/AttesteringTabell";
+import { tallICelle } from "@/lib/tallformat";
 import { tallTekst, timerTekst } from "@/components/timer/del-opp";
 import DagsseddelDetaljSide from "@/app/dashbord/timer/[id]/page";
 
