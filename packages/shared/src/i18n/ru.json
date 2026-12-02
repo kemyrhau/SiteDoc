@@ -6312,10 +6312,14 @@
   "timer.attestering.leggTil.leggTil": "Добавлять",
   "timer.attestering.leggTil.merknad": "Линия ожидает одобрения. {{navn}} видит «Добавлено» в строке «Мои часы».",
   "timer.attestering.leggTil.arbeideren": "Рабочий",
-  "prosjekt.tilgangEtterOpprett.lagtTil_one": "1 сотруднику предоставлен доступ автоматически (правило: Все проекты)",
-  "prosjekt.tilgangEtterOpprett.lagtTil_other": "Сотрудникам {{count}} был предоставлен доступ автоматически (правило: Все проекты)",
-  "prosjekt.tilgangEtterOpprett.avdeling_one": "1 с правилом «Проекты в своем отделе» не добавлено (требуется связь проект-отдел)",
-  "prosjekt.tilgangEtterOpprett.avdeling_other": "{{count}} с правилом «Проекты в своем отделе» не добавлены (требуется ссылка проект-отдел)",
+  "prosjekt.tilgangEtterOpprett.lagtTil_one": "{{count}} сотрудник получил доступ автоматически (правило: Все проекты)",
+  "prosjekt.tilgangEtterOpprett.lagtTil_few": "{{count}} сотрудника получили доступ автоматически (правило: Все проекты)",
+  "prosjekt.tilgangEtterOpprett.lagtTil_many": "{{count}} сотрудников получили доступ автоматически (правило: Все проекты)",
+  "prosjekt.tilgangEtterOpprett.lagtTil_other": "{{count}} сотрудника получили доступ автоматически (правило: Все проекты)",
+  "prosjekt.tilgangEtterOpprett.avdeling_one": "{{count}} сотрудник с правилом «Проекты в своём отделе» не добавлен (требуется связь проект–отдел)",
+  "prosjekt.tilgangEtterOpprett.avdeling_few": "{{count}} сотрудника с правилом «Проекты в своём отделе» не добавлены (требуется связь проект–отдел)",
+  "prosjekt.tilgangEtterOpprett.avdeling_many": "{{count}} сотрудников с правилом «Проекты в своём отделе» не добавлены (требуется связь проект–отдел)",
+  "prosjekt.tilgangEtterOpprett.avdeling_other": "{{count}} сотрудника с правилом «Проекты в своём отделе» не добавлены (требуется связь проект–отдел)",
   "prosjekt.modulIkkeAktivert.tittel": "Модуль не включён в этом проекте",
   "prosjekt.modulIkkeAktivert.beskrivelse": "Эта страница доступна, только когда модуль включён для проекта."
 }

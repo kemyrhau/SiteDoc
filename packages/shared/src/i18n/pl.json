@@ -6312,10 +6312,14 @@
   "timer.attestering.leggTil.leggTil": "Add",
   "timer.attestering.leggTil.merknad": "The line awaits approval. {{navn}} sees “Added by” on the line in My hours.",
   "timer.attestering.leggTil.arbeideren": "The worker",
-  "prosjekt.tilgangEtterOpprett.lagtTil_one": "1 pracownik otrzymał dostęp automatycznie (reguła: Wszystkie projekty)",
-  "prosjekt.tilgangEtterOpprett.lagtTil_other": "{{count}} pracowników otrzymało dostęp automatycznie (reguła: Wszystkie projekty)",
-  "prosjekt.tilgangEtterOpprett.avdeling_one": "Nie dodano 1 z zasadą „Projekty we własnym dziale” (wymagane powiązanie projekt-dział)",
-  "prosjekt.tilgangEtterOpprett.avdeling_other": "Nie dodano {{count}} z regułą „Projekty we własnym dziale” (wymagany link projekt – dział)",
+  "prosjekt.tilgangEtterOpprett.lagtTil_one": "{{count}} pracownik otrzymał dostęp automatycznie (reguła: Wszystkie projekty)",
+  "prosjekt.tilgangEtterOpprett.lagtTil_few": "{{count}} pracowników otrzymało dostęp automatycznie (reguła: Wszystkie projekty)",
+  "prosjekt.tilgangEtterOpprett.lagtTil_many": "{{count}} pracowników otrzymało dostęp automatycznie (reguła: Wszystkie projekty)",
+  "prosjekt.tilgangEtterOpprett.lagtTil_other": "{{count}} pracownika otrzymało dostęp automatycznie (reguła: Wszystkie projekty)",
+  "prosjekt.tilgangEtterOpprett.avdeling_one": "Nie dodano {{count}} pracownika z regułą „Projekty we własnym dziale” (wymagane powiązanie projekt–dział)",
+  "prosjekt.tilgangEtterOpprett.avdeling_few": "Nie dodano {{count}} pracowników z regułą „Projekty we własnym dziale” (wymagane powiązanie projekt–dział)",
+  "prosjekt.tilgangEtterOpprett.avdeling_many": "Nie dodano {{count}} pracowników z regułą „Projekty we własnym dziale” (wymagane powiązanie projekt–dział)",
+  "prosjekt.tilgangEtterOpprett.avdeling_other": "Nie dodano {{count}} pracownika z regułą „Projekty we własnym dziale” (wymagane powiązanie projekt–dział)",
   "prosjekt.modulIkkeAktivert.tittel": "Moduł nie jest włączony w tym projekcie",
   "prosjekt.modulIkkeAktivert.beskrivelse": "Ta strona jest dostępna tylko wtedy, gdy moduł jest włączony dla projektu."
 }

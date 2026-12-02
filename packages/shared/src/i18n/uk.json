@@ -6312,10 +6312,14 @@
   "timer.attestering.leggTil.leggTil": "додати",
   "timer.attestering.leggTil.merknad": "Лінія очікує на затвердження. {{navn}} бачить «Додав» у рядку «Мої години».",
   "timer.attestering.leggTil.arbeideren": "Робітник",
-  "prosjekt.tilgangEtterOpprett.lagtTil_one": "1 співробітник отримав доступ автоматично (правило: Усі проекти)",
-  "prosjekt.tilgangEtterOpprett.lagtTil_other": "{{count}} співробітників отримали доступ автоматично (правило: Усі проекти)",
-  "prosjekt.tilgangEtterOpprett.avdeling_one": "1 з правилом «Проекти у власному відділі» не додано (потрібне посилання проект–відділ)",
-  "prosjekt.tilgangEtterOpprett.avdeling_other": "Не додано {{count}} із правилом «Проекти у власному відділі» (потрібне посилання проект–відділ)",
+  "prosjekt.tilgangEtterOpprett.lagtTil_one": "{{count}} співробітник отримав доступ автоматично (правило: Усі проекти)",
+  "prosjekt.tilgangEtterOpprett.lagtTil_few": "{{count}} співробітники отримали доступ автоматично (правило: Усі проекти)",
+  "prosjekt.tilgangEtterOpprett.lagtTil_many": "{{count}} співробітників отримали доступ автоматично (правило: Усі проекти)",
+  "prosjekt.tilgangEtterOpprett.lagtTil_other": "{{count}} співробітника отримали доступ автоматично (правило: Усі проекти)",
+  "prosjekt.tilgangEtterOpprett.avdeling_one": "{{count}} співробітник із правилом «Проекти у власному відділі» не доданий (потрібен зв’язок проект–відділ)",
+  "prosjekt.tilgangEtterOpprett.avdeling_few": "{{count}} співробітники з правилом «Проекти у власному відділі» не додані (потрібен зв’язок проект–відділ)",
+  "prosjekt.tilgangEtterOpprett.avdeling_many": "{{count}} співробітників з правилом «Проекти у власному відділі» не додано (потрібен зв’язок проект–відділ)",
+  "prosjekt.tilgangEtterOpprett.avdeling_other": "{{count}} співробітника з правилом «Проекти у власному відділі» не додано (потрібен зв’язок проект–відділ)",
   "prosjekt.modulIkkeAktivert.tittel": "Модуль не увімкнено в цьому проєкті",
   "prosjekt.modulIkkeAktivert.beskrivelse": "Ця сторінка доступна лише тоді, коли модуль увімкнено для проєкту."
 }

@@ -6312,10 +6312,14 @@
   "timer.attestering.leggTil.leggTil": "Přidat",
   "timer.attestering.leggTil.merknad": "Linka čeká na schválení. {{navn}} vidí v řádku Moje otevírací dobu text „Přidal“.",
   "timer.attestering.leggTil.arbeideren": "Dělník",
-  "prosjekt.tilgangEtterOpprett.lagtTil_one": "1 zaměstnanec získal přístup automaticky (pravidlo: Všechny projekty)",
-  "prosjekt.tilgangEtterOpprett.lagtTil_other": "{{count}} zaměstnancům byl udělen přístup automaticky (pravidlo: Všechny projekty)",
-  "prosjekt.tilgangEtterOpprett.avdeling_one": "1 s pravidlem „Projekty ve vlastním oddělení“ nebylo přidáno (vyžaduje propojení projekt–oddělení)",
-  "prosjekt.tilgangEtterOpprett.avdeling_other": "{{count}} s pravidlem „Projekty ve vlastním oddělení“ nebyly přidány (vyžaduje propojení projekt–oddělení)",
+  "prosjekt.tilgangEtterOpprett.lagtTil_one": "{{count}} zaměstnanec získal přístup automaticky (pravidlo: Všechny projekty)",
+  "prosjekt.tilgangEtterOpprett.lagtTil_few": "{{count}} zaměstnanci získali přístup automaticky (pravidlo: Všechny projekty)",
+  "prosjekt.tilgangEtterOpprett.lagtTil_many": "{{count}} zaměstnance získalo přístup automaticky (pravidlo: Všechny projekty)",
+  "prosjekt.tilgangEtterOpprett.lagtTil_other": "{{count}} zaměstnanců získalo přístup automaticky (pravidlo: Všechny projekty)",
+  "prosjekt.tilgangEtterOpprett.avdeling_one": "{{count}} zaměstnanec s pravidlem „Projekty ve vlastním oddělení“ nebyl přidán (vyžaduje propojení projekt–oddělení)",
+  "prosjekt.tilgangEtterOpprett.avdeling_few": "{{count}} zaměstnanci s pravidlem „Projekty ve vlastním oddělení“ nebyli přidáni (vyžaduje propojení projekt–oddělení)",
+  "prosjekt.tilgangEtterOpprett.avdeling_many": "{{count}} zaměstnance s pravidlem „Projekty ve vlastním oddělení“ nebylo přidáno (vyžaduje propojení projekt–oddělení)",
+  "prosjekt.tilgangEtterOpprett.avdeling_other": "{{count}} zaměstnanců s pravidlem „Projekty ve vlastním oddělení“ nebylo přidáno (vyžaduje propojení projekt–oddělení)",
   "prosjekt.modulIkkeAktivert.tittel": "Modul není v tomto projektu aktivován",
   "prosjekt.modulIkkeAktivert.beskrivelse": "Tato stránka je dostupná pouze tehdy, když je modul pro projekt zapnutý."
 }

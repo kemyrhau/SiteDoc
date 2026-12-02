@@ -6312,10 +6312,14 @@
   "timer.attestering.leggTil.leggTil": "Pridėti",
   "timer.attestering.leggTil.merknad": "Linija laukia patvirtinimo. {{navn}} mano valandų eilutėje mato „Pridėjo“.",
   "timer.attestering.leggTil.arbeideren": "Darbininkas",
-  "prosjekt.tilgangEtterOpprett.lagtTil_one": "1 darbuotojui prieiga suteikta automatiškai (taisyklė: visi projektai)",
-  "prosjekt.tilgangEtterOpprett.lagtTil_other": "{{count}} darbuotojams prieiga suteikta automatiškai (taisyklė: visi projektai)",
-  "prosjekt.tilgangEtterOpprett.avdeling_one": "1 su taisykle „Projektai savo skyriuje“ nepridėta (reikalauja projekto – skyriaus nuorodos)",
-  "prosjekt.tilgangEtterOpprett.avdeling_other": "{{count}} su taisykle „Projektai nuosavame skyriuje“ nepridėta (reikalauja projekto ir skyriaus nuorodos)",
+  "prosjekt.tilgangEtterOpprett.lagtTil_one": "Prieiga suteikta automatiškai: {{count}} darbuotojas (taisyklė: Visi projektai)",
+  "prosjekt.tilgangEtterOpprett.lagtTil_few": "Prieiga suteikta automatiškai: {{count}} darbuotojai (taisyklė: Visi projektai)",
+  "prosjekt.tilgangEtterOpprett.lagtTil_many": "Prieiga suteikta automatiškai: {{count}} darbuotojo (taisyklė: Visi projektai)",
+  "prosjekt.tilgangEtterOpprett.lagtTil_other": "Prieiga suteikta automatiškai: {{count}} darbuotojų (taisyklė: Visi projektai)",
+  "prosjekt.tilgangEtterOpprett.avdeling_one": "Nepridėta: {{count}} darbuotojas su taisykle „Projektai savo skyriuje“ (reikia projekto–skyriaus susiejimo)",
+  "prosjekt.tilgangEtterOpprett.avdeling_few": "Nepridėta: {{count}} darbuotojai su taisykle „Projektai savo skyriuje“ (reikia projekto–skyriaus susiejimo)",
+  "prosjekt.tilgangEtterOpprett.avdeling_many": "Nepridėta: {{count}} darbuotojo su taisykle „Projektai savo skyriuje“ (reikia projekto–skyriaus susiejimo)",
+  "prosjekt.tilgangEtterOpprett.avdeling_other": "Nepridėta: {{count}} darbuotojų su taisykle „Projektai savo skyriuje“ (reikia projekto–skyriaus susiejimo)",
   "prosjekt.modulIkkeAktivert.tittel": "Modulis šiame projekte neįjungtas",
   "prosjekt.modulIkkeAktivert.beskrivelse": "Šis puslapis prieinamas tik tada, kai modulis įjungtas projektui."
 }
