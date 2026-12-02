@@ -4625,6 +4625,7 @@
   "vareforbruk.modulIkkeAktivert.beskrivelse": "Activez le module Matériaux dans l'administration Firma pour enregistrer la consommation.",
   "vareforbruk.feil.sedelSendt": "La feuille journalière a été soumise. L'utilisation du matériel ne peut pas être modifiée jusqu'à son retour.",
   "vareforbruk.feil.annensSedel": "La feuille journalière appartient à quelqu'un d'autre. Seul un administrateur peut modifier son utilisation matérielle.",
+  "vareforbruk.feil.timeradAttestert": "La ligne temporelle sur laquelle se trouve ce matériel a été approuvée. Rouvrez la ligne pour corriger le matériau.",
   "vareforbruk.timeradPaakrevd": "Le matériel doit être sur une ligne temporelle avec le travail dans le même projet sur la feuille journalière.",
   "firma.timer.felt.standard": "Défaut",
   "firma.timer.standard.erValgt": "Type de paie par défaut pour les nouvelles lignes de temps",

@@ -4625,6 +4625,7 @@
   "vareforbruk.modulIkkeAktivert.beskrivelse": "Aktiver Varelager-modulen i firma-administrasjon for å registrere vareforbruk.",
   "vareforbruk.feil.sedelSendt": "Dagsseddelen er sendt. Vareforbruket kan ikke endres før den er returnert.",
   "vareforbruk.feil.annensSedel": "Dagsseddelen tilhører en annen. Kun administrator kan endre vareforbruket på den.",
+  "vareforbruk.feil.timeradAttestert": "Timeraden varen står på er attestert. Gjenåpne raden for å rette varen.",
   "vareforbruk.timeradPaakrevd": "Varen må stå på en timerad med arbeid i samme prosjekt på dagsseddelen.",
   "firma.timer.felt.standard": "Standard",
   "firma.timer.standard.erValgt": "Standard lønnsart for nye timer-rader",

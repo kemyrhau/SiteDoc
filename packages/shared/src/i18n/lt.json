@@ -4625,6 +4625,7 @@
   "vareforbruk.modulIkkeAktivert.beskrivelse": "Norėdami užregistruoti suvartojimą, įmonės administracijoje suaktyvinkite modulį Medžiagos.",
   "vareforbruk.feil.sedelSendt": "Dienos lapas buvo pateiktas. Medžiagos paskirtis negali būti pakeista, kol ji nebus grąžinta.",
   "vareforbruk.feil.annensSedel": "Dienos lapas priklauso kažkam kitam. Tik administratorius gali pakeisti medžiagos naudojimą.",
+  "vareforbruk.feil.timeradAttestert": "Šios medžiagos laiko eilutė patvirtinta. Iš naujo atidarykite eilutę, kad pataisytumėte medžiagą.",
   "vareforbruk.timeradPaakrevd": "Medžiaga turi būti laiko eilutėje su darbu tame pačiame projekte dienos lape.",
   "firma.timer.felt.standard": "Numatytoji",
   "firma.timer.standard.erValgt": "Numatytasis naujų laiko eilučių mokėjimo tipas",

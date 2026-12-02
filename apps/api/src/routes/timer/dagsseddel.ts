@@ -2606,6 +2606,24 @@ async function krevJobbIkkeLaast(
 }
 
 /**
+ * W-B93 RETUR runde 28 (B118: «vi kan ikke redigere et kort uten at vi risikerer å måtte røre et
+ * attestert kort»): eieren legger ikke ny linje på et kort som har en låst linje. Gjelder bare en
+ * OPPGITT kort-id (web «+» på kortet); uten id står regel 3 uendret (kjent rest, M1). Attestantens
+ * vei på en annens sendte dag (`sedelForNyLinje`/`krevAttestantNyLinje`) er uendret.
+ */
+export async function krevNyLinjeKortAapen(
+  tx: Prisma.TransactionClient | PrismaClientTimer,
+  userId: string,
+  sheet: { id: string; userId: string },
+  kortIder: (string | null | undefined)[],
+): Promise<void> {
+  if (sheet.userId !== userId) return;
+  for (const kortId of new Set(kortIder.filter((k): k is string => !!k))) {
+    await krevJobbIkkeLaast(tx, sheet.id, kortId);
+  }
+}
+
+/**
  * PK6 — hodet `DailySheet.pauseMin` = Σ aktive rad.pauseMin, utledet server-side
  * etter hver radskriving. ÉN kilde; ingen klient skriver hodet direkte. Kjøres i
  * samme tx som radskrivingen, og speiles til mobil ved pull. `erstattet`-rader
@@ -6872,6 +6890,9 @@ export const dagsseddelRouter = router({
       // reise; arbeid, ny jobb og flytting av andre rader er eierens. Ellers som før.
       const nyReise = (input.erReise ?? input.reiseKilde != null) && !input.flyttRad && !input.flyttKortId && !input.somJobb;
       const { sheet } = await sedelForNyLinje(ctx, input.sheetId, nyReise ? input.projectId : null);
+      // W-B93 runde 28: kortet raden legges på (reise bare når den legges i kortet).
+      const nyErReise = input.erReise ?? input.reiseKilde != null;
+      await krevNyLinjeKortAapen(ctx.prismaTimer, ctx.userId, sheet, [nyErReise && !input.reiseIKort ? null : input.kortId]);
       // Funn 2 (modul-resolver): NYE rader krever aktiv Timer-firmatak. Slår
       // firmaet av Timer, kan ingen nye rader føres. Redigering/fjerning av rader
       // som alt finnes gates IKKE — en påbegynt dagsseddel skal aldri bli ulagrbar
@@ -7205,6 +7226,8 @@ export const dagsseddelRouter = router({
       }
 
       const sheet = await hentEgenDagsseddel(ctx.prismaTimer, ctx.userId, input.sheetId);
+      // W-B93 runde 28: dag D sitt oppgitte kort. Del 2 på nabodagen følger kort-regelen (kjent rest, M1).
+      await krevNyLinjeKortAapen(ctx.prismaTimer, ctx.userId, sheet, [input.reiseIKort ? input.kortId : null]);
       if (!erRedigerbar(sheet.status)) {
         throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Dagsseddel er låst (status: ${sheet.status})` });
       }
@@ -8443,6 +8466,8 @@ export const dagsseddelRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       const sheet = await hentEgenDagsseddel(ctx.prismaTimer, ctx.userId, input.sheetId);
+      // W-B93 runde 28: nye rader på et kort med låst linje avvises (oppgitt kort-id; en reise legges ikke i kortet her).
+      await krevNyLinjeKortAapen(ctx.prismaTimer, ctx.userId, sheet, input.nyeRader.map((r) => (r.erReise ? null : r.kortId)));
       // 🔴 Modus C-vern i server-laget: låst sedel kan ikke forsones (retur via leder).
       if (!erRedigerbar(sheet.status)) {
         throw new TRPCError({
@@ -9027,6 +9052,7 @@ export const dagsseddelRouter = router({
       }
       // (c2b): eieren som før, eller attestanten på en sendt dag (`sedelForNyLinje`).
       const { sheet } = await sedelForNyLinje(ctx, inn.sheetId, inn.projectId);
+      await krevNyLinjeKortAapen(ctx.prismaTimer, ctx.userId, sheet, [inn.kortId]); // W-B93 runde 28
       let input = { ...inn, sheetId: sheet.id, projectId: inn.projectId as string };
       // Funn 2 (modul-resolver): NYE rader krever aktiv Timer-firmatak. Redigering/
       // fjerning av eksisterende rader gates IKKE — arbeid i gang skal aldri låses.
@@ -9419,6 +9445,7 @@ export const dagsseddelRouter = router({
     .mutation(async ({ ctx, input: inn }) => {
       // (c2b): eieren som før, eller attestanten på en sendt dag (`sedelForNyLinje`).
       const { sheet } = await sedelForNyLinje(ctx, inn.sheetId, inn.projectId);
+      await krevNyLinjeKortAapen(ctx.prismaTimer, ctx.userId, sheet, [inn.kortId]); // W-B93 runde 28
       let input = { ...inn, sheetId: sheet.id };
       // Funn 2 (modul-resolver): NYE rader krever aktiv Timer-firmatak. Redigering/
       // fjerning av eksisterende rader gates IKKE — arbeid i gang skal aldri låses.
@@ -15334,6 +15361,7 @@ export const dagsseddelRouter = router({
       .mutation(async ({ ctx, input: inn0 }) => {
         // (c2b): eieren som før, eller attestanten på en sendt dag (`sedelForNyLinje`).
         const { sheet } = await sedelForNyLinje(ctx, inn0.sheetId, inn0.projectId);
+        await krevNyLinjeKortAapen(ctx.prismaTimer, ctx.userId, sheet, [inn0.kortId]); // W-B93 runde 28
         const inn = { ...inn0, sheetId: sheet.id };
         await sjekkAldersgrense(sheet.organizationId, sheet.status, sheet.dato);
 

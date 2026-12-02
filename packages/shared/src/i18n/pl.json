@@ -4625,6 +4625,7 @@
   "vareforbruk.modulIkkeAktivert.beskrivelse": "Aktywuj moduł Materiały w administracji firmy, aby zarejestrować zużycie.",
   "vareforbruk.feil.sedelSendt": "Arkusz dzienny został przesłany. Wykorzystanie materiału nie może zostać zmienione, dopóki nie zostanie zwrócony.",
   "vareforbruk.feil.annensSedel": "Arkusz dzienny należy do kogoś innego. Jedynie administrator może zmienić jego materialne przeznaczenie.",
+  "vareforbruk.feil.timeradAttestert": "Wiersz czasu, w którym znajduje się ten materiał, został zatwierdzony. Reopen the row to correct the material.",
   "vareforbruk.timeradPaakrevd": "Materiał musi znajdować się w rzędzie czasowym z pracą w tym samym projekcie w arkuszu dziennym.",
   "firma.timer.felt.standard": "Domyślny",
   "firma.timer.standard.erValgt": "Domyślny typ wynagrodzenia dla nowych wierszy czasu",

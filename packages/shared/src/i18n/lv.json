@@ -4625,6 +4625,7 @@
   "vareforbruk.modulIkkeAktivert.beskrivelse": "Lai reģistrētu patēriņu, uzņēmuma administrācijā aktivizējiet moduli Materiāli.",
   "vareforbruk.feil.sedelSendt": "Dienas lapa ir iesniegta. Materiāla lietojumu nevar mainīt, kamēr tas netiek atgriezts.",
   "vareforbruk.feil.annensSedel": "Dienas lapa pieder kādam citam. Tikai administrators var mainīt tā materiālu izmantošanu.",
+  "vareforbruk.feil.timeradAttestert": "Laika rinda, kurā atrodas šis materiāls, ir apstiprināta. Atkārtoti atveriet rindu, lai labotu materiālu.",
   "vareforbruk.timeradPaakrevd": "The material must be on a time row with work in the same project on the daily sheet.",
   "firma.timer.felt.standard": "Noklusējums",
   "firma.timer.standard.erValgt": "Noklusējuma samaksas veids jaunajām laika rindām",

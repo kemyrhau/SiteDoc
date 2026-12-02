@@ -4625,6 +4625,7 @@
   "vareforbruk.modulIkkeAktivert.beskrivelse": "Pro evidenci spotřeby aktivujte v administraci firmy modul Materiály.",
   "vareforbruk.feil.sedelSendt": "Denní list byl odeslán. Využití materiálu nelze změnit, dokud nebude vráceno.",
   "vareforbruk.feil.annensSedel": "Denní list patří někomu jinému. Jeho věcné využití může změnit pouze správce.",
+  "vareforbruk.feil.timeradAttestert": "Časová řada, na které se tento materiál nachází, byla schválena. Znovu otevřete řádek a opravte materiál.",
   "vareforbruk.timeradPaakrevd": "Materiál musí být na časové řadě s prací ve stejném projektu na denním listu.",
   "firma.timer.felt.standard": "Výchozí",
   "firma.timer.standard.erValgt": "Výchozí typ platby pro nové časové řádky",

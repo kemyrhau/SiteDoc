@@ -4625,6 +4625,7 @@
   "vareforbruk.modulIkkeAktivert.beskrivelse": "Activate the Materials module in firma administration to register consumption.",
   "vareforbruk.feil.sedelSendt": "Päevaleht on esitatud. Materjali kasutust ei saa muuta enne, kui see on tagastatud.",
   "vareforbruk.feil.annensSedel": "Päevaleht kuulub kellelegi teisele. Materjali kasutust saab muuta ainult administraator.",
+  "vareforbruk.feil.timeradAttestert": "Selle materjali ajarida on kinnitatud. Materjali parandamiseks avage rida uuesti.",
   "vareforbruk.timeradPaakrevd": "Materjal peab olema päevalehel sama projekti tööga ajareal.",
   "firma.timer.felt.standard": "Vaikimisi",
   "firma.timer.standard.erValgt": "Uute ajaridade vaikemakse tüüp",

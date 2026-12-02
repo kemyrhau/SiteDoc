@@ -70,11 +70,33 @@ describe("W-B93 — attestert linje viser ikke blyant eller søppelkasse", () =>
     expect(slett).toMatch(/onSlettKort\(jobb\.kortId\)/);
   });
 
+  it("🔴 runde 28: vare på en låst timerad viser ikke blyant eller søppelkasse", () => {
+    const k = komponent("RaderVare");
+    expect(k).toMatch(/useContext\(LaasteTimeraderKontekst\)/);
+    expect(k).toMatch(/\{erRedigerbar && !v\.attestert && !\(v\.sheetTimerId && laasteTimerIder\.has\(v\.sheetTimerId\)\) &&/);
+    // Konteksten bærer dagens låste timerader (attestert/erstattet), gitt rundt hele siden.
+    expect(side).toMatch(/const laasteTimerIder = new Set\(timerRader\.filter\(\(r\) => radLaast\(r\.attestertStatus\)\)\.map\(\(r\) => r\.id\)\);/);
+    expect(side).toMatch(/<LaasteTimeraderKontekst\.Provider value=\{laasteTimerIder\}>/);
+  });
+
+  it("🔴 runde 28 (B118): kort med låst linje har ingen «+»-knapper — jobbkort og dagskortets par", () => {
+    const start = side.indexOf("const kortRamme = ");
+    const ramme = side.slice(start, side.indexOf("\n  return (", start));
+    expect(ramme).toMatch(/\{erRedigerbar && !skjema && !laast && \(/);
+    // «+ Timer» under jobbskjemaet (attestert jobb viser skjemaet) står også bak !laast.
+    const iSkjema = ramme.slice(ramme.indexOf("<JobbSkjema"), ramme.indexOf("renderLinjer(k.linjer, jobb)"));
+    expect(iSkjema).toMatch(/\{!laast && \(/);
+    const par = komponent("DagskortParKort");
+    expect(par).toMatch(/jobb && onKlikk && !laast \?/);
+    for (const felt of ["timer.some", "maskin.some", "varer.some", "tillegg.some"]) expect(par).toContain(felt);
+  });
+
   it("serverfeilen har tekst på norsk og engelsk (oversettes globalt via klientfeilLink)", () => {
     for (const sprak of ["nb", "en"]) {
       const s = i18n(sprak);
       expect(s["timer.feil.linjeAttestert"]).toBeTruthy();
       expect(s["timer.feil.harAttestertLinje"]).toBeTruthy();
+      expect(s["vareforbruk.feil.timeradAttestert"]).toBeTruthy();
     }
   });
 });

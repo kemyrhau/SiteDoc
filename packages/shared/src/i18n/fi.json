@@ -4625,6 +4625,7 @@
   "vareforbruk.modulIkkeAktivert.beskrivelse": "Aktivoi Materiaalit-moduuli yrityksen hallinnassa kulutuksen rekisteröimiseksi.",
   "vareforbruk.feil.sedelSendt": "Päivälehti on lähetetty. Materiaalin käyttöä ei voi muuttaa ennen kuin se on palautettu.",
   "vareforbruk.feil.annensSedel": "Päivälehti kuuluu jollekin muulle. Vain ylläpitäjä voi muuttaa materiaalin käyttöä.",
+  "vareforbruk.feil.timeradAttestert": "Tämän materiaalin aikarivi on hyväksytty. Korjaa materiaali avaamalla rivi uudelleen.",
   "vareforbruk.timeradPaakrevd": "Aineiston tulee olla aikarivillä, jossa työt samassa projektissa päiväarkilla.",
   "firma.timer.felt.standard": "Oletus",
   "firma.timer.standard.erValgt": "Uusien aikarivien oletusmaksutyyppi",

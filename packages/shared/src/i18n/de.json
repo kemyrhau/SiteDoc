@@ -4625,6 +4625,7 @@
   "vareforbruk.modulIkkeAktivert.beskrivelse": "Aktivieren Sie das Materialmodul in der Firmenverwaltung, um den Verbrauch zu erfassen.",
   "vareforbruk.feil.sedelSendt": "Das Tagesblatt wurde eingereicht. Die materielle Nutzung kann bis zur Rückgabe nicht geändert werden.",
   "vareforbruk.feil.annensSedel": "Das Tagesblatt gehört jemand anderem. Nur ein Administrator kann die Materialverwendung ändern.",
+  "vareforbruk.feil.timeradAttestert": "Die Zeitreihe, in der sich dieses Material befindet, wurde genehmigt. Öffnen Sie die Zeile erneut, um das Material zu korrigieren.",
   "vareforbruk.timeradPaakrevd": "Das Material muss in einer Zeitzeile mit der Arbeit im selben Projekt auf dem Tagesblatt stehen.",
   "firma.timer.felt.standard": "Standard",
   "firma.timer.standard.erValgt": "Standardlohntyp für neue Zeitzeilen",

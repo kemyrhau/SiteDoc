@@ -4625,6 +4625,7 @@
   "vareforbruk.modulIkkeAktivert.beskrivelse": "Activate the Materials module in firma administration to register consumption.",
   "vareforbruk.feil.sedelSendt": "The daily sheet has been submitted. Material use cannot be changed until it is returned.",
   "vareforbruk.feil.annensSedel": "The daily sheet belongs to someone else. Only an administrator can change its material use.",
+  "vareforbruk.feil.timeradAttestert": "The time row this material is on has been approved. Reopen the row to correct the material.",
   "vareforbruk.timeradPaakrevd": "The material must be on a time row with work in the same project on the daily sheet.",
   "firma.timer.felt.standard": "Default",
   "firma.timer.standard.erValgt": "Default pay type for new time rows",

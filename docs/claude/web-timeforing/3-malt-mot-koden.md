@@ -86,7 +86,19 @@ Ingen av dem gjelder bare ett kort. Begge har samme rot: serveren beskytter ikke
 **B93 besvart ja 2026-12-02.** Kenneth: *«ja, B93 ja -> arbeideren må be attestant om å sende tilbake for redigering -> arbeider kan gjenåpne timerad som enda ikke er attestert, men sendt inn til attesteringskø»* Det som mangler på web og server (W-B93, se
 [mobil-timeforing-plan.md](../mobil-timeforing-plan.md) § 5 og § 6):
 1. 🟡 Vakten i AV1 i alle rad-prosedyrene, og ingen blyant og søppelkasse på attestert linje — kode på branch
-   `fix/w-b93-attestert-stengt` (se AV1), ikke merget.
+   `fix/w-b93-attestert-stengt` (se AV1), ikke merget. Runde 28 (B118), også 🟡 på samme branch:
+   - **Vare:** arbeideren får samme vakt og melding på endre og slett når varen eller timeraden den står på er låst
+     (`krevVareIkkeLaast`, `apps/api/src/routes/vareforbruk.ts:89`). Admin/attestant på en annens dag får rådet
+     «gjenåpne raden» (`vareforbruk.feil.timeradAttestert`). Web skjuler blyant og søppelkasse
+     (`LaasteTimeraderKontekst` i `RaderVare`).
+   - **Ny linje:** serveren avviser ny linje med oppgitt kort-id på et kort med låst linje (`krevNyLinjeKortAapen`,
+     `D:2614`). Det gjelder timer, delt reise, tillegg, utlegg, maskin, vare (`krevTimerad`) og `forsonDagskort`.
+     Web skjuler «+»-knappene på kortet (`kortHarLaastLinje`, `DagskortParKort`). Test:
+     `timer/w-b93-runde28.integration.test.ts`.
+   - **Kjent rest (M1):** ny linje uten kort-id følger regel 3 og kan havne på et attestert kort med samme nøkkel
+     (`apps/api/src/services/timer/kortId.ts:276`).
+   - **Kjent rest (M1):** del 2 av en reise delt ved midnatt legges på nabodagen etter kort-regelen uten kort-id, og
+     kan havne på et attestert kort der (`D:7382`).
 2. 🔴 Ikke bygget (W-B93 holder gjenåpningen hel-dag og vakten uendret; venter B118). «Gjenåpne» på en sendt dag med delvis attestering: serverens vakt (`D:9740–9755`) tas bort, og nullstillingen
    (`D:9757–9782`) hopper over attesterte rader. `send` rører bare rader med «returnert» (`D:9663–9690`), så de
    attesterte står ved ny sending.
@@ -96,7 +108,7 @@ Ingen av dem gjelder bare ett kort. Begge har samme rot: serveren beskytter ikke
 - I dagskort tar maskinen byggeplass fra vinduet. Når maskinen kobles til timeraden, kan den få et annet sted enn raden (`D:1475` brukes bare med kortId).
 - `syncBatch` leser ikke `lesTimerModus`, så regelen om prosjektbytte bare i dagskort (`D:7555–7564`) gjelder ikke telefonen.
 - `returner` (`D:13154`) setter dagen til returned uten å endre radstatus. Rader med status «returnert» som telefonen ikke sender med, kan bli stående, og `attester` (`D:12973`) kan da godta dagen.
-- Vareforbruk sperres via `attestertSnapshot` (`apps/api/src/routes/vareforbruk.ts:742`, `:906`), men ingen kode setter vare-snapshot. Sperren ser død ut.
+- Vareforbruk sperres via `attestertSnapshot` (`krevVareIkkeLaast`, `apps/api/src/routes/vareforbruk.ts:89`), men ingen kode setter vare-snapshot. Den delen av sperren ser død ut; låsen via timeraden virker.
 - `isValidStatusTransition` brukes ikke i timer-rutene. Sedelstatus valideres for hånd i hver prosedyre.
 
 ### 3.5 Ulikheter i UI mellom modusene (påvirker ikke attesteringen)
