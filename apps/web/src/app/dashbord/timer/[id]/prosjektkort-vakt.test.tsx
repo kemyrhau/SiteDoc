@@ -2,6 +2,9 @@
  * Runde 3 timer vakt-test (2026-11-27): prosjektkort-visningen er uendret når dagskortet
  * får «+ Maskin» og «+ Vare». Markupen for dagen fra #7 i prosjektkort-modus er låst som
  * snapshot på develop `f73fc6ca`, før runde 3. Snapshotet skal ikke oppdateres i runde 3.
+ *
+ * Desimalregelen (2026-12-02, Kenneth «en regel er bedre enn to») oppdaterte snapshotet: bare
+ * tallene endret seg (timer «8,5» → «8,50»).
  */
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";

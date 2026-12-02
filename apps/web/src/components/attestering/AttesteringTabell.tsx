@@ -20,6 +20,7 @@ import {
 import { trpc } from "@/lib/trpc";
 import { kontorReiseTekst, useKontorNavn } from "@/hooks/useKontorReiseTekst";
 import { formaterNorsk } from "@/lib/timer-rapport-eksport";
+import { formaterMengde, formaterTimer } from "@/lib/tallformat";
 import { useTabelloppsett } from "@/hooks/useTabelloppsett";
 import { KolonneVelger } from "@/components/ui/KolonneVelger";
 import {
@@ -34,7 +35,7 @@ import { Kvitteringer } from "./Kvitteringer";
 import { StatusForklaring, StatusIkon, StatusPrikker } from "./StatusIkon";
 import { RegistreringPanel, jobbensBeskrivelser } from "./RegistreringPanel";
 import { useBareOversikt } from "./useBareOversikt";
-import { dagKanTrekkes, ukeFor, ukeMerker, ukeTall, type AttUke, type UkeMerke, type UkeTekster } from "./ukelinje";
+import { dagKanTrekkes, ukeFor, ukeMerker, type AttUke, type UkeMerke, type UkeTekster } from "./ukelinje";
 import {
   AVVIK_FILTER,
   FILTER_KOLONNER,
@@ -368,9 +369,9 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
       );
     }
     if (k === "betegnelse" && slag) return lonnsartMerke(slag);
-    if (k === "timer" && slag && typeof v === "number") return <span data-tall={slag} className={`font-medium ${TALL_FARGE[slag]}`}>{formaterNorsk(v)}</span>;
+    if (k === "timer" && slag && typeof v === "number") return <span data-tall={slag} className={`font-medium ${TALL_FARGE[slag]}`}>{formaterTimer(v)}</span>;
     if (v === null) return null;
-    if (typeof v === "number") return k === "pause" ? String(v) : formaterNorsk(v);
+    if (typeof v === "number") return k === "pause" ? String(v) : tallICelle(k, v);
     return v;
   }
 
@@ -389,7 +390,7 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
     const tekst =
       nokkel === "lonnsartId" ? (lonnsarter ?? []).find((x) => x.id === foer)?.navn ?? String(foer) :
       nokkel === "aktivitetId" ? (aktiviteter ?? []).find((x) => x.id === foer)?.navn ?? String(foer) :
-      typeof foer === "number" ? formaterNorsk(foer) : String(foer);
+      typeof foer === "number" ? tallICelle(k, foer) : String(foer);
     return t("timer.attestering.tabell.var", { verdi: tekst });
   }
 
@@ -662,14 +663,14 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
     const d = dagensTimer(s.timer, s.dagsnorm, lonnsart);
     if (d.norm == null || d.avvik == null || d.avvik === 0) return null;
     const deler = [
-      t("timer.attestering.tabell.normHover.arbeid", { arbeid: formaterNorsk(d.arbeid), norm: formaterNorsk(d.norm) }),
-      ...(d.fravaer > 0 ? [t("timer.attestering.tabell.normHover.fravaer", { timer: formaterNorsk(d.fravaer) })] : []),
-      ...(d.overtid > 0 ? [t("timer.attestering.tabell.normHover.overtid", { timer: formaterNorsk(d.overtid) })] : []),
-      ...(d.reise > 0 ? [t("timer.attestering.tabell.normHover.reise", { timer: formaterNorsk(d.reise) })] : []),
-      t("timer.attestering.tabell.normHover.sum", { timer: formaterNorsk(d.sum) }),
+      t("timer.attestering.tabell.normHover.arbeid", { arbeid: formaterTimer(d.arbeid), norm: formaterTimer(d.norm) }),
+      ...(d.fravaer > 0 ? [t("timer.attestering.tabell.normHover.fravaer", { timer: formaterTimer(d.fravaer) })] : []),
+      ...(d.overtid > 0 ? [t("timer.attestering.tabell.normHover.overtid", { timer: formaterTimer(d.overtid) })] : []),
+      ...(d.reise > 0 ? [t("timer.attestering.tabell.normHover.reise", { timer: formaterTimer(d.reise) })] : []),
+      t("timer.attestering.tabell.normHover.sum", { timer: formaterTimer(d.sum) }),
     ];
     return {
-      tekst: t("timer.attestering.tabell.normMerke", { avvik: `${d.avvik > 0 ? "+" : "−"}${kortTall(Math.abs(d.avvik))}` }),
+      tekst: t("timer.attestering.tabell.normMerke", { avvik: `${d.avvik > 0 ? "+" : "−"}${formaterTimer(Math.abs(d.avvik))}` }),
       forklaring: deler.join(" · "),
       // A4b: kortet på hover viser én opplysning pr. linje.
       linjer: deler,
@@ -688,8 +689,8 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
     const n = dagKanTrekkes(s.uke, iso);
     if (n <= 0.005 || !s.uke) return null;
     return {
-      tekst: t("timer.attestering.tabell.uke.dagKanTrekkes", { timer: ukeTall(n) }),
-      forklaring: ukeMerker(s.uke, ukeTekster, ukeTall)[0]?.forklaring ?? null,
+      tekst: t("timer.attestering.tabell.uke.dagKanTrekkes", { timer: formaterTimer(n) }),
+      forklaring: ukeMerker(s.uke, ukeTekster, formaterTimer)[0]?.forklaring ?? null,
     };
   }
 
@@ -702,12 +703,12 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
    */
   function ukelinje(tittel: string, uke: AttUke, gDager: readonly AttDag[]): ReactNode {
     const r = uke.regnestykke;
-    const merker = ukeMerker(uke, ukeTekster, ukeTall);
+    const merker = ukeMerker(uke, ukeTekster, formaterTimer);
     const fordeling = [
-      r.sumOrdinaert > 0 ? t("timer.attestering.tabell.uke.ordinaert", { timer: ukeTall(r.sumOrdinaert) }) : null,
-      r.sumOvertid > 0 ? t("timer.attestering.tabell.uke.overtid", { timer: ukeTall(r.sumOvertid) }) : null,
-      r.fravaer > 0 ? t("timer.attestering.tabell.uke.fravaer", { timer: ukeTall(r.fravaer) }) : null,
-      r.reise > 0 ? t("timer.attestering.tabell.uke.reise", { timer: ukeTall(r.reise) }) : null,
+      r.sumOrdinaert > 0 ? t("timer.attestering.tabell.uke.ordinaert", { timer: formaterTimer(r.sumOrdinaert) }) : null,
+      r.sumOvertid > 0 ? t("timer.attestering.tabell.uke.overtid", { timer: formaterTimer(r.sumOvertid) }) : null,
+      r.fravaer > 0 ? t("timer.attestering.tabell.uke.fravaer", { timer: formaterTimer(r.fravaer) }) : null,
+      r.reise > 0 ? t("timer.attestering.tabell.uke.reise", { timer: formaterTimer(r.reise) }) : null,
     ].filter((x): x is string => !!x);
     const mangler = uke.manglerDager.map((iso) => ukedagDato(iso)).join(", ");
     const boks = kryss(gDager.flatMap((d) => d.kort), t("timer.attestering.tabell.uke.velgUka"));
@@ -717,7 +718,7 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
         <span>{tittel}</span>
         <span className="font-normal text-blue-100">{t("timer.attestering.uke.label", { nr: isoUkenummer(uke.ukestart) })}</span>
         <span data-ukesum="" className="tabular-nums">
-          {t("timer.attestering.tabell.uke.sum", { sum: ukeTall(r.ukesum), norm: ukeTall(r.ukenorm) })}
+          {t("timer.attestering.tabell.uke.sum", { sum: formaterTimer(r.ukesum), norm: formaterTimer(r.ukenorm) })}
         </span>
         {fordeling.length > 0 && <span className="font-normal text-blue-100">{fordeling.join(" · ")}</span>}
         {!uke.komplett && (
@@ -774,12 +775,12 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
    * kolonne (O13, pkt 3).
    */
   const jobbTimer = (sum: { timer: number; reise: number }, kort: AttKort) =>
-    formaterNorsk(kort.reise ? sum.timer : sum.timer - sum.reise);
+    formaterTimer(kort.reise ? sum.timer : sum.timer - sum.reise);
 
   /** O13 (pkt 3): Reise og Overtid i dags- og jobbraden — tom celle når det er 0. */
   function reiseOvertidCelle(k: TimerTabellKolKey, reise: number, overtid: number): ReactNode | undefined {
-    if (k === "reisetimer") return reise > 0 ? <span data-tall="reise" className={TALL_FARGE.reise}>{formaterNorsk(reise)}</span> : "";
-    if (k === "overtid") return overtid > 0 ? <span data-tall="overtid" className={TALL_FARGE.overtid}>{formaterNorsk(overtid)}</span> : "";
+    if (k === "reisetimer") return reise > 0 ? <span data-tall="reise" className={TALL_FARGE.reise}>{formaterTimer(reise)}</span> : "";
+    if (k === "overtid") return overtid > 0 ? <span data-tall="overtid" className={TALL_FARGE.overtid}>{formaterTimer(overtid)}</span> : "";
     return undefined;
   }
 
@@ -964,7 +965,7 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
         ) : (
           <span className="flex items-center justify-between gap-4">
             <span>{gruppe.tittel}</span>
-            <span className="tabular-nums">{t("timer.attestering.tabell.gruppeSum", { timer: formaterNorsk(gSum.timer) })}</span>
+            <span className="tabular-nums">{t("timer.attestering.tabell.gruppeSum", { timer: formaterTimer(gSum.timer) })}</span>
           </span>
         ),
       });
@@ -1001,7 +1002,7 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
                 case "ansatt": return dag.ansatt;
                 case "ansattnr": return dag.ansattnr ?? "";
                 case "timer": return jobbTimer(sum, kort);
-                case "maskintimer": return sum.maskintimer > 0 ? formaterNorsk(sum.maskintimer) : "";
+                case "maskintimer": return sum.maskintimer > 0 ? formaterTimer(sum.maskintimer) : "";
                 default:
                   return k === avvikKol ? kortAvvik() : "";
               }
@@ -1053,8 +1054,8 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
             case "dato": return ukedagDato(dag.dato);
             case "ansatt": return dag.ansatt;
             case "ansattnr": return dag.ansattnr ?? "";
-            case "timer": return formaterNorsk(dagSum.timer);
-            case "maskintimer": return dagSum.maskintimer > 0 ? formaterNorsk(dagSum.maskintimer) : "";
+            case "timer": return formaterTimer(dagSum.timer);
+            case "maskintimer": return dagSum.maskintimer > 0 ? formaterTimer(dagSum.maskintimer) : "";
             default:
               if (k === avvikKol) return avvikCelle(dagMerker, dagTekster);
               return "";
@@ -1084,7 +1085,7 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
               const ro = reiseOvertidCelle(k, sum.reise, overtid);
               if (ro !== undefined) return ro;
               if (k === "timer") return jobbTimer(sum, kort);
-              if (k === "maskintimer") return sum.maskintimer > 0 ? formaterNorsk(sum.maskintimer) : "";
+              if (k === "maskintimer") return sum.maskintimer > 0 ? formaterTimer(sum.maskintimer) : "";
               if (k === avvikKol) return avvikCelle(unikeMerker(kort.linjer.flatMap((l) => l.avvikMerker)));
               return "";
             },
@@ -1356,9 +1357,17 @@ function AvvikMerker({ merker }: { merker: readonly AvvikMerke[] }) {
   );
 }
 
-/** A1: tallet i et merke uten unødige nuller — «7,5», «10». */
-function kortTall(n: number): string {
-  return formaterNorsk(n).replace(/,?0+$/, "") || "0";
+/**
+ * Desimalregelen (Kenneth 2026-12-02 «timer to desimaler, mengder én desimal» → «ja»): tallet i en
+ * tabellcelle eller «var»-tekst etter kolonnen. Timer (arbeid, maskin, reise, overtid) to
+ * desimaler, mengder (maskinmengde, varemengde, antall på tillegg) én; beløp, km og minutter som før.
+ */
+const TIMER_KOLONNER: ReadonlySet<string> = new Set(["timer", "maskintimer", "reisetimer", "overtid"]);
+const MENGDE_KOLONNER: ReadonlySet<string> = new Set(["mengde", "varemengde", "antall"]);
+export function tallICelle(k: string, n: number): string {
+  if (TIMER_KOLONNER.has(k)) return formaterTimer(n);
+  if (MENGDE_KOLONNER.has(k)) return formaterMengde(n);
+  return formaterNorsk(n);
 }
 
 /**
@@ -1368,7 +1377,7 @@ function kortTall(n: number): string {
  */
 function LonnsartMerkeVis({ merke }: { merke: LonnsartMerke }) {
   const linjer = merke.linjer
-    .map((l) => (l.fraTid && l.tilTid ? `${l.fraTid}–${l.tilTid} ${kortTall(l.timer)} t` : `${kortTall(l.timer)} t`))
+    .map((l) => (l.fraTid && l.tilTid ? `${l.fraTid}–${l.tilTid} ${formaterTimer(l.timer)} t` : `${formaterTimer(l.timer)} t`))
     .join(" · ");
   const farge = merke.varsel ? "border-amber-300 bg-amber-50 text-amber-800" : "border-gray-200 bg-white text-gray-700";
   return (
@@ -1377,7 +1386,7 @@ function LonnsartMerkeVis({ merke }: { merke: LonnsartMerke }) {
         data-lonnsart-oversikt={merke.varsel ?? ""}
         className={`cursor-help whitespace-nowrap rounded-lg border px-1 py-px text-[11px] font-medium leading-4 ${farge}`}
       >
-        {merke.navn} {kortTall(merke.timer)}
+        {merke.navn} {formaterTimer(merke.timer)}
       </span>
     </Tooltip>
   );
@@ -1403,7 +1412,7 @@ function lagUkeTekster(t: (k: string, o?: Record<string, unknown>) => string): U
 /** A4: ukevarselet som merker — ukelinja og ukeoversiktens normkolonne. */
 export function UkevarselMerker({ uke }: { uke: AttUke }) {
   const { t } = useTranslation();
-  const merker = ukeMerker(uke, lagUkeTekster(t), ukeTall);
+  const merker = ukeMerker(uke, lagUkeTekster(t), formaterTimer);
   if (merker.length === 0) return null;
   return (
     <span className="flex flex-wrap items-center gap-1">
@@ -1419,7 +1428,7 @@ export function UkevarselMerker({ uke }: { uke: AttUke }) {
 export function UkeBanner({ uke }: { uke: AttUke }) {
   const { t } = useTranslation();
   if (!uke.komplett) return null;
-  const merker = ukeMerker(uke, lagUkeTekster(t), ukeTall);
+  const merker = ukeMerker(uke, lagUkeTekster(t), formaterTimer);
   if (merker.length === 0) return null;
   return (
     <div data-ukebanner="" className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">

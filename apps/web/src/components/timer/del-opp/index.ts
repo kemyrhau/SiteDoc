@@ -1,5 +1,5 @@
 /** «Del opp»-familien (§ 4.21 E): én versjon for attesteringen og prosjektkortet. */
-export { DelOppVindu, DelOppKnapp, tallTekst, lesTall } from "./DelOppVindu";
+export { DelOppVindu, DelOppKnapp, tallTekst, timerTekst, lesTall } from "./DelOppVindu";
 export { DelOppKortPar, KortRolleMerke } from "./DelOppKortPar";
 export { FlyttTilKort, FlyttKnapp, MengdeFlyttSkjema, useFlyttTilKort, maalTekst, type FlyttRadType, type FlyttMengde } from "./FlyttTilKort";
 export { AngreDelOpp } from "./AngreDelOpp";

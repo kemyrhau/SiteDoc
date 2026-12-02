@@ -67,14 +67,14 @@ function uke(antall = 5): AttUke {
   const komplett = antall === 5;
   return { ukestart: DATOER[0]!, regnestykke: beregnUkeregnestykke(dager(antall), 37.5), komplett, manglerDager: DATOER.slice(antall) };
 }
-const KAN_TREKKES = 'timer.attestering.tabell.uke.kanTrekkes{"timer":"1,0","overtid":"2,5"}';
+const KAN_TREKKES = 'timer.attestering.tabell.uke.kanTrekkes{"timer":"1,00","overtid":"2,50"}';
 
 describe("UkeBanner", () => {
-  it("komplett eksempeluke: «1,0 t av 2,5 t overtid kan trekkes» og «Under ukenorm 1,0 t»", () => {
+  it("komplett eksempeluke: «1,00 t av 2,50 t overtid kan trekkes» og «Under ukenorm 1,00 t»", () => {
     const { container } = render(<UkeBanner uke={uke()} />);
     const b = container.querySelector("[data-ukebanner]");
     expect(b?.textContent).toContain(KAN_TREKKES);
-    expect(b?.textContent).toContain('timer.attestering.tabell.uke.underNorm{"timer":"1,0"}');
+    expect(b?.textContent).toContain('timer.attestering.tabell.uke.underNorm{"timer":"1,00"}');
   });
   it("midt i uka: ingen banner", () => {
     expect(render(<UkeBanner uke={uke(2)} />).container.querySelector("[data-ukebanner]")).toBeNull();

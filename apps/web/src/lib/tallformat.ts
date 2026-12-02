@@ -1,11 +1,13 @@
 import i18next from "i18next";
 
 /**
- * Tallvisning for timer, antall og mengde (ORDRE 2026-11-21, timeformat på dagssiden).
- *
- * Én form overalt: minst 1, høyst 2 desimaler, desimaltegn etter språket — «4,0 t», «4,5 t»,
- * «4,25 t» på norsk. Beløp vises med nøyaktig 2 desimaler. Kun visning: verdier i skjemafelt
- * og det som sendes til serveren formateres aldri med disse.
+ * Tallvisning i timer-web — desimalregelen (Kenneth 2026-12-02: «la timer stå med to desimaler,
+ * en regel er bedre enn to, litt her og litt der»; «timer to desimaler, mengder én desimal» → «ja»):
+ * - `formaterTimer`: timer (arbeid, reise, maskintimer) med nøyaktig 2 desimaler — «4,00», «0,92».
+ * - `formaterMengde`: mengder (vare, antall på tillegg, maskinmengde) med 1 desimal, 2 når verdien
+ *   har hundredeler, så lagret presisjon aldri avrundes bort — «2,3», «10,0», «2,25».
+ * - `formaterBelop`: beløp med nøyaktig 2 desimaler.
+ * Desimaltegn etter språket. Kun visning: det som sendes til serveren formateres aldri med disse.
  *
  * `sprak` utelatt → aktivt i18next-språk (samme som `i18n.language` i `useTranslation`);
  * komponentene re-rendres ved språkbytte, så verdien følger med. Mangler språket eller er
@@ -23,6 +25,10 @@ function lokale(sprak: string | undefined): string {
 }
 
 export function formaterTimer(n: number, sprak?: string): string {
+  return n.toLocaleString(lokale(sprak), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+export function formaterMengde(n: number, sprak?: string): string {
   return n.toLocaleString(lokale(sprak), { minimumFractionDigits: 1, maximumFractionDigits: 2 });
 }
 

@@ -6,6 +6,7 @@ import { Pencil, X } from "lucide-react";
 import { effektiveTimerFraSpenn, erReiseLonnsart, maskinHoystPerRad, overMaskinHoyst, type ErReiseKontekst } from "@sitedoc/shared";
 import { trpc } from "@/lib/trpc";
 import { formaterNorsk } from "@/lib/timer-rapport-eksport";
+import { formaterMengde, formaterTimer } from "@/lib/tallformat";
 import { rundTilNarmeste } from "@/lib/tidsrunding";
 import { Kvitteringer } from "./Kvitteringer";
 import { ReiseRadMerke } from "./ReiseRadMerke";
@@ -16,7 +17,7 @@ import { jobbensBeskrivelser } from "../timer/BeskrivelseHover";
 import { KortMal, KortRad } from "@/components/timer/kort";
 import { LagtTilMerke, LagtTilProvider } from "@/components/timer/KorrigertMerke";
 import { LeggTilLinje, type LeggTilJobb, type LeggTilType } from "./LeggTilLinje";
-import { AngreDelOpp, DelOppKnapp, DelOppVindu, DeltLinjeFelt, DeltMerke, StedVelger, finnDelt, tallTekst, useFlyttTilKort, type DeltOppslag, type DeltRadType } from "@/components/timer/del-opp";
+import { AngreDelOpp, DelOppKnapp, DelOppVindu, DeltLinjeFelt, DeltMerke, StedVelger, finnDelt, useFlyttTilKort, type DeltOppslag, type DeltRadType } from "@/components/timer/del-opp";
 import { attestantProsjekter } from "./attestantProsjekter";
 
 /**
@@ -363,7 +364,7 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
         <span className="tabular-nums text-gray-700">
           {tidTekst}
           {(r.pauseMin ?? 0) > 0 && <span className="text-gray-500"> · {t("timer.attestering.registrering.pause", { min: r.pauseMin })}</span>}
-          <span className="font-medium text-gray-900"> · {t("timer.attestering.registrering.timer", { timer: formaterNorsk(l.linje.timer ?? 0) })}</span>
+          <span className="font-medium text-gray-900"> · {t("timer.attestering.registrering.timer", { timer: formaterTimer(l.linje.timer ?? 0) })}</span>
         </span>
         <span>{l.linje.betegnelse}</span>
         <span className="ml-auto flex items-center gap-1.5">
@@ -503,11 +504,11 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
           <span>
             {tidsrom.fra}–{tidsrom.til}
             <span className="text-gray-500"> · {t("timer.attestering.registrering.pause", { min: sumPause })} · </span>
-            <span className="font-semibold">{t("timer.attestering.registrering.timer", { timer: formaterNorsk(sumTimer) })}</span>
+            <span className="font-semibold">{t("timer.attestering.registrering.timer", { timer: formaterTimer(sumTimer) })}</span>
             {timerDelt && <span className="ml-2"><DeltMerke /></span>}
           </span>
         ) : timerLinjer.length > 0 ? (
-          <span className="font-semibold">{t("timer.attestering.registrering.timer", { timer: formaterNorsk(sumTimer) })}</span>
+          <span className="font-semibold">{t("timer.attestering.registrering.timer", { timer: formaterTimer(sumTimer) })}</span>
         ) : tom}
       </KortRad>
 
@@ -558,8 +559,8 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
               return (
                 <div key={m.id} data-maskinlinje={m.id} className="flex flex-wrap items-center gap-3">
                   <span className="w-48 truncate">{navn ?? "—"}</span>
-                  <span className="tabular-nums">{m.timer == null ? "—" : `${tallTekst(Number(m.timer))} t`}</span>
-                  {m.mengde != null && <span className="text-gray-600">{tallTekst(Number(m.mengde))} {m.enhet ?? ""}</span>}
+                  <span className="tabular-nums">{m.timer == null ? "—" : `${formaterTimer(Number(m.timer))} t`}</span>
+                  {m.mengde != null && <span className="text-gray-600">{formaterMengde(Number(m.mengde))} {m.enhet ?? ""}</span>}
                   <span className="ml-auto flex items-center gap-1.5">
                     {kan && flyttKnapp("maskin", m.id)}
                     {kan && pennKnapp(t("timer.korrigert.vindu.maskin"), {
@@ -587,7 +588,7 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
               <div key={v.id} data-varelinje={v.id} className="flex flex-col gap-1.5">
                 <div className="flex flex-wrap items-center gap-3">
                   <span className="w-48 truncate">{v.navn ?? "—"}</span>
-                  <span className="tabular-nums">{tallTekst(Number(v.antall))} {v.enhet ?? ""}</span>
+                  <span className="tabular-nums">{formaterMengde(Number(v.antall))} {v.enhet ?? ""}</span>
                   <span className="ml-auto flex items-center gap-1.5">
                     {kanRette && !v.attestert && linjeFlytt.knapp("vare", v.id, flyttMaal, { mengde: v })}
                   </span>
@@ -609,7 +610,7 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
               return (
                 <div key={l.nokkel} data-tilleggslinje={l.nokkel} className="flex flex-wrap items-center gap-3">
                   <span className="w-48 truncate">{l.linje.betegnelse}</span>
-                  <span className="tabular-nums">{l.linje.antall == null ? "—" : tallTekst(l.linje.antall)}</span>
+                  <span className="tabular-nums">{l.linje.antall == null ? "—" : formaterMengde(l.linje.antall)}</span>
                   <span className="ml-auto flex items-center gap-1.5">
                     {kanRette && l.ventende && l.kilde.type === "tillegg" && flyttKnapp("tillegg", l.kilde.rad.id, !!l.kilde.rad.sheetTimerId)}
                     {kanRette && l.ventende && l.kilde.type === "tillegg" && pennKnapp(t("timer.korrigert.vindu.tillegg"), {
@@ -660,7 +661,7 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
               const kanRetteReise = kanAttestere && l.ventende && l.harHandling && !sedel.egneTimer;
               const prosjekt = r.project ? [r.project.internalProjectNumber, r.project.name].filter(Boolean).join(" ") : kort.prosjekt;
               const tekst = [
-                l.linje.fraTid && l.linje.tilTid ? `${l.linje.fraTid}–${l.linje.tilTid}` : t("timer.attestering.registrering.timer", { timer: formaterNorsk(l.linje.timer ?? 0) }),
+                l.linje.fraTid && l.linje.tilTid ? `${l.linje.fraTid}–${l.linje.tilTid}` : t("timer.attestering.registrering.timer", { timer: formaterTimer(l.linje.timer ?? 0) }),
                 l.linje.betegnelse,
                 prosjekt,
                 r.byggeplassNavn ?? null,
@@ -836,7 +837,7 @@ export function TidFelter({ lagret, tidsrunding, onLagre, onFeil, onEndre }: {
         </span>
       )}
       <span data-utregnet-timer="" className="w-14 font-medium tabular-nums text-gray-900">
-        {t("timer.attestering.registrering.timer", { timer: formaterNorsk(utregnet ?? lagret.timer ?? 0) })}
+        {t("timer.attestering.registrering.timer", { timer: formaterTimer(utregnet ?? lagret.timer ?? 0) })}
       </span>
     </span>
   );
@@ -899,7 +900,7 @@ export function TallFelt({ etikett, verdi, enhet, hoyst = null, onLagre, onEndre
       {enhet && <span className="text-gray-600">{enhet}</span>}
       {hoyst !== null && (
         <span data-testid="maskin-hoyst" className={`text-xs ${over ? "font-medium text-red-600" : "text-gray-500"}`}>
-          {t("timer.maskin.hoyst", { timer: formaterNorsk(hoyst) })}
+          {t("timer.maskin.hoyst", { timer: formaterTimer(hoyst) })}
         </span>
       )}
     </span>

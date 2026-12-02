@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { X } from "lucide-react";
 import { Spinner } from "@sitedoc/ui";
 import { formaterNorsk } from "@/lib/timer-rapport-eksport";
+import { formaterMengde, formaterTimer } from "@/lib/tallformat";
 import { korrigertFeltDeler, korrigertTekst, korrigertTid, type KorrigertFelt } from "./KorrigertMerke";
 import { SokbarNedtrekk } from "@/components/timer/SokbarNedtrekk";
 
@@ -67,8 +68,8 @@ export function skInnhold(t: T, h: SkHendelse): string {
   const deler: string[] = [];
   if (h.fraTid && h.tilTid) deler.push(`${h.fraTid}–${h.tilTid}`);
   if (h.navn) deler.push(h.navn);
-  if (h.timer !== null) deler.push(t("timer.slettetKorrigert.timerTall", { timer: formaterNorsk(h.timer) }));
-  if (h.antall !== null) deler.push(h.enhet ? `${String(h.antall).replace(".", ",")} ${h.enhet}` : String(h.antall).replace(".", ","));
+  if (h.timer !== null) deler.push(t("timer.slettetKorrigert.timerTall", { timer: formaterTimer(h.timer) }));
+  if (h.antall !== null) deler.push(h.enhet ? `${formaterMengde(h.antall)} ${h.enhet}` : formaterMengde(h.antall));
   if (h.belop !== null) deler.push(t("timer.slettetKorrigert.belopKr", { belop: formaterNorsk(h.belop) }));
   return deler.join(" · ");
 }

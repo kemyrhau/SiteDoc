@@ -114,7 +114,7 @@ import type { SkjemaLonnsart } from "./JobbSkjema";
 import { DeltAvMerke, DeltAvProvider, KorrigeringProvider, KorrigertMerke, LagtTilMerke, LagtTilProvider, type DeltAvPrRad, type KorrigeringerPrRad, type LagtTilPrRad } from "@/components/timer/KorrigertMerke";
 import { reiseHavnerI, useReiseKjoretidOppslag, type ReiseHavnerAnnenRad } from "@/hooks/useManuellReiseWeb";
 import { annetStedRuteTekst, kontorReiseTekst, oppmoteRuteTekst, useKontorNavn } from "@/hooks/useKontorReiseTekst";
-import { formaterBelop, formaterTimer } from "@/lib/tallformat";
+import { formaterBelop, formaterMengde, formaterTimer } from "@/lib/tallformat";
 import {
   beregnKortSummer,
   kortStatus,
@@ -3361,7 +3361,7 @@ function JobbKortRamme({
     summer.varer === null
       ? "—"
       : summer.varer.type === "mengde"
-        ? `${summer.varer.antall.toLocaleString("nb-NO")} ${summer.varer.enhet}`
+        ? `${formaterMengde(summer.varer.antall)} ${summer.varer.enhet}`
         : t("timer.prosjektkort.varelinjer", { antall: summer.varer.antall });
   const kolonner: [string, string][] = [
     [t("timer.prosjektkort.kolonne.arbeid"), visTimer(summer.arbeid)],
@@ -3495,7 +3495,7 @@ function RaderVare({
             <p className="text-sm text-gray-700">
               {t("timer.prosjektkort.slettVareTekst", {
                 navn: bekreft.vare.navn,
-                antall: bekreft.antall.toLocaleString("nb-NO"),
+                antall: formaterMengde(bekreft.antall),
                 enhet: bekreft.vare.enhet,
               })}
             </p>
@@ -3531,7 +3531,7 @@ function RaderVare({
             </p>
             <div className="flex items-center gap-3">
               <span className="font-mono text-sm text-gray-900">
-                {v.antall.toLocaleString("nb-NO")} {v.vare.enhet}
+                {formaterMengde(v.antall)} {v.vare.enhet}
               </span>
               {erRedigerbar && !v.attestert && (
                 <div className="flex gap-1">
@@ -4625,7 +4625,7 @@ function RaderTillegg({
                   ? tilTall(rad.antall) > 0
                     ? "✓"
                     : "—"
-                  : formaterTimer(tilTall(rad.antall))}
+                  : formaterMengde(tilTall(rad.antall))}
               </span>
               {erRedigerbar && (
                 <div className="flex gap-1">
@@ -4737,7 +4737,7 @@ function RaderMaskinKompakt({
                 </p>
                 {rad.mengde !== null && rad.mengde !== undefined && (
                   <p className="text-xs text-gray-500">
-                    {formaterTimer(tilTall(rad.mengde))} {rad.enhet ?? ""}
+                    {formaterMengde(tilTall(rad.mengde))} {rad.enhet ?? ""}
                   </p>
                 )}
                 {timeradTekst?.(rad) && (

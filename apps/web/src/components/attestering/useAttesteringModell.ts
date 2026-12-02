@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { NormtakBruddData } from "@sitedoc/shared";
 import { trpc } from "@/lib/trpc";
 import { normtakBruddLinje } from "@/lib/normtakBrudd";
+import { formaterTimer } from "@/lib/tallformat";
 import { useKatalogNavn } from "./DagsKort";
 import { byggAttesteringModell, type AttDag, type AttSedel } from "./attestering-tabell";
 
@@ -37,8 +38,8 @@ export function useAttesteringModell(
       ukeAvvikTekst: ukeAvvikTekst ?? (() => null),
       maskinOverArbeidForklaring: (maskin, arbeid) =>
         t("timer.attestering.forklaringMaskinOverArbeid", {
-          maskin: maskin.toLocaleString(i18n.language, { maximumFractionDigits: 2 }),
-          arbeid: arbeid.toLocaleString(i18n.language, { maximumFractionDigits: 2 }),
+          maskin: formaterTimer(maskin, i18n.language),
+          arbeid: formaterTimer(arbeid, i18n.language),
         }),
       reiseUnderTerskelMerke: (u) => {
         const enhet = (n: number) =>

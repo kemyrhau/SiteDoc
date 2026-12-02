@@ -190,7 +190,7 @@ describe("w3a — vinduene arver jobben", () => {
     fireEvent.click(within(dialog).getAllByRole("button")[0]!);
     fireEvent.click(within(dialog).getByText(/Gravemaskin G-12/));
     // Jobb 2 har 1 t arbeid og gravemaskinen m1 på 1 t fra før: høyst 0 t.
-    expect(within(dialog).getByTestId("maskin-hoyst").textContent).toContain('"timer":"0,0"');
+    expect(within(dialog).getByTestId("maskin-hoyst").textContent).toContain('"timer":"0,00"');
     fireEvent.change(dialog.querySelector('input[type="number"]')!, { target: { value: "0.5" } });
     // Over høyst: lagre er sperret.
     expect(within(dialog).getByRole("button", { name: "handling.lagre" })).toHaveProperty("disabled", true);
@@ -466,7 +466,7 @@ describe("O5 A — «+ Maskin» trekker fra maskintid ført på jobben (§ 8.22,
   it("førermaskin med Volvo 3 t ført: forslaget er 3 t (som høyst)", () => {
     const dialog = jobb6t([{ ...m1, timer: "3" }]);
     expect(forslagFor(dialog, /Gravemaskin G-12/)).toBe("3");
-    expect(within(dialog).getByTestId("maskin-hoyst").textContent).toContain('"timer":"3,0"');
+    expect(within(dialog).getByTestId("maskin-hoyst").textContent).toContain('"timer":"3,00"');
   });
 
   it("to maskiner ført (Volvo 3 t + Heatwork 1,5 t): forslaget er 1,5 t; maskinen uten jobb (m0) teller ikke", () => {
@@ -477,7 +477,7 @@ describe("O5 A — «+ Maskin» trekker fra maskintid ført på jobben (§ 8.22,
     ]);
     expect(forslagFor(dialog, /Gravemaskin G-12/)).toBe("1.5");
     // Høyst trekker bare fra førermaskinene: 6 − 3 = 3 t.
-    expect(within(dialog).getByTestId("maskin-hoyst").textContent).toContain('"timer":"3,0"');
+    expect(within(dialog).getByTestId("maskin-hoyst").textContent).toContain('"timer":"3,00"');
   });
 
   it("aldri under 0: maskiner ført for mer enn jobbens arbeid gir tomt felt, ikke minus", () => {

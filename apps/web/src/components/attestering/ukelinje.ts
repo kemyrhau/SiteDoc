@@ -110,9 +110,3 @@ function isoAv(d: Date | string): string {
   if (typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d)) return d;
   return new Date(d).toISOString().slice(0, 10);
 }
-
-/** Ukelinjas tall: «1,0», «36,5», «0,25» — én desimal, to når den andre trengs. */
-export function ukeTall(n: number): string {
-  const r = Math.round(n * 100) / 100;
-  return (Number.isInteger(Math.round(r * 100) / 10) ? r.toFixed(1) : r.toFixed(2)).replace(".", ",");
-}
