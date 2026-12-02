@@ -59,9 +59,10 @@ Se [mobil-timeforing-plan.md](mobil-timeforing-plan.md) § 10 (B118).
 
 Tas opp når timer er ferdig. I dag håndheves geofence aldri for PSI. Innsjekken er en knapp med kilde «app», og
 posisjonen kontrolleres ikke (`apps/api/src/routes/mannskap.ts:25, 171-222`). Utredningen står i
-[psi-geofence-handhevning-utredning.md](psi-geofence-handhevning-utredning.md) (parkert 2026-07-15). Krever posisjon
-i bakgrunnen (G5, B113 åpent) og nytt app-bygg. Planraden var P2 i [mobil-timeforing-plan.md](mobil-timeforing-plan.md)
-§ 4.7.
+[psi-geofence-handhevning-utredning.md](psi-geofence-handhevning-utredning.md) (parkert 2026-07-15). Krever
+ikke posisjon i bakgrunnen eller nytt app-bygg (målt 2026-12-02): posisjonen tas i det innsjekken skjer, mens appen er
+åpen, og serveren regner avstanden. Den kan gå som OTA + server-deploy. Planraden var P2 i
+[mobil-timeforing-plan.md](mobil-timeforing-plan.md) § 4.7.
 
 ## 🔴 KRYSSFIRMA-PROSJEKT — GJENNOMGANG AV LEKKASJE, KONTROLL OG «GJEST»-VISNING (Kenneth 2026-11-30, ikke bestilt)
 

@@ -2,7 +2,7 @@
 name: mobil-timeforing-plan
 description: Plan for timeføring på telefonen i begge firmamoduser (prosjektkort og dagskort) så den virker likt med web, for GPS-dagen («Start dag» → «Slutt dag» → «Bekreft dagen») så den lager de samme kortene med få trykk, og for PSI og innsjekk. Dagens telefon er målt i § 2 (MW, MK, MP, MG, MS, PS, MD, GJ). Manuell føring står i § 3 (prosjektkort § 3.1–3.3, dagskort § 3.4), GPS-dagen og PSI i § 4, rekkefølgen med grenser pr. ordre i § 6, vinduene i § 9 og alle åpne spørsmål samlet i § 10. Ingen kode er bestilt.
 sist_verifisert_mot_kode: 2026-12-02 (hele § 2 og § 9.6 på nytt: develop @ `c56fcf97`, lik prod `d902fe78` i `apps` og `packages`; rader som bare har flyttet seg, har gamle linjenumre, se § 2. § 9.1–9.5: develop @ `967c4fd2`. Alt er lest, ikke kjørt)
-eier: fabel (plan) — orkestrator gater; Kenneth har besvart B89–B91 (2026-11-24) og B110 (2026-11-30); B92–B98, B111, B112 og B114–B118 (2026-12-02); åpent: B113 (§ 10)
+eier: fabel (plan) — orkestrator gater; Kenneth har besvart B89–B91 (2026-11-24) og B110 (2026-11-30); B92–B98 og B111–B118 (2026-12-02); åpent: geofence-specens B1–B7, B9, B10 og B119 (§ 10)
 status: 🟡 2026-12-02, revisjon 3 — målt på nytt og utvidet etter Kenneths ordre 2026-12-02 (dagskort-modus, GPS-dag med få trykk, PSI). FORSLAG; ingenting er bestilt eller bygget. «Mobil venter på web» (2026-11-20) er lest som oppfylt av Kenneths ord 2026-12-02 («Vi mangler dette på telefon»).
 ---
 
@@ -58,7 +58,8 @@ Kortet er stedet (prosjekt, byggeplass, underprosjekt), og aktiviteten er hva so
 
 **Kenneths svar:** B89 ja, B90 ja for alle fem regler, B91 ja (2026-11-24); B110 ja (2026-11-30).
 **Svar 2026-12-02:** B92–B98, B111, B112 og B114–B118 (§ 5, § 9.4, § 10). Attestering skjer pr. dag (B118); koden
-attesterer i dag pr. rad og kort, og rettingen står i BACKLOG. **Åpent:** B113.
+attesterer i dag pr. rad og kort, og rettingen står i BACKLOG. B113 ja: posisjon i bakgrunnen kommer i et nytt
+app-bygg, høyst tre bygg, prod når timer er ferdig (§ 6.1). **Åpent:** geofence-specens B1–B7, B9, B10 og B119 (§ 10).
 
 ## 1. Eksempeldagen — brukes i hele planen
 
@@ -393,9 +394,8 @@ migreringene er kjørt i prod.
 
 ### 4.5 Utenfor denne planen
 
-- Automatisk avreise og ankomst med posisjon i bakgrunnen
-  ([timer-geofence-avreise-ankomst-spec.md](timer-geofence-avreise-ankomst-spec.md), utkast). Krever nytt app-bygg
-  (EAS) og tillatelsen «alltid». Står som G5 i § 6 og bestilles bare ved **B113** ja.
+- Det geofence-specen holder utenfor (§ 9 der): kontinuerlig sporing, automatisk «Start dag» og «Slutt dag»,
+  leder-visning av hendelsene. Automatisk avreise og ankomst som *forslag* er med som G5 (B113 ja, § 6).
 - En egen knapp for «ny jobb» underveis i dagen uten å bytte byggeplass. Delingen gjøres i «Bekreft dagen» (§ 4.2).
 - Mellom-raden for forflytning (L4-B og L4-C, MG14).
 
@@ -430,7 +430,13 @@ dagens "start dag"»*.
   innsjekken i kø med telefonens tidspunkt. Serveren bruker i dag sin egen klokke (`mannskap.ts:217`), så P1 krever
   at `sjekkInn` tar imot tidspunktet. Mangler signaturen, åpner kortet PSI-en (krever nett, PS1).
 - **Tilstedeværelse ≠ lønnstid** står (PS5). Innsjekken endrer ingen timer.
-- **P2 — geofence håndheves** (PS7) ligger i BACKLOG til timer er ferdig (B115).
+- **P2 — geofence håndheves** (PS7) ligger i BACKLOG til timer er ferdig (B115). Målt 2026-12-02: P2 deler ikke
+  bygget med G5. Utredningen sender telefonens posisjon i det innsjekken skjer, mens appen er åpen, og serveren regner
+  avstanden ([psi-geofence-handhevning-utredning.md](psi-geofence-handhevning-utredning.md) § (b)). Det bruker
+  tillatelsen appen har (`requestForegroundPermissionsAsync`), ikke bakgrunn. P2 går derfor som OTA + server-deploy
+  når den tas opp.
+- **PSI trenger ikke noe nytt i bygget.** P0 og P1 er TypeScript. Er de levert før testbygg 1, er de med; ellers når
+  de bygget som OTA. Arbeideren merker ingen forskjell (§ 6.1).
 
 ## 5. Spørsmål til Kenneth
 
@@ -521,18 +527,54 @@ ordre eller venter på svar.
 | **G4** | GPS-dagen med få trykk (§ 4.6): «Slutt dag» åpner kortene, forvalg pr. prosjekt, «Bekreft og send» med beskrivelseskravet (B111 ja), knappen «Samme som sist» (B112 ja) | `apps/mobile` | G2, S0 | Ingen | OTA | Virker; sendes ved synk | Bakgrunn (G5), PSI (P1) |
 | **P1** | PSI-status og § 15-innsjekk ved «Start dag» og «Ankommet» (§ 4.7, B114 ja); innsjekk i kø uten nett med telefonens tidspunkt | `apps/mobile`, `apps/api` (`sjekkInn` tar tidspunkt) | P0, G4 | Ingen | OTA + server-deploy | Innsjekk i kø; PSI-signering krever nett | Håndheving (P2) |
 | **G3** | Merke i attesteringen for tid foreslått av telefonen og tid rettet av arbeideren (B91 ja) | `apps/mobile`, `apps/web` | G2 | Ingen | OTA + web-deploy | — | Linjer ført før leveransen |
-| **G5** | Posisjon i bakgrunnen og automatisk avreise og ankomst. Bare ved **B113** ja (åpent); krever at geofence-spec B1–B10 er besvart | `apps/mobile` (native) | G4, **B113** | Ingen | **EAS-bygg** | — | — |
+| **G5** | B113 ja: posisjon i bakgrunnen gir avreise og ankomst som *forslag* i GPS-dagen, etter [geofence-specen](timer-geofence-avreise-ankomst-spec.md) og dens G1–G4: bryter pr. ansatt og samtykkelogg (server og web), native oppsett, innstilling i appen, kobling til reisekjeden (`samleDagsforslagInput`, `apps/mobile/src/services/dagsforslagInput.ts:85`; `sekvenserReisekjede`, `packages/shared/src/utils/reiseKjede.ts:48`) | `apps/mobile` (native + TS), `apps/api`, `apps/web`, `packages/db` | G4, specens B1–B7, B9, B10 | **Ja:** kolonner på `OrganizationMember` og tabellen `GeofenceSamtykkeLogg` (specens § 5.2; finnes ikke i `packages/db/prisma/schema.prisma`) | **Testbygg 1** for det native (§ 6.1); resten OTA + server- og web-deploy | Hendelsene lagres bare lokalt; forslaget virker uten nett | Det specen holder utenfor (§ 4.5) |
 
-- **Ingen leveranse krever migrering på serveren.** Kolonnene finnes (`kortId`, `attestertStatus`, `tidKilde`,
+- **Bare G5 krever migrering på serveren** (specens § 5.2, i `packages/db`, B9). For resten finnes kolonnene (`kortId`, `attestertStatus`, `tidKilde`,
   `aktivitetId`). Telefonens lokale database endres av kode i appen (`M/src/db/migreringer.ts`).
-- **Bare G5 krever nytt app-bygg (EAS).** P2 (geofence for PSI) ligger i BACKLOG til timer er ferdig (B115). Resten er TypeScript og går som OTA så lenge det native laget ikke
-  endres (`apps/mobile/app.config.js:59-77`).
+- **Bare G5 krever nytt app-bygg (EAS).** PSI trenger det ikke, heller ikke P2 når den tas opp (§ 4.7). Resten er
+  TypeScript og går som OTA så lenge det native laget ikke endres (`apps/mobile/app.config.js:59-77`). Byggene: § 6.1.
 - **W-B93 er Kenneths vedtak 2026-12-02** og bestilles som kode av orkestrator. **V0 og P0 er hull, ikke funksjon;** V0 er levert av w5 (`c2a2f4f5`, til gate). V0 står først fordi hver dag telefonen sender på nytt, kan fjerne «attestert».
   P0 er en linje.
 - **S0 før M4 og D1,** så telefonen bruker de samme reglene for tall og forvalg som web i stedet for en tredje kopi.
 - **D1 etter M4,** fordi vinduene (§ 9) bygges én gang og brukes i begge moduser. **M5 etter D1,** fordi «Del opp»
   skal være likt i begge.
 - **G4 etter G2,** fordi få trykk bare gir mening når forslaget alt har riktige kort.
+
+### 6.1 App-bygg (EAS) — høyst tre
+
+> **Kenneth 2026-12-02, ordrett:** *«Du må vurdere, vi lager nytt EAS bygg. Helst skal bygget inneholdepossisjon i
+> bakgrunnen og psi. Vi kan lage tre EAS bygg om vi trenger, to på test og en på prod, men da skal timer være ferdig
+> før vi tar eas til prod»*
+
+**Målt 2026-12-02 (lest, ikke kjørt):**
+
+| Hva | I dag | Kilde |
+|---|---|---|
+| Posisjon | `expo-location` ~19.0.8. Plugin-teksten gjelder bare bilder: «SiteDoc trenger tilgang til posisjonen din for GPS-tagging av bilder.» | `apps/mobile/package.json:41`, `apps/mobile/app.json` (`plugins`) |
+| Bakgrunn | Av. Ingen `isIosBackgroundLocationEnabled` eller `isAndroidBackgroundLocationEnabled`; Android har bare `ACCESS_COARSE_LOCATION` og `ACCESS_FINE_LOCATION` | `apps/mobile/app.json` |
+| Bakgrunnsoppgaver | `expo-task-manager` er ikke installert. Ingen `startGeofencingAsync` eller `startLocationUpdatesAsync`. Alle åtte posisjonskall ber om tillatelse bare mens appen er åpen (`requestForegroundPermissionsAsync`, bl.a. `apps/mobile/src/hooks/useArbeidsdag.ts:62`) | `apps/mobile/package.json`, `apps/mobile/src`, `apps/mobile/app` |
+| Varsler | `expo-notifications` er ikke installert (`apps/mobile/src/services/timerSync.ts:712`). Ingen leveranse i § 6 trenger det | — |
+| Versjon for OTA | `runtimeVersion: "1"`, fast streng som økes ved enhver native endring | `apps/mobile/app.config.js`, [eas-build-veileder.md](eas-build-veileder.md) § runtimeVersion-bump |
+| Testbygg | «Internal distribution» utløper etter om lag 30 dager | [eas-build-veileder.md](eas-build-veileder.md) (logg september 2026) |
+| OTA | Publiseres fra hovedtreet (develop), `--platform ios` | [DEPLOY-RUNBOK.md](DEPLOY-RUNBOK.md) steg 4 |
+
+**Byggene:**
+
+| Bygg | Profil | Native innhold | Når | Hvem |
+|---|---|---|---|---|
+| **Testbygg 1** | `test` | (1) `expo-task-manager`. (2) `expo-location`-plugin med `isIosBackgroundLocationEnabled: true`, `isAndroidBackgroundLocationEnabled: true`, `isAndroidForegroundServiceEnabled: false` (specens § 2.2). (3) Nye tekster for «mens appen er i bruk» og «alltid» som sier hva og hvorfor: timer, PSI og bilder (specens § 6). (4) `runtimeVersion` «1» → «2» | Når G5s native del (specens G2) er gatet. Etter P1 i rekkefølgen, så bygget har både bakgrunn og PSI | Kenneth fyrer |
+| **Testbygg 2** (reserve) | `test` | Det testen av bygg 1 viste var feil eller manglet natively (tekst, Android). Uten native endring er det samme innhold og samme `runtimeVersion` | Bare hvis G5-testen krever native retting, eller testbygg 1 utløper før prodbygget | Kenneth |
+| **Prodbygg** | `production` | Det samme som siste testbygg | Når hele rekkefølgen i § 6 er levert og testet på test, og server og web er deployet til prod først | Kenneth |
+
+**OTA før og etter:**
+- **Før testbygg 1:** alle rader i § 6 unntatt G5s native del er TypeScript og går som OTA til test-appen (runtime «1»).
+- **Fra testbygg 1:** `runtimeVersion: "2"` står på develop. OTA til test-kanalen når bare testbygg 1 og nyere.
+  G5s TypeScript (bakgrunnsoppgaven, innstillingen, koblingen) går som OTA på bygget. Koden sjekker
+  `TaskManager.isAvailableAsync()` og viser «Krever oppdatert app» på eldre bygg (specens § 2.2).
+- **🔴 Prod fra økningen til prodbygget:** prod-appen har runtime «1». Når `runtimeVersion: "2"` står i hovedtreet,
+  publiserer `eas update` for runtime «2», og prod-telefonene får ingen OTA før prodbygget er installert (Expo-regel,
+  ikke kjørt). Retting som må ut i prod, publiseres før økningen merges (B119).
+- **Etter prodbygget:** OTA som i dag.
 
 ## 7. Forholdet til eldre planer
 
@@ -764,17 +806,96 @@ M5 (`apps/api/src/routes/timer/dagsseddel.ts:12394, 12701`). M5 gjelder begge mo
 | **B111** | «Bekreft og send» i ett trykk | **Ja**, med samme beskrivelseskrav som B97 | G4 (§ 4.6); «Lagre som kladd» står som valg |
 | **B112** | «Samme som sist» for «Hva gjorde du?» | **Ja** (knapp) | G4, M4, D1 |
 | **B114** | PSI og innsjekk i samme trykk som «Start dag» | **Ja** | P1 (§ 4.7) |
-| **B115** | Geofence for PSI | **Til BACKLOG** til timer er ferdig | P2 er tatt ut av § 6 |
+| **B113** | Posisjon i bakgrunnen | **Ja**, i nytt app-bygg; høyst tre bygg, to på test og ett på prod, prod når timer er ferdig (ordrett i § 6.1) | G5, § 6.1 |
+| **B115** | Geofence for PSI | **Til BACKLOG** til timer er ferdig | P2 er tatt ut av § 6. Målt: P2 deler ikke bygget med G5 (§ 4.7), så B115 står |
 | **B116** | Slå sammen dagskort-rader til ett kort | **Nei** | Hver ny rad får eget kort: W-B116, D1 (§ 3.4) |
 | **B117** | Telefonen følger desimalregelen | **Ja** | S0 |
 | **B118** | Gjenåpning samlet eller pr. rad | **Pr. dag.** Attestering skjer pr. dag, ikke kort for kort | Vakten i `gjenaapneDagsseddel` står. At koden attesterer pr. rad og kort, er rettingen i BACKLOG |
 
-### B113 — Posisjon i bakgrunnen? (åpent)
+### Geofence-specen B1–B10 — kreves før G5 (åpne)
 
-Gjelder GPS-dagen. Kenneth skrev under B114: «vi har god kapasitet for nytt EAS-> Jeg trenger det». Orkestrator
-avklarer om det gjelder posisjon i bakgrunnen.
-- **I dag:** posisjon bare når appen er åpen (MS5). «Ankommet» kommer når arbeideren åpner appen.
-- **Ved ja:** G5 — automatisk avreise og ankomst. Krever EAS-bygg, tillatelsen «alltid» (som mange avslår) og svar på
-  B1–B10 i geofence-specen.
-- **Ved nei:** G4 gir tre trykk uten bakgrunn.
-- **Anbefaling: nei nå.** Ta det opp etter G4 er brukt en stund.
+Spørsmålene står i [timer-geofence-avreise-ankomst-spec.md](timer-geofence-avreise-ankomst-spec.md) § 10. B8 er
+besvart av byggerammen (§ 6.1). B1 og B9 låser kodingen; resten kan tas som anbefalt.
+
+**B1 — Bygges G5 for begge rettslige grunnlag, og avgjør en jurist grunnlaget før G5 slås på i prod?**
+- **I dag:** telefonen bruker ikke posisjon i bakgrunnen, så det trengs ikke noe grunnlag. Prosjektets egne docs
+  fraråder samtykke i arbeidsforhold (`mannskap.md:40`).
+- **Ved ja:** koden støtter samtykke (bryter i appen; å trekke det gir stopp og sletting) og kontrolltiltak (firmaet
+  drøfter med tillitsvalgte utenfor appen; appen lagrer at teksten ble vist), specens § 6.2–6.3. Firmaet velger
+  grunnlag i en tekst på `OrganizationSetting`.
+- **Ved nei:** Kenneth velger ett grunnlag nå, og den andre grenen bygges ikke.
+- **Anbefaling: ja.** Grunnlaget er et juridisk valg, og Fabel anbefaler ingen av dem. Det finnes ingen
+  personvernkonsekvensvurdering (DPIA), specens § 6.1.
+
+**B2 — Skal merket i attesteringen skille «målt i bakgrunnen» fra annen tid foreslått av telefonen?**
+- **I dag:** attestanten ser ikke at en arbeidstid kommer fra GPS-dagen (MG8). B91 ja gir merket «foreslått av
+  telefonen» (G3).
+- **Ved ja:** serveren får vite at tiden er målt i bakgrunnen (`tidKilde` «geofence»), og lederen ser forskjellen.
+- **Ved nei:** tid fra bakgrunnen får samme merke som annen tid foreslått av telefonen (G3). Kilden «geofence» blir
+  værende på telefonen (specens § 6.5).
+- **Anbefaling: nei.** Serveren får mindre opplysning om hvordan tiden ble målt, og B91 er oppfylt med G3.
+
+**B3 — Holder det med grunnlag og informasjonstekst pr. firma, uten en egen bryter for hele firmaet?**
+- **I dag:** ingen innstilling finnes.
+- **Ved ja:** firmaet fyller ut grunnlag og tekst på `OrganizationSetting`. Etter det kan bryteren slås på pr. ansatt
+  (specens § 5.2, § 6.4).
+- **Ved nei:** firmaet får i tillegg en bryter for hele firmaet som må stå på før noen ansatt kan slås på. Det gir ett
+  valg mer i web.
+- **Anbefaling: ja.**
+
+**B4 — Kan arbeideren alltid slå av i appen, også ved kontrolltiltak?**
+- **I dag:** ingen bakgrunn. Arbeideren styrer tillatelsen i telefonens innstillinger.
+- **Ved ja:** bryteren står alltid i appen. Slår arbeideren den av, stopper overvåkingen og de lokale hendelsene
+  slettes. Firmaet ser status i web.
+- **Ved nei:** bryteren skjules ved kontrolltiltak. Arbeideren kan likevel ta fra appen «alltid» i telefonens
+  innstillinger, så systemet må tåle «av» uansett.
+- **Anbefaling: ja.**
+
+**B5 — Slettes lokale hendelser senest etter 14 dager?**
+- **I dag:** besøk fra GPS-dagen slettes etter 14 dager (`RYDD_ETTER_MS`,
+  `apps/mobile/src/services/arbeidsdagBesok.ts:31`).
+- **Ved ja:** også hendelsene slettes senest etter 14 dager. Hovedregelen er sletting når serveren har bekreftet at
+  den har mottatt dagen (specens § 3.2).
+- **Ved nei:** Kenneth gir et kortere tall.
+- **Anbefaling: ja.** Én frist å forholde seg til.
+
+**B6 — Overvåkes en byggeplass med sone som en sirkel rundt sonen, minst 100 m?**
+- **I dag:** ingen overvåking. Telefonens geofence støtter bare sirkler (specens § 2.1).
+- **Ved ja:** sonen får en sirkel rundt seg. Avreise og ankomst kan bli foreslått litt tidlig eller sent, og
+  arbeideren retter forslaget.
+- **Ved nei:** byggeplasser med sone får ikke målt avreise og ankomst. Der virker GPS-dagen som i dag.
+- **Anbefaling: ja.**
+
+**B7 — Velges de høyst 20 stedene automatisk etter prioriteten i specen?**
+- **I dag:** ingen steder overvåkes. Telefonen tillater høyst 20 steder samtidig (iOS).
+- **Ved ja:** dagens oppmøtested først, så byggeplasser med timer de siste 14 dagene, så dagens prosjekter, så de
+  nærmeste i firmaet (specens § 2.1). Ingen ny skjerm.
+- **Ved nei:** arbeideren velger «mine steder» selv. Det gir en ny skjerm og flere trykk.
+- **Anbefaling: ja.**
+
+**B8 — Når fyres bygget?** Besvart av byggerammen 2026-12-02: testbygg 1 når G5s native del er gatet, og Kenneth
+fyrer (§ 6.1). Stilles ikke.
+
+**B9 — Legges bryteren og samtykkeloggen i kjernen (`packages/db`), ikke i timer-modulen?**
+- **I dag:** ingen tabell finnes.
+- **Ved ja:** kolonner på `OrganizationMember` og tabellen `GeofenceSamtykkeLogg` i `packages/db`. De gjelder
+  ansettelsen og personvernet. Migreringen legger bare til, og ingen data slettes.
+- **Ved nei:** tabellene legges i `db-timer` og eies av timer-modulen.
+- **Anbefaling: ja.**
+
+**B10 — Regnes ankomst og avreise på samme sted innen 10 minutter som ingen hendelse?**
+- **I dag:** GPS-dagen demper «Ankommet» i 30 minutter pr. byggeplass (`S1_DEMPING_MS`,
+  `apps/mobile/src/services/arbeidsdagBesok.ts:29`). Bakgrunnen har ingen demping, fordi den ikke finnes.
+- **Ved ja:** en bil som står i kanten av sirkelen, gir ikke falske hendelser. Et stopp under 10 minutter blir ikke
+  registrert.
+- **Ved nei:** Kenneth gir et annet tall. Et lavere tall gir doble hendelser i kanten, og et høyere mister korte stopp.
+- **Anbefaling: ja, 10 minutter.**
+
+### B119 — Prod-appen uten OTA fra testbygg 1 til prodbygget? (åpent)
+
+- **I dag:** en OTA når prod-telefonene i løpet av minutter.
+- **Ved ja:** testbygg 1 fyres så sent som mulig, når G5s native del er gatet, så perioden blir kort. Retting som må
+  ut i prod, publiseres før økningen til runtime «2» merges (§ 6.1).
+- **Ved nei:** økningen holdes på en egen branch til prodbygget, og test-OTA publiseres derfra. Det er en ny rutine
+  for OTA og er ikke målt.
+- **Anbefaling: ja.**
