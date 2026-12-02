@@ -124,7 +124,8 @@ psql -U kennethmyrhaug -d sitedoc -c "SELECT email, can_login FROM users WHERE e
 
 ## 5. Hva localhost IKKE dekker
 
-- **Mobil.** Egen løype — se [simulator-opus-oppkobling.md](simulator-opus-oppkobling.md) (simulator) og [dev-login-agent.md](dev-login-agent.md) § localhost-port-forward (mobil mot api-test via SSH-tunnel).
+- **Mobil i simulator mot lokaltest (Kenneth-vedtak 2026-12-02, opphever «ingen simulator» 2026-10-08 for timer):** launch-konfig `lokaltest` (API :3001 med `ENABLE_DEV_LOGIN`) + `lokaltest-mobil` (Metro :8081, Expo Go 54) i `.claude/launch.json` (lokal, ikke sporet). Appen åpnes med `exp://localhost:8081` i simulatoren (iPhone 17 Pro); dev-login-knappene logger inn testbrukerne i `sitedoc_lokaltest`. Hemmeligheten er lokal (bare lokaltest) og står i launch-konfigen, fordi launch-prosessen ikke får lese filer agenten har skrevet (`Operation not permitted`). Turbo må kjøre `--env-mode=loose` og `PORT=3001` settes eksplisitt, ellers filtreres variablene bort eller API-et tar 3100. Ingen OTA, ingen EAS. Telefon trengs fortsatt for GPS/geofence og endelig godkjenning.
+- **Mobil mot api-test.** Egen løype — se [simulator-opus-oppkobling.md](simulator-opus-oppkobling.md) (simulator) og [dev-login-agent.md](dev-login-agent.md) § localhost-port-forward (mobil mot api-test via SSH-tunnel).
 - **AI-søk / dokumentleser.** pgvector-forbeholdet i § 3 → `ftd_document_*`-tabellene er tomme lokalt.
 - **Migreringer.** Lokal DB er en test-kopi; nye migreringer kommer ikke automatisk. Etter schema-endring: ny restore (§ 3), eller `prisma migrate deploy` mot lokal.
 - **Edge-lag.** Cloudflare/cloudflared, delt postgres-tilkoblingskvote og container-topologi finnes kun på server — se [infrastruktur.md](infrastruktur.md) + [DOCKER-NOTES.md](../../docker/DOCKER-NOTES.md).

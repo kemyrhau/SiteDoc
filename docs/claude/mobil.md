@@ -558,8 +558,7 @@ Funksjonsendring med hjemmel (Kenneth 2026-11-06, «1 beholde»). Utkast-låsen
 - **Piltast-finjustering:** et punkt som dras/trykkes i Flytt blir «valgt» (`valgtPunktIndeks` fra
   `gest.dragIdx`); stripa viser fire piler (← ↑ ↓ →). Hvert trykk flytter punktet 1 skjermpiksel
   (`nudgePunkt`, px→prosent via siste viste bilde-rect); langt trykk gjentar (hold-repeat, 90 ms).
-- 🔴 **Verifisering: ingen simulator (Kenneth-vedtak 2026-10-08).** Simulator-sporet ble opphevet
-  («koster mer enn å teste selv»). Verifisert via rene tester + testbar logikk (gest-modell,
+- **Verifisering (2026-10-08):** ingen simulator for tegnings-/lupe-sporet («koster mer enn å teste selv»). *Opphevet for timer 2026-12-02 (Kenneth): simulator mot lokaltest, se [lokal-dev.md § 5](lokal-dev.md).* Verifisert via rene tester + testbar logikk (gest-modell,
   pan-sperre-predikat, lupe-geometri, nudge). Kenneth tester på telefon etter OTA.
 
 **RETUR 5 (2026-10-08) — bare siste punkt flyttes, usynlig lupe, piltastene ut:**
