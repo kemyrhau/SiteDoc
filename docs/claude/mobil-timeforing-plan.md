@@ -2,7 +2,7 @@
 name: mobil-timeforing-plan
 description: Plan for timeføring på telefonen i begge firmamoduser (prosjektkort og dagskort) så den virker likt med web, for GPS-dagen («Start dag» → «Slutt dag» → «Bekreft dagen») så den lager de samme kortene med få trykk, og for PSI og innsjekk. Dagens telefon er målt i § 2 (MW, MK, MP, MG, MS, PS, MD, GJ). Manuell føring står i § 3 (prosjektkort § 3.1–3.3, dagskort § 3.4), GPS-dagen og PSI i § 4, rekkefølgen med grenser pr. ordre i § 6, vinduene i § 9 og alle åpne spørsmål samlet i § 10. Ingen kode er bestilt.
 sist_verifisert_mot_kode: 2026-12-02 (hele § 2 og § 9.6 på nytt: develop @ `c56fcf97`, lik prod `d902fe78` i `apps` og `packages`; rader som bare har flyttet seg, har gamle linjenumre, se § 2. § 9.1–9.5: develop @ `967c4fd2`. Alt er lest, ikke kjørt)
-eier: fabel (plan) — orkestrator gater; Kenneth har besvart B89–B91 (2026-11-24) og B110 (2026-11-30); B92–B98, B111, B112 og B114–B118 (2026-12-02); åpent: B113 (§ 10)
+eier: fabel (plan) — orkestrator gater; Kenneth har besvart B89–B91 (2026-11-24) og B110 (2026-11-30); B92–B98 og B111–B118 (2026-12-02); åpent: geofence-specens B1–B7, B9, B10 og B119 (§ 10)
 status: 🟡 2026-12-02, revisjon 3 — målt på nytt og utvidet etter Kenneths ordre 2026-12-02 (dagskort-modus, GPS-dag med få trykk, PSI). FORSLAG; ingenting er bestilt eller bygget. «Mobil venter på web» (2026-11-20) er lest som oppfylt av Kenneths ord 2026-12-02 («Vi mangler dette på telefon»).
 ---
 
@@ -58,7 +58,8 @@ Kortet er stedet (prosjekt, byggeplass, underprosjekt), og aktiviteten er hva so
 
 **Kenneths svar:** B89 ja, B90 ja for alle fem regler, B91 ja (2026-11-24); B110 ja (2026-11-30).
 **Svar 2026-12-02:** B92–B98, B111, B112 og B114–B118 (§ 5, § 9.4, § 10). Attestering skjer pr. dag (B118); koden
-attesterer i dag pr. rad og kort, og rettingen står i BACKLOG. **Åpent:** B113.
+attesterer i dag pr. rad og kort, og rettingen står i BACKLOG. B113 ja: posisjon i bakgrunnen kommer i et nytt
+app-bygg, høyst tre bygg, prod når timer er ferdig (§ 6.1). **Åpent:** geofence-specens B1–B7, B9, B10 og B119 (§ 10).
 
 ## 1. Eksempeldagen — brukes i hele planen
 
@@ -393,9 +394,8 @@ migreringene er kjørt i prod.
 
 ### 4.5 Utenfor denne planen
 
-- Automatisk avreise og ankomst med posisjon i bakgrunnen
-  ([timer-geofence-avreise-ankomst-spec.md](timer-geofence-avreise-ankomst-spec.md), utkast). Krever nytt app-bygg
-  (EAS) og tillatelsen «alltid». Står som G5 i § 6 og bestilles bare ved **B113** ja.
+- Det geofence-specen holder utenfor (§ 9 der): kontinuerlig sporing, automatisk «Start dag» og «Slutt dag»,
+  leder-visning av hendelsene. Automatisk avreise og ankomst som *forslag* er med som G5 (B113 ja, § 6).
 - En egen knapp for «ny jobb» underveis i dagen uten å bytte byggeplass. Delingen gjøres i «Bekreft dagen» (§ 4.2).
 - Mellom-raden for forflytning (L4-B og L4-C, MG14).
 
@@ -413,7 +413,7 @@ dagens "start dag"»*.
 | 1 | «Start dag» | Én posisjon; arbeidsdag og besøk 1 lokalt (MS2) |
 | — | (kjører til byggeplass B) | «Ankommet B?» ved neste visning; «Ja» = ett trykk pr. bytte (MS3) |
 | 2 | «Slutt dag» | «Bekreft dagen» åpnes med ett kort pr. besøk (G2). Lønnsart og aktivitet er sist brukt på prosjektet (forvalg fra S0); knappen «Samme som sist» fyller «Hva gjorde du?» (B112 ja) |
-| 3 | «Bekreft og send» | Kontroll som i dag (MS8) pluss beskrivelseskravet (B111 ja, se B97), og dagen står som sendt; den når serveren ved neste synk |
+| 3 | «Bekreft og send» | Kontroll som i dag (MS8), og dagen står som sendt; den når serveren ved neste synk (B111 ja; serverens regler uendret) |
 
 - **Utkastet** lagres lokalt mens dagen pågår og mens «Bekreft dagen» er åpen (MS7). Ingenting sendes før trykk 3.
 - **Arbeidsdagen og besøkene** sendes fortsatt aldri (MS4); bare linjene gjør det.
@@ -430,7 +430,13 @@ dagens "start dag"»*.
   innsjekken i kø med telefonens tidspunkt. Serveren bruker i dag sin egen klokke (`mannskap.ts:217`), så P1 krever
   at `sjekkInn` tar imot tidspunktet. Mangler signaturen, åpner kortet PSI-en (krever nett, PS1).
 - **Tilstedeværelse ≠ lønnstid** står (PS5). Innsjekken endrer ingen timer.
-- **P2 — geofence håndheves** (PS7) ligger i BACKLOG til timer er ferdig (B115).
+- **P2 — geofence håndheves** (PS7) ligger i BACKLOG til timer er ferdig (B115). Målt 2026-12-02: P2 deler ikke
+  bygget med G5. Utredningen sender telefonens posisjon i det innsjekken skjer, mens appen er åpen, og serveren regner
+  avstanden ([psi-geofence-handhevning-utredning.md](psi-geofence-handhevning-utredning.md) § (b)). Det bruker
+  tillatelsen appen har (`requestForegroundPermissionsAsync`), ikke bakgrunn. P2 går derfor som OTA + server-deploy
+  når den tas opp.
+- **PSI trenger ikke noe nytt i bygget.** P0 og P1 er TypeScript. Er de levert før testbygg 1, er de med; ellers når
+  de bygget som OTA. Arbeideren merker ingen forskjell (§ 6.1).
 
 ## 5. Spørsmål til Kenneth
 
@@ -507,32 +513,67 @@ ordre eller venter på svar.
 | **V0** (hull) | `syncBatch` skriver aldri om, sletter eller nullstiller en attestert eller erstattet rad (AV2). Test: returnert dag med én attestert linje sendt på nytt fra telefonen; linja står som «attestert» med snapshot | `apps/api` | — | Ingen | Server-deploy; eldre apper tåler svaret | — | PC-prosedyrene (W-B93), de fem reglene (M1) |
 | **W-B93** (web + server; bestilt 2026-12-02) | B93 ja (§ 5): felles vakt mot attestert og erstattet rad i alle rad-prosedyrene (AV1); ingen blyant og søppelkasse på attestert linje på web; knappene følger serveren. Gjenåpning står som i dag, pr. dag (B118) | `apps/api`, `apps/web` | V0 | Ingen | Server- og web-deploy | — | Telefonens knapper (M2); attestering pr. dag (BACKLOG) |
 | **W-B116** (web + server) | B116 nei: en ny rad i dagskort-modus får eget kort. I dag sender webens dagskort-vindu ingen kort-id, og serveren gir raden regel 3 (eldste kort med samme nøkkel, `apps/api/src/services/timer/kortId.ts:276-292`); `syncBatch` gjør det samme (`sikreKortId`). Maskin, tillegg og utlegg som er koblet til en timerad, følger timeradens kort. Rader som alt er slått sammen, står | `apps/api`, `apps/web` | — | Ingen | Server- og web-deploy | — | Telefonen (D1) |
-| **W-B97** (web + server) | B97 ja: reise og tillegg uten prosjekt også i prosjektkort-modus, med påkrevd beskrivelse på linja; i dag bare i dagskort (`apps/web/src/app/dashbord/timer/[id]/ReiseKort.tsx:225, 314-318` `tillatUtenProsjekt`; `validerUtenProsjekt` `packages/shared/src/utils/utenProsjekt.ts:47`) | `apps/api`, `apps/web`, `packages/shared` | — | Ingen (kolonnene er nullbare) | Server- og web-deploy | — | Telefonen (M4, D1) |
 | **P0** (hull) | Hjem leser `status` for modulene; PSI-kortet og innsjekken vises der PSI er aktiv (PS2). 3D-flagget på samme linje rettes og meldes | `apps/mobile` | — | Ingen | OTA | Uendret | Ny PSI-funksjon (P1) |
 | **S0** | Tallformat, forvalg og kortmalens data flyttes til `packages/shared` (GJ4, GJ5, GJ7). Web bytter import; ingen synlig endring på web | `packages/shared`, `apps/web` | — | Ingen | Web-deploy | — | Bruk på telefonen (D1, M4, G4) |
 | **M8** | Kostnad på rett kort i prosjektkort-modus (§ 3.1). Test: tillegg ført i kort 2 står i kort 2 etter synk | `apps/mobile` | — | Ingen | OTA | Virker | Dagskort (D1) |
 | **M2 + M1** | M2: telefonen viser linjas status og «Korrigert av» (= w15gm); pull-svaret bærer «korrigert av». M2 viser også at en attestert linje er stengt (ingen blyant, ingen søppelkasse), og «Gjenåpne» følger W-B93. M1: de fem reglene i § 3.3 for telefonen og én felles statustabell for `send` og synken | `apps/mobile`, `apps/api`, `packages/shared` | V0, W-B93 | Ingen på server; én lokal kolonne | OTA + server-deploy samme dag | Status vises fra siste synk | Dagskort-felt (D1) |
 | **M3 + G1** | Reisen i jobbens kort (= w12m), deling over midnatt, maskin uten fra–til i begge moduser (B98 ja); GPS-forslaget legger reisen i jobbens kort | `apps/mobile` | Migreringene i MG6 kjørt i prod | Ingen | OTA | Virker | Ny reise i dagskort (D1) |
-| **M4 (+ AK1)** | Kortet som skjema i prosjektkort-modus (§ 3.1 steg 1–14, § 9), med forvalg og kortmal fra S0; tillegg og utlegg uten timerad-velger (B94 nei), kvittering påkrevd (B95 ja), reise og tillegg uten prosjekt med påkrevd beskrivelse (B97 ja). AK1 (B92 ja): aktiviteten i kortets hode, og dagens hode summerer kortene i begge moduser | `apps/mobile` (+ `apps/web`, `apps/api` for AK1) | S0, M3, M8, W-B97 | Ingen | OTA (+ server-deploy for AK1) | Virker | Dagskort (D1), Del opp (M5) |
+| **M4 (+ AK1)** | Kortet som skjema i prosjektkort-modus (§ 3.1 steg 1–14, § 9), med forvalg og kortmal fra S0; tillegg og utlegg uten timerad-velger (B94 nei), kvittering påkrevd (B95 ja). AK1 (B92 ja): aktiviteten i kortets hode, og dagens hode summerer kortene i begge moduser | `apps/mobile` (+ `apps/web`, `apps/api` for AK1) | S0, M3, M8 | Ingen | OTA (+ server-deploy for AK1) | Virker | Dagskort (D1), Del opp (M5), «Uten prosjekt» (bare dagskort-modus, B97) |
 | **D1** | Dagskort-modus som web (§ 3.4): «+ Reise», vare, tillegg og utlegg med timerad-velger og «Føres mot», gruppen «Uten prosjekt», samme vinduer som M4 (B96 ja); hver ny rad får eget kort lokalt (B116 nei) | `apps/mobile` | M4 (samme vinduer), S0, W-B116 | Ingen | OTA | Virker, unntatt synket vare | Fravær på PC |
 | **M5** | «Del opp» som kortene A og B i **begge** moduser (§ 9.6), lokalt; synken logger `del_jobb`; ✂ fases ut; `splittRad`/`splittRadEier` kan fjernes | `apps/mobile`, `apps/api` (synk) | M4, D1 | Ingen; ny lokal tabell for angre | OTA + server-deploy | Virker, unntatt synket vare | — |
 | **M6, M7** | M6: slett viser hva som slettes; kladd i dagskort legger slettemarkør (MP19). M7: endre, slette og flytte vare uten nett i kø | `apps/mobile` | M4 | Ingen | OTA | M7 er selve formålet | — |
 | **G2** | GPS-dagen som kort: ett kort pr. besøk (§ 4.3); kortene er M4-skjemaet; et GPS-kort gjenbruker aldri et kort som står på dagen (MG13) | `apps/mobile` | M4, G1 | Ingen | OTA | Virker | Få trykk (G4) |
-| **G4** | GPS-dagen med få trykk (§ 4.6): «Slutt dag» åpner kortene, forvalg pr. prosjekt, «Bekreft og send» med beskrivelseskravet (B111 ja), knappen «Samme som sist» (B112 ja) | `apps/mobile` | G2, S0 | Ingen | OTA | Virker; sendes ved synk | Bakgrunn (G5), PSI (P1) |
+| **G4** | GPS-dagen med få trykk (§ 4.6): «Slutt dag» åpner kortene, forvalg pr. prosjekt, «Bekreft og send» (B111 ja), knappen «Samme som sist» (B112 ja) | `apps/mobile` | G2, S0 | Ingen | OTA | Virker; sendes ved synk | Bakgrunn (G5), PSI (P1) |
 | **P1** | PSI-status og § 15-innsjekk ved «Start dag» og «Ankommet» (§ 4.7, B114 ja); innsjekk i kø uten nett med telefonens tidspunkt | `apps/mobile`, `apps/api` (`sjekkInn` tar tidspunkt) | P0, G4 | Ingen | OTA + server-deploy | Innsjekk i kø; PSI-signering krever nett | Håndheving (P2) |
 | **G3** | Merke i attesteringen for tid foreslått av telefonen og tid rettet av arbeideren (B91 ja) | `apps/mobile`, `apps/web` | G2 | Ingen | OTA + web-deploy | — | Linjer ført før leveransen |
-| **G5** | Posisjon i bakgrunnen og automatisk avreise og ankomst. Bare ved **B113** ja (åpent); krever at geofence-spec B1–B10 er besvart | `apps/mobile` (native) | G4, **B113** | Ingen | **EAS-bygg** | — | — |
+| **G5** | B113 ja: posisjon i bakgrunnen gir avreise og ankomst som *forslag* i GPS-dagen, etter [geofence-specen](timer-geofence-avreise-ankomst-spec.md) og dens G1–G4: bryter pr. ansatt og samtykkelogg (server og web), native oppsett, innstilling i appen, kobling til reisekjeden (`samleDagsforslagInput`, `apps/mobile/src/services/dagsforslagInput.ts:85`; `sekvenserReisekjede`, `packages/shared/src/utils/reiseKjede.ts:48`) | `apps/mobile` (native + TS), `apps/api`, `apps/web`, `packages/db` | G4, specens B1–B7, B9, B10 | **Ja:** kolonner på `OrganizationMember` og tabellen `GeofenceSamtykkeLogg` (specens § 5.2; finnes ikke i `packages/db/prisma/schema.prisma`) | **Testbygg 1** for det native (§ 6.1); resten OTA + server- og web-deploy | Hendelsene lagres bare lokalt; forslaget virker uten nett | Det specen holder utenfor (§ 4.5) |
 
-- **Ingen leveranse krever migrering på serveren.** Kolonnene finnes (`kortId`, `attestertStatus`, `tidKilde`,
+- **Bare G5 krever migrering på serveren** (specens § 5.2, i `packages/db`, B9). For resten finnes kolonnene (`kortId`, `attestertStatus`, `tidKilde`,
   `aktivitetId`). Telefonens lokale database endres av kode i appen (`M/src/db/migreringer.ts`).
-- **Bare G5 krever nytt app-bygg (EAS).** P2 (geofence for PSI) ligger i BACKLOG til timer er ferdig (B115). Resten er TypeScript og går som OTA så lenge det native laget ikke
-  endres (`apps/mobile/app.config.js:59-77`).
+- **Bare G5 krever nytt app-bygg (EAS).** PSI trenger det ikke, heller ikke P2 når den tas opp (§ 4.7). Resten er
+  TypeScript og går som OTA så lenge det native laget ikke endres (`apps/mobile/app.config.js:59-77`). Byggene: § 6.1.
 - **W-B93 er Kenneths vedtak 2026-12-02** og bestilles som kode av orkestrator. **V0 og P0 er hull, ikke funksjon;** V0 er levert av w5 (`c2a2f4f5`, til gate). V0 står først fordi hver dag telefonen sender på nytt, kan fjerne «attestert».
   P0 er en linje.
 - **S0 før M4 og D1,** så telefonen bruker de samme reglene for tall og forvalg som web i stedet for en tredje kopi.
 - **D1 etter M4,** fordi vinduene (§ 9) bygges én gang og brukes i begge moduser. **M5 etter D1,** fordi «Del opp»
   skal være likt i begge.
 - **G4 etter G2,** fordi få trykk bare gir mening når forslaget alt har riktige kort.
+
+### 6.1 App-bygg (EAS) — høyst tre
+
+> **Kenneth 2026-12-02, ordrett:** *«Du må vurdere, vi lager nytt EAS bygg. Helst skal bygget inneholdepossisjon i
+> bakgrunnen og psi. Vi kan lage tre EAS bygg om vi trenger, to på test og en på prod, men da skal timer være ferdig
+> før vi tar eas til prod»*
+
+**Målt 2026-12-02 (lest, ikke kjørt):**
+
+| Hva | I dag | Kilde |
+|---|---|---|
+| Posisjon | `expo-location` ~19.0.8. Plugin-teksten gjelder bare bilder: «SiteDoc trenger tilgang til posisjonen din for GPS-tagging av bilder.» | `apps/mobile/package.json:41`, `apps/mobile/app.json` (`plugins`) |
+| Bakgrunn | Av. Ingen `isIosBackgroundLocationEnabled` eller `isAndroidBackgroundLocationEnabled`; Android har bare `ACCESS_COARSE_LOCATION` og `ACCESS_FINE_LOCATION` | `apps/mobile/app.json` |
+| Bakgrunnsoppgaver | `expo-task-manager` er ikke installert. Ingen `startGeofencingAsync` eller `startLocationUpdatesAsync`. Alle åtte posisjonskall ber om tillatelse bare mens appen er åpen (`requestForegroundPermissionsAsync`, bl.a. `apps/mobile/src/hooks/useArbeidsdag.ts:62`) | `apps/mobile/package.json`, `apps/mobile/src`, `apps/mobile/app` |
+| Varsler | `expo-notifications` er ikke installert (`apps/mobile/src/services/timerSync.ts:712`). Ingen leveranse i § 6 trenger det | — |
+| Versjon for OTA | `runtimeVersion: "1"`, fast streng som økes ved enhver native endring | `apps/mobile/app.config.js`, [eas-build-veileder.md](eas-build-veileder.md) § runtimeVersion-bump |
+| Testbygg | «Internal distribution» utløper etter om lag 30 dager | [eas-build-veileder.md](eas-build-veileder.md) (logg september 2026) |
+| OTA | Publiseres fra hovedtreet (develop), `--platform ios` | [DEPLOY-RUNBOK.md](DEPLOY-RUNBOK.md) steg 4 |
+
+**Byggene:**
+
+| Bygg | Profil | Native innhold | Når | Hvem |
+|---|---|---|---|---|
+| **Testbygg 1** | `test` | (1) `expo-task-manager`. (2) `expo-location`-plugin med `isIosBackgroundLocationEnabled: true`, `isAndroidBackgroundLocationEnabled: true`, `isAndroidForegroundServiceEnabled: false` (specens § 2.2). (3) Nye tekster for «mens appen er i bruk» og «alltid» som sier hva og hvorfor: timer, PSI og bilder (specens § 6). (4) `runtimeVersion` «1» → «2» | Når G5s native del (specens G2) er gatet. Etter P1 i rekkefølgen, så bygget har både bakgrunn og PSI | Kenneth fyrer |
+| **Testbygg 2** (reserve) | `test` | Det testen av bygg 1 viste var feil eller manglet natively (tekst, Android). Uten native endring er det samme innhold og samme `runtimeVersion` | Bare hvis G5-testen krever native retting, eller testbygg 1 utløper før prodbygget | Kenneth |
+| **Prodbygg** | `production` | Det samme som siste testbygg | Når hele rekkefølgen i § 6 er levert og testet på test, og server og web er deployet til prod først | Kenneth |
+
+**OTA før og etter:**
+- **Før testbygg 1:** alle rader i § 6 unntatt G5s native del er TypeScript og går som OTA til test-appen (runtime «1»).
+- **Fra testbygg 1:** `runtimeVersion: "2"` står på develop. OTA til test-kanalen når bare testbygg 1 og nyere.
+  G5s TypeScript (bakgrunnsoppgaven, innstillingen, koblingen) går som OTA på bygget. Koden sjekker
+  `TaskManager.isAvailableAsync()` og viser «Krever oppdatert app» på eldre bygg (specens § 2.2).
+- **🔴 Prod fra økningen til prodbygget:** prod-appen har runtime «1». Når `runtimeVersion: "2"` står i hovedtreet,
+  publiserer `eas update` for runtime «2», og prod-telefonene får ingen OTA før prodbygget er installert (Expo-regel,
+  ikke kjørt). Retting som må ut i prod, publiseres før økningen merges (B119).
+- **Etter prodbygget:** OTA som i dag.
 
 ## 7. Forholdet til eldre planer
 
@@ -635,7 +676,7 @@ viser «+ Vare» også på prosjektgruppa i dagskort-modus (`P:1155-1170`, runde
 |---|---|---|---|---|
 | Prosjekt, byggeplass, underprosjekt | Låst fra kortet | Tillegget hører til kortet (M8, MK5) | `P:6358-6809` (`TilleggRadDialog`); sted `P:6663` (`RadStedFelt`) | Prosjekt låst + `KortLaasFelt` (`TD/TilleggSeksjon.tsx:625-633`) |
 | Timerad | Dagskort: valg «Ingen timerad» / kortets rader / reiser. Prosjektkort: ingen velger, kortet er koblingen (B94 nei) | `prosjektkrav` `prosjekt` / `prosjekt_og_timerad` / `ingen` (`SK/tilleggProsjektkrav.ts:14`); server `krevTimeradForTilleggstype` (`D:3148`, brukt `D:8509`, `D:8664`) gjelder dagskort | `P:6438`, `P:6584`, `P:6792` | **Mangler** |
-| Uten prosjekt | Bare tillegg med `prosjektkrav = ingen` | `validerUtenProsjekt` (`SK/utenProsjekt.ts:47`, `D:3542`); vedtak pkt 10, begge moduser med påkrevd beskrivelse (B97 ja) | — | **Mangler** |
+| Uten prosjekt | Bare tillegg med `prosjektkrav = ingen` | `validerUtenProsjekt` (`SK/utenProsjekt.ts:47`, `D:3542`); vedtak pkt 10, dagskort-modus (B97: som i dag) | — | **Mangler** (D1) |
 | Tillegg | Søk + liste, enhet eller «avhuking» til høyre | — | — | Egen helside-velger (linje 761-818) |
 | Antall | Tallfelt | Skjules for avhuking | — | Alltid vist (linje 648) |
 | Kommentar, bilde | Valgfritt | Bilde etter lagring på web; i kø på telefonen | `P:6458` | Finnes (linje 661-700) |
@@ -646,7 +687,7 @@ viser «+ Vare» også på prosjektgruppa i dagskort-modus (`P:1155-1170`, runde
 |---|---|---|---|---|
 | Prosjekt, byggeplass, underprosjekt | Låst fra kortet | Som tillegg | `P:7192-7517` (`UtleggRadDialog`) | Prosjekt låst (`TD/UtleggSeksjon.tsx:524`) |
 | Timerad | Dagskort: valg som for tillegg. Prosjektkort: kortet er koblingen (B94 nei) | Vedtak pkt 3: prosjekt påkrevd, timerad valgfri | `P:7225-7228` | **Mangler** |
-| Uten prosjekt | Bare når utlegget står på en reise uten prosjekt | Vedtak pkt 4, begge moduser (B97 ja); web viser da bare reiseradene (`P:7226`) | `P:7226` | **Mangler** |
+| Uten prosjekt | Bare når utlegget står på en reise uten prosjekt | Vedtak pkt 4, dagskort-modus (B97: som i dag); web viser da bare reiseradene (`P:7226`) | `P:7226` | **Mangler** (D1) |
 | Kategori | Søk + liste, ordning (Utlegg / Fakturert) til høyre | Ordningen stemples ved føring og kan ikke endres (`TD/UtleggSeksjon.tsx:59, 124-125`) | — | Finnes, med ordningspille (linje 87-99) |
 | Beløp | Tallfelt; skjules for «Fakturert» | `krevesBelop` | — | Finnes (linje 606-613) |
 | Kvittering | «Ta bilde · Velg fra galleri» | `kreverKvittering` (`SK/utleggOrdning.ts:86`). Telefon: påkrevd før lagring; web: etter; server: ikke kontrollert | `P:6458` | Finnes (linje 446-480, 615-616). Står (B95 ja) |
@@ -657,7 +698,7 @@ viser «+ Vare» også på prosjektgruppa i dagskort-modus (`P:1155-1170`, runde
 | Felt | Kilde | Regel | Web / server | Telefon i dag |
 |---|---|---|---|---|
 | Retning | Chips: Til byggeplass · Fra byggeplass · Annet kontor · Annet sted | — | `WR:298-299` (annet sted) | Tur, retur, overføring og annet kontor (`TD/ReiseKort.tsx:233-262`). **«Annet sted» mangler** |
-| Prosjekt | Nedtrekk, forslag = kortet du jobber på; føres i det kortet | «Uten prosjekt» lov i begge moduser, med påkrevd beskrivelse (`WR:314-318`, vedtak pkt 4, B97 ja) | `WR:314-318` | **Mangler** |
+| Prosjekt | Nedtrekk, forslag = kortet du jobber på; føres i det kortet | Dagskort: «Uten prosjekt» lov (`WR:314-318`, vedtak pkt 4; B97: som i dag) | `WR:314-318` | **Ikke et valg** i prosjektkort-modus; følger kortet. Dagskort: **Mangler** (D1) |
 | Fra → Til, kjøretid | Låst, regnet ut | — | — | Finnes (linje 265-335) |
 | Start, slutt, timer | Redigerbare | Over midnatt: deles ved 24:00 (`WR:98-102, 132`) | `WR:146` | **Bare resultat, ikke redigerbart; ingen midnattsdeling** |
 | Lønnsart | Låst («Føres som») | Under terskel: «Før som reisetid likevel» | `WR` (`timer.reiseKort.foresSom`, `forSomReisetidLikevel`) | **Mangler** |
@@ -679,7 +720,7 @@ er besvart i B94–B98 (§ 9.4).
 | **B94** | Skal tillegg og utlegg vise «Timerad» i prosjektkort-modus? | **Nei** | Prosjektkort-modus fører tillegget og utlegget på kortet; kortet er koblingen. Dagskort-modus får valget som web (D1) |
 | **B95** | Skal kvittering være påkrevd før «Før på kortet» for ordningen «Utlegg»? | **Ja** | Telefonen beholder sperren (`kreverKvittering`, `SK/utleggOrdning.ts:86`); web lagrer og merker «mangler kvittering». Flatene er ulike med vilje |
 | **B96** | Skal telefonens dagskort-modus få «+ Maskin», «+ Vare», «+ Tillegg» og «+ Utlegg» på prosjektgruppa, som web? | **Ja** | Samme fire vinduer i begge moduser; prosjekt, byggeplass og underprosjekt foreslås fra gruppa (D1) |
-| **B97** | Reise og tillegg uten prosjekt også i prosjektkort-modus? | **Ja, med påkrevd beskrivelse** | Erstatter «bare dagskort» i vedtak pkt 4 og 10 ([vedtak-timer-web.md](vedtak-timer-web.md)). Web og server først (W-B97), telefonen i M4 og D1 |
+| **B97** | Reise og tillegg uten prosjekt også i prosjektkort-modus? | **Nei, som i dag** (Kenneth 2026-12-02: «B97 og B111, vi kan beholde slik det nå er på server, ingen endring») | Bare dagskort-modus; vedtak pkt 4 og 10 ([vedtak-timer-web.md](vedtak-timer-web.md)) står. Telefonen i D1 |
 | **B98** | Fjerne fra–til og mengde/enhet fra maskinvinduet på telefonen? | **Ja** | Bare antall timer med «høyst»; verdiene ligger i databasen, men vises ikke (M3) |
 
 ### 9.5 Leveranse
@@ -760,21 +801,100 @@ M5 (`apps/api/src/routes/timer/dagsseddel.ts:12394, 12701`). M5 gjelder begge mo
 |---|---|---|---|
 | **B92** | Én aktivitet pr. kort i kortets hode | **Ja**, og dagens hode summerer kortene i begge moduser | AK1 (§ 5) |
 | **B93** | Attestert linje stengt også på PC | **Ja** | W-B93, M1, M2 (§ 5) |
-| **B94–B98** | Vinduene | B94 nei · B95 ja · B96 ja · B97 ja med beskrivelse · B98 ja | § 9.4 |
-| **B111** | «Bekreft og send» i ett trykk | **Ja**, med samme beskrivelseskrav som B97 | G4 (§ 4.6); «Lagre som kladd» står som valg |
+| **B94–B98** | Vinduene | B94 nei · B95 ja · B96 ja · B97 som i dag · B98 ja | § 9.4 |
+| **B111** | «Bekreft og send» i ett trykk | **Ja**, uten nye krav; serverens regler er uendret (Kenneth 2026-12-02: «B97 og B111, vi kan beholde slik det nå er på server, ingen endring») | G4 (§ 4.6); «Lagre som kladd» står som valg |
 | **B112** | «Samme som sist» for «Hva gjorde du?» | **Ja** (knapp) | G4, M4, D1 |
 | **B114** | PSI og innsjekk i samme trykk som «Start dag» | **Ja** | P1 (§ 4.7) |
-| **B115** | Geofence for PSI | **Til BACKLOG** til timer er ferdig | P2 er tatt ut av § 6 |
+| **B113** | Posisjon i bakgrunnen | **Ja**, i nytt app-bygg; høyst tre bygg, to på test og ett på prod, prod når timer er ferdig (ordrett i § 6.1) | G5, § 6.1 |
+| **B115** | Geofence for PSI | **Til BACKLOG** til timer er ferdig | P2 er tatt ut av § 6. Målt: P2 deler ikke bygget med G5 (§ 4.7), så B115 står |
 | **B116** | Slå sammen dagskort-rader til ett kort | **Nei** | Hver ny rad får eget kort: W-B116, D1 (§ 3.4) |
 | **B117** | Telefonen følger desimalregelen | **Ja** | S0 |
 | **B118** | Gjenåpning samlet eller pr. rad | **Pr. dag.** Attestering skjer pr. dag, ikke kort for kort | Vakten i `gjenaapneDagsseddel` står. At koden attesterer pr. rad og kort, er rettingen i BACKLOG |
 
-### B113 — Posisjon i bakgrunnen? (åpent)
+### Geofence-specen B1–B10 — kreves før G5 (åpne)
 
-Gjelder GPS-dagen. Kenneth skrev under B114: «vi har god kapasitet for nytt EAS-> Jeg trenger det». Orkestrator
-avklarer om det gjelder posisjon i bakgrunnen.
-- **I dag:** posisjon bare når appen er åpen (MS5). «Ankommet» kommer når arbeideren åpner appen.
-- **Ved ja:** G5 — automatisk avreise og ankomst. Krever EAS-bygg, tillatelsen «alltid» (som mange avslår) og svar på
-  B1–B10 i geofence-specen.
-- **Ved nei:** G4 gir tre trykk uten bakgrunn.
-- **Anbefaling: nei nå.** Ta det opp etter G4 er brukt en stund.
+Spørsmålene står i [timer-geofence-avreise-ankomst-spec.md](timer-geofence-avreise-ankomst-spec.md) § 10. B8 er
+besvart av byggerammen (§ 6.1). B1 og B9 låser kodingen; resten kan tas som anbefalt.
+
+**B1 — Bygges G5 for begge rettslige grunnlag, og avgjør en jurist grunnlaget før G5 slås på i prod?**
+- **I dag:** telefonen bruker ikke posisjon i bakgrunnen, så det trengs ikke noe grunnlag. Prosjektets egne docs
+  fraråder samtykke i arbeidsforhold (`mannskap.md:40`).
+- **Ved ja:** koden støtter samtykke (bryter i appen; å trekke det gir stopp og sletting) og kontrolltiltak (firmaet
+  drøfter med tillitsvalgte utenfor appen; appen lagrer at teksten ble vist), specens § 6.2–6.3. Firmaet velger
+  grunnlag i en tekst på `OrganizationSetting`.
+- **Ved nei:** Kenneth velger ett grunnlag nå, og den andre grenen bygges ikke.
+- **Anbefaling: ja.** Grunnlaget er et juridisk valg, og Fabel anbefaler ingen av dem. Det finnes ingen
+  personvernkonsekvensvurdering (DPIA), specens § 6.1.
+
+**B2 — Skal merket i attesteringen skille «målt i bakgrunnen» fra annen tid foreslått av telefonen?**
+- **I dag:** attestanten ser ikke at en arbeidstid kommer fra GPS-dagen (MG8). B91 ja gir merket «foreslått av
+  telefonen» (G3).
+- **Ved ja:** serveren får vite at tiden er målt i bakgrunnen (`tidKilde` «geofence»), og lederen ser forskjellen.
+- **Ved nei:** tid fra bakgrunnen får samme merke som annen tid foreslått av telefonen (G3). Kilden «geofence» blir
+  værende på telefonen (specens § 6.5).
+- **Anbefaling: nei.** Serveren får mindre opplysning om hvordan tiden ble målt, og B91 er oppfylt med G3.
+
+**B3 — Holder det med grunnlag og informasjonstekst pr. firma, uten en egen bryter for hele firmaet?**
+- **I dag:** ingen innstilling finnes.
+- **Ved ja:** firmaet fyller ut grunnlag og tekst på `OrganizationSetting`. Etter det kan bryteren slås på pr. ansatt
+  (specens § 5.2, § 6.4).
+- **Ved nei:** firmaet får i tillegg en bryter for hele firmaet som må stå på før noen ansatt kan slås på. Det gir ett
+  valg mer i web.
+- **Anbefaling: ja.**
+
+**B4 — Kan arbeideren alltid slå av i appen, også ved kontrolltiltak?**
+- **I dag:** ingen bakgrunn. Arbeideren styrer tillatelsen i telefonens innstillinger.
+- **Ved ja:** bryteren står alltid i appen. Slår arbeideren den av, stopper overvåkingen og de lokale hendelsene
+  slettes. Firmaet ser status i web.
+- **Ved nei:** bryteren skjules ved kontrolltiltak. Arbeideren kan likevel ta fra appen «alltid» i telefonens
+  innstillinger, så systemet må tåle «av» uansett.
+- **Anbefaling: ja.**
+
+**B5 — Slettes lokale hendelser senest etter 14 dager?**
+- **I dag:** besøk fra GPS-dagen slettes etter 14 dager (`RYDD_ETTER_MS`,
+  `apps/mobile/src/services/arbeidsdagBesok.ts:31`).
+- **Ved ja:** også hendelsene slettes senest etter 14 dager. Hovedregelen er sletting når serveren har bekreftet at
+  den har mottatt dagen (specens § 3.2).
+- **Ved nei:** Kenneth gir et kortere tall.
+- **Anbefaling: ja.** Én frist å forholde seg til.
+
+**B6 — Overvåkes en byggeplass med sone som en sirkel rundt sonen, minst 100 m?**
+- **I dag:** ingen overvåking. Telefonens geofence støtter bare sirkler (specens § 2.1).
+- **Ved ja:** sonen får en sirkel rundt seg. Avreise og ankomst kan bli foreslått litt tidlig eller sent, og
+  arbeideren retter forslaget.
+- **Ved nei:** byggeplasser med sone får ikke målt avreise og ankomst. Der virker GPS-dagen som i dag.
+- **Anbefaling: ja.**
+
+**B7 — Velges de høyst 20 stedene automatisk etter prioriteten i specen?**
+- **I dag:** ingen steder overvåkes. Telefonen tillater høyst 20 steder samtidig (iOS).
+- **Ved ja:** dagens oppmøtested først, så byggeplasser med timer de siste 14 dagene, så dagens prosjekter, så de
+  nærmeste i firmaet (specens § 2.1). Ingen ny skjerm.
+- **Ved nei:** arbeideren velger «mine steder» selv. Det gir en ny skjerm og flere trykk.
+- **Anbefaling: ja.**
+
+**B8 — Når fyres bygget?** Besvart av byggerammen 2026-12-02: testbygg 1 når G5s native del er gatet, og Kenneth
+fyrer (§ 6.1). Stilles ikke.
+
+**B9 — Legges bryteren og samtykkeloggen i kjernen (`packages/db`), ikke i timer-modulen?**
+- **I dag:** ingen tabell finnes.
+- **Ved ja:** kolonner på `OrganizationMember` og tabellen `GeofenceSamtykkeLogg` i `packages/db`. De gjelder
+  ansettelsen og personvernet. Migreringen legger bare til, og ingen data slettes.
+- **Ved nei:** tabellene legges i `db-timer` og eies av timer-modulen.
+- **Anbefaling: ja.**
+
+**B10 — Regnes ankomst og avreise på samme sted innen 10 minutter som ingen hendelse?**
+- **I dag:** GPS-dagen demper «Ankommet» i 30 minutter pr. byggeplass (`S1_DEMPING_MS`,
+  `apps/mobile/src/services/arbeidsdagBesok.ts:29`). Bakgrunnen har ingen demping, fordi den ikke finnes.
+- **Ved ja:** en bil som står i kanten av sirkelen, gir ikke falske hendelser. Et stopp under 10 minutter blir ikke
+  registrert.
+- **Ved nei:** Kenneth gir et annet tall. Et lavere tall gir doble hendelser i kanten, og et høyere mister korte stopp.
+- **Anbefaling: ja, 10 minutter.**
+
+### B119 — Prod-appen uten OTA fra testbygg 1 til prodbygget? (åpent)
+
+- **I dag:** en OTA når prod-telefonene i løpet av minutter.
+- **Ved ja:** testbygg 1 fyres så sent som mulig, når G5s native del er gatet, så perioden blir kort. Retting som må
+  ut i prod, publiseres før økningen til runtime «2» merges (§ 6.1).
+- **Ved nei:** økningen holdes på en egen branch til prodbygget, og test-OTA publiseres derfra. Det er en ny rutine
+  for OTA og er ikke målt.
+- **Anbefaling: ja.**
