@@ -10071,10 +10071,12 @@ export const dagsseddelRouter = router({
         // (multi-status i ett kall — aggregat-visningene trenger sent+accepted
         // for komplett uke). Enkelt-string beholdt → eksisterende web-kallere
         // (fane-filteret) er uendret.
+        // R33-R (Kenneth 2026-12-03 «Ja, egen gruppe «Til retting»»): "returned" leses til
+        // fanen «Til retting» — ren lesing, samme firma- og prosjektisolering som de andre.
         status: z
           .union([
-            z.enum(["sent", "accepted"]),
-            z.array(z.enum(["sent", "accepted"])).min(1),
+            z.enum(["sent", "accepted", "returned"]),
+            z.array(z.enum(["sent", "accepted", "returned"])).min(1),
           ])
           .optional()
           .default("sent"),
