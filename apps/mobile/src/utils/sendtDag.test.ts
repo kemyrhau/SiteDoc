@@ -119,6 +119,14 @@ describe("(a) sjekkSendtDatoVedStart", () => {
     expect(await b).toBe(true);
   });
 
+  it("🔴 P8: dialogen lukkes uten valg (tilbake-knappen) → dagen starter ikke", async () => {
+    const p = sjekkSendtDatoVedStart({ sedel: sedel(), gjenaapne: vi.fn(), settKladdLokalt: vi.fn(), t });
+    const valg = alert.mock.calls[0]![3] as { cancelable?: boolean; onDismiss?: () => void };
+    expect(valg.cancelable).toBe(true);
+    valg.onDismiss!();
+    expect(await p).toBe(false);
+  });
+
   it("[Gjenåpne sedelen] lykkes → kladd lokalt og dagen starter", async () => {
     const kladd = vi.fn();
     const kall = vi.fn(async () => ({}));
@@ -145,6 +153,21 @@ describe("(a) sjekkSendtDatoVedStart", () => {
 });
 
 describe("kobling (vakt)", () => {
+  it("🔴 P5: [Avslutt uten timer] sletter aldri et utkast med innhold uten å spørre", () => {
+    const kilde = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), "..", "..", "app", "timer", "bekreft-dag.tsx"),
+      "utf-8",
+    );
+    const start = kilde.indexOf("const avsluttUtenTimer = useCallback(");
+    const slutt = kilde.indexOf("}, [params.arbeidsdagId", start);
+    expect(start).toBeGreaterThan(-1);
+    const kropp = kilde.slice(start, slutt);
+    // Uten innhold: rett til utfor. Med innhold: Alert først, utfor bare på det destruktive valget.
+    expect(kropp).toContain("if (!utkastInnhold) return utfor();");
+    expect(kropp.match(/utfor\(\)/g) ?? []).toHaveLength(1);
+    expect(kropp).toMatch(/Alert\.alert\(t\("timer\.utkast\.avsluttUtenTimerTittel"\)[\s\S]*style: "destructive", onPress: utfor \}/);
+  });
+
   const her = dirname(fileURLToPath(import.meta.url));
   const les = (...del: string[]) => readFileSync(join(her, ...del), "utf-8");
 
@@ -165,6 +188,9 @@ describe("kobling (vakt)", () => {
     expect(kilde).toContain('h === "avsluttUtenTimer"');
     expect(kilde).toContain("onPress={avsluttUtenTimer}");
     expect(kilde).toContain("{gjenaapneNektet ? (");
+    // P9: [Avslutt uten timer] bare med en pågående GPS-dag — i manuell modus
+    // returnerer avsluttUtenTimer uten arbeidsdagId, og knappen ville vært død.
+    expect(kilde).toContain("sendtGrenHandlinger(gjenaapneNektet != null, !manuell && !!params.arbeidsdagId)");
     // Etter gjenåpning regnes forslaget på nytt.
     expect(kilde).toMatch(/if \(utfall\.ok\) \{[\s\S]{0,160}settSendtNonce\(/);
   });
