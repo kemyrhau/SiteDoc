@@ -43,6 +43,8 @@ vi.mock("./timer/dagsseddel", async () => {
   return {
     krevAttestantNyLinje: vi.fn().mockRejectedValue(new TRPCError({ code: "FORBIDDEN", message: "Ingen attesteringsrett" })),
     loggLinjeLagtTil: vi.fn(),
+    // M1 RETUR 3: stengt-kort-vakta er dekket i m2-synk-integrasjonstesten; her er kortet åpent.
+    krevNyLinjeKortAapen: vi.fn(),
   };
 });
 vi.mock("../services/varelager/moduleGate", () => ({

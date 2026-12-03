@@ -186,6 +186,9 @@ export type SikreKortIdResultat = {
   brudd: KortInvariantBrudd[];
   /** Radens kort-id etter fylling (timer, maskin, tillegg, utlegg). */
   kortIdFor: Map<string, string | null>;
+  /** RETUR 3: kortene på sedelen i alder-rekkefølge (grunnlaget for regel 3). */
+  kort?: { kortId: string; nokkel: string }[];
+  kontekst?: SedelKortKontekst;
 };
 
 export async function sikreKortId(
@@ -392,7 +395,7 @@ export async function sikreKortId(
     });
   }
   const kortIdFor = new Map<string, string | null>([...alle, ...reise.map(({ r }) => r), ...arbeidsreise].map((r) => [r.id, r.kortId]));
-  return { brudd, kortIdFor };
+  return { brudd, kortIdFor, kort: kort(), kontekst };
 }
 
 /**
@@ -461,6 +464,39 @@ async function sikreVareKortId(
       );
     }
   }
+}
+
+/**
+ * M2 + M1 RETUR 3 (Kenneth 2026-12-02 «Vi mangler dette på telefon»; B118): kortet en NY vare
+ * uten kort-id havner i etter regel 3 — samme valg som `sikreVareKortId` gjør etter skrivingen
+ * (eldste kort på sedelen med samme nøkkel, også kort med bare varer; ellers utledet id). Varen
+ * står i en annen database og kan ikke rulles tilbake sammen med sedelen, så vakten for stengt
+ * kort (`vareforbruk.opprett`) må vite kortet FØR raden skrives.
+ */
+export async function nyVareKortId(
+  tx: Tx,
+  sheetId: string,
+  ny: { projectId: string; byggeplassId: string | null; externalCostObjectId: string | null },
+): Promise<string> {
+  const res = await sikreKortId(tx, sheetId);
+  const kontekst = res.kontekst ?? (await lastSedelKortKontekst(tx, sheetId));
+  const kort = [...(res.kort ?? [])];
+  const varer = await prismaVarelager.vareforbruk.findMany({
+    where: { dagsseddelId: sheetId, kortId: { not: null } },
+    select: { kortId: true, projectId: true, byggeplassId: true, externalCostObjectId: true },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+  });
+  for (const v of varer) {
+    if (v.kortId && !kort.some((k) => k.kortId === v.kortId)) {
+      kort.push({ kortId: v.kortId, nokkel: kortIdNokkel(radNokkel(kontekst, v)) });
+    }
+  }
+  const nokkel = radNokkel(kontekst, ny);
+  return losKortId({
+    nokkel: kortIdNokkel(nokkel),
+    kortPaaSedel: kort,
+    utledet: utledKortId({ userId: kontekst.userId, dato: kontekst.dato, nokkel }),
+  });
 }
 
 /**

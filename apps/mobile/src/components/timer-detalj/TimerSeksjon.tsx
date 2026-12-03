@@ -23,6 +23,7 @@ import {
   ChevronDown,
   ChevronRight,
   Split,
+  Lock,
   Star,
   CheckSquare,
   Square,
@@ -130,6 +131,8 @@ import { maskinNavnLokalt, utleieEnhetLokalt } from "../../services/maskinKoblin
 import { DatoVelgerFelt } from "../DatoVelgerFelt";
 import { formatNorskDato } from "../../utils/dato";
 import { prosjektVisningsnavn } from "../../utils/prosjektNavn";
+import { LESEMODUS_STIL, LesemodusMelding, LinjeMerke } from "./prosjektkort/LinjeStatus";
+import { erLinjeStengt } from "../../utils/radStatus";
 
 
 interface TimerSeksjonProps {
@@ -507,7 +510,8 @@ export function TimerSeksjon({
               rad.lonnsartId,
               reiseLonnsartId,
             )}
-            redigerbar={redigerbar}
+            redigerbar={redigerbar && !erLinjeStengt(rad.attestertStatus)}
+            laast={redigerbar && erLinjeStengt(rad.attestertStatus)}
             standardPauseMin={standardPauseMin}
             pauseRegelTrigget={pauseRegelTrigget}
             onPauseToggle={onPauseToggle}
@@ -543,6 +547,7 @@ export function TimerSeksjon({
       {visModal && (
         <TimerRadModal
           sheetId={sheetId}
+          lesemodus={erLinjeStengt(rader.find((r) => r.id === redigerRadId)?.attestertStatus)}
           organizationId={organizationId}
           defaultProjectId={projectId}
           defaultEcoId={defaultEcoId}
@@ -703,6 +708,7 @@ function TimerRadVis({
   sedelByggeplassId,
   erReise,
   redigerbar,
+  laast = false,
   standardPauseMin,
   pauseRegelTrigget,
   onPauseToggle,
@@ -719,6 +725,8 @@ function TimerRadVis({
   sedelByggeplassId: string | null;
   erReise: boolean;
   redigerbar: boolean;
+  /** M2 S3: attestert linje på redigerbar dag i dagskort-modus. Standard av = som før. */
+  laast?: boolean;
   /** F5: pauselengde — raden må være lengre enn pausen for å kunne bære den. */
   standardPauseMin: number;
   /** F5: trigger matpause-regelen for dagen? (dagsbrutto > 5,5t). */
@@ -824,6 +832,7 @@ function TimerRadVis({
             {lonnsart?.navn ?? rad.lonnsartId}
           </Text>
         )}
+        {laast && <LinjeMerke attestertStatus={rad.attestertStatus} korrigertAv={rad.korrigertAv} />}
         <View className="flex-row flex-wrap gap-2">
           {aktivitet && (
             <Text className="text-xs text-gray-500">{aktivitet.navn}</Text>
@@ -877,6 +886,18 @@ function TimerRadVis({
             <Trash2 size={16} color="#dc2626" />
           </Pressable>
         </View>
+      )}
+      {/* M2 S3 (Kenneth 2026-12-02 «ja»): attestert linje på en returnert dag i dagskort-modus —
+          ingen blyant, deling eller søppelkasse; låsen åpner vinduet som lesevindu (B120 A). */}
+      {laast && (
+        <Pressable
+          testID="linje-laast"
+          onPress={onRediger}
+          hitSlop={8}
+          className="rounded p-1.5 active:bg-gray-100"
+        >
+          <Lock size={16} color="#6b7280" />
+        </Pressable>
       )}
       </View>
 
@@ -1020,6 +1041,7 @@ type MaskinLinjeSkjema = {
 };
 
 export function TimerRadModal({
+  lesemodus = false,
   sheetId,
   organizationId,
   defaultProjectId,
@@ -1119,6 +1141,9 @@ export function TimerRadModal({
     maskiner: MaskinEndringer,
     // w9m (WM108): tekst = lagringen ble stoppet; modalen viser den og blir stående.
   ) => string | void;
+  /** M2 / B120 A: attestert linje — samme vindu med grå felt, uten «Lagre», «Slett» og radhandlinger,
+   *  og serverens melding øverst. Standard false = som før (dagskortet sender den aldri). */
+  lesemodus?: boolean;
   onLukk: () => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -1970,6 +1995,8 @@ export function TimerRadModal({
           className="flex-1"
           contentContainerClassName="p-4 gap-4"
         >
+          {lesemodus && <LesemodusMelding />}
+          <View pointerEvents={lesemodus ? "none" : "auto"} className="gap-4" style={lesemodus ? LESEMODUS_STIL : undefined}>
           {opprettelse && (
             <View>
               <Text className="mb-1 text-sm font-medium text-gray-700">
@@ -2368,6 +2395,7 @@ export function TimerRadModal({
 
           {feil && <Text className="text-sm text-red-600">{feil}</Text>}
 
+          {!lesemodus && (
           <KnappMedForklaring sperret={!kanLagre} forklaring={t("sperret.timerRad")}>
             <Pressable
               onPress={() => lagre(autoOvertidForslag ?? undefined)}
@@ -2381,9 +2409,11 @@ export function TimerRadModal({
               </Text>
             </Pressable>
           </KnappMedForklaring>
-          {handlinger && <RadHandlinger handlinger={handlinger} />}
+          )}
+          {handlinger && !lesemodus && <RadHandlinger handlinger={handlinger} />}
           </>
           )}
+          </View>
         </TastaturScrollView>
         <TastaturFerdig />
 

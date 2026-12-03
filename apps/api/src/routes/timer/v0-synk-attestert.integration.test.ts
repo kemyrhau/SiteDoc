@@ -197,7 +197,9 @@ describe("V0 — telefonens synk rører aldri en attestert rad", () => {
       sedel(d, {
         tillegg: [
           { id: d.tillegg.id, projectId: P, tilleggId: TILLEGG, antall: 3, kommentar: "Endret", kortId: d.kortId },
-          { id: nytt, projectId: P, tilleggId: TILLEGG, antall: 1, kortId: d.kortId },
+          // M2 RETUR (B118): nytt tillegg på et ÅPENT kort — på det stengte kortet (d.kortId) skrives
+          // det ikke lenger (m2-synk.integration.test.ts S2).
+          { id: nytt, projectId: P, tilleggId: TILLEGG, antall: 1, kortId: randomUUID() },
         ],
         maskiner: [{ id: d.maskin.id, projectId: P, vehicleId: MASKIN, timer: 5, fraTid: "07:00", tilTid: "12:00", kortId: d.kortId }],
       }),

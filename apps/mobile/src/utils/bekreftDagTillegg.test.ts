@@ -34,6 +34,8 @@ const holder = vi.hoisted(() => ({
 vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
 vi.mock("expo-sqlite", () => ({ openDatabaseSync: () => holder.shim }));
 vi.mock("expo-crypto", () => ({ randomUUID: () => `uuid-${teller++}` }));
+// vareforbrukSync bruker i18n for banneret (M1 RETUR 3); i18n-oppsettet laster react-native.
+vi.mock("../lib/i18n", () => ({ default: { t: (k: string) => k } }));
 vi.mock("../db/database", () => ({
   erDatabaseTilgjengelig: () => true,
   hentDatabase: () => holder.drizzle,

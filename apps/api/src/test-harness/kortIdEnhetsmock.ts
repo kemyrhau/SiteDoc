@@ -22,6 +22,7 @@ vi.mock("../services/timer/kortId", async (importOriginal) => {
     validerOppgittKortId: vi.fn(async () => undefined),
     kortIdPaaAnnenSedel: vi.fn(async () => []),
     vareKortIdForSkriving: vi.fn(async () => null),
+    nyVareKortId: vi.fn(async () => null),
   };
 });
 

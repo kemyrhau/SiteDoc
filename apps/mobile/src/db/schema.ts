@@ -141,6 +141,11 @@ export const dagsseddelLocal = sqliteTable("dagsseddel_local", {
 
 export const sheetTimerLocal = sqliteTable("sheet_timer_local", {
   id: text("id").primaryKey(),
+  // M2 (Kenneth 2026-12-02 «Vi mangler dette på telefon»): linjas status fra serveren
+  // (pending|attestert|returnert) og «Korrigert av» som JSON `{navn, ved}` — skrevet av pull, vist
+  // uten nett fra siste synk. NULL = ukjent (eldre server / ikke pullet ennå). Via RAD_STATUS_KOLONNER.
+  attestertStatus: text("attestert_status"),
+  korrigertAv: text("korrigert_av"),
   // Kort-id (prosjektkort-kortid-spec § 2–3, 2026-11-16): prosjektkortet raden hører til. Intern,
   // vises aldri. Lagt til + backfilt via KORTID_LOCAL_KOLONNER; satt av services/kortIdLokal.ts.
   kortId: text("kort_id"),
@@ -214,6 +219,11 @@ export const sheetTimerLocal = sqliteTable("sheet_timer_local", {
  */
 export const sheetMachineLocal = sqliteTable("sheet_machine_local", {
   id: text("id").primaryKey(),
+  // M2 (Kenneth 2026-12-02 «Vi mangler dette på telefon»): linjas status fra serveren
+  // (pending|attestert|returnert) og «Korrigert av» som JSON `{navn, ved}` — skrevet av pull, vist
+  // uten nett fra siste synk. NULL = ukjent (eldre server / ikke pullet ennå). Via RAD_STATUS_KOLONNER.
+  attestertStatus: text("attestert_status"),
+  korrigertAv: text("korrigert_av"),
   // Kort-id (prosjektkort-kortid-spec § 2–3, 2026-11-16): prosjektkortet raden hører til. Intern,
   // vises aldri. Lagt til + backfilt via KORTID_LOCAL_KOLONNER; satt av services/kortIdLokal.ts.
   kortId: text("kort_id"),
@@ -253,6 +263,11 @@ export const sheetMachineLocal = sqliteTable("sheet_machine_local", {
 
 export const sheetTilleggLocal = sqliteTable("sheet_tillegg_local", {
   id: text("id").primaryKey(),
+  // M2 (Kenneth 2026-12-02 «Vi mangler dette på telefon»): linjas status fra serveren
+  // (pending|attestert|returnert) og «Korrigert av» som JSON `{navn, ved}` — skrevet av pull, vist
+  // uten nett fra siste synk. NULL = ukjent (eldre server / ikke pullet ennå). Via RAD_STATUS_KOLONNER.
+  attestertStatus: text("attestert_status"),
+  korrigertAv: text("korrigert_av"),
   // Kort-id (prosjektkort-kortid-spec § 2–3, 2026-11-16): prosjektkortet raden hører til. Intern,
   // vises aldri. Lagt til + backfilt via KORTID_LOCAL_KOLONNER; satt av services/kortIdLokal.ts.
   kortId: text("kort_id"),

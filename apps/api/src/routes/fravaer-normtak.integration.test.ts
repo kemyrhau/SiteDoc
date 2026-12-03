@@ -20,7 +20,8 @@ import { importerKatalog } from "../services/katalog/importerKatalog";
  *      false for ubetalte arter og F10-artene; seed nivå 1 og 2; opprett/oppdater/import uten felt → true.
  * TF16 Ukegrunnlaget: fravær fyller bare dagens norm i ukesummen, er aldri arbeid eller overtid.
  * TF17 Skriveveiene: fravær med tak over taket avvises med tallene; arbeid og fravær uten tak
- *      avvises aldri; senking godtas; syncBatch lagrer og returnerer bruddet; firma-isolasjon.
+ *      avvises aldri; senking godtas; syncBatch avviser bruddet (M1 regel 3, B90 ja); firma-isolasjon.
+ * M1   Synken følger PC-reglene (B90 ja): statustabell, aldersgrense, sending uten arbeid, retur.
  * TF18 F9 = A: attester og attesterRader avvises for dato i brudd og går gjennom etter retting;
  *      returner virker; attestert snapshot er uendret.
  */
@@ -131,6 +132,9 @@ const aktiveRader = (sid: string) =>
     where: { sheetId: sid, attestertStatus: { not: "erstattet" } },
     select: { id: true, lonnsartId: true, timer: true, attestertStatus: true, attestertSnapshot: true },
   });
+/** Radversjonen telefonen fikk ved pull (V19.9.1): `SheetTimer.updatedAt` som ISO. */
+const versjon = async (radId: string) =>
+  (await prismaTimer.sheetTimer.findUniqueOrThrow({ where: { id: radId }, select: { updatedAt: true } })).updatedAt.toISOString();
 const status = async (sid: string) => (await prismaTimer.dailySheet.findUnique({ where: { id: sid } }))!.status;
 
 // ── Oppsett / rydding ───────────────────────────────────────────────────────
@@ -432,7 +436,9 @@ describe("TF17 — interaktive skriveveier og syncBatch", () => {
     expect((await aktiveRader(sid2)).map((r) => Number(r.timer)).sort()).toEqual([2, 6]);
   });
 
-  it("syncBatch lagrer alltid og returnerer bruddet (F9 = A)", async () => {
+  // M1 regel 3 (B90 ja, Kenneth 2026-12-02; plan § 3.3 «Synken avviser dagen»): erstatter F9 = A
+  // for synken — fravær over taket avvises nå som på PC, og ingenting skrives.
+  it("syncBatch avviser fravær over taket med nøkkel; ingenting lagres (M1 regel 3)", async () => {
     const cu = randomUUID();
     const dato = nyDato();
     const svar = await dag().syncBatch({
@@ -449,12 +455,10 @@ describe("TF17 — interaktive skriveveier og syncBatch", () => {
       ],
     });
     const r = svar.resultater[0]!;
-    expect(r.resultat).toBe("ok");
-    expect(r.fravaerNormtakBrudd).toEqual({
-      artNavn: "Egenmelding", fravaerMedTak: 7.5, arbeid: 2, fravaerUtenTak: 0, dagsnorm: 7.5, tak: 5.5,
-    });
-    const sedel = await prismaTimer.dailySheet.findUnique({ where: { clientUuid: cu } });
-    expect(await aktiveRader(sedel!.id)).toHaveLength(2);
+    expect(r.resultat).toBe("avvist");
+    expect(r.feilNokkel).toBe("timer.feil.fravaerOverNorm");
+    expect(r.serverStatus).toBeNull();
+    expect(await prismaTimer.dailySheet.findUnique({ where: { clientUuid: cu } })).toBeNull();
   });
 
   it("syncBatch uten brudd har ikke feltet", async () => {
@@ -486,6 +490,124 @@ describe("TF17 — interaktive skriveveier og syncBatch", () => {
 });
 
 // ════════════════════════════════════════════════════════════════════════════
+describe("M1 — synken følger PC-reglene (B90 ja, Kenneth 2026-12-02)", () => {
+  const sedelInn = (cu: string, dato: string, status: string, timer: unknown[]) =>
+    ({
+      clientUuid: cu, projectId: P1, aktivitetId: AKT, dato, status, pauseMin: 0,
+      timer, tillegg: [], maskiner: [], utlegg: [],
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    }) as any;
+  const arbeidInn = (id: string = randomUUID()) => ({
+    id, projectId: P1, lonnsartId: ORD, aktivitetId: AKT, timer: 2, fraTid: "07:00", tilTid: "09:00", pauseMin: 0, beskrivelse: "Graving",
+  });
+
+  it("statustabellen: returnert dag kan ikke bli kladd fra telefonen; svaret bærer serverens status", async () => {
+    const sid = await nySedel({ status: "returned" });
+    const dato = (await prismaTimer.dailySheet.findUnique({ where: { id: sid } }))!.dato.toISOString().slice(0, 10);
+    const r = (await dag().syncBatch({ sedler: [sedelInn(sid, dato, "draft", [arbeidInn()])] })).resultater[0]!;
+    expect(r.resultat).toBe("avvist");
+    expect(r.feilNokkel).toBe("timer.feil.ugyldigStatusovergang");
+    expect(r.serverStatus).toBe("returned");
+    expect(await status(sid)).toBe("returned");
+  });
+
+  it("regel 1: kladd eldre enn firmaets grense avvises med nøkkel; ingenting lagres", async () => {
+    await prisma.organizationSetting.upsert({
+      where: { organizationId: ORG },
+      update: { timerLockEtterDager: 1 },
+      create: { organizationId: ORG, timerLockEtterDager: 1 },
+    });
+    try {
+      const cu = randomUUID();
+      const r = (await dag().syncBatch({ sedler: [sedelInn(cu, "2025-01-02", "draft", [arbeidInn()])] })).resultater[0]!;
+      expect(r.resultat).toBe("avvist");
+      expect(r.feilNokkel).toBe("timer.feil.eldreEnnGrense");
+      expect(await prismaTimer.dailySheet.findUnique({ where: { clientUuid: cu } })).toBeNull();
+    } finally {
+      await prisma.organizationSetting.update({ where: { organizationId: ORG }, data: { timerLockEtterDager: null } });
+    }
+  });
+
+  it("regel 2: sending uten arbeidslinje avvises; kladd uten arbeid lagres som før", async () => {
+    const cu = randomUUID();
+    const dato = nyDato();
+    const r = (await dag().syncBatch({ sedler: [sedelInn(cu, dato, "sent", [])] })).resultater[0]!;
+    expect(r.resultat).toBe("avvist");
+    expect(r.feilNokkel).toBe("timer.feil.minstEnTimerRad");
+    expect(r.serverStatus).toBeNull();
+    expect(await prismaTimer.dailySheet.findUnique({ where: { clientUuid: cu } })).toBeNull();
+    const kladd = (await dag().syncBatch({ sedler: [sedelInn(cu, dato, "draft", [])] })).resultater[0]!;
+    expect(kladd.resultat).toBe("ok");
+  });
+
+  it("regel 5: ny sending etter retur — dagen sendt, returnerte linjer venter", async () => {
+    const sid = await nySedel({ status: "returned" });
+    const rad = await arbeid(sid);
+    await prismaTimer.sheetTimer.update({ where: { id: rad }, data: { attestertStatus: "returnert" } });
+    const dato = (await prismaTimer.dailySheet.findUnique({ where: { id: sid } }))!.dato.toISOString().slice(0, 10);
+    // RETUR vilkår 1: telefonen sender radversjonen den fikk ved pull (V19.9.1) — uten den er raden
+    // «ukjent versjon» og regel 5 prøves ikke.
+    const r = (
+      await dag().syncBatch({
+        sedler: [sedelInn(sid, dato, "sent", [{ ...arbeidInn(rad), serverVersjon: await versjon(rad), endretLokalt: true }])],
+      })
+    ).resultater[0]!;
+    expect(r.resultat).toBe("ok");
+    expect(await status(sid)).toBe("sent");
+    expect((await aktiveRader(sid)).map((x) => x.attestertStatus)).toEqual(["pending"]);
+  });
+
+  // RETUR vilkår 2b (J3): attestanten retter linja på PC → telefonens pull bærer «Korrigert av» med
+  // navn og tidspunkt (aldri e-post). Den ekte rette-veien (`redigerSedelRader`), ikke håndlagd historikk.
+  it("pull: linje korrigert av attestanten → korrigertAv {navn, ved}", async () => {
+    const sid = await nySedel({ status: "sent" });
+    const a = await arbeid(sid, 2);
+    const f = await fravaer(sid, 5);
+    await dag(ADMIN).redigerSedelRader({
+      sheetId: sid,
+      nyeRader: {
+        timer: [
+          { originalId: a, projectId: P1, lonnsartId: ORD, aktivitetId: AKT, fraTid: "07:00", tilTid: "09:00", timer: 2, pauseMin: 0 },
+          { originalId: f, projectId: null, utenProsjekt: true, lonnsartId: EGEN, aktivitetId: AKT, timer: 4, pauseMin: 0 },
+        ],
+        tillegg: [],
+        maskin: [],
+      },
+    });
+    const pull = await dag().hentEndringerSiden({ organizationId: ORG, maksDagerTilbake: 365 });
+    const s = pull.sedler.find((x) => x.id === sid);
+    expect(s).toBeDefined();
+    const rettet = s!.timer.find((t) => Number(t.timer) === 4);
+    expect(rettet?.korrigertAv).toMatchObject({ navn: "Admin" });
+    expect(Number.isNaN(Date.parse(rettet!.korrigertAv!.ved))).toBe(false);
+    expect(JSON.stringify(rettet!.korrigertAv)).not.toContain("@");
+  });
+
+  // RETUR vilkår 2c (J4): regel 3 avviser bare økning — en dag som allerede er over taket kan senkes.
+  it("regel 3: dag over taket der synken senker fraværet → ok, fraværet senket", async () => {
+    const sid = await nySedel();
+    const a = await arbeid(sid, 2);
+    const f = await fravaer(sid, 7.5); // 2 + 7,5 > 7,5 → over taket (lagt inn rått, før regelen)
+    const dato = (await prismaTimer.dailySheet.findUnique({ where: { id: sid } }))!.dato.toISOString().slice(0, 10);
+    const r = (
+      await dag().syncBatch({
+        sedler: [
+          sedelInn(sid, dato, "draft", [
+            { ...arbeidInn(a), serverVersjon: await versjon(a), endretLokalt: false },
+            {
+              id: f, utenProsjekt: true, lonnsartId: EGEN, aktivitetId: AKT, timer: 6, fraTid: null, tilTid: null,
+              pauseMin: 0, beskrivelse: "Syk", serverVersjon: await versjon(f), endretLokalt: true,
+            },
+          ]),
+        ],
+      })
+    ).resultater[0]!;
+    expect(r.resultat).toBe("ok");
+    expect(r.feilNokkel).toBeUndefined();
+    expect((await aktiveRader(sid)).map((x) => Number(x.timer)).sort((x, y) => x - y)).toEqual([2, 6]);
+  });
+});
+
 describe("TF18 — attesteringssperren (F9 = A)", () => {
   it("attester og attesterRader avvises for dato i brudd; returner virker", async () => {
     const sid = await nySedel({ status: "sent" });

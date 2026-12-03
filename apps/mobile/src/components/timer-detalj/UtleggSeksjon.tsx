@@ -65,6 +65,8 @@ interface UtleggSeksjonProps {
   projectId: string;
   rader: UtleggRad[];
   redigerbar: boolean;
+  /** M2 (S2): kortet har en attestert linje — «+» vises ikke (som web og B118). Standard false. */
+  kortStengt?: boolean;
   onEndret: () => void;
   /**
    * ORDRE 36b (dag-seksjonen): dagens prosjekter. Med flere vises en
@@ -110,6 +112,7 @@ export function UtleggSeksjon({
   projectId,
   rader,
   redigerbar,
+  kortStengt = false,
   onEndret,
   prosjektValg,
   hjelpIkon,
@@ -165,7 +168,7 @@ export function UtleggSeksjon({
           </Text>
           {hjelpIkon}
         </View>
-        {redigerbar && (
+        {redigerbar && !kortStengt && (
           <Pressable
             onPress={() => {
               setRedigerRadId(null);

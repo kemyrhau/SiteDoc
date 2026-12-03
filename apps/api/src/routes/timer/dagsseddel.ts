@@ -86,6 +86,7 @@ import {
   type SedelVare,
   type UtstyrOppslag,
   hentKorrigeringer,
+  hentKorrigeringerForSedler,
   hentLagtTil,
   hentKorrigertAvPrDag,
   korrigerbareVerdier,
@@ -206,6 +207,7 @@ import {
   JOBB_DELING_FEILNOKKEL,
   delMengde,
   fordelVedDelJobb,
+  erGyldigDagsseddelOvergang,
 } from "@sitedoc/shared";
 import {
   klassifiserSyncRader,
@@ -2608,7 +2610,8 @@ async function krevJobbIkkeLaast(
 /**
  * W-B93 RETUR runde 28 (B118: «vi kan ikke redigere et kort uten at vi risikerer å måtte røre et
  * attestert kort»): eieren legger ikke ny linje på et kort som har en låst linje. Gjelder bare en
- * OPPGITT kort-id (web «+» på kortet); uten id står regel 3 uendret (kjent rest, M1). Attestantens
+ * OPPGITT kort-id (web «+» på kortet); uten id står regel 3 uendret (kjent rest, M1). Vare er
+ * unntaket: `vareforbruk.opprett` sender kortet varen havner i (også regel 3, M2 + M1 RETUR 3). Attestantens
  * vei på en annens sendte dag (`sedelForNyLinje`/`krevAttestantNyLinje`) er uendret.
  */
 export async function krevNyLinjeKortAapen(
@@ -2621,6 +2624,58 @@ export async function krevNyLinjeKortAapen(
   for (const kortId of new Set(kortIder.filter((k): k is string => !!k))) {
     await krevJobbIkkeLaast(tx, sheet.id, kortId);
   }
+}
+
+/**
+ * M2 RETUR vilkår 3 (B118; Kenneth 2026-12-02 «Vi mangler dette på telefon»): synken legger aldri
+ * en NY linje på et kort med en attestert linje — samme regel som web-mutasjonene
+ * (`krevNyLinjeKortAapen`). Ny = id-en finnes ikke på serveren. Kortet regnes som `hentKortInnhold`
+ * (timer, maskin, tillegg, vare). Maskin og tillegg uten egen kort-id følger timeradens kort (fra
+ * payloaden, ellers serverens rad).
+ * Linjene som stoppes, meldes i `hoppetOver` (timer) og `hoppetOverRader` (tillegg, maskin), så
+ * telefonen speiler serverens dag — aldri stille tap. Utlegg har ingen slik kanal og er ikke med.
+ * En kladd kan ikke ha attesterte linjer (B118 sperrer gjenåpning), så den slås ikke opp.
+ */
+export async function nyeLinjerPaaStengtKort(
+  tx: Prisma.TransactionClient,
+  sheet: { id: string; status: string } | null,
+  lokal: {
+    timer: { id: string; kortId?: string | null }[];
+    tillegg: { id: string; kortId?: string | null; sheetTimerId?: string | null }[];
+    maskiner: { id: string; kortId?: string | null; sheetTimerId?: string | null }[];
+  },
+): Promise<{ timer: Set<string>; tillegg: Set<string>; maskin: Set<string> }> {
+  const ut = { timer: new Set<string>(), tillegg: new Set<string>(), maskin: new Set<string>() };
+  if (!sheet || sheet.status === "draft") return ut;
+  const timerKort = new Map(lokal.timer.map((t) => [t.id, t.kortId ?? null]));
+  // Timeraden tillegget/maskinen henger på kan stå bare på serveren (ikke i payloaden).
+  const mangler = [...lokal.tillegg, ...lokal.maskiner]
+    .filter((r) => !r.kortId && r.sheetTimerId && !timerKort.has(r.sheetTimerId))
+    .map((r) => r.sheetTimerId!);
+  if (mangler.length) {
+    const rader = await tx.sheetTimer.findMany({ where: { sheetId: sheet.id, id: { in: mangler } }, select: { id: true, kortId: true } });
+    for (const r of rader) timerKort.set(r.id, r.kortId);
+  }
+  const kortFor = (r: { kortId?: string | null; sheetTimerId?: string | null }) =>
+    r.kortId ?? (r.sheetTimerId ? timerKort.get(r.sheetTimerId) ?? null : null);
+  const ider = (rader: { id: string }[]) => ({ sheetId: sheet.id, id: { in: rader.map((r) => r.id) } });
+  const [finnesT, finnesTl, finnesM] = await Promise.all([
+    lokal.timer.length ? tx.sheetTimer.findMany({ where: ider(lokal.timer), select: { id: true } }) : [],
+    lokal.tillegg.length ? tx.sheetTillegg.findMany({ where: ider(lokal.tillegg), select: { id: true } }) : [],
+    lokal.maskiner.length ? tx.sheetMachine.findMany({ where: ider(lokal.maskiner), select: { id: true } }) : [],
+  ]);
+  const finnes = new Set([...finnesT, ...finnesTl, ...finnesM].map((r) => r.id));
+  const nye: { type: "timer" | "tillegg" | "maskin"; id: string; kort: string | null }[] = [
+    ...lokal.timer.map((t) => ({ type: "timer" as const, id: t.id, kort: t.kortId ?? null })),
+    ...lokal.tillegg.map((t) => ({ type: "tillegg" as const, id: t.id, kort: kortFor(t) })),
+    ...lokal.maskiner.map((m) => ({ type: "maskin" as const, id: m.id, kort: kortFor(m) })),
+  ].filter((n) => !finnes.has(n.id) && n.kort);
+  const stengte = new Set<string>();
+  for (const kortId of new Set(nye.map((n) => n.kort!))) {
+    if ((await hentKortInnhold(tx, sheet.id, kortId)).attestert) stengte.add(kortId);
+  }
+  for (const n of nye) if (stengte.has(n.kort!)) ut[n.type].add(n.id);
+  return ut;
 }
 
 /**
@@ -2892,11 +2947,93 @@ async function sjekkAldersgrense(
   const naa = new Date();
   const dagerSiden = Math.floor((naa.getTime() - dato.getTime()) / (1000 * 60 * 60 * 24));
   if (dagerSiden > grense) {
-    throw new TRPCError({
-      code: "PRECONDITION_FAILED",
-      message: `Dagsseddel er låst — eldre enn ${grense} dager (firma-policy)`,
-    });
+    // M1 regel 1: samme tekst som før, nå med i18n-nøkkel (telefonens synk viser den).
+    throw nokkelFeil(
+      "PRECONDITION_FAILED",
+      `Dagsseddel er låst — eldre enn ${grense} dager (firma-policy)`,
+      "timer.feil.eldreEnnGrense",
+      { grense },
+    );
   }
+}
+
+/**
+ * M1 regel 2 (B90 ja; Kenneth 2026-12-02 «Vi mangler dette på telefon»): ÉN kontroll før dagen
+ * sendes — `send` (PC) og `syncBatch` (telefonen). Minst én timerrad; i prosjektkort-modus har
+ * hver jobb «Hva gjorde du?» (`jobberSomManglerBeskrivelse`). Leser serverens rader (i synken:
+ * etter skrivingen, inni tx-en → avvisning ruller tilbake).
+ */
+async function kontrollerSending(
+  pt: PrismaTimerKlient,
+  sheet: { id: string; organizationId: string },
+): Promise<void> {
+  const antallTimerRader = await pt.sheetTimer.count({ where: { sheetId: sheet.id } });
+  if (antallTimerRader === 0) {
+    throw nokkelFeil(
+      "BAD_REQUEST",
+      "Dagsseddel må ha minst én timer-rad før den kan sendes",
+      "timer.feil.minstEnTimerRad",
+    );
+  }
+  // Plan § 8.22 L2 (Kenneth 2026-11-21): i prosjektkort-modus sendes ikke dagen før hver
+  // jobb har «Hva gjorde du?». Firmavalget dagskort-modus røres ikke.
+  const modus = await prisma.organizationSetting.findUnique({
+    where: { organizationId: sheet.organizationId },
+    select: { timerRegistreringsmodus: true },
+  });
+  if (lesTimerModus(modus?.timerRegistreringsmodus) === "prosjektkort") {
+    const rader = await pt.sheetTimer.findMany({
+      where: { sheetId: sheet.id },
+      select: { id: true, kortId: true, projectId: true, erReise: true, attestertStatus: true, beskrivelse: true },
+      orderBy: { createdAt: "asc" },
+    });
+    const mangler = jobberSomManglerBeskrivelse(rader);
+    if (mangler.length > 0) {
+      throw nokkelFeil(
+        "BAD_REQUEST",
+        `Mangler beskrivelse på ${mangler.length} jobb(er) — fyll inn «Hva gjorde du?» før dagen sendes`,
+        "timer.feil.manglerBeskrivelseSend",
+        { antall: mangler.length },
+      );
+    }
+  }
+}
+
+/**
+ * M1 regel 5: ny sending etter retur — returnerte linjer går til «venter» (pending) så lederen
+ * kan attestere på nytt; attesterte beholdes. Audit-feltene nullstilles (sporet står i Activity).
+ * Felles for `send` og `syncBatch`.
+ */
+/** Har synken latt attestert tillegg eller maskin stå? (Feltet sendes bare da.) */
+function harHoppedeRader(h: { tillegg: string[]; maskin: string[] } | undefined): h is { tillegg: string[]; maskin: string[] } {
+  return !!h && h.tillegg.length + h.maskin.length > 0;
+}
+
+async function nullstillReturnerte(pt: PrismaTimerKlient, sheetId: string): Promise<void> {
+  const data = { attestertStatus: "pending", attestertAvUserId: null, attestertVed: null };
+  await pt.sheetTimer.updateMany({ where: { sheetId, attestertStatus: "returnert" }, data });
+  await pt.sheetTillegg.updateMany({ where: { sheetId, attestertStatus: "returnert" }, data });
+  await pt.sheetMachine.updateMany({ where: { sheetId, attestertStatus: "returnert" }, data });
+}
+
+/**
+ * M1 regel 3 (B90 ja) for synken: samme regel som `krevFravaerInnenforTak` — en synk som ØKER
+ * fravær med tak og etterlater dagen over taket, avvises (tx rulles tilbake). En synk som
+ * senker fraværet, eller en dag uten fravær med tak, godtas.
+ */
+async function krevSynkFravaerInnenforTak(
+  pt: PrismaTimerKlient,
+  sheet: { id: string; organizationId: string; dato: Date },
+  foerRader: NormtakGrunnlagRad[],
+): Promise<void> {
+  const { dagsnorm } = await hentEffektivArbeidstid(sheet.organizationId, sheet.dato);
+  if (!(dagsnorm > 0)) return;
+  const foer = vurderFravaerNormtak({ dagsnorm, rader: foerRader });
+  const etterRader = await lastNormtakRader(pt, sheet.id, sheet.organizationId);
+  const v = vurderFravaerNormtak({ dagsnorm, rader: etterRader });
+  if (!erNormtakBrudd(v) || v.fravaerMedTak <= foer.fravaerMedTak + 0.001) return;
+  const tekst = normtakBruddTekst(v, dagsnorm, normtakArtNavn(etterRader));
+  throw nokkelFeil("BAD_REQUEST", `Fraværet er over dagsnormen: ${tekst}`, "timer.feil.fravaerOverNorm", { tekst });
 }
 
 // T7-2c1: snapshot-helpers for audit-log ved rediger og splitt.
@@ -9714,75 +9851,19 @@ export const dagsseddelRouter = router({
         });
       }
 
-      const antallTimerRader = await ctx.prismaTimer.sheetTimer.count({
-        where: { sheetId: sheet.id },
-      });
-      if (antallTimerRader === 0) {
+      // M1 (B90): samme kontroll og samme statustabell som telefonens synk (`syncBatch`).
+      if (!erGyldigDagsseddelOvergang(sheet.status, "sent", "arbeider")) {
         throw new TRPCError({
-          code: "BAD_REQUEST",
-          message: "Dagsseddel må ha minst én timer-rad før den kan sendes",
+          code: "PRECONDITION_FAILED",
+          message: `Kan ikke sende dagsseddel med status «${sheet.status}»`,
         });
       }
+      await kontrollerSending(ctx.prismaTimer, sheet);
 
-      // Plan § 8.22 L2 (Kenneth 2026-11-21): i prosjektkort-modus sendes ikke dagen før hver
-      // jobb har «Hva gjorde du?» (delt regel `jobberSomManglerBeskrivelse`). Firmavalget
-      // dagskort-modus røres ikke. Mobil sender dagen via `syncBatch`, ikke her, og har sin egen
-      // sperre i «Bekreft dag».
-      const modus = await ctx.prisma.organizationSetting.findUnique({
-        where: { organizationId: sheet.organizationId },
-        select: { timerRegistreringsmodus: true },
-      });
-      if (lesTimerModus(modus?.timerRegistreringsmodus) === "prosjektkort") {
-        const rader = await ctx.prismaTimer.sheetTimer.findMany({
-          where: { sheetId: sheet.id },
-          select: { id: true, kortId: true, projectId: true, erReise: true, attestertStatus: true, beskrivelse: true },
-          orderBy: { createdAt: "asc" },
-        });
-        const mangler = jobberSomManglerBeskrivelse(rader);
-        if (mangler.length > 0) {
-          throw new TRPCError({
-            code: "BAD_REQUEST",
-            message: `Mangler beskrivelse på ${mangler.length} jobb(er) — fyll inn «Hva gjorde du?» før dagen sendes`,
-          });
-        }
-      }
-
-      // Re-send etter returnering (2026-05-27): nullstill returnerte rader
-      // til pending så leder kan attestere på nytt. Uten dette ville rader
-      // med attestertStatus="returnert" blokkere attester-mutationen
-      // («Kun rader med status «pending» kan attesteres»).
-      //
-      // Audit-felter (attestertAvUserId, attestertVed) nullstilles også —
-      // permanent audit-spor hører hjemme i Activity-tabellen (T7-2b3),
-      // ikke i status-feltene. Når raden senere attesteres, settes feltene
-      // med nye verdier.
+      // Re-send etter returnering (2026-05-27; M1 regel 5): returnerte rader → pending så
+      // leder kan attestere på nytt; attesterte beholdes.
       if (sheet.status === "returned") {
-        await ctx.prismaTimer.$transaction([
-          ctx.prismaTimer.sheetTimer.updateMany({
-            where: { sheetId: sheet.id, attestertStatus: "returnert" },
-            data: {
-              attestertStatus: "pending",
-              attestertAvUserId: null,
-              attestertVed: null,
-            },
-          }),
-          ctx.prismaTimer.sheetTillegg.updateMany({
-            where: { sheetId: sheet.id, attestertStatus: "returnert" },
-            data: {
-              attestertStatus: "pending",
-              attestertAvUserId: null,
-              attestertVed: null,
-            },
-          }),
-          ctx.prismaTimer.sheetMachine.updateMany({
-            where: { sheetId: sheet.id, attestertStatus: "returnert" },
-            data: {
-              attestertStatus: "pending",
-              attestertAvUserId: null,
-              attestertVed: null,
-            },
-          }),
-        ]);
+        await ctx.prismaTimer.$transaction((tx) => nullstillReturnerte(tx, sheet.id));
       }
 
       return ctx.prismaTimer.dailySheet.update({
@@ -9826,6 +9907,10 @@ export const dagsseddelRouter = router({
           code: "BAD_REQUEST",
           message: `Kan ikke gjenåpne dagsseddel med status «${sheet.status}»`,
         });
+      }
+      // M1: samme statustabell som `send` og synken (packages/shared). Vaktene over gir meldingene.
+      if (!erGyldigDagsseddelOvergang(sheet.status, "draft", "arbeider")) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: `Kan ikke gjenåpne dagsseddel med status «${sheet.status}»` });
       }
 
       // Attestert-vakt (2026-07-09): har leder attestert minst én rad, kan ikke
@@ -11893,6 +11978,13 @@ export const dagsseddelRouter = router({
             },
           }),
         ),
+        // M2 RETUR 3 (Kenneth 2026-12-02 «Vi mangler dette på telefon»): delvis attestering
+        // rører ellers ikke sedelen, og telefonens delta-pull (`updatedAt > sistSynk`) henter
+        // da aldri «Attestert». Samme bump som `touchSedel`/`gjenaapneRader`.
+        ctx.prismaTimer.dailySheet.updateMany({
+          where: { id: { in: uniqueSheetIds } },
+          data: { updatedAt: naa },
+        }),
       ];
 
       await ctx.prismaTimer.$transaction(operations);
@@ -13423,6 +13515,27 @@ export const dagsseddelRouter = router({
         }
       }
 
+      // M2 (Kenneth 2026-12-02 «Vi mangler dette på telefon»): «Korrigert av» pr. linje, som PC-ens
+      // merke (B73). Bare egne sedler (where over: userId = ctx.userId) → isolasjon som `hentMedId`.
+      // Batchet: et fast antall spørringer uansett antall dager.
+      const korrigeringerPrSedel = await hentKorrigeringerForSedler(
+        { prisma: ctx.prisma, prismaTimer: ctx.prismaTimer, prismaMaskin: ctx.prismaMaskin },
+        orgId,
+        sedler.map((s) => ({
+          id: s.id,
+          userId: s.userId,
+          organizationId: s.organizationId,
+          timer: s.timer,
+          tillegg: s.tillegg,
+          maskiner: s.maskiner,
+        })),
+      );
+      // Nytt felt på linjen; eldre app leser det ikke. Navn + tidspunkt, aldri e-post.
+      const korrigertAv = (sedelId: string, radType: "timer" | "tillegg" | "maskin", radId: string) => {
+        const k = korrigeringerPrSedel.get(sedelId)?.get(`${radType}:${radId}`);
+        return k ? { navn: k.avNavn, ved: k.ved.toISOString() } : null;
+      };
+
       return {
         serverTid: new Date().toISOString(),
         // ORDRE 1a: intervallet id-settet gjelder for + de levende sedlene i det.
@@ -13497,6 +13610,9 @@ export const dagsseddelRouter = router({
             reiseAvvik: t.reiseAvvik,
             // Kort-id (spec § 4.1): telefonen får serverens id på rader ført på web.
             kortId: t.kortId,
+            // M2: linjas status (pending|attestert|returnert) og «Korrigert av» til telefonen.
+            attestertStatus: t.attestertStatus,
+            korrigertAv: korrigertAv(s.id, "timer", t.id),
           })),
           tillegg: s.tillegg.map((tl) => ({
             id: tl.id,
@@ -13509,6 +13625,9 @@ export const dagsseddelRouter = router({
             externalCostObjectId: tl.externalCostObjectId,
             // Kort-id (spec § 4.1): telefonen får serverens id på rader ført på web.
             kortId: tl.kortId,
+            // M2: linjas status og «Korrigert av».
+            attestertStatus: tl.attestertStatus,
+            korrigertAv: korrigertAv(s.id, "tillegg", tl.id),
             // Funn #2: kvittering-vedlegg per tillegg-rad (metadata).
             vedlegg: (vedleggPerRad.get(tl.id) ?? []).map((v) => ({
               id: v.id,
@@ -13534,6 +13653,9 @@ export const dagsseddelRouter = router({
             tilTid: m.tilTid,
             // Kort-id (spec § 4.1): telefonen får serverens id på rader ført på web.
             kortId: m.kortId,
+            // M2: linjas status og «Korrigert av».
+            attestertStatus: m.attestertStatus,
+            korrigertAv: korrigertAv(s.id, "maskin", m.id),
           })),
           // U4: utlegg-rader + kvittering-vedlegg. `foertVed` = createdAt (radens
           // føringstidspunkt, ikke synk-tid) så mobil beholder det reviderbare
@@ -13836,6 +13958,10 @@ export const dagsseddelRouter = router({
           // Kort-id (spec § 4.1): serverens løste id pr. skrevet rad. Valgfritt.
           rader?: { id: string; updatedAt: string; kortId?: string | null }[];
           hoppetOver?: string[];
+          // M2 (regel 4): attestert/erstattet tillegg og maskin telefonen sendte, som serveren
+          // lot stå. Egen kanal (ikke `hoppetOver`, som eldre app speiler som timerrader).
+          // Valgfritt → eldre klient ignorerer det.
+          hoppetOverRader?: { tillegg: string[]; maskin: string[] };
           // Telefontest A funn 1: false = serveren skrev INGENTING fra pushen (tidlig
           // V19-A-overlapp, A-1a, laast) — heller ikke tillegg/utlegg/maskin. true =
           // avvik-veien skrev hode, uomstridte rader, tillegg og utlegg. Mobilen lar da
@@ -13848,6 +13974,10 @@ export const dagsseddelRouter = router({
         // `NokkelFeil` (S1). Valgfritt → eldre klient viser `feilmelding` som før.
         feilNokkel?: string;
         feilParam?: FeilParam;
+        // M1: serverens status på dagen ved `avvist` (null = dagen finnes ikke der). Telefonen
+        // setter dagen tilbake til den (en avvist sending står som kladd/returnert, ikke «sendt»).
+        // Valgfritt → eldre app ignorerer det.
+        serverStatus?: DagsseddelStatus | null;
         // Kort-id-spec § 11.3: maskinlesbar grunn på avvisning. Valgfritt → eldre
         // klient ignorerer feltet.
         grunn?: "utenProsjektKreverFravaer";
@@ -13859,6 +13989,8 @@ export const dagsseddelRouter = router({
       const resultater: ResultatRad[] = [];
 
       for (const lokal of input.sedler) {
+        // M1: status på serveren før synken — følger `avvist` tilbake (se `serverStatus`).
+        let serverStatusFoer: DagsseddelStatus | null = null;
         try {
           // Sjekk eksisterende — verifiser eierskap + om låst
           const eksisterende = await ctx.prismaTimer.dailySheet.findUnique({
@@ -14397,6 +14529,24 @@ export const dagsseddelRouter = router({
           // Klient kan sette draft, sent (etter "send"-knapp), eller behold returned
           const innkommendeStatus =
             lokal.status === "accepted" ? "sent" : lokal.status;
+          // M1 (B90 ja; Kenneth 2026-12-02 «Vi mangler dette på telefon»): samme statustabell
+          // som `send` (packages/shared `erGyldigDagsseddelOvergang`). Ny sedel = kladd.
+          const statusFoer = eksisterende?.status ?? "draft";
+          serverStatusFoer = eksisterende ? (eksisterende.status as DagsseddelStatus) : null;
+          if (!erGyldigDagsseddelOvergang(statusFoer, innkommendeStatus, "arbeider")) {
+            resultater.push({
+              clientUuid: lokal.clientUuid,
+              resultat: "avvist",
+              feilmelding: `Kan ikke endre dagsseddel fra «${statusFoer}» til «${innkommendeStatus}»`,
+              feilNokkel: "timer.feil.ugyldigStatusovergang",
+              feilParam: { fra: statusFoer, til: innkommendeStatus },
+              serverStatus: serverStatusFoer,
+            });
+            continue;
+          }
+          // M1 regel 1: dagen eldre enn firmaets grense for etterføring (som PC: bare kladd).
+          // Kaster nokkelFeil → `avvist` i catch-en under; ingenting skrives.
+          await sjekkAldersgrense(orgId, statusFoer, dato);
 
           // SYNC-2 (2026-07-10): fra<til + overlapp-vakt på timer-radene FØR
           // createMany. Web-mutasjonene (tilfoyTimerRad/oppdaterTimerRad) hadde
@@ -14478,12 +14628,14 @@ export const dagsseddelRouter = router({
                 sedel: Awaited<ReturnType<typeof ctx.prismaTimer.dailySheet.findUniqueOrThrow>>;
                 skrevneRader: { id: string; updatedAt: string }[];
                 hoppetOver: string[];
+                hoppetOverRader?: { tillegg: string[]; maskin: string[] };
               }
             | {
                 slag: "overlapp";
                 aarsak: "overlapp" | "laast";
                 skrevneRader: { id: string; updatedAt: string }[];
                 hoppetOver: string[];
+                hoppetOverRader?: { tillegg: string[]; maskin: string[] };
                 skrevet: boolean;
               };
           const txResultat: SyncTxResultat = await ctx.prismaTimer.$transaction(async (tx) => {
@@ -14504,6 +14656,11 @@ export const dagsseddelRouter = router({
             const maskinFoer: MaskinJobbTilstand = eksisterendeITx
               ? await lesMaskinJobbTilstand(tx, ctx.prismaMaskin, eksisterendeITx.id)
               : { timer: [], maskin: [], pauseMin: 0 };
+            // M1 regel 3: fraværet med tak FØR synken (ny sedel: ingenting). Bare når payloaden
+            // har en art med tak — en vanlig synk koster ingen ekstra spørring.
+            const harTak = lonnsartTreff.some((l) => harNormtak(l));
+            const normtakFoer =
+              harTak && eksisterendeITx ? await lastNormtakRader(tx, eksisterendeITx.id, orgId) : [];
 
             // V19.9 (A-1b) — klassifiser payload-radene og tombstones mot
             // serverradene FØR noe skrives (spec § 9.3, inni tx-en). Resultatet
@@ -14753,6 +14910,13 @@ export const dagsseddelRouter = router({
             // V19.9: KUN «skriv»-radene erstattes (deleteMany deres id + createMany
             // under). Hoppede/avvikende serverrader står urørt. tillegg/maskin/utlegg
             // er IKKE versjonert → full payload-replace som før.
+            // M2 RETUR vilkår 3 (B118): ny linje på et kort med attestert linje skrives ikke.
+            const paaStengtKort = await nyeLinjerPaaStengtKort(tx, eksisterendeITx ?? null, lokal);
+            if (paaStengtKort.timer.size > 0) {
+              skrivTimerIder = new Set([...skrivTimerIder].filter((id) => !paaStengtKort.timer.has(id)));
+              avvikForslag = avvikForslag.filter((a) => !paaStengtKort.timer.has(a.id));
+              hoppetOverIder = [...new Set([...hoppetOverIder, ...paaStengtKort.timer])];
+            }
             const skrivTimerListe = lokal.timer.filter((t) => skrivTimerIder.has(t.id));
             // V0: attestert/erstattet tillegg og maskin står urørt (verken payload-replace eller
             // sletting). Ingen `hoppetOver`-kanal for disse ennå → telefonen får `ok`, serveren beholder raden.
@@ -14781,6 +14945,8 @@ export const dagsseddelRouter = router({
               ...lokal.maskiner.map((m) => m.id),
               ...(lokal.slettedeIder?.maskiner ?? []),
             ]);
+            for (const id of paaStengtKort.tillegg) laastTillegg.add(id);
+            for (const id of paaStengtKort.maskin) laastMaskin.add(id);
             const skrivTillegg = lokal.tillegg.filter((tl) => !laastTillegg.has(tl.id));
             const skrivMaskiner = lokal.maskiner.filter((m) => !laastMaskin.has(m.id));
             const tilleggIder = skrivTillegg.map((tl) => tl.id);
@@ -15091,6 +15257,20 @@ export const dagsseddelRouter = router({
             // w9 (B22 A): ny regel fra første dag også ved synk.
             await krevIngenNyeMaskinBrudd(tx, ctx.prismaMaskin, sedel.id, maskinFoer);
 
+            // M1 (B90 ja): reglene 3, 2 og 5 på serverens tilstand ETTER skrivingen — samme
+            // funksjoner som PC-veien. Brudd → nokkelFeil → tx rulles tilbake → `avvist`.
+            const statusFoerITx = eksisterendeITx?.status ?? "draft";
+            if (harTak) {
+              await krevSynkFravaerInnenforTak(tx, { id: sedel.id, organizationId: orgId, dato }, normtakFoer);
+            }
+            if (innkommendeStatus === "sent" && statusFoerITx !== "sent") {
+              await kontrollerSending(tx, { id: sedel.id, organizationId: orgId });
+              if (statusFoerITx === "returned") await nullstillReturnerte(tx, sedel.id);
+            }
+            // M2 / regel 4: attestert tillegg og maskin som telefonen sendte, står urørt — meld
+            // dem så telefonen speiler serverens linje (som `hoppetOver` for timerrader).
+            const hoppetOverRader = { tillegg: [...laastTillegg], maskin: [...laastMaskin] };
+
             // V19.9.8 (A'-5): les tilbake versjonene for radene som FAKTISK ble
             // skrevet (etter createMany → updatedAt er satt). Mobilen skriver dem
             // som server_versjon; hoppede rader røres ALDRI (stale innhold, hentes
@@ -15117,10 +15297,17 @@ export const dagsseddelRouter = router({
                 avvikForslag,
                 lokal.projectId ?? null,
               );
-              return { slag: "overlapp", aarsak, skrevneRader, hoppetOver: hoppetOverIder, skrevet: true };
+              return {
+                slag: "overlapp",
+                aarsak,
+                skrevneRader,
+                hoppetOver: hoppetOverIder,
+                hoppetOverRader,
+                skrevet: true,
+              };
             }
 
-            return { slag: "ok", sedel, skrevneRader, hoppetOver: hoppetOverIder };
+            return { slag: "ok", sedel, skrevneRader, hoppetOver: hoppetOverIder, hoppetOverRader };
           });
 
           // A-1b overlapp: forslaget er lagret (eller sedelen var låst → "laast").
@@ -15147,6 +15334,9 @@ export const dagsseddelRouter = router({
                   updatedAt: serverSedel.updatedAt.toISOString(),
                   rader: txResultat.skrevneRader,
                   hoppetOver: txResultat.hoppetOver,
+                  ...(harHoppedeRader(txResultat.hoppetOverRader)
+                    ? { hoppetOverRader: txResultat.hoppetOverRader }
+                    : {}),
                   skrevet: txResultat.skrevet,
                 },
               });
@@ -15188,6 +15378,9 @@ export const dagsseddelRouter = router({
               // V19.9.8 (A'-5): versjonene for skrevne rader + hoppede rad-id-er.
               rader: txResultat.skrevneRader,
               hoppetOver: txResultat.hoppetOver,
+              ...(harHoppedeRader(txResultat.hoppetOverRader)
+                ? { hoppetOverRader: txResultat.hoppetOverRader }
+                : {}),
             },
           });
         } catch (e) {
@@ -15234,6 +15427,7 @@ export const dagsseddelRouter = router({
               ...(e.cause instanceof NokkelFeil
                 ? { feilNokkel: e.cause.feilNokkel, feilParam: e.cause.feilParam }
                 : {}),
+              serverStatus: serverStatusFoer,
             });
             continue;
           }

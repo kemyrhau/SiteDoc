@@ -90,7 +90,7 @@ import { formatNorskDato, formatTidspunkt, isoTidspunktTilHHMM } from "../../src
 import { feilmeldingTekst } from "../../src/utils/synkFeil";
 import { kanGjenaapneDagsseddel } from "../../src/utils/gjenaapne-tilgang";
 import type { ForsonRad as DeltForsonRad } from "@sitedoc/shared";
-import { arbeidOgReise, forsokInnsending, svarPaaPauseSporsmaal } from "@sitedoc/shared";
+import { arbeidOgReise, forsokInnsending, svarPaaPauseSporsmaal, erGyldigDagsseddelOvergang } from "@sitedoc/shared";
 import { hentLokaleVarelinjer } from "../../src/services/vareforbrukSync";
 import type {
   Sedel,
@@ -783,6 +783,8 @@ export default function DagsseddelDetalj() {
 
   function utforSendTilAttestering() {
     if (!sedel) return;
+    // M1: samme statustabell som serveren (packages/shared) — sending bare fra kladd/returnert.
+    if (!erGyldigDagsseddelOvergang(sedel.status, "sent", "arbeider")) return;
     const db = hentDatabase();
     if (!db) return;
     db.update(dagsseddelLocal)

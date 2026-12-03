@@ -1,5 +1,5 @@
 import { prosjektFeltFraServer, prosjektFeltTilServer } from "../utils/utenProsjektSynk";
-import { eq, and, gt, gte, lte, inArray, isNull, isNotNull } from "drizzle-orm";
+import { eq, and, gt, gte, lte, inArray, isNull, isNotNull, notInArray } from "drizzle-orm";
 import { finnSedlerÅSlette, radProsjektId } from "@sitedoc/shared";
 import { hentDatabase } from "../db/database";
 import {
@@ -20,7 +20,9 @@ import i18n from "../lib/i18n";
 import { varsleKoen } from "../lib/koTrigger";
 import { leggTilbakeUsendteLinjer, taLokaltOyeblikksbilde, type LokaltOyeblikksbilde } from "../lib/konfliktWebUsendte";
 import type { LokalDb } from "./dagsforslagInput";
-import { kodSynkFeil } from "../utils/synkFeil";
+import { kodSynkFeil, NETTFEIL_NOKKEL, transientSynkFeil } from "../utils/synkFeil";
+import { radStatusFraServer, statusEtterAvvistSending } from "../utils/radStatus";
+import { korrigertAvFraKort, speilHoppedeTilleggOgMaskin, STOPPET_NOKKEL, type KortForSpeiling } from "./speilLaasteRader";
 
 /**
  * LAG 2 (TILLEGG 1) — reise-/tid-spor på en pull-rad, ALLE valgfrie. En GAMMEL
@@ -74,7 +76,14 @@ export function kortFeltFraServer(server: Partial<KortFelt>, lokal: KortFelt | u
   };
 }
 
-type HoppetSpeiling = { sheetId: string; hoppedeIder: string[]; naa: number };
+type HoppetSpeiling = {
+  sheetId: string;
+  hoppedeIder: string[];
+  naa: number;
+  // M2 (regel 4): attestert tillegg og maskin serveren lot stå (`serverData.hoppetOverRader`).
+  hoppedeTillegg?: string[];
+  hoppedeMaskiner?: string[];
+};
 /** ORDRE 36e: per sedel-id — `sistEndretLokalt` og tombstone-id-ene payloaden bar. */
 type LestVedBygg = { endret: Map<string, number>; tombstoneIder: Map<string, string[]> };
 
@@ -582,19 +591,52 @@ async function kjorTimerSync(
         skrivRadVersjoner(r.clientUuid, r.serverData.rader, naa, byggetVed);
         // Plan A: linjene payloaden bar, finnes nå på serveren. En linje opprettet eller
         // endret under pushen (stempel > byggetVed) merkes ikke — den sendes neste gang.
-        for (const tabell of [sheetTilleggLocal, sheetUtleggLocal, sheetMachineLocal] as const) {
+        // RETUR 2 D: linjene serveren hoppet over (`hoppetOverRader`) er ikke skrevet — en ny
+        // linje serveren stoppet, står med paaServer = false, så speilingen kan si fra om den.
+        const hoppedeRader = (r.serverData as { hoppetOverRader?: { tillegg?: string[]; maskin?: string[] } })
+          .hoppetOverRader;
+        const hoppedeTillegg = hoppedeRader?.tillegg ?? [];
+        const hoppedeMaskiner = hoppedeRader?.maskin ?? [];
+        for (const [tabell, hoppede] of [
+          [sheetTilleggLocal, hoppedeTillegg],
+          [sheetUtleggLocal, []],
+          [sheetMachineLocal, hoppedeMaskiner],
+        ] as const) {
           db.update(tabell)
             .set({ paaServer: true })
-            .where(and(eq(tabell.dagsseddelId, r.clientUuid), lte(tabell.sistEndretLokalt, byggetVed)))
+            .where(
+              and(
+                eq(tabell.dagsseddelId, r.clientUuid),
+                lte(tabell.sistEndretLokalt, byggetVed),
+                ...(hoppede.length > 0 ? [notInArray(tabell.id, [...hoppede])] : []),
+              ),
+            )
             .run();
+        }
+        // M2 DIAGNOSE (regel 5): serveren satte returnerte linjer til «pending» da dagen ble sendt
+        // (`nullstillReturnerte`, synken og `send`). Delta-pullen henter aldri dagen telefonen selv
+        // sendte (sistSynkronisert = nå), så telefonen gjør det samme her — ellers henger «Returnert».
+        // En sendt dag har aldri returnerte linjer på serveren. Hoppede linjer speiles under.
+        if (r.serverData.status === "sent") {
+          for (const tabell of [sheetTimerLocal, sheetTilleggLocal, sheetMachineLocal] as const) {
+            db.update(tabell)
+              .set({ attestertStatus: "pending" })
+              .where(and(eq(tabell.dagsseddelId, r.clientUuid), eq(tabell.attestertStatus, "returnert")))
+              .run();
+          }
         }
         // V19.9 (RETUR 1, vilkår 3): hoppede rader må speiles fra serveren (ellers
         // står telefonen med stale innhold + stale versjon → neste redigering gir R4).
-        if (r.serverData.hoppetOver && r.serverData.hoppetOver.length > 0) {
+        if (
+          (r.serverData.hoppetOver && r.serverData.hoppetOver.length > 0) ||
+          hoppedeTillegg.length + hoppedeMaskiner.length > 0
+        ) {
           speilinger.push({
             sheetId: r.clientUuid,
-            hoppedeIder: r.serverData.hoppetOver,
+            hoppedeIder: r.serverData.hoppetOver ?? [],
             naa,
+            hoppedeTillegg,
+            hoppedeMaskiner,
           });
         }
         // S-A KRAV 3: sedelen er bekreftet synket — server har kjørt deleteMany
@@ -717,11 +759,23 @@ async function kjorTimerSync(
         // (stopper retry) og settes til "avvist" så [id].tsx + statusbar viser
         // rødt banner med feilmeldingen. Arbeideren må rette (redigering setter
         // syncStatus tilbake til "pending") eller slette sedelen.
+        // M1 (B90 ja, plan § 3.3): en avvist SENDING står ikke som «sendt» — dagen går tilbake til
+        // serverens status (ny dag → kladd), så arbeideren kan rette den og sende på nytt. Eldre
+        // server uten `serverStatus` → status urørt (som før).
+        const tilbake = statusEtterAvvistSending(
+          db
+            .select({ status: dagsseddelLocal.status })
+            .from(dagsseddelLocal)
+            .where(eq(dagsseddelLocal.id, r.clientUuid))
+            .all()[0]?.status,
+          (r as { serverStatus?: string | null }).serverStatus,
+        );
         db.update(dagsseddelLocal)
           .set({
             syncStatus: "avvist",
             feilmelding: kodSynkFeil(r, "Avvist av server"),
             sistSynkronisert: naa,
+            ...(tilbake ? { status: tilbake } : {}),
           })
           .where(eq(dagsseddelLocal.id, r.clientUuid))
           .run();
@@ -746,18 +800,30 @@ async function kjorTimerSync(
   // server_versjon, og la neste `ok` med hoppetOver prøve speilingen igjen.
   const speilHoppedeRader = async (speilinger: HoppetSpeiling[]): Promise<void> => {
     for (const sp of speilinger) {
-      if (sp.hoppedeIder.length === 0) continue;
+      const hoppedeTillegg = sp.hoppedeTillegg ?? [];
+      const hoppedeMaskiner = sp.hoppedeMaskiner ?? [];
+      if (sp.hoppedeIder.length + hoppedeTillegg.length + hoppedeMaskiner.length === 0) continue;
       try {
         const kort = await medTimeout(
           klient.timer.dagsseddel.hentMedId.query({ id: sp.sheetId }),
           tidsavbruddMs,
         );
+        // M2: tillegg og maskin serveren lot stå — speil serverens linje (status, innhold, merke).
+        let ikkeLagret = speilHoppedeTilleggOgMaskin(db, sp, kort as unknown as KortForSpeiling);
+        const korrigeringer = (kort as unknown as KortForSpeiling).korrigeringer;
         const serverRader = (kort as { timer: RaaTimerRad[] }).timer;
         const serverById = new Map(serverRader.map((t) => [t.id, t]));
         for (const id of sp.hoppedeIder) {
           const s = serverById.get(id);
           if (!s) {
-            // R8: raden er slettet på PC → slett lokalt.
+            // R8: raden er slettet på PC → slett lokalt. RETUR 2 D: en rad uten serverversjon var
+            // ny på telefonen — serveren stoppet den (stengt kort, B118), og arbeideren skal se det.
+            const lokalRad = db
+              .select({ serverVersjon: sheetTimerLocal.serverVersjon })
+              .from(sheetTimerLocal)
+              .where(and(eq(sheetTimerLocal.id, id), eq(sheetTimerLocal.dagsseddelId, sp.sheetId)))
+              .all()[0];
+            if (lokalRad && !lokalRad.serverVersjon) ikkeLagret++;
             db.delete(sheetTimerLocal)
               .where(
                 and(
@@ -805,13 +871,27 @@ async function kjorTimerSync(
               reiseRegel,
               tidKilde: s.tidKilde ?? null,
               serverVersjon: tilIsoVersjon(s.updatedAt),
+              // M2: linjas status og «Korrigert av» fra serverens kort.
+              ...radStatusFraServer({
+                attestertStatus: (s as { attestertStatus?: string }).attestertStatus,
+                korrigertAv: korrigertAvFraKort(korrigeringer?.timer?.[s.id]),
+              }),
               sistEndretLokalt: sp.naa,
             })
+            .run();
+        }
+        // RETUR 2 D (aldri stille tap): samme melding som PC gir for ny linje på stengt kort
+        // (`krevNyLinjeKortAapen`), i dagens eksisterende melding-felt (gult banner på prosjektkortet).
+        if (ikkeLagret > 0) {
+          db.update(dagsseddelLocal)
+            .set({ feilmelding: kodSynkFeil({ feilNokkel: STOPPET_NOKKEL }, i18n.t(STOPPET_NOKKEL)) })
+            .where(eq(dagsseddelLocal.id, sp.sheetId))
             .run();
         }
       } catch {
         // Henting/timeout feilet: restemple hoppede rader (endretLokalt=false → R3
         // neste push) UTEN å røre server_versjon. Neste `ok` med hoppetOver prøver igjen.
+        // M2: hoppede tillegg/maskin står som de er til neste synk eller pull.
         for (const id of sp.hoppedeIder) {
           db.update(sheetTimerLocal)
             .set({ sistEndretLokalt: sp.naa })
@@ -830,6 +910,15 @@ async function kjorTimerSync(
   // F1 (2026-11-13): redd utlegg som eldre app-versjoner lot ligge igjen på en
   // forsonet (borte) sedel-id, FØR push-utvalget — så den reddede sedelen er med.
   if (kunSedelId === null) reddForeldreloseUtlegg(db, userId, Date.now());
+
+  // M2 + M1 RETUR 3 (Kenneth 2026-12-02 «Vi mangler dette på telefon»; M2 «status vises fra siste
+  // synk»): pull-markøren leses FØR pushen. Push-ok stempler sedelen med telefonens `Date.now()`
+  // (`sistSynkronisert` er også «siste godtatte push», `harUsendteLinjer` i forsoningSpeil.ts), og
+  // høyeste stempel er markøren — lest etter pushen gikk den forbi serverens `updatedAt` for dagene
+  // pushen nettopp skrev, og for det attestanten endret mellom forrige pull og pushen. Med markøren
+  // fra før henter pullen (`updatedAt > markør`) dem, med alt serveren satte i samme push
+  // (linjestatus, kort-id, «Korrigert av»), og stempler dem med serverens tid.
+  const markorFoerPush = hentSistSynkronisert(userId);
 
   /* ---------------- PUSH: lokale pending → server ----------------- */
   const pendingSedler = db
@@ -1105,7 +1194,8 @@ async function kjorTimerSync(
         if (!erPermanentFeil(e)) {
           // Transient (nettverk/5xx/401): behold ALLE pending — ingen quarantine,
           // ingen tap av timer. Stopp denne ticken; retry hele batchen neste tick.
-          const melding = e instanceof Error ? e.message : "Nettverksfeil";
+          // SVAR RETUR 3: nettfeil lagres som nøkkel, ikke rå «Network request failed».
+          const melding = transientSynkFeil(e, i18n.t(NETTFEIL_NOKKEL));
           // FUNN 2026-10-06: skriv feilmeldingen på ALLE sedlene i batchen, ikke
           // bare den første. Ved transient feil beholdes alle pending (ingen tap),
           // men uten dette viste sedel 2..N «Venter …» uten forklaring — den
@@ -1142,7 +1232,7 @@ async function kjorTimerSync(
           } catch (e2) {
             if (!erPermanentFeil(e2)) {
               // Transient midt i isolering — behold pending, prøv neste sedel.
-              const melding = e2 instanceof Error ? e2.message : "Nettverksfeil";
+              const melding = transientSynkFeil(e2, i18n.t(NETTFEIL_NOKKEL));
               db.update(dagsseddelLocal)
                 .set({ feilmelding: melding })
                 .where(eq(dagsseddelLocal.id, item.clientUuid))
@@ -1218,7 +1308,7 @@ async function kjorTimerSync(
   /* ---------------- PULL: server-endringer → lokal ---------------- */
   // Avslått sletting: sedelen kan være uendret siden forrige pull → hent alt
   // (som ved fersk innlogging) så den kommer tilbake. Sjelden.
-  const sistSynk = avslatteSlettinger.size > 0 ? null : hentSistSynkronisert(userId);
+  const sistSynk = avslatteSlettinger.size > 0 ? null : markorFoerPush;
   try {
     const svar = await medTimeout(
       klient.timer.dagsseddel.hentEndringerSiden.query({
@@ -1621,6 +1711,8 @@ async function kjorTimerSync(
             // → null (ukjent versjon, innhold avgjør på server). Test 10/(c) feiler
             // hvis en hentet rad får NULL mot en ny server.
             serverVersjon: tr.updatedAt ?? null,
+            // M2: linjas status og «Korrigert av» (eldre server → null).
+            ...radStatusFraServer(t),
             sistEndretLokalt: serverTidMs,
           })
           .run();
@@ -1640,6 +1732,8 @@ async function kjorTimerSync(
             // Runde 8: koblingen til timeraden (eldre server uten feltet → null).
             sheetTimerId: (tl as { sheetTimerId?: string | null }).sheetTimerId ?? null,
             paaServer: true,
+            // M2: linjas status og «Korrigert av» (eldre server → null).
+            ...radStatusFraServer(tl),
             sistEndretLokalt: serverTidMs,
           })
           .run();
@@ -1700,6 +1794,8 @@ async function kjorTimerSync(
             fraTid: m.fraTid ?? null,
             tilTid: m.tilTid ?? null,
             paaServer: true,
+            // M2: linjas status og «Korrigert av» (eldre server → null).
+            ...radStatusFraServer(m),
             sistEndretLokalt: serverTidMs,
           })
           .run();

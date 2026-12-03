@@ -4,6 +4,9 @@ import { hentDatabase } from "../db/database";
 import { dagsseddelLocal, sheetTimerLocal, vareforbrukLocal } from "../db/schema";
 import type { trpc } from "../lib/trpc";
 import { sikreLokalKortId } from "./kortIdLokal";
+import { STOPPET_NOKKEL } from "./speilLaasteRader";
+import { kodSynkFeil } from "../utils/synkFeil";
+import i18n from "../lib/i18n";
 
 /* ============================================================================
  *  Vareforbruk fra prosjektkortet — offline-kø (Prosjektkort L3, 2026-11-06)
@@ -89,7 +92,19 @@ export function erPermanentAvvisning(e: unknown): boolean {
   );
 }
 
-/** Send brukerens ventende varelinjer. Nettfeil lar linjen stå pending. */
+/** Serverens i18n-nøkkel på en avvisning (`nokkelFeil`), om den har en. */
+function feilNokkel(e: unknown): string | undefined {
+  return (e as { data?: { feilNokkel?: string } })?.data?.feilNokkel;
+}
+
+/**
+ * Send brukerens ventende varelinjer. Nettfeil lar linjen stå pending.
+ *
+ * M2 + M1 RETUR 3 (Kenneth 2026-12-02 «Vi mangler dette på telefon»; B118): en ny vare på et kort
+ * som ble stengt mens telefonen var uten nett, avvises av serveren (`timer.feil.harAttestertLinje`).
+ * Linja står som avvist med grunnen under seg, og dagen får samme gule banner som timer, tillegg
+ * og maskin synken stoppet (RETUR 2 D) — aldri stille tap.
+ */
 export async function syncVareforbruk(
   klient: TrpcKlient,
   userId: string,
@@ -139,10 +154,17 @@ export async function syncVareforbruk(
     } catch (e) {
       const melding = e instanceof Error ? e.message : String(e);
       if (erPermanentAvvisning(e)) {
+        const stengt = feilNokkel(e) === STOPPET_NOKKEL;
         db.update(vareforbrukLocal)
-          .set({ syncStatus: "avvist", feilmelding: melding })
+          .set({ syncStatus: "avvist", feilmelding: stengt ? STOPPET_NOKKEL : melding })
           .where(eq(vareforbrukLocal.id, linje.id))
           .run();
+        if (stengt && sedel) {
+          db.update(dagsseddelLocal)
+            .set({ feilmelding: kodSynkFeil({ feilNokkel: STOPPET_NOKKEL }, i18n.t(STOPPET_NOKKEL)) })
+            .where(eq(dagsseddelLocal.id, sedel.id))
+            .run();
+        }
         res.avvist++;
       } else {
         db.update(vareforbrukLocal)

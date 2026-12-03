@@ -1435,6 +1435,19 @@ export function kjorMigreringer() {
     }
   }
 
+  // M2 (2026-12-02): linjas status og «Korrigert av» fra serveren. Additiv, nullable TEXT, INGEN
+  // backfill — neste pull fyller dem (til da vises ingen merker). Idempotent via PRAGMA.
+  for (const [tabell, kol] of RAD_STATUS_KOLONNER) {
+    try {
+      const kolonner = db.getAllSync(`PRAGMA table_info(${tabell})`) as Array<{ name: string }>;
+      if (!kolonner.find((k) => k.name === kol)) {
+        db.execSync(`ALTER TABLE ${tabell} ADD COLUMN ${kol} TEXT`);
+      }
+    } catch (e) {
+      console.warn(`[MIG] ${kol} på ${tabell} feilet`, e);
+    }
+  }
+
   // Kort-id d2c-2 (spec § 12.2 R24): maskinens utleieenhet i den lokale maskinlista.
   // Additiv, nullable TEXT, INGEN backfill — `refreshMaskinKatalog` fyller den ved neste
   // henting (full overskriving). Til da er enheten ukjent og maskinen krever timerad
@@ -1645,6 +1658,16 @@ export const PAA_SERVER_KOLONNER = [
   ["sheet_machine_local", "paa_server"],
   ["sheet_tillegg_local", "paa_server"],
   ["sheet_utlegg_local", "paa_server"],
+] as const;
+
+/** M2: linjas status og «Korrigert av» fra serveren (tabell, kolonne). */
+export const RAD_STATUS_KOLONNER = [
+  ["sheet_timer_local", "attestert_status"],
+  ["sheet_timer_local", "korrigert_av"],
+  ["sheet_machine_local", "attestert_status"],
+  ["sheet_machine_local", "korrigert_av"],
+  ["sheet_tillegg_local", "attestert_status"],
+  ["sheet_tillegg_local", "korrigert_av"],
 ] as const;
 
 /** Kort-id d2c-2 (R24): maskinens utleieenhet i den lokale maskinlista (tabell, kolonne). */

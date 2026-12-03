@@ -51,3 +51,48 @@ export function timerStatusEtikett(
     ? { etikettKey: celle.etikettKey, variant: celle.variant }
     : { etikettKey: status, variant: "default" };
 }
+
+// ============================================================================
+//  Statustabell for dagsseddelen (M1, B90 ja; Kenneth 2026-12-02 «Vi mangler dette på
+//  telefon»). ÉN tabell for `send`, `gjenaapneDagsseddel` og `syncBatch` på serveren og for
+//  telefonens «Send dagen» — så PC og telefon følger samme overganger.
+//  Egen tabell: `isValidStatusTransition` (index.ts) er dokumentflytens og røres ikke.
+// ============================================================================
+
+export const DAGSSEDDEL_STATUSER = ["draft", "sent", "returned", "accepted"] as const;
+export type DagsseddelStatus = (typeof DAGSSEDDEL_STATUSER)[number];
+export type DagsseddelRolle = "arbeider" | "attestant";
+
+/**
+ * Lovlige overganger pr. rolle. Samme status → samme status betyr «lagre uten å bytte»
+ * (ny synk av en dag i samme tilstand).
+ *  - arbeider: kladd sendes; returnert dag rettes og sendes på nytt; sendt dag gjenåpnes
+ *    (B118: hele dagen, kun før noe er attestert — vakten står i `gjenaapneDagsseddel`).
+ *  - attestant: sendt dag returneres eller attesteres; attestert dag gjenåpnes til sendt.
+ */
+export const DAGSSEDDEL_OVERGANGER: Record<DagsseddelRolle, Record<DagsseddelStatus, readonly DagsseddelStatus[]>> = {
+  arbeider: {
+    draft: ["draft", "sent"],
+    returned: ["returned", "sent"],
+    sent: ["sent", "draft"],
+    accepted: [],
+  },
+  attestant: {
+    draft: [],
+    sent: ["returned", "accepted"],
+    returned: [],
+    accepted: ["sent"],
+  },
+};
+
+/** Er `fra → til` lov for `rolle`? Ukjent status = nei. */
+export function erGyldigDagsseddelOvergang(fra: string, til: string, rolle: DagsseddelRolle): boolean {
+  const lov = DAGSSEDDEL_OVERGANGER[rolle][fra as DagsseddelStatus];
+  return !!lov && lov.includes(til as DagsseddelStatus);
+}
+
+/** Linjestatus som stenger linja for arbeideren (B93 ja, regel 4). Samme som serverens `erLaastRad`. */
+export const LAASTE_RAD_STATUSER = ["attestert", "erstattet"] as const;
+export function erLaastRadStatus(status: string | null | undefined): boolean {
+  return status === "attestert" || status === "erstattet";
+}

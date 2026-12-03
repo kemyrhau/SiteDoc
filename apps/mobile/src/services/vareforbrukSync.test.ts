@@ -67,6 +67,7 @@ import {
   hentVarerLokalt,
 } from "./vareKatalog";
 import { slaaSammenVarelinjer, visVareforbrukKnapp } from "@sitedoc/shared";
+import { feilmeldingTekst } from "../utils/synkFeil";
 
 const { dagsseddelLocal, sheetTimerLocal, vareforbrukLocal } = schema;
 
@@ -279,6 +280,32 @@ describe("vareforbruk fra kortet — synk", () => {
     expect(linje("l1")).toMatchObject({ syncStatus: "avvist", feilmelding: "Varelager er ikke aktivt" });
     await syncVareforbruk(server.klient, "u1");
     expect(server.kall()).toBe(1);
+  });
+
+  it("🔴 RETUR 3: vare på kort stengt mens telefonen var uten nett → avvist med nøkkel og D-banner på dagen", async () => {
+    seedSedel("s1", "synced");
+    seedTimerRad("t1", "s1");
+    nyLinje("l1", "s1");
+    const feil = Object.assign(new Error("Dagen eller jobben har en attestert linje."), {
+      data: { code: "PRECONDITION_FAILED", feilNokkel: "timer.feil.harAttestertLinje" },
+    });
+    const server = lagServer({ feil });
+    await syncVareforbruk(server.klient, "u1");
+    expect(linje("l1")).toMatchObject({ syncStatus: "avvist", feilmelding: "timer.feil.harAttestertLinje" });
+    const dag = db().select().from(dagsseddelLocal).where(eq(dagsseddelLocal.id, "s1")).all()[0]!;
+    expect(dag.syncStatus).toBe("synced");
+    expect(feilmeldingTekst((k) => k, dag.feilmelding)).toBe("timer.feil.harAttestertLinje");
+    await syncVareforbruk(server.klient, "u1");
+    expect(server.kall()).toBe(1);
+  });
+
+  it("RETUR 3 kontroll: annen permanent avvisning gir ikke D-banner på dagen", async () => {
+    seedSedel("s1", "synced");
+    seedTimerRad("t1", "s1");
+    nyLinje("l1", "s1");
+    const feil = Object.assign(new Error("Varelager er ikke aktivt"), { data: { code: "PRECONDITION_FAILED" } });
+    await syncVareforbruk(lagServer({ feil }).klient, "u1");
+    expect(db().select().from(dagsseddelLocal).where(eq(dagsseddelLocal.id, "s1")).all()[0]!.feilmelding).toBeNull();
   });
 
   it("dato_kollisjon: forsoning nøkler om sheet_id → linjen kobles til server-sedelen", async () => {
