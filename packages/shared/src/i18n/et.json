@@ -529,7 +529,7 @@
   "timer.felt.dato": "Kuupäev",
   "timer.felt.aktivitet": "Tegevus",
   "timer.arbeidstidIDag": "Tööaeg täna",
-  "timer.arbeidstidIDagBeskrivelse": "Tööpäeva raam — soovitus uuteks ridadeks. Tunnid registreeritakse ridadele.",
+  "timer.arbeidstidIDagBeskrivelse": "Tööpäeva raam tuleb kalendrist ja on uute ridade ettepanek. Ajad on ridadel parandatud.",
   "timer.arbeidstidUtledet": "Tuletatud allolevatest ridadest",
   "timer.arbeidstidPrefyltHint": "Eeltäidetud teie ettevõtte tavapärastest lahtiolekuaegadest – kohandage ainult vajaduse korral (nt unustatud või poolitatud päev). Logige oma lahtiolekuajad allolevatele ridadele.",
   "timer.summering": "Registreeritud {{registrert}}h {{total}}h-st",

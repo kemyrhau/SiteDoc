@@ -529,7 +529,7 @@
   "timer.felt.dato": "Date",
   "timer.felt.aktivitet": "Activité",
   "timer.arbeidstidIDag": "Horaires de travail aujourd'hui",
-  "timer.arbeidstidIDagBeskrivelse": "Le cadre de la journée de travail — une suggestion pour de nouvelles lignes. Les heures sont enregistrées sur les lignes.",
+  "timer.arbeidstidIDagBeskrivelse": "Le cadre de la journée de travail provient du calendrier et constitue une suggestion de nouvelles lignes. Les temps sont corrigés sur les lignes.",
   "timer.arbeidstidUtledet": "Dérivé des lignes ci-dessous",
   "timer.arbeidstidPrefyltHint": "Pré-rempli à partir des horaires standard de votre entreprise – ajustez uniquement si nécessaire (par exemple, une journée oubliée ou fractionnée). Enregistrez vos heures sur les lignes ci-dessous.",
   "timer.summering": "{{registrert}}h sur {{total}}h inscrites",

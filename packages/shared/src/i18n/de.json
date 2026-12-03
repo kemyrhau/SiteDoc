@@ -529,7 +529,7 @@
   "timer.felt.dato": "Datum",
   "timer.felt.aktivitet": "Aktivität",
   "timer.arbeidstidIDag": "Arbeitszeiten heute",
-  "timer.arbeidstidIDagBeskrivelse": "Der Rahmen für den Arbeitstag – eine Anregung für neue Reihen. Stunden werden in den Zeilen protokolliert.",
+  "timer.arbeidstidIDagBeskrivelse": "Der Rahmen für den Arbeitstag stammt aus dem Kalender und ist ein Vorschlag für neue Zeilen. Die Zeiten werden in den Zeilen korrigiert.",
   "timer.arbeidstidUtledet": "Abgeleitet aus den folgenden Zeilen",
   "timer.arbeidstidPrefyltHint": "Vorausgefüllt aus den Standardstunden Ihres Unternehmens – passen Sie diese nur bei Bedarf an (z. B. ein vergessener oder geteilter Tag). Tragen Sie Ihre Stunden in die Zeilen unten ein.",
   "timer.summering": "{{registrert}}h von {{total}}h registriert",

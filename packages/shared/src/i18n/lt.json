@@ -529,7 +529,7 @@
   "timer.felt.dato": "Data",
   "timer.felt.aktivitet": "Veikla",
   "timer.arbeidstidIDag": "Šiandien darbo valandos",
-  "timer.arbeidstidIDagBeskrivelse": "Darbo dienos rėmelis – naujų eilučių pasiūlymas. Eilutėse registruojamos valandos.",
+  "timer.arbeidstidIDagBeskrivelse": "Darbo dienos rėmelis gaunamas iš kalendoriaus ir yra naujų eilučių pasiūlymas. Eilučių laikai koreguojami.",
   "timer.arbeidstidUtledet": "Gauta iš toliau pateiktų eilučių",
   "timer.arbeidstidPrefyltHint": "Pre-filled from your company's standard hours — adjust only if needed (e.g. a forgotten or split day). Log your hours on the rows below.",
   "timer.summering": "Užsiregistravo {{registrert}} val. iš {{total}} val",

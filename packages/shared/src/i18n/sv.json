@@ -529,7 +529,7 @@
   "timer.felt.dato": "Datum",
   "timer.felt.aktivitet": "Aktivitet",
   "timer.arbeidstidIDag": "Arbetstider idag",
-  "timer.arbeidstidIDagBeskrivelse": "Ramen för arbetsdagen — ett förslag på nya rader. Timmar loggas på raderna.",
+  "timer.arbeidstidIDagBeskrivelse": "Ramen för arbetsdagen kommer från kalendern och är ett förslag på nya rader. Tiderna korrigeras på raderna.",
   "timer.arbeidstidUtledet": "Härledd från raderna nedan",
   "timer.arbeidstidPrefyltHint": "Förifyllt från ditt företags normala öppettider – justera endast om det behövs (t.ex. en glömd eller delad dag). Logga dina timmar på raderna nedan.",
   "timer.summering": "{{registrert}}h av {{total}}h registrerade",

@@ -73,9 +73,10 @@ function NyDagsseddelSkjema() {
   const [feil, setFeil] = useState<string | null>(null);
   // Prefyll Fra/Til/pause fra firmaets KALENDER-EFFEKTIVE arbeidstid (paritet
   // med mobil, som speiler samme kilde via hentEffektivArbeidstidLokal —
-  // respekterer sommertid/halvdag). `manueltEndret` sikrer at bruker-redigering
-  // ikke overskrives; ellers re-prefylles ved dato-endring (sommertid-grense).
-  const [manueltEndret, setManueltEndret] = useState(false);
+  // respekterer sommertid/halvdag). R33-K (Kenneth 2026-12-03, valg a): Fra og Til
+  // kan ikke redigeres — de følger alltid kalenderen/firmaet (også ved dato-endring).
+  // `pauseManueltEndret` gjelder bare pausen, som fortsatt kan redigeres.
+  const [pauseManueltEndret, setPauseManueltEndret] = useState(false);
 
   const { valgtFirma } = useFirma();
   const orgId = valgtFirma?.id ?? null;
@@ -133,19 +134,18 @@ function NyDagsseddelSkjema() {
   );
 
   useEffect(() => {
-    if (manueltEndret) return;
     if (effektiv) {
       setStartAt(effektiv.startTid);
       setEndAt(effektiv.sluttTid);
-      setPauseMin(effektiv.pauseMin);
+      if (!pauseManueltEndret) setPauseMin(effektiv.pauseMin);
     } else if (!orgId) {
       // Ingen firma-kontekst → fall tilbake til default-vindu.
       // ORDRE 2 STEG 1 (2026-08-20): delt kilde — @sitedoc/shared.
       setStartAt(STANDARD_ARBEIDSTID_FALLBACK.startTid);
       setEndAt(STANDARD_ARBEIDSTID_FALLBACK.sluttTid);
-      setPauseMin(STANDARD_ARBEIDSTID_FALLBACK.pauseMin);
+      if (!pauseManueltEndret) setPauseMin(STANDARD_ARBEIDSTID_FALLBACK.pauseMin);
     }
-  }, [effektiv, orgId, manueltEndret]);
+  }, [effektiv, orgId, pauseManueltEndret]);
 
   const opprett = trpc.timer.dagsseddel.opprett.useMutation({
     // LAG 2: eksplisitt param-type bryter den dype tRPC-inferensen (TS2589) —
@@ -312,31 +312,22 @@ function NyDagsseddelSkjema() {
             {t("timer.arbeidstidIDagBeskrivelse")}
           </p>
           <div className="grid grid-cols-3 gap-3">
+            {/* R33-K: Fra og Til er ren tekst fra kalenderen/firmaet — tid rettes på radene. */}
             <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">
+              <p className="mb-1 block text-sm font-medium text-gray-700">
                 {t("timer.felt.startTid")}
-              </label>
-              <Input
-                type="time"
-                value={startAt}
-                onChange={(e) => {
-                  setStartAt(e.target.value);
-                  setManueltEndret(true);
-                }}
-              />
+              </p>
+              <p className="py-2 text-sm text-gray-900" data-testid="ramme-fra">
+                {startAt || "—"}
+              </p>
             </div>
             <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">
+              <p className="mb-1 block text-sm font-medium text-gray-700">
                 {t("timer.felt.sluttTid")}
-              </label>
-              <Input
-                type="time"
-                value={endAt}
-                onChange={(e) => {
-                  setEndAt(e.target.value);
-                  setManueltEndret(true);
-                }}
-              />
+              </p>
+              <p className="py-2 text-sm text-gray-900" data-testid="ramme-til">
+                {endAt || "—"}
+              </p>
             </div>
             <div>
               <label className="mb-1 block text-sm font-medium text-gray-700">
@@ -348,7 +339,7 @@ function NyDagsseddelSkjema() {
                 value={pauseMin}
                 onChange={(e) => {
                   setPauseMin(parseInt(lesTallFelt(e) || "0"));
-                  setManueltEndret(true);
+                  setPauseManueltEndret(true);
                 }}
               />
             </div>

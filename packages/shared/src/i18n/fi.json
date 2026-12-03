@@ -529,7 +529,7 @@
   "timer.felt.dato": "Päivämäärä",
   "timer.felt.aktivitet": "Toiminta",
   "timer.arbeidstidIDag": "Työajat tänään",
-  "timer.arbeidstidIDagBeskrivelse": "Työpäivän kehys — ehdotus uusille riveille. Tunnit kirjataan riveille.",
+  "timer.arbeidstidIDagBeskrivelse": "Työpäivän kehys tulee kalenterista ja on ehdotus uusille riveille. Ajat on korjattu riveillä.",
   "timer.arbeidstidUtledet": "Johdettu alla olevilta riveiltä",
   "timer.arbeidstidPrefyltHint": "Esitäytetty yrityksesi normaaleista aukioloajoista – säädä vain tarvittaessa (esim. unohdettu tai jaettu päivä). Kirjaa aukioloajat alla oleville riveille.",
   "timer.summering": "{{registrert}}h / {{total}}h rekisteröitynyt",

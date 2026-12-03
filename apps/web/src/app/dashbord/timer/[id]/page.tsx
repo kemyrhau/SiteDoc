@@ -8874,12 +8874,10 @@ function RedigerHeaderDialog({
   const [dato, setDato] = useState<string>(
     new Date(sheet.dato).toISOString().slice(0, 10),
   );
-  const [startAt, setStartAt] = useState(
-    isoTidspunktTilHHMM(sheet.startAt as string | null),
-  );
-  const [endAt, setEndAt] = useState(
-    isoTidspunktTilHHMM(sheet.endAt as string | null),
-  );
+  // R33-K (Kenneth 2026-12-03, valg a): Fra og Til kan ikke redigeres her — de vises som
+  // tekst og sendes uendret (flyttet til ny dato hvis datoen endres). Tid rettes på radene.
+  const startAt = isoTidspunktTilHHMM(sheet.startAt as string | null);
+  const endAt = isoTidspunktTilHHMM(sheet.endAt as string | null);
   const [beskrivelse, setBeskrivelse] = useState<string>(
     sheet.beskrivelse ?? "",
   );
@@ -8958,24 +8956,20 @@ function RedigerHeaderDialog({
               (avkrysning), hodet utledes server-side. Her settes kun rammen. */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">
+              <p className="mb-1 block text-sm font-medium text-gray-700">
                 {t("timer.felt.startTid")}
-              </label>
-              <Input
-                type="time"
-                value={startAt}
-                onChange={(e) => setStartAt(e.target.value)}
-              />
+              </p>
+              <p className="py-2 text-sm text-gray-900" data-testid="ramme-fra">
+                {startAt || "—"}
+              </p>
             </div>
             <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">
+              <p className="mb-1 block text-sm font-medium text-gray-700">
                 {t("timer.felt.sluttTid")}
-              </label>
-              <Input
-                type="time"
-                value={endAt}
-                onChange={(e) => setEndAt(e.target.value)}
-              />
+              </p>
+              <p className="py-2 text-sm text-gray-900" data-testid="ramme-til">
+                {endAt || "—"}
+              </p>
             </div>
           </div>
         </div>

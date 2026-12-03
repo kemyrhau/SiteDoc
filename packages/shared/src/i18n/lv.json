@@ -529,7 +529,7 @@
   "timer.felt.dato": "Datums",
   "timer.felt.aktivitet": "Aktivitāte",
   "timer.arbeidstidIDag": "Šodien darba laiks",
-  "timer.arbeidstidIDagBeskrivelse": "Rāmis darba dienai — ieteikums jaunām rindām. Stundas tiek reģistrētas rindās.",
+  "timer.arbeidstidIDagBeskrivelse": "Darba dienas rāmis nāk no kalendāra un ir ieteikums jaunām rindām. Rindās tiek laboti laiki.",
   "timer.arbeidstidUtledet": "Atvasināts no tālāk esošajām rindām",
   "timer.arbeidstidPrefyltHint": "Iepriekš aizpildīts no jūsu uzņēmuma standarta darbalaika — pielāgojiet tikai tad, ja nepieciešams (piemēram, aizmirsta vai sadalīta diena). Pierakstiet savu darba laiku zemāk esošajās rindās.",
   "timer.summering": "Reģistrēts {{registrert}}h no {{total}}h",
