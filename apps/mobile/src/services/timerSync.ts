@@ -613,6 +613,18 @@ async function kjorTimerSync(
             )
             .run();
         }
+        // M2 DIAGNOSE (regel 5): serveren satte returnerte linjer til «pending» da dagen ble sendt
+        // (`nullstillReturnerte`, synken og `send`). Delta-pullen henter aldri dagen telefonen selv
+        // sendte (sistSynkronisert = nå), så telefonen gjør det samme her — ellers henger «Returnert».
+        // En sendt dag har aldri returnerte linjer på serveren. Hoppede linjer speiles under.
+        if (r.serverData.status === "sent") {
+          for (const tabell of [sheetTimerLocal, sheetTilleggLocal, sheetMachineLocal] as const) {
+            db.update(tabell)
+              .set({ attestertStatus: "pending" })
+              .where(and(eq(tabell.dagsseddelId, r.clientUuid), eq(tabell.attestertStatus, "returnert")))
+              .run();
+          }
+        }
         // V19.9 (RETUR 1, vilkår 3): hoppede rader må speiles fra serveren (ellers
         // står telefonen med stale innhold + stale versjon → neste redigering gir R4).
         if (
