@@ -509,6 +509,7 @@
   "timer.ingenGeoForslag": "Нет близлежащих проектов",
   "timer.feil.ugyldigInput": "Недопустимое значение.",
   "timer.feil.linjeAttestert": "Эта линия одобрена. Попросите утверждающего отправить день назад на редактирование.",
+  "timer.feil.dagHosArbeider": "День был отправлен обратно работнику. Оно не может быть одобрено, пока работник не отправит его снова.",
   "timer.feil.eldreEnnGrense": "Табель учета рабочего времени заблокирован — старше {{grense}} дней (политика компании)",
   "timer.feil.manglerBeskrivelseSend": "На вакансиях {{antall}} отсутствует описание — заполните «Чем вы занимались?» перед отправкой в ​​день",
   "timer.feil.fravaerOverNorm": "Отсутствие превышает суточную норму: {{tekst}}",
@@ -836,6 +837,7 @@
   "timer.attestering.container.pending": "{{total}} строк ожидают подтверждения",
   "timer.attestering.container.delvis": "{{attestert}} подтверждено, {{returnert}} возвращено, {{pending}} ожидается из {{total}} строк",
   "timer.attestering.container.alleBehandlet": "Все строки обработаны ({{attestert}} подтверждено, {{returnert}} возвращено)",
+  "timer.attestering.container.tilRetting": "День отправлен обратно сотруднику на доработку.",
   "timer.attestering.redigerHint.tekst": "Хотите, чтобы компания корректировала часы непосредственно во время аттестации?",
   "timer.attestering.redigerHint.lenke": "Включить в настройках →",
   "timer.attestering.uke.label": "Неделя {{nr}}",
@@ -6344,5 +6346,9 @@
   "prosjekt.tilgangEtterOpprett.avdeling_many": "{{count}} сотрудников с правилом «Проекты в своём отделе» не добавлены (требуется связь проект–отдел)",
   "prosjekt.tilgangEtterOpprett.avdeling_other": "{{count}} сотрудника с правилом «Проекты в своём отделе» не добавлены (требуется связь проект–отдел)",
   "prosjekt.modulIkkeAktivert.tittel": "Модуль не включён в этом проекте",
-  "prosjekt.modulIkkeAktivert.beskrivelse": "Эта страница доступна, только когда модуль включён для проекта."
+  "prosjekt.modulIkkeAktivert.beskrivelse": "Эта страница доступна, только когда модуль включён для проекта.",
+  "timer.attestering.returnerDag": "Верните день",
+  "timer.attestering.returnerDagBeskrivelse": "Весь день возвращается сотруднику, включая утвержденные строки. Их одобрение сбрасывается. Напишите, что нужно исправить — сотрудник видит комментарий и отправляет день повторно.",
+  "timer.attestering.tabell.hjelp.retur": "↩ всегда отправляет сотруднику обратно весь день, включая утвержденные строки — их одобрение сбрасывается, и сотрудник может корректировать карту всего дня. Вы можете вернуть тот день, когда вас ждет хотя бы одна очередь.",
+  "timer.feil.returHeleDagen": "Обратно можно отправить только целые дни. Выберите все строки или обновите приложение."
 }

@@ -509,6 +509,7 @@
   "timer.ingenGeoForslag": "Žádné blízké projekty",
   "timer.feil.ugyldigInput": "Neplatná hodnota.",
   "timer.feil.linjeAttestert": "Tato linka je schválena. Požádejte schvalovatele, aby odeslal den zpět k úpravě.",
+  "timer.feil.dagHosArbeider": "Den byl odeslán zpět pracovníkovi. Nemůže být schváleno, dokud jej pracovník znovu nepošle.",
   "timer.feil.eldreEnnGrense": "Časový rozvrh je uzamčen – starší než {{grense}} dní (zásady společnosti)",
   "timer.feil.manglerBeskrivelseSend": "Chybí popis u {{antall}} zakázek – vyplňte «Co jste dělali?» před odesláním dne",
   "timer.feil.fravaerOverNorm": "Absence překračuje denní normu: {{tekst}}",
@@ -836,6 +837,7 @@
   "timer.attestering.container.pending": "{{total}} řádků čekajících na atestaci",
   "timer.attestering.container.delvis": "{{attestert}} ověřeno, {{returnert}} vráceno, {{pending}} čeká na z {{total}} řádků",
   "timer.attestering.container.alleBehandlet": "Všechny zpracované řádky ({{attestert}} ověřeno, {{returnert}} vráceno)",
+  "timer.attestering.container.tilRetting": "Den byl zaslán zpět zaměstnanci k opravě.",
   "timer.attestering.redigerHint.tekst": "Chcete, aby společnost opravovala hodiny přímo při atestaci?",
   "timer.attestering.redigerHint.lenke": "Povolit v Nastavení →",
   "timer.attestering.uke.label": "Týden {{nr}}",
@@ -6344,5 +6346,9 @@
   "prosjekt.tilgangEtterOpprett.avdeling_many": "{{count}} zaměstnance s pravidlem „Projekty ve vlastním oddělení“ nebylo přidáno (vyžaduje propojení projekt–oddělení)",
   "prosjekt.tilgangEtterOpprett.avdeling_other": "{{count}} zaměstnanců s pravidlem „Projekty ve vlastním oddělení“ nebylo přidáno (vyžaduje propojení projekt–oddělení)",
   "prosjekt.modulIkkeAktivert.tittel": "Modul není v tomto projektu aktivován",
-  "prosjekt.modulIkkeAktivert.beskrivelse": "Tato stránka je dostupná pouze tehdy, když je modul pro projekt zapnutý."
+  "prosjekt.modulIkkeAktivert.beskrivelse": "Tato stránka je dostupná pouze tehdy, když je modul pro projekt zapnutý.",
+  "timer.attestering.returnerDag": "Vraťte den",
+  "timer.attestering.returnerDagBeskrivelse": "Celý den se vrací k zaměstnanci, včetně linek, které jsou schváleny. Jejich schválení je resetováno. Napište, co je potřeba opravit — zaměstnanec vidí komentář a odešle den znovu.",
+  "timer.attestering.tabell.hjelp.retur": "↩ vždy pošle zaměstnanci zpět celý den včetně schválených řádků — jejich schválení se vynuluje a zaměstnanec může celodenní kartu opravit. Vrátit se můžete v den, kdy na vás čeká alespoň jedna řada.",
+  "timer.feil.returHeleDagen": "Zpět lze poslat pouze celé dny. Vyberte všechny řádky nebo aktualizujte aplikaci."
 }

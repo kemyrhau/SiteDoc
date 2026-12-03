@@ -509,6 +509,7 @@
   "timer.ingenGeoForslag": "Aucun projet à proximité",
   "timer.feil.ugyldigInput": "Valeur invalide.",
   "timer.feil.linjeAttestert": "Cette ligne est approuvée. Demandez à l'approbateur de renvoyer la journée pour modification.",
+  "timer.feil.dagHosArbeider": "La journée a été renvoyée au travailleur. Il ne peut être approuvé que lorsque le travailleur l'envoie à nouveau.",
   "timer.feil.eldreEnnGrense": "La feuille de temps est verrouillée – datant de plus de {{grense}} jours (politique de l'entreprise)",
   "timer.feil.manglerBeskrivelseSend": "Description manquante sur {{antall}} emploi(s) – remplissez « Qu'avez-vous fait ? » avant d'envoyer le jour",
   "timer.feil.fravaerOverNorm": "L'absence dépasse la norme quotidienne : {{tekst}}",
@@ -836,6 +837,7 @@
   "timer.attestering.container.pending": "{{total}} lignes en attente d'attestation",
   "timer.attestering.container.delvis": "{{attestert}} attesté, {{returnert}} renvoyé, {{pending}} en attente sur {{total}} lignes",
   "timer.attestering.container.alleBehandlet": "Toutes les lignes traitées ({{attestert}} attestées, {{returnert}} renvoyées)",
+  "timer.attestering.container.tilRetting": "La journée a été renvoyée au salarié pour correction.",
   "timer.attestering.redigerHint.tekst": "Vous souhaitez que l’entreprise corrige les horaires directement lors de l’attestation ?",
   "timer.attestering.redigerHint.lenke": "Activer dans Paramètres →",
   "timer.attestering.uke.label": "Semaine {{nr}}",
@@ -6344,5 +6346,9 @@
   "prosjekt.tilgangEtterOpprett.avdeling_many": "{{count}} avec la règle « Projets dans son propre département » n'ont pas été ajoutés (nécessite un lien projet-département)",
   "prosjekt.tilgangEtterOpprett.avdeling_other": "{{count}} avec la règle « Projets dans son propre département » n'ont pas été ajoutés (nécessite un lien projet-département)",
   "prosjekt.modulIkkeAktivert.tittel": "Le module n'est pas activé pour ce projet",
-  "prosjekt.modulIkkeAktivert.beskrivelse": "Cette page n'est disponible que lorsque le module est activé pour le projet."
+  "prosjekt.modulIkkeAktivert.beskrivelse": "Cette page n'est disponible que lorsque le module est activé pour le projet.",
+  "timer.attestering.returnerDag": "Retourne le jour",
+  "timer.attestering.returnerDagBeskrivelse": "La journée entière revient au salarié, y compris les lignes approuvées. Leur approbation est réinitialisée. Écrivez ce qui doit être corrigé — l'employé voit le commentaire et renvoie le jour.",
+  "timer.attestering.tabell.hjelp.retur": "↩ renvoie toujours la journée entière à l'employé, y compris les lignes approuvées : son approbation est réinitialisée et l'employé peut corriger la carte de la journée entière. Vous pouvez revenir le jour où au moins une ligne vous attend.",
+  "timer.feil.returHeleDagen": "Seules des journées entières peuvent être renvoyées. Sélectionnez toutes les lignes ou mettez à jour l'application."
 }

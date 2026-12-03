@@ -509,6 +509,7 @@
   "timer.ingenGeoForslag": "Немає найближчих проектів",
   "timer.feil.ugyldigInput": "Недійсне значення.",
   "timer.feil.linjeAttestert": "Ця лінія затверджена. Попросіть затверджувача надіслати день для редагування.",
+  "timer.feil.dagHosArbeider": "День повернуто працівнику. Його не можна схвалити, доки працівник не надішле його знову.",
   "timer.feil.eldreEnnGrense": "Табель обліку робочого часу заблоковано — старше {{grense}} днів (політика компанії)",
   "timer.feil.manglerBeskrivelseSend": "Опис відсутній для {{antall}} вакансій — заповніть «Що ви робили?» перед відправкою день",
   "timer.feil.fravaerOverNorm": "Прогул перевищує добову норму: {{tekst}}",
@@ -836,6 +837,7 @@
   "timer.attestering.container.pending": "{{total}} рядків, які очікують атестації",
   "timer.attestering.container.delvis": "{{attestert}} засвідчено, {{returnert}} повернено, {{pending}} очікує на розгляд з {{total}} рядків",
   "timer.attestering.container.alleBehandlet": "Усі рядки оброблено ({{attestert}} засвідчено, {{returnert}} повернуто)",
+  "timer.attestering.container.tilRetting": "День повернуто працівнику для виправлення.",
   "timer.attestering.redigerHint.tekst": "Хочете, щоб компанія виправляла години безпосередньо під час атестації?",
   "timer.attestering.redigerHint.lenke": "Увімкнути в налаштуваннях →",
   "timer.attestering.uke.label": "Тиждень {{nr}}",
@@ -6344,5 +6346,9 @@
   "prosjekt.tilgangEtterOpprett.avdeling_many": "{{count}} співробітників з правилом «Проекти у власному відділі» не додано (потрібен зв’язок проект–відділ)",
   "prosjekt.tilgangEtterOpprett.avdeling_other": "{{count}} співробітника з правилом «Проекти у власному відділі» не додано (потрібен зв’язок проект–відділ)",
   "prosjekt.modulIkkeAktivert.tittel": "Модуль не увімкнено в цьому проєкті",
-  "prosjekt.modulIkkeAktivert.beskrivelse": "Ця сторінка доступна лише тоді, коли модуль увімкнено для проєкту."
+  "prosjekt.modulIkkeAktivert.beskrivelse": "Ця сторінка доступна лише тоді, коли модуль увімкнено для проєкту.",
+  "timer.attestering.returnerDag": "Повернути день",
+  "timer.attestering.returnerDagBeskrivelse": "Весь день повертається до працівника, включаючи затверджені рядки. Їх схвалення скинуто. Напишіть, що потрібно виправити — співробітник бачить коментар і надсилає день повторно.",
+  "timer.attestering.tabell.hjelp.retur": "↩ завжди повертає працівнику цілий день, включаючи схвалені рядки — їх схвалення скидається, і працівник може виправити картку цілого дня. Ви можете повернути день, коли на вас чекає хоча б одна черга.",
+  "timer.feil.returHeleDagen": "Повернути можна лише цілі дні. Виберіть усі рядки або оновіть додаток."
 }

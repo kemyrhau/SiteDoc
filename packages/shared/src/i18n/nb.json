@@ -509,6 +509,7 @@
   "timer.ingenGeoForslag": "Ingen prosjekter i nærheten",
   "timer.feil.ugyldigInput": "Ugyldig verdi.",
   "timer.feil.linjeAttestert": "Linja er attestert. Be attestanten sende dagen tilbake for redigering.",
+  "timer.feil.dagHosArbeider": "Dagen er sendt tilbake til arbeideren. Den kan ikke attesteres før arbeideren har sendt den på nytt.",
   "timer.feil.eldreEnnGrense": "Dagsseddel er låst — eldre enn {{grense}} dager (firma-policy)",
   "timer.feil.manglerBeskrivelseSend": "Mangler beskrivelse på {{antall}} jobb(er) — fyll inn «Hva gjorde du?» før dagen sendes",
   "timer.feil.fravaerOverNorm": "Fraværet er over dagsnormen: {{tekst}}",
@@ -836,6 +837,7 @@
   "timer.attestering.container.pending": "{{total}} rader venter på attestering",
   "timer.attestering.container.delvis": "{{attestert}} attestert, {{returnert}} returnert, {{pending}} venter av {{total}} rader",
   "timer.attestering.container.alleBehandlet": "Alle rader behandlet ({{attestert}} attestert, {{returnert}} returnert)",
+  "timer.attestering.container.tilRetting": "Dagen er sendt tilbake til arbeideren for retting.",
   "timer.attestering.redigerHint.tekst": "Vil firmaet korrigere timer direkte under attestering?",
   "timer.attestering.redigerHint.lenke": "Aktiver i Innstillinger →",
   "timer.attestering.uke.label": "Uke {{nr}}",
@@ -6344,5 +6346,9 @@
   "prosjekt.tilgangEtterOpprett.avdeling_many": "{{count}} med regel «Prosjekter i egen avdeling» ble ikke lagt til (krever prosjekt–avdeling-kobling)",
   "prosjekt.tilgangEtterOpprett.avdeling_other": "{{count}} med regel «Prosjekter i egen avdeling» ble ikke lagt til (krever prosjekt–avdeling-kobling)",
   "prosjekt.modulIkkeAktivert.tittel": "Modulen er ikke aktivert på dette prosjektet",
-  "prosjekt.modulIkkeAktivert.beskrivelse": "Siden er bare tilgjengelig når modulen er slått på for prosjektet."
+  "prosjekt.modulIkkeAktivert.beskrivelse": "Siden er bare tilgjengelig når modulen er slått på for prosjektet.",
+  "timer.attestering.returnerDag": "Returner dagen",
+  "timer.attestering.returnerDagBeskrivelse": "Hele dagen går tilbake til den ansatte, også linjer som er attestert. Attesteringen på dem nullstilles. Skriv hva som må rettes — den ansatte ser kommentaren og sender dagen på nytt.",
+  "timer.attestering.tabell.hjelp.retur": "↩ sender alltid hele dagen tilbake til den ansatte, også linjer som er attestert — attesteringen på dem nullstilles, og den ansatte kan rette hele dagskortet. Du kan returnere dagen når du har minst én linje som venter på deg.",
+  "timer.feil.returHeleDagen": "Bare hele dager kan sendes tilbake. Velg alle linjene, eller oppdater appen."
 }

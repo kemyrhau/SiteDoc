@@ -509,6 +509,7 @@
   "timer.ingenGeoForslag": "Brak projektów w pobliżu",
   "timer.feil.ugyldigInput": "Nieprawidłowa wartość.",
   "timer.feil.linjeAttestert": "Linia ta została zatwierdzona. Poproś osobę zatwierdzającą o odesłanie danego dnia do edycji.",
+  "timer.feil.dagHosArbeider": "Dzień został odesłany pracownikowi. Nie można go zatwierdzić, dopóki pracownik nie wyśle ​​go ponownie.",
   "timer.feil.eldreEnnGrense": "Karta czasu pracy jest zablokowana — starsza niż {{grense}} dni (polityka firmy)",
   "timer.feil.manglerBeskrivelseSend": "Brak opisu w pracy ({{antall}}) — wpisz «Co zrobiłeś?» przed wysłaniem dnia",
   "timer.feil.fravaerOverNorm": "Nieobecność przekracza codzienną normę: {{tekst}}",
@@ -836,6 +837,7 @@
   "timer.attestering.container.pending": "{{total}} wierszy oczekujących na zaświadczenie",
   "timer.attestering.container.delvis": "{{attestert}} potwierdzono, {{returnert}} zwrócono, {{pending}} w oczekiwaniu na {{total}} wierszy",
   "timer.attestering.container.alleBehandlet": "Wszystkie obsłużone wiersze (potwierdzono: {{attestert}}, zwrócono {{returnert}})",
+  "timer.attestering.container.tilRetting": "Dzień został odesłany pracownikowi do korekty.",
   "timer.attestering.redigerHint.tekst": "Chcesz, żeby firma korygowała godziny pracy bezpośrednio w trakcie zaświadczeń?",
   "timer.attestering.redigerHint.lenke": "Włącz w Ustawieniach →",
   "timer.attestering.uke.label": "Tydzień {{nr}}",
@@ -6344,5 +6346,9 @@
   "prosjekt.tilgangEtterOpprett.avdeling_many": "Nie dodano {{count}} pracowników z regułą „Projekty we własnym dziale” (wymagane powiązanie projekt–dział)",
   "prosjekt.tilgangEtterOpprett.avdeling_other": "Nie dodano {{count}} pracownika z regułą „Projekty we własnym dziale” (wymagane powiązanie projekt–dział)",
   "prosjekt.modulIkkeAktivert.tittel": "Moduł nie jest włączony w tym projekcie",
-  "prosjekt.modulIkkeAktivert.beskrivelse": "Ta strona jest dostępna tylko wtedy, gdy moduł jest włączony dla projektu."
+  "prosjekt.modulIkkeAktivert.beskrivelse": "Ta strona jest dostępna tylko wtedy, gdy moduł jest włączony dla projektu.",
+  "timer.attestering.returnerDag": "Zwróć dzień",
+  "timer.attestering.returnerDagBeskrivelse": "Cały dzień wraca do pracownika, łącznie z zatwierdzonymi liniami. Ich zatwierdzenie zostało zresetowane. Napisz, co należy poprawić — pracownik widzi komentarz i wysyła dzień ponownie.",
+  "timer.attestering.tabell.hjelp.retur": "↩ zawsze odsyła pracownikowi cały dzień, łącznie z zatwierdzonymi liniami – ich zatwierdzenie zostaje zresetowane, a pracownik może poprawić kartę całodobową. Możesz zwrócić dzień, w którym czeka na Ciebie przynajmniej jedna linia.",
+  "timer.feil.returHeleDagen": "Zwrotowi można odesłać tylko całe dni. Wybierz wszystkie linie lub zaktualizuj aplikację."
 }

@@ -509,6 +509,7 @@
   "timer.ingenGeoForslag": "Lähedal pole projekte",
   "timer.feil.ugyldigInput": "Kehtetu väärtus.",
   "timer.feil.linjeAttestert": "See rida on heaks kiidetud. Paluge kinnitajal saata päev tagasi toimetamiseks.",
+  "timer.feil.dagHosArbeider": "Päev on töötajale tagasi saadetud. Seda ei saa kinnitada enne, kui töötaja selle uuesti saadab.",
   "timer.feil.eldreEnnGrense": "Ajaleht on lukus – vanem kui {{grense}} päeva (ettevõtte eeskirjad)",
   "timer.feil.manglerBeskrivelseSend": "Kirjeldus puudub {{antall}} töö kohta – täitke \"Mida sa tegid?\" enne päeva saatmist",
   "timer.feil.fravaerOverNorm": "Puudumine ületab päevanormi: {{tekst}}",
@@ -836,6 +837,7 @@
   "timer.attestering.container.pending": "{{total}} rida ootavad kinnitust",
   "timer.attestering.container.delvis": "{{attestert}} kinnitatud, {{returnert}} tagastatud, {{pending}} ootel / {{total}} rida",
   "timer.attestering.container.alleBehandlet": "Kõik read käsitletud ({{attestert}} kinnitatud, {{returnert}} tagastatud)",
+  "timer.attestering.container.tilRetting": "Päev on töötajale parandamiseks tagasi saadetud.",
   "timer.attestering.redigerHint.tekst": "Kas soovite, et ettevõte parandaks tööaegu otse atesteerimise ajal?",
   "timer.attestering.redigerHint.lenke": "Luba menüüs Seaded →",
   "timer.attestering.uke.label": "{{nr}}. nädal",
@@ -6344,5 +6346,9 @@
   "prosjekt.tilgangEtterOpprett.avdeling_many": "{{count}} reegliga \"Oma osakonna projektid\" ei lisatud (vajab projekti ja osakonna linki)",
   "prosjekt.tilgangEtterOpprett.avdeling_other": "{{count}} reegliga \"Oma osakonna projektid\" ei lisatud (vajab projekti ja osakonna linki)",
   "prosjekt.modulIkkeAktivert.tittel": "Moodul ei ole selles projektis aktiveeritud",
-  "prosjekt.modulIkkeAktivert.beskrivelse": "See leht on saadaval ainult siis, kui moodul on projekti jaoks sisse lülitatud."
+  "prosjekt.modulIkkeAktivert.beskrivelse": "See leht on saadaval ainult siis, kui moodul on projekti jaoks sisse lülitatud.",
+  "timer.attestering.returnerDag": "Päev tagasi",
+  "timer.attestering.returnerDagBeskrivelse": "Terve päev läheb töötajale tagasi, sealhulgas read, mis on kinnitatud. Nende heakskiit lähtestatakse. Kirjutage, mis vajab parandamist — töötaja näeb kommentaari ja saadab päeva uuesti.",
+  "timer.attestering.tabell.hjelp.retur": "↩ saadab alati töötajale tagasi terve päeva, sh kinnitatud read – nende kinnitus lähtestatakse ning töötaja saab parandada terve päeva kaarti. Saate tagastada päeval, mil teid ootab vähemalt üks rida.",
+  "timer.feil.returHeleDagen": "Tagasi saab saata ainult terveid päevi. Valige kõik read või värskendage rakendust."
 }

@@ -277,7 +277,7 @@ for web (se § 8).
 | Hva | Web | Mobil |
 |---|---|---|
 | Lederen attesterer | 🟢 finnes | 🟢 `AttesteringDetaljMobil.tsx:73` (`attesterRader`) |
-| Lederen returnerer | 🟢 finnes | 🟢 `AttesteringDetaljMobil.tsx:403` → `ReturnerModal.tsx:28` (`returnerRader`), **krever kommentar** (`:103`) |
+| Lederen returnerer | 🟢 finnes | 🟢 `AttesteringDetaljMobil.tsx` «Returner dagen» → `ReturnerModal.tsx` (`returner`, hele dagen — R33-L del B), **krever kommentar** |
 
 🔴 **Lederens handling trenger derfor INGEN ny flate.** Retur finnes på begge, og
 retur-flyten setter alt `attestertStatus="returnert"` + `status="returned"`, som er redigerbar.

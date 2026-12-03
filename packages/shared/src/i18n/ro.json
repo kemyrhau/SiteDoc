@@ -509,6 +509,7 @@
   "timer.ingenGeoForslag": "Nu există proiecte în apropiere",
   "timer.feil.ugyldigInput": "Valoare nevalidă.",
   "timer.feil.linjeAttestert": "Această linie este aprobată. Cereți aprobatorului să trimită ziua înapoi pentru editare.",
+  "timer.feil.dagHosArbeider": "Ziua a fost trimisă înapoi muncitorului. Nu poate fi aprobat până când lucrătorul nu îl trimite din nou.",
   "timer.feil.eldreEnnGrense": "Foaia de pontaj este blocată — mai veche de {{grense}} zile (politica companiei)",
   "timer.feil.manglerBeskrivelseSend": "Lipsește descrierea pentru {{antall}} job(e) — completați „Ce ați făcut?” înainte de a trimite ziua",
   "timer.feil.fravaerOverNorm": "Absența depășește norma zilnică: {{tekst}}",
@@ -836,6 +837,7 @@
   "timer.attestering.container.pending": "{{total}} rânduri așteaptă atestarea",
   "timer.attestering.container.delvis": "{{attestert}} atestat, {{returnert}} returnat, {{pending}} în așteptare de {{total}} rânduri",
   "timer.attestering.container.alleBehandlet": "Toate rândurile gestionate ({{attestert}} atestat, {{returnert}} returnat)",
+  "timer.attestering.container.tilRetting": "Ziua a fost trimisă înapoi angajatului pentru corectare.",
   "timer.attestering.redigerHint.tekst": "Doriți ca compania să corecteze orele direct în timpul atestării?",
   "timer.attestering.redigerHint.lenke": "Activați în Setări →",
   "timer.attestering.uke.label": "Săptămâna {{nr}}",
@@ -6344,5 +6346,9 @@
   "prosjekt.tilgangEtterOpprett.avdeling_many": "{{count}} cu regula „Proiecte în departamentul propriu” nu au fost adăugate (necesită un link proiect-departament)",
   "prosjekt.tilgangEtterOpprett.avdeling_other": "{{count}} cu regula „Proiecte în departamentul propriu” nu au fost adăugate (necesită un link proiect-departament)",
   "prosjekt.modulIkkeAktivert.tittel": "Modulul nu este activat pentru acest proiect",
-  "prosjekt.modulIkkeAktivert.beskrivelse": "Această pagină este disponibilă doar când modulul este activat pentru proiect."
+  "prosjekt.modulIkkeAktivert.beskrivelse": "Această pagină este disponibilă doar când modulul este activat pentru proiect.",
+  "timer.attestering.returnerDag": "Întoarceți ziua",
+  "timer.attestering.returnerDagBeskrivelse": "Toată ziua se întoarce la angajat, inclusiv liniile care sunt aprobate. Aprobarea lor este resetată. Scrieți ceea ce trebuie corectat - angajatul vede comentariul și trimite din nou ziua.",
+  "timer.attestering.tabell.hjelp.retur": "↩ trimite întotdeauna întreaga zi înapoi angajatului, inclusiv liniile aprobate — aprobarea acestora este resetată, iar angajatul poate corecta cardul pentru întreaga zi. Te poți întoarce în ziua în care te așteaptă cel puțin o linie.",
+  "timer.feil.returHeleDagen": "Doar zile întregi pot fi trimise înapoi. Selectați toate liniile sau actualizați aplicația."
 }

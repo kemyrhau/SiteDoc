@@ -322,9 +322,11 @@ describe("W-B93 — attestert linje er stengt for arbeideren (server, PC og tele
     const ider = { timerIder: [d.a.id], tilleggIder: [], maskinIder: [] };
     await attestant().gjenaapneRader({ radIder: ider });
     expect((await prismaTimer.sheetTimer.findUniqueOrThrow({ where: { id: d.a.id } })).attestertStatus).toBe("pending");
-    await attestant().returnerRader({ radIder: ider, kommentar: "Rett pausen" });
+    // R33-L del B: retur gjelder hele dagen — linja går tilbake som ventende på en returnert dag.
+    await attestant().returner({ id: d.sheetId, kommentar: "Rett pausen" });
     const a = await prismaTimer.sheetTimer.findUniqueOrThrow({ where: { id: d.a.id } });
-    expect(a.attestertStatus).toBe("returnert");
+    expect(a.attestertStatus).toBe("pending");
+    expect((await prismaTimer.dailySheet.findUniqueOrThrow({ where: { id: d.sheetId } })).status).toBe("returned");
   });
 
   it("N3: sletting av jobben avvises som før (eksisterende vakt)", async () => {

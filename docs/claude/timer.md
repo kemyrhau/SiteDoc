@@ -772,6 +772,8 @@ Skriveveiene (commit 2):
 - `redigerSedelRader` retter radene på stedet: samme id, kort-id og kobling maskin og vare → timerad. Bare endrede og slettede rader får historikkpost.
 - `rettRadFelt` retter ett felt på én ventende rad med de samme kontrollene.
 - `gjenaapneRader` gjør attesterte rader ventende igjen; en ferdig attestert sedel går tilbake til sendt.
+- 🟡 R33-L del A (`feat/r33-l-retur-hel-dag`, Kenneth 2026-12-03 «hvis en attestant har sendt en dag tilbake til arbeideren. da er timeraden kun tilgjengelig for arbeideren for redigering på web og telefon»): `attesterRader` og `returnerRader` krever at dagen er `sent`, `gjenaapneRader` at den er `sent` eller `accepted` (`krevDagHosAttestant` i `dagsseddel.ts`). En returnert dag avvises med `PRECONDITION_FAILED` og nøkkelen `timer.feil.dagHosArbeider`, også når linja står `pending` eller `attestert`. `attester`/`returner` og rettingene krevde `sent` fra før. Test: `apps/api/src/routes/r33l-dag-hos-arbeider.integration.test.ts`.
+- 🟡 R33-L del B (`feat/r33-l-retur-hel-dag`, Kenneth 2026-12-03 «Hvem kan returnere hele dagen: a» og «Attesterte linjer ved retur -> åpne alle linjer slik at arbeideren kan rette opp et dagskort som er feil …»): en retur gjelder alltid hele dagen (`returnerHeleDagen` i `dagsseddel.ts`). `returner` (sheetId) er den ene returveien: dagen må være `sent` og ha minst én ventende linje, og attestanten må ha attesteringsrett på minst én av de ventende linjene (firma-admin på alle; prosjektleder/«kan attestere» på eget prosjekt) — ellers FORBIDDEN. Alle attesterte linjer på dagen blir `pending` med `attestertAvUserId`/`attestertVed` nullstilt; sporet står i `sheet_rad_historikk` (snapshot med `hendelse: "gjenaapnet"`, `aarsak: "retur"`, gammel attestant og tidspunkt) og Activity `returner_dag` (åpnede linje-id-er). Ventende linjer blir stående `pending`; ingen linje får status «returnert» lenger. `returnerRader` står for eldre apper: utvalget må dekke alle ventende linjer på dagene det berører, ellers `PRECONDITION_FAILED` med `timer.feil.returHeleDagen`; et fullt utvalg returnerer hele dagen. Ingen eksport- eller lønnsperiodesperre finnes: rapporten tar attesterte linjer uavhengig av dagens status, så en linje som er eksportert og så åpnes ved retur, eksporteres på nytt når den attesteres igjen — samme som ved `gjenaapneRader`. Dager returnert før del B beholder sine attesterte linjer (ingen datamigrering). Test: `apps/api/src/routes/r33l-retur-hel-dag.integration.test.ts` (B1–B8; B7 tillegg og maskin åpnes, B8 kladd og returnert dag avvises).
 - `splittRad`/`splittRadEier`: første del beholder timeradens id, og delte maskinrader arver koblingen.
 - R24: en maskin som krever timerad kan ikke stå igjen uten kobling etter en retting.
 - `vareforbruk.oppdater` logger antallet før, og sperrer en vare på attestert timerad.
@@ -2483,9 +2485,9 @@ modellering**, ikke noe timer skal koble seg på.
 - Hvordan bindes et ledd — rolle, person, eller kapabilitet (`kanAttestere`)?
 - Hva skjer med `gjenaapneAttestering` når det er flere ledd — reverseres ett steg eller hele kjeden?
 
-**Relatert restriksjon (målt 2026-08-20):** en attestert rad kan i dag ikke åpnes alene.
-`returnerRader` krever `pending`; `gjenaapneAttestering` krever at sedelen er `accepted`.
-En delvis attestert `sent`-sedel har derfor ingen vei tilbake for enkeltraden. Egen sak.
+**Relatert:** en attestert linje åpnes med `gjenaapneRader` (dagen `sent` eller `accepted`), og en
+retur åpner alle attesterte linjer på dagen (🟡 R33-L del B, se § skriveveiene over).
+`gjenaapneAttestering` krever at sedelen er `accepted`.
 
 ## Planlagte arkitektur-utvidelser (2026-06-08)
 

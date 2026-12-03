@@ -509,6 +509,7 @@
   "timer.ingenGeoForslag": "Inga närliggande projekt",
   "timer.feil.ugyldigInput": "Ogiltigt värde.",
   "timer.feil.linjeAttestert": "Denna linje är godkänd. Be godkännaren skicka tillbaka dagen för redigering.",
+  "timer.feil.dagHosArbeider": "Dagen har skickats tillbaka till arbetaren. Den kan inte godkännas förrän arbetaren skickar den igen.",
   "timer.feil.eldreEnnGrense": "Tidrapporten är låst – äldre än {{grense}} dagar (företagets policy)",
   "timer.feil.manglerBeskrivelseSend": "Beskrivning saknas på {{antall}} jobb — fyll i «Vad gjorde du?» innan du skickar dagen",
   "timer.feil.fravaerOverNorm": "Frånvaron överstiger den dagliga normen: {{tekst}}",
@@ -836,6 +837,7 @@
   "timer.attestering.container.pending": "{{total}} rader väntar på attestering",
   "timer.attestering.container.delvis": "{{attestert}} intygade, {{returnert}} returnerade, {{pending}} väntande av {{total}} rader",
   "timer.attestering.container.alleBehandlet": "Alla rader hanterade ({{attestert}} intygade, {{returnert}} returnerade)",
+  "timer.attestering.container.tilRetting": "Dagen har skickats tillbaka till medarbetaren för rättelse.",
   "timer.attestering.redigerHint.tekst": "Vill du att företaget ska korrigera timmar direkt under attesteringen?",
   "timer.attestering.redigerHint.lenke": "Aktivera i Inställningar →",
   "timer.attestering.uke.label": "Vecka {{nr}}",
@@ -6344,5 +6346,9 @@
   "prosjekt.tilgangEtterOpprett.avdeling_many": "{{count}} med regeln \"Projekt i egen avdelning\" lades inte till (kräver en länk mellan projekt och avdelning)",
   "prosjekt.tilgangEtterOpprett.avdeling_other": "{{count}} med regeln \"Projekt i egen avdelning\" lades inte till (kräver en länk mellan projekt och avdelning)",
   "prosjekt.modulIkkeAktivert.tittel": "Modulen är inte aktiverad för det här projektet",
-  "prosjekt.modulIkkeAktivert.beskrivelse": "Sidan är bara tillgänglig när modulen är påslagen för projektet."
+  "prosjekt.modulIkkeAktivert.beskrivelse": "Sidan är bara tillgänglig när modulen är påslagen för projektet.",
+  "timer.attestering.returnerDag": "Återgå dagen",
+  "timer.attestering.returnerDagBeskrivelse": "Hela dagen går tillbaka till medarbetaren, inklusive rader som är godkända. Deras godkännande återställs. Skriv vad som behöver rättas — medarbetaren ser kommentaren och skickar dagen igen.",
+  "timer.attestering.tabell.hjelp.retur": "↩ skickar alltid tillbaka hela dagen till medarbetaren, inklusive godkända rader — deras godkännande nollställs, och medarbetaren kan korrigera hela dagkortet. Du kan returnera den dag då minst en rad väntar på dig.",
+  "timer.feil.returHeleDagen": "Endast hela dagar kan skickas tillbaka. Välj alla rader eller uppdatera appen."
 }

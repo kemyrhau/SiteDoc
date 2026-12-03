@@ -509,6 +509,7 @@
   "timer.ingenGeoForslag": "Keine Projekte in der Nähe",
   "timer.feil.ugyldigInput": "Ungültiger Wert.",
   "timer.feil.linjeAttestert": "Diese Linie ist genehmigt. Bitten Sie den Genehmiger, den Tag zur Bearbeitung zurückzusenden.",
+  "timer.feil.dagHosArbeider": "Der Tag wurde an den Arbeiter zurückgeschickt. Es kann erst genehmigt werden, wenn der Arbeitnehmer es erneut sendet.",
   "timer.feil.eldreEnnGrense": "Arbeitszeitnachweis ist gesperrt – älter als {{grense}} Tage (Unternehmensrichtlinie)",
   "timer.feil.manglerBeskrivelseSend": "Beschreibung fehlt für {{antall}} Job(s) – füllen Sie „Was haben Sie gemacht?“ aus. vor dem Versenden des Tages",
   "timer.feil.fravaerOverNorm": "Abwesenheit überschreitet die tägliche Norm: {{tekst}}",
@@ -836,6 +837,7 @@
   "timer.attestering.container.pending": "{{total}} Zeilen warten auf Attestierung",
   "timer.attestering.container.delvis": "{{attestert}} attestiert, {{returnert}} zurückgegeben, {{pending}} ausstehend von {{total}} Zeilen",
   "timer.attestering.container.alleBehandlet": "Alle Zeilen behandelt ({{attestert}} attestiert, {{returnert}} zurückgegeben)",
+  "timer.attestering.container.tilRetting": "Der Tag wurde zur Korrektur an den Mitarbeiter zurückgeschickt.",
   "timer.attestering.redigerHint.tekst": "Möchten Sie, dass das Unternehmen die Stunden direkt bei der Bescheinigung korrigiert?",
   "timer.attestering.redigerHint.lenke": "Aktivieren Sie in den Einstellungen →",
   "timer.attestering.uke.label": "Woche {{nr}}",
@@ -6344,5 +6346,9 @@
   "prosjekt.tilgangEtterOpprett.avdeling_many": "{{count}} mit der Regel „Projekte in eigener Abteilung“ wurden nicht hinzugefügt (erfordert einen Link zwischen Projekt und Abteilung)",
   "prosjekt.tilgangEtterOpprett.avdeling_other": "{{count}} mit der Regel „Projekte in eigener Abteilung“ wurden nicht hinzugefügt (erfordert einen Link zwischen Projekt und Abteilung)",
   "prosjekt.modulIkkeAktivert.tittel": "Das Modul ist für dieses Projekt nicht aktiviert",
-  "prosjekt.modulIkkeAktivert.beskrivelse": "Diese Seite ist nur verfügbar, wenn das Modul für das Projekt eingeschaltet ist."
+  "prosjekt.modulIkkeAktivert.beskrivelse": "Diese Seite ist nur verfügbar, wenn das Modul für das Projekt eingeschaltet ist.",
+  "timer.attestering.returnerDag": "Geben Sie den Tag zurück",
+  "timer.attestering.returnerDagBeskrivelse": "Der gesamte Tag geht an den Mitarbeiter zurück, inklusive der genehmigten Zeilen. Ihre Zustimmung wird zurückgesetzt. Schreiben Sie, was korrigiert werden muss – der Mitarbeiter sieht den Kommentar und sendet den Tag erneut.",
+  "timer.attestering.tabell.hjelp.retur": "↩ sendet immer den gesamten Tag an den Mitarbeiter zurück, einschließlich genehmigter Zeilen – seine Genehmigung wird zurückgesetzt und der Mitarbeiter kann die Karte für den gesamten Tag korrigieren. Sie können an dem Tag zurückkehren, an dem mindestens eine Zeile auf Sie wartet.",
+  "timer.feil.returHeleDagen": "Es können nur ganze Tage zurückgesendet werden. Wählen Sie alle Zeilen aus oder aktualisieren Sie die App."
 }

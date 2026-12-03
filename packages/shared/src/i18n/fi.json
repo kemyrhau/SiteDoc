@@ -509,6 +509,7 @@
   "timer.ingenGeoForslag": "Ei lähiprojekteja",
   "timer.feil.ugyldigInput": "Virheellinen arvo.",
   "timer.feil.linjeAttestert": "Tämä rivi on hyväksytty. Pyydä hyväksyjää lähettämään päivä takaisin muokattavaksi.",
+  "timer.feil.dagHosArbeider": "Päivä on lähetetty takaisin työntekijälle. Sitä ei voida hyväksyä ennen kuin työntekijä lähettää sen uudelleen.",
   "timer.feil.eldreEnnGrense": "Aikalomake on lukittu – vanhempi kuin {{grense}} päivää (yrityksen käytäntö)",
   "timer.feil.manglerBeskrivelseSend": "Kuvaus puuttuu {{antall}} työstä – täytä «Mitä teit?» ennen päivän lähettämistä",
   "timer.feil.fravaerOverNorm": "Poissaolo ylittää päivittäisen normin: {{tekst}}",
@@ -836,6 +837,7 @@
   "timer.attestering.container.pending": "{{total}} riviä odottaa vahvistusta",
   "timer.attestering.container.delvis": "{{attestert}} vahvistettu, {{returnert}} palautettu, {{pending}} vireillä / {{total}} riviä",
   "timer.attestering.container.alleBehandlet": "Kaikki rivit käsitelty ({{attestert}} varmennettu, {{returnert}} palautettu)",
+  "timer.attestering.container.tilRetting": "Päivä on lähetetty takaisin työntekijälle korjausta varten.",
   "timer.attestering.redigerHint.tekst": "Haluatko yrityksen korjaavan aukioloaikoja suoraan sertifioinnin aikana?",
   "timer.attestering.redigerHint.lenke": "Ota käyttöön kohdassa Asetukset →",
   "timer.attestering.uke.label": "Viikko {{nr}}",
@@ -6344,5 +6346,9 @@
   "prosjekt.tilgangEtterOpprett.avdeling_many": "{{count}} säännöllä \"Projektit omalla osastolla\" ei lisätty (vaatii projekti-osasto-linkin)",
   "prosjekt.tilgangEtterOpprett.avdeling_other": "{{count}} säännöllä \"Projektit omalla osastolla\" ei lisätty (vaatii projekti-osasto-linkin)",
   "prosjekt.modulIkkeAktivert.tittel": "Moduuli ei ole käytössä tässä projektissa",
-  "prosjekt.modulIkkeAktivert.beskrivelse": "Sivu on käytettävissä vain, kun moduuli on otettu käyttöön projektissa."
+  "prosjekt.modulIkkeAktivert.beskrivelse": "Sivu on käytettävissä vain, kun moduuli on otettu käyttöön projektissa.",
+  "timer.attestering.returnerDag": "Palauta päivä",
+  "timer.attestering.returnerDagBeskrivelse": "Koko päivä menee takaisin työntekijälle, mukaan lukien hyväksytyt rivit. Heidän hyväksyntänsä nollataan. Kirjoita, mitä pitää korjata - työntekijä näkee kommentin ja lähettää päivän uudelleen.",
+  "timer.attestering.tabell.hjelp.retur": "↩ lähettää aina työntekijälle takaisin koko päivän, mukaan lukien hyväksytyt rivit – heidän hyväksyntänsä nollataan ja työntekijä voi korjata koko päivän kortin. Voit palauttaa päivän, jolloin vähintään yksi rivi odottaa sinua.",
+  "timer.feil.returHeleDagen": "Vain kokonaisia ​​päiviä voidaan lähettää takaisin. Valitse kaikki rivit tai päivitä sovellus."
 }
