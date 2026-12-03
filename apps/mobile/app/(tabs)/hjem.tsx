@@ -44,7 +44,7 @@ import { HjemTimerChip } from "../../src/components/HjemTimerChip";
 import { MannskapInnsjekkKort } from "../../src/components/MannskapInnsjekkKort";
 import { ByggeplassChip } from "../../src/components/ByggeplassChip";
 import { useListeLogg } from "../../src/hooks/useListeLogg";
-import { hjemModulFlagg, velgHjemModuler, type ProsjektModulRad } from "../../src/utils/prosjektModul";
+import { hjemModulFlagg, lagretForProsjekt, velgHjemModuler, type ProsjektModulRad } from "../../src/utils/prosjektModul";
 import { hentSisteKjenteModuler, lagreSisteKjenteModuler } from "../../src/lib/hjemModulLagring";
 
 const AKTIVE_STATUSER = ["sent", "received", "in_progress"];
@@ -167,10 +167,7 @@ export default function HjemSkjerm() {
   useEffect(() => {
     if (valgtProsjektId && serverModuler) void lagreSisteKjenteModuler(valgtProsjektId, serverModuler);
   }, [valgtProsjektId, serverModuler]);
-  const moduler = velgHjemModuler(
-    serverModuler,
-    lagretModuler?.projectId === valgtProsjektId ? lagretModuler.moduler : null,
-  );
+  const moduler = velgHjemModuler(serverModuler, lagretForProsjekt(lagretModuler, valgtProsjektId));
   const {
     psi: erPsiAktiv,
     tredje: er3dAktiv,

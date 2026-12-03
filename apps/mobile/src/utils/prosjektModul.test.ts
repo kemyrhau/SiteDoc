@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
   hjemModulFlagg,
+  lagretForProsjekt,
   modulerFraLagring,
   modulerTilLagring,
   prosjektModulAktiv,
@@ -112,11 +113,26 @@ describe("R33-H — Hjem skjuler bare avslåtte moduler", () => {
     expect(modulerFraLagring("[]")).toEqual([]);
   });
 
+  it("lagretForProsjekt: lagret status for prosjekt A brukes aldri på prosjekt B (M10)", () => {
+    const lagretA = { projectId: "pA", moduler: [{ moduleSlug: "psi", status: "aktiv" }] };
+    expect(lagretForProsjekt(lagretA, "pA")).toEqual(lagretA.moduler);
+    expect(lagretForProsjekt(lagretA, "pB")).toBeNull();
+    expect(lagretForProsjekt(lagretA, null)).toBeNull();
+    expect(lagretForProsjekt(null, "pA")).toBeNull();
+    // Prosjektbytte før lesingen er ferdig: B uten server-svar → ukjent → alt vises.
+    expect(hjemModulFlagg(velgHjemModuler(undefined, lagretForProsjekt(lagretA, "pB")))).toEqual({
+      psi: true,
+      tredje: true,
+      kontrollplan: true,
+      hms: true,
+    });
+  });
+
   it("hjem.tsx viser Kontrollplaner og HMS etter flaggene og leser lagret status", () => {
     const kilde = readFileSync(resolve(__dirname, "../../app/(tabs)/hjem.tsx"), "utf8");
     expect(kilde).toMatch(/\{erKontrollplanAktiv && \(\s*<Pressable\s+onPress=\{\(\) => router\.push\("\/kontrollplan"\)\}/);
     expect(kilde).toMatch(/\{erHmsAktiv && \(\s*<Pressable\s+onPress=\{\(\) => router\.push\("\/hms"\)\}/);
-    expect(kilde).toMatch(/velgHjemModuler\(/);
+    expect(kilde).toMatch(/velgHjemModuler\(serverModuler, lagretForProsjekt\(lagretModuler, valgtProsjektId\)\)/);
     expect(kilde).toMatch(/lagreSisteKjenteModuler\(/);
   });
 });

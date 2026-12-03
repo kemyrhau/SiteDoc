@@ -49,6 +49,18 @@ export function velgHjemModuler(
   return server ?? lagret ?? undefined;
 }
 
+/**
+ * R33-H: lagret status gjelder bare prosjektet den ble lest for. Bytter brukeren prosjekt før
+ * lesingen for det nye er ferdig, står forrige prosjekts verdi i tilstanden — den skal ikke brukes
+ * (ukjent → `null` → vis), ellers skjuler Hjem moduler etter feil prosjekt.
+ */
+export function lagretForProsjekt(
+  lagret: { projectId: string; moduler: ProsjektModulRad[] | null } | null | undefined,
+  valgtProsjektId: string | null | undefined,
+): ProsjektModulRad[] | null {
+  return lagret != null && lagret.projectId === valgtProsjektId ? lagret.moduler : null;
+}
+
 /** Lagringsformen: bare de aktive slugene (mangler = av). Liten verdi, tåler SecureStore. */
 export function modulerTilLagring(moduler: ReadonlyArray<ProsjektModulRad>): string {
   return JSON.stringify(moduler.filter((m) => m.status === "aktiv").map((m) => m.moduleSlug));
