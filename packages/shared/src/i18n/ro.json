@@ -743,6 +743,7 @@
   "timer.sync.venterFeil": "Netrimis: {{feilmelding}} — se reîncercă automat",
   "timer.sync.proevIgjenNaa": "Încercați din nou acum",
   "timer.sync.tidsavbrudd": "Serverul nu a răspuns la timp",
+  "timer.sync.nettFeil": "nicio conexiune la rețea",
   "timer.sync.konflikter_one": "{{count}} conflict — examinați foaia",
   "timer.sync.konflikter_other": "{{count}} conflicte — examinați foile",
   "timer.sync.konfliktBeskrivelse": "Orele dumneavoastră sunt păstrate local. Serverul are o versiune trimisă sau aprobată a foii zilnice, așa că nu poate fi sincronizată acum. Contactați managerul dvs., care vă poate trimite foaia zilnică înapoi.",

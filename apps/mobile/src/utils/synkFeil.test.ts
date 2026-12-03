@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { feilmeldingTekst, kodSynkFeil } from "./synkFeil";
+import { feilmeldingTekst, kodSynkFeil, transientSynkFeil } from "./synkFeil";
 
 /** w9m (plan § 5): synkfeil med i18n-nøkkel i eksisterende `feilmelding`-kolonne. */
 const t = (k: string, p?: Record<string, unknown>) => `${k}|${JSON.stringify(p)}`;
@@ -28,5 +28,19 @@ describe("synkFeil — koding og visning", () => {
   it("ødelagt JSON eller manglende nøkkel faller tilbake på teksten", () => {
     expect(feilmeldingTekst(t, "nokkel:{ikke json")).toBe("nokkel:{ikke json");
     expect(feilmeldingTekst(t, 'nokkel:{"m":"Norsk tekst"}')).toBe("Norsk tekst");
+  });
+});
+
+describe("transientSynkFeil — SVAR RETUR 3: nettfeil vises på brukerens språk", () => {
+  const nb = (k: string, p?: Record<string, unknown>) =>
+    k === "timer.sync.nettFeil" ? "ingen nettforbindelse" : String(p?.defaultValue ?? k);
+  it("🔴 «Network request failed» (React Native fetch) → nøkkelen, ikke rå engelsk", () => {
+    const lagret = transientSynkFeil(new Error("Network request failed"), "ingen nettforbindelse");
+    expect(feilmeldingTekst(nb, lagret)).toBe("ingen nettforbindelse");
+    expect(lagret).not.toContain("Network request failed");
+  });
+  it("feil uten tekst → nøkkelen; annen feiltekst lagres som før", () => {
+    expect(feilmeldingTekst(nb, transientSynkFeil("x", "ingen nettforbindelse"))).toBe("ingen nettforbindelse");
+    expect(transientSynkFeil(new Error("Internal server error"), "ingen nettforbindelse")).toBe("Internal server error");
   });
 });

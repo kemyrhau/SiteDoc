@@ -743,6 +743,7 @@
   "timer.sync.venterFeil": "Non envoyé : {{feilmelding}} — nouvelle tentative automatique",
   "timer.sync.proevIgjenNaa": "Réessayez maintenant",
   "timer.sync.tidsavbrudd": "Le serveur n'a pas répondu à temps",
+  "timer.sync.nettFeil": "pas de connexion réseau",
   "timer.sync.konflikter_one": "{{count}} conflit – consultez la feuille",
   "timer.sync.konflikter_other": "{{count}} conflits : examinez les feuilles",
   "timer.sync.konfliktBeskrivelse": "Vos horaires sont conservés localement. Le serveur dispose d'une version soumise ou approuvée de la feuille quotidienne, elle ne peut donc pas être synchronisée pour le moment. Contactez votre responsable, qui pourra vous renvoyer la fiche journalière.",

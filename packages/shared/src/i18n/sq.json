@@ -743,6 +743,7 @@
   "timer.sync.venterFeil": "Nuk u dërgua: {{feilmelding}} — po riprovohet automatikisht",
   "timer.sync.proevIgjenNaa": "Provo sërish tani",
   "timer.sync.tidsavbrudd": "Serveri nuk u përgjigj në kohë",
+  "timer.sync.nettFeil": "nuk ka lidhje rrjeti",
   "timer.sync.konflikter_one": "{{count}} konflikt — rishikoni fletën",
   "timer.sync.konflikter_other": "{{count}} konflikte — rishikoni fletët",
   "timer.sync.konfliktBeskrivelse": "Orari juaj mbahet në nivel lokal. Serveri ka një version të dorëzuar ose të miratuar të fletës ditore, kështu që nuk mund të sinkronizohet për momentin. Kontaktoni menaxherin tuaj, i cili mund t'jua dërgojë sërish fletën ditore.",

@@ -11978,6 +11978,13 @@ export const dagsseddelRouter = router({
             },
           }),
         ),
+        // M2 RETUR 3 (Kenneth 2026-12-02 «Vi mangler dette på telefon»): delvis attestering
+        // rører ellers ikke sedelen, og telefonens delta-pull (`updatedAt > sistSynk`) henter
+        // da aldri «Attestert». Samme bump som `touchSedel`/`gjenaapneRader`.
+        ctx.prismaTimer.dailySheet.updateMany({
+          where: { id: { in: uniqueSheetIds } },
+          data: { updatedAt: naa },
+        }),
       ];
 
       await ctx.prismaTimer.$transaction(operations);

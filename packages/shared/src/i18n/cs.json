@@ -743,6 +743,7 @@
   "timer.sync.venterFeil": "Neodesláno: {{feilmelding}} – automatický pokus znovu",
   "timer.sync.proevIgjenNaa": "Zkuste to znovu",
   "timer.sync.tidsavbrudd": "Server neodpověděl včas",
+  "timer.sync.nettFeil": "žádné síťové připojení",
   "timer.sync.konflikter_one": "{{count}} konflikt – zkontrolujte list",
   "timer.sync.konflikter_other": "{{count}} konfliktů – zkontrolujte listy",
   "timer.sync.konfliktBeskrivelse": "Vaše hodiny jsou uloženy lokálně. Server má odeslanou nebo schválenou verzi denního listu, takže jej nyní nelze synchronizovat. Kontaktujte svého manažera, který vám může denní výkaz poslat zpět.",

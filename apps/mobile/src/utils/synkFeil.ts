@@ -37,3 +37,20 @@ export function feilmeldingTekst(
     return lagret;
   }
 }
+
+/** SVAR RETUR 3 (Kenneth 2026-12-03 «Timeendring på mobil kan agenten optimalisere»): nøkkelen for «ingen nett». */
+export const NETTFEIL_NOKKEL = "timer.sync.nettFeil";
+
+/** React Natives `fetch` kaster «Network request failed» (tRPC pakker den inn); web/Node gir de andre. */
+const NETTFEIL = /network request failed|failed to fetch|networkerror|fetch failed|network error/i;
+
+/**
+ * Verdien som lagres i `feilmelding` for en transient synkfeil. Nettfeil (og feil uten tekst)
+ * lagres som nøkkelen, så banneret viser brukerens språk i stedet for rå engelsk; annen
+ * feiltekst lagres som før. `nettTekst` er reserveteksten (nb) når nøkkelen mangler.
+ */
+export function transientSynkFeil(e: unknown, nettTekst: string): string {
+  const melding = e instanceof Error ? e.message : null;
+  if (!melding || NETTFEIL.test(melding)) return kodSynkFeil({ feilNokkel: NETTFEIL_NOKKEL }, nettTekst);
+  return melding;
+}

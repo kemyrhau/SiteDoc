@@ -20,7 +20,7 @@ import i18n from "../lib/i18n";
 import { varsleKoen } from "../lib/koTrigger";
 import { leggTilbakeUsendteLinjer, taLokaltOyeblikksbilde, type LokaltOyeblikksbilde } from "../lib/konfliktWebUsendte";
 import type { LokalDb } from "./dagsforslagInput";
-import { kodSynkFeil } from "../utils/synkFeil";
+import { kodSynkFeil, NETTFEIL_NOKKEL, transientSynkFeil } from "../utils/synkFeil";
 import { radStatusFraServer, statusEtterAvvistSending } from "../utils/radStatus";
 import { korrigertAvFraKort, speilHoppedeTilleggOgMaskin, STOPPET_NOKKEL, type KortForSpeiling } from "./speilLaasteRader";
 
@@ -1194,7 +1194,8 @@ async function kjorTimerSync(
         if (!erPermanentFeil(e)) {
           // Transient (nettverk/5xx/401): behold ALLE pending — ingen quarantine,
           // ingen tap av timer. Stopp denne ticken; retry hele batchen neste tick.
-          const melding = e instanceof Error ? e.message : "Nettverksfeil";
+          // SVAR RETUR 3: nettfeil lagres som nøkkel, ikke rå «Network request failed».
+          const melding = transientSynkFeil(e, i18n.t(NETTFEIL_NOKKEL));
           // FUNN 2026-10-06: skriv feilmeldingen på ALLE sedlene i batchen, ikke
           // bare den første. Ved transient feil beholdes alle pending (ingen tap),
           // men uten dette viste sedel 2..N «Venter …» uten forklaring — den
@@ -1231,7 +1232,7 @@ async function kjorTimerSync(
           } catch (e2) {
             if (!erPermanentFeil(e2)) {
               // Transient midt i isolering — behold pending, prøv neste sedel.
-              const melding = e2 instanceof Error ? e2.message : "Nettverksfeil";
+              const melding = transientSynkFeil(e2, i18n.t(NETTFEIL_NOKKEL));
               db.update(dagsseddelLocal)
                 .set({ feilmelding: melding })
                 .where(eq(dagsseddelLocal.id, item.clientUuid))

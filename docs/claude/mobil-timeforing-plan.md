@@ -300,6 +300,9 @@ som ny (`paaServer` ikke satt, timer uten serverversjon) og serveren ikke har, g
 timer speiles straks (V19.9), tillegg og maskin forsvinner ved neste pull, uten tekst. Vare (RETUR 3): telefonens vare går via `vareforbruk.opprett` (`apps/api/src/routes/vareforbruk.ts`), som for eierens ikke-kladd-dag
 regner kortet med `vareKortIdForSkriving` eller `nyVareKortId` (regel 3, `services/timer/kortId.ts`) og kaller `krevNyLinjeKortAapen`;
 telefonen viser avvisningen i samme gule banner. Utlegg og linjer uten kort-id er ikke med.
+Status til telefonen (SVAR RETUR 3): `attesterRader` bumper `DailySheet.updatedAt` også ved delvis attestering, så delta-pullen
+(`updatedAt > sistSynk`) henter «Attestert». `returnerRader`, `gjenaapneRader` og alle rette-veiene («Korrigert av»/«Delt av»:
+`utforRedigerSedelRader`, `flyttLinje`, `delJobb`, fordeling, `angreDelJobb`, `splittRad`) rørte sedelen fra før.
 Statusovergangen sjekkes mot `DAGSSEDDEL_OVERGANGER` (`packages/shared/src/utils/timerStatus.ts`) i `send`, synken,
 `gjenaapneDagsseddel` og telefonens «Send dagen». Avvist svar har `serverStatus`, og telefonen setter dagen tilbake dit.
 Test: `apps/api/src/routes/timer/m2-m1-synk-regler.test.ts`, `fravaer-normtak.integration.test.ts` § M1 og

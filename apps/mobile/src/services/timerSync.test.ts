@@ -1170,6 +1170,27 @@ describe("FUNN 2026-10-06 — transient push-feil skriver feilmelding på ALLE s
     expect(s2.feilmelding).toBe("Nettverksfeil");
     expect(res.push.feilet).toBe(2);
   });
+
+  it("🔴 SVAR RETUR 3: «Network request failed» lagres som nøkkel og vises på norsk, ikke rått", async () => {
+    seedSedel({ id: "n1", dato: "2026-10-07", status: "draft", syncStatus: "pending" });
+    seedTimerRad("rn1", "n1", 7.5);
+    const k = {
+      timer: {
+        dagsseddel: {
+          syncBatch: { mutate: async () => { throw new Error("Network request failed"); } },
+          hentEndringerSiden: { query: async () => tomtPull },
+        },
+      },
+    } as unknown as Parameters<typeof syncTimer>[0];
+
+    await syncTimer(k, "u1", 50);
+
+    const s = sedelFor("n1");
+    expect(s.syncStatus).toBe("pending");
+    const nb = (n: string) => (n === "timer.sync.nettFeil" ? "ingen nettforbindelse" : n);
+    expect(feilmeldingTekst(nb, s.feilmelding)).toBe("ingen nettforbindelse");
+    expect(s.feilmelding).not.toContain("Network request failed");
+  });
 });
 
 describe("syncTimer — firma følger «Mitt firma» (Kenneth-vedtak 2026-10-09)", () => {

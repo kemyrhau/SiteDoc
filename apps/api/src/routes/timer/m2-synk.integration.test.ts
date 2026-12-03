@@ -24,6 +24,9 @@ import { vareforbrukRouter } from "../vareforbruk";
  *      linje): telefonens vare går utenfor synken (`vareforbruk.opprett`, uten `krevTimerad`). Ny vare
  *      på stengt kort — koblet til timeraden, med oppgitt kort og etter regel 3 — avvises med
  *      `timer.feil.harAttestertLinje` og skrives ikke. Kontroll: kortet uten attestert linje tar varen.
+ *  A1  SVAR RETUR 3 (M2 «status vises fra siste synk»): delvis attestering (`attesterRader` på én av to
+ *      linjer) bumper sedelens `updatedAt`, så delta-pullen (`hentEndringerSiden` med markøren fra før)
+ *      returnerer dagen med linja «attestert». Før rettingen sto dagen urørt og kom ikke med.
  *
  * Fiksturene er V0-fila sine (egne id-er, prefiks 0a720000). J4 (regel 3, senking godtas) står i
  * `fravaer-normtak.integration.test.ts` sammen med de andre normtak-testene.
@@ -31,6 +34,7 @@ import { vareforbrukRouter } from "../vareforbruk";
 
 const id = (n: string) => `0a720000-0000-4000-8000-0000000000${n}`;
 const ARB = id("02");
+const ATT = id("04");
 const ORG = id("01");
 const P = id("11");
 const TL = id("41");
@@ -137,7 +141,7 @@ async function ryddOpp() {
   await prismaTimer.tillegg.deleteMany({ where: { id: TILLEGG } });
   await prismaTimer.lonnsart.deleteMany({ where: { id: TL } });
   await prismaTimer.aktivitet.deleteMany({ where: { id: AKT } });
-  await prisma.activity.deleteMany({ where: { actorUserId: ARB } });
+  await prisma.activity.deleteMany({ where: { actorUserId: { in: [ARB, ATT] } } });
   await prisma.projectModule.deleteMany({ where: { projectId: P } });
   await prisma.projectMember.deleteMany({ where: { projectId: P } });
   await prisma.project.deleteMany({ where: { id: P } });
@@ -145,14 +149,17 @@ async function ryddOpp() {
   await prisma.organizationModule.deleteMany({ where: { organizationId: ORG } });
   await prisma.organizationMember.deleteMany({ where: { organizationId: ORG } });
   await prisma.organization.deleteMany({ where: { id: ORG } });
-  await prisma.user.deleteMany({ where: { id: ARB } });
+  await prisma.user.deleteMany({ where: { id: { in: [ARB, ATT] } } });
 }
 
 beforeAll(async () => {
   await ryddOpp();
   await prisma.user.create({ data: { id: ARB, email: "m2-arbeider@sitedoc.test", name: "Arbeider M2", role: "user" } });
   await prisma.organization.create({ data: { id: ORG, name: "M2-firma" } });
-  await prisma.organizationMember.create({ data: { userId: ARB, organizationId: ORG, status: "aktiv" } });
+  await prisma.user.create({ data: { id: ATT, email: "m2-attestant@sitedoc.test", name: "Attestant M2", role: "user" } });
+  await prisma.organizationMember.createMany({
+    data: [ARB, ATT].map((userId) => ({ userId, organizationId: ORG, status: "aktiv" })),
+  });
   await prisma.organizationModule.createMany({
     data: ["timer", "maskin", "varelager"].map((moduleSlug) => ({ organizationId: ORG, moduleSlug, status: "aktiv" })),
   });
@@ -161,7 +168,12 @@ beforeAll(async () => {
   await prisma.projectModule.createMany({
     data: ["timer", "varelager"].map((moduleSlug) => ({ projectId: P, moduleSlug, organizationId: ORG, status: "aktiv" })),
   });
-  await prisma.projectMember.create({ data: { userId: ARB, projectId: P, role: "member" } });
+  await prisma.projectMember.createMany({
+    data: [
+      { userId: ARB, projectId: P, role: "member" },
+      { userId: ATT, projectId: P, role: "member", kanAttestere: true },
+    ],
+  });
   await prismaTimer.lonnsart.create({
     data: { id: TL, organizationId: ORG, type: "ordinaer", navn: "Timelønn", erStandardvalg: true, aktiv: true, rekkefolge: 1 },
   });
@@ -325,5 +337,34 @@ describe("M2 + M1 RETUR 3 — ny vare fra telefonens kø på stengt kort", () =>
     await vare().opprett(inn);
     const rad = await prismaVarelager.vareforbruk.findUnique({ where: { id: inn.id } });
     expect(rad?.kortId).toBe(d.kortId);
+  });
+});
+
+describe("M2 SVAR RETUR 3 — delvis attestering når telefonen ved vanlig synk", () => {
+  it("A1: attestant attesterer én av to linjer → delta-pullen med markøren fra før gir dagen med «attestert»", async () => {
+    const dato = nyDato();
+    const sheetId = randomUUID();
+    const kortId = randomUUID();
+    await prismaTimer.dailySheet.create({
+      data: { id: sheetId, clientUuid: sheetId, organizationId: ORG, userId: ARB, registrertAvUserId: ARB, aktivitetId: AKT, dato, status: "sent" },
+    });
+    const felles = { sheetId, aktivitetId: AKT, projectId: P, kortId, lonnsartId: TL, pauseMin: 0 };
+    const a = await prismaTimer.sheetTimer.create({ data: { ...felles, fraTid: "07:00", tilTid: "11:00", timer: 4 } });
+    const b = await prismaTimer.sheetTimer.create({ data: { ...felles, fraTid: "12:00", tilTid: "15:00", timer: 3 } });
+    // Telefonens markør: etter at dagen ble skrevet (siste synk), før attesteringen.
+    const foer = await prismaTimer.dailySheet.findUniqueOrThrow({ where: { id: sheetId } });
+    const markor = new Date(foer.updatedAt.getTime() + 1).toISOString();
+    await new Promise((r) => setTimeout(r, 20));
+
+    await dag(ATT).attesterRader({ radIder: { timerIder: [a.id], tilleggIder: [], maskinIder: [] } });
+
+    const etter = await prismaTimer.dailySheet.findUniqueOrThrow({ where: { id: sheetId } });
+    expect(etter.status).toBe("sent"); // delvis: dagen er ikke ferdig attestert
+    const pull = await dag(ARB).hentEndringerSiden({ sistSynkronisert: markor, organizationId: ORG });
+    const s = pull.sedler.find((x) => x.id === sheetId);
+    expect(s).toBeDefined();
+    const status = new Map(s!.timer.map((t) => [t.id, (t as { attestertStatus?: string }).attestertStatus]));
+    expect(status.get(a.id)).toBe("attestert");
+    expect(status.get(b.id)).toBe("pending");
   });
 });

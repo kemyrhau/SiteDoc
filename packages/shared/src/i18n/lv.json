@@ -743,6 +743,7 @@
   "timer.sync.venterFeil": "Nav nosūtīts: {{feilmelding}} — automātiski tiek mēģināts atkārtoti",
   "timer.sync.proevIgjenNaa": "Mēģiniet vēlreiz tagad",
   "timer.sync.tidsavbrudd": "Serveris neatbildēja laikā",
+  "timer.sync.nettFeil": "nav tīkla savienojuma",
   "timer.sync.konflikter_one": "{{count}} konflikts — pārskatiet lapu",
   "timer.sync.konflikter_other": "{{count}} konfliktu — pārskatiet lapas",
   "timer.sync.konfliktBeskrivelse": "Jūsu darba laiks tiek saglabāts lokāli. Serverim ir iesniegta vai apstiprināta dienas lapas versija, tāpēc to pašlaik nevar sinhronizēt. Sazinieties ar savu vadītāju, kurš var jums nosūtīt dienas lapu.",
