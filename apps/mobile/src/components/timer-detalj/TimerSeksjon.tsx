@@ -72,7 +72,7 @@ import {
 import { restForRad, normtakGrenseTekst } from "../../utils/fravaerNormtakMobil";
 import { hentOrganizationSettingLokalt } from "../../services/organizationSettingKatalog";
 import { erReiseRadVisning } from "../../utils/reiseRad";
-import { beskrivelseSomLagres, forendeBeskrivelse, kreverBeskrivelse } from "../../utils/beskrivelseRegel";
+import { beskrivelseSomLagres, forendeForValg, kombinasjonEndret, kreverBeskrivelse } from "../../utils/beskrivelseRegel";
 import { nyRadTider } from "../../utils/nyRadTider";
 import {
   filtrerVelgerLonnsarter,
@@ -1359,23 +1359,30 @@ export function TimerRadModal({
   const beskrivelseRef = useRef<TextInput>(null);
   // R33-T (Kenneth 2026-12-03, mobil-timeforing-plan § 3.3): første tekst i kombinasjonen
   // prosjekt + byggeplass + underprosjekt den dagen er førende — ny rad arver den.
-  // Rad uten egen byggeplass på kortet har kortets (effektive) byggeplass.
+  // R33-S: kombinasjonen er shared-regelen (effektiv byggeplass: radens, ellers sedelens når
+  // den hører til radens prosjekt) — samme som serverens sperre.
+  const sedelByggeplass = useMemo(() => {
+    const bp = hentSedelByggeplass(sedelByggeplassId);
+    return bp && sedelByggeplassId ? { id: sedelByggeplassId, projectId: bp.projectId } : null;
+  }, [sedelByggeplassId]);
   const forende = useMemo(() => {
     const reiseId = hentReiseLonnsartId(organizationId);
-    return forendeBeskrivelse(
+    return forendeForValg(
       alleTimerRader.map((r) => ({
         id: r.id,
         projectId: r.projectId,
-        byggeplassId: r.byggeplassId ?? (kortLaas && r.projectId === valgtProjectId ? kortLaas.byggeplassId : null),
+        byggeplassId: r.byggeplassId ?? null,
         ecoId: r.externalCostObjectId ?? null,
         fraTid: r.fraTid,
         beskrivelse: r.beskrivelse,
         erReise: erReiseRadVisning(r.erReise ?? null, r.lonnsartId, reiseId),
+        attestertStatus: r.attestertStatus ?? null,
       })),
       { projectId: valgtProjectId, byggeplassId: valgtByggeplassId, ecoId: valgtEcoId },
+      sedelByggeplass,
       eksisterendeRad?.id,
     );
-  }, [alleTimerRader, organizationId, kortLaas, valgtProjectId, valgtByggeplassId, valgtEcoId, eksisterendeRad?.id]);
+  }, [alleTimerRader, organizationId, sedelByggeplass, valgtProjectId, valgtByggeplassId, valgtEcoId, eksisterendeRad?.id]);
   const lagretBeskrivelse = beskrivelseSomLagres(beskrivelse, erReiseFlagg ? null : forende);
   const [feil, setFeil] = useState<string | null>(null);
   const [visDatoVelger, setVisDatoVelger] = useState(false);
@@ -1794,9 +1801,15 @@ export function TimerRadModal({
         nyRad: !eksisterendeRad,
         kombinasjonEndret:
           !!eksisterendeRad &&
-          (eksisterendeRad.projectId !== valgtProjectId ||
-            (eksisterendeRad.byggeplassId ?? null) !== (valgtByggeplassId ?? null) ||
-            (eksisterendeRad.externalCostObjectId ?? null) !== (valgtEcoId ?? null)),
+          kombinasjonEndret(
+            {
+              projectId: eksisterendeRad.projectId,
+              byggeplassId: eksisterendeRad.byggeplassId ?? null,
+              ecoId: eksisterendeRad.externalCostObjectId ?? null,
+            },
+            { projectId: valgtProjectId, byggeplassId: valgtByggeplassId, ecoId: valgtEcoId },
+            sedelByggeplass,
+          ),
       })
     ) {
       setBeskrivelseFeil(true);

@@ -323,10 +323,14 @@ firmaets grense (regel 1) blir også avvist; lederen må da øke grensen eller f
 **Beskrivelse på telefonen (R33-T, Kenneth 2026-12-03: *«Ja -> vi har ikke definert dette tidligere»*).** Regel 2
 over (serverens krav ved sending) er uendret. Rad-vinduets krav er rettet: før måtte hver arbeidsrad ha egen tekst
 (Kenneth 2026-11-12); nå gjelder én tekst pr. arbeidsoppgave (`apps/mobile/src/utils/beskrivelseRegel.ts`):
-- Arbeidsoppgaven er kombinasjonen prosjekt + byggeplass + underprosjekt den dagen.
+- Arbeidsoppgaven er kombinasjonen prosjekt + *effektiv* byggeplass + underprosjekt den dagen. R33-S (Kontrollør,
+  gate R33-B): kombinasjonen og den førende teksten kommer fra shared (`beskrivelseKombinasjon`, `forendeBeskrivelse`
+  i `packages/shared/src/utils/prosjektkort.ts`, samme regel som serverens sperre) via `kombinasjonFor`,
+  `forendeForValg` og `kombinasjonEndret`. En rad uten egen byggeplass har sedelens når den hører til radens
+  prosjekt — så en ny rad på sedelens byggeplass arver fra en rad som arver den. Erstattede rader teller ikke.
 - Beskrivelse kreves på første timerad i en ny kombinasjon uten tekst den dagen (`kreverBeskrivelse`, kalt i
   `lagre()` i `TimerSeksjon.tsx`).
-- Første tekst i kombinasjonen er førende (`forendeBeskrivelse`): nye rader arver den, feltet er valgfritt og viser
+- Første tekst i kombinasjonen er førende (`forendeForValg`): nye rader arver den, feltet er valgfritt og viser
   den førende teksten som plassholder. En rad kan ha egen tekst.
 - Ikke krav når bare tiden endres på en lagret rad. Aldri for maskin eller reise.
 - Send-sperren på prosjektkortet sperrer bare et kort der ingen arbeidsrad har tekst (`forsteJobbUtenBeskrivelse` i
@@ -341,7 +345,9 @@ over (serverens krav ved sending) er uendret. Rad-vinduets krav er rettet: før 
   og senere teksten fra det første kortet i samme kombinasjon med egen tekst, også etter «Del til eget kort». Lagrede
   rader på datoen går foran. Et tomt kort 1 arver ikke fra kort 2; sperren står da på kort 1. Bekreft dag og «Nytt
   prosjektkort» (manuell modus) går gjennom samme skjerm. Serverens krav (`jobberSomManglerBeskrivelse`) er uendret:
-  den arvede teksten skrives på kortets rader.
+  den arvede teksten skrives på kortets rader. Rekkefølgen (bare kort *etter* tekstkortet arver) er telefonens egen
+  regel oppå shared-kombinasjonen — shared ser ikke på rekkefølgen. Kortenes og de lagrede radenes byggeplass er løst
+  som kortets identitet (`radens ?? dagens`, `kortMedArbeid`); det gir samme likhet som serverens effektive byggeplass.
 - Web er ikke endret (*«Ikke endre web sin måte å registrere timer»*).
 
 ### 3.4 Dagskort-modus — samme føring som web (D1)

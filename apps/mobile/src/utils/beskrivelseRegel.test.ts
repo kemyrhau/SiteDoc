@@ -1,11 +1,14 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it, expect } from "vitest";
 import {
   arvIForslag,
   arvetKortBeskrivelse,
   beskrivelseSomLagres,
   medArvetBeskrivelse,
-  forendeBeskrivelse,
+  forendeForValg,
   forsteJobbUtenBeskrivelse,
+  kombinasjonEndret,
   kreverBeskrivelse,
   type BeskrivelseRadInfo,
   type LagretBeskrivelseRad,
@@ -19,13 +22,14 @@ const r = (id: string, over: Partial<BeskrivelseRadInfo> = {}): BeskrivelseRadIn
   fraTid: null,
   beskrivelse: null,
   erReise: false,
+  attestertStatus: null,
   ...over,
 });
 
-describe("forendeBeskrivelse", () => {
+describe("forendeForValg (shared forendeBeskrivelse)", () => {
   it("første tekst i kombinasjonen etter fra-tid er førende", () => {
     const rader = [r("b", { fraTid: "10:00", beskrivelse: "Senere" }), r("a", { fraTid: "07:00", beskrivelse: "Grøft" })];
-    expect(forendeBeskrivelse(rader, komb)).toBe("Grøft");
+    expect(forendeForValg(rader, komb)).toBe("Grøft");
   });
   it("annen byggeplass, annet underprosjekt eller reise teller ikke", () => {
     const rader = [
@@ -33,10 +37,10 @@ describe("forendeBeskrivelse", () => {
       r("b", { ecoId: "u1", beskrivelse: "Underprosjekt" }),
       r("c", { erReise: true, beskrivelse: "Reise" }),
     ];
-    expect(forendeBeskrivelse(rader, komb)).toBeNull();
+    expect(forendeForValg(rader, komb)).toBeNull();
   });
   it("raden som redigeres teller ikke selv", () => {
-    expect(forendeBeskrivelse([r("a", { beskrivelse: "Egen" })], komb, "a")).toBeNull();
+    expect(forendeForValg([r("a", { beskrivelse: "Egen" })], komb, undefined, "a")).toBeNull();
   });
 });
 
@@ -78,6 +82,58 @@ describe("forsteJobbUtenBeskrivelse (Send-sperren)", () => {
   });
   it("reise sperrer aldri", () => {
     expect(forsteJobbUtenBeskrivelse([rad("c", null, true)], (id) => kort[id])).toBeNull();
+  });
+});
+
+/**
+ * R33-S (Kontrollør, gate R33-B): telefonen bruker shared-kombinasjonen — effektiv byggeplass
+ * (radens, ellers sedelens når den hører til radens prosjekt), som serverens sperre.
+ */
+describe("R33-S — effektiv byggeplass (shared)", () => {
+  const sedel = { id: "b1", projectId: "p1" };
+  const arvet = r("a", { byggeplassId: null, fraTid: "07:00", beskrivelse: "Grøft" });
+  const nyRad = { projectId: "p1", byggeplassId: "b1", ecoId: null };
+
+  it("rå byggeplass ulik (null ↔ sedelens b1), effektiv lik: førende tekst finnes, ingen sperre", () => {
+    const forende = forendeForValg([arvet], nyRad, sedel);
+    expect(forende).toBe("Grøft");
+    expect(kreverBeskrivelse({ tekst: "", erReise: false, forende, nyRad: true, kombinasjonEndret: false })).toBe(false);
+    // Motsatt vei: lagret rad med sedelens byggeplass, ny rad arver sedelens (null).
+    expect(forendeForValg([r("x", { byggeplassId: "b1", beskrivelse: "Dv" })], { ...nyRad, byggeplassId: null }, sedel)).toBe("Dv");
+  });
+  it("negativkontroll: ulik effektiv byggeplass gir sperre", () => {
+    const forende = forendeForValg([arvet], { ...nyRad, byggeplassId: "b2" }, sedel);
+    expect(forende).toBeNull();
+    expect(kreverBeskrivelse({ tekst: "", erReise: false, forende, nyRad: true, kombinasjonEndret: false })).toBe(true);
+  });
+  it("sedelens byggeplass gjelder bare sedelens prosjekt: p2 uten byggeplass ≠ p2 på b1", () => {
+    const p2 = r("c", { projectId: "p2", byggeplassId: null, beskrivelse: "Annet prosjekt" });
+    expect(forendeForValg([p2], { projectId: "p2", byggeplassId: null, ecoId: null }, sedel)).toBe("Annet prosjekt");
+    expect(forendeForValg([p2], { projectId: "p2", byggeplassId: "b1", ecoId: null }, sedel)).toBeNull();
+  });
+  it("erstattet rad teller ikke (som serveren)", () => {
+    expect(forendeForValg([r("e", { beskrivelse: "Gammel", attestertStatus: "erstattet" })], komb)).toBeNull();
+  });
+  it("kombinasjonEndret: null ↔ sedelens byggeplass er ingen endring; annen byggeplass er", () => {
+    expect(kombinasjonEndret({ ...nyRad, byggeplassId: null }, nyRad, sedel)).toBe(false);
+    expect(kombinasjonEndret(nyRad, { ...nyRad, byggeplassId: "b2" }, sedel)).toBe(true);
+    expect(kombinasjonEndret(nyRad, { ...nyRad, ecoId: "u1" }, sedel)).toBe(true);
+  });
+});
+
+describe("R33-S — kildevakt: ingen lokal kopi av kombinasjonen", () => {
+  const les = (rel: string) =>
+    readFileSync(join(__dirname, rel), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  it("beskrivelseRegel henter kombinasjon og førende tekst fra shared", () => {
+    const kilde = les("beskrivelseRegel.ts");
+    expect(kilde).toMatch(/beskrivelseKombinasjon,\s*forendeBeskrivelse as delForende,[\s\S]*?from "@sitedoc\/shared"/);
+    expect(kilde).not.toMatch(/a\.byggeplassId \?\? null\) === \(b\.byggeplassId/);
+  });
+  it("raddialogen sender sedelens byggeplass til regelen (førende tekst og endret kombinasjon)", () => {
+    const kilde = les("../components/timer-detalj/TimerSeksjon.tsx");
+    expect(kilde).toMatch(/\{ projectId: valgtProjectId, byggeplassId: valgtByggeplassId, ecoId: valgtEcoId \},\s*sedelByggeplass,\s*eksisterendeRad\?\.id,/);
+    expect(kilde).toMatch(/kombinasjonEndret\([\s\S]*?\{ projectId: valgtProjectId, byggeplassId: valgtByggeplassId, ecoId: valgtEcoId \},\s*sedelByggeplass,\s*\)/);
+    expect(kilde).not.toContain("kortLaas.byggeplassId : null)");
   });
 });
 
