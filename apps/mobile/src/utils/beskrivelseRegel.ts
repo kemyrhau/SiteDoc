@@ -10,51 +10,80 @@
  *   - Ikke krav når bare tiden endres, og aldri for reise eller maskin.
  * ============================================================================ */
 
-export type BeskrivelseKombinasjon = {
+import {
+  beskrivelseKombinasjon,
+  forendeBeskrivelse as delForende,
+  type BeskrivelseSedelByggeplass,
+} from "@sitedoc/shared";
+
+/*
+ * R33-S (Kontrollør, gate R33-B): kombinasjonen og den førende teksten hentes fra shared
+ * (`beskrivelseKombinasjon`/`forendeBeskrivelse`, samme regel som serverens sperre) — effektiv
+ * byggeplass (radens, ellers sedelens når den hører til radens prosjekt), ikke rå `byggeplassId`.
+ * Telefonen beholder bare det shared ikke har: rekkefølgen i Bekreft dag (`arvIForslag`).
+ */
+
+/** Valgt kombinasjon i en dialog/kort: prosjekt + byggeplass (rå; `null` = sedelens) + underprosjekt. */
+export type BeskrivelseValg = {
   projectId: string | null;
   byggeplassId: string | null;
   ecoId: string | null;
 };
 
-export type BeskrivelseRadInfo = BeskrivelseKombinasjon & {
+export type BeskrivelseRadInfo = BeskrivelseValg & {
   id: string;
   fraTid: string | null;
   beskrivelse: string | null;
   erReise: boolean;
+  /** `erstattet` teller ikke (som serveren). */
+  attestertStatus: string | null;
 };
 
-const samme = (a: BeskrivelseKombinasjon, b: BeskrivelseKombinasjon) =>
-  a.projectId === b.projectId &&
-  (a.byggeplassId ?? null) === (b.byggeplassId ?? null) &&
-  (a.ecoId ?? null) === (b.ecoId ?? null);
+export type { BeskrivelseSedelByggeplass };
+
+/** Kombinasjonens nøkkel (shared): effektiv byggeplass mot sedelens. `null` uten prosjekt. */
+export function kombinasjonFor(v: BeskrivelseValg, sedelByggeplass?: BeskrivelseSedelByggeplass): string | null {
+  return beskrivelseKombinasjon(
+    { projectId: v.projectId, byggeplassId: v.byggeplassId, externalCostObjectId: v.ecoId },
+    sedelByggeplass,
+  );
+}
+
+const tilDelt = (r: BeskrivelseRadInfo) => ({
+  id: r.id,
+  projectId: r.projectId,
+  byggeplassId: r.byggeplassId,
+  externalCostObjectId: r.ecoId,
+  fraTid: r.fraTid,
+  beskrivelse: r.beskrivelse,
+  erReise: r.erReise,
+  attestertStatus: r.attestertStatus,
+});
 
 /**
- * Den førende teksten for kombinasjonen: første arbeidsrad (etter fra-tid, rader
- * uten tid sist) med tekst. `unntattId` = raden som redigeres (teller ikke selv).
+ * Den førende teksten for valgt kombinasjon (shared `forendeBeskrivelse`): første arbeidsrad
+ * (etter fra-tid, rader uten tid sist) med tekst. `unntattId` = raden som redigeres.
  */
-export function forendeBeskrivelse(
+export function forendeForValg(
   rader: readonly BeskrivelseRadInfo[],
-  kombinasjon: BeskrivelseKombinasjon,
+  valg: BeskrivelseValg,
+  sedelByggeplass?: BeskrivelseSedelByggeplass,
   unntattId?: string | null,
 ): string | null {
-  const kandidater = rader
-    .map((r, i) => ({ r, i }))
-    .filter(({ r }) => r.id !== unntattId && !r.erReise && samme(r, kombinasjon))
-    .sort((a, b) => {
-      const fa = a.r.fraTid;
-      const fb = b.r.fraTid;
-      if (fa !== fb) {
-        if (fa === null) return 1;
-        if (fb === null) return -1;
-        return fa < fb ? -1 : 1;
-      }
-      return a.i - b.i;
-    });
-  for (const { r } of kandidater) {
-    const tekst = (r.beskrivelse ?? "").trim();
-    if (tekst) return tekst;
-  }
-  return null;
+  return delForende(
+    rader.filter((r) => r.id !== unntattId).map(tilDelt),
+    kombinasjonFor(valg, sedelByggeplass),
+    sedelByggeplass,
+  );
+}
+
+/** Er kombinasjonen endret? Effektiv byggeplass: `null` ↔ sedelens egen er ingen endring. */
+export function kombinasjonEndret(
+  fra: BeskrivelseValg,
+  til: BeskrivelseValg,
+  sedelByggeplass?: BeskrivelseSedelByggeplass,
+): boolean {
+  return kombinasjonFor(fra, sedelByggeplass) !== kombinasjonFor(til, sedelByggeplass);
 }
 
 /**
@@ -78,19 +107,57 @@ export function beskrivelseSomLagres(tekst: string, forende: string | null): str
   return tekst.trim() || forende || null;
 }
 
+type SperreRad = { id: string; beskrivelse: string | null; erReise: boolean; fraTid?: string | null };
+
+/** `a` er før `b` (`HH:MM`; uten klokkeslett er sist, likt er ikke før). */
+const forTid = (a: string | null | undefined, b: string | null | undefined) =>
+  a != null && (b == null || a < b);
+
 /**
- * Send-sperren (prosjektkort): første arbeidsrad i en jobb der ingen arbeidsrad har
- * tekst. `jobb` gir radens jobb (kortet); rader i samme jobb deler kravet.
+ * Send-sperren (prosjektkort): jobbene (kortene) som mangler tekst, med jobbens første arbeidsrad,
+ * i radenes rekkefølge. `jobb` gir radens jobb; rader i samme jobb deler kravet.
+ *
+ * R33-S (svar 2026-12-03, Kenneth «Ja, arv» / «første beskrivelse er førende»): med `kombinasjon`
+ * (shared-nøkkelen, `kombinasjonFor`) arver et kort uten tekst fra et TIDLIGERE kort i samme
+ * kombinasjon — en arbeidsrad med tekst som starter før kortets første arbeidsrad. Samme
+ * rekkefølgeregel som R33-A: et tomt kort 1 dekkes ikke til av kort 2.
  */
-export function forsteJobbUtenBeskrivelse<T extends { id: string; beskrivelse: string | null; erReise: boolean }>(
+export function jobberUtenBeskrivelse<T extends SperreRad>(
   rader: readonly T[],
   jobb: (id: string) => unknown,
-): T | null {
-  const harTekst = new Set<unknown>();
-  for (const r of rader) {
-    if (!r.erReise && (r.beskrivelse ?? "").trim()) harTekst.add(jobb(r.id) ?? r.id);
+  kombinasjon?: (id: string) => string | null,
+): Map<unknown, T> {
+  const nokkel = (r: T) => jobb(r.id) ?? r.id;
+  const arbeid = rader.filter((r) => !r.erReise);
+  const medTekst = arbeid.filter((r) => (r.beskrivelse ?? "").trim());
+  const harTekst = new Set(medTekst.map(nokkel));
+  const start = new Map<unknown, string | null>();
+  for (const r of arbeid) {
+    const n = nokkel(r);
+    const t = r.fraTid ?? null;
+    if (!start.has(n) || forTid(t, start.get(n))) start.set(n, t);
   }
-  return rader.find((r) => !r.erReise && !harTekst.has(jobb(r.id) ?? r.id)) ?? null;
+  const arver = (r: T) => {
+    const k = kombinasjon?.(r.id);
+    if (k == null) return false;
+    const n = nokkel(r);
+    return medTekst.some((t) => nokkel(t) !== n && kombinasjon!(t.id) === k && forTid(t.fraTid, start.get(n)));
+  };
+  const ut = new Map<unknown, T>();
+  for (const r of arbeid) {
+    const n = nokkel(r);
+    if (!ut.has(n) && !harTekst.has(n) && !arver(r)) ut.set(n, r);
+  }
+  return ut;
+}
+
+/** Første jobb som mangler tekst (`jobberUtenBeskrivelse`), eller `null`. */
+export function forsteJobbUtenBeskrivelse<T extends SperreRad>(
+  rader: readonly T[],
+  jobb: (id: string) => unknown,
+  kombinasjon?: (id: string) => string | null,
+): T | null {
+  return [...jobberUtenBeskrivelse(rader, jobb, kombinasjon).values()][0] ?? null;
 }
 
 /** Lagret arbeidsrad på dagen (lokal DB) med datoen den står på. */
@@ -101,6 +168,11 @@ export type LagretBeskrivelseRad = BeskrivelseRadInfo & { dato: string };
  * alt er lagret på datoen i samme kombinasjon — Kenneths regel gjelder hele dagen
  * («første beskrivelse er førende»). Gir nøkkel i `beskrivelsePerKort` → arvet tekst for
  * kortene der lagrede rader har tekst. Arv mellom kort i samme forslag: `arvIForslag` (R33-A).
+ *
+ * R33-S: kortets og de lagrede radenes byggeplass er allerede løst (`radens ?? sedelens`, som
+ * kortets identitet i `kortMedArbeid`) og sendes som egen byggeplass til shared. Formelen gir
+ * samme likhet som serverens effektive byggeplass: den skiller seg bare for et sekundærprosjekt
+ * uten egen byggeplass, og der på begge sider likt.
  */
 export function arvetKortBeskrivelse(
   kort: readonly { nokkel: string; dato: string; projectId: string; byggeplassId: string | null }[],
@@ -109,7 +181,7 @@ export function arvetKortBeskrivelse(
 ): Record<string, string> {
   const ut: Record<string, string> = {};
   for (const k of kort) {
-    const tekst = forendeBeskrivelse(
+    const tekst = forendeForValg(
       lagrede.filter((r) => r.dato === k.dato),
       { projectId: k.projectId, byggeplassId: k.byggeplassId, ecoId: ecoForKort(k.nokkel) },
     );
@@ -146,7 +218,10 @@ export function arvIForslag(
   const forste = new Map<string, string>();
   const ut: Record<string, string> = {};
   for (const k of kort) {
-    const nokkel = JSON.stringify([k.dato, k.projectId, k.byggeplassId ?? null, ecoForKort(k.nokkel) ?? null]);
+    const nokkel = JSON.stringify([
+      k.dato,
+      kombinasjonFor({ projectId: k.projectId, byggeplassId: k.byggeplassId, ecoId: ecoForKort(k.nokkel) }),
+    ]);
     const egen = (egne?.[k.nokkel] ?? "").trim();
     if (egen) {
       if (!forste.has(nokkel)) forste.set(nokkel, egen);

@@ -41,6 +41,7 @@ export function hentLagredeArbeidsrader(
         fraTid: r.fraTid ?? null,
         beskrivelse: r.beskrivelse ?? null,
         erReise: erReiseRadVisning(r.erReise ?? null, r.lonnsartId, args.reiseLonnsartId),
+        attestertStatus: r.attestertStatus ?? null,
       };
     });
 }
