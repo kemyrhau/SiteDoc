@@ -18,6 +18,7 @@ import {
 } from "../services/arbeidsdagBesok";
 import { trpc } from "../lib/trpc";
 import { sjekkAnsattForNyRegistrering } from "../utils/ansattSjekk";
+import { finnSendtSedel, settSedelKladdLokalt, sjekkSendtDatoVedStart } from "../utils/sendtDag";
 
 /**
  * Delt arbeidsdag-tilstand for BÅDE «Start dag»-kortet (StartSluttDagKort, på
@@ -172,6 +173,19 @@ export function useArbeidsdag() {
       t,
     });
     if (!ansatt) return;
+    // R33-P (a): dagens dato er alt sendt → spør før dagen startes (gjenåpne,
+    // start likevel eller avbryt), så timene ikke havner på en låst dato.
+    const dbSjekk = hentDatabase();
+    const sendtSedel = dbSjekk ? finnSendtSedel(dbSjekk, bruker.id, formatIsoDato(new Date())) : null;
+    const start = await sjekkSendtDatoVedStart({
+      sedel: sendtSedel,
+      gjenaapne: (id) => utils.client.timer.dagsseddel.gjenaapneDagsseddel.mutate({ id }),
+      settKladdLokalt: (id) => {
+        if (dbSjekk) settSedelKladdLokalt(dbSjekk, id);
+      },
+      t,
+    });
+    if (!start) return;
     setBehandler(true);
     try {
       const { lat, lng } = await fangGps();

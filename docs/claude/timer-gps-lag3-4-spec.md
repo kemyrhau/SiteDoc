@@ -155,8 +155,9 @@ Avvist står: automatisk besøk uten trykk (`mannskap.md:197`).
 - **Glemt dag** (`kappGlemtDagSlutt`-grenen `:278-301`): samme skjerm, slutt-tid forhåndsutfylt fra kappingen,
   merket «slutt anslått» (`sluttTidKilde='system'`). Ingen egen prompt lenger.
 - **Sendt sedel** (`blokkertSendt`): skjermen viser forslaget i lesemodus med «Dagen er alt sendt — ingenting
-  opprettes» og lenke til sedelen; ingen rader skrives og dagen står `paagaar` (H7 beholdt —
-  `apps/mobile/app/timer/bekreft-dag.tsx:296`). **A4 vedtatt Kenneth 2026-11-07: «behold».** Serveren håndhever
+  opprettes» og lenke til sedelen; ingen rader skrives. **A4 rettet av R33-P (Kenneth 2026-12-03):** hovedknappen
+  er [Gjenåpne og lagre timene]; nekter serveren, velger arbeideren [Vent på retur] (dagen står `paagaar`) eller
+  [Avslutt uten timer] (`apps/mobile/src/utils/sendtDag.ts`, timer.md § L3-A). Serveren håndhever
   samme grense for varer: vareforbruk på en sendt sedel avvises (ORDRE 33, sikkerhet.md § 8m). (U-BEKREFT-R kommer
   senere her.)
 - **Tomt forslag** (0 rader, f.eks. < rundingsgrense): «Ingen timer å føre» · [Avslutt dag] · [Ikke nå]. Avslutt

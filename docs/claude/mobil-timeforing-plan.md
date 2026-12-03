@@ -183,14 +183,14 @@ lest, ikke kjørt. Det som er antatt, står som **ANTATT**. Forkortelser:
 
 | Nr. | Funn | Kode |
 |---|---|---|
-| **MS1** | **«Start dag» spør bare når noe mangler.** Har arbeideren ikke oppmøtested, spør kortet «Hvor møter du vanligvis?» før dagen starter. Ellers er det ett trykk. | `M/src/components/StartSluttDagKort.tsx:205-239` |
+| **MS1** | **«Start dag» spør bare når noe mangler.** Har arbeideren ikke oppmøtested, spør kortet «Hvor møter du vanligvis?» før dagen starter. Er dagens dato alt sendt, spør «Start dag» om sedelen skal gjenåpnes først ([Gjenåpne sedelen] / [Start likevel] / [Avbryt], R33-P). Ellers er det ett trykk. | `M/src/components/StartSluttDagKort.tsx:205-239`; `M/src/hooks/useArbeidsdag.ts` (`sjekkSendtDatoVedStart`); `M/src/utils/sendtDag.ts` |
 | **MS2** | **Én posisjon i forgrunnen.** «Start dag» tar én GPS-posisjon, finner oppmøtested eller byggeplass ved geofence og lagrer arbeidsdagen og besøk 1 lokalt. Dagsnormen hentes på forhånd. | `M/src/hooks/useArbeidsdag.ts:157-221` |
 | **MS3** | **«Ankommet» og «Bytt byggeplass».** Posisjonen måles i forgrunnen når skjermen vises, høyst hvert 10. minutt. Banneret «Ankommet …» lagrer nytt besøk på «Ja»; «Nei» demper det i 30 minutter. «Bytt byggeplass» lagrer nytt besøk for hånd. | `StartSluttDagKort.tsx:74-104, 123-145`; `M/src/services/arbeidsdagBesok.ts:26-31, 233-266` |
 | **MS4** | **Lokalt lagres bare arbeidsdagen og besøkene.** Det finnes ingen tabell for GPS-punkter. Arbeidsdagen og besøkene sendes aldri til serveren. | `M/src/db/schema.ts:457-500`; `arbeidsdagBesok.ts:10` |
 | **MS5** | **Ingen posisjon i bakgrunnen.** Appen har ikke bakgrunnstillatelse og ingen bakgrunnsoppgave. | `M/app.json:25-29` |
 | **MS6** | **«Slutt dag» skriver ingen timer.** Den setter slutten på arbeidsdagen og åpner «Bekreft dagen». En glemt dag får beregnet slutt ved midnatt. | `StartSluttDagKort.tsx:153-196`; `M/src/services/sluttDag.ts:28-59` |
 | **MS7** | **Forslaget bruker bare start og slutt.** Besøkene vises som «målt ankomst». Utkastet lagres lokalt (`prosjektkort_utkast_local`) 2 sekunder etter siste endring, så det overlever at appen lukkes. | `M/src/services/dagsforslagInput.ts:165-200`; `BD:156-159, 181, 656-659, 1543` |
-| **MS8** | **«Bekreft og lagre»** kontrollerer dagen, skriver linjene som kladd og setter arbeidsdagen til avsluttet. En dag som er sendt eller godkjent, røres ikke. Linjene når serveren ved neste synk; arbeidsdagen gjør det ikke. | `BD:951-1011`; `M/src/utils/bekreftDag.ts:225-326`; `dagsforslagAnvend.ts:191-305` |
+| **MS8** | **«Bekreft og lagre»** kontrollerer dagen, skriver linjene som kladd og setter arbeidsdagen til avsluttet. En dag som er sendt eller godkjent, røres ikke; skjermen tilbyr da [Gjenåpne og lagre timene], og nekter serveren, velger arbeideren [Vent på retur] eller [Avslutt uten timer] (R33-P). Linjene når serveren ved neste synk; arbeidsdagen gjør det ikke. | `BD:951-1011`; `M/src/utils/bekreftDag.ts:225-326`; `dagsforslagAnvend.ts:191-305` |
 | **MS9** | **En GPS-dag koster minst fem trykk:** «Start dag», «Slutt dag», «Bekreft og lagre», åpne dagen, «Send». Det finnes ingen «kopier forrige dag» og ingen «Bekreft og send». | `StartSluttDagKort.tsx`; `BD:1015`; `M/app/timer/[id].tsx:790` |
 
 ### 2.7 PSI og innsjekk

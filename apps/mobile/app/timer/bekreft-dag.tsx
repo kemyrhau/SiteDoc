@@ -113,6 +113,7 @@ import { hentLagredeArbeidsrader } from "../../src/services/lagredeBeskrivelser"
 import { kortMedArbeid, kortMedFlestTimer, arbeidsraderPerKort, foreldreloseBeskrivelser, type BeskrivelseKort } from "../../src/utils/beskrivelseKort";
 import { angreKortDeling, delTilEgetKort, delingsVindu, nyttKortFroe as nyttKortFroeRegel } from "../../src/utils/kortIdForslag";
 import { DelKortModal } from "../../src/components/timer-detalj/DelKortModal";
+import { finnSendtSedel, gjenaapneSendtSedel, sendtGrenHandlinger, settSedelKladdLokalt } from "../../src/utils/sendtDag";
 import { knyttLonnUtleggTilKort } from "../../src/utils/lonnUtleggKort";
 import { kortNokkel } from "../../src/lib/prosjektkortMobil";
 import { sisteBeskrivelser, beskrivelseChips } from "../../src/services/beskrivelseForslag";
@@ -1200,24 +1201,42 @@ export default function BekreftDagSkjerm() {
     }
   }, [beregnet, forslagMedArv, bruker?.id, manuell, laastDato, ecoId, params.arbeidsdagId, lagrer, orgId, erAnsatt, effSluttIso, endLat, endLng, oppdaterTellere, triggerSync, router, t, valgtFirma?.name, tilleggPerRad, visTomBeskrivelse, retting.byggeplassId, sluttIkkeGodkjent, lonnUtlegg, arbeidKort, leggIKo, skrivUtkastNaa, utkastNokkel, fravaerDag]);
 
-  // A4-grenen (isolert): sedelen for den sendte datoen, for lenken.
-  const sendtSedelId = useMemo(() => {
+  // R33-P (b): sedelen for den sendte datoen — gjenåpnes herfra, og lenken peker dit.
+  const sendtSedel = useMemo(() => {
     if (!beregnet || !bruker?.id || !erAlleDatoerSendt(beregnet.forslag)) return null;
     const db = hentDatabase();
     if (!db) return null;
-    return (
-      db
-        .select({ id: dagsseddelLocal.id })
-        .from(dagsseddelLocal)
-        .where(
-          and(
-            eq(dagsseddelLocal.userId, bruker.id),
-            eq(dagsseddelLocal.dato, beregnet.forslag.datoer[0]!.dato),
-          ),
-        )
-        .all()[0]?.id ?? null
-    );
+    return finnSendtSedel(db, bruker.id, beregnet.forslag.datoer[0]!.dato);
   }, [beregnet, bruker?.id]);
+  const sendtSedelId = sendtSedel?.id ?? null;
+
+  // R33-P (b): «Gjenåpne og lagre timene». Lykkes det, regnes forslaget på nytt
+  // (sendtNonce) og arbeideren bekrefter som vanlig. Nekter serveren, vises
+  // teksten og valgene [Vent på retur] / [Avslutt uten timer].
+  const [gjenaapneNektet, settGjenaapneNektet] = useState<string | null>(null);
+  const [gjenaapner, settGjenaapner] = useState(false);
+  const gjenaapneOgLagre = useCallback(async () => {
+    const db = hentDatabase();
+    if (!sendtSedel || !db || gjenaapner) return;
+    settGjenaapner(true);
+    try {
+      const utfall = await gjenaapneSendtSedel({
+        sedel: sendtSedel,
+        gjenaapne: (id) => normUtils.client.timer.dagsseddel.gjenaapneDagsseddel.mutate({ id }),
+        settKladdLokalt: (id) => settSedelKladdLokalt(db, id),
+        t,
+      });
+      if (utfall.ok) {
+        settGjenaapneNektet(null);
+        oppdaterTellere();
+        settSendtNonce((n) => n + 1);
+      } else {
+        settGjenaapneNektet(utfall.melding);
+      }
+    } finally {
+      settGjenaapner(false);
+    }
+  }, [sendtSedel, gjenaapner, normUtils, t, oppdaterTellere]);
 
   const topp = (
     <View className="flex-row items-center gap-3 border-b border-gray-200 bg-white px-4 py-3">
@@ -1277,7 +1296,7 @@ export default function BekreftDagSkjerm() {
   const aktivitetNavn =
     aktiviteter.find((a) => a.id === forslag.aktivitetId)?.navn ?? null;
 
-  // Grenene (§ 3.1). A4 venter Kenneth: sendt dag → lesemodus, [Lukk], dagen åpen.
+  // Grenene (§ 3.1). Sendt dag (R33-P, endrer A4): lesemodus + [Gjenåpne og lagre timene].
   const alleSendt = erAlleDatoerSendt(forslag);
   const ikkeAnsatt = erAnsatt === false;
   const tomt = !ikkeAnsatt && erTomtForslag(forslag);
@@ -1495,6 +1514,9 @@ export default function BekreftDagSkjerm() {
                 {t("timer.bekreftDag.datoSendt", { dato: kortDato(dato) })}
               </Text>
             ))}
+            {gjenaapneNektet ? (
+              <Text className="mt-2 text-sm font-medium text-amber-900">{gjenaapneNektet}</Text>
+            ) : null}
             {sendtSedelId ? (
               <Pressable onPress={() => router.replace(`/timer/${sendtSedelId}`)} className="mt-2">
                 <Text className="text-sm font-medium text-blue-700">
@@ -2004,7 +2026,27 @@ export default function BekreftDagSkjerm() {
           </Text>
         ) : null}
         {alleSendt ? (
-          <Knapp tekst={t("handling.lukk")} onPress={ikkeNaa} sekundaer />
+          // R33-P (b): endrer A4 — gjenåpne er hovedveien; nektelse gir valget.
+          sendtGrenHandlinger(gjenaapneNektet != null, !manuell && !!params.arbeidsdagId).map((h) =>
+            h === "gjenaapne" ? (
+              <Knapp
+                key={h}
+                tekst={t("timer.sendtDag.gjenaapneOgLagre")}
+                onPress={() => void gjenaapneOgLagre()}
+                deaktivert={!sendtSedel}
+                laster={gjenaapner}
+              />
+            ) : h === "avsluttUtenTimer" ? (
+              <Knapp key={h} tekst={t("timer.bekreftDag.avsluttUtenTimer")} onPress={avsluttUtenTimer} sekundaer />
+            ) : (
+              <Knapp
+                key={h}
+                tekst={t(h === "ventRetur" ? "timer.sendtDag.ventRetur" : "handling.lukk")}
+                onPress={ikkeNaa}
+                sekundaer
+              />
+            ),
+          )
         ) : manuell && (ikkeAnsatt || tomt) ? (
           // Ingen arbeidsdag å avslutte i manuell modus.
           sekundarKnapp
