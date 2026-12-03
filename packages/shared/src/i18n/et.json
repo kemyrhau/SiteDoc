@@ -5921,6 +5921,8 @@
   "timer.reiseKort.sperre.adminMidlertidig": "Ettevõtte administraator on määranud ajutise kohtumispunkti – paluge ettevõtte administraatoril seda muuta",
   "firma.ansatte.oppmote.viaOverforing": "ülekande kaudu",
   "timer.bekreftDag.sperre.manglerLonnsart": "Real puudub palgaliik. Puudutage real \"Vali palgatüüp\" ja valige üks.",
+  "timer.bekreftDag.sperre.tidUgyldig": "To peab olema pärast From. Paranda töökaardile Kellele (või From).",
+  "timer.bekreftDag.tilEtterFra": "To peab olema pärast From",
   "timer.bekreftDag.linje": "{{fra}}–{{til}} · {{timer}} h",
   "timer.bekreftDag.velgLonnsart": "Valige palgatüüp",
   "timer.bekreftDag.linjeLonnsartHint": "Puudutage selle rea palgatüübi valimiseks",

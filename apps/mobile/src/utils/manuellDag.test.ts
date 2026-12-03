@@ -39,7 +39,8 @@ import { drizzle } from "drizzle-orm/sql-js";
 import { eq } from "drizzle-orm";
 import * as schema from "../db/schema";
 import { kjorMigreringer } from "../db/migreringer";
-import { bekreftDag, bekreftSperre, forberedBekreftDag, prosjekterMedArbeid } from "./bekreftDag";
+import { bekreftDag, bekreftSperre, erTomtForslag, forberedBekreftDag, prosjekterMedArbeid } from "./bekreftDag";
+import { arbeidFraTil, datoerMedUgyldigFraTil, foreslaaTilVedNyFra, fraTilUgyldig } from "./fraTilRetting";
 import { grupperLinjeLonnsarter, linjerIDag, lonnsarterForLinje, ryddLonnsartPerLinje, velgLinjeLonnsart } from "./linjeLonnsart";
 import { hentFravaerLonnsartIderLokalt, hentLonnsarterLokalt } from "../services/timerKatalog";
 import { manuellDag, lesManuellGrunnlag, forberedManuellDag } from "./manuellDag";
@@ -1118,5 +1119,72 @@ describe("R33-A — arv mellom kort i samme forslag (kildevakt)", () => {
     const s = fs.readFileSync(path.join(__dirname, "../../app/timer/bekreft-dag.tsx"), "utf8");
     expect(s).toContain("arvIForslag(arbeidKort, beregnet.forslag.beskrivelsePerKort,");
     expect(s).toContain("return { ...iForslag, ...arvetFraLagret };");
+  });
+});
+
+describe("R33-F — arbeideren bestemmer alltid Fra/Til («vi foreslår bare»)", () => {
+  const rett = (endring: { arbeidFra?: string; arbeidTil?: string }) => ({ perDato: { [DATO]: endring } });
+  const forslagMed = (retting?: ReturnType<typeof rett>) =>
+    forberedManuellDag(lokalDb(), manuellKontekst(), retting).forslag;
+
+  it("🔴 Fra 21:00 på manuell dag (Til 15:00): ikke «Ingen timer å føre», feltet står, Bekreft sperret", () => {
+    const retting = rett({ arbeidFra: "21:00" });
+    const forslag = forslagMed(retting);
+    const dag = forslag.datoer[0]!;
+    expect(dag.rader.filter((r) => !r.erReise)).toHaveLength(0);
+    expect(erTomtForslag(forslag, retting)).toBe(false);
+    expect(arbeidFraTil(dag)).toEqual({ fra: "21:00", til: "15:00" });
+    expect(datoerMedUgyldigFraTil(forslag.datoer, retting)).toEqual([DATO]);
+    const sperre = bekreftSperre({
+      harDb: true, harBeregnet: true, harBruker: true, manuell: true, harArbeidsdagId: false,
+      manglerProsjekt: false, sluttIkkeGodkjent: false,
+      tidUgyldig: datoerMedUgyldigFraTil(forslag.datoer, retting).length > 0,
+    });
+    expect(sperre).toBe("tidUgyldig");
+  });
+
+  it("🔴 negativkontroll: 0 t uten arbeiderens retting er fortsatt «Ingen timer å føre»", () => {
+    const forslag = forslagMed(rett({ arbeidFra: "21:00" }));
+    expect(erTomtForslag(forslag)).toBe(true);
+    expect(erTomtForslag(forslag, { perDato: {} })).toBe(true);
+    expect(datoerMedUgyldigFraTil(forslag.datoer, undefined)).toEqual([]);
+  });
+
+  it("🔴 Fra forbi Til → Til foreslås (forrige varighet, kappet 23:59); rettet Til lagres", () => {
+    // Firmaets 07:00–15:00 = 8 t → 21:00 + 8 t kappes ved midnatt samme dato.
+    const nyTil = foreslaaTilVedNyFra("21:00", "07:00", "15:00");
+    expect(nyTil).toBe("23:59");
+    const foreslatt = forslagMed(rett({ arbeidFra: "21:00", arbeidTil: nyTil! }));
+    expect(datoerMedUgyldigFraTil(foreslatt.datoer, rett({ arbeidFra: "21:00", arbeidTil: nyTil! }))).toEqual([]);
+    expect(erTomtForslag(foreslatt)).toBe(false);
+    // Arbeideren retter Til fritt etterpå.
+    const { handling } = lagreManuelt(rett({ arbeidFra: "21:00", arbeidTil: "23:00" }));
+    expect(handling.type).toBe("suksess");
+    const ny = rader().filter((r) => r.dagsseddelId !== "sedel1");
+    expect(ny.map((r) => [r.fraTid, r.tilTid])).toEqual([["21:00", "23:00"]]);
+  });
+
+  it("foreslaaTilVedNyFra: før Til → Til står; lik → foreslått; Til alt feil vei → +60 min", () => {
+    expect(foreslaaTilVedNyFra("08:00", "07:00", "15:00")).toBeNull();
+    expect(foreslaaTilVedNyFra("15:00", "07:00", "15:00")).toBe("23:00");
+    expect(foreslaaTilVedNyFra("16:00", "10:00", "12:00")).toBe("18:00");
+    expect(foreslaaTilVedNyFra("22:00", "21:00", "15:00")).toBe("23:00");
+    expect(fraTilUgyldig("21:00", "15:00")).toBe(true);
+    expect(fraTilUgyldig("21:00", "21:00")).toBe(true);
+    expect(fraTilUgyldig("21:00", "23:59")).toBe(false);
+  });
+
+  it("🔴 kobling: Bekreft dag bruker rettingen i tomt-grenen, foreslår Til og viser meldingen (alle datokort)", () => {
+    const kilde = fs.readFileSync(path.join(__dirname, "..", "..", "app", "timer", "bekreft-dag.tsx"), "utf-8");
+    expect(kilde).toContain("const tomt = !ikkeAnsatt && erTomtForslag(forslag, retting);");
+    expect(kilde).toMatch(/onFraEndret=\{\(hhmm\) => \{[\s\S]{0,200}foreslaaTilVedNyFra\(hhmm, fra, til\)[\s\S]{0,120}arbeidTil: nyTil/);
+    expect(kilde).toContain('{tidUgyldig ? (\n            <Text className="text-xs text-red-700">{t("timer.bekreftDag.tilEtterFra")}</Text>');
+    expect(kilde).toContain("tidUgyldig={ugyldigFraTil.has(d.dato)}");
+    expect(kilde).toContain("tidUgyldig: beregnet ? datoerMedUgyldigFraTil(beregnet.forslag.datoer, retting).length > 0 : false,");
+  });
+
+  it("🔴 dagskortet er isolert: TimerSeksjon bruker ikke R33-F-reglene", () => {
+    const kilde = fs.readFileSync(path.join(__dirname, "..", "components", "timer-detalj", "TimerSeksjon.tsx"), "utf-8");
+    expect(kilde).not.toMatch(/fraTilRetting|foreslaaTilVedNyFra|datoerMedUgyldigFraTil/);
   });
 });

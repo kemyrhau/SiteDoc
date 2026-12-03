@@ -34,6 +34,7 @@ import { fordelTilleggPaaKort } from "./tilleggPaaKort";
 import { kortNokkel } from "../lib/prosjektkortMobil";
 import { avsluttBesok, type BesokSted } from "../services/arbeidsdagBesok";
 import { slettUtkastRad } from "./prosjektkortUtkast";
+import { harFraTilRetting } from "./fraTilRetting";
 import { finnSedelIAnnetFirma, finnSendteDatoer } from "../services/dagsseddelOpprett";
 
 /**
@@ -385,11 +386,18 @@ export function erAlleDatoerSendt(forslag: Dagsforslag): boolean {
  * mangler) teller som tomt; `prosjektUkjent` gjør IKKE — der er veien ut å
  * velge prosjekt i skjermen.
  */
-export function erTomtForslag(forslag: Dagsforslag): boolean {
+export function erTomtForslag(forslag: Dagsforslag, retting?: DagsforslagRetting): boolean {
   if (forslag.prosjektUkjent || erAlleDatoerSendt(forslag)) return false;
+  // R33-F (Kenneth 2026-12-03: «vi foreslår bare»): 0 t fordi arbeideren selv
+  // har rettet Fra/Til er ikke et tomt forslag — redigeringen skal stå.
   return forslag.datoer
     .filter((d) => !d.blokkert)
-    .every((d) => d.rader.length === 0 && d.raderDroppetUtenLonnsart === 0);
+    .every(
+      (d) =>
+        d.rader.length === 0 &&
+        d.raderDroppetUtenLonnsart === 0 &&
+        !harFraTilRetting(retting, d.dato),
+    );
 }
 
 /** DEL 5 a: datoene i forslaget som alt er sendt/godkjent (lagres ikke). */
@@ -410,7 +418,8 @@ export type BekreftSperre =
   | "manglerProsjekt"
   | "sluttIkkeGodkjent"
   | "kjedeKonflikt"
-  | "manglerLonnsart";
+  | "manglerLonnsart"
+  | "tidUgyldig";
 
 export function bekreftSperre(a: {
   harDb: boolean;
@@ -425,6 +434,8 @@ export function bekreftSperre(a: {
   kjedeKonflikt?: boolean;
   /** ORDRE (28) V2/T19: en linje står med «Velg lønnsart» — aldri stille droppet. */
   manglerLonnsart?: boolean;
+  /** R33-F: arbeiderens Fra/Til står med Til ≤ Fra — meldingen står under feltet. */
+  tidUgyldig?: boolean;
 }): BekreftSperre | null {
   if (!a.harDb) return "ikkeKlar";
   if (!a.harBruker) return "ikkeInnlogget";
@@ -434,6 +445,7 @@ export function bekreftSperre(a: {
   if (a.sluttIkkeGodkjent) return "sluttIkkeGodkjent";
   if (a.kjedeKonflikt) return "kjedeKonflikt";
   if (a.manglerLonnsart) return "manglerLonnsart";
+  if (a.tidUgyldig) return "tidUgyldig";
   return null;
 }
 

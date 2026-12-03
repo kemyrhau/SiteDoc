@@ -5921,6 +5921,8 @@
   "timer.reiseKort.sperre.adminMidlertidig": "Įmonės administratorius nustatė laikiną susitikimo vietą – paprašykite įmonės administratoriaus jį pakeisti",
   "firma.ansatte.oppmote.viaOverforing": "per pavedimą",
   "timer.bekreftDag.sperre.manglerLonnsart": "Eilutė neturi darbo užmokesčio tipo. Eilutėje bakstelėkite „Pasirinkti darbo užmokesčio tipą“ ir pasirinkite vieną.",
+  "timer.bekreftDag.sperre.tidUgyldig": "Turi būti po Nuo. Pataisyti į (arba iš) darbo kortelėje.",
+  "timer.bekreftDag.tilEtterFra": "Turi būti po Nuo",
   "timer.bekreftDag.linje": "{{fra}}–{{til}} · {{timer}} val",
   "timer.bekreftDag.velgLonnsart": "Pasirinkite darbo užmokesčio tipą",
   "timer.bekreftDag.linjeLonnsartHint": "Bakstelėkite, kad pasirinktumėte šios eilutės darbo užmokesčio tipą",

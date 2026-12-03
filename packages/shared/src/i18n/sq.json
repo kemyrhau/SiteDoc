@@ -5921,6 +5921,8 @@
   "timer.reiseKort.sperre.adminMidlertidig": "Një administrator i kompanisë ka vendosur një pikë takimi të përkohshëm — kërkoni nga një administrator i kompanisë që ta ndryshojë atë",
   "firma.ansatte.oppmote.viaOverforing": "nëpërmjet transferimit",
   "timer.bekreftDag.sperre.manglerLonnsart": "Një linjë nuk ka lloj pagash. Prekni \"Zgjidhni llojin e pagës\" në linjë dhe zgjidhni një.",
+  "timer.bekreftDag.sperre.tidUgyldig": "Duhet të jetë pas Nga. Korrigjo Te (ose Nga) në kartën e punës.",
+  "timer.bekreftDag.tilEtterFra": "Duhet të jetë pas Nga",
   "timer.bekreftDag.linje": "{{fra}}–{{til}} · {{timer}} h",
   "timer.bekreftDag.velgLonnsart": "Zgjidhni llojin e pagës",
   "timer.bekreftDag.linjeLonnsartHint": "Trokit për të zgjedhur llojin e pagës për këtë linjë",

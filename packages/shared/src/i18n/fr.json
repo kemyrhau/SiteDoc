@@ -5921,6 +5921,8 @@
   "timer.reiseKort.sperre.adminMidlertidig": "Un administrateur d'entreprise a défini un point de rendez-vous temporaire : demandez à un administrateur d'entreprise de le modifier",
   "firma.ansatte.oppmote.viaOverforing": "par virement",
   "timer.bekreftDag.sperre.manglerLonnsart": "Une ligne n'a pas de rubrique. Appuyez sur « Choisir le type de salaire » sur la ligne et choisissez-en un.",
+  "timer.bekreftDag.sperre.tidUgyldig": "To doit être après From. Corrigez À (ou De) sur la carte de travail.",
+  "timer.bekreftDag.tilEtterFra": "À doit être après De",
   "timer.bekreftDag.linje": "{{fra}}–{{til}} · {{timer}} h",
   "timer.bekreftDag.velgLonnsart": "Choisissez le type de salaire",
   "timer.bekreftDag.linjeLonnsartHint": "Appuyez pour choisir le type de salaire pour cette ligne",

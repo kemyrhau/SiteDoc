@@ -5921,6 +5921,8 @@
   "timer.reiseKort.sperre.adminMidlertidig": "Un administrator al companiei a stabilit un punct de întâlnire temporar - cereți unui administrator al companiei să-l schimbe",
   "firma.ansatte.oppmote.viaOverforing": "prin transfer",
   "timer.bekreftDag.sperre.manglerLonnsart": "O linie nu are tip de salariu. Atingeți „Alegeți tipul de salariu” pe linie și alegeți unul.",
+  "timer.bekreftDag.sperre.tidUgyldig": "A trebuie să fie după De la. Corectează către (sau de la) pe cardul de lucru.",
+  "timer.bekreftDag.tilEtterFra": "A trebuie să fie după De la",
   "timer.bekreftDag.linje": "{{fra}}–{{til}} · {{timer}} h",
   "timer.bekreftDag.velgLonnsart": "Alegeți tipul de salariu",
   "timer.bekreftDag.linjeLonnsartHint": "Atingeți pentru a alege tipul de salariu pentru această linie",

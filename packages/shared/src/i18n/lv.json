@@ -5921,6 +5921,8 @@
   "timer.reiseKort.sperre.adminMidlertidig": "Uzņēmuma administrators ir iestatījis pagaidu tikšanās punktu — lūdziet uzņēmuma administratoram to mainīt",
   "firma.ansatte.oppmote.viaOverforing": "izmantojot pārskaitījumu",
   "timer.bekreftDag.sperre.manglerLonnsart": "Rindai nav algas veida. Pieskarieties rindā “Izvēlēties algas veidu” un izvēlieties vienu.",
+  "timer.bekreftDag.sperre.tidUgyldig": "Jābūt pēc No. Labot uz (vai No) darba kartē.",
+  "timer.bekreftDag.tilEtterFra": "Jābūt pēc No",
   "timer.bekreftDag.linje": "{{fra}}–{{til}} · {{timer}} h",
   "timer.bekreftDag.velgLonnsart": "Izvēlieties algas veidu",
   "timer.bekreftDag.linjeLonnsartHint": "Pieskarieties, lai izvēlētos šīs līnijas algas veidu",

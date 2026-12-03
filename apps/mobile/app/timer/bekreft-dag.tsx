@@ -87,6 +87,7 @@ import {
   flyttBeskrivelse,
   flyttBeskrivelseVedProsjektbytte,
 } from "../../src/utils/bekreftDag";
+import { datoerMedUgyldigFraTil, foreslaaTilVedNyFra } from "../../src/utils/fraTilRetting";
 import { BekreftDagLonnUtlegg } from "../../src/components/timer-detalj/BekreftDagLonnUtlegg";
 import type { LonnUtlegg } from "../../src/utils/dagsforslagAnvend";
 import { slettLokaltBilde } from "../../src/services/lokalBilde";
@@ -1027,6 +1028,8 @@ export default function BekreftDagSkjerm() {
         beregnet?.forslag.datoer.some(
           (d) => !d.blokkert && !retting.perDato?.[d.dato]?.fjernArbeid && (d.linjerUtenLonnsart?.length ?? 0) > 0,
         ) ?? false,
+      // R33-F: Til ≤ Fra etter arbeiderens retting — meldingen står under feltet.
+      tidUgyldig: beregnet ? datoerMedUgyldigFraTil(beregnet.forslag.datoer, retting).length > 0 : false,
     });
     if (sperre || !db || !beregnet || !bruker?.id) {
       Alert.alert(
@@ -1299,7 +1302,8 @@ export default function BekreftDagSkjerm() {
   // Grenene (§ 3.1). Sendt dag (R33-P, endrer A4): lesemodus + [Gjenåpne og lagre timene].
   const alleSendt = erAlleDatoerSendt(forslag);
   const ikkeAnsatt = erAnsatt === false;
-  const tomt = !ikkeAnsatt && erTomtForslag(forslag);
+  const tomt = !ikkeAnsatt && erTomtForslag(forslag, retting);
+  const ugyldigFraTil = new Set(datoerMedUgyldigFraTil(forslag.datoer, retting));
   const kanBekrefteFraTastatur = !alleSendt && !ikkeAnsatt && !tomt;
   const manglerProsjekt = prosjektId == null;
   // DEL 5 a: datoer med sendt sedel vises FØR lagring — timene der lagres ikke.
@@ -1637,6 +1641,7 @@ export default function BekreftDagSkjerm() {
                 lonnsartPerLinje={retting.perDato?.[d.dato]?.lonnsartPerLinje}
                 linjeArter={linjeArter}
                 rettetArbeidFra={retting.perDato?.[d.dato]?.arbeidFra}
+                tidUgyldig={ugyldigFraTil.has(d.dato)}
                 rettetReiseTid={retting.perDato?.[d.dato]?.reiseTid ?? {}}
                 maaltAnkomst={maaltAnkomst(besok, d.dato)}
                 stedNavn={stedNavn}
@@ -2260,6 +2265,7 @@ function DatoKort({
   lonnsartPerLinje,
   linjeArter,
   rettetArbeidFra,
+  tidUgyldig,
   rettetReiseTid,
   maaltAnkomst: maalt,
   stedNavn,
@@ -2282,6 +2288,8 @@ function DatoKort({
   linjeArter: DagsforslagLonnsart[];
   /** Ordre (17): arbeiderens rettede arbeidsstart (ankomst). */
   rettetArbeidFra: string | undefined;
+  /** R33-F: Til ≤ Fra etter arbeiderens retting → melding under feltet. */
+  tidUgyldig: boolean;
   /** Ordre (17): rettede kjedekort pr. nøkkel — fast punkt i kjeden. */
   rettetReiseTid: Record<string, { fraTid: string; tilTid: string }>;
   /** Ordre (17) punkt 3: målt ankomst fra dagens besøk, ellers null. */
@@ -2394,9 +2402,16 @@ function DatoKort({
             fraTid={fra}
             tilTid={til}
             tidsrundingMinutter={tidsrunding}
-            onFraEndret={(hhmm) => onRett({ arbeidFra: hhmm })}
+            onFraEndret={(hhmm) => {
+              // R33-F: Fra forbi Til → Til foreslås med forrige varighet; arbeideren retter fritt.
+              const nyTil = foreslaaTilVedNyFra(hhmm, fra, til);
+              onRett(nyTil ? { arbeidFra: hhmm, arbeidTil: nyTil } : { arbeidFra: hhmm });
+            }}
             onTilEndret={(hhmm) => onRett({ arbeidTil: hhmm })}
           />
+          {tidUgyldig ? (
+            <Text className="text-xs text-red-700">{t("timer.bekreftDag.tilEtterFra")}</Text>
+          ) : null}
           {/* ORDRE (28) V1: hver arbeidslinje med lønnsart, valgbar før lagring. */}
           <ArbeidLinjer
             arbeid={arbeid}

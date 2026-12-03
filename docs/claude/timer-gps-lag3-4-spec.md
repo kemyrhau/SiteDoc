@@ -162,6 +162,8 @@ Avvist står: automatisk besøk uten trykk (`mannskap.md:197`).
   senere her.)
 - **Tomt forslag** (0 rader, f.eks. < rundingsgrense): «Ingen timer å føre» · [Avslutt dag] · [Ikke nå]. Avslutt
   lukker økta uten sedel (K14).
+  Gjelder bare forslag uten arbeiderens egen Fra/Til-retting (R33-F, timer.md § L3-A): 0 t etter retting viser
+  feltet med «Til må være etter Fra» og sperret [Bekreft].
 - **`ikkeAnsatt` / `kildeManglet` / `prosjektUkjent`**: skjermen åpner likevel; prosjekt-feltet er tomt og rødt
   («Velg prosjekt»), Bekreft er deaktivert til valgt. `ikkeAnsatt` viser dagens melding (`dff9cfcd`) og kun [Avslutt
   dag uten timer]/[Ikke nå].

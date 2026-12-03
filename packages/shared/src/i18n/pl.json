@@ -5921,6 +5921,8 @@
   "timer.reiseKort.sperre.adminMidlertidig": "Administrator firmy ustalił tymczasowe miejsce spotkania — poproś administratora firmy o zmianę",
   "firma.ansatte.oppmote.viaOverforing": "poprzez przelew",
   "timer.bekreftDag.sperre.manglerLonnsart": "Wiersz nie ma typu wynagrodzenia. Kliknij «Wybierz rodzaj wynagrodzenia» w wierszu i wybierz jedno.",
+  "timer.bekreftDag.sperre.tidUgyldig": "To musi być po Od. Popraw do (lub od) na karcie pracy.",
+  "timer.bekreftDag.tilEtterFra": "To musi być po Od",
   "timer.bekreftDag.linje": "{{fra}}–{{til}} · {{timer}} godz",
   "timer.bekreftDag.velgLonnsart": "Wybierz rodzaj wynagrodzenia",
   "timer.bekreftDag.linjeLonnsartHint": "Kliknij, aby wybrać rodzaj wynagrodzenia dla tej linii",

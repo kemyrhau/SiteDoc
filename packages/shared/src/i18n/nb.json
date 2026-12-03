@@ -5921,6 +5921,8 @@
   "timer.reiseKort.sperre.adminMidlertidig": "Firmaadmin har satt et midlertidig oppmøtested — be firmaadmin endre det",
   "firma.ansatte.oppmote.viaOverforing": "via overføring",
   "timer.bekreftDag.sperre.manglerLonnsart": "En linje mangler lønnsart. Trykk «Velg lønnsart» på linja og velg.",
+  "timer.bekreftDag.sperre.tidUgyldig": "Til må være etter Fra. Rett Til (eller Fra) i arbeidskortet.",
+  "timer.bekreftDag.tilEtterFra": "Til må være etter Fra",
   "timer.bekreftDag.linje": "{{fra}}–{{til}} · {{timer}} t",
   "timer.bekreftDag.velgLonnsart": "Velg lønnsart",
   "timer.bekreftDag.linjeLonnsartHint": "Trykk for å velge lønnsart for denne linja",
