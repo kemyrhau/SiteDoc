@@ -108,7 +108,7 @@ import { trpc } from "../../src/lib/trpc";
 import { DatoVelgerFelt } from "../../src/components/DatoVelgerFelt";
 import { formatNorskDato, lokalIsoDato } from "../../src/utils/dato";
 import { BekreftDagBeskrivelse } from "../../src/components/timer-detalj/BekreftDagBeskrivelse";
-import { arvetKortBeskrivelse, medArvetBeskrivelse } from "../../src/utils/beskrivelseRegel";
+import { arvIForslag, arvetKortBeskrivelse, medArvetBeskrivelse } from "../../src/utils/beskrivelseRegel";
 import { hentLagredeArbeidsrader } from "../../src/services/lagredeBeskrivelser";
 import { kortMedArbeid, kortMedFlestTimer, arbeidsraderPerKort, foreldreloseBeskrivelser, type BeskrivelseKort } from "../../src/utils/beskrivelseKort";
 import { angreKortDeling, delTilEgetKort, delingsVindu, nyttKortFroe as nyttKortFroeRegel } from "../../src/utils/kortIdForslag";
@@ -704,7 +704,7 @@ export default function BekreftDagSkjerm() {
   // dagen): et kort uten tekst arver den førende teksten fra rader som alt er lagret på
   // datoen i samme prosjekt + byggeplass + underprosjekt. Teksten vises i feltet som
   // plassholder, kortet sperrer ikke Bekreft, og den skrives på kortets rader.
-  const arvetTekst = useMemo(() => {
+  const arvetFraLagret = useMemo(() => {
     const db = hentDatabase();
     if (!db || !bruker?.id || !orgId || arbeidKort.length === 0) return {} as Record<string, string>;
     const lagrede = hentLagredeArbeidsrader(db, {
@@ -718,6 +718,18 @@ export default function BekreftDagSkjerm() {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- sendtNonce: les datoen på nytt etter lagring/sending
   }, [bruker?.id, orgId, arbeidKort, ecoForKort, sendtNonce]);
+  // R33-A (Kenneth 2026-12-03: «Ja, arv»): kort 2 og senere i samme kombinasjon arver teksten
+  // fra det første kortet i forslaget med egen tekst. Lagrede rader på datoen er tidligere på
+  // dagen og går foran. Arvet tekst kan overskrives og sperrer ikke.
+  const arvetTekst = useMemo(() => {
+    const iForslag = beregnet
+      ? arvIForslag(arbeidKort, beregnet.forslag.beskrivelsePerKort, (nokkel) => {
+          const k = arbeidKort.find((x) => x.nokkel === nokkel);
+          return k ? ecoForKort(k) : null;
+        })
+      : {};
+    return { ...iForslag, ...arvetFraLagret };
+  }, [beregnet, arbeidKort, ecoForKort, arvetFraLagret]);
   const forslagMedArv = useMemo(
     () =>
       beregnet

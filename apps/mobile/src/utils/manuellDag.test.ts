@@ -1111,3 +1111,12 @@ describe("RETUR R33-T — Bekreft dag arver fra lagrede rader", () => {
     expect(felt()).toContain('placeholder={arvetTekst ?? t("timer.bekreftDag.beskrivelse.placeholder")}');
   });
 });
+
+/** R33-A (Kenneth 2026-12-03: «Ja, arv»): Bekreft dag legger arv mellom kort på før sperren. */
+describe("R33-A — arv mellom kort i samme forslag (kildevakt)", () => {
+  it("arvIForslag går inn i arvetTekst; lagrede rader går foran", () => {
+    const s = fs.readFileSync(path.join(__dirname, "../../app/timer/bekreft-dag.tsx"), "utf8");
+    expect(s).toContain("arvIForslag(arbeidKort, beregnet.forslag.beskrivelsePerKort,");
+    expect(s).toContain("return { ...iForslag, ...arvetFraLagret };");
+  });
+});

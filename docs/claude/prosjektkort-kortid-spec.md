@@ -281,8 +281,9 @@ ikke fjernes.
 - **Underprosjekt pr. kort, også i GPS-modus.** Chipsene i M11 vises pr. kort når prosjektet har underprosjekt, med
   «Uten» forhåndsvalgt. Valget skrives på kortets arbeidsrader, maskin og varer (som manuell modus i dag).
 - **«Del til eget kort»** på en foreslått arbeidsføring: brukeren velger klokkeslett; tiden før blir i kortet, tiden
-  etter blir nytt kort på samme prosjekt (ny id) med egen beskrivelse, eget underprosjekt/byggeplass-valg og eget sett
-  maskin/varer. Normaltid/overtid regnes på nytt over dagen i tidsrekkefølge (§ 6), så overtidslinja havner i kortet
+  etter blir nytt kort på samme prosjekt (ny id) med eget underprosjekt/byggeplass-valg og eget sett maskin/varer.
+  Beskrivelsen arves fra første kort med tekst i samme kombinasjon og kan overskrives; ny kombinasjon krever egen
+  tekst (R33-A, Kenneth 2026-12-03: «Ja, arv» — `arvIForslag` i `apps/mobile/src/utils/beskrivelseRegel.ts`). Normaltid/overtid regnes på nytt over dagen i tidsrekkefølge (§ 6), så overtidslinja havner i kortet
   der normen passeres. Kortene kan deles flere ganger (1–30 kort).
 - **«+ Nytt prosjektkort»** kan velge et prosjekt som alt har kort i dag — også med samme byggeplass og underprosjekt.
 - **Utkast:** `skjemaVersjon` økes; et utkast fra før kort-id lastes ved at gamle nøkler slås opp mot forslagets kort
@@ -584,7 +585,7 @@ T17–T20 gjelder tillegget (§ 6.1) og står foran T16 fordi de leveres før ko
 | T7 | `syncBatch` med `kortId` som bryter K2/K3 → `avvist` med `kortUlikeRader`; ingenting skrevet. | b |
 | T8 | V19: rad som legges som forslag og forsones tilbake, har samme `kortId`. V19.9: hoppet rad beholder id. | b |
 | T9 | Firma-isolasjon: `kortId` fra en annen brukers sedel kan ikke brukes (K1 → avvist). | b |
-| T10 | Bekreft dag: «Del til eget kort» kl. 12 på 07–17 → to kort, to id-er, overtid som linje i kort 2, hver sin beskrivelse påkrevd. | c |
+| T10 | Bekreft dag: «Del til eget kort» kl. 12 på 07–17 → to kort, to id-er, overtid som linje i kort 2. Samme kombinasjon (prosjekt, byggeplass, underprosjekt): kort 2 arver kort 1s tekst og kan overskrive den; annen kombinasjon: egen tekst påkrevd (R33-A, Kenneth 2026-12-03: «Ja, arv»). | c |
 | T11 | Dagskort: to kort med lik nøkkel vises som to kort; overtid = linje; «Uten rad» i riktig kort. | c |
 | T12 | «Flytt raden» til nytt kort gir ny id og tar med koblet maskin/vare; «Endre kort» beholder id; «Slett kort» sletter bare kortets rader. | c |
 | T13 | «Del opp»: nye deler beholder radens byggeplass og `kortId` (rød i dag på byggeplass, M18). | c |
