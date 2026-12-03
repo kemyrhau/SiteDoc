@@ -114,6 +114,7 @@ import { kortMedArbeid, kortMedFlestTimer, arbeidsraderPerKort, foreldreloseBesk
 import { angreKortDeling, delTilEgetKort, delingsVindu, nyttKortFroe as nyttKortFroeRegel } from "../../src/utils/kortIdForslag";
 import { DelKortModal } from "../../src/components/timer-detalj/DelKortModal";
 import { finnSendtSedel, gjenaapneSendtSedel, sendtGrenHandlinger, settSedelKladdLokalt } from "../../src/utils/sendtDag";
+import { registrerBeOmRetur } from "../../src/services/returForesporsel";
 import { knyttLonnUtleggTilKort } from "../../src/utils/lonnUtleggKort";
 import { kortNokkel } from "../../src/lib/prosjektkortMobil";
 import { sisteBeskrivelser, beskrivelseChips } from "../../src/services/beskrivelseForslag";
@@ -2038,13 +2039,22 @@ export default function BekreftDagSkjerm() {
               />
             ) : h === "avsluttUtenTimer" ? (
               <Knapp key={h} tekst={t("timer.bekreftDag.avsluttUtenTimer")} onPress={avsluttUtenTimer} sekundaer />
-            ) : (
+            ) : h === "beOmRetur" ? (
+              // R33-B: forespørselen skrives lokalt og sendes av køen; dagen står åpen.
               <Knapp
                 key={h}
-                tekst={t(h === "ventRetur" ? "timer.sendtDag.ventRetur" : "handling.lukk")}
-                onPress={ikkeNaa}
+                tekst={t("timer.returForesporsel.knapp")}
+                onPress={() => {
+                  if (sendtSedel && bruker?.id) {
+                    registrerBeOmRetur({ userId: bruker.id, sheetId: sendtSedel.id });
+                    void triggerSync();
+                  }
+                  ikkeNaa();
+                }}
                 sekundaer
               />
+            ) : (
+              <Knapp key={h} tekst={t("handling.lukk")} onPress={ikkeNaa} sekundaer />
             ),
           )
         ) : manuell && (ikkeAnsatt || tomt) ? (

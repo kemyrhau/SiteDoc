@@ -13,6 +13,7 @@ import {
   slettedeRaderLocal,
   vareforbrukLocal,
   arbeidsdagLocal,
+  returForesporselKo,
 } from "../db/schema";
 import { sikreLokalKortId } from "./kortIdLokal";
 import type { trpc } from "../lib/trpc";
@@ -473,6 +474,8 @@ async function kjorTimerSync(
         .run();
       // Prosjektkort L3: vareforbruk ført fra kortet følger sedelen (sendes med dagsseddelId).
       tx.update(vareforbrukLocal).set({ sheetId: tilId }).where(eq(vareforbrukLocal.sheetId, fraId)).run();
+      // R33-B: en køet «Be om retur» følger sedelen (F1-strukturvakten krever alle sedel-id-kolonner).
+      tx.update(returForesporselKo).set({ sheetId: tilId }).where(eq(returForesporselKo.sheetId, fraId)).run();
       // F1 (2026-11-13): utlegg følger sedelen. Manglet før → utlegg ble stående
       // på gammel id og ble aldri pushet (datatap). Vedlegg (`sheet_utlegg_vedlegg_local`,
       // `sheet_tillegg_vedlegg_local`) og opplastingskøen peker på RAD-id, som ikke
@@ -1476,6 +1479,7 @@ async function kjorTimerSync(
               status: serverSedel.status as "draft" | "sent" | "returned" | "accepted",
               lederKommentar: serverSedel.lederKommentar,
               attestertVed: serverSedel.attestertVed,
+              returForespurtVed: serverSedel.returForespurtVed ?? null,
               sistSynkronisert: serverTidMs,
             })
             .where(eq(dagsseddelLocal.id, maalId))
@@ -1531,6 +1535,7 @@ async function kjorTimerSync(
             beskrivelse: serverSedel.beskrivelse,
             lederKommentar: serverSedel.lederKommentar,
             attestertVed: serverSedel.attestertVed,
+            returForespurtVed: serverSedel.returForespurtVed ?? null,
             // Ny sedel fra server (annen enhet) → norm fra server (null når
             // feltet mangler; ingen lokal verdi finnes å bevare på en ny rad).
             normStatus: ssNorm.normStatus ?? null,
@@ -1559,6 +1564,7 @@ async function kjorTimerSync(
             beskrivelse: serverSedel.beskrivelse,
             lederKommentar: serverSedel.lederKommentar,
             attestertVed: serverSedel.attestertVed,
+            returForespurtVed: serverSedel.returForespurtVed ?? null,
             // Norm-spor: skriv KUN når server sendte feltet (ny server). Mangler
             // (gammel server, undefined) → ikke i .set() → lokal verdi bevares.
             ...(ssNorm.normStatus !== undefined

@@ -22,6 +22,7 @@ import { useFirma } from "../../../src/kontekst/FirmaKontekst";
 import { formatNorskDato } from "../../../src/utils/dato";
 import { prosjektVisningsnavn } from "../../../src/utils/prosjektNavn";
 import { formatKortTall } from "../../../src/lib/prosjektkortMobil";
+import { ReturForesporselInnboks } from "../../../src/components/ReturForesporselInnboks";
 
 type AttesteringRad = {
   id: string;
@@ -29,6 +30,8 @@ type AttesteringRad = {
   status: string;
   // w7 (B15): sedelen er attestantens egen og firmaet sier Nei — serveren avviser handlingene.
   egneTimer?: boolean;
+  // R33-B: arbeideren har bedt om retur (åpen forespørsel). null/utelatt = ingen.
+  returForespurtVed?: string | null;
   totaltimer: number;
   antallRader: number;
   aktivitet: { id: string; navn: string; kode: string | null } | null;
@@ -135,6 +138,14 @@ export default function AttesteringListeSide() {
           {t("firma.timer.attesteringBeskrivelse")}
         </Text>
 
+        {/* R33-B: «ber om retur»-poster øverst — også godkjente dager (lista under viser bare
+            sendte). Trykk åpner dagen, der [Returner dagen] virker i ett steg. */}
+        {kanAttestere && (
+          <View className="mt-4">
+            <ReturForesporselInnboks organizationId={orgId} />
+          </View>
+        )}
+
         {tilgangLaster || isLoading ? (
           <View className="flex-1 items-center justify-center py-12">
             <ActivityIndicator size="large" color="#1e40af" />
@@ -215,6 +226,12 @@ function SedelKort({
             <Text className="text-[11px] font-medium text-gray-700">{t("timer.attestering.egneTimer.merke")}</Text>
           </View>
         )}
+        {/* R33-B: merket står bare mens forespørselen er åpen. */}
+        {rad.returForespurtVed ? (
+          <View testID="retur-merke" className="mt-1.5 self-start rounded bg-amber-100 px-1.5 py-0.5">
+            <Text className="text-[11px] font-medium text-amber-800">{t("timer.returForesporsel.merke")}</Text>
+          </View>
+        ) : null}
         {/* B10: dagen er i brudd — samme linje som web (attestering sperret, F9 = A). */}
         {rad.fravaerNormtakBrudd && (
           <Text className="mt-1 text-xs text-amber-700" style={{ fontVariant: ["tabular-nums"] }}>

@@ -42,6 +42,7 @@ import {
   byggeplassLocal,
 } from "../../src/db/schema";
 import { useTimerSync } from "../../src/providers/TimerSyncProvider";
+import { BeOmReturMobil } from "../../src/components/timer-detalj/BeOmReturMobil";
 import { useNettverk } from "../../src/providers/NettverkProvider";
 import { trpc } from "../../src/lib/trpc";
 import {
@@ -566,6 +567,11 @@ export default function DagsseddelDetalj() {
   // Post 2026-11-14 (7) punkt 6: kun topp-banneret måler dekning på arbeid
   // uten reise; reise vises separat. `totaltimer` er uendret for resten.
   const bannerArbeidReise = useMemo(() => arbeidOgReise(timerRader), [timerRader]);
+  // R33-B: minst én attestert linje etter siste pull (timer, tillegg eller maskin).
+  const harAttestertLinje = useMemo(
+    () => [...timerRader, ...tilleggRader, ...maskinRader].some((r) => r.attestertStatus === "attestert"),
+    [timerRader, tilleggRader, maskinRader],
+  );
 
   // ③a fallback: auto-utkast der dagen nådde normaltid (overtid var aktuelt)
   // men firmaet mangler overtid-lønnsart → auto-gen kunne ikke føre overtid.
@@ -1368,8 +1374,13 @@ export default function DagsseddelDetalj() {
               {t("timer.sendGodkjennHint")}
             </Text>
           )}
-          {/* UF-4: recall — kun på SENDT sedel (ikke godkjent). */}
-          {sedel.status === "sent" &&
+          {/* R33-B: på en godkjent dag, og på en sendt dag med attestert linje (der nekter
+              serveren gjenåpning), er [Be om retur] veien tilbake. */}
+          {(sedel.status === "accepted" || (sedel.status === "sent" && harAttestertLinje)) && (
+            <BeOmReturMobil sheetId={sedel.id} userId={sedel.userId} status={sedel.status} />
+          )}
+          {/* UF-4: recall — kun på SENDT sedel (ikke godkjent) uten attestert linje. */}
+          {sedel.status === "sent" && !harAttestertLinje &&
             (kanGjenaapneDagsseddel(sedel.status, sedel.syncStatus) ? (
               <>
                 <Pressable

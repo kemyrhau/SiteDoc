@@ -50,10 +50,10 @@ describe("(b) sendtGrenHandlinger", () => {
     expect(sendtGrenHandlinger(false, true)).toEqual(["gjenaapne", "lukk"]);
   });
   it("🔴 etter nektelse: [Vent på retur] og [Avslutt uten timer] — ingen gjenåpne", () => {
-    expect(sendtGrenHandlinger(true, true)).toEqual(["ventRetur", "avsluttUtenTimer"]);
+    expect(sendtGrenHandlinger(true, true)).toEqual(["beOmRetur", "avsluttUtenTimer"]);
   });
   it("manuell dag uten pågående økt: bare [Vent på retur] etter nektelse", () => {
-    expect(sendtGrenHandlinger(true, false)).toEqual(["ventRetur"]);
+    expect(sendtGrenHandlinger(true, false)).toEqual(["beOmRetur"]);
   });
 });
 
@@ -189,6 +189,10 @@ describe("kobling (vakt)", () => {
     expect(kilde).toContain('h === "avsluttUtenTimer"');
     expect(kilde).toContain("onPress={avsluttUtenTimer}");
     expect(kilde).toContain("{gjenaapneNektet ? (");
+    // R33-B: nektelsen gir [Be om retur], som legger forespørselen i køen og lukker.
+    expect(kilde).toContain('h === "beOmRetur"');
+    expect(kilde).toMatch(/registrerBeOmRetur\(\{ userId: bruker\.id, sheetId: sendtSedel\.id \}\)/);
+    expect(kilde).not.toContain('"timer.sendtDag.ventRetur"');
     // P9: [Avslutt uten timer] bare med en pågående GPS-dag — i manuell modus
     // returnerer avsluttUtenTimer uten arbeidsdagId, og knappen ville vært død.
     expect(kilde).toContain("sendtGrenHandlinger(gjenaapneNektet != null, !manuell && !!params.arbeidsdagId)");

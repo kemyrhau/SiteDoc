@@ -116,6 +116,10 @@ export const dagsseddelLocal = sqliteTable("dagsseddel_local", {
   beskrivelse: text("beskrivelse"),
   lederKommentar: text("leder_kommentar"),
   attestertVed: text("attestert_ved"), // ISO timestamp fra server
+  // R33-B: åpen forespørsel om retur (ISO). Settes lokalt med én gang ved [Be om retur]
+  // (kø under), overskrives av pull. Avvist forespørsel → `returForesporselFeil` (banner).
+  returForespurtVed: text("retur_forespurt_ved"),
+  returForesporselFeil: text("retur_foresporsel_feil"),
   // LAG 2 (L2-B / B5) — lønnsnormens kilde-status + snapshot følger sedelen fra
   // svar-cachen (B6) til attestanten. Settes ved auto-generering; synkes opp.
   // normStatus: "server" | "cachet" | "ukjent" | null (null = eldre sedel).
@@ -656,6 +660,21 @@ export const oppmoteOverforingKo = sqliteTable("oppmote_overforing_ko", {
   handling: text("handling").notNull(), // "start" | "slutt"
   oppmotestedId: text("oppmotested_id"),
   dato: text("dato").notNull(), // YYYY-MM-DD, ferdig utregnet (kl. 12-regelen)
+  opprettet: integer("opprettet").notNull(),
+  forsok: integer("forsok").notNull().default(0),
+  feilmelding: text("feilmelding"),
+});
+
+/**
+ * retur_foresporsel_ko — R33-B: utgående kø for `dagsseddel.beOmRetur`. Sendes av
+ * TimerSyncProvider etter syncBatch (som ikke røres). Raden slettes ved `ok` og ved permanent
+ * avvisning (avvisningen lagres som dagens banner); nettfeil lar køen stå.
+ */
+export const returForesporselKo = sqliteTable("retur_foresporsel_ko", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull(),
+  sheetId: text("sheet_id").notNull(),
+  kommentar: text("kommentar"),
   opprettet: integer("opprettet").notNull(),
   forsok: integer("forsok").notNull().default(0),
   feilmelding: text("feilmelding"),

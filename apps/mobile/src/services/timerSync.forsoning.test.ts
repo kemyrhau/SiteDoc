@@ -216,6 +216,7 @@ const ALLE_TABELLER = [
   "vareforbruk_local",
   "arbeidsdag_local",
   "opplastings_ko",
+  "retur_foresporsel_ko",
 ];
 
 beforeAll(async () => {

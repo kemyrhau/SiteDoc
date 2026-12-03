@@ -398,6 +398,9 @@ export default function ProsjektkortSkjerm() {
         <View className="mx-4 mt-6 gap-2">
           {/* Gjenåpne er sperret i conflict (datatap-ordre 2026-09-30). */}
           <GjenaapneKnapp
+            sheetId={sedel.id}
+            userId={sedel.userId}
+            harAttestertLinje={[...s.timerRader, ...s.tilleggRader, ...s.maskinRader].some((r) => r.attestertStatus === "attestert")}
             status={sedel.status}
             syncStatus={sedel.syncStatus}
             pending={s.gjenaapnerPending}

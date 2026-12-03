@@ -1568,6 +1568,30 @@ export function kjorMigreringer() {
     );
   `);
 
+  // R33-B (Kenneth 2026-12-03): be om retur uten nett — kø + to nullable kolonner på
+  // dagsseddel_local. Additivt, ingen backfill (null = ingen forespørsel). Idempotent.
+  for (const kol of RETUR_FORESPORSEL_KOLONNER) {
+    try {
+      const kolonner = db.getAllSync("PRAGMA table_info(dagsseddel_local)") as Array<{ name: string }>;
+      if (!kolonner.find((k) => k.name === kol)) {
+        db.execSync(`ALTER TABLE dagsseddel_local ADD COLUMN ${kol} TEXT`);
+      }
+    } catch (e) {
+      console.warn(`[MIG] ${kol} på dagsseddel_local feilet`, e);
+    }
+  }
+  db.execSync(`
+    CREATE TABLE IF NOT EXISTS ${RETUR_FORESPORSEL_KO} (
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL,
+      sheet_id TEXT NOT NULL,
+      kommentar TEXT,
+      opprettet INTEGER NOT NULL,
+      forsok INTEGER NOT NULL DEFAULT 0,
+      feilmelding TEXT
+    );
+  `);
+
   // Fraværskortet (prosjektkort-kortid-spec § 11.2, ordre c2): timerrad bevisst ført uten
   // prosjekt. Additiv, DEFAULT 0 = alle eksisterende rader er prosjektrader; ingen backfill,
   // ingen rad slettes. Før kort_id-backfillen, så den leser flagget. Idempotent via PRAGMA.
@@ -1609,6 +1633,10 @@ export const OPPMOTE_KILDE_KOLONNER = [["oppmote_periode_local", "kilde"]] as co
 
 /** POST (13) del B: utgående kø for `oppmotePeriode.overforing`. */
 export const OPPMOTE_OVERFORING_KO = "oppmote_overforing_ko" as const;
+
+/** R33-B: utgående kø for `dagsseddel.beOmRetur` + kolonnene på dagsseddel_local. */
+export const RETUR_FORESPORSEL_KO = "retur_foresporsel_ko" as const;
+export const RETUR_FORESPORSEL_KOLONNER = ["retur_forespurt_ved", "retur_foresporsel_feil"] as const;
 
 /** Utkast for prosjektkort: lokal tabell + unik indeks. */
 export const UTKAST_LOCAL_TABELL = "prosjektkort_utkast_local" as const;

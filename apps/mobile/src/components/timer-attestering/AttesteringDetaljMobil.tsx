@@ -10,6 +10,7 @@ import { isoTidspunktTilHHMM, formatNorskDato } from "../../utils/dato";
 import { prosjektVisningsnavn } from "../../utils/prosjektNavn";
 import { KnappMedForklaring } from "../KnappMedForklaring";
 import { attesteringBanner } from "../../utils/attesteringBanner";
+import { kanReturnereDag } from "../../utils/returInnboks";
 
 type RadBase = {
   id: string;
@@ -124,7 +125,10 @@ export function AttesteringDetaljMobil({
   const kanHandle = sheet?.status === "sent" && antallValgt > 0;
   // R33-L del B: retur gjelder hele dagen og avhenger ikke av avkryssingen — serveren krever
   // minst én ventende linje (og attestrett på minst én av dem).
-  const kanReturnere = sheet?.status === "sent" && counters.pending > 0;
+  // R33-B F2: også en godkjent dag med åpen forespørsel returneres i ett steg.
+  const returForespurtVed = (sheet as { returForespurtVed?: string | null } | undefined)?.returForespurtVed ?? null;
+  const returKommentar = (sheet as { returForespurtKommentar?: string | null } | undefined)?.returForespurtKommentar ?? null;
+  const kanReturnere = kanReturnereDag({ status: sheet?.status, pending: counters.pending, returForespurtVed });
   const banner = attesteringBanner(sheet?.status, counters);
   // Sedelen kan attesteres, men ingen rad er huket av → forklar det under raden.
   const ingenRadValgt = sheet?.status === "sent" && antallValgt === 0;
@@ -230,6 +234,19 @@ export function AttesteringDetaljMobil({
             </Text>
           </View>
         )}
+
+        {/* R33-B: arbeideren ber om retur — bare mens forespørselen er åpen; kommentaren bare
+            når den finnes. */}
+        {returForespurtVed ? (
+          <View testID="retur-merke" className="mx-4 mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3">
+            <Text className="text-sm font-semibold text-amber-900">{t("timer.returForesporsel.merke")}</Text>
+            {returKommentar ? (
+              <Text className="mt-1 text-sm text-amber-800">
+                {t("timer.returForesporsel.kommentar", { kommentar: returKommentar })}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
 
         {/* Sedel-detaljer read-only */}
         <View className="mx-4 mt-4 rounded-lg border border-gray-200 bg-white p-4">

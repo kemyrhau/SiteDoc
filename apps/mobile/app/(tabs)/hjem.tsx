@@ -37,6 +37,7 @@ import { hentSjekklisterLokalt } from "../../src/services/sjekklisteKatalog";
 import { hentOppgaverLokalt } from "../../src/services/oppgaveKatalog";
 import { ProsjektVelger } from "../../src/components/ProsjektVelger";
 import { useFirma } from "../../src/kontekst/FirmaKontekst";
+import { ReturForesporselInnboks, useReturForesporsler } from "../../src/components/ReturForesporselInnboks";
 import { FirmaVelger } from "../../src/components/FirmaVelger";
 import { OpprettVelger } from "../../src/components/OpprettVelger";
 import { formaterNummer } from "../../src/components/dokumentliste/DokumentRadHjelpere";
@@ -287,7 +288,9 @@ export default function HjemSkjerm() {
     // `t` MÅ være med: undertekst bygges via t(PRIORITETS_NOEKLER[...]) i memo-en.
   }, [brukServerListe, innboksFrakoblet, sjekklister, oppgaver, lokaleSjekklister, lokaleOppgaver, t]);
 
-  const innboksAntall = innboksElementer.length;
+  // R33-B: attestantens «ber om retur»-poster (kun på nett; tom for alle andre).
+  const returPoster = useReturForesporsler(erPaaNettet ? valgtFirmaId : null);
+  const innboksAntall = innboksElementer.length + returPoster.length;
   const totaleOppgaver = brukServerListe ? (oppgaver?.length ?? 0) : innboksFrakoblet ? lokaleOppgaver.length : 0;
   const totaleSjekklister = brukServerListe ? (sjekklister?.length ?? 0) : innboksFrakoblet ? lokaleSjekklister.length : 0;
   // Offline uten nok lokale data → vis én linje i stedet for innboks (ikke en feilside).
@@ -505,7 +508,8 @@ export default function HjemSkjerm() {
 
             {/* Innbokselementer. Uten nett og uten lokale data: én linje «Innboksen krever
                 nett» (ikke en feilside) — se leveranse for begrunnelse. */}
-            {innboksElementer.length === 0 ? (
+            <ReturForesporselInnboks organizationId={erPaaNettet ? valgtFirmaId : null} maks={INNBOKS_MAKS} />
+            {innboksElementer.length === 0 && returPoster.length > 0 ? null : innboksElementer.length === 0 ? (
               <View className="border-b border-gray-200 bg-white px-4 py-6">
                 <Text className="text-center text-sm text-gray-400">
                   {innboksKreverNett ? t("hjem.innboksKreverNett") : t("hjem.ingenInnboks")}

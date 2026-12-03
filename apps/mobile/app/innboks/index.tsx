@@ -21,6 +21,8 @@ import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import { trpc } from "../../src/lib/trpc";
 import { useProsjekt } from "../../src/kontekst/ProsjektKontekst";
+import { useFirma } from "../../src/kontekst/FirmaKontekst";
+import { ReturForesporselInnboks } from "../../src/components/ReturForesporselInnboks";
 import { useByggeplass } from "../../src/kontekst/ByggeplassKontekst";
 import { StatusMerkelapp } from "../../src/components/StatusMerkelapp";
 import { StatusFilterRad } from "../../src/components/StatusFilterRad";
@@ -53,6 +55,7 @@ type DokType = "sjekkliste" | "oppgave";
 export default function InnboksListe() {
   const { t } = useTranslation();
   const { valgtProsjektId } = useProsjekt();
+  const { valgtFirmaId } = useFirma();
   const { valgtBygningId } = useByggeplass();
   const maaVelgeByggeplass = useMaaVelgeByggeplass();
   const router = useRouter();
@@ -292,6 +295,8 @@ export default function InnboksListe() {
           data={synlige}
           keyExtractor={(item) => item.id}
           renderItem={renderElement}
+          // R33-B: attestantens «ber om retur»-poster øverst (tegnes bare når de finnes).
+          ListHeaderComponent={<ReturForesporselInnboks organizationId={valgtFirmaId} />}
           keyboardShouldPersistTaps="handled"
           refreshControl={<RefreshControl refreshing={refresher} onRefresh={onRefresh} />}
           ListEmptyComponent={

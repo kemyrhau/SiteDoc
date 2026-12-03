@@ -221,8 +221,11 @@ describe("ORDRE 37 — varesøket over tastaturet", () => {
 // 2026-11-16 TILLEGG (33) pkt 4.2 (F6, Kenneth: «vise nå, opprette senere»):
 // + `View Text Text Text` etter prosjektgruppene — lese-gruppa «Fravær» for rader
 // uten prosjekt (før: de falt på sedelens prosjekt). Ingen annen tagg er endret.
+// 2026-12-03 R33-B (Kenneth «1 merke + teller på web, innboks på telefon · 2 ett steg»):
+// + `BeOmReturMobil` foran gjenåpne-knappen (sendt dag med attestert linje / godkjent dag).
+// Ingen annen tagg er endret.
 const DAGSKORT_TAGG_HASH =
-  "93ce2b3d25110b2caeead7b8355023f0f255ea74559f485b7ad12e03a2c089f9";
+  "428def75e37dba9b53f908b32157ac51b91307d5ebcce73bb328f0d497a6a1e6";
 
 function jsxTagger(kilde: string): string {
   const uten = kilde.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");

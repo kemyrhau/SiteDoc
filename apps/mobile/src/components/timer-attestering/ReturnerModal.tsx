@@ -30,6 +30,8 @@ export function ReturnerModal({
     onSuccess: () => {
       void utils.timer.dagsseddel.hentForAttestering.invalidate();
       void utils.timer.dagsseddel.hentTilAttesteringFirma.invalidate();
+      // R33-B: returen lukker forespørselen — innboksposten forsvinner.
+      void utils.timer.dagsseddel.returForesporsler.invalidate();
       onLukket();
     },
     onError: (e: { message: string }) => setFeil(e.message),

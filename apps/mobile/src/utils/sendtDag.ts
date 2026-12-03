@@ -82,17 +82,18 @@ export function settSedelKladdLokalt(db: Db, id: string): void {
     .run();
 }
 
-export type SendtGrenHandling = "gjenaapne" | "lukk" | "ventRetur" | "avsluttUtenTimer";
+export type SendtGrenHandling = "gjenaapne" | "lukk" | "beOmRetur" | "avsluttUtenTimer";
 
 /**
  * Knappene i sendt-grenen. Før forsøket: gjenåpne er hovedknappen, [Lukk] ved
- * siden. Etter en nektelse: [Vent på retur] (dagen står åpen) eller
- * [Avslutt uten timer] (bare med en pågående GPS-dag) — arbeideren velger selv.
+ * siden. Etter en nektelse: [Be om retur] (R33-B: forespørselen går til attestanten,
+ * dagen står åpen) eller [Avslutt uten timer] (bare med en pågående GPS-dag) — arbeideren
+ * velger selv.
  */
 export function sendtGrenHandlinger(nektet: boolean, harArbeidsdag: boolean): SendtGrenHandling[] {
   if (!nektet) return ["gjenaapne", "lukk"];
   // Manuell dag: ingen pågående økt å avslutte.
-  return harArbeidsdag ? ["ventRetur", "avsluttUtenTimer"] : ["ventRetur"];
+  return harArbeidsdag ? ["beOmRetur", "avsluttUtenTimer"] : ["beOmRetur"];
 }
 
 /** «2026-12-03» → «03.12». */

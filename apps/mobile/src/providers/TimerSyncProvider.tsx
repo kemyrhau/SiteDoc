@@ -39,6 +39,7 @@ import { refreshReiseGrensepunktKatalog } from "../services/reiseGrensepunktKata
 import { refreshVareKatalog } from "../services/vareKatalog";
 import { syncVareforbruk } from "../services/vareforbrukSync";
 import { sendOverforingKo } from "../services/oppmoteOverforing";
+import { sendReturForesporselKo } from "../services/returForesporsel";
 import { hentLagretFirmaId } from "../kontekst/FirmaKontekst";
 
 interface TimerSyncKontekst {
@@ -218,6 +219,10 @@ export function TimerSyncProvider({ children }: { children: ReactNode }) {
       // POST (13) del B: overføring fra reise-kortet. Etter sedlene; egen catch.
       await sendOverforingKo(utils.client, bruker.id).catch((e) =>
         console.warn("[OPPMOTE-OVERFORING] feilet:", e),
+      );
+      // R33-B: «Be om retur» fra en dag uten nett. Etter sedlene; egen catch.
+      await sendReturForesporselKo(utils.client, bruker.id).catch((e) =>
+        console.warn("[RETUR-FORESPORSEL] feilet:", e),
       );
       setSistSynkronisert(Date.now());
       setSisteFeil(resultat.feil ?? null);

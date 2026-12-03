@@ -658,6 +658,9 @@ export default function ProsjektkortSkjerm() {
         {gjenaapneFeil && <Text className="mx-4 mt-4 text-sm text-red-600">{gjenaapneFeil}</Text>}
         <View className="mx-4 mt-6 gap-2">
           <GjenaapneKnapp
+            sheetId={sedel.id}
+            userId={sedel.userId}
+            harAttestertLinje={[...timerRader, ...tilleggRader, ...maskinRader].some((r) => r.attestertStatus === "attestert")}
             status={sedel.status}
             syncStatus={sedel.syncStatus}
             pending={gjenaapnerPending}
