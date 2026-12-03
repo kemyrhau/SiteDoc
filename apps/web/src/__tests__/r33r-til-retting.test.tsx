@@ -36,13 +36,15 @@ const h = vi.hoisted(() => {
         return lag([...sti, p]);
       },
     });
-  return { server, sporringer, trpc: lag([]) };
+  const sok = { verdi: new URLSearchParams() };
+  return { server, sporringer, sok, trpc: lag([]) };
 });
 
 vi.mock("@/lib/trpc", () => ({ trpc: h.trpc }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: () => {}, replace: () => {}, back: () => {} }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => h.sok.verdi,
+  useParams: () => ({ id: "s1" }),
   usePathname: () => "/dashbord/attestering",
 }));
 vi.mock("react-i18next", () => ({
@@ -59,6 +61,9 @@ vi.mock("@/components/attestering/Ukeoversikt", () => ({ Ukeoversikt: () => null
 vi.mock("@/components/attestering/useAttesteringModell", () => ({
   useAttesteringModell: (_org: unknown, sedler: Sedel[]) => sedler,
 }));
+vi.mock("@/components/timer/AttesteringDetalj", () => ({
+  AttesteringDetalj: ({ tilbakeUrl }: { tilbakeUrl: string }) => <a data-testid="tilbake" href={tilbakeUrl} />,
+}));
 vi.mock("@/components/attestering/AttesteringTabell", () => ({
   AttesteringTabell: ({ dager, readOnly }: { dager: Sedel[]; readOnly: boolean }) => (
     <div data-testid="tabell" data-readonly={String(readOnly)}>
@@ -70,10 +75,12 @@ vi.mock("@/components/attestering/AttesteringTabell", () => ({
 }));
 
 import AttesteringSide from "@/app/dashbord/attestering/page";
+import AttesteringDetaljSide from "@/app/dashbord/attestering/[id]/page";
 
 afterEach(() => {
   cleanup();
   h.sporringer.length = 0;
+  h.sok.verdi = new URLSearchParams();
 });
 
 const fane = (f: string) => document.querySelector(`[data-fane="${f}"]`) as HTMLButtonElement;
@@ -116,5 +123,15 @@ describe("R33-R — «Til retting» i attesteringen", () => {
     expect(fane("returned").textContent).not.toMatch(/\d/);
     fireEvent.click(fane("sent"));
     expect(dagerITabell()).toEqual(["dag-1"]);
+  });
+});
+
+describe("R33-R (R4) — detaljsiden åpnet fra «Til retting»", () => {
+  it("fraFane=returned gir tilbake-lenke til fanen «Til retting»", () => {
+    h.sok.verdi = new URLSearchParams("fraVisning=sedler&fraUke=0&fraFane=returned");
+    render(<AttesteringDetaljSide />);
+    const url = new URL(screen.getByTestId("tilbake").getAttribute("href")!, "http://x");
+    expect(url.pathname).toBe("/dashbord/attestering");
+    expect(url.searchParams.get("fane")).toBe("returned");
   });
 });

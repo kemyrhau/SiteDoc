@@ -295,7 +295,8 @@ export default function AttesteringSide() {
   const returnedRader = useMemo(() => (returnedRaderRaw ?? []) as unknown as AttesteringRad[], [returnedRaderRaw]);
   const rader = aktivFane === "sent" ? sentRader : aktivFane === "accepted" ? acceptedRader : returnedRader;
   const isLoading = aktivFane === "sent" ? sentLaster : aktivFane === "accepted" ? acceptedLaster : returnedLaster;
-  // «Til retting» har ingen handlinger: dagen er hos arbeideren (serveren sperrer `returned`).
+  // «Til retting» har ingen handlinger: dagen er hos arbeideren. Handlingene på hele sedelen
+  // (`attester`/`returner`) sperrer `returned` på serveren; skjermen viser fanen skrivebeskyttet.
   const readOnly = aktivFane !== "sent";
 
   // A4 (plan § 4.17 del B, B85): ukas regnestykke kommer fra serveren på hver sedel
