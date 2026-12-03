@@ -2,10 +2,10 @@
 // timerad. Maskin og ventende vare: tall pr. del. Tillegg, utlegg og reise: velg delen (knapper).
 // Forslag og summvakt er `beregnDelOppFordeling` i @sitedoc/shared — samme som web og server.
 
-import { View, Text, TextInput, Pressable } from "react-native";
+import { View, Text, Pressable } from "react-native";
 import { useTranslation } from "react-i18next";
 import type { DelOppFeil, DelOppFordeling } from "@sitedoc/shared";
-import { TASTATUR_FERDIG_ID } from "./TastaturFerdig";
+import { TastaturTekstInput, type TastaturLagre } from "./TastaturFerdig";
 
 export type MobilFolgerMed = {
   maskiner: { id: string; navn: string; timer: number }[];
@@ -20,6 +20,8 @@ export function harMobilFolgerMed(d: MobilFolgerMed): boolean {
 }
 
 type Props = {
+  /** R33-T: Del opps Lagre i linja over tastaturet. */
+  tastaturLagre?: TastaturLagre;
   antallDeler: number;
   data: MobilFolgerMed;
   fordeling: DelOppFordeling;
@@ -61,13 +63,13 @@ export function FolgerMedSeksjon(p: Props) {
         {deler.map((i) => (
           <View key={i} className="flex-row items-center gap-1">
             <Text className="text-xs text-gray-600">{delNavn(i)}</Text>
-            <TextInput
+            <TastaturTekstInput
               accessibilityLabel={`${etikett} — ${delNavn(i)}`}
               value={p.tekst[`${id}:${i}`] ?? fmt(tall[i] ?? 0)}
               onChangeText={(v) => p.onTall(type, id, i, v)}
               editable={!laast}
               keyboardType="decimal-pad"
-              inputAccessoryViewID={TASTATUR_FERDIG_ID}
+              tastaturLagre={p.tastaturLagre}
               className={`w-20 rounded border px-2 py-1.5 text-right text-sm ${
                 laast ? "border-gray-200 bg-gray-100 text-gray-500" : "border-gray-300 bg-white text-gray-900"
               }`}

@@ -90,7 +90,7 @@ Valget er Kenneths (**B1**).
 
 | Tabell (server · mobil) | `kort_id` | Regel |
 |---|---|---|
-| `timer.sheet_timer` · `sheet_timer_local` | Ja, alle **arbeidsrader**. Reise-rader: alltid `NULL`. ⚠️ **SNUDD 2026-11-20 (Kenneth, B32 B):** reiseraden bærer kort-id og ligger i jobbens kort — `web-timeforing-plan.md` § 4.11 (w12, 🟡 `feat/web-timer-w12`, ikke merget: serveren velger jobben i `sikreKortId` med `velgReiseKort` — [timer.md § Reisen i jobbens kort](timer.md); utfyllingen av eksisterende reiserader er `packages/db-timer/prisma/migrations/20261120120000_w12_reise_kortid/migration.sql`, ikke kjørt). Til w12 er merget, gjelder teksten her. | Reise ligger i dag-seksjonen og lager ikke kort (`prosjektkortMobil.ts:286`; vedtak «reise skilt fra arbeid» 2026-11-14). |
+| `timer.sheet_timer` · `sheet_timer_local` | Ja, alle **arbeidsrader**. Reise-rader: alltid `NULL`. ⚠️ **SNUDD 2026-11-20 (Kenneth, B32 B):** reiseraden bærer kort-id og ligger i jobbens kort — `web-timeforing-plan.md` § 4.11 (w12, 🟡 `feat/web-timer-w12`, ikke merget: serveren velger jobben i `sikreKortId` med `velgReiseKort` — [timer.md § Reisen i jobbens kort](timer.md); utfyllingen av eksisterende reiserader er `packages/db-timer/prisma/migrations/20261120120000_w12_reise_kortid/migration.sql`, ikke kjørt). Til w12 er merget, gjelder teksten her. **R33-T A (Kenneth 2026-12-03, «ført i kortet = står i kortet»):** reise ført i et kort på telefonen beholder kortets id når et arbeidskort på sedelen med samme prosjekt har den (K1/K2): lokalt `normaliserKortIder` (`apps/mobile/src/utils/kortIdNormalisering.ts`) og Bekreft dag (`dagsforslagAnvend.ts`), på serveren `reiseKortVedSync` i `syncBatch` (`apps/api/src/routes/timer/dagsseddel.ts`). Ellers `NULL`, og serverens regel avgjør som før. | Reise ligger i dag-seksjonen og lager ikke kort (`prosjektkortMobil.ts:286`; vedtak «reise skilt fra arbeid» 2026-11-14). |
 | `timer.sheet_machines` · `sheet_machine_local` | Ja. | Koblet maskin (`sheetTimerId`) har alltid radens kort. Ukoblet («Uten rad») bærer eget `kort_id`. |
 | `timer.sheet_tillegg` · `sheet_tillegg_local` | Ja. | Linja velger kort (ORDRE 25: datokortet). |
 | `timer.sheet_utlegg` · `sheet_utlegg_local` | Ja. | Som tillegg. |
@@ -108,7 +108,10 @@ For alle rader med samme `kort_id`:
 - **K3** samme underprosjekt (`externalCostObjectId`, også `NULL`).
 - **K4** samme effektive byggeplass (`effektivByggeplass`, M1; også `NULL`).
 - **K5** én beskrivelse: kortets tekst står på alle kortets arbeidsrader (ORDRE 24). Endres teksten på én rad i et
-  kort, skrives den på alle kortets arbeidsrader.
+  kort, skrives den på kortets arbeidsrader som er tomme eller har radens forrige tekst. **Rettet R33-T (Kenneth
+  2026-12-03, K5-endringen godkjent):** en rad med egen tekst bevares (`forrigeTekst` i `skrivKortBeskrivelse`,
+  `apps/mobile/src/components/timer-detalj/prosjektkort/kortBeskrivelse.ts`). Regelen for når tekst kreves:
+  `mobil-timeforing-plan.md` § 3.3.
 - **K6** koblet maskin/vare har samme `kort_id` som timerraden den er koblet til.
 - **K7** to kort kan ha identiske K2–K4 (grøft og skifer). Det er hele poenget; ingen leser slår dem sammen.
 - ⚠️ **Reise i kortet (B32 B, Kenneth 2026-11-20, 🟡 valideringen bygget i `feat/web-timer-w12`, ikke merget —
@@ -327,7 +330,8 @@ finnes kortene alt.
 | Underprosjekt på kortet | Manuell Bekreft dag + kortskjerm | Også GPS-Bekreft dag | På raden (dialog) | I kortets hode |
 | Splitt foreslått føring til eget kort | Nei | «Del til eget kort» | — (ingen Bekreft dag på web) | «Del opp» med «eget kort» |
 | Linje: tid · timer · lønnsart | Boks pr. rad (M12) | Linje i kortet ((27) B) | Rad i tabell | Linje i kortet |
-| Én beskrivelse pr. kort | Bekreft dag (ORDRE 24) | Bekreft dag + dagskort | Pr. rad | Pr. kort (K5) |
+| Én beskrivelse pr. kort | Bekreft dag (ORDRE 24) | Bekreft dag + dagskort; R33-T (2026-12-03): pr. arbeidsoppgave, radens egen tekst bevares (K5) | Pr. rad | Pr. kort (K5) |
+| Reise ført i et kort | — | Står i kortet den ble ført i (R33-T A, § 2.2) | — | Uendret |
 | Lønnsart-forslag fra døgnet | Bare V21 i rad-vindu | Bekreft dag (GPS + manuelt) + V21 | V21 i rad-dialog | V21 (uendret) |
 | Lønnsartvalg pr. linje | Bare i rad-vinduet etter lagring (M24); Bekreft dag: kun overtidsnivå (M23) | Pr. linje i Bekreft dag (§ 6.1) + forhåndsvalg i rad-vinduet | `<select>` i rad-dialogen | Uendret |
 
@@ -419,7 +423,7 @@ Ingen funksjon fjernes. «ENDRES» betyr at funksjonen virker som før for bruke
 | Tillegg/utlegg følger datokortet (25) | `knyttLonnUtleggTilKort`, `kortForLinje`, `sedelPerDato` | **ENDRES:** linja bærer valgt korts id. Standardvalg (`kortMedFlestTimer`) som før. |
 | (26) stopp når valgt dato er sendt | merget `780f388c` (develop) | **BEVARES.** Kort-id-ordren for Bekreft dag bygger oppå (26); vakten og omregningen av kortene skal stå. |
 | `maskinOverTak` og maskin ≤ arbeid | `ProsjektkortDagsoversikt.tsx:332`; server `krevIngenNyeMaskinBrudd` (w9) | Telefonen: pr. bøtte til w9m. Serveren: **pr. kort fra w9** (2026-11-19, B22 A; [timer.md § Maskin ≤ arbeidstimer](timer.md)). |
-| Send-sperre og lagre-sperre (beskrivelse) | `forsteRadUtenBeskrivelse`, `radManglerBeskrivelse` | **BEVARES.** |
+| Send-sperre og lagre-sperre (beskrivelse) | `forsteJobbUtenBeskrivelse`, `kreverBeskrivelse` (`beskrivelseRegel.ts`) | **BEVARES**, rettet R33-T (2026-12-03): én tekst pr. arbeidsoppgave, se `mobil-timeforing-plan.md` § 3.3. |
 | Matpause (én bærer pr. sedel) | `handterPauseToggle`, `pauseBaererProsjekt` | **BEVARES** — pausen bæres av en rad, ikke av et kort. |
 | Reise skilt fra arbeid, reisekjede (17) | dag-seksjonen, `reiseManuell.ts` | **BEVARES** — reise har ikke kort (§ 2.2). |
 | «Uten rad» | `raderForDag` | **BEVARES** — vises i kortet linja bærer id til. |

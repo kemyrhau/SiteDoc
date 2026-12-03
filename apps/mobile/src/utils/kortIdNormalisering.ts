@@ -15,7 +15,9 @@ import {
  *  push: `normaliserKortIder` gjør sedelens rader gyldige etter K1–K4/K6 med
  *  shared `losKortId`/`utledKortId` — samme id-er som serverens backfill.
  *
- *   - Reise-timerrad: `kort_id` NULL (§ 2.2).
+ *   - Reise-timerrad: `kort_id` NULL (§ 2.2) — unntatt R33-T (Kenneth 2026-12-03, A):
+ *     reise ført i et kort (Bekreft dag) beholder kortets id når et arbeidskort på
+ *     sedelen med samme prosjekt har den (K1/K2); ellers NULL, og serverens regel avgjør.
  *   - Rad med id som ikke lenger har kortets nøkkel (flyttet til annet prosjekt/
  *     byggeplass/underprosjekt): regel 3 på nytt (§ 4.2, «nøkkelen er endret»).
  *     Kortets nøkkel = nøkkelen flest av kortets rader har (likt → eldste rad).
@@ -132,6 +134,18 @@ export function normaliserKortIder(
       r.id,
       losKortId({ nokkel: nokkel(r), kortPaaSedel: kortPaaSedel(), utledet: utledet(r) }),
     );
+  }
+
+  // R33-T A: reisens id står bare når et arbeidskort med samme prosjekt har den etter fyllingen.
+  const arbeidKort = new Map<string, string | null>();
+  for (const r of ordnet) {
+    if (erReise(r)) continue;
+    const id = ny.get(r.id);
+    if (id && !arbeidKort.has(id)) arbeidKort.set(id, prosjekt(r));
+  }
+  for (const r of ordnet) {
+    if (!erReise(r) || !r.kortId) continue;
+    if (arbeidKort.has(r.kortId) && arbeidKort.get(r.kortId) === prosjekt(r)) ny.set(r.id, r.kortId);
   }
 
   const endret = new Map<string, string | null>();

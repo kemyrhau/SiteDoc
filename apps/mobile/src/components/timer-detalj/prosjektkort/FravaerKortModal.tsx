@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { View, Text, Pressable, Modal, TextInput } from "react-native";
+import { View, Text, Pressable, Modal } from "react-native";
 // eslint-disable-next-line no-restricted-imports -- pageSheet, som SplittRadModal: arkets egen topp-inset.
 import { SafeAreaView } from "react-native-safe-area-context";
 import { X, Minus, Plus, Trash2 } from "lucide-react-native";
@@ -10,6 +10,7 @@ import { lonnsartLocal } from "../../../db/schema";
 import { finnNormtakArtLokalt } from "../../../services/timerKatalog";
 import { hentOrganizationSettingLokalt } from "../../../services/organizationSettingKatalog";
 import { TastaturScrollView } from "../TastaturScrollView";
+import { TastaturTekstInput, type TastaturLagre } from "../TastaturFerdig";
 import { LonnsartVelgerModal } from "../TimerSeksjon";
 import { VelgerFelt } from "../VelgerFelt";
 import { KnappMedForklaring } from "../../KnappMedForklaring";
@@ -194,6 +195,8 @@ export function FravaerKortModal({
   const brukChips = visSomChips(arter.length);
   const artNavn = (id: string | null) => arter.find((a) => a.id === id)?.navn ?? null;
 
+  // R33-T: skjemaets Lagre i linja over hvert tekstfelts tastatur (TastaturTekstInput).
+  const tastaturLagre: TastaturLagre | undefined = { onPress: bekreft, deaktivert: sperre != null, tekst: t("timer.fravaerKort.bekreft") };
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onLukk}>
       <SafeAreaView className="flex-1 bg-white" edges={["top"]}>
@@ -277,9 +280,10 @@ export function FravaerKortModal({
           </Pressable>
           <View>
             <Text className="mb-1 text-sm font-medium text-gray-700">{t("timer.fravaerKort.beskrivelse")} *</Text>
-            <TextInput
+            <TastaturTekstInput
               value={beskrivelse}
               onChangeText={setBeskrivelse}
+              tastaturLagre={tastaturLagre}
               placeholder={t("timer.fravaerKort.beskrivelsePlaceholder")}
               multiline
               className={`min-h-[44px] rounded-lg border px-3 py-3 text-base text-gray-900 ${

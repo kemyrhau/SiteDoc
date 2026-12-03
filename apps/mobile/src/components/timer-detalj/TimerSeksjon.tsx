@@ -72,7 +72,7 @@ import {
 import { restForRad, normtakGrenseTekst } from "../../utils/fravaerNormtakMobil";
 import { hentOrganizationSettingLokalt } from "../../services/organizationSettingKatalog";
 import { erReiseRadVisning } from "../../utils/reiseRad";
-import { radManglerBeskrivelse } from "../../utils/dagsoversiktRader";
+import { beskrivelseSomLagres, forendeBeskrivelse, kreverBeskrivelse } from "../../utils/beskrivelseRegel";
 import { nyRadTider } from "../../utils/nyRadTider";
 import {
   filtrerVelgerLonnsarter,
@@ -103,7 +103,7 @@ import { ProsjektFelt } from "./ProsjektVelger";
 import { autoOvertidVedLagring } from "./autoOvertidVedLagring";
 import { FraTilTidFelt } from "./FraTilTidFelt";
 import { VelgerFelt } from "./VelgerFelt";
-import { TastaturFerdig, TASTATUR_FERDIG_ID } from "./TastaturFerdig";
+import { TastaturTekstInput, type TastaturLagre } from "./TastaturFerdig";
 import { EquipmentVelgerModal, EnhetVelgerModal } from "./MaskinSeksjon";
 import { SplittRadModal } from "./SplittRadModal";
 import { KnappMedForklaring } from "../KnappMedForklaring";
@@ -1228,9 +1228,10 @@ export function TimerRadModal({
 
   // Forhåndsvelg lønnsart + aktivitet på ny rad. Prioritetskjede:
   //   - Rediger eksisterende rad: bruk radens egne verdier
-  //   - Ny rad med eksisterende rader: forrige rads lønnsart/aktivitet (Variant A)
-  //   - Ny rad på tom sedel: firma-default lønnsart (Variant B, erStandardvalg)
-  //     → tom hvis ingen er markert. Aktivitet faller til sedelens default.
+  //   - Ny rad: firma-default lønnsart (erStandardvalg) → tom hvis ingen er markert,
+  //     som på web. R33-T (Kenneth 2026-12-03): arven fra forrige rad er fjernet —
+  //     siste rad kunne være reise og ga Reisetid på ny arbeidsrad.
+  //   - Aktivitet: forrige rads, ellers sedelens default.
   const defaultValg = useMemo(() => {
     if (eksisterendeRad) {
       return {
@@ -1254,7 +1255,6 @@ export function TimerRadModal({
         aktivitetId: sisteRad?.aktivitetId ?? defaultAktivitetId ?? "",
       };
     }
-    const forrigeValg = sisteRad?.lonnsartId ?? firmaDefaultLonnsartId;
     // ORDRE (28) V8/T20: ny rad i prosjektkortet — er normen alt brukt av
     // datoens arbeid (ikke reise, ikke fravær), forhåndsvelges overtidsarten.
     // Dagskort-modus (kortModus false) er urørt.
@@ -1263,10 +1263,7 @@ export function TimerRadModal({
       const reiseId = hentReiseLonnsartId(organizationId);
       // Fravær slås opp uten aktiv-filter: en deaktivert fravær-art er fortsatt fravær.
       const fravaerIder = hentFravaerLonnsartIderLokalt();
-      // ORDRE (33) F5: forrige rad på en fravær-art arves ikke — ny rad fra et
-      // prosjektkort tilbyr ikke fravær-arter (fravær føres i fraværskortet).
-      const standardId =
-        sisteRad?.lonnsartId && fravaerIder.has(sisteRad.lonnsartId) ? firmaDefaultLonnsartId : forrigeValg;
+      const standardId = firmaDefaultLonnsartId;
       return {
         lonnsartId: forhaandsvalgNyRad({
           dagsnorm: dagsnormTimer,
@@ -1282,7 +1279,7 @@ export function TimerRadModal({
       };
     }
     return {
-      lonnsartId: forrigeValg,
+      lonnsartId: firmaDefaultLonnsartId,
       aktivitetId: sisteRad?.aktivitetId ?? defaultAktivitetId ?? "",
     };
     // opprettelse leses kun ved åpning (initialverdi); prosjektbytte håndteres i onVelg.
@@ -1360,6 +1357,26 @@ export function TimerRadModal({
   );
   const [beskrivelseFeil, setBeskrivelseFeil] = useState(false);
   const beskrivelseRef = useRef<TextInput>(null);
+  // R33-T (Kenneth 2026-12-03, mobil-timeforing-plan § 3.3): første tekst i kombinasjonen
+  // prosjekt + byggeplass + underprosjekt den dagen er førende — ny rad arver den.
+  // Rad uten egen byggeplass på kortet har kortets (effektive) byggeplass.
+  const forende = useMemo(() => {
+    const reiseId = hentReiseLonnsartId(organizationId);
+    return forendeBeskrivelse(
+      alleTimerRader.map((r) => ({
+        id: r.id,
+        projectId: r.projectId,
+        byggeplassId: r.byggeplassId ?? (kortLaas && r.projectId === valgtProjectId ? kortLaas.byggeplassId : null),
+        ecoId: r.externalCostObjectId ?? null,
+        fraTid: r.fraTid,
+        beskrivelse: r.beskrivelse,
+        erReise: erReiseRadVisning(r.erReise ?? null, r.lonnsartId, reiseId),
+      })),
+      { projectId: valgtProjectId, byggeplassId: valgtByggeplassId, ecoId: valgtEcoId },
+      eksisterendeRad?.id,
+    );
+  }, [alleTimerRader, organizationId, kortLaas, valgtProjectId, valgtByggeplassId, valgtEcoId, eksisterendeRad?.id]);
+  const lagretBeskrivelse = beskrivelseSomLagres(beskrivelse, erReiseFlagg ? null : forende);
   const [feil, setFeil] = useState<string | null>(null);
   const [visDatoVelger, setVisDatoVelger] = useState(false);
   // Opprettelse: ny dato → fra/til/antall forhåndsutfylles på nytt mot den
@@ -1766,10 +1783,21 @@ export function TimerRadModal({
       setFeil(t("timer.feil.aktivitetPaakrevd"));
       return;
     }
-    // Kenneth 2026-11-12: arbeidsrad krever beskrivelse (reise unntatt).
-    // Feltmelding under beskrivelsesfeltet; ingenting lagres.
+    // R33-T (Kenneth 2026-12-03, mobil-timeforing-plan § 3.3): beskrivelse kreves bare på
+    // første arbeidsrad i en ny kombinasjon uten tekst den dagen — ikke når bare tiden
+    // endres, aldri for reise. Feltmelding under beskrivelsesfeltet; ingenting lagres.
     if (
-      radManglerBeskrivelse(beskrivelse, erReiseFlagg)
+      kreverBeskrivelse({
+        tekst: beskrivelse,
+        erReise: erReiseFlagg,
+        forende,
+        nyRad: !eksisterendeRad,
+        kombinasjonEndret:
+          !!eksisterendeRad &&
+          (eksisterendeRad.projectId !== valgtProjectId ||
+            (eksisterendeRad.byggeplassId ?? null) !== (valgtByggeplassId ?? null) ||
+            (eksisterendeRad.externalCostObjectId ?? null) !== (valgtEcoId ?? null)),
+      })
     ) {
       setBeskrivelseFeil(true);
       beskrivelseRef.current?.focus();
@@ -1805,7 +1833,7 @@ export function TimerRadModal({
           valgtEcoId,
           null,
           null,
-          beskrivelse.trim() || null,
+          lagretBeskrivelse,
           0,
           { linjer: [], fjernede: [] },
         );
@@ -1935,7 +1963,7 @@ export function TimerRadModal({
         valgtEcoId,
         forslag.normal.fraTid,
         forslag.normal.tilTid,
-        beskrivelse.trim() || null,
+        lagretBeskrivelse,
         forslag.normal.pauseMin,
         maskin,
       );
@@ -1952,7 +1980,7 @@ export function TimerRadModal({
         valgtEcoId,
         forslag.overtid.fraTid,
         forslag.overtid.tilTid,
-        beskrivelse.trim() || null,
+        lagretBeskrivelse,
         forslag.overtid.pauseMin,
       );
       return;
@@ -1966,7 +1994,7 @@ export function TimerRadModal({
       valgtEcoId,
       fraTid,
       tilTid,
-      beskrivelse.trim() || null,
+      lagretBeskrivelse,
       // V20 PK2: radens matpause-bærer (0 ellers).
       radPauseMin,
       maskin,
@@ -1974,6 +2002,10 @@ export function TimerRadModal({
     if (avvist) setFeil(avvist);
   }
 
+  // R33-T: skjemaets Lagre i linja over hvert tekstfelts tastatur (TastaturTekstInput).
+  const tastaturLagre: TastaturLagre | undefined = lesemodus
+              ? undefined
+              : { onPress: () => lagre(autoOvertidForslag ?? undefined), deaktivert: !kanLagre };
   return (
     <Modal
       visible={true}
@@ -2110,12 +2142,12 @@ export function TimerRadModal({
             <Text className="mb-1 text-sm font-medium text-gray-700">
               {t("timer.felt.antallTimer")} *
             </Text>
-            <TextInput
+            <TastaturTekstInput
               value={timer}
               onChangeText={handterTimerEndret}
               placeholder="0,00"
               keyboardType="decimal-pad"
-              inputAccessoryViewID={TASTATUR_FERDIG_ID}
+              tastaturLagre={tastaturLagre}
               className="rounded-lg border border-gray-300 bg-white px-3 py-3 text-base text-gray-900"
             />
             {normtakGrense && (
@@ -2222,7 +2254,7 @@ export function TimerRadModal({
             <Text className="mb-1 text-sm font-medium text-gray-700">
               {t("timer.felt.radBeskrivelse")}
             </Text>
-            <TextInput
+            <TastaturTekstInput
               ref={beskrivelseRef}
               value={beskrivelse}
               onChangeText={(v) => {
@@ -2230,7 +2262,8 @@ export function TimerRadModal({
                 if (beskrivelseFeil && v.trim()) setBeskrivelseFeil(false);
               }}
               autoFocus={fokusBeskrivelse}
-              placeholder={t("timer.radBeskrivelsePlaceholder")}
+              tastaturLagre={tastaturLagre}
+              placeholder={!erReiseFlagg && forende ? forende : t("timer.radBeskrivelsePlaceholder")}
               multiline
               numberOfLines={3}
               textAlignVertical="top"
@@ -2307,12 +2340,12 @@ export function TimerRadModal({
                           <Text className="mb-1 text-xs text-gray-500">
                             {t("timer.maskinSeksjon.timer")}
                           </Text>
-                          <TextInput
+                          <TastaturTekstInput
                             value={l.timer}
                             onChangeText={(v) => endreMaskinLinje(i, { timer: v })}
                             placeholder="0,00"
                             keyboardType="decimal-pad"
-                            inputAccessoryViewID={TASTATUR_FERDIG_ID}
+                            tastaturLagre={tastaturLagre}
                             className={`rounded-lg border bg-white px-3 py-2 text-base text-gray-900 ${
                               overMaskinHoyst(Number(l.timer.replace(",", ".")) || 0, maskinHoyst[i] ?? null)
                                 ? "border-red-400"
@@ -2329,12 +2362,12 @@ export function TimerRadModal({
                           <Text className="mb-1 text-xs text-gray-500">
                             {t("timer.felt.mengde")}
                           </Text>
-                          <TextInput
+                          <TastaturTekstInput
                             value={l.mengde}
                             onChangeText={(v) => endreMaskinLinje(i, { mengde: v })}
                             placeholder="0,00"
                             keyboardType="decimal-pad"
-                            inputAccessoryViewID={TASTATUR_FERDIG_ID}
+                            tastaturLagre={tastaturLagre}
                             className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-base text-gray-900"
                           />
                         </View>
@@ -2415,7 +2448,6 @@ export function TimerRadModal({
           )}
           </View>
         </TastaturScrollView>
-        <TastaturFerdig />
 
         {visLonnsartVelger && (
           <LonnsartVelgerModal

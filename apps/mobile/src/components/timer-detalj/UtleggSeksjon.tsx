@@ -42,7 +42,7 @@ import { trpc } from "../../lib/trpc";
 import { AutentisertBilde } from "../AutentisertBilde";
 import { BildeFallback } from "../BildeFallback";
 import type { UtleggRad, Utleggskategori } from "../../types/timer-detalj";
-import { TastaturFerdig, TASTATUR_FERDIG_ID } from "./TastaturFerdig";
+import { TastaturTekstInput, type TastaturLagre } from "./TastaturFerdig";
 import { KnappMedForklaring } from "../KnappMedForklaring";
 import { skrivUtlegg, type NyttUtlegg } from "../../services/tilleggUtleggSkriv";
 import { useKortLaas } from "./prosjektkortKontekst";
@@ -677,6 +677,8 @@ export function UtleggRadModal({
   const visBelopFelt = ordning ? krevesBelop(ordning) : false;
   const visKamera = ordning ? baeresAvSheetUtlegg(ordning) : false;
 
+  // R33-T: skjemaets Lagre i linja over hvert tekstfelts tastatur (TastaturTekstInput).
+  const tastaturLagre: TastaturLagre | undefined = { onPress: lagre, deaktivert: !!lagreGatetAv || arbeider };
   return (
     <Modal
       visible={true}
@@ -766,11 +768,11 @@ export function UtleggRadModal({
                 <Text className="mb-1 text-sm font-medium text-gray-700">
                   {t("timer.felt.belop")} *
                 </Text>
-                <TextInput
+                <TastaturTekstInput
                   value={belop}
                   onChangeText={setBelop}
                   keyboardType="decimal-pad"
-                  inputAccessoryViewID={TASTATUR_FERDIG_ID}
+                  tastaturLagre={tastaturLagre}
                   placeholder="0,00"
                   className="rounded-lg border border-gray-300 bg-white px-3 py-3 text-lg font-bold text-gray-900"
                 />
@@ -852,9 +854,10 @@ export function UtleggRadModal({
               <Text className="mb-1 text-sm font-medium text-gray-700">
                 {t("timer.felt.kommentar")}
               </Text>
-              <TextInput
+              <TastaturTekstInput
                 value={kommentar}
                 onChangeText={setKommentar}
+                tastaturLagre={tastaturLagre}
                 multiline
                 numberOfLines={3}
                 className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-base text-gray-900"
@@ -885,7 +888,6 @@ export function UtleggRadModal({
               </Text>
             )}
           </TastaturScrollView>
-        <TastaturFerdig />
 
         {visVelger && (
           <UtleggVelgerModal

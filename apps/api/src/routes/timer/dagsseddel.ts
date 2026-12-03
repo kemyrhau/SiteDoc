@@ -14966,14 +14966,31 @@ export const dagsseddelRouter = router({
               oppgitt: string | null | undefined,
               ny: { projectId: string | null; byggeplassId: string | null; externalCostObjectId: string | null },
             ) => kortIdForSkriving(kortKontekst, { oppgittKortId: oppgitt, lagret: lagretKort.get(id) ?? null, ny });
-            // Reisens id fra klienten brukes ikke og K1-sjekkes ikke. Reisen beholder sin LAGREDE id
-            // når nøkkelen er uendret (§ 8.22 punkt 3); ny eller flyttet reise → regelen i sikreKortId.
+            // Reisen beholder sin LAGREDE id når nøkkelen er uendret (§ 8.22 punkt 3); ny eller flyttet
+            // reise → regelen i sikreKortId. R33-T (Kenneth 2026-12-03, A — «ført i kortet = står i
+            // kortet»): en ny eller annen id fra telefonen brukes når et arbeidskort i samme skriving har
+            // den med samme prosjekt (K1/K2 — arbeidsradens id K1-sjekkes under). Ellers som før.
+            const arbeidKortProsjekt = new Map<string, string | null>();
+            for (const t of skrivTimerListe) {
+              if (reiseFelterMap.get(t.id)?.erReise || !t.kortId) continue;
+              if (!arbeidKortProsjekt.has(t.kortId)) arbeidKortProsjekt.set(t.kortId, timerProsjekt(t));
+            }
             const reiseKortVedSync = (
               id: string,
+              oppgitt: string | null | undefined,
               ny: { projectId: string | null; byggeplassId: string | null; externalCostObjectId: string | null },
             ) => {
               const lagret = lagretKort.get(id) ?? null;
-              return kortIdForSkriving(kortKontekst, { lagret: lagret?.erReise === true ? lagret : null, ny });
+              const lagretReise = lagret?.erReise === true ? lagret : null;
+              if (
+                oppgitt &&
+                oppgitt !== lagretReise?.kortId &&
+                arbeidKortProsjekt.has(oppgitt) &&
+                arbeidKortProsjekt.get(oppgitt) === ny.projectId
+              ) {
+                return oppgitt;
+              }
+              return kortIdForSkriving(kortKontekst, { lagret: lagretReise, ny });
             };
             // Runde 6: telefonen sender ikke timerad-koblingen ennå (runde C). Utelatt felt =
             // behold koblingen web satte — les den før payload-replace sletter radene.
@@ -15118,7 +15135,7 @@ export const dagsseddelRouter = router({
                     reiseAvvik: rf.reiseAvvik,
                     // Kort-id regel 1/2; ny eller flyttet reise får kortet av sikreKortId.
                     kortId: rf.erReise
-                      ? reiseKortVedSync(t.id, {
+                      ? reiseKortVedSync(t.id, t.kortId, {
                           projectId: timerProsjekt(t),
                           byggeplassId: syncTimerByggeplass.get(t.id) ?? null,
                           externalCostObjectId: t.externalCostObjectId ?? null,

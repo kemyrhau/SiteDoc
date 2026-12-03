@@ -12,7 +12,7 @@ import {
   type VarelinjeValg,
 } from "../../services/vareforbrukSync";
 import { TastaturScrollView } from "./TastaturScrollView";
-import { TastaturFerdig, TASTATUR_FERDIG_ID } from "./TastaturFerdig";
+import { TastaturTekstInput, type TastaturLagre } from "./TastaturFerdig";
 import { hentByggeplasserForProsjektLokalt } from "../../services/byggeplassKatalog";
 import { formatKortTall } from "../../lib/prosjektkortMobil";
 import { lagVaresokFokus, varesokRullMal } from "../../utils/varesokRulling";
@@ -164,6 +164,8 @@ export function KortVareforbrukModal({
     onLagret();
   }
 
+  // R33-T: skjemaets Lagre i linja over hvert tekstfelts tastatur (TastaturTekstInput).
+  const tastaturLagre: TastaturLagre | undefined = { onPress: () => void lagre(), deaktivert: !kanLagre, tekst: t("timer.prosjektkort.vareLagre") };
   return (
     <Modal visible={synlig} transparent animationType="fade" onRequestClose={onAvbryt}>
       <TastaturScrollView
@@ -267,11 +269,11 @@ export function KortVareforbrukModal({
           <Text className="mb-1 text-xs font-medium text-gray-500">
             {t("vareforbruk.felt.antall") + (valgt ? ` (${valgt.enhet})` : "")}
           </Text>
-          <TextInput
+          <TastaturTekstInput
             value={antall}
             onChangeText={setAntall}
             keyboardType="decimal-pad"
-            inputAccessoryViewID={TASTATUR_FERDIG_ID}
+            tastaturLagre={tastaturLagre}
             className="mb-4 rounded-lg border border-gray-300 px-3 py-2 text-base"
           />
 
@@ -293,7 +295,6 @@ export function KortVareforbrukModal({
           </View>
         </View>
       </TastaturScrollView>
-      <TastaturFerdig />
     </Modal>
   );
 }

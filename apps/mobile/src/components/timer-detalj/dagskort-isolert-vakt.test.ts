@@ -163,7 +163,9 @@ const DAGSKORT_SEKSJONER = [
 ];
 const inputTagg = (kilde: string, kjennetegn: string) => {
   const i = kilde.indexOf(kjennetegn);
-  return i < 0 ? "" : kilde.slice(kilde.lastIndexOf("<TextInput", i), kilde.indexOf("/>", i));
+  // R33-T RETUR: tekstfelt med egen tastaturlinje er `<TastaturTekstInput` — taggen starter ved nærmeste.
+  const start = Math.max(kilde.lastIndexOf("<TextInput", i), kilde.lastIndexOf("<TastaturTekstInput", i));
+  return i < 0 ? "" : kilde.slice(start, kilde.indexOf("/>", i));
 };
 
 describe("ORDRE 37 — varesøket over tastaturet", () => {
@@ -411,7 +413,10 @@ describe("ORDRE (28) — rad-vinduet og velgeren", () => {
     const i = flat.indexOf("forhaandsvalgNyRad({");
     expect(i).toBeGreaterThan(0);
     expect(flat.slice(flat.lastIndexOf("if (", i), i)).toContain("if (kortModus) {");
-    expect(flat).toContain("return { lonnsartId: forrigeValg, aktivitetId: sisteRad?.aktivitetId ?? defaultAktivitetId ?? \"\", };");
+    // R33-T (Kenneth 2026-12-03, «ny rad får firmaets standard, som på web»): dagskort-modus
+    // arver ikke lenger forrige rads lønnsart — bestilt endring, ikke lekkasje fra prosjektkortet.
+    expect(flat).toContain("return { lonnsartId: firmaDefaultLonnsartId, aktivitetId: sisteRad?.aktivitetId ?? defaultAktivitetId ?? \"\", };");
+    expect(flat).not.toContain("forrigeValg");
   });
   it("🔴 F-L2: velgeren filtrerer på firma, og rad-vinduet og «Del opp» sender firmaet", () => {
     expect(flat).toContain("filtrerVelgerLonnsarter( db.select().from(lonnsartLocal).where(eq(lonnsartLocal.aktiv, true)).all(), organizationId, )");

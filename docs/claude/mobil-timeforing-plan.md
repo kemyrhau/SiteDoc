@@ -320,6 +320,25 @@ En avvist dag står som kladd på telefonen med rødt banner «Avvist» og grunn
 `M/app/timer/[id].tsx:1096-1108`). Eldre app-versjoner får samme avvisning. En dag ført uten nett og synket etter
 firmaets grense (regel 1) blir også avvist; lederen må da øke grensen eller føre dagen selv.
 
+**Beskrivelse på telefonen (R33-T, Kenneth 2026-12-03: *«Ja -> vi har ikke definert dette tidligere»*).** Regel 2
+over (serverens krav ved sending) er uendret. Rad-vinduets krav er rettet: før måtte hver arbeidsrad ha egen tekst
+(Kenneth 2026-11-12); nå gjelder én tekst pr. arbeidsoppgave (`apps/mobile/src/utils/beskrivelseRegel.ts`):
+- Arbeidsoppgaven er kombinasjonen prosjekt + byggeplass + underprosjekt den dagen.
+- Beskrivelse kreves på første timerad i en ny kombinasjon uten tekst den dagen (`kreverBeskrivelse`, kalt i
+  `lagre()` i `TimerSeksjon.tsx`).
+- Første tekst i kombinasjonen er førende (`forendeBeskrivelse`): nye rader arver den, feltet er valgfritt og viser
+  den førende teksten som plassholder. En rad kan ha egen tekst.
+- Ikke krav når bare tiden endres på en lagret rad. Aldri for maskin eller reise.
+- Send-sperren på prosjektkortet sperrer bare et kort der ingen arbeidsrad har tekst (`forsteJobbUtenBeskrivelse` i
+  `ProsjektkortDagsoversikt.tsx`).
+- K5 er endret samtidig (kort-id-spec § 5.5): radens egen tekst bevares.
+- Bekreft dag arver fra rader som alt er lagret på datoen (RETUR R33-T, simulator: et nytt kort i en kombinasjon med
+  lagret «Dv» ble sperret). `hentLagredeArbeidsrader` (`apps/mobile/src/services/lagredeBeskrivelser.ts`) leser
+  dagens arbeidsrader; `arvetKortBeskrivelse` gir den førende teksten pr. kort, og `medArvetBeskrivelse` fyller tomme
+  kort før sperren og skrivingen i `app/timer/bekreft-dag.tsx`. Teksten vises som plassholder. Kort i samme forslag
+  arver ikke av hverandre («Del til eget kort» har egen tekst, kort-id-spec T10).
+- Web er ikke endret (*«Ikke endre web sin måte å registrere timer»*).
+
 ### 3.4 Dagskort-modus — samme føring som web (D1)
 
 Kenneth 2026-12-02: *«2 varianter må støttes … ->prosjektkort ->dagskort»*. Telefonens dagskort skal føre det samme
@@ -327,7 +346,7 @@ som webens dagskort, med de samme vinduene (§ 9) og kortmalens rader.
 
 | Funksjon | Web, dagskort | Telefon, dagskort i dag | Etter | Leveranse |
 |---|---|---|---|---|
-| **Ny rad** | «+» i prosjektgruppen; forvalg fra forrige rad | «+» med forvalg (MD2) | Samme forvalg fra shared (S0) | S0 |
+| **Ny rad** | «+» i prosjektgruppen; forvalg fra forrige rad | «+» med forvalg (MD2); lønnsart er firmastandard, aktivitet fra forrige rad (R33-T, Kenneth 2026-12-03) | Samme forvalg fra shared (S0) | S0 |
 | **Reise** | «+ Reise», også uten prosjekt | Finnes ikke (MD3) | «+ Reise» i gruppen og i «Uten prosjekt» | D1 |
 | **Vare** | «+ Vare» koblet til timerad | Bare lesing (MD4) | «+ Vare» med timerad-velger, lokalt | D1 |
 | **Tillegg** | Timerad-velger, «Føres mot», «Ingen» uten prosjekt | Uten velger (MD5) | Velger og «Føres mot» med `tilleggProsjektkrav` (GJ2) | D1 |

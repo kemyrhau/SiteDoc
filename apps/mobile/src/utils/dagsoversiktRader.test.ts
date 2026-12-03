@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { forsteRadUtenBeskrivelse, grupperPaaKort, grupperPaaUnderprosjekt, radManglerBeskrivelse, raderForDag } from "./dagsoversiktRader";
+import { grupperPaaKort, grupperPaaUnderprosjekt, raderForDag } from "./dagsoversiktRader";
+import { forsteJobbUtenBeskrivelse, kreverBeskrivelse } from "./beskrivelseRegel";
 
 const rad = (id: string, projectId: string, fraTid: string | null, timer = 2) => ({ id, projectId, fraTid, timer });
 
@@ -63,13 +64,13 @@ describe("raderForDag (radform 2026-11-12)", () => {
   });
 });
 
-describe("forsteRadUtenBeskrivelse", () => {
+describe("forsteJobbUtenBeskrivelse (R33-T: én tekst pr. jobb)", () => {
   const r = (id: string, beskrivelse: string | null, erReise = false) => ({ id, beskrivelse, erReise });
-  it("finner første arbeidsrad uten beskrivelse; blanke teller som mangler", () => {
-    expect(forsteRadUtenBeskrivelse([r("a", "Støp"), r("b", "  "), r("c", null)])?.id).toBe("b");
+  it("hver rad sin egen jobb: første uten tekst; blanke teller som mangler", () => {
+    expect(forsteJobbUtenBeskrivelse([r("a", "Støp"), r("b", "  "), r("c", null)], (id) => id)?.id).toBe("b");
   });
   it("reise krever ikke beskrivelse; alle utfylt → null", () => {
-    expect(forsteRadUtenBeskrivelse([r("a", null, true), r("b", "Forskaling")])).toBeNull();
+    expect(forsteJobbUtenBeskrivelse([r("a", null, true), r("b", "Forskaling")], (id) => id)).toBeNull();
   });
 });
 
@@ -267,8 +268,8 @@ describe("(27b RETUR) kildevakter — maskin/varer pr. linje, navn-trykk", () =>
 // gjelder web). Mobilens egen regel unntar reise, og mobil bruker ikke den delte web-regelen.
 describe("O14 pkt 4 — mobilens beskrivelsesregel er uendret for et kort med bare reise", () => {
   it("reise uten beskrivelse mangler ingenting på mobil", () => {
-    expect(radManglerBeskrivelse(null, true)).toBe(false);
-    expect(forsteRadUtenBeskrivelse([{ id: "r", beskrivelse: null, erReise: true }])).toBeNull();
+    expect(kreverBeskrivelse({ tekst: "", erReise: true, forende: null, nyRad: true, kombinasjonEndret: false })).toBe(false);
+    expect(forsteJobbUtenBeskrivelse([{ id: "r", beskrivelse: null, erReise: true }], () => "k")).toBeNull();
   });
   it("mobil importerer ikke den delte web-regelen jobbManglerBeskrivelse/jobberSomManglerBeskrivelse", () => {
     const fil = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "dagsoversiktRader.ts"), "utf8");

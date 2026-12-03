@@ -33,7 +33,7 @@ import { BildeFallback } from "../BildeFallback";
 import type { TilleggRad, Tillegg } from "../../types/timer-detalj";
 import { ProsjektVelgerModal, ProsjektFelt } from "./ProsjektVelger";
 import { VelgerFelt } from "./VelgerFelt";
-import { TastaturFerdig, TASTATUR_FERDIG_ID } from "./TastaturFerdig";
+import { TastaturTekstInput, type TastaturLagre } from "./TastaturFerdig";
 import { SplittRadModal } from "./SplittRadModal";
 import { skrivLonnstillegg } from "../../services/tilleggUtleggSkriv";
 import { useKortLaas, useProsjektkortModus } from "./prosjektkortKontekst";
@@ -596,6 +596,10 @@ export function TilleggRadModal({
   const valgtProsjekt = useMemo(() => {
     return valgtProjectId ? finnProsjektLokalt(valgtProjectId) : null;
   }, [valgtProjectId]);
+  const tilleggKnapper = useMemo(() => {
+    const liste = hentAktiveTillegg();
+    return liste.length > 0 && liste.length <= TILLEGG_KNAPPER_MAKS ? liste : null;
+  }, []);
 
   const valgtTillegg = useMemo(() => {
     if (!valgtTilleggId) return null;
@@ -628,6 +632,8 @@ export function TilleggRadModal({
     onLagre(valgtProjectId, valgtTilleggId, tall, kommentar.trim() || null);
   }
 
+  // R33-T: skjemaets Lagre i linja over hvert tekstfelts tastatur (TastaturTekstInput).
+  const tastaturLagre: TastaturLagre | undefined = lesemodus ? undefined : { onPress: lagre };
   return (
     <Modal
       visible={true}
@@ -667,22 +673,45 @@ export function TilleggRadModal({
             <Text className="mb-1 text-sm font-medium text-gray-700">
               {t("timer.felt.tillegg")} *
             </Text>
-            <VelgerFelt
-              verdi={valgtTillegg?.navn ?? null}
-              placeholder={t("timer.velgTillegg")}
-              onPress={() => setVisVelger(true)}
-            />
+            {tilleggKnapper ? (
+              <View className="flex-row flex-wrap gap-2">
+                {tilleggKnapper.map((tl) => {
+                  const valgt = tl.id === valgtTilleggId;
+                  return (
+                    <Pressable
+                      key={tl.id}
+                      onPress={() => setValgtTilleggId(tl.id)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: valgt }}
+                      className={`min-h-[44px] justify-center rounded-lg border px-4 py-2 ${
+                        valgt ? "border-blue-600 bg-blue-600" : "border-gray-300 bg-white"
+                      }`}
+                    >
+                      <Text className={`text-base ${valgt ? "font-semibold text-white" : "text-gray-900"}`}>
+                        {tl.navn}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : (
+              <VelgerFelt
+                verdi={valgtTillegg?.navn ?? null}
+                placeholder={t("timer.velgTillegg")}
+                onPress={() => setVisVelger(true)}
+              />
+            )}
           </View>
 
           <View>
             <Text className="mb-1 text-sm font-medium text-gray-700">
               {t("timer.felt.antall")} *
             </Text>
-            <TextInput
+            <TastaturTekstInput
               value={antall}
               onChangeText={setAntall}
               keyboardType="decimal-pad"
-              inputAccessoryViewID={TASTATUR_FERDIG_ID}
+              tastaturLagre={tastaturLagre}
               className="rounded-lg border border-gray-300 bg-white px-3 py-3 text-base text-gray-900"
             />
           </View>
@@ -691,9 +720,10 @@ export function TilleggRadModal({
             <Text className="mb-1 text-sm font-medium text-gray-700">
               {t("timer.felt.kommentar")}
             </Text>
-            <TextInput
+            <TastaturTekstInput
               value={kommentar}
               onChangeText={setKommentar}
+              tastaturLagre={tastaturLagre}
               multiline
               numberOfLines={3}
               className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-base text-gray-900"
@@ -730,7 +760,6 @@ export function TilleggRadModal({
           )}
           </View>
         </TastaturScrollView>
-        <TastaturFerdig />
 
         {visVelger && (
           <TilleggVelgerModal
@@ -759,6 +788,20 @@ export function TilleggRadModal({
   );
 }
 
+/** Firmaets aktive tillegg (lokal katalog) — felles for knappene og velgeren. */
+function hentAktiveTillegg(): Tillegg[] {
+  const db = hentDatabase();
+  if (!db) return [];
+  return db.select().from(tilleggLocal).where(eq(tilleggLocal.aktiv, true)).all();
+}
+
+/**
+ * R33-T (Kenneth 2026-12-03, «tillegg velges med knapper»): ved så mange valg står
+ * de som knapper rett i skjemaet — ett trykk, ingen egen velger. Flere valg → velgeren
+ * med søk som før.
+ */
+export const TILLEGG_KNAPPER_MAKS = 7;
+
 function TilleggVelgerModal({
   valgtId,
   onVelg,
@@ -771,15 +814,7 @@ function TilleggVelgerModal({
   const { t } = useTranslation();
   const [sok, setSok] = useState("");
 
-  const tilleggListe = useMemo<Tillegg[]>(() => {
-    const db = hentDatabase();
-    if (!db) return [];
-    return db
-      .select()
-      .from(tilleggLocal)
-      .where(eq(tilleggLocal.aktiv, true))
-      .all();
-  }, []);
+  const tilleggListe = useMemo<Tillegg[]>(hentAktiveTillegg, []);
 
   const filtrert = useMemo(() => {
     if (!sok.trim()) return tilleggListe;
@@ -807,7 +842,7 @@ function TilleggVelgerModal({
             <X size={24} color="#1f2937" />
           </Pressable>
         </View>
-        {tilleggListe.length > 7 && (
+        {tilleggListe.length > TILLEGG_KNAPPER_MAKS && (
           <View className="border-b border-gray-200 px-4 py-2">
             <TextInput
               value={sok}

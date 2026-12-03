@@ -93,7 +93,8 @@ describe("ORDRE 24 — én beskrivelse pr. prosjektkort", () => {
       path.join(__dirname, "../components/timer-detalj/BekreftDagBeskrivelse.tsx"),
       "utf8",
     );
-    expect(kilde.match(/<TextInput\b/g) ?? []).toHaveLength(1);
+    // RETUR R33-T: feltet er `TastaturTekstInput` (egen linje over tastaturet pr. felt).
+    expect(kilde.match(/<(?:TextInput|TastaturTekstInput)\b/g) ?? []).toHaveLength(1);
     expect(kilde).not.toMatch(/onEndreRad|radRef|onRadY|radTillegg|radPlassholder|radMangler/);
     const skjerm = fs.readFileSync(path.join(__dirname, "../../app/timer/bekreft-dag.tsx"), "utf8");
     expect(skjerm).not.toMatch(/beskrivelsePerRad|RAD_PREFIKS|settRadBeskrivelse/);

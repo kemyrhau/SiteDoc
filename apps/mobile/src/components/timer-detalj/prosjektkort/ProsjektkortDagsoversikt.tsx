@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { View, Text, Pressable, Modal, TextInput } from "react-native";
+import { View, Text, Pressable, Modal } from "react-native";
 import { Clock } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { randomUUID } from "expo-crypto";
@@ -35,7 +35,8 @@ import {
   type OversiktMaskinRad,
   type ProsjektLinjer,
 } from "../../../utils/dagsoversikt";
-import { raderForDag, grupperPaaKort, forsteRadUtenBeskrivelse } from "../../../utils/dagsoversiktRader";
+import { raderForDag, grupperPaaKort } from "../../../utils/dagsoversiktRader";
+import { forsteJobbUtenBeskrivelse } from "../../../utils/beskrivelseRegel";
 import {
   formatKortTall,
   kortNokkel,
@@ -92,7 +93,7 @@ import { KortValgModal } from "./KortValgModal";
 import { FravaerKortModal } from "./FravaerKortModal";
 import { skrivKortBeskrivelse } from "./kortBeskrivelse";
 import { BekreftSlettModal } from "./BekreftSlettModal";
-import { TastaturFerdig, TASTATUR_FERDIG_ID } from "../TastaturFerdig";
+import { TastaturTekstInput, type TastaturLagre } from "../TastaturFerdig";
 import type { Sedel, TimerRad, MaskinRad } from "../../../types/timer-detalj";
 import { LinjeMerke } from "./LinjeStatus";
 import { erLinjeStengt, kortHarLaastLinje, kortStengtNokkel, linjeTrykk } from "../../../utils/radStatus";
@@ -414,8 +415,17 @@ export function ProsjektkortDagsoversikt({
       return brudd ? [{ valg: b.valg, maskinSum: brudd.maskinSum }] : [];
     }),
   );
-  // Beslutning 3: Send sperres når en arbeidsrad mangler beskrivelse.
-  const manglerBeskrivelse = redigerbar ? forsteRadUtenBeskrivelse(dag.rader.map((b) => b.rad)) : null;
+  // Beslutning 3 + R33-T (Kenneth 2026-12-03, mobil-timeforing-plan § 3.3): Send sperres når
+  // en arbeidsoppgave (kortet) ikke har tekst på noen arbeidsrad — én tekst pr. kort er nok.
+  const manglerBeskrivelse = redigerbar
+    ? forsteJobbUtenBeskrivelse(
+        dag.rader.map((b) => b.rad),
+        (id) => {
+          const v = kortFor.timer.get(id);
+          return v ? kortNokkel(v) : undefined;
+        },
+      )
+    : null;
   // ORDRE (33) c2 (U11/F4, TF9): fraværskortet teller i beskrivelses-sperren — ett felt pr. kort.
   const fravaerRader = timerRader.filter((r) => r.utenProsjekt);
   const fravaerManglerBeskrivelse =
@@ -852,7 +862,11 @@ export function ProsjektkortDagsoversikt({
     const rader = gruppe?.rader ?? [];
     const utenRad = gruppe?.utenRad ?? { maskin: [], varer: [] };
     const sumTimer = rader.reduce((a, b) => a + b.rad.timer, 0);
-    const utenTekst = rader.find((b) => !(b.rad.beskrivelse ?? "").trim())?.rad ?? null;
+    // R33-T: kortet mangler tekst bare når ingen arbeidsrad i det har tekst.
+    const utenTekst = forsteJobbUtenBeskrivelse(
+      rader.map((b) => b.rad),
+      () => kortNokkel(valg),
+    );
     // Én beskrivelse pr. kort (ORDRE 24); gamle rader med ulik tekst vises alle, aldri skjult.
     const beskrivelser = [...new Set(rader.map((b) => (b.rad.beskrivelse ?? "").trim()).filter(Boolean))];
     const forsteRad = rader[0]?.rad ?? null;
@@ -939,6 +953,8 @@ export function ProsjektkortDagsoversikt({
   const dagSum = dagSumTimer({ arbeid: sum.arbeid, fravaer: fravaerRader.reduce((a, r) => a + r.timer, 0) });
   const sendTekst = sendKnappTekst(sedel.status, dagSum, sum.reise);
 
+  // R33-T: skjemaets Lagre i linja over hvert tekstfelts tastatur (TastaturTekstInput).
+  const tastaturLagre: TastaturLagre | undefined = undefined;
   return (
     <ProsjektkortKontekst.Provider value={true}>
       {dag.rader.length === 0 && kort.length === 0 && !enkeltProsjekt && (
@@ -1254,7 +1270,14 @@ export function ProsjektkortDagsoversikt({
             // Koblet maskin følger raden også på byggeplass (GO punkt 5).
             foelgKobletMaskin(db(), radId);
             // K5 (c1): én beskrivelse pr. kort — teksten skrives på kortets øvrige arbeidsrader.
-            skrivKortBeskrivelse(db(), { sheetId: k.sheetId, radId, beskrivelse });
+            // R33-T (K5 endret, Kenneth 2026-12-03): radens egen tekst bevares — bare tomme rader
+            // og rader med den gamle teksten får den nye.
+            skrivKortBeskrivelse(db(), {
+              sheetId: k.sheetId,
+              radId,
+              beskrivelse,
+              forrigeTekst: redigert?.beskrivelse ?? null,
+            });
             setTimerModal(null);
             onEndret();
           }}
@@ -1435,12 +1458,12 @@ export function ProsjektkortDagsoversikt({
               <Text className="mb-1 text-sm font-medium text-gray-500">
                 {`${t("timer.mengde")} (${vareValgt.vare.vare.enhet})`}
               </Text>
-              <TextInput
+              <TastaturTekstInput
                 value={vareMengde}
                 onChangeText={setVareMengde}
                 keyboardType="decimal-pad"
                 autoFocus
-                inputAccessoryViewID={TASTATUR_FERDIG_ID}
+                tastaturLagre={tastaturLagre}
                 className="mb-2 rounded-lg border border-gray-300 px-3 py-2 text-base"
               />
               {vareFeil && <Text className="mb-2 text-sm text-amber-700">{vareFeil}</Text>}
@@ -1466,7 +1489,6 @@ export function ProsjektkortDagsoversikt({
               </View>
             </View>
           </View>
-          <TastaturFerdig />
         </Modal>
       )}
 

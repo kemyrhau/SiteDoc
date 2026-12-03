@@ -107,8 +107,10 @@ export function FraTilTidFelt({
       {/* iOS: full-bredde spinner i transparent bunn-ark-modal. Modal (ikke
           absolutt overlay) fordi den rendres på native-rot → escaper flex-1-
           kolonnen helt (ingen overflyt) og legger seg korrekt over forelder-
-          pageSheet (z-order). «Ferdig» committer scrollet verdi; backdrop/
-          «Avbryt» lukker uten å røre feltet. */}
+          pageSheet (z-order). «Ferdig» og trykk utenfor committer scrollet
+          verdi; «Avbryt» lukker uten å røre feltet. R33-T (Kenneth 2026-12-03,
+          «det første Lagre-trykket svelges ikke»): trykk utenfor forkastet før
+          verdien, så Lagre etterpå lagret gammel tid. */}
       {Platform.OS === "ios" && aktiv !== null && (
         <Modal
           visible
@@ -118,7 +120,10 @@ export function FraTilTidFelt({
         >
           <Pressable
             className="flex-1 justify-end bg-black/40"
-            onPress={() => setAktiv(null)}
+            onPress={() => {
+              commit(utkast, aktiv);
+              setAktiv(null);
+            }}
           >
             <Pressable
               className="rounded-t-2xl bg-white pb-6"

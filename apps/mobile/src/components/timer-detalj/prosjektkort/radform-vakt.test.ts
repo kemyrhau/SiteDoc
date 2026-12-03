@@ -61,7 +61,8 @@ describe("radform — kildevakter", () => {
   });
 
   it("Send sperres og peker til raden som mangler beskrivelse", () => {
-    expect(OVERSIKT).toMatch(/forsteRadUtenBeskrivelse\(dag\.rader\.map/);
+    // R33-T: én tekst pr. kort er nok — jobben er kortet.
+    expect(OVERSIKT).toMatch(/forsteJobbUtenBeskrivelse\(\s*dag\.rader\.map\(\(b\) => b\.rad\),\s*\(id\) => \{\s*const v = kortFor\.timer\.get\(id\);/);
     // ORDRE (33) c2 (TF9, U11/F4): fraværskortet uten beskrivelse sperrer også — trykket åpner kortet.
     expect(OVERSIKT).toMatch(/manglerBeskrivelse\s*\?\s*aapneTimer\(kortFor\.timer\.get\(manglerBeskrivelse\.id\)!, manglerBeskrivelse\.id, true\)\s*:\s*fravaerManglerBeskrivelse\s*\?\s*setFravaerKort\(\{ nyLinje: false \}\)\s*:\s*normtakBrudd\s*\?\s*undefined\s*:\s*onSend\?\.\(\)/);
     expect(OVERSIKT).toMatch(/fravaerRader\.some\(\(r\) => !\(r\.beskrivelse \?\? ""\)\.trim\(\)\)/);
