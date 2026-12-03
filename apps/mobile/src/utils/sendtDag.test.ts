@@ -102,10 +102,11 @@ describe("(a) sjekkSendtDatoVedStart", () => {
     void sjekkSendtDatoVedStart({ sedel: sedel(), gjenaapne: vi.fn(), settKladdLokalt: vi.fn(), t });
     expect(alert.mock.calls[0]![0]).toBe("timer.sendtDag.startTittel");
     expect(alert.mock.calls[0]![1]).toBe("timer.sendtDag.startTekst:03.12");
+    // Simulatorfunn R33-P: [Gjenåpne sedelen] først — den bevarer timene.
     expect(knapper().map((k) => k.text)).toEqual([
-      "handling.avbryt",
-      "timer.sendtDag.startLikevel",
       "timer.sendtDag.gjenaapneSedel",
+      "timer.sendtDag.startLikevel",
+      "handling.avbryt",
     ]);
   });
 

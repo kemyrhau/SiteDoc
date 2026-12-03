@@ -102,7 +102,8 @@ export function ddmm(iso: string): string {
 }
 
 /**
- * (a) Start dag: er dagens dato alt sendt, spør før dagen startes.
+ * (a) Start dag: er dagens dato alt sendt, spør før dagen startes. Rekkefølgen er
+ * [Gjenåpne sedelen] først (bevarer timene), så [Start likevel] og [Avbryt].
  * true = start dagen; false = ikke start.
  */
 export function sjekkSendtDatoVedStart(p: {
@@ -119,8 +120,6 @@ export function sjekkSendtDatoVedStart(p: {
       p.t("timer.sendtDag.startTittel"),
       p.t("timer.sendtDag.startTekst", { dato: ddmm(sedel.dato) }),
       [
-        { text: p.t("handling.avbryt"), style: "cancel", onPress: () => ferdig(false) },
-        { text: p.t("timer.sendtDag.startLikevel"), onPress: () => ferdig(true) },
         {
           text: p.t("timer.sendtDag.gjenaapneSedel"),
           onPress: () => {
@@ -132,6 +131,8 @@ export function sjekkSendtDatoVedStart(p: {
               });
           },
         },
+        { text: p.t("timer.sendtDag.startLikevel"), onPress: () => ferdig(true) },
+        { text: p.t("handling.avbryt"), style: "cancel", onPress: () => ferdig(false) },
       ],
       { cancelable: true, onDismiss: () => ferdig(false) },
     );
