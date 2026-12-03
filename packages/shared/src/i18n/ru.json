@@ -427,6 +427,8 @@
   "timer.prosjektkort.nyttKort": "+ Новая карточка проекта",
   "timer.prosjektkort.ingenKort": "Карточек проектов пока нет. Для регистрации часов выберите «Новая карточка проекта».",
   "timer.prosjektkort.kortStengt": "У этой карты есть одобренная линия. Ask the approver to send the day back to add or change anything.",
+  "timer.prosjektkort.kortStengtReturnert": "Эта карта имеет утвержденные строки и не может быть изменена. Исправьте остальные карты.",
+  "timer.prosjektkort.kortStengtRett": "Эта карта имеет утвержденные линии. Исправьте здесь остальные строки – новые строки добавляться не могут.",
   "timer.prosjektkort.ramme": "Кадр сегодняшнего дня · {{fra}}–{{til}} · перерыв {{pause}} мин.",
   "timer.prosjektkort.pauseBaeres": "(носит {{kort}})",
   "timer.prosjektkort.sumIDag": "Всего сегодня {{registrert}} ч из {{total}} ч.",

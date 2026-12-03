@@ -427,6 +427,8 @@
   "timer.prosjektkort.nyttKort": "+ Nouvelle fiche de projet",
   "timer.prosjektkort.ingenKort": "Aucune fiche de projet pour l'instant. Choisissez «Nouvelle fiche projet» pour enregistrer les heures.",
   "timer.prosjektkort.kortStengt": "Cette carte a une ligne approuvée. Demandez à l'approbateur de renvoyer la journée pour ajouter ou modifier quoi que ce soit.",
+  "timer.prosjektkort.kortStengtReturnert": "Cette carte a des lignes approuvées et ne peut pas être modifiée. Corrigez les autres cartes.",
+  "timer.prosjektkort.kortStengtRett": "Cette carte a des lignes approuvées. Corrigez les autres lignes ici – de nouvelles lignes ne peuvent pas être ajoutées.",
   "timer.prosjektkort.ramme": "Cadre du jour · {{fra}}–{{til}} · pause {{pause}} min",
   "timer.prosjektkort.pauseBaeres": "(porté par {{kort}})",
   "timer.prosjektkort.sumIDag": "Total aujourd'hui {{registrert}} h sur {{total}} h",

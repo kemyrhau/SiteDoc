@@ -427,6 +427,8 @@
   "timer.prosjektkort.nyttKort": "+ Nová karta projektu",
   "timer.prosjektkort.ingenKort": "Zatím žádné karty projektu. Zvolte „Nová karta projektu“ pro registraci hodin.",
   "timer.prosjektkort.kortStengt": "Tato karta má schválenou linku. Požádejte schvalovatele, aby odeslal den zpět a něco přidal nebo změnil.",
+  "timer.prosjektkort.kortStengtReturnert": "Tato karta má schválené linky a nelze ji změnit. Opravte ostatní karty.",
+  "timer.prosjektkort.kortStengtRett": "Tato karta má schválené linky. Zde opravte ostatní řádky – nové řádky nelze přidat.",
   "timer.prosjektkort.ramme": "Dnešní snímek · {{fra}}–{{til}} · přestávka {{pause}} min",
   "timer.prosjektkort.pauseBaeres": "(přenáší {{kort}})",
   "timer.prosjektkort.sumIDag": "Celkem dnes {{registrert}} h z {{total}} h",

@@ -427,6 +427,8 @@
   "timer.prosjektkort.nyttKort": "+ Nytt projektkort",
   "timer.prosjektkort.ingenKort": "Inga projektkort ännu. Välj «Nytt projektkort» för att registrera timmar.",
   "timer.prosjektkort.kortStengt": "Detta kort har en godkänd linje. Be godkännaren att skicka tillbaka dagen för att lägga till eller ändra något.",
+  "timer.prosjektkort.kortStengtReturnert": "Detta kort har godkända rader och kan inte ändras. Rätta till de andra korten.",
+  "timer.prosjektkort.kortStengtRett": "Detta kort har godkända rader. Korrigera de andra raderna här – nya rader kan inte läggas till.",
   "timer.prosjektkort.ramme": "Dagens ram · {{fra}}–{{til}} · paus {{pause}} min",
   "timer.prosjektkort.pauseBaeres": "(buren av {{kort}})",
   "timer.prosjektkort.sumIDag": "Totalt idag {{registrert}} tim av {{total}} tim",

@@ -427,6 +427,8 @@
   "timer.prosjektkort.nyttKort": "+ Нова картка проекту",
   "timer.prosjektkort.ingenKort": "Карток проектів ще немає. Для реєстрації годин виберіть «Нова картка проекту».",
   "timer.prosjektkort.kortStengt": "Ця картка має затверджену лінію. Попросіть затверджуючого повернути день назад, щоб додати або змінити що-небудь.",
+  "timer.prosjektkort.kortStengtReturnert": "Ця картка має схвалені лінії, і їх неможливо змінити. Виправте інші картки.",
+  "timer.prosjektkort.kortStengtRett": "Ця картка має затверджені лінії. Виправте інші рядки тут – нові рядки додавати не можна.",
   "timer.prosjektkort.ramme": "Сьогоднішній кадр · {{fra}}–{{til}} · перерва {{pause}} хв",
   "timer.prosjektkort.pauseBaeres": "(з {{kort}})",
   "timer.prosjektkort.sumIDag": "Усього сьогодні {{registrert}} год з {{total}} год",

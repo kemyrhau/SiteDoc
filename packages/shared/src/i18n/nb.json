@@ -427,6 +427,8 @@
   "timer.prosjektkort.nyttKort": "+ Nytt prosjektkort",
   "timer.prosjektkort.ingenKort": "Ingen prosjektkort ennå. Velg «Nytt prosjektkort» for å registrere timer.",
   "timer.prosjektkort.kortStengt": "Kortet har en attestert linje. Be attestanten sende dagen tilbake for å legge til eller endre.",
+  "timer.prosjektkort.kortStengtReturnert": "Kortet har attesterte linjer og kan ikke endres. Rett de andre kortene.",
+  "timer.prosjektkort.kortStengtRett": "Kortet har attesterte linjer. Rett de andre linjene her – nye linjer kan ikke legges til.",
   "timer.prosjektkort.ramme": "Dagens ramme · {{fra}}–{{til}} · pause {{pause}} min",
   "timer.prosjektkort.pauseBaeres": "(bæres av {{kort}})",
   "timer.prosjektkort.sumIDag": "Sum i dag {{registrert}} t av {{total}} t",
