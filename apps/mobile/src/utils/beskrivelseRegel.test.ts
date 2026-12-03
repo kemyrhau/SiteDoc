@@ -166,6 +166,18 @@ describe("R33-S — kildevakt: ingen lokal kopi av kombinasjonen", () => {
     expect(kilde).toMatch(/kombinasjonEndret\([\s\S]*?\{ projectId: valgtProjectId, byggeplassId: valgtByggeplassId, ecoId: valgtEcoId \},\s*sedelByggeplass,\s*\)/);
     expect(kilde).not.toContain("kortLaas.byggeplassId : null)");
   });
+  it("RETUR R33-S (S6): sedelByggeplass utledes fra sedelens byggeplass (aldri fast null)", () => {
+    const kilde = les("../components/timer-detalj/TimerSeksjon.tsx");
+    expect(kilde).toMatch(
+      /const sedelByggeplass = useMemo\(\(\) => \{\s*const bp = hentSedelByggeplass\(sedelByggeplassId\);\s*return bp && sedelByggeplassId \? \{ id: sedelByggeplassId, projectId: bp\.projectId \} : null;\s*\}, \[sedelByggeplassId\]\);/,
+    );
+    // Det vakten verner: sedel på b1, rad 1 uten byggeplass med tekst, ny rad på b1 → førende
+    // tekst, ingen sperre. Uten sedelens byggeplass (null) forsvinner arven og sperren slår inn.
+    const rad1 = r("a", { byggeplassId: null, fraTid: "07:00", beskrivelse: "Grøft" });
+    const valg = { projectId: "p1", byggeplassId: "b1", ecoId: null };
+    expect(forendeForValg([rad1], valg, { id: "b1", projectId: "p1" })).toBe("Grøft");
+    expect(forendeForValg([rad1], valg, null)).toBeNull();
+  });
 });
 
 /** RETUR R33-T (avvik 2): Bekreft dag arver førende tekst fra lagrede rader på datoen. */
