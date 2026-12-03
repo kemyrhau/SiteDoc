@@ -214,7 +214,7 @@ Gjelder web og telefon, begge moduser.
     Kenneth 2026-12-03: «3 Attesterte linjer ved retur -> åpne alle linjer slik at arbeideren kan rette opp et dagskort som er feil, selv om det er to attesterte linjer, kan det hende den som attesterte dem gjorde det uten å vite hele bildet» og «Jeg sa at arbeideren skal kunne redigere alla timerader i seddelen før den sendes tilbake til attestator».
     ✅ Merget `df54040f` (R33-L): `dagsseddel.ts` (kommentar «R33-L del A»: `attesterRader`, `returnerRader`, `gjenaapneRader` virker bare på en dag hos attestanten).
     Dager som var returnert før `df54040f`, ryddes én gang: de attesterte linjene settes tilbake til ventende (timer, tillegg og maskin), som ved en ny retur. Kenneth 2026-12-03: «hvis disse radene er et problem slett dem … disse data er ikke viktig … det er testdata», «vedtak: kjør en engangsopprydding, så slipper du å tenke mer på det».
-    ✅ Lokaltest: 0 returnerte dager, ingenting å rydde. 🟡 Test og prod: kommandoen kjøres av Kenneth.
+    ✅ Lokaltest og test: alle timedata ble slettet 2026-12-03 (lokalt kl. 20:33, test kl. 20:40, Kenneth «Ja, som foreslått»), før `df54040f`. 🟡 Prod: timedata er ikke slettet; det gjøres bare når Kenneth sier fra.
 3. En returnert dag står i attesteringen på web i en egen fane, «Til retting», og kan leses der, men ikke attesteres eller returneres.
     Kenneth 2026-12-03: «Ja, egen gruppe «Til retting»».
     ✅ Merget `4e4262be` (R33-R), deployet test: `hentTilAttesteringFirma` tar `returned`; `timer.attestering.fane.tilRetting`.
