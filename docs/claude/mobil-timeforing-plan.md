@@ -335,8 +335,13 @@ over (serverens krav ved sending) er uendret. Rad-vinduets krav er rettet: før 
 - Bekreft dag arver fra rader som alt er lagret på datoen (RETUR R33-T, simulator: et nytt kort i en kombinasjon med
   lagret «Dv» ble sperret). `hentLagredeArbeidsrader` (`apps/mobile/src/services/lagredeBeskrivelser.ts`) leser
   dagens arbeidsrader; `arvetKortBeskrivelse` gir den førende teksten pr. kort, og `medArvetBeskrivelse` fyller tomme
-  kort før sperren og skrivingen i `app/timer/bekreft-dag.tsx`. Teksten vises som plassholder. Kort i samme forslag
-  arver ikke av hverandre («Del til eget kort» har egen tekst, kort-id-spec T10).
+  kort før sperren og skrivingen i `app/timer/bekreft-dag.tsx`. Teksten vises som plassholder.
+- Kort i samme forslag arver av hverandre (R33-A, Kenneth 2026-12-03: *«Ja, arv»* — *«dersom vi er i samme
+  underprosjekt -> første beskrivelse er førende, arbeider fyller ut frivillig ved behov»*). `arvIForslag` gir kort 2
+  og senere teksten fra det første kortet i samme kombinasjon med egen tekst, også etter «Del til eget kort». Lagrede
+  rader på datoen går foran. Et tomt kort 1 arver ikke fra kort 2; sperren står da på kort 1. Bekreft dag og «Nytt
+  prosjektkort» (manuell modus) går gjennom samme skjerm. Serverens krav (`jobberSomManglerBeskrivelse`) er uendret:
+  den arvede teksten skrives på kortets rader.
 - Web er ikke endret (*«Ikke endre web sin måte å registrere timer»*).
 
 ### 3.4 Dagskort-modus — samme føring som web (D1)

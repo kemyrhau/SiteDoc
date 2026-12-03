@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  arvIForslag,
   arvetKortBeskrivelse,
   beskrivelseSomLagres,
   medArvetBeskrivelse,
@@ -117,5 +118,27 @@ describe("arvetKortBeskrivelse + medArvetBeskrivelse (Bekreft dag)", () => {
   it("kortets egen tekst vinner; tomt kort får arv", () => {
     expect(medArvetBeskrivelse({ k1: "Egen", k2: "  " }, { k1: "Dv", k2: "Dv" })).toEqual({ k1: "Egen", k2: "Dv" });
     expect(medArvetBeskrivelse(undefined, { k1: "Dv" })).toEqual({ k1: "Dv" });
+  });
+});
+
+/** R33-A (Kenneth 2026-12-03: «Ja, arv»): arv mellom kort i samme forslag. */
+describe("arvIForslag", () => {
+  const k = (nokkel: string, over: Partial<{ dato: string; projectId: string; byggeplassId: string | null }> = {}) => ({
+    nokkel, dato: "2026-12-03", projectId: "p1", byggeplassId: "b1", ...over,
+  });
+  const ingenEco = () => null;
+  it("kort 2 og 3 arver fra første kort med tekst", () => {
+    expect(arvIForslag([k("a"), k("b"), k("c")], { a: "Dv" }, ingenEco)).toEqual({ b: "Dv", c: "Dv" });
+  });
+  it("tomt kort 1 arver ikke fra kort 2; kort 3 arver fra kort 2", () => {
+    expect(arvIForslag([k("a"), k("b"), k("c")], { b: "Grøft" }, ingenEco)).toEqual({ c: "Grøft" });
+  });
+  it("annen kombinasjon (byggeplass, underprosjekt, prosjekt, dato) arver ikke", () => {
+    const kort = [k("a"), k("b", { byggeplassId: "b2" }), k("c", { projectId: "p2" }), k("d", { dato: "2026-12-04" }), k("e")];
+    expect(arvIForslag(kort, { a: "Dv" }, (n) => (n === "e" ? "eco-1" : null))).toEqual({});
+  });
+  it("egen tekst er ikke arv; blank teller som tom", () => {
+    expect(arvIForslag([k("a"), k("b")], { a: "Dv", b: "Egen" }, ingenEco)).toEqual({});
+    expect(arvIForslag([k("a"), k("b")], { a: "  ", b: "" }, ingenEco)).toEqual({});
   });
 });

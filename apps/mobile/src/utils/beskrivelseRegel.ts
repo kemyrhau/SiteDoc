@@ -100,8 +100,7 @@ export type LagretBeskrivelseRad = BeskrivelseRadInfo & { dato: string };
  * RETUR R33-T (simulator, avvik 2): Bekreft dag arver den førende teksten fra rader som
  * alt er lagret på datoen i samme kombinasjon — Kenneths regel gjelder hele dagen
  * («første beskrivelse er førende»). Gir nøkkel i `beskrivelsePerKort` → arvet tekst for
- * kortene der lagrede rader har tekst. Kort i samme forslag arver ikke av hverandre
- * (ORDRE 24 / T10: «Del til eget kort» har egen tekst).
+ * kortene der lagrede rader har tekst. Arv mellom kort i samme forslag: `arvIForslag` (R33-A).
  */
 export function arvetKortBeskrivelse(
   kort: readonly { nokkel: string; dato: string; projectId: string; byggeplassId: string | null }[],
@@ -127,6 +126,34 @@ export function medArvetBeskrivelse(
   const ut: Record<string, string> = { ...(egne ?? {}) };
   for (const [nokkel, tekst] of Object.entries(arv)) {
     if (!(ut[nokkel] ?? "").trim()) ut[nokkel] = tekst;
+  }
+  return ut;
+}
+
+/**
+ * R33-A (Kenneth 2026-12-03: «Ja, arv» — «dersom vi er i samme underprosjekt -> første
+ * beskrivelse er førende, arbeider fyller ut frivillig ved behov»): i samme Bekreft dag-forslag
+ * arver et kort uten egen tekst teksten fra det FØRSTE kortet før det i samme kombinasjon
+ * (dato + prosjekt + byggeplass + underprosjekt) som har egen tekst. Gjelder også «Del til eget
+ * kort». Bare kort etter tekstkortet arver: et tomt kort 1 dekkes ikke til av kort 2.
+ * `kort` er i forslagets rekkefølge.
+ */
+export function arvIForslag(
+  kort: readonly { nokkel: string; dato: string; projectId: string; byggeplassId: string | null }[],
+  egne: Readonly<Record<string, string>> | undefined,
+  ecoForKort: (nokkel: string) => string | null,
+): Record<string, string> {
+  const forste = new Map<string, string>();
+  const ut: Record<string, string> = {};
+  for (const k of kort) {
+    const nokkel = JSON.stringify([k.dato, k.projectId, k.byggeplassId ?? null, ecoForKort(k.nokkel) ?? null]);
+    const egen = (egne?.[k.nokkel] ?? "").trim();
+    if (egen) {
+      if (!forste.has(nokkel)) forste.set(nokkel, egen);
+    } else {
+      const arv = forste.get(nokkel);
+      if (arv) ut[k.nokkel] = arv;
+    }
   }
   return ut;
 }
