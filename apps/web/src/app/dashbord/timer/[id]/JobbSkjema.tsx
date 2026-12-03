@@ -95,6 +95,7 @@ export function JobbSkjema({
   byggeplassId = null,
   stedValg,
   kanFlytteUnderprosjekt = true,
+  arvetBeskrivelse = null,
 }: {
   sheetId: string;
   kortId: string;
@@ -162,6 +163,12 @@ export function JobbSkjema({
    * er attestert, eller returnert utenfor egen returnert sedel — da vises ikke nedtrekket.
    */
   kanFlytteUnderprosjekt?: boolean;
+  /**
+   * R33-B (Kenneth 2026-12-03, «første beskrivelse er førende»): den førende teksten til jobbens
+   * kombinasjon (prosjekt + byggeplass + underprosjekt) fra et annet kort på dagen. Finnes den, er
+   * «Hva gjorde du?» frivillig her — feltet viser den som plassholder og er ikke rødt.
+   */
+  arvetBeskrivelse?: string | null;
 }) {
   const { t, i18n } = useTranslation();
   const utils = trpc.useUtils();
@@ -201,6 +208,9 @@ export function JobbSkjema({
 
   const l1 = linjer[0];
   const l2 = linjer[1];
+  // R33-B: jobbens førende tekst = første linje (sortert på tid) med tekst. Linjer med egen tekst
+  // beholder den; feltet skriver bare til tomme linjer og linjer med den gamle førende teksten.
+  const forendeTekst = linjer.find((l) => (l.beskrivelse ?? "").trim() !== "")?.beskrivelse ?? "";
   const lagretVerdi = l1
     ? {
         fra: l1.fraTid,
@@ -208,7 +218,7 @@ export function JobbSkjema({
         pause: String(l1.pauseMin),
         art1: l1.lonnsartId,
         art2: l2?.lonnsartId ?? null,
-        beskrivelse: l1.beskrivelse ?? "",
+        beskrivelse: forendeTekst,
       }
     : {
         fra: ny?.fraTid ?? "",
@@ -397,10 +407,17 @@ export function JobbSkjema({
   const lagreBeskrivelse = () => {
     if (!l1 || !beskrivelseEndret || lagring === "lagrer") return;
     const tekst = beskrivelse.trim() === "" ? null : beskrivelse;
-    // «Hva gjorde du?» gjelder jobben: alle linjene får teksten. Tid og pause sendes uendret.
+    // R33-B (K5-paritet med telefonen): «Hva gjorde du?» er jobbens førende tekst. Den skrives bare
+    // til linjer som er tomme eller har den gamle førende teksten — en linjes egen tekst står.
+    // Tid og pause sendes uendret.
+    const gammel = forendeTekst.trim();
+    const mottakere = linjer.filter((l) => {
+      const egen = (l.beskrivelse ?? "").trim();
+      return egen === "" || egen === gammel;
+    });
     void ferdig(
       (async () => {
-        for (const l of linjer) {
+        for (const l of mottakere) {
           await oppdater.mutateAsync({
             id: l.id,
             beskrivelse: tekst,
@@ -474,6 +491,7 @@ export function JobbSkjema({
   }, [dataNokkel, lagretNokkel]);
 
   const gul = !!kilde && !beroert;
+  const arvet = (arvetBeskrivelse ?? "").trim() || null;
   const felt = (feil: boolean) =>
     `rounded border px-2 py-1 text-sm tabular-nums ${
       feil ? "border-red-500" : gul ? "border-yellow-300 bg-yellow-50" : "border-gray-300"
@@ -774,7 +792,10 @@ export function JobbSkjema({
         )}
       </KortRad>
 
-      <KortRad nr={KORT_RADER.hvaGjorde} navn={`${t("timer.jobbSkjema.hvaGjorde")} *`}>
+      <KortRad
+        nr={KORT_RADER.hvaGjorde}
+        navn={arvet ? t("timer.jobbSkjema.hvaGjorde") : `${t("timer.jobbSkjema.hvaGjorde")} *`}
+      >
         <textarea
           aria-label={t("timer.jobbSkjema.hvaGjorde")}
           value={beskrivelse}
@@ -782,9 +803,15 @@ export function JobbSkjema({
           onChange={(e) => setBeskrivelse(e.target.value)}
           onBlur={lagreBeskrivelse}
           rows={2}
-          placeholder={l1 ? t("timer.jobbSkjema.hvaGjordePlassholder") : t("timer.jobbSkjema.kommerNaarTil")}
+          placeholder={
+            !l1
+              ? t("timer.jobbSkjema.kommerNaarTil")
+              : arvet
+                ? t("timer.jobbSkjema.somFor", { tekst: arvet })
+                : t("timer.jobbSkjema.hvaGjordePlassholder")
+          }
           className={`w-full min-w-[16rem] rounded border px-2 py-1 text-sm ${
-            l1 && beskrivelse.trim() === "" ? "border-red-400" : "border-gray-300"
+            l1 && beskrivelse.trim() === "" && !arvet ? "border-red-400" : "border-gray-300"
           } disabled:bg-gray-50`}
         />
       </KortRad>

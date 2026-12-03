@@ -153,6 +153,32 @@ describe("§ 8.22 L2 — «Send dagen» sperres når en jobb mangler beskrivelse
     expect(await status(sheetId)).toBe("sent");
   });
 
+  // R33-B (Kenneth 2026-12-03): «første beskrivelse er førende» — kravet gjelder pr. kombinasjon
+  // (prosjekt + effektiv byggeplass + underprosjekt), ikke pr. kort.
+  const nyttKort = (sheetId: string, beskrivelse: string | null, externalCostObjectId: string | null = null) =>
+    prismaTimer.sheetTimer.create({
+      data: {
+        sheetId, lonnsartId: ORD_PK, aktivitetId: AKT_PK, projectId: P_PK, kortId: randomUUID(),
+        fraTid: "15:00", tilTid: "17:00", timer: 2, beskrivelse, externalCostObjectId,
+      },
+    });
+
+  it("R33-B: kort 2 i samme kombinasjon uten tekst arver den førende → sendt", async () => {
+    const sheetId = await sedelMedJobb(ORG_PK, P_PK, ORD_PK, AKT_PK, "2026-11-08");
+    await prismaTimer.sheetTimer.updateMany({ where: { sheetId }, data: { beskrivelse: "Forskaling" } });
+    await nyttKort(sheetId, null);
+    await dag().send({ id: sheetId });
+    expect(await status(sheetId)).toBe("sent");
+  });
+
+  it("R33-B: kort i nytt underprosjekt uten tekst → BAD_REQUEST, dagen står som utkast", async () => {
+    const sheetId = await sedelMedJobb(ORG_PK, P_PK, ORD_PK, AKT_PK, "2026-11-09");
+    await prismaTimer.sheetTimer.updateMany({ where: { sheetId }, data: { beskrivelse: "Forskaling" } });
+    await nyttKort(sheetId, null, randomUUID());
+    await expect(dag().send({ id: sheetId })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(await status(sheetId)).toBe("draft");
+  });
+
   it("vakt dagskort-firma: jobb uten beskrivelse → sendt som før", async () => {
     const sheetId = await sedelMedJobb(ORG_DK, P_DK, ORD_DK, AKT_DK, "2026-11-05");
     await dag().send({ id: sheetId });
