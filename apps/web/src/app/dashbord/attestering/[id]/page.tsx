@@ -32,7 +32,7 @@ export default function AttesteringDetaljSide() {
   const visning =
     fraVisning === "prosjekt" || fraVisning === "ansatt" ? fraVisning : "sedler";
   const uke = Number.isInteger(Number(fraUke)) ? Number(fraUke) : 0;
-  const fane = fraFane === "accepted" ? "accepted" : "sent";
+  const fane = fraFane === "accepted" || fraFane === "returned" ? fraFane : "sent";
   const firmaParam = searchParams.get("firma");
   const firmaQs = firmaParam && firmaParam === orgId ? `firma=${encodeURIComponent(firmaParam)}` : "";
   const tilbakeUrl = harReturkontekst
