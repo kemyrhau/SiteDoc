@@ -28,6 +28,18 @@ Legenda: 🔴 ikke startet · 🟡 delvis · ⏸️ parkert · ❓ trenger avkla
 måle den mot kode først.** ⚠️ **Det gjelder også — særlig — når posten støtter konklusjonen du
 allerede har.**
 
+## 🟢 TIMER — FORESLÅ NORMAL DAG VED TIDLIG OPPMØTE / SEN AVSLUTNING (Kenneth 2026-12-03, B124, venter drøfting med firma)
+
+> **Kenneth 2026-12-03, ordrett:** *«la oss beholde slik det er i dag. men legg dette som en backlogg. jeg må drøfte dette med firma»*
+
+**Kenneths innspill:** *«vi kan som hovedregel foreslå normal dag. og la arbeider utvide»* · *«den som kommer til jobb og skifter på oppmøtestedet, han skal være klar til jobb i arbeidsklær ferdig skifter kl 07:00»* · *«skifte skjer etter arbeidstiden»* · *«ved arbeids slutt kommer noen inn tidligere fordi de trenger å klargjøre noe før neste dag, men forlater på eller etter arbeidsdagens slutt»* · *«hvis arbeideren er på oppmøtested og trykker start dag, og er på oppmøtested og trykker avslutt dag, da er dette en sterk indikator på at dette er rett tid»*.
+
+**Kode i dag (målt 2026-12-03):** start/slutt = trykk på Start/Slutt dag (`apps/mobile/src/hooks/useArbeidsdag.ts:187-211`, `apps/mobile/src/services/sluttDag.ts:42-45`), rundet symmetrisk til firmaets rutenett (`apps/mobile/src/utils/tidsrunding.ts:36-51`); ingen justering mot `standardStartTid`/`standardSluttTid` (`OrganizationSetting`, `schema.prisma:432-441`; per dato `ArbeidstidsKalender`). Overtid regnes etter mengde over dagsnorm (`packages/shared/src/utils/lonnsregel.ts:49-69`). Ingen målt avreise før G5 (`timer-geofence-avreise-ankomst-spec.md`).
+
+**Skisse (ikke vedtatt):** Start trykket før normal start → foreslå normal start; Slutt trykket på/etter normal slutt → foreslå normal slutt; faktisk tid vises som ett-trykks-valg («17:40 · +2 t 40 min»). Sent oppmøte / tidlig avslutning beholder faktisk tid. Arbeidstid fra kalenderen for datoen.
+
+**Åpne spørsmål til drøfting:** (1) Oppmøtested ved begge trykk — er de trykkede tidene riktige (A), eller bekrefter posisjonen at normal dag er riktig og ekstratid er skift/kaffe (B)? (2) Overtid foreslås ikke lenger av seg selv — arbeideren må velge faktisk sluttid. (3) Gjelder for alle firma, eller firmainnstilling? (4) Motstrid med V5 i `timer-gps-helhetsplan.md` («normen følger ankomsten») må rettes ved vedtak.
+
 ## 🟡 TIMER — ATTESTERING SKJER PR. DAG, KODEN ATTESTERER PR. RAD OG KORT (Kenneth 2026-12-02, B118, ikke bestilt)
 
 > **Kenneth 2026-12-02, ordrett:** *«arbeideren ser ale dager i en oversikt. en dag velges for å se detaljer. I Vi skal
