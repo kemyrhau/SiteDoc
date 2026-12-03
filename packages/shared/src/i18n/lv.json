@@ -427,6 +427,8 @@
   "timer.prosjektkort.nyttKort": "+ Jauna projekta karte",
   "timer.prosjektkort.ingenKort": "Vēl nav projektu karšu. Izvēlieties \"Jauna projekta karte\", lai reģistrētu stundas.",
   "timer.prosjektkort.kortStengt": "Šai kartei ir apstiprināta līnija. Lūdziet apstiprinātāju nosūtīt dienu atpakaļ, lai kaut ko pievienotu vai mainītu.",
+  "timer.prosjektkort.kortStengtReturnert": "Šai kartei ir apstiprinātas rindas, un to nevar mainīt. Izlabojiet pārējās kartes.",
+  "timer.prosjektkort.kortStengtRett": "Šai kartei ir apstiprinātas līnijas. Šeit labojiet pārējās rindas — jaunas rindas nevar pievienot.",
   "timer.prosjektkort.ramme": "Šodienas kadrs · {{fra}}–{{til}} · pārtraukums {{pause}} min",
   "timer.prosjektkort.pauseBaeres": "(pārvadāja {{kort}})",
   "timer.prosjektkort.sumIDag": "Kopā šodien {{registrert}} h no {{total}} h",

@@ -95,7 +95,7 @@ import { BekreftSlettModal } from "./BekreftSlettModal";
 import { TastaturFerdig, TASTATUR_FERDIG_ID } from "../TastaturFerdig";
 import type { Sedel, TimerRad, MaskinRad } from "../../../types/timer-detalj";
 import { LinjeMerke } from "./LinjeStatus";
-import { erLinjeStengt, kortHarLaastLinje, linjeTrykk } from "../../../utils/radStatus";
+import { erLinjeStengt, kortHarLaastLinje, kortStengtNokkel, linjeTrykk } from "../../../utils/radStatus";
 
 /**
  * ORDRE 36b (spec `dagsoversikt-beskrivelse-spec.md` § 2): dagsoversikten i
@@ -499,9 +499,9 @@ export function ProsjektkortDagsoversikt({
     );
   // M2 (S2): kortet har en attestert linje → kortet mister «+» og «Del opp» (paritet med web, B118).
   // M2 RETUR vilkår 3: samme fire linjetyper som web og serveren (`hentKortInnhold`).
-  const kortErStengt = (kortValg: ProsjektKortValg): boolean => {
+  const kortLinjer = (kortValg: ProsjektKortValg) => {
     const n = kortNokkel(kortValg);
-    return kortHarLaastLinje({
+    return {
       timer: raderPaaKort(timerRader, sedelKontekst, kortValg, utenId),
       maskin: maskinRader.filter((m) => kortNokkel(kortForRad(m)) === n),
       tillegg: (tilleggRader ?? []).filter((r) => kortNokkelFor(r, sedelKontekst) === n),
@@ -509,8 +509,9 @@ export function ProsjektkortDagsoversikt({
         const vk = kortFor.vare.get(v.id);
         return vk != null && kortNokkel(vk) === n;
       }),
-    });
+    };
   };
+  const kortErStengt = (kortValg: ProsjektKortValg): boolean => kortHarLaastLinje(kortLinjer(kortValg));
   const startFlytt = (f: Flytt) => {
     setFlyttFeil(null);
     setFlytt(f);
@@ -880,9 +881,10 @@ export function ProsjektkortDagsoversikt({
           </View>
           <Text className="text-sm text-gray-500">{kortHode(valg)}</Text>
         </Pressable>
-        {/* M2 + M1 RETUR 3 (b): stengt kort sier hvorfor «+» mangler og hva arbeideren gjør. */}
+        {/* M2 + M1 RETUR 3 (b): stengt kort sier hvorfor «+» mangler og hva arbeideren gjør.
+            R33-F: returnert dag → teksten sier hva som rettes (`kortStengtNokkel`). */}
         {redigerbar && stengt ? (
-          <Text className="pb-1 text-sm text-gray-500">{t("timer.prosjektkort.kortStengt")}</Text>
+          <Text className="pb-1 text-sm text-gray-500">{t(kortStengtNokkel(sedel.status, kortLinjer(valg)))}</Text>
         ) : null}
         {rader.map((b) => kortLinje(b, valg))}
         {utenTekst ? (

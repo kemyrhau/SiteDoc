@@ -427,6 +427,8 @@
   "timer.prosjektkort.nyttKort": "+ Nowa karta projektu",
   "timer.prosjektkort.ingenKort": "Nie ma jeszcze kart projektów. Wybierz «Nowa karta projektu», aby zarejestrować godziny.",
   "timer.prosjektkort.kortStengt": "Ta karta ma zatwierdzoną linię. Poproś osobę zatwierdzającą o odesłanie danego dnia w celu dodania lub zmiany czegokolwiek.",
+  "timer.prosjektkort.kortStengtReturnert": "Ta karta ma zatwierdzone linie i nie można jej zmienić. Popraw pozostałe karty.",
+  "timer.prosjektkort.kortStengtRett": "Ta karta ma zatwierdzone linie. Popraw pozostałe linie – nie można dodać nowych linii.",
   "timer.prosjektkort.ramme": "Dzisiejszy kadr · {{fra}}–{{til}} · przerwa {{pause}} min",
   "timer.prosjektkort.pauseBaeres": "(prowadzony przez {{kort}})",
   "timer.prosjektkort.sumIDag": "Razem dzisiaj {{registrert}} godz. z {{total}} godz",

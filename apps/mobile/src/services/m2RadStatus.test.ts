@@ -53,6 +53,7 @@ import {
   statusEtterAvvistSending,
   erLinjeStengt,
   kortHarLaastLinje,
+  kortStengtNokkel,
   linjeTrykk,
   linjeMerkeNokkel,
 } from "../utils/radStatus";
@@ -271,10 +272,11 @@ describe("M2 RETUR vilkår 3 — kortet stenges av alle fire linjetyper (paritet
   it("vare", () => expect(kortHarLaastLinje({ ...tom, varer: [{ attestert: true }] })).toBe(true));
   it("kortoversikten og kortskjermen sender alle fire typene", () => {
     const d = lesKilde("src/components/timer-detalj/prosjektkort/ProsjektkortDagsoversikt.tsx");
-    const i = d.indexOf("const kortErStengt = (kortValg: ProsjektKortValg): boolean => {");
+    expect(d).toContain("const kortErStengt = (kortValg: ProsjektKortValg): boolean => kortHarLaastLinje(kortLinjer(kortValg));");
+    const i = d.indexOf("const kortLinjer = (kortValg: ProsjektKortValg) => {");
     expect(i).toBeGreaterThan(-1);
     const blokk = d.slice(i, d.indexOf("};", i));
-    for (const felt of ["return kortHarLaastLinje({", "timer: raderPaaKort(", "maskin: maskinRader.filter(", "tillegg: (tilleggRader ?? []).filter(", "varer: varer.filter(", "const vk = kortFor.vare.get(v.id);", "return vk != null && kortNokkel(vk) === n;"]) {
+    for (const felt of ["return {", "timer: raderPaaKort(", "maskin: maskinRader.filter(", "tillegg: (tilleggRader ?? []).filter(", "varer: varer.filter(", "const vk = kortFor.vare.get(v.id);", "return vk != null && kortNokkel(vk) === n;"]) {
       expect(blokk, felt).toContain(felt);
     }
     expect(lesKilde("app/timer/[id]/kort/[projectId].tsx")).toContain(
@@ -325,7 +327,7 @@ describe("M2 RETUR vilkår 4 — lesevindu på sendt dag (K5) og «Returnert»-m
 describe("M2 + M1 RETUR 3 (b) — stengt kort forklarer hvorfor «+» mangler", () => {
   it("forklaringslinja vises bare på stengt kort som ellers kunne endres, og «+ Vare» skjules der", () => {
     const d = lesKilde("src/components/timer-detalj/prosjektkort/ProsjektkortDagsoversikt.tsx");
-    expect(d).toContain('{redigerbar && stengt ? ( <Text className="pb-1 text-sm text-gray-500">{t("timer.prosjektkort.kortStengt")}</Text> ) : null}');
+    expect(d).toContain('{redigerbar && stengt ? ( <Text className="pb-1 text-sm text-gray-500">{t(kortStengtNokkel(sedel.status, kortLinjer(valg)))}</Text> ) : null}');
     expect(d).toContain('leggTil={redigerbar && !stengt ? t("timer.dagsoversikt.leggTilVare") : undefined}');
   });
   it("nøkkelen finnes i nb og en", () => {
@@ -334,6 +336,41 @@ describe("M2 + M1 RETUR 3 (b) — stengt kort forklarer hvorfor «+» mangler", 
         fs.readFileSync(path.join(__dirname, "..", "..", "..", "..", "packages", "shared", "src", "i18n", `${sp}.json`), "utf8"),
       ) as Record<string, string>;
       expect(json["timer.prosjektkort.kortStengt"]).toMatch(/attest|approv/);
+      expect(json["timer.prosjektkort.kortStengtReturnert"]).toMatch(/attest|approv/);
+      expect(json["timer.prosjektkort.kortStengtRett"]).toMatch(/attest|approv/);
+    }
+  });
+});
+
+describe("R33-F — forklaringslinja på stengt kort skiller sendt og returnert dag", () => {
+  const laast = { timer: [{ attestertStatus: "attestert" }], maskin: [], tillegg: [], varer: [] };
+  const medReturnert = { ...laast, timer: [{ attestertStatus: "attestert" }, { attestertStatus: "returnert" }] };
+  it.each(["draft", "sent", "accepted", null, undefined])("dag %s → teksten fra før (be attestanten sende tilbake)", (st) => {
+    expect(kortStengtNokkel(st, laast)).toBe("timer.prosjektkort.kortStengt");
+    expect(kortStengtNokkel(st, medReturnert)).toBe("timer.prosjektkort.kortStengt");
+  });
+  it("returnert dag, alle linjene på kortet attestert → rett de andre kortene", () => {
+    expect(kortStengtNokkel("returned", laast)).toBe("timer.prosjektkort.kortStengtReturnert");
+    expect(
+      kortStengtNokkel("returned", { timer: [], maskin: [{ attestertStatus: "attestert" }], tillegg: [{ attestertStatus: "erstattet" }], varer: [{ attestert: true }] }),
+    ).toBe("timer.prosjektkort.kortStengtReturnert");
+  });
+  it.each([
+    ["timer returnert", { ...laast, timer: [{ attestertStatus: "attestert" }, { attestertStatus: "returnert" }] }],
+    ["timer ventende", { ...laast, timer: [{ attestertStatus: "attestert" }, { attestertStatus: "pending" }] }],
+    ["maskin", { ...laast, maskin: [{ attestertStatus: "returnert" }] }],
+    ["tillegg", { ...laast, tillegg: [{ attestertStatus: null }] }],
+    ["vare", { ...laast, varer: [{ attestert: false }] }],
+  ])("returnert dag, kortet har en linje som ikke er attestert (%s) → rett linjene her", (_n, linjer) => {
+    expect(kortStengtNokkel("returned", linjer)).toBe("timer.prosjektkort.kortStengtRett");
+  });
+  it("teksten for returnert dag ber ikke attestanten sende dagen tilbake", () => {
+    const json = JSON.parse(
+      fs.readFileSync(path.join(__dirname, "..", "..", "..", "..", "packages", "shared", "src", "i18n", "nb.json"), "utf8"),
+    ) as Record<string, string>;
+    expect(json["timer.prosjektkort.kortStengtReturnert"]).toBe("Kortet har attesterte linjer og kan ikke endres. Rett de andre kortene.");
+    for (const k of ["timer.prosjektkort.kortStengtReturnert", "timer.prosjektkort.kortStengtRett"]) {
+      expect(json[k]).not.toMatch(/sende dagen tilbake/);
     }
   });
 });

@@ -427,6 +427,8 @@
   "timer.prosjektkort.nyttKort": "+ Nauja projekto kortelė",
   "timer.prosjektkort.ingenKort": "Dar nėra projekto kortelių. Norėdami užregistruoti valandas, pasirinkite „Nauja projekto kortelė“.",
   "timer.prosjektkort.kortStengt": "Šioje kortelėje yra patvirtinta eilutė. Paprašykite patvirtintojo atsiųsti dieną atgal ir ką nors pridėti ar pakeisti.",
+  "timer.prosjektkort.kortStengtReturnert": "Šioje kortelėje yra patvirtintų eilučių ir jos pakeisti negalima. Pataisykite kitas korteles.",
+  "timer.prosjektkort.kortStengtRett": "Šioje kortelėje yra patvirtintų eilučių. Čia pataisykite kitas eilutes – naujų eilučių pridėti negalima.",
   "timer.prosjektkort.ramme": "Šiandienos kadras · {{fra}}–{{til}} · pertrauka {{pause}} min",
   "timer.prosjektkort.pauseBaeres": "(vežė {{kort}})",
   "timer.prosjektkort.sumIDag": "Iš viso šiandien {{registrert}} val. iš {{total}} val",

@@ -91,3 +91,28 @@ export function kortHarLaastLinje(linjer: {
     linjer.varer.some((v) => v.attestert === true)
   );
 }
+
+type KortLinjer = Parameters<typeof kortHarLaastLinje>[0];
+
+/**
+ * R33-F (Kenneth 2026-12-03): forklaringslinja på et stengt kort. Er dagen sendt tilbake
+ * (`returned`), er «Be attestanten sende dagen tilbake» feil. Da sier linja hva arbeideren kan:
+ * - kortet har linjer som ikke er attestert → rett dem, men ingen nye linjer (`kortStengtRett`);
+ * - alle linjene på kortet er attestert → rett de andre kortene (`kortStengtReturnert`).
+ * En returnert dag har alltid minst én linje med status «returnert», som ikke er stengt
+ * (`returnerRader` returnerer bare `pending`). Derfor kan et stengt kort selv bære linja som skal rettes.
+ * Andre statuser enn `returned` → teksten fra før.
+ */
+export function kortStengtNokkel(
+  sedelStatus: string | null | undefined,
+  linjer: KortLinjer,
+):
+  | "timer.prosjektkort.kortStengt"
+  | "timer.prosjektkort.kortStengtReturnert"
+  | "timer.prosjektkort.kortStengtRett" {
+  if (sedelStatus !== "returned") return "timer.prosjektkort.kortStengt";
+  const harAapen =
+    [...linjer.timer, ...linjer.maskin, ...linjer.tillegg].some((r) => !erLinjeStengt(r.attestertStatus)) ||
+    linjer.varer.some((v) => v.attestert !== true);
+  return harAapen ? "timer.prosjektkort.kortStengtRett" : "timer.prosjektkort.kortStengtReturnert";
+}

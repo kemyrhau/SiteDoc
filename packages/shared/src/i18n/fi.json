@@ -427,6 +427,8 @@
   "timer.prosjektkort.nyttKort": "+ Uusi projektikortti",
   "timer.prosjektkort.ingenKort": "Ei vielä projektikortteja. Valitse \"Uusi projektikortti\" rekisteröidäksesi tunnit.",
   "timer.prosjektkort.kortStengt": "Tällä kortilla on hyväksytty linja. Pyydä hyväksyjää lähettämään päivä takaisin, jotta voit lisätä tai muuttaa jotain.",
+  "timer.prosjektkort.kortStengtReturnert": "Tässä kortissa on hyväksyttyjä rivejä, eikä sitä voi muuttaa. Korjaa muut kortit.",
+  "timer.prosjektkort.kortStengtRett": "Tällä kortilla on hyväksyttyjä rivejä. Korjaa muut rivit tähän – uusia rivejä ei voi lisätä.",
   "timer.prosjektkort.ramme": "Tämän päivän kehys · {{fra}}–{{til}} · tauko {{pause}} min",
   "timer.prosjektkort.pauseBaeres": "(kuljettaja {{kort}})",
   "timer.prosjektkort.sumIDag": "Yhteensä tänään {{registrert}} h / {{total}} h",
