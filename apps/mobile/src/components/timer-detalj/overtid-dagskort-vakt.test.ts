@@ -46,7 +46,7 @@ describe("VAKTTEST 2026-11-29 (Kenneth: Godkjent steg 1–4 i testpanelet, runde
     expect(dagskortDeler(TIMER)).toBe(true);
   });
   it("mutant: «Lagre» uten deling, deling uten prop-gate eller uten tidsregel oppdages", () => {
-    expect(dagskortDeler(TIMER.replace("lagre(autoOvertidForslag ?? undefined)", "lagre()"))).toBe(false);
+    expect(dagskortDeler(TIMER.replaceAll("lagre(autoOvertidForslag ?? undefined)", "lagre()"))).toBe(false);
     expect(dagskortDeler(TIMER.replace("autoOvertidVedLagring(autoOvertid,", "autoOvertidVedLagring(true,"))).toBe(false);
     // X2: den lagrede raden overses (deler alltid ved redigering).
     expect(dagskortDeler(TIMER.replace("overtidForslag, eksisterendeRad, {", "overtidForslag, null, {"))).toBe(false);

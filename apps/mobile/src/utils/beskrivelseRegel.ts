@@ -92,3 +92,41 @@ export function forsteJobbUtenBeskrivelse<T extends { id: string; beskrivelse: s
   }
   return rader.find((r) => !r.erReise && !harTekst.has(jobb(r.id) ?? r.id)) ?? null;
 }
+
+/** Lagret arbeidsrad på dagen (lokal DB) med datoen den står på. */
+export type LagretBeskrivelseRad = BeskrivelseRadInfo & { dato: string };
+
+/**
+ * RETUR R33-T (simulator, avvik 2): Bekreft dag arver den førende teksten fra rader som
+ * alt er lagret på datoen i samme kombinasjon — Kenneths regel gjelder hele dagen
+ * («første beskrivelse er førende»). Gir nøkkel i `beskrivelsePerKort` → arvet tekst for
+ * kortene der lagrede rader har tekst. Kort i samme forslag arver ikke av hverandre
+ * (ORDRE 24 / T10: «Del til eget kort» har egen tekst).
+ */
+export function arvetKortBeskrivelse(
+  kort: readonly { nokkel: string; dato: string; projectId: string; byggeplassId: string | null }[],
+  lagrede: readonly LagretBeskrivelseRad[],
+  ecoForKort: (nokkel: string) => string | null,
+): Record<string, string> {
+  const ut: Record<string, string> = {};
+  for (const k of kort) {
+    const tekst = forendeBeskrivelse(
+      lagrede.filter((r) => r.dato === k.dato),
+      { projectId: k.projectId, byggeplassId: k.byggeplassId, ecoId: ecoForKort(k.nokkel) },
+    );
+    if (tekst) ut[k.nokkel] = tekst;
+  }
+  return ut;
+}
+
+/** Kortets egen tekst vinner; tomt kort får den arvede (som `beskrivelseSomLagres`). */
+export function medArvetBeskrivelse(
+  egne: Readonly<Record<string, string>> | undefined,
+  arv: Readonly<Record<string, string>>,
+): Record<string, string> {
+  const ut: Record<string, string> = { ...(egne ?? {}) };
+  for (const [nokkel, tekst] of Object.entries(arv)) {
+    if (!(ut[nokkel] ?? "").trim()) ut[nokkel] = tekst;
+  }
+  return ut;
+}

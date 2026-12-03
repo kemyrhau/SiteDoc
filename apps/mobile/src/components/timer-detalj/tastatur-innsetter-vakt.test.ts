@@ -59,8 +59,10 @@ describe("tastatur-innsetter-vakt (timer-detalj)", () => {
 
 /**
  * R33-T (Kenneth 2026-12-03, «Tastaturet skal ikke skjule felt eller Lagre»): skjemaets
- * Lagre står i linja over tastaturet (`TastaturFerdig lagre=…`), og hvert tekstfelt i
- * skjemaet har linja (`inputAccessoryViewID`), så Lagre alltid kan trykkes.
+ * Lagre står i linja over tastaturet, og hvert tekstfelt i skjemaet har linja, så Lagre
+ * alltid kan trykkes. RETUR R33-T (simulator): Fabric kobler en `InputAccessoryView` til
+ * bare ÉN tekstinput med samme `nativeID` — hvert felt har derfor sin egen linje
+ * (`TastaturTekstInput`, unik id), og ingen skjemaer deler en fast id.
  */
 describe("R33-T — Lagre over tastaturet", () => {
   const SKJEMA = [
@@ -76,8 +78,30 @@ describe("R33-T — Lagre over tastaturet", () => {
   ];
   const les = (navn: string) => utenKommentarer(readFileSync(join(DIR, navn), "utf8"));
 
-  it.each(SKJEMA)("%s: TastaturFerdig får skjemaets lagre", (navn) => {
-    expect(les(navn)).toMatch(/<TastaturFerdig\s+lagre=\{/);
+  it.each(SKJEMA)("%s: skjemaets lagre går til hvert felts linje, ingen delt id", (navn) => {
+    const kilde = les(navn);
+    expect(kilde).toMatch(/const tastaturLagre: TastaturLagre \| undefined =/);
+    const felt = kilde.split("<TastaturTekstInput").slice(1).map((b) => b.slice(0, b.indexOf("/>")));
+    expect(felt.length).toBeGreaterThan(0);
+    for (const f of felt) expect(f).toContain("tastaturLagre={tastaturLagre}");
+    // Fast, delt id er feilen fra simulatoren: bare første felt fikk linja.
+    expect(kilde).not.toContain("inputAccessoryViewID={TASTATUR_FERDIG_ID}");
+    expect(kilde).not.toMatch(/<TastaturFerdig[\s>]/);
+  });
+
+  it("Del opp: delradene og «Følger med» får Lagre som prop", () => {
+    expect(les("SplittRadModal.tsx").match(/tastaturLagre=\{tastaturLagre\}/g)?.length).toBeGreaterThanOrEqual(8);
+    expect(les("FolgerMedSeksjon.tsx")).toContain("tastaturLagre={p.tastaturLagre}");
+  });
+
+  it("TastaturTekstInput: egen linje med unik id rett etter feltet; autofokus etter montering (iOS)", () => {
+    const kilde = les("TastaturFerdig.tsx");
+    expect(kilde).toContain("const id = `${TASTATUR_FERDIG_ID}-${useId()}`;");
+    expect(kilde).toMatch(
+      /<TextInput[\s\S]*?inputAccessoryViewID=\{ios \? id : undefined\}\s*\/>\s*\{ios \? <TastaturFerdig id=\{id\}/,
+    );
+    expect(kilde).toContain("autoFocus={ios ? false : autoFocus}");
+    expect(kilde).toMatch(/setTimeout\(\(\) => indre\.current\?\.focus\(\), 0\)/);
   });
 
   it("TastaturFerdig viser Lagre bare med lagre, og lukker tastaturet før lagring", () => {
@@ -98,8 +122,8 @@ describe("R33-T — Lagre over tastaturet", () => {
     const kilde = les(navn);
     const i = kilde.indexOf(kjennetegn);
     expect(i).toBeGreaterThan(0);
-    const tagg = kilde.slice(kilde.lastIndexOf("<TextInput", i), kilde.indexOf("/>", i));
-    expect(tagg).toContain("inputAccessoryViewID={TASTATUR_FERDIG_ID}");
+    const tagg = kilde.slice(kilde.lastIndexOf("<TastaturTekstInput", i), kilde.indexOf("/>", i));
+    expect(tagg).toContain("tastaturLagre={tastaturLagre}");
   });
 
   it("FraTilTidFelt: trykk utenfor tidsvelgeren lagrer valgt tid (første Lagre svelges ikke)", () => {

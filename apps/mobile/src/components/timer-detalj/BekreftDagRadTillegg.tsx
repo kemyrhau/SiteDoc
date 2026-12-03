@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { View, Text, Pressable, Modal, TextInput } from "react-native";
+import { View, Text, Pressable, Modal } from "react-native";
 import { X } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { randomUUID } from "expo-crypto";
@@ -12,7 +12,7 @@ import { hentLokaleVarelinjerForDag } from "../../services/vareforbrukSync";
 import { EquipmentVelgerModal } from "./MaskinSeksjon";
 import { KortVareforbrukModal } from "./KortVareforbrukModal";
 import { TastaturScrollView } from "./TastaturScrollView";
-import { TastaturFerdig, TASTATUR_FERDIG_ID } from "./TastaturFerdig";
+import { TastaturTekstInput, type TastaturLagre } from "./TastaturFerdig";
 import {
   tilleggSynlighet,
   maskinBruddForTillegg,
@@ -286,6 +286,8 @@ function MaskinTimerArk({
   const jobbBrudd = gyldig && !overRad ? maskinBruddForTillegg(grunnlag, [...eksisterende, ny]) : [];
   const brudd = gyldig && (overRad || jobbBrudd.length > 0);
 
+  // R33-T: skjemaets Lagre i linja over hvert tekstfelts tastatur (TastaturTekstInput).
+  const tastaturLagre: TastaturLagre | undefined = { onPress: () => onLeggTil(timer), deaktivert: !gyldig || brudd, tekst: t("handling.leggTil") };
   return (
     <Modal visible={vehicleId != null} transparent animationType="fade" onRequestClose={onLukk}>
       <TastaturScrollView
@@ -294,12 +296,12 @@ function MaskinTimerArk({
       >
         <View className="w-full max-w-md gap-3 rounded-2xl bg-white p-5">
           <Text className="text-base font-semibold text-gray-900">{t("timer.bekreftDag.tillegg.timer")}</Text>
-          <TextInput
+          <TastaturTekstInput
             value={tekst}
             placeholder="0,00"
             onChangeText={setTekst}
             keyboardType="decimal-pad"
-            inputAccessoryViewID={TASTATUR_FERDIG_ID}
+            tastaturLagre={tastaturLagre}
             autoFocus
             className={`rounded-lg border px-3 py-2 text-base ${brudd ? "border-red-400 bg-red-50" : "border-gray-300"}`}
           />
@@ -324,9 +326,6 @@ function MaskinTimerArk({
           </View>
         </View>
       </TastaturScrollView>
-      <TastaturFerdig
-        lagre={{ onPress: () => onLeggTil(timer), deaktivert: !gyldig || brudd, tekst: t("handling.leggTil") }}
-      />
     </Modal>
   );
 }

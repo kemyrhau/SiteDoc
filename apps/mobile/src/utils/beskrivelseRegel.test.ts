@@ -1,10 +1,13 @@
 import { describe, it, expect } from "vitest";
 import {
+  arvetKortBeskrivelse,
   beskrivelseSomLagres,
+  medArvetBeskrivelse,
   forendeBeskrivelse,
   forsteJobbUtenBeskrivelse,
   kreverBeskrivelse,
   type BeskrivelseRadInfo,
+  type LagretBeskrivelseRad,
 } from "./beskrivelseRegel";
 
 /** R33-T (Kenneth 2026-12-03, mobil-timeforing-plan § 3.3): én beskrivelse pr. arbeidsoppgave. */
@@ -74,5 +77,45 @@ describe("forsteJobbUtenBeskrivelse (Send-sperren)", () => {
   });
   it("reise sperrer aldri", () => {
     expect(forsteJobbUtenBeskrivelse([rad("c", null, true)], (id) => kort[id])).toBeNull();
+  });
+});
+
+/** RETUR R33-T (avvik 2): Bekreft dag arver førende tekst fra lagrede rader på datoen. */
+describe("arvetKortBeskrivelse + medArvetBeskrivelse (Bekreft dag)", () => {
+  const lagret = (id: string, over: Partial<LagretBeskrivelseRad> = {}): LagretBeskrivelseRad => ({
+    ...r(id),
+    dato: "2026-12-03",
+    ...over,
+  });
+  const kort = [{ nokkel: "k1", dato: "2026-12-03", projectId: "p1", byggeplassId: "b1" }];
+  const ingenEco = () => null;
+
+  it("lagret rad med tekst i samme kombinasjon samme dag gir arv", () => {
+    const arv = arvetKortBeskrivelse(kort, [lagret("a", { fraTid: "07:00", beskrivelse: "Dv" })], ingenEco);
+    expect(arv).toEqual({ k1: "Dv" });
+  });
+  it("annen dato, annen byggeplass, annet underprosjekt og reise gir ikke arv", () => {
+    const lagrede = [
+      lagret("a", { dato: "2026-12-02", beskrivelse: "I går" }),
+      lagret("b", { byggeplassId: "b2", beskrivelse: "Annen" }),
+      lagret("c", { ecoId: "e1", beskrivelse: "Under" }),
+      lagret("d", { erReise: true, beskrivelse: "Reise" }),
+    ];
+    expect(arvetKortBeskrivelse(kort, lagrede, ingenEco)).toEqual({});
+  });
+  it("kortets underprosjekt må matche", () => {
+    const lagrede = [lagret("a", { ecoId: "e1", beskrivelse: "Under" })];
+    expect(arvetKortBeskrivelse(kort, lagrede, () => "e1")).toEqual({ k1: "Under" });
+  });
+  it("første tekst etter fra-tid er førende", () => {
+    const lagrede = [
+      lagret("a", { fraTid: "12:00", beskrivelse: "Senere" }),
+      lagret("b", { fraTid: "07:00", beskrivelse: "Først" }),
+    ];
+    expect(arvetKortBeskrivelse(kort, lagrede, ingenEco)).toEqual({ k1: "Først" });
+  });
+  it("kortets egen tekst vinner; tomt kort får arv", () => {
+    expect(medArvetBeskrivelse({ k1: "Egen", k2: "  " }, { k1: "Dv", k2: "Dv" })).toEqual({ k1: "Egen", k2: "Dv" });
+    expect(medArvetBeskrivelse(undefined, { k1: "Dv" })).toEqual({ k1: "Dv" });
   });
 });

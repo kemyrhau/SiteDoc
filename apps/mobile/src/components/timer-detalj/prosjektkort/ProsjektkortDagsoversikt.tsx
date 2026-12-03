@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { View, Text, Pressable, Modal, TextInput } from "react-native";
+import { View, Text, Pressable, Modal } from "react-native";
 import { Clock } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { randomUUID } from "expo-crypto";
@@ -93,7 +93,7 @@ import { KortValgModal } from "./KortValgModal";
 import { FravaerKortModal } from "./FravaerKortModal";
 import { skrivKortBeskrivelse } from "./kortBeskrivelse";
 import { BekreftSlettModal } from "./BekreftSlettModal";
-import { TastaturFerdig, TASTATUR_FERDIG_ID } from "../TastaturFerdig";
+import { TastaturTekstInput, type TastaturLagre } from "../TastaturFerdig";
 import type { Sedel, TimerRad, MaskinRad } from "../../../types/timer-detalj";
 import { LinjeMerke } from "./LinjeStatus";
 import { erLinjeStengt, kortHarLaastLinje, kortStengtNokkel, linjeTrykk } from "../../../utils/radStatus";
@@ -953,6 +953,8 @@ export function ProsjektkortDagsoversikt({
   const dagSum = dagSumTimer({ arbeid: sum.arbeid, fravaer: fravaerRader.reduce((a, r) => a + r.timer, 0) });
   const sendTekst = sendKnappTekst(sedel.status, dagSum, sum.reise);
 
+  // R33-T: skjemaets Lagre i linja over hvert tekstfelts tastatur (TastaturTekstInput).
+  const tastaturLagre: TastaturLagre | undefined = undefined;
   return (
     <ProsjektkortKontekst.Provider value={true}>
       {dag.rader.length === 0 && kort.length === 0 && !enkeltProsjekt && (
@@ -1456,12 +1458,12 @@ export function ProsjektkortDagsoversikt({
               <Text className="mb-1 text-sm font-medium text-gray-500">
                 {`${t("timer.mengde")} (${vareValgt.vare.vare.enhet})`}
               </Text>
-              <TextInput
+              <TastaturTekstInput
                 value={vareMengde}
                 onChangeText={setVareMengde}
                 keyboardType="decimal-pad"
                 autoFocus
-                inputAccessoryViewID={TASTATUR_FERDIG_ID}
+                tastaturLagre={tastaturLagre}
                 className="mb-2 rounded-lg border border-gray-300 px-3 py-2 text-base"
               />
               {vareFeil && <Text className="mb-2 text-sm text-amber-700">{vareFeil}</Text>}
@@ -1487,7 +1489,6 @@ export function ProsjektkortDagsoversikt({
               </View>
             </View>
           </View>
-          <TastaturFerdig />
         </Modal>
       )}
 

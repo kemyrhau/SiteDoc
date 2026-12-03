@@ -103,7 +103,7 @@ import { ProsjektFelt } from "./ProsjektVelger";
 import { autoOvertidVedLagring } from "./autoOvertidVedLagring";
 import { FraTilTidFelt } from "./FraTilTidFelt";
 import { VelgerFelt } from "./VelgerFelt";
-import { TastaturFerdig, TASTATUR_FERDIG_ID } from "./TastaturFerdig";
+import { TastaturTekstInput, type TastaturLagre } from "./TastaturFerdig";
 import { EquipmentVelgerModal, EnhetVelgerModal } from "./MaskinSeksjon";
 import { SplittRadModal } from "./SplittRadModal";
 import { KnappMedForklaring } from "../KnappMedForklaring";
@@ -2002,6 +2002,10 @@ export function TimerRadModal({
     if (avvist) setFeil(avvist);
   }
 
+  // R33-T: skjemaets Lagre i linja over hvert tekstfelts tastatur (TastaturTekstInput).
+  const tastaturLagre: TastaturLagre | undefined = lesemodus
+              ? undefined
+              : { onPress: () => lagre(autoOvertidForslag ?? undefined), deaktivert: !kanLagre };
   return (
     <Modal
       visible={true}
@@ -2138,12 +2142,12 @@ export function TimerRadModal({
             <Text className="mb-1 text-sm font-medium text-gray-700">
               {t("timer.felt.antallTimer")} *
             </Text>
-            <TextInput
+            <TastaturTekstInput
               value={timer}
               onChangeText={handterTimerEndret}
               placeholder="0,00"
               keyboardType="decimal-pad"
-              inputAccessoryViewID={TASTATUR_FERDIG_ID}
+              tastaturLagre={tastaturLagre}
               className="rounded-lg border border-gray-300 bg-white px-3 py-3 text-base text-gray-900"
             />
             {normtakGrense && (
@@ -2250,7 +2254,7 @@ export function TimerRadModal({
             <Text className="mb-1 text-sm font-medium text-gray-700">
               {t("timer.felt.radBeskrivelse")}
             </Text>
-            <TextInput
+            <TastaturTekstInput
               ref={beskrivelseRef}
               value={beskrivelse}
               onChangeText={(v) => {
@@ -2258,7 +2262,7 @@ export function TimerRadModal({
                 if (beskrivelseFeil && v.trim()) setBeskrivelseFeil(false);
               }}
               autoFocus={fokusBeskrivelse}
-              inputAccessoryViewID={TASTATUR_FERDIG_ID}
+              tastaturLagre={tastaturLagre}
               placeholder={!erReiseFlagg && forende ? forende : t("timer.radBeskrivelsePlaceholder")}
               multiline
               numberOfLines={3}
@@ -2336,12 +2340,12 @@ export function TimerRadModal({
                           <Text className="mb-1 text-xs text-gray-500">
                             {t("timer.maskinSeksjon.timer")}
                           </Text>
-                          <TextInput
+                          <TastaturTekstInput
                             value={l.timer}
                             onChangeText={(v) => endreMaskinLinje(i, { timer: v })}
                             placeholder="0,00"
                             keyboardType="decimal-pad"
-                            inputAccessoryViewID={TASTATUR_FERDIG_ID}
+                            tastaturLagre={tastaturLagre}
                             className={`rounded-lg border bg-white px-3 py-2 text-base text-gray-900 ${
                               overMaskinHoyst(Number(l.timer.replace(",", ".")) || 0, maskinHoyst[i] ?? null)
                                 ? "border-red-400"
@@ -2358,12 +2362,12 @@ export function TimerRadModal({
                           <Text className="mb-1 text-xs text-gray-500">
                             {t("timer.felt.mengde")}
                           </Text>
-                          <TextInput
+                          <TastaturTekstInput
                             value={l.mengde}
                             onChangeText={(v) => endreMaskinLinje(i, { mengde: v })}
                             placeholder="0,00"
                             keyboardType="decimal-pad"
-                            inputAccessoryViewID={TASTATUR_FERDIG_ID}
+                            tastaturLagre={tastaturLagre}
                             className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-base text-gray-900"
                           />
                         </View>
@@ -2444,13 +2448,6 @@ export function TimerRadModal({
           )}
           </View>
         </TastaturScrollView>
-        <TastaturFerdig
-          lagre={
-            lesemodus
-              ? undefined
-              : { onPress: () => lagre(autoOvertidForslag ?? undefined), deaktivert: !kanLagre }
-          }
-        />
 
         {visLonnsartVelger && (
           <LonnsartVelgerModal

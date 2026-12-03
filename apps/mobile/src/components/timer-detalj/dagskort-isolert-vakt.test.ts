@@ -163,7 +163,9 @@ const DAGSKORT_SEKSJONER = [
 ];
 const inputTagg = (kilde: string, kjennetegn: string) => {
   const i = kilde.indexOf(kjennetegn);
-  return i < 0 ? "" : kilde.slice(kilde.lastIndexOf("<TextInput", i), kilde.indexOf("/>", i));
+  // R33-T RETUR: tekstfelt med egen tastaturlinje er `<TastaturTekstInput` — taggen starter ved nærmeste.
+  const start = Math.max(kilde.lastIndexOf("<TextInput", i), kilde.lastIndexOf("<TastaturTekstInput", i));
+  return i < 0 ? "" : kilde.slice(start, kilde.indexOf("/>", i));
 };
 
 describe("ORDRE 37 — varesøket over tastaturet", () => {

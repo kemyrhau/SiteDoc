@@ -332,6 +332,11 @@ over (serverens krav ved sending) er uendret. Rad-vinduets krav er rettet: før 
 - Send-sperren på prosjektkortet sperrer bare et kort der ingen arbeidsrad har tekst (`forsteJobbUtenBeskrivelse` i
   `ProsjektkortDagsoversikt.tsx`).
 - K5 er endret samtidig (kort-id-spec § 5.5): radens egen tekst bevares.
+- Bekreft dag arver fra rader som alt er lagret på datoen (RETUR R33-T, simulator: et nytt kort i en kombinasjon med
+  lagret «Dv» ble sperret). `hentLagredeArbeidsrader` (`apps/mobile/src/services/lagredeBeskrivelser.ts`) leser
+  dagens arbeidsrader; `arvetKortBeskrivelse` gir den førende teksten pr. kort, og `medArvetBeskrivelse` fyller tomme
+  kort før sperren og skrivingen i `app/timer/bekreft-dag.tsx`. Teksten vises som plassholder. Kort i samme forslag
+  arver ikke av hverandre («Del til eget kort» har egen tekst, kort-id-spec T10).
 - Web er ikke endret (*«Ikke endre web sin måte å registrere timer»*).
 
 ### 3.4 Dagskort-modus — samme føring som web (D1)

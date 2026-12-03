@@ -10,7 +10,6 @@ import {
   Platform,
   Keyboard,
   AppState,
-  InputAccessoryView,
   type TextInput,
 } from "react-native";
 import { useRouter, useLocalSearchParams, useNavigation } from "expo-router";
@@ -43,6 +42,7 @@ import {
   hentReiseKnappLokalt,
   hentLonnsarterLokalt,
   finnLonnsartLokalt,
+  hentReiseLonnsartId,
 } from "../../src/services/timerKatalog";
 import { FravaerKortModal } from "../../src/components/timer-detalj/prosjektkort/FravaerKortModal";
 import {
@@ -108,6 +108,8 @@ import { trpc } from "../../src/lib/trpc";
 import { DatoVelgerFelt } from "../../src/components/DatoVelgerFelt";
 import { formatNorskDato, lokalIsoDato } from "../../src/utils/dato";
 import { BekreftDagBeskrivelse } from "../../src/components/timer-detalj/BekreftDagBeskrivelse";
+import { arvetKortBeskrivelse, medArvetBeskrivelse } from "../../src/utils/beskrivelseRegel";
+import { hentLagredeArbeidsrader } from "../../src/services/lagredeBeskrivelser";
 import { kortMedArbeid, kortMedFlestTimer, arbeidsraderPerKort, foreldreloseBeskrivelser, type BeskrivelseKort } from "../../src/utils/beskrivelseKort";
 import { angreKortDeling, delTilEgetKort, delingsVindu, nyttKortFroe as nyttKortFroeRegel } from "../../src/utils/kortIdForslag";
 import { DelKortModal } from "../../src/components/timer-detalj/DelKortModal";
@@ -184,8 +186,6 @@ function formaterKlokke(d: Date): string {
 }
 const PAUSE_MAKS = 120;
 
-/** RETUR 36c pkt 3: iOS «Ferdig»-linje over tastaturet for «Hva gjorde du i dag?». */
-const TASTATUR_ID = "bekreftDagTastatur";
 
 export default function BekreftDagSkjerm() {
   const { t } = useTranslation();
@@ -529,10 +529,6 @@ export default function BekreftDagSkjerm() {
     (projectId: string) => (beregnet ? kortMedFlestTimer(beregnet.forslag, projectId) : null),
     [beregnet],
   );
-  const manglerNokler = useMemo(
-    () => (beregnet ? manglerBeskrivelse(beregnet.forslag) : []),
-    [beregnet],
-  );
   const raderPerKort = useMemo(
     () => (beregnet ? arbeidsraderPerKort(beregnet.forslag) : new Map<string, never[]>()),
     [beregnet],
@@ -703,6 +699,38 @@ export default function BekreftDagSkjerm() {
       return manuell && k.projectId === prosjektId ? ecoId : null;
     },
     [retting.ecoPerKort, manuell, prosjektId, ecoId],
+  );
+  // RETUR R33-T (avvik 2, Kenneth 2026-12-03: «første beskrivelse er førende» gjelder hele
+  // dagen): et kort uten tekst arver den førende teksten fra rader som alt er lagret på
+  // datoen i samme prosjekt + byggeplass + underprosjekt. Teksten vises i feltet som
+  // plassholder, kortet sperrer ikke Bekreft, og den skrives på kortets rader.
+  const arvetTekst = useMemo(() => {
+    const db = hentDatabase();
+    if (!db || !bruker?.id || !orgId || arbeidKort.length === 0) return {} as Record<string, string>;
+    const lagrede = hentLagredeArbeidsrader(db, {
+      userId: bruker.id,
+      datoer: [...new Set(arbeidKort.map((k) => k.dato))],
+      reiseLonnsartId: hentReiseLonnsartId(orgId),
+    });
+    return arvetKortBeskrivelse(arbeidKort, lagrede, (nokkel) => {
+      const k = arbeidKort.find((x) => x.nokkel === nokkel);
+      return k ? ecoForKort(k) : null;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sendtNonce: les datoen på nytt etter lagring/sending
+  }, [bruker?.id, orgId, arbeidKort, ecoForKort, sendtNonce]);
+  const forslagMedArv = useMemo(
+    () =>
+      beregnet
+        ? {
+            ...beregnet.forslag,
+            beskrivelsePerKort: medArvetBeskrivelse(beregnet.forslag.beskrivelsePerKort, arvetTekst),
+          }
+        : null,
+    [beregnet, arvetTekst],
+  );
+  const manglerNokler = useMemo(
+    () => (forslagMedArv ? manglerBeskrivelse(forslagMedArv) : []),
+    [forslagMedArv],
   );
   // Prosjektbytte nullstiller underprosjektet — men ikke et valg gjenopprettet
   // fra utkastet: grunnlinjen settes først når utkastet er lest.
@@ -995,14 +1023,15 @@ export default function BekreftDagSkjerm() {
       return;
     }
     // ORDRE 36a: påkrevd beskrivelse — sperren står FØR noe skrives.
-    const tomme = manglerBeskrivelse(beregnet.forslag);
+    const tomme = manglerBeskrivelse(forslagMedArv ?? beregnet.forslag);
     if (tomme.length > 0) {
       visTomBeskrivelse(tomme);
       return;
     }
     setLagrer(true);
     try {
-      const { forslag } = beregnet;
+      // RETUR R33-T: kort uten tekst får den arvede (forslagMedArv).
+      const forslag = forslagMedArv ?? beregnet.forslag;
       // UTKAST: debounce nulles FØR Bekreft (en sen lagring skal ikke gjenskape
       // utkastet etter slettingen), og siste retting skrives — stopper Bekreft,
       // står utkastet med det arbeideren så.
@@ -1157,7 +1186,7 @@ export default function BekreftDagSkjerm() {
     } finally {
       setLagrer(false);
     }
-  }, [beregnet, bruker?.id, manuell, laastDato, ecoId, params.arbeidsdagId, lagrer, orgId, erAnsatt, effSluttIso, endLat, endLng, oppdaterTellere, triggerSync, router, t, valgtFirma?.name, tilleggPerRad, visTomBeskrivelse, retting.byggeplassId, sluttIkkeGodkjent, lonnUtlegg, arbeidKort, leggIKo, skrivUtkastNaa, utkastNokkel, fravaerDag]);
+  }, [beregnet, forslagMedArv, bruker?.id, manuell, laastDato, ecoId, params.arbeidsdagId, lagrer, orgId, erAnsatt, effSluttIso, endLat, endLng, oppdaterTellere, triggerSync, router, t, valgtFirma?.name, tilleggPerRad, visTomBeskrivelse, retting.byggeplassId, sluttIkkeGodkjent, lonnUtlegg, arbeidKort, leggIKo, skrivUtkastNaa, utkastNokkel, fravaerDag]);
 
   // A4-grenen (isolert): sedelen for den sendte datoen, for lenken.
   const sendtSedelId = useMemo(() => {
@@ -1267,6 +1296,40 @@ export default function BekreftDagSkjerm() {
     </View>
   ) : (
     <Knapp tekst={t("timer.bekreftDag.ikkeNaa")} onPress={ikkeNaa} sekundaer />
+  );
+
+  // iOS-linja over tastaturet i hvert korts beskrivelsesfelt (egen linje pr. felt, TastaturTekstInput).
+  // R33-T (Kenneth 2026-12-03, «Tastaturet skal ikke skjule felt eller Lagre»): bunnlinjas
+  // Bekreft står også over tastaturet, ved siden av «Ferdig».
+  const tastaturInnhold = (
+    <View className="flex-row gap-2 border-t border-gray-200 bg-gray-100 px-4 py-2">
+      <Pressable
+        onPress={() => Keyboard.dismiss()}
+        className={`min-h-[44px] flex-1 items-center justify-center rounded-lg ${
+          kanBekrefteFraTastatur ? "border border-gray-300 bg-white" : "bg-blue-600"
+        }`}
+      >
+        <Text
+          className={`text-base font-semibold ${kanBekrefteFraTastatur ? "text-gray-800" : "text-white"}`}
+        >
+          {t("handling.ferdig")}
+        </Text>
+      </Pressable>
+      {kanBekrefteFraTastatur ? (
+        <Pressable
+          onPress={() => {
+            Keyboard.dismiss();
+            bekreft();
+          }}
+          disabled={lagrer}
+          className={`min-h-[44px] flex-1 items-center justify-center rounded-lg ${
+            lagrer ? "bg-blue-300" : "bg-blue-600"
+          }`}
+        >
+          <Text className="text-base font-semibold text-white">{t("timer.bekreftDag.bekreft")}</Text>
+        </Pressable>
+      ) : null}
+    </View>
   );
 
   return (
@@ -1557,7 +1620,8 @@ export default function BekreftDagSkjerm() {
                   else beskrivelseFelt.current.delete(k.nokkel);
                 }}
                 onLayout={(e) => beskrivelseY.current.set(k.nokkel, e.nativeEvent.layout.y)}
-                tastaturId={TASTATUR_ID}
+                tastaturInnhold={tastaturInnhold}
+                arvetTekst={arvetTekst[k.nokkel] ?? null}
                 onFokus={() => rullTilBeskrivelse(k.nokkel)}
                 onFeltY={(y) => beskrivelseFeltY.current.set(k.nokkel, y)}
                 onInnholdEndret={() => rullTilBeskrivelse(k.nokkel)}
@@ -1919,40 +1983,6 @@ export default function BekreftDagSkjerm() {
         {tastaturOppe ? <View className="h-[120px]" /> : null}
       </ScrollView>
 
-      {Platform.OS === "ios" ? (
-        <InputAccessoryView nativeID={TASTATUR_ID}>
-          {/* R33-T (Kenneth 2026-12-03, «Tastaturet skal ikke skjule felt eller Lagre»):
-              bunnlinjas Bekreft står også over tastaturet, ved siden av «Ferdig». */}
-          <View className="flex-row gap-2 border-t border-gray-200 bg-gray-100 px-4 py-2">
-            <Pressable
-              onPress={() => Keyboard.dismiss()}
-              className={`min-h-[44px] flex-1 items-center justify-center rounded-lg ${
-                kanBekrefteFraTastatur ? "border border-gray-300 bg-white" : "bg-blue-600"
-              }`}
-            >
-              <Text
-                className={`text-base font-semibold ${kanBekrefteFraTastatur ? "text-gray-800" : "text-white"}`}
-              >
-                {t("handling.ferdig")}
-              </Text>
-            </Pressable>
-            {kanBekrefteFraTastatur ? (
-              <Pressable
-                onPress={() => {
-                  Keyboard.dismiss();
-                  bekreft();
-                }}
-                disabled={lagrer}
-                className={`min-h-[44px] flex-1 items-center justify-center rounded-lg ${
-                  lagrer ? "bg-blue-300" : "bg-blue-600"
-                }`}
-              >
-                <Text className="text-base font-semibold text-white">{t("timer.bekreftDag.bekreft")}</Text>
-              </Pressable>
-            ) : null}
-          </View>
-        </InputAccessoryView>
-      ) : null}
 
       {/* Handlinger */}
       <View className="gap-2 border-t border-gray-200 bg-white p-4">

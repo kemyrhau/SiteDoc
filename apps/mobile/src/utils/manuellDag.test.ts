@@ -520,9 +520,12 @@ describe("RETUR 36c pkt 3 og 4 — kildevakter for Bekreft dag", () => {
   });
 
   it("🔴 pkt 3: «Ferdig» over tastaturet (iOS) og under feltet (Android), tom flate/drag lukker", () => {
-    expect(skjerm()).toContain("<InputAccessoryView nativeID={TASTATUR_ID}>");
-    expect(skjerm()).toContain("tastaturId={TASTATUR_ID}");
-    expect(felt()).toContain('inputAccessoryViewID={Platform.OS === "ios" ? tastaturId : undefined}');
+    // RETUR R33-T: hvert korts felt har egen linje (TastaturTekstInput) — én delt id ga linje
+    // bare på første kort (Fabric).
+    expect(skjerm()).toContain("tastaturInnhold={tastaturInnhold}");
+    expect(felt()).toContain("<TastaturTekstInput");
+    expect(felt()).toContain("tastaturInnhold={tastaturInnhold}");
+    expect(skjerm()).not.toContain("<InputAccessoryView");
     expect(felt()).toContain('Platform.OS === "android" && harFokus && tastaturOppe ? (');
     expect(skjerm()).toContain('keyboardShouldPersistTaps="handled"');
     expect(skjerm()).toContain('keyboardDismissMode="none"');
@@ -557,8 +560,9 @@ describe("RETUR 36c-2 D4 — kildevakter for tastatur i Bekreft dag", () => {
 
   it("🔴 R33-T: Bekreft står over tastaturet bare når bunnlinja viser Bekreft", () => {
     expect(skjerm()).toContain("const kanBekrefteFraTastatur = !alleSendt && !ikkeAnsatt && !tomt;");
-    const i = skjerm().indexOf("<InputAccessoryView nativeID={TASTATUR_ID}>");
-    const tilbehor = skjerm().slice(i, skjerm().indexOf("</InputAccessoryView>", i));
+    const i = skjerm().indexOf("const tastaturInnhold = (");
+    const tilbehor = skjerm().slice(i, skjerm().indexOf("\n  );", i));
+    expect(i).toBeGreaterThan(0);
     expect(tilbehor).toContain("bekreft();");
     expect(tilbehor).toContain('t("timer.bekreftDag.bekreft")');
   });
@@ -1088,4 +1092,22 @@ describe("ORDRE (28) — lønnsart pr. linje før lagring, fravær bruker ikke n
     expect([...ider].sort()).toEqual(["L-gammel-fravaer", L_EGEN, L_SYK].sort());
   });
 
+});
+
+/** RETUR R33-T (avvik 2): Bekreft dag arver førende tekst fra lagrede rader samme dag. */
+describe("RETUR R33-T — Bekreft dag arver fra lagrede rader", () => {
+  const skjerm = () => fs.readFileSync(path.join(__dirname, "../../app/timer/bekreft-dag.tsx"), "utf8");
+  const felt = () => fs.readFileSync(path.join(__dirname, "../components/timer-detalj/BekreftDagBeskrivelse.tsx"), "utf8");
+  it("sperren og skrivestien bruker forslaget med arv", () => {
+    const s = skjerm();
+    expect(s).toContain("hentLagredeArbeidsrader(db,");
+    expect(s).toContain("medArvetBeskrivelse(beregnet.forslag.beskrivelsePerKort, arvetTekst)");
+    expect(s).toContain("manglerBeskrivelse(forslagMedArv)");
+    expect(s).toContain("const tomme = manglerBeskrivelse(forslagMedArv ?? beregnet.forslag);");
+    expect(s).toContain("const forslag = forslagMedArv ?? beregnet.forslag;");
+  });
+  it("arvet tekst vises som plassholder i kortets felt", () => {
+    expect(skjerm()).toContain("arvetTekst={arvetTekst[k.nokkel] ?? null}");
+    expect(felt()).toContain('placeholder={arvetTekst ?? t("timer.bekreftDag.beskrivelse.placeholder")}');
+  });
 });

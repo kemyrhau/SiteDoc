@@ -33,7 +33,7 @@ import { BildeFallback } from "../BildeFallback";
 import type { TilleggRad, Tillegg } from "../../types/timer-detalj";
 import { ProsjektVelgerModal, ProsjektFelt } from "./ProsjektVelger";
 import { VelgerFelt } from "./VelgerFelt";
-import { TastaturFerdig, TASTATUR_FERDIG_ID } from "./TastaturFerdig";
+import { TastaturTekstInput, type TastaturLagre } from "./TastaturFerdig";
 import { SplittRadModal } from "./SplittRadModal";
 import { skrivLonnstillegg } from "../../services/tilleggUtleggSkriv";
 import { useKortLaas, useProsjektkortModus } from "./prosjektkortKontekst";
@@ -632,6 +632,8 @@ export function TilleggRadModal({
     onLagre(valgtProjectId, valgtTilleggId, tall, kommentar.trim() || null);
   }
 
+  // R33-T: skjemaets Lagre i linja over hvert tekstfelts tastatur (TastaturTekstInput).
+  const tastaturLagre: TastaturLagre | undefined = lesemodus ? undefined : { onPress: lagre };
   return (
     <Modal
       visible={true}
@@ -705,11 +707,11 @@ export function TilleggRadModal({
             <Text className="mb-1 text-sm font-medium text-gray-700">
               {t("timer.felt.antall")} *
             </Text>
-            <TextInput
+            <TastaturTekstInput
               value={antall}
               onChangeText={setAntall}
               keyboardType="decimal-pad"
-              inputAccessoryViewID={TASTATUR_FERDIG_ID}
+              tastaturLagre={tastaturLagre}
               className="rounded-lg border border-gray-300 bg-white px-3 py-3 text-base text-gray-900"
             />
           </View>
@@ -718,10 +720,10 @@ export function TilleggRadModal({
             <Text className="mb-1 text-sm font-medium text-gray-700">
               {t("timer.felt.kommentar")}
             </Text>
-            <TextInput
+            <TastaturTekstInput
               value={kommentar}
               onChangeText={setKommentar}
-              inputAccessoryViewID={TASTATUR_FERDIG_ID}
+              tastaturLagre={tastaturLagre}
               multiline
               numberOfLines={3}
               className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-base text-gray-900"
@@ -758,7 +760,6 @@ export function TilleggRadModal({
           )}
           </View>
         </TastaturScrollView>
-        <TastaturFerdig lagre={lesemodus ? undefined : { onPress: lagre }} />
 
         {visVelger && (
           <TilleggVelgerModal

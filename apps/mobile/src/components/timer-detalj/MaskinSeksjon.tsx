@@ -56,7 +56,7 @@ import { useKortLaas } from "./prosjektkortKontekst";
 import { FraTilTidFelt } from "./FraTilTidFelt";
 import { UnderprosjektVelgerModal } from "./TimerSeksjon";
 import { VelgerFelt } from "./VelgerFelt";
-import { TastaturFerdig, TASTATUR_FERDIG_ID } from "./TastaturFerdig";
+import { TastaturTekstInput, type TastaturLagre } from "./TastaturFerdig";
 import { SplittRadModal } from "./SplittRadModal";
 import { RadHandlinger, type RadHandlingerProps } from "./prosjektkort/RadHandlinger";
 import { useAuth } from "../../providers/AuthProvider";
@@ -825,6 +825,8 @@ export function MaskinRadModal({
     );
   }
 
+  // R33-T: skjemaets Lagre i linja over hvert tekstfelts tastatur (TastaturTekstInput).
+  const tastaturLagre: TastaturLagre | undefined = lesemodus ? undefined : { onPress: lagre, deaktivert: !!jobb.bruddTekst };
   return (
     <Modal
       visible={true}
@@ -905,12 +907,12 @@ export function MaskinRadModal({
             <Text className="mb-1 text-sm font-medium text-gray-700">
               {t("timer.felt.antallTimer")} *
             </Text>
-            <TextInput
+            <TastaturTekstInput
               value={timer}
               onChangeText={handterTimerEndret}
               placeholder="0,00"
               keyboardType="decimal-pad"
-              inputAccessoryViewID={TASTATUR_FERDIG_ID}
+              tastaturLagre={tastaturLagre}
               className={`rounded-lg border bg-white px-3 py-3 text-base text-gray-900 ${
                 jobb.bruddTekst ? "border-red-400" : "border-gray-300"
               }`}
@@ -927,12 +929,12 @@ export function MaskinRadModal({
               {t("timer.felt.mengde")}
             </Text>
             <View className="flex-row items-center gap-2">
-              <TextInput
+              <TastaturTekstInput
                 value={mengde}
                 onChangeText={setMengde}
                 placeholder="0,00"
                 keyboardType="decimal-pad"
-                inputAccessoryViewID={TASTATUR_FERDIG_ID}
+                tastaturLagre={tastaturLagre}
                 className="flex-1 rounded-lg border border-gray-300 bg-white px-3 py-3 text-base text-gray-900"
               />
               <VelgerFelt
@@ -998,7 +1000,6 @@ export function MaskinRadModal({
           {handlinger && !lesemodus && <RadHandlinger handlinger={handlinger} />}
           </View>
         </TastaturScrollView>
-        <TastaturFerdig lagre={lesemodus ? undefined : { onPress: lagre, deaktivert: !!jobb.bruddTekst }} />
 
         {visEquipmentVelger && (
           <EquipmentVelgerModal
