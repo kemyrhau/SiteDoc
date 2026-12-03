@@ -22,6 +22,13 @@ De andre vinduene står i [web-timeforing-plan.md](web-timeforing-plan.md) til d
 4. **Et «ja» er smalt.** Et «ja» gjelder bare det som står under «Svarer du ja» og «Forsvinner» i ett spørsmål
    i den faste formen. Et «ja» til en samlet liste er ikke et vedtak.
 
+5. **Web endres ikke; mobilen effektiviseres mot web.** Kenneth 2026-12-03 kl. 01:13: «Ikke endre web sin måte å
+   registrere timer. Det er mobilen vi skal effektivisere og jobbe nærmere web sin registrering».
+6. **Web via testpanelet, mobil fritt.** Kenneth 2026-12-03 kl. 01:14: «Endringer på web skal verifiseres av meg via
+   testpanelet. Timeendring på mobil kan agenten optimalisere». Testagenten måler i hver runde for telefonen antall trykk
+   for å endre og lagre timer, og om vinduer skjules av tastaturet. Kenneth 2026-12-03 kl. 00:25–00:26: «en av de tingene
+   agenten må måle -> tar det unødvendig mange trykk og endre/lagre timer» og «agenten må også måle om vinduer skjules av tastatur».
+
 ## Slik føres fila
 
 - Bare orkestrator skriver eller endrer et vedtak, og bare med Kenneths ord. Koderen endrer bare status.
@@ -208,10 +215,11 @@ Kenneth 2026-11-27: «Varer under maskinen også i attesteringen. -> trengs ikke
 Gjelder web og telefon, begge moduser.
 
 1. Attestanten returnerer bare hele dagen, aldri enkeltlinjer. En prosjektleder med minst én ventende linje på eget prosjekt kan returnere hele dagen.
-    Kenneth 2026-12-03: «det er ikke lov å sende en enkeltlinje … Kun hele dager kan sendes i retur», «2.Hvem kan returnere hele dagen: a».
+    Kenneth 2026-12-02 kl. 16:52 (testpanel runde 28): «ved retur av linjer, må vi returnere hele dagen.» Kenneth 2026-12-03: «det er ikke lov å sende en enkeltlinje … Kun hele dager kan sendes i retur», «2.Hvem kan returnere hele dagen: a».
     ✅ Merget `df54040f` (R33-L), deployet test 2026-12-03, ikke prod: den ene returveien i `apps/api/src/routes/timer/dagsseddel.ts` (kommentar «R33-L del B»).
 2. Når dagen er returnert, åpnes alle linjene for arbeideren, også de attesterte. Attestanten kan ikke attestere, returnere eller gjenåpne linjer på dagen før arbeideren har sendt den på nytt.
     Kenneth 2026-12-03: «3 Attesterte linjer ved retur -> åpne alle linjer slik at arbeideren kan rette opp et dagskort som er feil, selv om det er to attesterte linjer, kan det hende den som attesterte dem gjorde det uten å vite hele bildet» og «Jeg sa at arbeideren skal kunne redigere alla timerader i seddelen før den sendes tilbake til attestator».
+    Detaljsiden sier «Dagen er sendt tilbake til arbeideren for retting.» i stedet for «1 rader venter på attestering». Kenneth 2026-12-03 kl. 22:04: «Godkjent, rett teksten og merge».
     ✅ Merget `df54040f` (R33-L): `dagsseddel.ts` (kommentar «R33-L del A»: `attesterRader`, `returnerRader`, `gjenaapneRader` virker bare på en dag hos attestanten).
     Dager som var returnert før `df54040f`, ryddes én gang: de attesterte linjene settes tilbake til ventende (timer, tillegg og maskin), som ved en ny retur. Kenneth 2026-12-03: «hvis disse radene er et problem slett dem … disse data er ikke viktig … det er testdata», «vedtak: kjør en engangsopprydding, så slipper du å tenke mer på det».
     ✅ Lokaltest og test: alle timedata ble slettet 2026-12-03 (lokalt kl. 20:33, test kl. 20:40, Kenneth «Ja, som foreslått»), før `df54040f`. 🟡 Prod: timedata er ikke slettet; det gjøres bare når Kenneth sier fra.
@@ -222,6 +230,13 @@ Gjelder web og telefon, begge moduser.
     Kenneth 2026-12-03: «nei, la arbeider åpne kortet og be om å få tilsendt dagskortet igjen», «1 begge, 2 begge», deretter «1 merke + teller på web, innboks på telefon · 2 ett steg · 3 valgfri tekst · 4 ja, kan dette være felter som er skjult når de ikke er relevante?.» Svaret på punkt 1 erstatter «1 begge» fordi web ikke har innboks.
     🟡 Kodet på `feat/r33-be-om-retur` @ `e0307853` (w5). Gaten ble stoppet uten dom. Branchen er ikke merget og står på vent til specen er godkjent.
     ❓ «felter som er skjult når de ikke er relevante»: Kenneth spurte. Det er ikke besvart i fast form, og det er ikke avklart hvilke felt det gjelder.
+
+5. En attestert linje er stengt for arbeideren også i dagskort-modus på telefonen.
+    Kenneth 2026-12-02 kl. 23:13: «ja» på «skal en attestert linje også stenges i dagskort-modus på telefonen nå?».
+    ✅ `e1c4ba61` (M2).
+6. På en returnert dag forklarer telefonen et stengt kort: «Kortet har attesterte linjer og kan ikke endres. Rett de andre kortene.», eller «… Rett de andre linjene her – nye linjer kan ikke legges til.» når kortet også har linjer som kan rettes.
+    Kenneth 2026-12-03 kl. 10:35: «Ja, bestill den, vent på R33-T».
+    ✅ Telefonen `b2ff28af` (`kortStengtNokkel` i `apps/mobile/src/utils/radStatus.ts`). Web har ingen slik tekst (spørsmål S6 i `mobil-timer-status.md`).
 
 ## Beskrivelse på timeraden
 
@@ -241,8 +256,34 @@ Gjelder web og telefon, prosjektkort-modus.
 
 1. Arbeideren bestemmer alltid selv Fra og Til. Appen foreslår bare. Når Fra settes, foreslår appen Til ut fra dagsnormen, og arbeideren justerer til riktig tid.
     Kenneth 2026-12-03: «arbeider skal alltid kunne selv bestemme fra til, vi foreslår bare. denne regelen er brutt i denne reprogrammeringen av mobilappen», «jeg skal ha det slik at når et tidspunkt fra settes -> foreslå + dagsnorm», «la arbeider justere til rett tid».
+    Kenneth 2026-12-03 kl. 23:19 om den tomme skjermen: «Denne funksjonen liker jeg ikke. Denne blokerer jo helt arbeiderens egne valg. Hvem har sakt at arbeidet skal vare mer enn 3 timer?» Det finnes ingen 3-timersgrense i koden; skjermen ble tom fordi Fra lå etter Til.
     🔴 Telefonen: Fra etter Til gir 0 timer, og da skjuler `erTomtForslag` (`apps/mobile/src/utils/bekreftDag.ts`) hele redigeringen i `bekreft-dag.tsx`. Arbeideren kan ikke rette tiden. I manuell modus settes Til til firmaets sluttid (`manuellDag.ts`), og `rettSegmentVindu` (`dagsforslag.ts`) sjekker ikke Fra mot Til. Rettingen `fix/r33-fra-til-alltid` @ `3bb42fe6` (w1) er stoppet og står på vent.
     ❓ Hva Til blir når Fra + dagsnormen går forbi midnatt, er ikke vedtatt. Kenneth 2026-12-03 om et forslag som stoppet ved midnatt: «dette har jeg aldri sakt». Det er heller ikke vedtatt om pausen regnes med i forslaget.
+
+2. Bekreft dag har ingen mellomlagring for å fortsette senere.
+    Kenneth 2026-12-03 kl. 23:25–23:27: «[Fortsett senere] -> dette er jo ingen logisk forklaring på hva som skjer», «fortsett sener kan bety -> mellomlagre -> fortsette registrering og lagring senere», «jeg skal ikke ha noe mellomlagre og fortsette senere».
+    🔴 Knappen finnes: `t("timer.bekreftDag.fortsettSenere")` i `apps/mobile/app/timer/bekreft-dag.tsx`, utkastet lagres i `prosjektkort_utkast_local`. Den ble bygget 2026-11-13 (`1499458a`) fordi «Ikke nå» forkastet endringer uten varsel. Hva som skal skje med det arbeideren har fylt ut når hen går ut av Bekreft dag, er spørsmål S1 i `mobil-timer-status.md`.
+3. Forslag om normal dag ved tidlig oppmøte eller sen avslutning bygges ikke nå. Tidene foreslås som i dag.
+    Kenneth 2026-12-03 kl. 22:31–22:34: «hvis arbeideren er på oppmøtested og trykker start dag, og er på oppmøtested og trykker avslutt dag, da er dette en sterk indikator på at dette er rett tid» og «la oss beholde slik det er i dag. men legg dette som en backlogg. jeg må drøfte dette med firma».
+    ✅ Uendret. BACKLOG B124.
+
+## Del opp
+
+1. «Del opp» deler bare tid og maskin. Utlegg og reise flyttes for hånd etterpå.
+    Kenneth 2026-12-02 kl. 17:55: «dette er ok, ingen endring».
+    ✅ Web. Telefonen har ikke «Del opp» ennå (M5 i `mobil-timeforing-plan.md`); den skal følge dette.
+2. Bytter kort B etter «Del opp» prosjekt, følger reisen kortet med de gamle tidene. Kjøretiden regnes ikke om.
+    Kenneth 2026-12-02 kl. 17:55: «dett er også ok.»
+    ✅ Web.
+3. Attestantens «Rediger sedel» står som den er så lenge attestanten kan bruke «Del opp».
+    Kenneth 2026-12-02 kl. 17:55: «dersom attestanten ikke kan bruke del opp -> da må vi se på den på nytt.»
+    ✅ Attestanten har «Del opp» (`20ebb14f`).
+
+## Overtid
+
+1. Timelønn forvalges ikke når overtidsarten mangler. Firmaet må ha overtidsarter med nivå.
+    Kenneth 2026-12-03 kl. 01:00: «Rett testfirmaet» på «Overtid uten art: skal testfirmaet rettes (anbefalt), eller skal Timelønn være forvalgt?».
+    ✅ Testfirma AS rettet på lokaltest. 🔴 Prod-firmaet SITEDOC MYRHAUG hadde 2026-11-26 overtidsarter uten `overtidsnivaa`; da viser telefonens timeradvindu verken deling eller tekst (`mobil-timer-status.md` § 2 rad 9, forslag F5).
 
 ## Dagen som ikke kan avsluttes (telefon)
 

@@ -37,6 +37,8 @@ testpanelet. Timeendring på mobil kan agenten optimalisere»*.
 
 ## 1. Tapte vedtak — Kenneths ord som ikke står i vedtaksfila
 
+> ✅ 2026-12-04: TV1–TV10 og TV12–TV15 er ført i [vedtak-timer-web.md](vedtak-timer-web.md) av orkestrator (Grunnregler 5–6, § Retur av dag 1, 2, 5, 6, § Fra og Til i Bekreft dag 1–3, § Del opp, § Overtid). TV11 («Alle fire») var en bestilling, ikke en regel; R33-T står i FUNKSJONSENDRINGER.
+
 Kilder: orkestrators transkript `20399ade-…jsonl`, også meldinger lagt i kø (`queue-operation`), og testpanelet
 `relay/testrunder/runde-28…37*.json`. Klokkeslett i norsk tid (kildene har UTC, +1 t). Orkestrator fører dem i
 [vedtak-timer-web.md](vedtak-timer-web.md); Fabel har ikke ført dem der.
