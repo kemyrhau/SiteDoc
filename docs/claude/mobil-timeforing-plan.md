@@ -297,7 +297,9 @@ Stengt kort (B118, RETUR vilkår 3): `nyeLinjerPaaStengtKort` lar synken aldri l
 på et kort med attestert linje (som web `krevNyLinjeKortAapen`); linja meldes i `hoppetOver`/`hoppetOverRader`. Ny app speiler straks og sier fra (RETUR 2 D): en linje telefonen hadde
 som ny (`paaServer` ikke satt, timer uten serverversjon) og serveren ikke har, gir dagen PC-ens melding
 `timer.feil.harAttestertLinje` i det gule banneret på prosjektkortet; en linje slettet på PC (R8) gir ingen melding. Eldre app:
-timer speiles straks (V19.9), tillegg og maskin forsvinner ved neste pull, uten tekst. Utlegg og linjer uten kort-id er ikke med.
+timer speiles straks (V19.9), tillegg og maskin forsvinner ved neste pull, uten tekst. Vare (RETUR 3): telefonens vare går via `vareforbruk.opprett` (`apps/api/src/routes/vareforbruk.ts`), som for eierens ikke-kladd-dag
+regner kortet med `vareKortIdForSkriving` eller `nyVareKortId` (regel 3, `services/timer/kortId.ts`) og kaller `krevNyLinjeKortAapen`;
+telefonen viser avvisningen i samme gule banner. Utlegg og linjer uten kort-id er ikke med.
 Statusovergangen sjekkes mot `DAGSSEDDEL_OVERGANGER` (`packages/shared/src/utils/timerStatus.ts`) i `send`, synken,
 `gjenaapneDagsseddel` og telefonens «Send dagen». Avvist svar har `serverStatus`, og telefonen setter dagen tilbake dit.
 Test: `apps/api/src/routes/timer/m2-m1-synk-regler.test.ts`, `fravaer-normtak.integration.test.ts` § M1 og

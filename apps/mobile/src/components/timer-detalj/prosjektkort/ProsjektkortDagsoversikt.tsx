@@ -880,6 +880,10 @@ export function ProsjektkortDagsoversikt({
           </View>
           <Text className="text-sm text-gray-500">{kortHode(valg)}</Text>
         </Pressable>
+        {/* M2 + M1 RETUR 3 (b): stengt kort sier hvorfor «+» mangler og hva arbeideren gjør. */}
+        {redigerbar && stengt ? (
+          <Text className="pb-1 text-sm text-gray-500">{t("timer.prosjektkort.kortStengt")}</Text>
+        ) : null}
         {rader.map((b) => kortLinje(b, valg))}
         {utenTekst ? (
           <Pressable onPress={() => aapneTimer(valg, utenTekst.id, true)} className="min-h-[44px] justify-center">
@@ -920,7 +924,7 @@ export function ProsjektkortDagsoversikt({
                   setVareRadId(null);
                   setVareKort(valg);
                 }}
-                leggTil={redigerbar ? t("timer.dagsoversikt.leggTilVare") : undefined}
+                leggTil={redigerbar && !stengt ? t("timer.dagsoversikt.leggTilVare") : undefined}
               />
             )}
           </>

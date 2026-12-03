@@ -2,7 +2,7 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { prisma } from "@sitedoc/db";
 import { router, protectedProcedure } from "../trpc/trpc";
-import { sikreKortId, vareKortIdForSkriving } from "../services/timer/kortId";
+import { nyVareKortId, sikreKortId, vareKortIdForSkriving } from "../services/timer/kortId";
 import { ecoForTimerad } from "../services/timer/arvTimeradEco";
 import { nokkelFeil } from "../trpc/feilformat";
 import { lesVarerForSpor, skrivSlettespor } from "../services/timer/slettespor";
@@ -604,7 +604,7 @@ export const vareforbrukRouter = router({
         await validerEco(input.externalCostObjectId, organizationId, input.projectId);
       }
 
-      let lagtTilSedel: { id: string; userId: string; organizationId: string } | null = null;
+      let lagtTilSedel: { id: string; userId: string; organizationId: string; status: string } | null = null;
       if (input.dagsseddelId) {
         // T.1 (2026-05-11): DailySheet har ikke lenger projectId. Sjekk i stedet
         // at sedelen tilhører eier-bruker og at minst én rad på sedelen er for
@@ -646,7 +646,8 @@ export const vareforbrukRouter = router({
         }
         lagtTilSedel = sheet;
         // W-B93 runde 28: webens dagskort (`krevTimerad`) legger ikke ny vare på et kort med låst
-        // linje. Telefonens kø sender ikke flagget og er uendret (V0/M1).
+        // linje (oppgitt kort, før valideringene under). Alle eierens veier, også telefonens kø,
+        // sjekkes mot kortet varen havner i før raden skrives (M2 + M1 RETUR 3, under).
         if (input.krevTimerad) await krevNyLinjeKortAapen(ctx.prismaTimer, userId, sheet, [input.kortId]);
       }
 
@@ -688,6 +689,24 @@ export const vareforbrukRouter = router({
           externalCostObjectId,
         },
       });
+
+      // M2 + M1 RETUR 3 (Kenneth 2026-12-02 «Vi mangler dette på telefon»; B118): eieren legger
+      // ingen ny vare på et kort med en attestert linje — heller ikke telefonens kø, som ikke vet
+      // at kortet ble stengt mens den var uten nett. Kortet er det varen faktisk havner i: koblet
+      // vare → timeradens kort, oppgitt id, ellers regel 3 (`nyVareKortId`). Avvisningen
+      // (PRECONDITION_FAILED, `timer.feil.harAttestertLinje`) er permanent for telefonen, som
+      // markerer linja avvist og viser D-banneret (`vareforbrukSync.ts`). Kladd har ingen
+      // attesterte linjer (B118) og slås ikke opp; attestantens vei står som før.
+      if (lagtTilSedel && lagtTilSedel.userId === userId && lagtTilSedel.status !== "draft") {
+        const vareKort =
+          kortId ??
+          (await nyVareKortId(ctx.prismaTimer, lagtTilSedel.id, {
+            projectId: input.projectId,
+            byggeplassId: input.byggeplassId ?? null,
+            externalCostObjectId,
+          }));
+        await krevNyLinjeKortAapen(ctx.prismaTimer, userId, lagtTilSedel, [vareKort]);
+      }
 
       let opprettet;
       try {

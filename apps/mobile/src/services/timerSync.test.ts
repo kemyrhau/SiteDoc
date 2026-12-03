@@ -2147,3 +2147,76 @@ describe("M2 DIAGNOSE — «Returnert» henger ikke igjen etter ny sending (rege
     expect(status(schema.sheetTilleggLocal, "r2-tl")).toBe("returnert");
   });
 });
+
+describe("M2 + M1 RETUR 3 — pullen bruker markøren fra før pushen (delta-pull henter dagen telefonen sendte)", () => {
+  // Rot (DIAGNOSE): push-ok stempler sedelen med telefonens `Date.now()`; markøren (høyeste
+  // `sistSynkronisert`) ble lest etter pushen og gikk forbi serverens `updatedAt`.
+  const SERVER_ENDRET = "2020-01-01T00:00:00.000Z"; // før Date.now() — et telefonstempel ville hoppet over
+  const SERVER_TID = "2020-01-01T00:00:05.000Z";
+  const serverRad = (id: string, attestertStatus: string) => ({
+    id, projectId: "p1", lonnsartId: "l1", aktivitetId: "a1", externalCostObjectId: null, timer: 4,
+    fraTid: "07:00", tilTid: "11:00", beskrivelse: null, byggeplassId: null, pauseMin: 0,
+    attestertStatus, updatedAt: SERVER_ENDRET,
+  });
+  /** Pull som serveren: bare sedler med `updatedAt > sistSynkronisert`. */
+  function klientMedMarkor(sheetId: string) {
+    const siden: Array<string | undefined> = [];
+    const klient = {
+      timer: {
+        dagsseddel: {
+          syncBatch: {
+            mutate: async () => ({
+              resultater: [{
+                clientUuid: sheetId, resultat: "ok",
+                serverData: { id: sheetId, status: "sent", lederKommentar: null, attestertVed: null, updatedAt: SERVER_ENDRET,
+                  rader: [{ id: "m-ny", updatedAt: SERVER_ENDRET }], hoppetOver: [] },
+              }],
+            }),
+          },
+          hentEndringerSiden: {
+            query: async (inp: { sistSynkronisert?: string }) => {
+              siden.push(inp.sistSynkronisert);
+              const med = !inp.sistSynkronisert || Date.parse(inp.sistSynkronisert) < Date.parse(SERVER_ENDRET);
+              return {
+                ...tomtPull,
+                serverTid: SERVER_TID,
+                sedler: med
+                  ? [serverSedel({ id: sheetId, dato: "2026-12-02", status: "sent",
+                      timer: [serverRad("m-att", "attestert"), serverRad("m-ny", "pending")] })]
+                  : [],
+              };
+            },
+          },
+          hentMedId: { query: async () => ({ timer: [] }) },
+        },
+      },
+    } as unknown as Parameters<typeof syncTimer>[0];
+    return { klient, siden };
+  }
+
+  it("🔴 status serveren satte (attestert før pushen, ukjent for telefonen) kommer ned i samme synk", async () => {
+    seedSedel({ id: "sheet-m1", dato: "2026-12-02", status: "sent", syncStatus: "pending" });
+    seedTimerRad("m-att", "sheet-m1", 4, { serverVersjon: "V1" });
+    seedTimerRad("m-ny", "sheet-m1", 2);
+    const { klient, siden } = klientMedMarkor("sheet-m1");
+    await syncTimer(klient, "u1");
+    // Markøren pullen fikk, er den fra FØR pushen (seedet 1000), ikke push-stempelet.
+    expect(siden).toEqual([new Date(1000).toISOString()]);
+    expect(timerRad("m-att")?.attestertStatus).toBe("attestert");
+    // Etter pullen står markøren på serverens tid — neste delta-pull henter ikke dagen på nytt.
+    expect(sedelFor("sheet-m1")?.sistSynkronisert).toBe(Date.parse(SERVER_TID));
+    expect(sedelFor("sheet-m1")?.syncStatus).toBe("synced");
+  });
+
+  it("kontroll: push-ok stempler fortsatt med telefonens tid («siste godtatte push», harUsendteLinjer)", async () => {
+    seedSedel({ id: "sheet-m2", dato: "2026-12-01", status: "sent", syncStatus: "pending" });
+    seedTimerRad("m-ny", "sheet-m2", 2);
+    const foer = Date.now();
+    const { klient } = lagKlientFanger([
+      { clientUuid: "sheet-m2", resultat: "ok",
+        serverData: { id: "sheet-m2", status: "sent", lederKommentar: null, attestertVed: null, updatedAt: SERVER_ENDRET } } as PushResultat,
+    ]);
+    await syncTimer(klient, "u1");
+    expect(sedelFor("sheet-m2")?.sistSynkronisert ?? 0).toBeGreaterThanOrEqual(foer);
+  });
+});

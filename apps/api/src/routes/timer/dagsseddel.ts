@@ -2610,7 +2610,8 @@ async function krevJobbIkkeLaast(
 /**
  * W-B93 RETUR runde 28 (B118: «vi kan ikke redigere et kort uten at vi risikerer å måtte røre et
  * attestert kort»): eieren legger ikke ny linje på et kort som har en låst linje. Gjelder bare en
- * OPPGITT kort-id (web «+» på kortet); uten id står regel 3 uendret (kjent rest, M1). Attestantens
+ * OPPGITT kort-id (web «+» på kortet); uten id står regel 3 uendret (kjent rest, M1). Vare er
+ * unntaket: `vareforbruk.opprett` sender kortet varen havner i (også regel 3, M2 + M1 RETUR 3). Attestantens
  * vei på en annens sendte dag (`sedelForNyLinje`/`krevAttestantNyLinje`) er uendret.
  */
 export async function krevNyLinjeKortAapen(

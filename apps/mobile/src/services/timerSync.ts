@@ -911,6 +911,15 @@ async function kjorTimerSync(
   // forsonet (borte) sedel-id, FØR push-utvalget — så den reddede sedelen er med.
   if (kunSedelId === null) reddForeldreloseUtlegg(db, userId, Date.now());
 
+  // M2 + M1 RETUR 3 (Kenneth 2026-12-02 «Vi mangler dette på telefon»; M2 «status vises fra siste
+  // synk»): pull-markøren leses FØR pushen. Push-ok stempler sedelen med telefonens `Date.now()`
+  // (`sistSynkronisert` er også «siste godtatte push», `harUsendteLinjer` i forsoningSpeil.ts), og
+  // høyeste stempel er markøren — lest etter pushen gikk den forbi serverens `updatedAt` for dagene
+  // pushen nettopp skrev, og for det attestanten endret mellom forrige pull og pushen. Med markøren
+  // fra før henter pullen (`updatedAt > markør`) dem, med alt serveren satte i samme push
+  // (linjestatus, kort-id, «Korrigert av»), og stempler dem med serverens tid.
+  const markorFoerPush = hentSistSynkronisert(userId);
+
   /* ---------------- PUSH: lokale pending → server ----------------- */
   const pendingSedler = db
     .select()
@@ -1298,7 +1307,7 @@ async function kjorTimerSync(
   /* ---------------- PULL: server-endringer → lokal ---------------- */
   // Avslått sletting: sedelen kan være uendret siden forrige pull → hent alt
   // (som ved fersk innlogging) så den kommer tilbake. Sjelden.
-  const sistSynk = avslatteSlettinger.size > 0 ? null : hentSistSynkronisert(userId);
+  const sistSynk = avslatteSlettinger.size > 0 ? null : markorFoerPush;
   try {
     const svar = await medTimeout(
       klient.timer.dagsseddel.hentEndringerSiden.query({

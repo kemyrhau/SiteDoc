@@ -83,3 +83,13 @@ describe("M2 RETUR vilkår 3 — synken legger ingen ny linje på et stengt kort
     expect(SYNK).toContain("for (const id of paaStengtKort.maskin) laastMaskin.add(id)");
   });
 });
+
+describe("M2 + M1 RETUR 3 — ny vare fra telefonens kø på stengt kort (kilde; atferd: m2-synk.integration S3)", () => {
+  const VARE = readFileSync(join(__dirname, "..", "vareforbruk.ts"), "utf8").replace(/\/\/[^\n]*/g, "");
+  const OPPRETT = VARE.slice(VARE.indexOf("  opprett: protectedProcedure"), VARE.indexOf("let opprettet;", VARE.indexOf("  opprett: protectedProcedure")));
+  it("eierens vare (også uten krevTimerad) sjekkes mot kortet varen havner i, før raden skrives", () => {
+    expect(OPPRETT).toContain('if (lagtTilSedel && lagtTilSedel.userId === userId && lagtTilSedel.status !== "draft") {');
+    expect(OPPRETT).toMatch(/kortId \?\?\s+\(await nyVareKortId\(ctx\.prismaTimer, lagtTilSedel\.id, \{/);
+    expect(OPPRETT).toContain("await krevNyLinjeKortAapen(ctx.prismaTimer, userId, lagtTilSedel, [vareKort]);");
+  });
+});

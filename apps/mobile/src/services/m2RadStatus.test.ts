@@ -321,3 +321,19 @@ describe("M2 RETUR vilkår 4 — lesevindu på sendt dag (K5) og «Returnert»-m
     expect(k).toContain("tekst: t(nokkel)");
   });
 });
+
+describe("M2 + M1 RETUR 3 (b) — stengt kort forklarer hvorfor «+» mangler", () => {
+  it("forklaringslinja vises bare på stengt kort som ellers kunne endres, og «+ Vare» skjules der", () => {
+    const d = lesKilde("src/components/timer-detalj/prosjektkort/ProsjektkortDagsoversikt.tsx");
+    expect(d).toContain('{redigerbar && stengt ? ( <Text className="pb-1 text-sm text-gray-500">{t("timer.prosjektkort.kortStengt")}</Text> ) : null}');
+    expect(d).toContain('leggTil={redigerbar && !stengt ? t("timer.dagsoversikt.leggTilVare") : undefined}');
+  });
+  it("nøkkelen finnes i nb og en", () => {
+    for (const sp of ["nb", "en"]) {
+      const json = JSON.parse(
+        fs.readFileSync(path.join(__dirname, "..", "..", "..", "..", "packages", "shared", "src", "i18n", `${sp}.json`), "utf8"),
+      ) as Record<string, string>;
+      expect(json["timer.prosjektkort.kortStengt"]).toMatch(/attest|approv/);
+    }
+  });
+});

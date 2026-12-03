@@ -426,6 +426,7 @@
   "timer.prosjektkort.vareLagre": "Salvesta kaardile",
   "timer.prosjektkort.nyttKort": "+ Uus projektikaart",
   "timer.prosjektkort.ingenKort": "Projektikaarte veel pole. Tundide registreerimiseks valige \"Uus projektikaart\".",
+  "timer.prosjektkort.kortStengt": "Sellel kaardil on kinnitatud rida. Paluge kinnitajal saata päev tagasi, et midagi lisada või muuta.",
   "timer.prosjektkort.ramme": "Tänane kaader · {{fra}}–{{til}} · paus {{pause}} min",
   "timer.prosjektkort.pauseBaeres": "(vedaja: {{kort}})",
   "timer.prosjektkort.sumIDag": "Täna kokku {{registrert}} h / {{total}} h",

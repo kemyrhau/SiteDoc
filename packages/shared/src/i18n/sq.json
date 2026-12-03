@@ -426,6 +426,7 @@
   "timer.prosjektkort.vareLagre": "Regjistro në kartë",
   "timer.prosjektkort.nyttKort": "+ Kartë e re e projektit",
   "timer.prosjektkort.ingenKort": "Nuk ka ende karta projekti. Zgjidhni \"Kartën e re të projektit\" për të regjistruar orët.",
+  "timer.prosjektkort.kortStengt": "Kjo kartë ka një linjë të miratuar. Kërkojini miratuesit të dërgojë ditën për të shtuar ose ndryshuar diçka.",
   "timer.prosjektkort.ramme": "Korniza e sotme · {{fra}}–{{til}} · pushim {{pause}} min",
   "timer.prosjektkort.pauseBaeres": "(e bartur nga {{kort}})",
   "timer.prosjektkort.sumIDag": "Gjithsej sot {{registrert}} orë nga {{total}} orë",
