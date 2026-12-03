@@ -509,6 +509,7 @@
   "timer.ingenGeoForslag": "Keine Projekte in der Nähe",
   "timer.feil.ugyldigInput": "Ungültiger Wert.",
   "timer.feil.linjeAttestert": "Diese Linie ist genehmigt. Bitten Sie den Genehmiger, den Tag zur Bearbeitung zurückzusenden.",
+  "timer.feil.dagHosArbeider": "Der Tag wurde an den Arbeiter zurückgeschickt. Es kann erst genehmigt werden, wenn der Arbeitnehmer es erneut sendet.",
   "timer.feil.eldreEnnGrense": "Arbeitszeitnachweis ist gesperrt – älter als {{grense}} Tage (Unternehmensrichtlinie)",
   "timer.feil.manglerBeskrivelseSend": "Beschreibung fehlt für {{antall}} Job(s) – füllen Sie „Was haben Sie gemacht?“ aus. vor dem Versenden des Tages",
   "timer.feil.fravaerOverNorm": "Abwesenheit überschreitet die tägliche Norm: {{tekst}}",

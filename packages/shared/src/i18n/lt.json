@@ -509,6 +509,7 @@
   "timer.ingenGeoForslag": "Netoliese nėra projektų",
   "timer.feil.ugyldigInput": "Netinkama vertė.",
   "timer.feil.linjeAttestert": "Ši eilutė patvirtinta. Paprašykite patvirtintojo atsiųsti dieną redaguoti.",
+  "timer.feil.dagHosArbeider": "Diena grąžinta darbuotojui. Jis negali būti patvirtintas, kol darbuotojas jo neišsiunčia dar kartą.",
   "timer.feil.eldreEnnGrense": "Laiko žiniaraštis užrakintas – senesnis nei {{grense}} d. (įmonės politika)",
   "timer.feil.manglerBeskrivelseSend": "Trūksta {{antall}} darbo (-ų) aprašymo – užpildykite „Ką tu padarei? prieš išsiunčiant dieną",
   "timer.feil.fravaerOverNorm": "Nebuvimas viršija dienos normą: {{tekst}}",

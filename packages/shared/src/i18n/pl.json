@@ -509,6 +509,7 @@
   "timer.ingenGeoForslag": "Brak projektów w pobliżu",
   "timer.feil.ugyldigInput": "Nieprawidłowa wartość.",
   "timer.feil.linjeAttestert": "Linia ta została zatwierdzona. Poproś osobę zatwierdzającą o odesłanie danego dnia do edycji.",
+  "timer.feil.dagHosArbeider": "Dzień został odesłany pracownikowi. Nie można go zatwierdzić, dopóki pracownik nie wyśle ​​go ponownie.",
   "timer.feil.eldreEnnGrense": "Karta czasu pracy jest zablokowana — starsza niż {{grense}} dni (polityka firmy)",
   "timer.feil.manglerBeskrivelseSend": "Brak opisu w pracy ({{antall}}) — wpisz «Co zrobiłeś?» przed wysłaniem dnia",
   "timer.feil.fravaerOverNorm": "Nieobecność przekracza codzienną normę: {{tekst}}",

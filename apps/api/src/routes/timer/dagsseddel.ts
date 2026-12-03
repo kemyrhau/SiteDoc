@@ -953,6 +953,31 @@ async function krevIkkeEgenSedelPaaId(
 }
 
 /**
+ * R33-L del A (Kenneth 2026-12-03: «hvis en attestant har sendt en dag tilbake til arbeideren. da
+ * er timeraden kun tilgjengelig for arbeideren for redigering på web og telefon»): attestantens
+ * linjehandlinger (`attesterRader`, `returnerRader`, `gjenaapneRader`) virker bare på en dag som
+ * ligger hos attestanten. `attester`/`returner` og rettingene (`utforRedigerSedelRader`,
+ * `krevDelJobbTilgang`, `splittRad`, `flyttTimerRadEco`) krever `sent` fra før.
+ */
+async function krevDagHosAttestant(
+  prismaTimer: PrismaTimerKlient,
+  sheetIder: readonly string[],
+  tillatt: readonly string[],
+): Promise<void> {
+  const sedler = await prismaTimer.dailySheet.findMany({
+    where: { id: { in: Array.from(new Set(sheetIder)) } },
+    select: { status: true },
+  });
+  if (sedler.some((s) => !tillatt.includes(s.status))) {
+    throw nokkelFeil(
+      "PRECONDITION_FAILED",
+      "Dagen er sendt tilbake til arbeideren. Den kan ikke attesteres før arbeideren har sendt den på nytt.",
+      "timer.feil.dagHosArbeider",
+    );
+  }
+}
+
+/**
  * «Del opp» for arbeideren (Kenneth 2026-11-30: «Personlig liker bedre oppdelingen i attestering
  * vininduet»): porten til `delJobb`, `flyttLinjeTilKort` og `angreDelJobb`. Eieren deler eget
  * utkast eller returnerte dag uten attesteringskrav (som `splittRadEier`); alle andre — også en
@@ -11890,6 +11915,7 @@ export const dagsseddelRouter = router({
       // Auth: attesteringsrett per (sedel-firma, prosjekt) — H1.
       await krevAttesteringsrettForRader(ctx.prismaTimer, ctx.userId, alle);
       await krevIkkeEgenSedelPaaId(ctx.prismaTimer, ctx.userId, alle.map((r) => r.sheetId));
+      await krevDagHosAttestant(ctx.prismaTimer, alle.map((r) => r.sheetId), ["sent"]);
 
       const naa = new Date();
       const uniqueSheetIds = Array.from(new Set(alle.map((r) => r.sheetId)));
@@ -12092,6 +12118,7 @@ export const dagsseddelRouter = router({
         ...maskinRader,
       ]);
       await krevIkkeEgenSedelPaaId(ctx.prismaTimer, ctx.userId, alle.map((r) => r.sheetId));
+      await krevDagHosAttestant(ctx.prismaTimer, alle.map((r) => r.sheetId), ["sent"]);
 
       const naa = new Date();
       const uniqueSheetIds = Array.from(new Set(alle.map((r) => r.sheetId)));
@@ -12526,6 +12553,8 @@ export const dagsseddelRouter = router({
         ],
       );
       await krevIkkeEgenSedelPaaId(ctx.prismaTimer, ctx.userId, alle.map((r) => r.sheetId));
+      // En attestert linje på en returnert dag gjenåpnes ikke: dagen er arbeiderens (R33-L).
+      await krevDagHosAttestant(ctx.prismaTimer, alle.map((r) => r.sheetId), ["sent", "accepted"]);
 
       const naa = new Date();
       const sheetIder = [...new Set(alle.map((r) => r.sheetId))];

@@ -509,6 +509,7 @@
   "timer.ingenGeoForslag": "Nuk ka projekte të afërta",
   "timer.feil.ugyldigInput": "Vlera e pavlefshme.",
   "timer.feil.linjeAttestert": "Kjo linjë është miratuar. Kërkojini miratuesit të dërgojë ditën për modifikim.",
+  "timer.feil.dagHosArbeider": "Dita i është kthyer punëtorit. Nuk mund të miratohet derisa punëtori ta dërgojë përsëri.",
   "timer.feil.eldreEnnGrense": "Fleta kohore është e kyçur — më e vjetër se {{grense}} ditë (politika e kompanisë)",
   "timer.feil.manglerBeskrivelseSend": "Mungon përshkrimi në {{antall}} punë - plotësoni «Çfarë bëre?» para dërgimit të ditës",
   "timer.feil.fravaerOverNorm": "Mungesa e kalon normën ditore: {{tekst}}",

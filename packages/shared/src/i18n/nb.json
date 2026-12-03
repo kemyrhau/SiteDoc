@@ -509,6 +509,7 @@
   "timer.ingenGeoForslag": "Ingen prosjekter i nærheten",
   "timer.feil.ugyldigInput": "Ugyldig verdi.",
   "timer.feil.linjeAttestert": "Linja er attestert. Be attestanten sende dagen tilbake for redigering.",
+  "timer.feil.dagHosArbeider": "Dagen er sendt tilbake til arbeideren. Den kan ikke attesteres før arbeideren har sendt den på nytt.",
   "timer.feil.eldreEnnGrense": "Dagsseddel er låst — eldre enn {{grense}} dager (firma-policy)",
   "timer.feil.manglerBeskrivelseSend": "Mangler beskrivelse på {{antall}} jobb(er) — fyll inn «Hva gjorde du?» før dagen sendes",
   "timer.feil.fravaerOverNorm": "Fraværet er over dagsnormen: {{tekst}}",

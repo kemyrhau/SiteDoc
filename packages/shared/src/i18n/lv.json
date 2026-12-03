@@ -509,6 +509,7 @@
   "timer.ingenGeoForslag": "Tuvumā nav projektu",
   "timer.feil.ugyldigInput": "Nederīga vērtība.",
   "timer.feil.linjeAttestert": "Šī līnija ir apstiprināta. Lūdziet apstiprinātāju nosūtīt dienu atpakaļ rediģēšanai.",
+  "timer.feil.dagHosArbeider": "Diena ir nosūtīta atpakaļ strādniekam. To nevar apstiprināt, kamēr darbinieks to nav nosūtījis vēlreiz.",
   "timer.feil.eldreEnnGrense": "Laika lapa ir bloķēta — vecāka par {{grense}} dienām (uzņēmuma politika)",
   "timer.feil.manglerBeskrivelseSend": "Trūkst apraksta par {{antall}} darbu(-iem) — aizpildiet “Ko jūs darījāt?” pirms nosūtīšanas dienā",
   "timer.feil.fravaerOverNorm": "Prombūtne pārsniedz dienas normu: {{tekst}}",

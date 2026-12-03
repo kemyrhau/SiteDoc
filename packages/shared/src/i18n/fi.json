@@ -509,6 +509,7 @@
   "timer.ingenGeoForslag": "Ei lähiprojekteja",
   "timer.feil.ugyldigInput": "Virheellinen arvo.",
   "timer.feil.linjeAttestert": "Tämä rivi on hyväksytty. Pyydä hyväksyjää lähettämään päivä takaisin muokattavaksi.",
+  "timer.feil.dagHosArbeider": "Päivä on lähetetty takaisin työntekijälle. Sitä ei voida hyväksyä ennen kuin työntekijä lähettää sen uudelleen.",
   "timer.feil.eldreEnnGrense": "Aikalomake on lukittu – vanhempi kuin {{grense}} päivää (yrityksen käytäntö)",
   "timer.feil.manglerBeskrivelseSend": "Kuvaus puuttuu {{antall}} työstä – täytä «Mitä teit?» ennen päivän lähettämistä",
   "timer.feil.fravaerOverNorm": "Poissaolo ylittää päivittäisen normin: {{tekst}}",

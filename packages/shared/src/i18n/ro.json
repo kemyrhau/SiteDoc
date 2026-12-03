@@ -509,6 +509,7 @@
   "timer.ingenGeoForslag": "Nu există proiecte în apropiere",
   "timer.feil.ugyldigInput": "Valoare nevalidă.",
   "timer.feil.linjeAttestert": "Această linie este aprobată. Cereți aprobatorului să trimită ziua înapoi pentru editare.",
+  "timer.feil.dagHosArbeider": "Ziua a fost trimisă înapoi muncitorului. Nu poate fi aprobat până când lucrătorul nu îl trimite din nou.",
   "timer.feil.eldreEnnGrense": "Foaia de pontaj este blocată — mai veche de {{grense}} zile (politica companiei)",
   "timer.feil.manglerBeskrivelseSend": "Lipsește descrierea pentru {{antall}} job(e) — completați „Ce ați făcut?” înainte de a trimite ziua",
   "timer.feil.fravaerOverNorm": "Absența depășește norma zilnică: {{tekst}}",

@@ -772,6 +772,7 @@ Skriveveiene (commit 2):
 - `redigerSedelRader` retter radene på stedet: samme id, kort-id og kobling maskin og vare → timerad. Bare endrede og slettede rader får historikkpost.
 - `rettRadFelt` retter ett felt på én ventende rad med de samme kontrollene.
 - `gjenaapneRader` gjør attesterte rader ventende igjen; en ferdig attestert sedel går tilbake til sendt.
+- 🟡 R33-L del A (`feat/r33-l-retur-hel-dag`, Kenneth 2026-12-03 «hvis en attestant har sendt en dag tilbake til arbeideren. da er timeraden kun tilgjengelig for arbeideren for redigering på web og telefon»): `attesterRader` og `returnerRader` krever at dagen er `sent`, `gjenaapneRader` at den er `sent` eller `accepted` (`krevDagHosAttestant` i `dagsseddel.ts`). En returnert dag avvises med `PRECONDITION_FAILED` og nøkkelen `timer.feil.dagHosArbeider`, også når linja står `pending` eller `attestert`. `attester`/`returner` og rettingene krevde `sent` fra før. Test: `apps/api/src/routes/r33l-dag-hos-arbeider.integration.test.ts`. Retur av bare hele dager (del B) venter på Kenneth.
 - `splittRad`/`splittRadEier`: første del beholder timeradens id, og delte maskinrader arver koblingen.
 - R24: en maskin som krever timerad kan ikke stå igjen uten kobling etter en retting.
 - `vareforbruk.oppdater` logger antallet før, og sperrer en vare på attestert timerad.

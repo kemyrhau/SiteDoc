@@ -509,6 +509,7 @@
   "timer.ingenGeoForslag": "Žádné blízké projekty",
   "timer.feil.ugyldigInput": "Neplatná hodnota.",
   "timer.feil.linjeAttestert": "Tato linka je schválena. Požádejte schvalovatele, aby odeslal den zpět k úpravě.",
+  "timer.feil.dagHosArbeider": "Den byl odeslán zpět pracovníkovi. Nemůže být schváleno, dokud jej pracovník znovu nepošle.",
   "timer.feil.eldreEnnGrense": "Časový rozvrh je uzamčen – starší než {{grense}} dní (zásady společnosti)",
   "timer.feil.manglerBeskrivelseSend": "Chybí popis u {{antall}} zakázek – vyplňte «Co jste dělali?» před odesláním dne",
   "timer.feil.fravaerOverNorm": "Absence překračuje denní normu: {{tekst}}",
