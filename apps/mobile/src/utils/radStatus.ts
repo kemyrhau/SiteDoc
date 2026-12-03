@@ -99,8 +99,8 @@ type KortLinjer = Parameters<typeof kortHarLaastLinje>[0];
  * (`returned`), er «Be attestanten sende dagen tilbake» feil. Da sier linja hva arbeideren kan:
  * - kortet har linjer som ikke er attestert → rett dem, men ingen nye linjer (`kortStengtRett`);
  * - alle linjene på kortet er attestert → rett de andre kortene (`kortStengtReturnert`).
- * En returnert dag har alltid minst én linje med status «returnert», som ikke er stengt
- * (`returnerRader` returnerer bare `pending`). Derfor kan et stengt kort selv bære linja som skal rettes.
+ * R33-L del B: en retur åpner alle linjene på dagen (attesterte blir `pending`), så et stengt
+ * kort på en returnert dag finnes bare på dager returnert før del B (da ble attesterte linjer stående).
  * Andre statuser enn `returned` → teksten fra før.
  */
 export function kortStengtNokkel(

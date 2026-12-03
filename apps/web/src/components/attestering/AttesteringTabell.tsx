@@ -19,8 +19,7 @@ import {
 } from "@sitedoc/shared";
 import { trpc } from "@/lib/trpc";
 import { kontorReiseTekst, useKontorNavn } from "@/hooks/useKontorReiseTekst";
-import { formaterNorsk } from "@/lib/timer-rapport-eksport";
-import { formaterMengde, formaterTimer, tallICelle } from "@/lib/tallformat";
+import { formaterTimer, tallICelle } from "@/lib/tallformat";
 import { useTabelloppsett } from "@/hooks/useTabelloppsett";
 import { KolonneVelger } from "@/components/ui/KolonneVelger";
 import {
@@ -175,7 +174,7 @@ interface Props {
   gruppering?: Gruppering;
   /** Lenke til sedelen (dagens «Rediger»-meny). Utelates på detaljsiden, som er sedelen. */
   sedelUrl?: (sheetId: string) => string;
-  /** Returner hele sedelen (firmaet). I prosjektkontekst returneres bare prosjektets linjer. */
+  /** R33-L del B: returner hele dagen — firmaet og prosjektlederen (svar a). */
   onReturnerDag?: (sheetId: string) => void;
   /**
    * Prosjektkontekst (F1, R13): bare linjer på disse prosjektene kan velges og attesteres; linjer
@@ -220,7 +219,6 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
   const [visUke, setVisUke] = useState(false);
   const [valgte, setValgte] = useState<Set<string>>(new Set());
   const [melding, setMelding] = useState<string | null>(null);
-  const [returner, setReturner] = useState<RadIder | null>(null);
   const [gjenaapneDag, setGjenaapneDag] = useState<string | null>(null);
   // w10a (A2): «✎ Rediger jobben» i kortet åpner vinduet for jobbens prosjekt og underprosjekt.
   const [rediger, setRediger] = useState<{ sheetId: string; projectId: string; ecoId: string | null } | null>(null);
@@ -443,7 +441,8 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
         {!laast(sedelFor(kort.sheetId)) && ventende.length > 0 && (
           <>
             {handlingKnapp({ ikon: <Check className="h-4 w-4" />, tekst: t("timer.attestering.tabell.attesterKort"), tittel: sperre ?? undefined, disabled: opptatt || !!sperre, onClick: () => attester(slaaSammen(ventende)), farge: "text-green-700 hover:bg-green-50" })}
-            {handlingKnapp({ ikon: <CornerUpLeft className="h-4 w-4" />, tekst: t("timer.attestering.tabell.returnerKort"), onClick: () => setReturner(slaaSammen(ventende)) })}
+            {/* R33-L del B: retur gjelder hele dagen. Med dagsrad står ↩ der; «Etter prosjekt» har ingen dagsrad, så kortet bærer den. */}
+            {s && handlingKnapp({ ikon: <CornerUpLeft className="h-4 w-4" />, tekst: t("timer.attestering.returnerDag"), onClick: () => onReturnerDag?.(kort.sheetId) })}
           </>
         )}
         {kortGjenaapne(kort)}
@@ -506,7 +505,8 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
                 <Check className="mr-1 h-3.5 w-3.5" />
                 {t("timer.attestering.attester")}
               </Button>
-              {handlingKnapp({ ikon: <CornerUpLeft className="h-4 w-4" />, tekst: t("timer.attestering.tabell.returnerKort"), onClick: () => setReturner(egne.radIder) })}
+              {/* R33-L del B (svar a): én ventende linje på eget prosjekt gir retur av hele dagen. */}
+              {handlingKnapp({ ikon: <CornerUpLeft className="h-4 w-4" />, tekst: t("timer.attestering.returnerDag"), onClick: () => onReturnerDag?.(s.id) })}
             </>
           )}
           {antallRader(attesterte) > 0 &&
@@ -528,7 +528,7 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
               <Check className="mr-1 h-3.5 w-3.5" />
               {t("timer.attestering.attester")}
             </Button>
-            {handlingKnapp({ ikon: <CornerUpLeft className="h-4 w-4" />, tekst: t("timer.attestering.returner"), onClick: () => onReturnerDag?.(s.id) })}
+            {handlingKnapp({ ikon: <CornerUpLeft className="h-4 w-4" />, tekst: t("timer.attestering.returnerDag"), onClick: () => onReturnerDag?.(s.id) })}
           </>
         )}
         {enKort && (laast(s) || egen) && jobbIkon(enKort)}
@@ -1244,7 +1244,6 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
         okTekst={t("handling.ok")}
       />
 
-      {returner && <ReturnerRaderDialog radIder={returner} onLukk={() => setReturner(null)} onFerdig={() => { setReturner(null); oppfrisk(); }} />}
       {gjenaapneDag && <GjenaapneDagDialog sheetId={gjenaapneDag} onLukk={() => setGjenaapneDag(null)} onFerdig={() => { setGjenaapneDag(null); oppfrisk(); }} />}
       {rediger && (
         <RedigerRadModal
@@ -1259,35 +1258,6 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
 }
 
 /* ------------------------------------------------------------------ */
-
-function ReturnerRaderDialog({ radIder, onLukk, onFerdig }: { radIder: RadIder; onLukk: () => void; onFerdig: () => void }) {
-  const { t } = useTranslation();
-  const [kommentar, setKommentar] = useState("");
-  const [feil, setFeil] = useState<string | null>(null);
-  const returner = trpc.timer.dagsseddel.returnerRader.useMutation({
-    onSuccess: (_d: unknown) => onFerdig(),
-    onError: (e: { message: string }) => setFeil(e.message),
-  });
-  return (
-    <Modal open onClose={onLukk} title={t("timer.attestering.returnerTittel")}>
-      <form
-        onSubmit={(e) => { e.preventDefault(); if (kommentar.trim()) returner.mutate({ radIder, kommentar: kommentar.trim() }); }}
-        className="space-y-4"
-      >
-        <p className="text-sm text-gray-600">{t("timer.attestering.tabell.returnerLinjer", { count: antallRader(radIder) })}</p>
-        <div>
-          <label className="mb-1 block text-sm font-medium text-gray-700">{t("timer.attestering.kommentar")}</label>
-          <textarea value={kommentar} onChange={(e) => setKommentar(e.target.value)} rows={4} placeholder={t("timer.attestering.kommentarPlaceholder")} className="w-full rounded border border-gray-300 px-3 py-2 text-sm" autoFocus required />
-        </div>
-        {feil && <p className="text-sm text-red-600">{feil}</p>}
-        <div className="flex justify-end gap-3 pt-2">
-          <Button type="button" variant="secondary" onClick={onLukk}>{t("handling.avbryt")}</Button>
-          <Button type="submit" disabled={returner.isPending || !kommentar.trim()}>{returner.isPending ? t("handling.lagrer") : t("timer.attestering.returner")}</Button>
-        </div>
-      </form>
-    </Modal>
-  );
-}
 
 /** Gjenåpne hele sedelen — samme vindu og samme kall som i dag (HM52). */
 function GjenaapneDagDialog({ sheetId, onLukk, onFerdig }: { sheetId: string; onLukk: () => void; onFerdig: () => void }) {

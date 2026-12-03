@@ -6338,5 +6338,9 @@
   "prosjekt.tilgangEtterOpprett.avdeling_many": "{{count}} med regel «Prosjekter i egen avdeling» ble ikke lagt til (krever prosjekt–avdeling-kobling)",
   "prosjekt.tilgangEtterOpprett.avdeling_other": "{{count}} med regel «Prosjekter i egen avdeling» ble ikke lagt til (krever prosjekt–avdeling-kobling)",
   "prosjekt.modulIkkeAktivert.tittel": "Modulen er ikke aktivert på dette prosjektet",
-  "prosjekt.modulIkkeAktivert.beskrivelse": "Siden er bare tilgjengelig når modulen er slått på for prosjektet."
+  "prosjekt.modulIkkeAktivert.beskrivelse": "Siden er bare tilgjengelig når modulen er slått på for prosjektet.",
+  "timer.attestering.returnerDag": "Returner dagen",
+  "timer.attestering.returnerDagBeskrivelse": "Hele dagen går tilbake til den ansatte, også linjer som er attestert. Attesteringen på dem nullstilles. Skriv hva som må rettes — den ansatte ser kommentaren og sender dagen på nytt.",
+  "timer.attestering.tabell.hjelp.retur": "↩ sender alltid hele dagen tilbake til den ansatte, også linjer som er attestert — attesteringen på dem nullstilles, og den ansatte kan rette hele dagskortet. Du kan returnere dagen når du har minst én linje som venter på deg.",
+  "timer.feil.returHeleDagen": "Bare hele dager kan sendes tilbake. Velg alle linjene, eller oppdater appen."
 }

@@ -6338,5 +6338,9 @@
   "prosjekt.tilgangEtterOpprett.avdeling_many": "{{count}} reegliga \"Oma osakonna projektid\" ei lisatud (vajab projekti ja osakonna linki)",
   "prosjekt.tilgangEtterOpprett.avdeling_other": "{{count}} reegliga \"Oma osakonna projektid\" ei lisatud (vajab projekti ja osakonna linki)",
   "prosjekt.modulIkkeAktivert.tittel": "Moodul ei ole selles projektis aktiveeritud",
-  "prosjekt.modulIkkeAktivert.beskrivelse": "See leht on saadaval ainult siis, kui moodul on projekti jaoks sisse lülitatud."
+  "prosjekt.modulIkkeAktivert.beskrivelse": "See leht on saadaval ainult siis, kui moodul on projekti jaoks sisse lülitatud.",
+  "timer.attestering.returnerDag": "Päev tagasi",
+  "timer.attestering.returnerDagBeskrivelse": "Terve päev läheb töötajale tagasi, sealhulgas read, mis on kinnitatud. Nende heakskiit lähtestatakse. Kirjutage, mis vajab parandamist — töötaja näeb kommentaari ja saadab päeva uuesti.",
+  "timer.attestering.tabell.hjelp.retur": "↩ saadab alati töötajale tagasi terve päeva, sh kinnitatud read – nende kinnitus lähtestatakse ning töötaja saab parandada terve päeva kaarti. Saate tagastada päeval, mil teid ootab vähemalt üks rida.",
+  "timer.feil.returHeleDagen": "Tagasi saab saata ainult terveid päevi. Valige kõik read või värskendage rakendust."
 }

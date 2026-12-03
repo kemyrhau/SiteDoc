@@ -6338,5 +6338,9 @@
   "prosjekt.tilgangEtterOpprett.avdeling_many": "{{count}} with the rule “Projects in own department” were not added (requires a project–department link)",
   "prosjekt.tilgangEtterOpprett.avdeling_other": "{{count}} with the rule “Projects in own department” were not added (requires a project–department link)",
   "prosjekt.modulIkkeAktivert.tittel": "The module is not enabled on this project",
-  "prosjekt.modulIkkeAktivert.beskrivelse": "This page is only available when the module is turned on for the project."
+  "prosjekt.modulIkkeAktivert.beskrivelse": "This page is only available when the module is turned on for the project.",
+  "timer.attestering.returnerDag": "Return the day",
+  "timer.attestering.returnerDagBeskrivelse": "The whole day goes back to the employee, including lines that are approved. Their approval is reset. Write what needs to be corrected — the employee sees the comment and sends the day again.",
+  "timer.attestering.tabell.hjelp.retur": "↩ always sends the whole day back to the employee, including approved lines — their approval is reset, and the employee can correct the whole day card. You can return the day when at least one line is waiting for you.",
+  "timer.feil.returHeleDagen": "Only whole days can be sent back. Select all the lines, or update the app."
 }

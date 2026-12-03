@@ -6338,5 +6338,9 @@
   "prosjekt.tilgangEtterOpprett.avdeling_many": "{{count}} mit der Regel „Projekte in eigener Abteilung“ wurden nicht hinzugefügt (erfordert einen Link zwischen Projekt und Abteilung)",
   "prosjekt.tilgangEtterOpprett.avdeling_other": "{{count}} mit der Regel „Projekte in eigener Abteilung“ wurden nicht hinzugefügt (erfordert einen Link zwischen Projekt und Abteilung)",
   "prosjekt.modulIkkeAktivert.tittel": "Das Modul ist für dieses Projekt nicht aktiviert",
-  "prosjekt.modulIkkeAktivert.beskrivelse": "Diese Seite ist nur verfügbar, wenn das Modul für das Projekt eingeschaltet ist."
+  "prosjekt.modulIkkeAktivert.beskrivelse": "Diese Seite ist nur verfügbar, wenn das Modul für das Projekt eingeschaltet ist.",
+  "timer.attestering.returnerDag": "Geben Sie den Tag zurück",
+  "timer.attestering.returnerDagBeskrivelse": "Der gesamte Tag geht an den Mitarbeiter zurück, inklusive der genehmigten Zeilen. Ihre Zustimmung wird zurückgesetzt. Schreiben Sie, was korrigiert werden muss – der Mitarbeiter sieht den Kommentar und sendet den Tag erneut.",
+  "timer.attestering.tabell.hjelp.retur": "↩ sendet immer den gesamten Tag an den Mitarbeiter zurück, einschließlich genehmigter Zeilen – seine Genehmigung wird zurückgesetzt und der Mitarbeiter kann die Karte für den gesamten Tag korrigieren. Sie können an dem Tag zurückkehren, an dem mindestens eine Zeile auf Sie wartet.",
+  "timer.feil.returHeleDagen": "Es können nur ganze Tage zurückgesendet werden. Wählen Sie alle Zeilen aus oder aktualisieren Sie die App."
 }

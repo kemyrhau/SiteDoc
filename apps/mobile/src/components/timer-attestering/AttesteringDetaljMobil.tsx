@@ -121,6 +121,9 @@ export function AttesteringDetaljMobil({
 
   const antallValgt = valgteTimer.size + valgteTillegg.size + valgteMaskin.size;
   const kanHandle = sheet?.status === "sent" && antallValgt > 0;
+  // R33-L del B: retur gjelder hele dagen og avhenger ikke av avkryssingen — serveren krever
+  // minst én ventende linje (og attestrett på minst én av dem).
+  const kanReturnere = sheet?.status === "sent" && counters.pending > 0;
   // Sedelen kan attesteres, men ingen rad er huket av → forklar det under raden.
   const ingenRadValgt = sheet?.status === "sent" && antallValgt === 0;
   const totaltimer = timerRader.reduce((acc, r) => acc + tilTall(r.timer), 0);
@@ -386,13 +389,13 @@ export function AttesteringDetaljMobil({
         <View className="flex-row gap-2">
           <Pressable
             onPress={() => setReturnerVises(true)}
-            disabled={!kanHandle}
+            disabled={!kanReturnere}
             className="flex-1 flex-row items-center justify-center gap-2 rounded-lg border border-red-300 bg-white py-3 active:bg-red-50 disabled:opacity-40"
-            style={!kanHandle ? { opacity: 0.4 } : undefined}
+            style={!kanReturnere ? { opacity: 0.4 } : undefined}
           >
             <RotateCcw size={16} color="#dc2626" />
             <Text className="text-base font-medium text-red-600">
-              {t("timer.attestering.radValg.returnerValgte")}
+              {t("timer.attestering.returnerDag")}
             </Text>
           </Pressable>
           <Pressable
@@ -417,11 +420,7 @@ export function AttesteringDetaljMobil({
 
       {returnerVises && (
         <ReturnerModal
-          radIder={{
-            timerIder: Array.from(valgteTimer),
-            tilleggIder: Array.from(valgteTillegg),
-            maskinIder: Array.from(valgteMaskin),
-          }}
+          sheetId={sheetId}
           onLukket={() => {
             setReturnerVises(false);
             router.replace(tilbakeRute);

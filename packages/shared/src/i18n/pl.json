@@ -6338,5 +6338,9 @@
   "prosjekt.tilgangEtterOpprett.avdeling_many": "Nie dodano {{count}} pracowników z regułą „Projekty we własnym dziale” (wymagane powiązanie projekt–dział)",
   "prosjekt.tilgangEtterOpprett.avdeling_other": "Nie dodano {{count}} pracownika z regułą „Projekty we własnym dziale” (wymagane powiązanie projekt–dział)",
   "prosjekt.modulIkkeAktivert.tittel": "Moduł nie jest włączony w tym projekcie",
-  "prosjekt.modulIkkeAktivert.beskrivelse": "Ta strona jest dostępna tylko wtedy, gdy moduł jest włączony dla projektu."
+  "prosjekt.modulIkkeAktivert.beskrivelse": "Ta strona jest dostępna tylko wtedy, gdy moduł jest włączony dla projektu.",
+  "timer.attestering.returnerDag": "Zwróć dzień",
+  "timer.attestering.returnerDagBeskrivelse": "Cały dzień wraca do pracownika, łącznie z zatwierdzonymi liniami. Ich zatwierdzenie zostało zresetowane. Napisz, co należy poprawić — pracownik widzi komentarz i wysyła dzień ponownie.",
+  "timer.attestering.tabell.hjelp.retur": "↩ zawsze odsyła pracownikowi cały dzień, łącznie z zatwierdzonymi liniami – ich zatwierdzenie zostaje zresetowane, a pracownik może poprawić kartę całodobową. Możesz zwrócić dzień, w którym czeka na Ciebie przynajmniej jedna linia.",
+  "timer.feil.returHeleDagen": "Zwrotowi można odesłać tylko całe dni. Wybierz wszystkie linie lub zaktualizuj aplikację."
 }

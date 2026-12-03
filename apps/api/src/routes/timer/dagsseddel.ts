@@ -953,6 +953,105 @@ async function krevIkkeEgenSedelPaaId(
 }
 
 /**
+ * R33-L del B (Kenneth 2026-12-03: «det er ikke lov å sende en enkeltlinje … Kun hele dager kan
+ * sendes i retur», «Hvem kan returnere hele dagen: a», «Attesterte linjer ved retur -> åpne alle
+ * linjer slik at arbeideren kan rette opp et dagskort som er feil»): den ene returveien.
+ * - Dagen må være `sent` og ha minst én ventende linje.
+ * - Rett (svar a): attestanten må ha attesteringsrett på MINST ÉN ventende linje — prosjektlederen
+ *   returnerer da hele dagen, også linjene på andre prosjekter. Firmagrensen holdes av
+ *   `krevAttesteringsrett`.
+ * - Alle attesterte linjer åpnes (`pending`, attestant og tidspunkt nullstilles). Sporet står:
+ *   hver åpnet linje får en historikkpost (`hendelse: gjenaapnet`, `aarsak: retur`) med
+ *   attestant og tidspunkt i snapshotet, og dagen får en Activity `returner_dag`.
+ * - Ventende linjer står `pending`; dagen får `returned` og lederens kommentar.
+ */
+async function returnerHeleDagen(ctx: InnloggetCtx, sheetId: string, kommentar: string) {
+  const pt = ctx.prismaTimer;
+  const sheet = await pt.dailySheet.findUnique({
+    where: { id: sheetId },
+    select: { id: true, userId: true, organizationId: true, status: true },
+  });
+  if (!sheet) throw new TRPCError({ code: "NOT_FOUND" });
+  if (sheet.status !== "sent") {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: `Kun innsendte dagssedler kan returneres (status: ${sheet.status})`,
+    });
+  }
+  const iDagen = { sheetId, attestertStatus: { not: "erstattet" } };
+  const [timer, tillegg, maskin] = await Promise.all([
+    pt.sheetTimer.findMany({ where: iDagen }),
+    pt.sheetTillegg.findMany({ where: iDagen }),
+    pt.sheetMachine.findMany({ where: iDagen }),
+  ]);
+  const venter = (r: { attestertStatus: string | null }) => r.attestertStatus === "pending";
+  const ventende = [
+    ...timer.filter(venter).map((r) => ({ sheetId, projectId: r.projectId, erReise: r.erReise })),
+    ...tillegg.filter(venter).map((r) => ({ sheetId, projectId: r.projectId, tilleggUtenProsjekt: r.projectId === null })),
+    ...maskin.filter(venter).map((r) => ({ sheetId, projectId: r.projectId })),
+  ];
+  if (ventende.length === 0) {
+    throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Dagen har ingen linjer som venter på attestering" });
+  }
+  // Svar a: rett på minst én ventende linje holder.
+  let nektet: unknown = null;
+  let harRett = false;
+  for (const rad of ventende) {
+    try {
+      await krevAttesteringsrettForRader(pt, ctx.userId, [rad]);
+      harRett = true;
+      break;
+    } catch (e) {
+      if (!(e instanceof TRPCError) || e.code !== "FORBIDDEN") throw e;
+      nektet = e;
+    }
+  }
+  if (!harRett) throw nektet;
+  await krevIkkeEgenSedel(ctx.userId, [sheet]);
+
+  const attestert = (r: { attestertStatus: string | null }) => r.attestertStatus === "attestert";
+  const aapnes = { timer: timer.filter(attestert), tillegg: tillegg.filter(attestert), maskin: maskin.filter(attestert) };
+  const naa = new Date();
+  const spor = (radType: "timer" | "tillegg" | "maskin", rad: { id: string; sheetId: string; parentRadId: string | null }) => {
+    const post = byggHistorikkPost(radType, rad, ctx.userId, naa);
+    return { ...post, snapshot: { ...(post.snapshot as Prisma.JsonObject), hendelse: HISTORIKK_HENDELSE_GJENAAPNET, aarsak: "retur" } };
+  };
+  const ider = (l: { id: string }[]) => ({ id: { in: l.map((r) => r.id) } });
+  const tilbake = { attestertStatus: "pending", attestertAvUserId: null, attestertVed: null };
+  await pt.$transaction(async (tx) => {
+    const poster = [
+      ...aapnes.timer.map((r) => spor("timer", r)),
+      ...aapnes.tillegg.map((r) => spor("tillegg", r)),
+      ...aapnes.maskin.map((r) => spor("maskin", r)),
+    ];
+    if (poster.length > 0) await tx.sheetRadHistorikk.createMany({ data: poster });
+    await tx.sheetTimer.updateMany({ where: ider(aapnes.timer), data: tilbake });
+    await tx.sheetTillegg.updateMany({ where: ider(aapnes.tillegg), data: tilbake });
+    await tx.sheetMachine.updateMany({ where: ider(aapnes.maskin), data: tilbake });
+    await tx.dailySheet.update({
+      where: { id: sheetId },
+      data: { status: "returned", lederKommentar: kommentar.trim(), attestertAvUserId: null, attestertVed: null },
+    });
+  });
+  await prisma.activity.create({
+    data: {
+      actorUserId: ctx.userId,
+      organizationId: sheet.organizationId,
+      targetType: "DailySheet",
+      targetId: sheetId,
+      action: "returner_dag",
+      payload: {
+        sedelEier: sheet.userId,
+        aapnedeTimerIder: aapnes.timer.map((r) => r.id),
+        aapnedeTilleggIder: aapnes.tillegg.map((r) => r.id),
+        aapnedeMaskinIder: aapnes.maskin.map((r) => r.id),
+      },
+    },
+  });
+  return pt.dailySheet.findUniqueOrThrow({ where: { id: sheetId } });
+}
+
+/**
  * R33-L del A (Kenneth 2026-12-03: «hvis en attestant har sendt en dag tilbake til arbeideren. da
  * er timeraden kun tilgjengelig for arbeideren for redigering på web og telefon»): attestantens
  * linjehandlinger (`attesterRader`, `returnerRader`, `gjenaapneRader`) virker bare på en dag som
@@ -11840,9 +11939,10 @@ export const dagsseddelRouter = router({
   // ============================================================================
   //  T7-2b1 — Per-rad-attestering (2026-05-14)
   //
-  //  attesterRader / returnerRader er primær-mutations. attester / returner
-  //  beholdes som thin wrappers for bakoverkompatibilitet (eldre mobil-app
-  //  fortsetter å fungere) — fjernes ~1 uke etter klient-migrering.
+  //  attesterRader er primær-mutation for attestering; `attester` beholdes som tynn wrapper.
+  //  R33-L del B: retur gjelder alltid hele dagen. `returner` (sheetId) er den ene returveien;
+  //  `returnerRader` står for eldre apper og godtar bare et utvalg som dekker alle ventende
+  //  linjer på dagene det berører (ellers `timer.feil.returHeleDagen`).
   //
   //  Per-rad-status lever på SheetTimer/SheetTillegg/SheetMachine.attestertStatus
   //  ("pending" | "attestert" | "returnert"). Sedel-status på DailySheet.status
@@ -12120,45 +12220,28 @@ export const dagsseddelRouter = router({
       await krevIkkeEgenSedelPaaId(ctx.prismaTimer, ctx.userId, alle.map((r) => r.sheetId));
       await krevDagHosAttestant(ctx.prismaTimer, alle.map((r) => r.sheetId), ["sent"]);
 
-      const naa = new Date();
+      // R33-L del B: bare hele dager returneres. Eldre apper sender de avkryssede linjene (som
+      // standard alle ventende). Mangler én ventende linje på dagen, avvises kallet.
       const uniqueSheetIds = Array.from(new Set(alle.map((r) => r.sheetId)));
-
-      await ctx.prismaTimer.$transaction([
-        ctx.prismaTimer.sheetTimer.updateMany({
-          where: { id: { in: timerIder } },
-          data: {
-            attestertStatus: "returnert",
-            attestertAvUserId: ctx.userId,
-            attestertVed: naa,
-          },
-        }),
-        ctx.prismaTimer.sheetTillegg.updateMany({
-          where: { id: { in: tilleggIder } },
-          data: {
-            attestertStatus: "returnert",
-            attestertAvUserId: ctx.userId,
-            attestertVed: naa,
-          },
-        }),
-        ctx.prismaTimer.sheetMachine.updateMany({
-          where: { id: { in: maskinIder } },
-          data: {
-            attestertStatus: "returnert",
-            attestertAvUserId: ctx.userId,
-            attestertVed: naa,
-          },
-        }),
-        // En returnert rad = sedelen må tilbake til arbeider for rettelse.
-        // Pending-rader på samme sedel forblir pending — håndteres ved
-        // re-attestering etter at arbeider sender på nytt.
-        ctx.prismaTimer.dailySheet.updateMany({
-          where: { id: { in: uniqueSheetIds } },
-          data: {
-            status: "returned",
-            lederKommentar: input.kommentar.trim(),
-          },
-        }),
-      ]);
+      const valgt = new Set(alle.map((r) => r.id));
+      const iDagene = { where: { sheetId: { in: uniqueSheetIds }, attestertStatus: "pending" }, select: { id: true } };
+      const ventendeIDagene = (
+        await Promise.all([
+          ctx.prismaTimer.sheetTimer.findMany(iDagene),
+          ctx.prismaTimer.sheetTillegg.findMany(iDagene),
+          ctx.prismaTimer.sheetMachine.findMany(iDagene),
+        ])
+      ).flat();
+      if (ventendeIDagene.some((r) => !valgt.has(r.id))) {
+        throw nokkelFeil(
+          "PRECONDITION_FAILED",
+          "Bare hele dager kan sendes tilbake. Velg alle linjene, eller oppdater appen.",
+          "timer.feil.returHeleDagen",
+        );
+      }
+      for (const sheetId of uniqueSheetIds) {
+        await returnerHeleDagen(ctx, sheetId, input.kommentar);
+      }
 
       return { antallReturnert: alle.length, returnerSedler: uniqueSheetIds };
     }),
@@ -13382,8 +13465,7 @@ export const dagsseddelRouter = router({
       });
     }),
 
-  // @deprecated Thin wrapper — kaller returnerRader for alle pending-rader.
-  // Fjernes 1 uke etter klient-migrering.
+  // R33-L del B: den ene returveien — hele dagen, attesterte linjer åpnes (`returnerHeleDagen`).
   returner: protectedProcedure
     .input(
       z.object({
@@ -13391,51 +13473,7 @@ export const dagsseddelRouter = router({
         kommentar: z.string().min(1).max(2000),
       }),
     )
-    .mutation(async ({ ctx, input }) => {
-      const sheet = await ctx.prismaTimer.dailySheet.findUnique({
-        where: { id: input.id },
-        // § 11.4: sortert, ikke-erstattede rader — første rad MED prosjekt autoriserer;
-        // en sedel med bare fravær uten prosjekt autoriseres på F1 (firma-admin).
-        include: {
-          timer: {
-            where: { attestertStatus: { not: "erstattet" } },
-            orderBy: { createdAt: "asc" },
-            select: { projectId: true, erReise: true },
-          },
-        },
-      });
-      if (!sheet) throw new TRPCError({ code: "NOT_FOUND" });
-      if (sheet.status !== "sent") {
-        throw new TRPCError({
-          code: "PRECONDITION_FAILED",
-          message: `Kun innsendte dagssedler kan returneres (status: ${sheet.status})`,
-        });
-      }
-      if (sheet.timer.length === 0) {
-        throw new TRPCError({
-          code: "PRECONDITION_FAILED",
-          message: "Dagsseddel har ingen rader — kan ikke autorisere",
-        });
-      }
-      const projectId = sheet.timer.find((t) => t.projectId)?.projectId ?? null;
-      await krevAttesteringsrett(ctx.userId, [
-        {
-          organizationId: sheet.organizationId,
-          projectId,
-          prosjekterPaaSedel: projectId ? [projectId] : [],
-          erReise: projectId === null ? utenProsjektArtForRader(sheet.timer) === "reise" : undefined,
-        },
-      ]);
-      await krevIkkeEgenSedel(ctx.userId, [sheet]);
-
-      return ctx.prismaTimer.dailySheet.update({
-        where: { id: input.id },
-        data: {
-          status: "returned",
-          lederKommentar: input.kommentar.trim(),
-        },
-      });
-    }),
+    .mutation(({ ctx, input }) => returnerHeleDagen(ctx, input.id, input.kommentar)),
 
   // ============================================================================
   //  Mobil offline-sync (Runde 2)

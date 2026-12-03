@@ -6338,5 +6338,9 @@
   "prosjekt.tilgangEtterOpprett.avdeling_many": "{{count}} me rregullin \"Projektet në departamentin e vet\" nuk u shtuan (kërkon një lidhje projekt-departament)",
   "prosjekt.tilgangEtterOpprett.avdeling_other": "{{count}} me rregullin \"Projektet në departamentin e vet\" nuk u shtuan (kërkon një lidhje projekt-departament)",
   "prosjekt.modulIkkeAktivert.tittel": "Moduli nuk është i aktivizuar në këtë projekt",
-  "prosjekt.modulIkkeAktivert.beskrivelse": "Kjo faqe është e disponueshme vetëm kur moduli është i ndezur për projektin."
+  "prosjekt.modulIkkeAktivert.beskrivelse": "Kjo faqe është e disponueshme vetëm kur moduli është i ndezur për projektin.",
+  "timer.attestering.returnerDag": "Kthejeni ditën",
+  "timer.attestering.returnerDagBeskrivelse": "E gjithë dita i kthehet punonjësit, duke përfshirë linjat që miratohen. Miratimi i tyre rivendoset. Shkruani atë që duhet korrigjuar - punonjësi e sheh komentin dhe e dërgon përsëri ditën.",
+  "timer.attestering.tabell.hjelp.retur": "↩ ia dërgon gjithmonë punonjësit gjithë ditën, duke përfshirë linjat e miratuara - miratimi i tyre rivendoset dhe punonjësi mund të korrigjojë kartën e gjithë ditës. Ju mund të ktheheni ditën kur të paktën një linjë ju pret.",
+  "timer.feil.returHeleDagen": "Mund të kthehen vetëm ditë të tëra. Zgjidhni të gjitha linjat ose përditësoni aplikacionin."
 }

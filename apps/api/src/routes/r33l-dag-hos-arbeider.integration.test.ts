@@ -16,7 +16,7 @@ import { NokkelFeil } from "../trpc/feilformat";
  * L1  `attesterRader` på en ventende linje på en returnert dag avvises; linja står `pending`.
  * L2  `returnerRader` på en ventende linje på en returnert dag avvises; linja og kommentaren står.
  * L3  `gjenaapneRader` på en attestert linje på en returnert dag avvises; linja står `attestert`.
- * L4  Kontroll: på en innsendt dag virker `returnerRader` og `gjenaapneRader` som før.
+ * L4  Kontroll: på en innsendt dag virker `gjenaapneRader` og `returnerRader` (hele dagen, del B).
  * Alle tre avvisningene blir røde når `krevDagHosAttestant` fjernes.
  */
 
@@ -177,8 +177,10 @@ describe("R33-L del A — en returnert dag er arbeiderens", () => {
   it("L4: kontroll — på en innsendt dag virker gjenåpning og retur som før", async () => {
     await leder().gjenaapneRader({ radIder: radIder(K_ATT) });
     expect(await radStatus(K_ATT)).toBe("pending");
-    await leder().returnerRader({ radIder: radIder(K_PEND), kommentar: "Rett" });
-    expect(await radStatus(K_PEND)).toBe("returnert");
+    // Del B: retur gjelder hele dagen — utvalget må dekke alle ventende linjer, og alle står `pending`.
+    await leder().returnerRader({ radIder: { timerIder: [K_PEND, K_ATT], tilleggIder: [], maskinIder: [] }, kommentar: "Rett" });
+    expect(await radStatus(K_PEND)).toBe("pending");
+    expect(await radStatus(K_ATT)).toBe("pending");
     expect((await prismaTimer.dailySheet.findUniqueOrThrow({ where: { id: S_SENT } })).status).toBe("returned");
   });
 });

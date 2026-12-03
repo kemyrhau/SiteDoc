@@ -6338,5 +6338,9 @@
   "prosjekt.tilgangEtterOpprett.avdeling_many": "{{count}} med regeln \"Projekt i egen avdelning\" lades inte till (kräver en länk mellan projekt och avdelning)",
   "prosjekt.tilgangEtterOpprett.avdeling_other": "{{count}} med regeln \"Projekt i egen avdelning\" lades inte till (kräver en länk mellan projekt och avdelning)",
   "prosjekt.modulIkkeAktivert.tittel": "Modulen är inte aktiverad för det här projektet",
-  "prosjekt.modulIkkeAktivert.beskrivelse": "Sidan är bara tillgänglig när modulen är påslagen för projektet."
+  "prosjekt.modulIkkeAktivert.beskrivelse": "Sidan är bara tillgänglig när modulen är påslagen för projektet.",
+  "timer.attestering.returnerDag": "Återgå dagen",
+  "timer.attestering.returnerDagBeskrivelse": "Hela dagen går tillbaka till medarbetaren, inklusive rader som är godkända. Deras godkännande återställs. Skriv vad som behöver rättas — medarbetaren ser kommentaren och skickar dagen igen.",
+  "timer.attestering.tabell.hjelp.retur": "↩ skickar alltid tillbaka hela dagen till medarbetaren, inklusive godkända rader — deras godkännande nollställs, och medarbetaren kan korrigera hela dagkortet. Du kan returnera den dag då minst en rad väntar på dig.",
+  "timer.feil.returHeleDagen": "Endast hela dagar kan skickas tillbaka. Välj alla rader eller uppdatera appen."
 }

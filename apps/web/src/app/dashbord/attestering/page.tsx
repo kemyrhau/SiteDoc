@@ -486,6 +486,7 @@ export default function AttesteringSide() {
             <p className="mt-2">{t("timer.attestering.tabell.hjelp.handlinger")}</p>
             <p className="mt-2">{t("timer.attestering.tabell.hjelp.merker")}</p>
             <p className="mt-2">{t("timer.attestering.tabell.hjelp.retting")}</p>
+            <p className="mt-2">{t("timer.attestering.tabell.hjelp.retur")}</p>
             <p className="mt-2">{t("timer.attestering.tabell.hjelp.reise")}</p>
             <p className="mt-2">{t("timer.attestering.tabell.hjelp.registrering")}</p>
             <p className="mt-2">{t("timer.attestering.tabell.hjelp.verktoy")}</p>
@@ -615,7 +616,7 @@ function ReturnerDialog({
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <p className="text-sm text-gray-600">
-          {t("timer.attestering.returnerBeskrivelse")}
+          {t("timer.attestering.returnerDagBeskrivelse")}
         </p>
         <div>
           <label className="mb-1 block text-sm font-medium text-gray-700">
@@ -642,7 +643,7 @@ function ReturnerDialog({
           >
             {returner.isPending
               ? t("handling.lagrer")
-              : t("timer.attestering.returner")}
+              : t("timer.attestering.returnerDag")}
           </Button>
         </div>
       </form>

@@ -6338,5 +6338,9 @@
   "prosjekt.tilgangEtterOpprett.avdeling_many": "{{count}} säännöllä \"Projektit omalla osastolla\" ei lisätty (vaatii projekti-osasto-linkin)",
   "prosjekt.tilgangEtterOpprett.avdeling_other": "{{count}} säännöllä \"Projektit omalla osastolla\" ei lisätty (vaatii projekti-osasto-linkin)",
   "prosjekt.modulIkkeAktivert.tittel": "Moduuli ei ole käytössä tässä projektissa",
-  "prosjekt.modulIkkeAktivert.beskrivelse": "Sivu on käytettävissä vain, kun moduuli on otettu käyttöön projektissa."
+  "prosjekt.modulIkkeAktivert.beskrivelse": "Sivu on käytettävissä vain, kun moduuli on otettu käyttöön projektissa.",
+  "timer.attestering.returnerDag": "Palauta päivä",
+  "timer.attestering.returnerDagBeskrivelse": "Koko päivä menee takaisin työntekijälle, mukaan lukien hyväksytyt rivit. Heidän hyväksyntänsä nollataan. Kirjoita, mitä pitää korjata - työntekijä näkee kommentin ja lähettää päivän uudelleen.",
+  "timer.attestering.tabell.hjelp.retur": "↩ lähettää aina työntekijälle takaisin koko päivän, mukaan lukien hyväksytyt rivit – heidän hyväksyntänsä nollataan ja työntekijä voi korjata koko päivän kortin. Voit palauttaa päivän, jolloin vähintään yksi rivi odottaa sinua.",
+  "timer.feil.returHeleDagen": "Vain kokonaisia ​​päiviä voidaan lähettää takaisin. Valitse kaikki rivit tai päivitä sovellus."
 }

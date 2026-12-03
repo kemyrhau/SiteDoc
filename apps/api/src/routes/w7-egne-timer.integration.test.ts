@@ -123,7 +123,8 @@ const PROSEDYRER: { navn: string; fase: Fase; kall: (k: Kaller, s: Sedel) => Pro
   {
     navn: "returnerRader",
     fase: "innsendt",
-    kall: (k, s) => k.returnerRader({ radIder: { timerIder: [s.r1], tilleggIder: [], maskinIder: [] }, kommentar: "Feil tid" }),
+    // R33-L del B: retur gjelder hele dagen — utvalget dekker alle ventende linjer.
+    kall: (k, s) => k.returnerRader({ radIder: { timerIder: [s.r1, s.r2], tilleggIder: [], maskinIder: [s.maskin] }, kommentar: "Feil tid" }),
   },
   { navn: "gjenaapneAttestering", fase: "attestert", kall: (k, s) => k.gjenaapneAttestering({ sheetId: s.sheetId }) },
   {

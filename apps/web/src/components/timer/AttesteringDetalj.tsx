@@ -6,7 +6,7 @@
 // Per-rad-attestering: hver rad har egen status, leder velger hvilke som
 // attesteres/returneres via checkboxer.
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
@@ -22,7 +22,6 @@ import {
   type MaskinRad,
   type TilleggRad,
   type TimerRad,
-  radIKontekst,
 } from "@/components/attestering/attestering-buckets";
 import { AttesteringTabell, UkeBanner } from "@/components/attestering/AttesteringTabell";
 import { useAttesteringModell } from "@/components/attestering/useAttesteringModell";
@@ -66,9 +65,6 @@ export function AttesteringDetalj({
   const [gjenaapneVises, setGjenaapneVises] = useState(false);
   const [redigerModus, setRedigerModus] = useState(false);
   const [feil, setFeil] = useState<string | null>(null);
-  const [valgteTimer, setValgteTimer] = useState<Set<string>>(new Set());
-  const [valgteTillegg, setValgteTillegg] = useState<Set<string>>(new Set());
-  const [valgteMaskin, setValgteMaskin] = useState<Set<string>>(new Set());
 
   const { data: sheet, isLoading } =
     trpc.timer.dagsseddel.hentForAttestering.useQuery(
@@ -102,22 +98,6 @@ export function AttesteringDetalj({
   const timerRader = (sheet?.timer ?? []) as unknown as TimerRad[];
   const tilleggRader = (sheet?.tillegg ?? []) as unknown as TilleggRad[];
   const maskinRader = (sheet?.maskiner ?? []) as unknown as MaskinRad[];
-
-  // Kort-id-spec § 11.4 (F1): serveren sier om fravær uten prosjekt kan attesteres her.
-  const fravaerKanAttesteres = sheet?.fravaerKanAttesteres === true;
-  const radTilgjengelig = (rad: { projectId: string | null; attestertStatus: string | null }) => {
-    if (rad.attestertStatus !== "pending") return false;
-    return radIKontekst(rad.projectId, prosjektKontekst, fravaerKanAttesteres);
-  };
-
-  // «Returner dagen» i tabellen: alle pending-rader lederen har tilgang til
-  useEffect(() => {
-    if (!sheet) return;
-    setValgteTimer(new Set(timerRader.filter(radTilgjengelig).map((r) => r.id)));
-    setValgteTillegg(new Set(tilleggRader.filter(radTilgjengelig).map((r) => r.id)));
-    setValgteMaskin(new Set(maskinRader.filter(radTilgjengelig).map((r) => r.id)));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sheet?.id]);
 
   if (isLoading) {
     return (
@@ -533,11 +513,7 @@ export function AttesteringDetalj({
 
       {returnerVises && (
         <ReturnerDialog
-          radIder={{
-            timerIder: Array.from(valgteTimer),
-            tilleggIder: Array.from(valgteTillegg),
-            maskinIder: Array.from(valgteMaskin),
-          }}
+          sheetId={sheetId}
           onFerdig={() => router.push(tilbakeUrl)}
           onLukk={() => setReturnerVises(false)}
         />
@@ -567,12 +543,13 @@ function Definisjon({
   );
 }
 
+/** R33-L del B: en retur gjelder alltid hele dagen — også attesterte linjer åpnes (`returner`). */
 function ReturnerDialog({
-  radIder,
+  sheetId,
   onFerdig,
   onLukk,
 }: {
-  radIder: { timerIder: string[]; tilleggIder: string[]; maskinIder: string[] };
+  sheetId: string;
   // T7-5b-2: parent leverer felles "ferdig"-håndtering (router.push i side-modus
   // eller modal-lukk i modal-modus). ReturnerDialog kjenner ikke disse selv.
   onFerdig: () => void;
@@ -583,7 +560,7 @@ function ReturnerDialog({
   const [kommentar, setKommentar] = useState("");
   const [feil, setFeil] = useState<string | null>(null);
 
-  const returner = trpc.timer.dagsseddel.returnerRader.useMutation({
+  const returner = trpc.timer.dagsseddel.returner.useMutation({
     onSuccess: () => {
       void utils.timer.dagsseddel.hentForAttestering.invalidate();
       void utils.timer.dagsseddel.hentTilAttesteringFirma.invalidate();
@@ -600,11 +577,8 @@ function ReturnerDialog({
       setFeil(t("timer.attestering.kommentarPaakrevd"));
       return;
     }
-    returner.mutate({ radIder, kommentar: kommentar.trim() });
+    returner.mutate({ id: sheetId, kommentar: kommentar.trim() });
   }
-
-  const antall =
-    radIder.timerIder.length + radIder.tilleggIder.length + radIder.maskinIder.length;
 
   return (
     <Modal
@@ -614,10 +588,7 @@ function ReturnerDialog({
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <p className="text-sm text-gray-600">
-          {t("timer.attestering.returnerBeskrivelse")}
-        </p>
-        <p className="text-sm font-medium text-gray-700">
-          {t("timer.attestering.radValg.returnererAntall", { antall })}
+          {t("timer.attestering.returnerDagBeskrivelse")}
         </p>
         <div>
           <label className="mb-1 block text-sm font-medium text-gray-700">
@@ -644,7 +615,7 @@ function ReturnerDialog({
           >
             {returner.isPending
               ? t("handling.lagrer")
-              : t("timer.attestering.returner")}
+              : t("timer.attestering.returnerDag")}
           </Button>
         </div>
       </form>

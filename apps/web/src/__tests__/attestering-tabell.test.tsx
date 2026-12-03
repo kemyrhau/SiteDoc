@@ -191,7 +191,7 @@ describe("T44 — ingenting attestanten trenger ligger bare i title eller bak ho
   it("w10a (A2): ✓ og ↩ er synlige knapper på dagsraden; linja har ingen knapper, og sperren står som tekst", () => {
     const { container, getAllByText } = vis([sedel({ id: "sperret" })]);
     const d = dagsrad(container);
-    for (const navn of ["timer.attestering.tabell.attesterDagen", "timer.attestering.returner"]) {
+    for (const navn of ["timer.attestering.tabell.attesterDagen", "timer.attestering.returnerDag"]) {
       expect(within(d).getByRole("button", { name: navn }).className).not.toMatch(/opacity-0|invisible|hidden|group-hover/);
     }
     expect(within(linje(container, "sperret:timer:t1")).queryAllByRole("button")).toHaveLength(0);
@@ -910,7 +910,7 @@ describe("w5b — dagsvisningen, alternativ A", () => {
     expect(dag!.textContent).not.toContain("antallJobber");
     expect(dag!.textContent).toContain("7,50");
     expect(within(dag!).getByRole("button", { name: "timer.attestering.tabell.attesterDagen" })).toBeTruthy();
-    expect(within(dag!).getByRole("button", { name: "timer.attestering.returner" })).toBeTruthy();
+    expect(within(dag!).getByRole("button", { name: "timer.attestering.returnerDag" })).toBeTruthy();
     // Dagsummen nederst er borte, og jobbens ✓ ↩ står ikke som egne knapper (dagens dekker dem).
     expect(container.textContent).not.toMatch(/tabell\.dagsum/);
     expect(container.querySelectorAll('[aria-label="timer.attestering.tabell.attesterKort"]')).toHaveLength(0);
@@ -938,7 +938,8 @@ describe("w5b — dagsvisningen, alternativ A", () => {
     expect(jobb[1]!.textContent).not.toContain("SD-2");
     for (const j of jobb) {
       expect(within(j).getByRole("button", { name: "timer.attestering.tabell.attesterKort" })).toBeTruthy();
-      expect(within(j).getByRole("button", { name: "timer.attestering.tabell.returnerKort" })).toBeTruthy();
+      // R33-L del B: retur gjelder hele dagen — ↩ står på dagsraden, ikke på jobbraden.
+      expect(within(j).queryByRole("button", { name: "timer.attestering.returnerDag" })).toBeNull();
     }
     // Rekkefølgen: dagsrad, jobb A, linja på A, jobb B, linja på B.
     const rekke = Array.from(container.querySelectorAll("[data-rad], [data-linje]")).map((e) => e.getAttribute("data-rad") ?? e.getAttribute("data-linje"));
@@ -1251,7 +1252,8 @@ describe("w10a (A10) — reiseblokken får avkrysning og ✓ ↩ som en jobbrad"
     for (const j of jobb) {
       expect(within(j).getByRole("checkbox", { name: "timer.attestering.tabell.velgJobb" })).toBeTruthy();
       expect(within(j).getByRole("button", { name: "timer.attestering.tabell.attesterKort" })).toBeTruthy();
-      expect(within(j).getByRole("button", { name: "timer.attestering.tabell.returnerKort" })).toBeTruthy();
+      // R33-L del B: retur gjelder hele dagen — ↩ står på dagsraden, ikke på jobbraden.
+      expect(within(j).queryByRole("button", { name: "timer.attestering.returnerDag" })).toBeNull();
     }
     fireEvent.click(jobb[0]!);
     const panel = container.querySelector("[data-registrering]") as HTMLElement;

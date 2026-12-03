@@ -6338,5 +6338,9 @@
   "prosjekt.tilgangEtterOpprett.avdeling_many": "{{count}} zaměstnance s pravidlem „Projekty ve vlastním oddělení“ nebylo přidáno (vyžaduje propojení projekt–oddělení)",
   "prosjekt.tilgangEtterOpprett.avdeling_other": "{{count}} zaměstnanců s pravidlem „Projekty ve vlastním oddělení“ nebylo přidáno (vyžaduje propojení projekt–oddělení)",
   "prosjekt.modulIkkeAktivert.tittel": "Modul není v tomto projektu aktivován",
-  "prosjekt.modulIkkeAktivert.beskrivelse": "Tato stránka je dostupná pouze tehdy, když je modul pro projekt zapnutý."
+  "prosjekt.modulIkkeAktivert.beskrivelse": "Tato stránka je dostupná pouze tehdy, když je modul pro projekt zapnutý.",
+  "timer.attestering.returnerDag": "Vraťte den",
+  "timer.attestering.returnerDagBeskrivelse": "Celý den se vrací k zaměstnanci, včetně linek, které jsou schváleny. Jejich schválení je resetováno. Napište, co je potřeba opravit — zaměstnanec vidí komentář a odešle den znovu.",
+  "timer.attestering.tabell.hjelp.retur": "↩ vždy pošle zaměstnanci zpět celý den včetně schválených řádků — jejich schválení se vynuluje a zaměstnanec může celodenní kartu opravit. Vrátit se můžete v den, kdy na vás čeká alespoň jedna řada.",
+  "timer.feil.returHeleDagen": "Zpět lze poslat pouze celé dny. Vyberte všechny řádky nebo aktualizujte aplikaci."
 }

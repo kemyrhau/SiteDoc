@@ -6338,5 +6338,9 @@
   "prosjekt.tilgangEtterOpprett.avdeling_many": "Nepridėta: {{count}} darbuotojo su taisykle „Projektai savo skyriuje“ (reikia projekto–skyriaus susiejimo)",
   "prosjekt.tilgangEtterOpprett.avdeling_other": "Nepridėta: {{count}} darbuotojų su taisykle „Projektai savo skyriuje“ (reikia projekto–skyriaus susiejimo)",
   "prosjekt.modulIkkeAktivert.tittel": "Modulis šiame projekte neįjungtas",
-  "prosjekt.modulIkkeAktivert.beskrivelse": "Šis puslapis prieinamas tik tada, kai modulis įjungtas projektui."
+  "prosjekt.modulIkkeAktivert.beskrivelse": "Šis puslapis prieinamas tik tada, kai modulis įjungtas projektui.",
+  "timer.attestering.returnerDag": "Grąžinkite dieną",
+  "timer.attestering.returnerDagBeskrivelse": "Visa diena grįžta darbuotojui, įskaitant patvirtintas eilutes. Jų patvirtinimas nustatomas iš naujo. Parašyk, ką reikia taisyti — darbuotojas pamato komentarą ir vėl siunčia dieną.",
+  "timer.attestering.tabell.hjelp.retur": "↩ darbuotojui visada siunčia atgal visą dieną, įskaitant patvirtintas eilutes – jų patvirtinimas iš naujo nustatomas, o darbuotojas gali pataisyti visos dienos kortelę. Galite grąžinti tą dieną, kai jūsų laukia bent viena eilutė.",
+  "timer.feil.returHeleDagen": "Grąžinti galima tik visas dienas. Pasirinkite visas eilutes arba atnaujinkite programą."
 }

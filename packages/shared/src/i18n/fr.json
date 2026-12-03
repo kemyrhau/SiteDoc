@@ -6338,5 +6338,9 @@
   "prosjekt.tilgangEtterOpprett.avdeling_many": "{{count}} avec la règle « Projets dans son propre département » n'ont pas été ajoutés (nécessite un lien projet-département)",
   "prosjekt.tilgangEtterOpprett.avdeling_other": "{{count}} avec la règle « Projets dans son propre département » n'ont pas été ajoutés (nécessite un lien projet-département)",
   "prosjekt.modulIkkeAktivert.tittel": "Le module n'est pas activé pour ce projet",
-  "prosjekt.modulIkkeAktivert.beskrivelse": "Cette page n'est disponible que lorsque le module est activé pour le projet."
+  "prosjekt.modulIkkeAktivert.beskrivelse": "Cette page n'est disponible que lorsque le module est activé pour le projet.",
+  "timer.attestering.returnerDag": "Retourne le jour",
+  "timer.attestering.returnerDagBeskrivelse": "La journée entière revient au salarié, y compris les lignes approuvées. Leur approbation est réinitialisée. Écrivez ce qui doit être corrigé — l'employé voit le commentaire et renvoie le jour.",
+  "timer.attestering.tabell.hjelp.retur": "↩ renvoie toujours la journée entière à l'employé, y compris les lignes approuvées : son approbation est réinitialisée et l'employé peut corriger la carte de la journée entière. Vous pouvez revenir le jour où au moins une ligne vous attend.",
+  "timer.feil.returHeleDagen": "Seules des journées entières peuvent être renvoyées. Sélectionnez toutes les lignes ou mettez à jour l'application."
 }

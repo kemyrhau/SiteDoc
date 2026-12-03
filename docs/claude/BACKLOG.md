@@ -42,7 +42,7 @@ allerede har.**
   «Gjenåpne kort» (`:473`, `:513`), «Attester dine prosjekter» (`:505`, attesterer bare radene på attestantens
   prosjekter), «Attester utvalget» (hele jobber, `:323`, `:1170`) og «Attester dagen» (`:527`).
 - Telefon, attestantens visning: `attesterRader` (`apps/mobile/src/components/timer-attestering/AttesteringDetaljMobil.tsx:77, 141`)
-  og `returnerRader` (`ReturnerModal.tsx:28`).
+  og `returner` for hele dagen (`ReturnerModal.tsx`, R33-L del B).
 - Arbeideren: «Gjenåpne» gjelder hele dagen og avvises når én rad er attestert (`dagsseddel.ts:9740-9755`). Det står
   (B118).
 
