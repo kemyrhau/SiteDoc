@@ -1040,7 +1040,7 @@ Gjelder prosjektkort-modus (Kenneth 2026-11-21 «Ja, alle fire»). Dagskort-modu
 - **Serveren** (`routes/timer/dagsseddel.ts` `kontrollerSending`, felles for `send` og telefonens `syncBatch` — M1 regel 2): avviser med `BAD_REQUEST` når sedelens firma har `timerRegistreringsmodus = "prosjektkort"` og en jobb mangler beskrivelse etter kombinasjonsregelen (sedelens byggeplass fra `lastSedelKortKontekst`). Dagskort-modus får ingen sperre. Telefonen har i tillegg sin egen sperre i «Bekreft dag».
 - **En jobb arbeideren går fra** står lagret som utkast med merket. Ingenting slettes; dagen sendes når jobben er fylt ut eller slettet med søppelkassen.
 - **Hjelpetekst:** Mine timer ?-fanen, avsnitt `timer.mine.hjelp.ferdig`.
-- Tester: `apps/web/src/__tests__/web-timer-l2-ikke-ferdig.test.tsx`, `apps/api/src/routes/timer/send-mangler-beskrivelse.integration.test.ts` (R33-B: arv i samme kombinasjon, sperre i nytt underprosjekt). Skjermbilder: `skisser-web-timeforing/l2-*.png`.
+- Tester: `apps/web/src/__tests__/web-timer-l2-ikke-ferdig.test.tsx`, `apps/api/src/routes/timer/send-mangler-beskrivelse.integration.test.ts` (R33-B: arv i samme kombinasjon, sperre i nytt underprosjekt, effektiv byggeplass — rad uten byggeplass på sedel X = rad med X). Kildevakt for sidens koblinger (arv til jobbskjemaet, samlesidens krav, timerad-vinduet): `r33b-kobling.test.tsx`. Skjermbilder: `skisser-web-timeforing/l2-*.png`.
 
 ### Jobbskjemaet: Bilde 2-jobben (plan § 8.22 L3a) — ✅ merget `f28b4c4b` (2026-11-21, `feat/web-timer-l3-jobbskjema`), i prod `d902fe78`
 

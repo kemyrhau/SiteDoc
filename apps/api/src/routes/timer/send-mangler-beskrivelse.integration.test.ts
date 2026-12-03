@@ -179,6 +179,19 @@ describe("§ 8.22 L2 — «Send dagen» sperres når en jobb mangler beskrivelse
     expect(await status(sheetId)).toBe("draft");
   });
 
+  it("R33-B: effektiv byggeplass — kort 1 uten byggeplassId (sedelens X) og kort 2 med X eksplisitt er samme kombinasjon → sendt", async () => {
+    // Kontrollør A1: uten sedelens byggeplass i `kontrollerSending` blir de to ulike kombinasjoner,
+    // og serveren sperrer det web kaller ferdig.
+    const sheetId = await sedelMedJobb(ORG_PK, P_PK, ORD_PK, AKT_PK, "2026-11-10");
+    const bp = await prisma.byggeplass.create({ data: { projectId: P_PK, name: "R33-B byggeplass X" } });
+    await prismaTimer.dailySheet.update({ where: { id: sheetId }, data: { byggeplassId: bp.id } });
+    await prismaTimer.sheetTimer.updateMany({ where: { sheetId }, data: { beskrivelse: "Forskaling", byggeplassId: null } });
+    const kort2 = await nyttKort(sheetId, null);
+    await prismaTimer.sheetTimer.update({ where: { id: kort2.id }, data: { byggeplassId: bp.id } });
+    await dag().send({ id: sheetId });
+    expect(await status(sheetId)).toBe("sent");
+  });
+
   it("vakt dagskort-firma: jobb uten beskrivelse → sendt som før", async () => {
     const sheetId = await sedelMedJobb(ORG_DK, P_DK, ORD_DK, AKT_DK, "2026-11-05");
     await dag().send({ id: sheetId });
