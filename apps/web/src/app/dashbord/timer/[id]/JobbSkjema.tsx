@@ -96,6 +96,7 @@ export function JobbSkjema({
   stedValg,
   kanFlytteUnderprosjekt = true,
   arvetBeskrivelse = null,
+  nyArvetBeskrivelse,
 }: {
   sheetId: string;
   kortId: string;
@@ -169,6 +170,11 @@ export function JobbSkjema({
    * «Hva gjorde du?» frivillig her — feltet viser den som plassholder og er ikke rødt.
    */
   arvetBeskrivelse?: string | null;
+  /**
+   * R33-B (Kenneth 2026-12-03 «Ja, web skal lagre teksten»): ny jobb — den førende teksten for
+   * kombinasjonen med valgt underprosjekt. Raden lagres med den når den lages.
+   */
+  nyArvetBeskrivelse?: (externalCostObjectId: string | null) => string | null;
 }) {
   const { t, i18n } = useTranslation();
   const utils = trpc.useUtils();
@@ -211,6 +217,9 @@ export function JobbSkjema({
   // R33-B: jobbens førende tekst = første linje (sortert på tid) med tekst. Linjer med egen tekst
   // beholder den; feltet skriver bare til tomme linjer og linjer med den gamle førende teksten.
   const forendeTekst = linjer.find((l) => (l.beskrivelse ?? "").trim() !== "")?.beskrivelse ?? "";
+  // R33-B (Kenneth 2026-12-03 «Ja, web skal lagre teksten»): kombinasjonens førende tekst fra et
+  // annet kort. En linje uten egen tekst lagres med den (arv); egen tekst endres aldri.
+  const arvet = ((l1 ? arvetBeskrivelse : nyArvetBeskrivelse?.(nyEcoId)) ?? "").trim() || null;
   const lagretVerdi = l1
     ? {
         fra: l1.fraTid,
@@ -379,22 +388,39 @@ export function JobbSkjema({
           pauseMin,
           kortId,
           somJobb: true,
+          // R33-B: ny jobb i en kombinasjon med førende tekst lagres med den (linje 2 kopierer).
+          ...(arvet ? { beskrivelse: arvet } : {}),
         }),
       );
       return;
     }
+    // R33-B: linjer uten tekst i en kombinasjon med førende tekst får den før tiden lagres (tid og
+    // pause sendes uendret, som `lagreBeskrivelse`). Linjer med tekst røres ikke.
+    const tommeLinjer = arvet ? linjer.filter((l) => (l.beskrivelse ?? "").trim() === "") : [];
     void ferdig(
-      lagreTid.mutateAsync({
-        sheetId,
-        kortId,
-        fraTid: fra,
-        tilTid: til,
-        pauseMin,
-        linjer: [
-          { radId: l1.id, lonnsartId: art1Lagres },
-          ...(l2 ? [{ radId: l2.id, lonnsartId: art2 ?? l2.lonnsartId }] : []),
-        ],
-      }),
+      (async () => {
+        for (const l of tommeLinjer) {
+          await oppdater.mutateAsync({
+            id: l.id,
+            beskrivelse: arvet,
+            fraTid: l.fraTid,
+            tilTid: l.tilTid,
+            pauseMin: l.pauseMin,
+            timer: l.timer,
+          });
+        }
+        await lagreTid.mutateAsync({
+          sheetId,
+          kortId,
+          fraTid: fra,
+          tilTid: til,
+          pauseMin,
+          linjer: [
+            { radId: l1.id, lonnsartId: art1Lagres },
+            ...(l2 ? [{ radId: l2.id, lonnsartId: art2 ?? l2.lonnsartId }] : []),
+          ],
+        });
+      })(),
     );
   };
 
@@ -406,7 +432,8 @@ export function JobbSkjema({
 
   const lagreBeskrivelse = () => {
     if (!l1 || !beskrivelseEndret || lagring === "lagrer") return;
-    const tekst = beskrivelse.trim() === "" ? null : beskrivelse;
+    // R33-B: tømt felt i en kombinasjon med førende tekst lagres med den (arv), som telefonen.
+    const tekst = beskrivelse.trim() === "" ? arvet : beskrivelse;
     // R33-B (K5-paritet med telefonen): «Hva gjorde du?» er jobbens førende tekst. Den skrives bare
     // til linjer som er tomme eller har den gamle førende teksten — en linjes egen tekst står.
     // Tid og pause sendes uendret.
@@ -491,7 +518,6 @@ export function JobbSkjema({
   }, [dataNokkel, lagretNokkel]);
 
   const gul = !!kilde && !beroert;
-  const arvet = (arvetBeskrivelse ?? "").trim() || null;
   const felt = (feil: boolean) =>
     `rounded border px-2 py-1 text-sm tabular-nums ${
       feil ? "border-red-500" : gul ? "border-yellow-300 bg-yellow-50" : "border-gray-300"

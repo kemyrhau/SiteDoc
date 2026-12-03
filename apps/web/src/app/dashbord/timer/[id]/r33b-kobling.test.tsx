@@ -22,6 +22,15 @@ describe("R33-B — siden kobler kombinasjonsregelen inn", () => {
     );
   });
 
+  it("ny jobb (utkastet) får kombinasjonens førende tekst med skjemaets underprosjekt", () => {
+    expect(side).toMatch(
+      ws(
+        String.raw`\bnyArvetBeskrivelse: \(eco: string \| null\) => forendeBeskrivelse\( timerRader, beskrivelseKombinasjon\( \{ projectId: nyJobbUtkast.projectId,`,
+      ),
+    );
+    expect(side).toMatch(ws(String.raw`externalCostObjectId: eco, \}, sedelByggeplass, \), sedelByggeplass, \),`));
+  });
+
   it("W5: samlesidens krav («Mangler beskrivelse», «Send dagen») tar sedelens byggeplass", () => {
     expect(side).toMatch(ws(String.raw`jobberSomManglerBeskrivelse\(timerRader, sedelBpForKrav\)`));
     expect(side).toMatch(

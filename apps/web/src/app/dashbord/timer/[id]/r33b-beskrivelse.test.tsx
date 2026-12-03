@@ -128,3 +128,84 @@ describe("R33-B — jobbfeltet er den førende teksten og overskriver ikke linje
     expect(screen.getByText("timer.jobbSkjema.hvaGjorde *")).toBeTruthy();
   });
 });
+
+/**
+ * R33-B (Kenneth 2026-12-03 «Ja, web skal lagre teksten»): kort 2 i samme kombinasjon LAGRES med
+ * den førende teksten (runde 34 steg 1: plassholderen alene ga et tomt kort hos attestanten).
+ * Egen tekst endres aldri; en annen kombinasjon lagres tom.
+ */
+const TILFOY = "timer.dagsseddel.tilfoyTimerRad";
+const LAGRE = "timer.dagsseddel.lagreJobbTid";
+
+function rendreNy(nyArvet: ((eco: string | null) => string | null) | undefined) {
+  h.kall = [];
+  render(
+    <JobbSkjema
+      sheetId="s1"
+      kortId="k2"
+      linjer={[]}
+      ny={{ projectId: "p1", aktivitetId: "a1", byggeplassId: null, lonnsartId: "tl", fraTid: "15:00", tilTid: "", pauseMin: 0 }}
+      kilde={null}
+      lonnsarter={[TL, OT]}
+      velgbareLonnsarter={[TL, OT]}
+      andreRader={[]}
+      norm={7.5}
+      pauseEtterTimer={4}
+      fastPauseFra={null}
+      datoTekst="03.12."
+      projectId="p1"
+      ecoId={null}
+      organizationId="o1"
+      rader47={[]}
+      onUlagret={vi.fn()}
+      nyArvetBeskrivelse={nyArvet}
+    />,
+  );
+}
+const tilFelt = () => screen.getByLabelText<HTMLInputElement>("timer.jobbSkjema.til");
+const fyllTil = async (v: string) => {
+  fireEvent.change(tilFelt(), { target: { value: v } });
+  fireEvent.blur(tilFelt());
+  await vent();
+};
+
+describe("R33-B — web lagrer den arvede teksten", () => {
+  it("ny jobb i en kombinasjon med førende tekst lages med teksten", async () => {
+    rendreNy((eco) => (eco === null ? "Støping" : null));
+    await fyllTil("16:00");
+    const kall = h.kall.filter((k) => k.sti === TILFOY);
+    expect(kall).toHaveLength(1);
+    expect(kall[0]!.input).toMatchObject({ somJobb: true, beskrivelse: "Støping" });
+  });
+
+  it("negativkontroll: annen kombinasjon (ingen førende tekst) lages tom og er påkrevd", async () => {
+    rendreNy(() => null);
+    await fyllTil("16:00");
+    const kall = h.kall.filter((k) => k.sti === TILFOY);
+    expect(kall).toHaveLength(1);
+    expect(kall[0]!.input.beskrivelse).toBeUndefined();
+  });
+
+  it("lagret jobb uten tekst: tidsendring lagrer den arvede teksten på tomme linjer, egen tekst står", async () => {
+    rendre([{ ...L1, beskrivelse: null }, L2], "Støping");
+    await fyllTil("17:30");
+    expect(oppdatert()).toEqual([["r1", "Støping"]]);
+    // Tiden lagres etterpå, som før.
+    expect(h.kall.map((k) => k.sti)).toEqual([OPPDATER, LAGRE]);
+  });
+
+  it("ren tidsendring på en jobb med tekst endrer ikke teksten", async () => {
+    rendre([L1, L2], "Støping");
+    await fyllTil("17:30");
+    expect(oppdatert()).toEqual([]);
+    expect(h.kall.map((k) => k.sti)).toEqual([LAGRE]);
+  });
+
+  it("tømt felt i en kombinasjon med førende tekst lagres med den (arvet tekst kan overskrives, men aldri tom)", async () => {
+    rendre([{ ...L1, beskrivelse: "Egen" }], "Støping");
+    fireEvent.change(felt(), { target: { value: "" } });
+    fireEvent.blur(felt());
+    await vent();
+    expect(oppdatert()).toEqual([["r1", "Støping"]]);
+  });
+});
