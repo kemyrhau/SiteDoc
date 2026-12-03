@@ -203,6 +203,52 @@ Kenneth 2026-11-27: «Varer under maskinen også i attesteringen. -> trengs ikke
     Kenneth 2026-11-28: «5.ja» (forslag 2d: `beskrivelse` i `rettRadFelt` og `LinjeRettVindu`).
     🟡 `fix/timer-reise-prosjekt`, ikke merget. `rettRadFelt` (timer) tar `beskrivelse` (`apps/api/src/routes/timer/dagsseddel.ts`, `planleggRedigering`); `LinjeRettVindu.tsx` feltet «Hva gjorde du». Test: `attestering-tabell.test.tsx` «punkt 7», `w15g-korrigert-av.integration.test.ts` «punkt 7».
 
+## Retur av dag
+
+Gjelder web og telefon, begge moduser.
+
+1. Attestanten returnerer bare hele dagen, aldri enkeltlinjer. En prosjektleder med minst én ventende linje på eget prosjekt kan returnere hele dagen.
+    Kenneth 2026-12-03: «det er ikke lov å sende en enkeltlinje … Kun hele dager kan sendes i retur», «2.Hvem kan returnere hele dagen: a».
+    ✅ Merget `df54040f` (R33-L), deployet test 2026-12-03, ikke prod: den ene returveien i `apps/api/src/routes/timer/dagsseddel.ts` (kommentar «R33-L del B»).
+2. Når dagen er returnert, åpnes alle linjene for arbeideren, også de attesterte. Attestanten kan ikke attestere, returnere eller gjenåpne linjer på dagen før arbeideren har sendt den på nytt.
+    Kenneth 2026-12-03: «3 Attesterte linjer ved retur -> åpne alle linjer slik at arbeideren kan rette opp et dagskort som er feil, selv om det er to attesterte linjer, kan det hende den som attesterte dem gjorde det uten å vite hele bildet» og «Jeg sa at arbeideren skal kunne redigere alla timerader i seddelen før den sendes tilbake til attestator».
+    ✅ Merget `df54040f` (R33-L): `dagsseddel.ts` (kommentar «R33-L del A»: `attesterRader`, `returnerRader`, `gjenaapneRader` virker bare på en dag hos attestanten).
+    ❓ Dager som var returnert før `df54040f`: Kenneth har ikke sagt om de attesterte linjene der skal åpnes. Koden åpner dem ikke. Orkestrator stoppet en engangsoppdatering uten Kenneths svar.
+3. En returnert dag står i attesteringen på web i en egen fane, «Til retting», og kan leses der, men ikke attesteres eller returneres.
+    Kenneth 2026-12-03: «Ja, egen gruppe «Til retting»».
+    ✅ Merget `4e4262be` (R33-R), deployet test: `hentTilAttesteringFirma` tar `returned`; `timer.attestering.fane.tilRetting`.
+4. Arbeideren kan be om å få dagen tilbake. Det gjøres fra kortet, på web og telefon. Attestanten ser forespørselen som et merke og en teller på Attestering-fanen på web, og som en post i innboksen på telefonen. [Returner dagen] virker da i ett steg, også på en godkjent dag. Arbeideren kan skrive en valgfri kommentar.
+    Kenneth 2026-12-03: «nei, la arbeider åpne kortet og be om å få tilsendt dagskortet igjen», «1 begge, 2 begge», deretter «1 merke + teller på web, innboks på telefon · 2 ett steg · 3 valgfri tekst · 4 ja, kan dette være felter som er skjult når de ikke er relevante?.» Svaret på punkt 1 erstatter «1 begge» fordi web ikke har innboks.
+    🟡 Kodet på `feat/r33-be-om-retur` @ `e0307853` (w5). Gaten ble stoppet uten dom. Branchen er ikke merget og står på vent til specen er godkjent.
+    ❓ «felter som er skjult når de ikke er relevante»: Kenneth spurte. Det er ikke besvart i fast form, og det er ikke avklart hvilke felt det gjelder.
+
+## Beskrivelse på timeraden
+
+Gjelder web og telefon, prosjektkort-modus.
+
+1. Beskrivelse kreves på første arbeidsrad i en ny kombinasjon av prosjekt, byggeplass og underprosjekt samme dag. Senere rader og kort i samme kombinasjon arver den første teksten, og den arvede teksten lagres på raden. Arbeideren kan skrive en egen tekst på hver rad. Reise og maskin arver ikke.
+    Kenneth 2026-12-03: «hver nye timerad trenger ikke beskrivelse. f.eks vi har normaltid og overtid, men vi jobber med samme ting -> da trenger vi ikke ny beskrivelse / hvis arbeidstakeren registrerer timerader med ulike arbeidsoppgaver, da må han ha mulighet å spesifiserer med beskrivelse. dersom vi er i samme underprosjekt -> første beskrivelse er førende, arbeider fyller ut frivillig ved behov», «Ja, arv», «Ja, web skal lagre teksten», «nei, det skal være rom for å skrive ulik tekst på ulike timerader».
+    ✅ Merget, deployet test 2026-12-03, ikke prod: web og server `3e2439dc` (R33-B), telefon `4913d560` (R33-A), `c1b9b10e` (R33-S) og `84a20ef6` (R33-T). Regelen ligger i `packages/shared/src/utils/prosjektkort.ts` (`beskrivelseKombinasjon`, `forendeBeskrivelse`, `jobbManglerBeskrivelse`). Web fyller ikke tomme, allerede lagrede rader når teksten skrives senere («nei» 2026-12-03).
+
+## Arbeidstid i dag (web)
+
+1. Fra og Til i «Arbeidstid i dag» på «Ny dagsseddel» og «Rediger header» vises som tekst fra kalenderen eller firmaets standard og kan ikke endres. Tiden rettes på radene. Pause kan fortsatt endres.
+    Kenneth 2026-12-03: «Fra til klokkeslett bør ikke være redigerbare», «Ja, pause kan fortsatt redigeres», og valg «a» (lås Fra og Til, også «Rediger header»).
+    ✅ Merget `abcf811c` (R33-K), deployet test: `apps/web/src/app/dashbord/timer/[id]/page.tsx` (kommentar «R33-K»), test `r33k-header-sendes.test.tsx`. Radenes Fra og Til er ikke låst.
+
+## Fra og Til i Bekreft dag (telefon)
+
+1. Arbeideren bestemmer alltid selv Fra og Til. Appen foreslår bare. Når Fra settes, foreslår appen Til ut fra dagsnormen, og arbeideren justerer til riktig tid.
+    Kenneth 2026-12-03: «arbeider skal alltid kunne selv bestemme fra til, vi foreslår bare. denne regelen er brutt i denne reprogrammeringen av mobilappen», «jeg skal ha det slik at når et tidspunkt fra settes -> foreslå + dagsnorm», «la arbeider justere til rett tid».
+    🔴 Telefonen: Fra etter Til gir 0 timer, og da skjuler `erTomtForslag` (`apps/mobile/src/utils/bekreftDag.ts`) hele redigeringen i `bekreft-dag.tsx`. Arbeideren kan ikke rette tiden. I manuell modus settes Til til firmaets sluttid (`manuellDag.ts`), og `rettSegmentVindu` (`dagsforslag.ts`) sjekker ikke Fra mot Til. Rettingen `fix/r33-fra-til-alltid` @ `3bb42fe6` (w1) er stoppet og står på vent.
+    ❓ Hva Til blir når Fra + dagsnormen går forbi midnatt, er ikke vedtatt. Kenneth 2026-12-03 om et forslag som stoppet ved midnatt: «dette har jeg aldri sakt». Det er heller ikke vedtatt om pausen regnes med i forslaget.
+
+## Dagen som ikke kan avsluttes (telefon)
+
+1. Trykker arbeideren «Start dag» på en dato som alt er sendt, spør appen: [Gjenåpne sedelen] / [Start likevel] / [Avbryt]. Er dagen sendt, gir «Slutt dag» [Gjenåpne og lagre timene]. Er en linje attestert eller dagen godkjent, kan arbeideren ikke gjenåpne. Da står «kontakt leder» med [Vent på retur] og [Avslutt dag uten timer]. Erstatter A4 fra 2026-11-07 («behold»).
+    Kenneth 2026-12-03: «1, b og a for dagen som ikke kan avsluttes».
+    ✅ Merget `27dcc919` (R33-P), OTA test 2026-12-03: `apps/mobile/src/utils/sendtDag.ts` (`timer.sendtDag.*`).
+
 ## Slettet og korrigert
 
 Plan: `web-timeforing-plan.md` § 4.18 (versjon 24), leveranser SL1 og SL2.
