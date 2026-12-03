@@ -2976,7 +2976,9 @@ async function kontrollerSending(
     );
   }
   // Plan § 8.22 L2 (Kenneth 2026-11-21): i prosjektkort-modus sendes ikke dagen før hver
-  // jobb har «Hva gjorde du?». Firmavalget dagskort-modus røres ikke.
+  // jobb har «Hva gjorde du?». R33-B (Kenneth 2026-12-03): kravet gjelder pr. kombinasjon
+  // (prosjekt + effektiv byggeplass + underprosjekt) — et kort som arver den førende teksten
+  // sperrer ikke. Firmavalget dagskort-modus røres ikke.
   const modus = await prisma.organizationSetting.findUnique({
     where: { organizationId: sheet.organizationId },
     select: { timerRegistreringsmodus: true },
@@ -2984,10 +2986,21 @@ async function kontrollerSending(
   if (lesTimerModus(modus?.timerRegistreringsmodus) === "prosjektkort") {
     const rader = await pt.sheetTimer.findMany({
       where: { sheetId: sheet.id },
-      select: { id: true, kortId: true, projectId: true, erReise: true, attestertStatus: true, beskrivelse: true },
+      select: {
+        id: true,
+        kortId: true,
+        projectId: true,
+        erReise: true,
+        attestertStatus: true,
+        beskrivelse: true,
+        byggeplassId: true,
+        externalCostObjectId: true,
+        fraTid: true,
+      },
       orderBy: { createdAt: "asc" },
     });
-    const mangler = jobberSomManglerBeskrivelse(rader);
+    const { byggeplass: sedelByggeplass } = await lastSedelKortKontekst(pt, sheet.id);
+    const mangler = jobberSomManglerBeskrivelse(rader, sedelByggeplass);
     if (mangler.length > 0) {
       throw nokkelFeil(
         "BAD_REQUEST",

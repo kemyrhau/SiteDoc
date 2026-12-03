@@ -1,3 +1,4 @@
+import { effektivKortByggeplass, kortIdNokkel } from "./kortId";
 /**
  * Prosjektkort L1/L2 (2026-11-05): rene utledninger for samlesiden i
  * prosjektkort-modus. Kortet er en VISNING over samme `DailySheet` (modell A) —
@@ -167,11 +168,12 @@ export function kortStatus(
 }
 
 /**
- * Plan § 8.22 L2 «ikke ferdig» (Kenneth 2026-11-21): en jobb er ikke ferdig når arbeidet
- * mangler «Hva gjorde du?». Ett kort = én beskrivelse (som mobilens `manglerBeskrivelse`,
- * ORDRE 24): jobben er ferdig når minst én av arbeidsradene har tekst etter trim — også når
- * overtid deler arbeidet i flere rader. Reise, erstattede rader og fravær (uten prosjekt)
- * teller ikke. En jobb uten arbeidsrader mangler ingenting.
+ * Plan § 8.22 L2 «ikke ferdig» (Kenneth 2026-11-21) + R33-B (Kenneth 2026-12-03, «første
+ * beskrivelse er førende»): «Hva gjorde du?» kreves én gang pr. KOMBINASJON på dagen —
+ * prosjekt + effektiv byggeplass + underprosjekt (`kortIdNokkel`). Første arbeidsrad med tekst
+ * (etter `fraTid`) er førende; et nytt kort i samme kombinasjon arver og er frivillig. Overtid som
+ * deler arbeidet i flere rader trenger ikke ny tekst. Reise, erstattede rader og fravær (uten
+ * prosjekt) teller ikke. En jobb uten arbeidsrader mangler ingenting.
  */
 export type BeskrivelseRad = {
   id: string;
@@ -180,7 +182,16 @@ export type BeskrivelseRad = {
   erReise?: boolean | null;
   attestertStatus: string | null;
   beskrivelse: string | null;
+  /** Radens egen byggeplass (`null` = sedelens, M1). Kombinasjonen leses bare når feltet er med. */
+  byggeplassId?: string | null;
+  /** Underprosjekt. */
+  externalCostObjectId?: string | null;
+  /** `HH:MM` — avgjør hvilken tekst som er førende. */
+  fraTid?: string | null;
 };
+
+/** Sedelens byggeplass, for effektiv byggeplass (M1). */
+export type BeskrivelseSedelByggeplass = { id: string; projectId: string } | null | undefined;
 
 const erArbeid = (r: Omit<BeskrivelseRad, "id" | "kortId">) =>
   gjelder(r) && r.erReise !== true && r.projectId != null;
@@ -190,12 +201,49 @@ export function radGirJobbBeskrivelse(r: Omit<BeskrivelseRad, "id" | "kortId">):
   return erArbeid(r) && (r.beskrivelse ?? "").trim() !== "";
 }
 
+/**
+ * R33-B: radens beskrivelses-kombinasjon (`kortIdNokkel`, effektiv byggeplass). `null` for en rad
+ * uten prosjekt (fravær). Samme nøkkel som kortet, så rader i samme kort har samme kombinasjon.
+ */
+export function beskrivelseKombinasjon(
+  r: { projectId: string | null; byggeplassId?: string | null; externalCostObjectId?: string | null },
+  sedelByggeplass?: BeskrivelseSedelByggeplass,
+): string | null {
+  if (r.projectId == null) return null;
+  return kortIdNokkel({
+    projectId: r.projectId,
+    byggeplassId: effektivKortByggeplass(r.projectId, r.byggeplassId ?? null, sedelByggeplass),
+    ecoId: r.externalCostObjectId ?? null,
+  });
+}
+
+const fraTidSort = (a: { fraTid?: string | null }, b: { fraTid?: string | null }) =>
+  a.fraTid && b.fraTid ? a.fraTid.localeCompare(b.fraTid) : a.fraTid ? -1 : b.fraTid ? 1 : 0;
+
+/**
+ * R33-B: kombinasjonens førende tekst — teksten på tidligste arbeidsrad (`fraTid`; rad uten
+ * klokkeslett sist, ellers radenes rekkefølge) med tekst. `null` når kombinasjonen ikke har tekst.
+ * Reise, erstattede rader og fravær teller ikke.
+ */
+export function forendeBeskrivelse(
+  rader: readonly BeskrivelseRad[],
+  kombinasjon: string | null,
+  sedelByggeplass?: BeskrivelseSedelByggeplass,
+): string | null {
+  if (kombinasjon == null) return null;
+  const forste = rader
+    .filter((r) => radGirJobbBeskrivelse(r) && beskrivelseKombinasjon(r, sedelByggeplass) === kombinasjon)
+    .sort(fraTidSort)[0];
+  return forste ? (forste.beskrivelse ?? "").trim() : null;
+}
+
 const erReiseRad = (r: Omit<BeskrivelseRad, "id" | "kortId">) =>
   gjelder(r) && r.erReise === true && r.projectId != null;
 
 /**
  * O14 pkt 4 (R5, vedtak Reisevinduet): et kort med bare reise er også en jobb — det mangler
  * beskrivelse til en av reisene har tekst. Et kort med arbeid er uendret (reisens tekst teller ikke).
+ * Ser bare på kortets egne rader; arv fra kombinasjonen gjøres av `jobberSomManglerBeskrivelse`.
  */
 export function jobbManglerBeskrivelse(
   rader: readonly Omit<BeskrivelseRad, "id" | "kortId">[],
@@ -210,8 +258,14 @@ export function jobbManglerBeskrivelse(
  * Sedelens jobber som mangler beskrivelse, i radenes rekkefølge. Jobben er kort-id-en; en rad
  * uten kort-id (eldre data) er sin egen jobb med nøkkelen `rad:<id>`. Delt mellom kortets merke,
  * klientens sperre i «Send dagen» og serverens sperre i `send`.
+ *
+ * R33-B: et kort med arbeid mangler ikke når en arbeidsrad i et annet kort i samme kombinasjon
+ * har tekst (arver den førende). Et kort med bare reise er uendret (O14 pkt 4).
  */
-export function jobberSomManglerBeskrivelse(rader: readonly BeskrivelseRad[]): string[] {
+export function jobberSomManglerBeskrivelse(
+  rader: readonly BeskrivelseRad[],
+  sedelByggeplass?: BeskrivelseSedelByggeplass,
+): string[] {
   const jobber = new Map<string, BeskrivelseRad[]>();
   for (const r of rader) {
     const nokkel = r.kortId ?? `rad:${r.id}`;
@@ -219,7 +273,14 @@ export function jobberSomManglerBeskrivelse(rader: readonly BeskrivelseRad[]): s
     if (liste) liste.push(r);
     else jobber.set(nokkel, [r]);
   }
-  return [...jobber].filter(([, liste]) => jobbManglerBeskrivelse(liste)).map(([nokkel]) => nokkel);
+  const medTekst = new Set(
+    rader.filter(radGirJobbBeskrivelse).map((r) => beskrivelseKombinasjon(r, sedelByggeplass)),
+  );
+  const arver = (liste: BeskrivelseRad[]) =>
+    liste.some((r) => erArbeid(r) && medTekst.has(beskrivelseKombinasjon(r, sedelByggeplass)));
+  return [...jobber]
+    .filter(([, liste]) => jobbManglerBeskrivelse(liste) && !arver(liste))
+    .map(([nokkel]) => nokkel);
 }
 
 /**

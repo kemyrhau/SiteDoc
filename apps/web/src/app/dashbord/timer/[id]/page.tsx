@@ -91,6 +91,8 @@ import {
   finnOverlappVarsel,
   jobberSomManglerBeskrivelse,
   radGirJobbBeskrivelse,
+  forendeBeskrivelse,
+  beskrivelseKombinasjon,
   erArbeidstidReise,
   aktiveTimerRader,
   beskrivOverlapp,
@@ -1405,6 +1407,22 @@ export default function DagsseddelDetaljSide() {
     return { normal: Math.round((regnet.timer - overtid) * 100) / 100, overtid };
   };
 
+  // R33-B (Kenneth 2026-12-03, «første beskrivelse er førende»): jobbens kombinasjon (prosjekt +
+  // effektiv byggeplass + underprosjekt) arver den førende teksten fra et annet kort på dagen.
+  const sedelByggeplassId = (sheet as { byggeplassId?: string | null }).byggeplassId ?? null;
+  const sedelByggeplass = (() => {
+    const b = sedelByggeplassId ? byggeplasser?.find((x) => x.id === sedelByggeplassId) : null;
+    return b ? { id: b.id, projectId: b.projectId } : null;
+  })();
+  const arvetBeskrivelseFor = (kortId: string, rad: TimerRad | undefined): string | null =>
+    rad
+      ? forendeBeskrivelse(
+          timerRader.filter((r) => r.kortId !== kortId),
+          beskrivelseKombinasjon(rad, sedelByggeplass),
+          sedelByggeplass,
+        )
+      : null;
+
   const skjemaFor = (k: JobbKortData): SkjemaOppsett | null => {
     if (!kanBrukeSkjema) return null;
     // O14 pkt 5 (R4): en reise ført som arbeidstid er ingen skjemalinje — den står i «6 · Reise».
@@ -1447,6 +1465,7 @@ export default function DagsseddelDetaljSide() {
       projectId: k.jobb.projectId,
       ecoId: k.jobb.ecoId,
       byggeplassId: k.jobb.byggeplassId,
+      arvetBeskrivelse: arvetBeskrivelseFor(k.jobb.kortId, forste),
       // O8 D (§ 8.22): prosjekt og byggeplass kan endres på lagret jobb; jobben får ny kort-id.
       // Bare når serveren tar flyttingen (alle linjer venter på attestering, Kontrollør 138 vilkår 1).
       kanFlytteUnderprosjekt: kanFlytteUnderprosjekt(k, sheet.status),
@@ -1504,6 +1523,25 @@ export default function DagsseddelDetaljSide() {
           andreRader: overtidRaderUten(new Set()),
           projectId: nyJobbUtkast.projectId,
           ecoId: null,
+          // R33-B (Kenneth 2026-12-03 «Ja, web skal lagre teksten»): ny jobb arver kombinasjonens
+          // førende tekst — underprosjektet velges i skjemaet, så skjemaet spør med sitt valg.
+          nyArvetBeskrivelse: (eco: string | null) =>
+            forendeBeskrivelse(
+              timerRader,
+              beskrivelseKombinasjon(
+                {
+                  projectId: nyJobbUtkast.projectId,
+                  byggeplassId: byggeplassForRegistrering({
+                    toppbarByggeplassId: sedelByggeplassId,
+                    projectId: nyJobbUtkast.projectId,
+                    byggeplasser,
+                  }),
+                  externalCostObjectId: eco,
+                },
+                sedelByggeplass,
+              ),
+              sedelByggeplass,
+            ),
           // Retur O8 tillegg (§ 8.22 punkt 4): «Sted og aktivitet» på ny jobb åpner timevinduet
           // for ny rad med prosjektet åpent (samme vei som ny jobb utenfor skjemaet), så prosjekt,
           // byggeplass og aktivitet kan velges. Raden får utkastets kort-id og tidene i skjemaet.
@@ -2841,7 +2879,12 @@ function ProsjektkortSamleside({
   const antallKort = jobbKort.length + tommeProsjektKort.length;
   // Plan § 8.22 L2 «ikke ferdig»: jobber uten «Hva gjorde du?» merkes, og «Send dagen» åpner
   // den første i stedet for å sende. Samlesiden vises bare i prosjektkort-modus.
-  const manglerJobber = erRedigerbar ? jobberSomManglerBeskrivelse(timerRader) : [];
+  // R33-B: kravet gjelder pr. kombinasjon (effektiv byggeplass trenger sedelens byggeplass).
+  const sedelBpForKrav = (() => {
+    const b = sedelByggeplassId ? byggeplasser?.find((x) => x.id === sedelByggeplassId) : null;
+    return b ? { id: b.id, projectId: b.projectId } : null;
+  })();
+  const manglerJobber = erRedigerbar ? jobberSomManglerBeskrivelse(timerRader, sedelBpForKrav) : [];
   const [sendSperret, setSendSperret] = useState(false);
   const sendDagen = () => {
     if (harUlagret) return;
@@ -5469,21 +5512,40 @@ function TimerRadDialog({
   // regelen når w15c merges. Bare prosjektkort-modus; dagskortet er urørt.
   // O25: reise leses av radens flagg, aldri av lønnsarten — en ny rad herfra er arbeid.
   const erReiseValgt = !!kortModus && rad?.erReise === true;
-  // Plan § 8.22 L2: i prosjektkort-modus er «Hva gjorde du?» påkrevd på arbeid — ett kort = én
-  // beskrivelse, så feltet kan stå tomt når en annen arbeidsrad i samme jobb alt har den (overtid).
+  // Plan § 8.22 L2 + R33-B (Kenneth 2026-12-03): i prosjektkort-modus er «Hva gjorde du?» påkrevd på
+  // arbeid, men feltet kan stå tomt når en annen arbeidsrad i samme jobb eller i samme kombinasjon
+  // (prosjekt + effektiv byggeplass + underprosjekt) alt har tekst — første beskrivelse er førende.
   // Reise og dagskort-modus: valgfritt som før.
   const jobbensKortId = rad?.kortId ?? lagreKortId ?? jobb?.kortId ?? null;
-  const annenRadHarBeskrivelse =
-    jobbensKortId != null &&
-    alleTimerRader.some(
-      (r) =>
-        r.id !== rad?.id &&
-        r.kortId === jobbensKortId &&
-        // Samme filter som sperren: ikke reise, ikke `erstattet`, ikke uten prosjekt.
-        radGirJobbBeskrivelse(r),
-    );
+  const dialogSedelBp = (() => {
+    const b = sedelByggeplassId ? byggeplasser?.find((x) => x.id === sedelByggeplassId) : null;
+    return b ? { id: b.id, projectId: b.projectId } : null;
+  })();
+  const dialogKombinasjon = beskrivelseKombinasjon(
+    { projectId: valgtProsjektEllerNull, byggeplassId: bp.byggeplassId ?? null, externalCostObjectId: ecoId },
+    dialogSedelBp,
+  );
+  const annenRadHarBeskrivelse = alleTimerRader.some(
+    (r) =>
+      r.id !== rad?.id &&
+      // Samme filter som sperren: ikke reise, ikke `erstattet`, ikke uten prosjekt.
+      radGirJobbBeskrivelse(r) &&
+      ((jobbensKortId != null && r.kortId === jobbensKortId) ||
+        (dialogKombinasjon != null && beskrivelseKombinasjon(r, dialogSedelBp) === dialogKombinasjon)),
+  );
   const beskrivelsePakrevd =
     !!kortModus && !erReiseValgt && rad?.erReise !== true && !annenRadHarBeskrivelse;
+  // R33-B (Kenneth 2026-12-03 «Ja, web skal lagre teksten»): arbeid uten egen tekst lagres med
+  // kombinasjonens førende tekst (prosjektkort-modus). Egen tekst står; reise endres ikke.
+  const arvetTekst =
+    kortModus && !erReiseValgt && rad?.erReise !== true
+      ? forendeBeskrivelse(
+          alleTimerRader.filter((r) => r.id !== rad?.id),
+          dialogKombinasjon,
+          dialogSedelBp,
+        )
+      : null;
+  const beskrivelseSomLagres = beskrivelse.trim() || arvetTekst || null;
   const beskrivelseMangler = beskrivelsePakrevd && beskrivelse.trim() === "";
   const reiseHavner = erReiseValgt
     ? reiseHavnerI({
@@ -6125,7 +6187,7 @@ function TimerRadDialog({
       aktivitetId,
       externalCostObjectId: ecoId,
       vehicleId: erInternt ? vehicleId : null,
-      beskrivelse: beskrivelse.trim() || null,
+      beskrivelse: beskrivelseSomLagres,
     };
     // Ordre d2c-1: maskinen føres på normal-delen (timeraden den gikk på).
     let normalRadId: string | null = null;
@@ -6286,7 +6348,7 @@ function TimerRadDialog({
         externalCostObjectId: ecoId,
         // Send alltid (kan nullstilles); ignoreres for ikke-interne prosjekter.
         vehicleId: erInternt ? vehicleId : null,
-        beskrivelse: beskrivelse.trim() || null,
+        beskrivelse: beskrivelseSomLagres,
         fraTid: fraTid || null,
         tilTid: tilTid || null,
         // V20/PK3: radens matpause — server validerer timetallet mot denne.
@@ -6312,7 +6374,7 @@ function TimerRadDialog({
           timer: tNum,
           externalCostObjectId: ecoId,
           vehicleId: erInternt ? vehicleId : null,
-          beskrivelse: beskrivelse.trim() || null,
+          beskrivelse: beskrivelseSomLagres,
           fraTid: fraTid || null,
           tilTid: tilTid || null,
           // V20/PK3: radens matpause (auto-bærer for ny rad, PK2).
@@ -6358,7 +6420,7 @@ function TimerRadDialog({
           timer: tNum,
           externalCostObjectId: ecoId,
           vehicleId: erInternt ? vehicleId : null,
-          beskrivelse: beskrivelse.trim() || null,
+          beskrivelse: beskrivelseSomLagres,
           fraTid: fraTid || null,
           tilTid: tilTid || null,
           pauseMin: radPauseMin,
@@ -6377,7 +6439,7 @@ function TimerRadDialog({
           timer: tNum,
           externalCostObjectId: ecoId,
           vehicleId: erInternt ? vehicleId : null,
-          beskrivelse: beskrivelse.trim() || null,
+          beskrivelse: beskrivelseSomLagres,
           fraTid: fraTid || null,
           tilTid: tilTid || null,
           pauseMin: radPauseMin,
