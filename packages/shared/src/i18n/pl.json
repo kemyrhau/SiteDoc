@@ -529,7 +529,7 @@
   "timer.felt.dato": "Data",
   "timer.felt.aktivitet": "Działalność",
   "timer.arbeidstidIDag": "Godziny pracy dzisiaj",
-  "timer.arbeidstidIDagBeskrivelse": "Ramka na dzień roboczy — propozycja nowych rzędów. Godziny są rejestrowane w wierszach.",
+  "timer.arbeidstidIDagBeskrivelse": "Ramka na dzień roboczy pochodzi z kalendarza i jest propozycją nowych wierszy. Czasy są korygowane w rzędach.",
   "timer.arbeidstidUtledet": "Pochodzi z wierszy poniżej",
   "timer.arbeidstidPrefyltHint": "Wstępnie wypełnione na podstawie standardowych godzin pracy Twojej firmy — dostosuj tylko w razie potrzeby (np. zapomniany dzień lub podzielony dzień). Zapisz swoje godziny w wierszach poniżej.",
   "timer.summering": "Zarejestrowano {{registrert}}h z {{total}}h",

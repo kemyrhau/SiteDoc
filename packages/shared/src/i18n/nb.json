@@ -529,7 +529,7 @@
   "timer.felt.dato": "Dato",
   "timer.felt.aktivitet": "Aktivitet",
   "timer.arbeidstidIDag": "Arbeidstid i dag",
-  "timer.arbeidstidIDagBeskrivelse": "Rammen for arbeidsdagen — forslag for nye rader. Timene føres på radene.",
+  "timer.arbeidstidIDagBeskrivelse": "Rammen for arbeidsdagen hentes fra kalenderen og er forslag for nye rader. Tid rettes på radene.",
   "timer.arbeidstidUtledet": "Utledet av radene under",
   "timer.arbeidstidPrefyltHint": "Forhåndsutfylt fra firmaets standardtider — juster kun ved avvik (f.eks. glemt eller delt dag). Timene dine føres på radene under.",
   "timer.summering": "{{registrert}}t av {{total}}t registrert",

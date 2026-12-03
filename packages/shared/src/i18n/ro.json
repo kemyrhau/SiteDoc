@@ -529,7 +529,7 @@
   "timer.felt.dato": "Data",
   "timer.felt.aktivitet": "Activitate",
   "timer.arbeidstidIDag": "Program de lucru astăzi",
-  "timer.arbeidstidIDagBeskrivelse": "Cadrul pentru ziua de lucru — o sugestie pentru rânduri noi. Orele sunt înregistrate pe rânduri.",
+  "timer.arbeidstidIDagBeskrivelse": "Cadrul pentru ziua lucrătoare provine din calendar și este o sugestie pentru rânduri noi. Timpurile sunt corectate pe rânduri.",
   "timer.arbeidstidUtledet": "Derivat din rândurile de mai jos",
   "timer.arbeidstidPrefyltHint": "Complet în prealabil din orele standard ale companiei dvs. - ajustați numai dacă este necesar (de exemplu, o zi uitată sau fracționată). Înregistrați-vă orele pe rândurile de mai jos.",
   "timer.summering": "{{registrert}}h din {{total}}h înregistrat",

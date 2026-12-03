@@ -529,7 +529,7 @@
   "timer.felt.dato": "Date",
   "timer.felt.aktivitet": "Activity",
   "timer.arbeidstidIDag": "Working hours today",
-  "timer.arbeidstidIDagBeskrivelse": "The frame for the working day — a suggestion for new rows. Hours are logged on the rows.",
+  "timer.arbeidstidIDagBeskrivelse": "The frame for the working day comes from the calendar and is a suggestion for new rows. Times are corrected on the rows.",
   "timer.arbeidstidUtledet": "Derived from the rows below",
   "timer.arbeidstidPrefyltHint": "Pre-filled from your company's standard hours — adjust only if needed (e.g. a forgotten or split day). Log your hours on the rows below.",
   "timer.summering": "{{registrert}}h of {{total}}h registered",
