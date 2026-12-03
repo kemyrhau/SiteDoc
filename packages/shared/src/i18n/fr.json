@@ -837,6 +837,7 @@
   "timer.attestering.container.pending": "{{total}} lignes en attente d'attestation",
   "timer.attestering.container.delvis": "{{attestert}} attesté, {{returnert}} renvoyé, {{pending}} en attente sur {{total}} lignes",
   "timer.attestering.container.alleBehandlet": "Toutes les lignes traitées ({{attestert}} attestées, {{returnert}} renvoyées)",
+  "timer.attestering.container.tilRetting": "La journée a été renvoyée au salarié pour correction.",
   "timer.attestering.redigerHint.tekst": "Vous souhaitez que l’entreprise corrige les horaires directement lors de l’attestation ?",
   "timer.attestering.redigerHint.lenke": "Activer dans Paramètres →",
   "timer.attestering.uke.label": "Semaine {{nr}}",

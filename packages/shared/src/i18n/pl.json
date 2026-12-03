@@ -837,6 +837,7 @@
   "timer.attestering.container.pending": "{{total}} wierszy oczekujących na zaświadczenie",
   "timer.attestering.container.delvis": "{{attestert}} potwierdzono, {{returnert}} zwrócono, {{pending}} w oczekiwaniu na {{total}} wierszy",
   "timer.attestering.container.alleBehandlet": "Wszystkie obsłużone wiersze (potwierdzono: {{attestert}}, zwrócono {{returnert}})",
+  "timer.attestering.container.tilRetting": "Dzień został odesłany pracownikowi do korekty.",
   "timer.attestering.redigerHint.tekst": "Chcesz, żeby firma korygowała godziny pracy bezpośrednio w trakcie zaświadczeń?",
   "timer.attestering.redigerHint.lenke": "Włącz w Ustawieniach →",
   "timer.attestering.uke.label": "Tydzień {{nr}}",

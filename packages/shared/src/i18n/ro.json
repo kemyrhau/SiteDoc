@@ -837,6 +837,7 @@
   "timer.attestering.container.pending": "{{total}} rânduri așteaptă atestarea",
   "timer.attestering.container.delvis": "{{attestert}} atestat, {{returnert}} returnat, {{pending}} în așteptare de {{total}} rânduri",
   "timer.attestering.container.alleBehandlet": "Toate rândurile gestionate ({{attestert}} atestat, {{returnert}} returnat)",
+  "timer.attestering.container.tilRetting": "Ziua a fost trimisă înapoi angajatului pentru corectare.",
   "timer.attestering.redigerHint.tekst": "Doriți ca compania să corecteze orele direct în timpul atestării?",
   "timer.attestering.redigerHint.lenke": "Activați în Setări →",
   "timer.attestering.uke.label": "Săptămâna {{nr}}",

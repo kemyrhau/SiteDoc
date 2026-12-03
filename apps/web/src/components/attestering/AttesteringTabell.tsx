@@ -247,6 +247,12 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
 
   /** A4 (B53 A): dagen er låst — fanen «Attestert», eller attestert dag under ukelinja. */
   const laast = (s: AttSedel | undefined) => readOnly || s?.attestertVisning === true;
+  /**
+   * R33-L: en returnert dag er hos arbeideren til retting. Serveren avviser gjenåpning der
+   * (`gjenaapneRader` krever `sent`/`accepted`, `gjenaapneAttestering` `accepted`), så ↺ og
+   * «Gjenåpne» vises ikke.
+   */
+  const tilRetting = (s: AttSedel | undefined) => s?.status === "returned";
 
   const synlige = useMemo(
     () => filtrerModell(dager, { verdier: filterVerdier, beskrivelseSok }),
@@ -467,6 +473,7 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
 
   /** Jobbens ↺: gjenåpner de attesterte linjene på kortet (innenfor prosjektkonteksten). */
   function kortGjenaapne(kort: AttKort) {
+    if (tilRetting(sedelFor(kort.sheetId))) return null;
     const attesterte = kort.linjer.filter((l) => iKontekst(l) && l.harHandling && l.attestert);
     if (attesterte.length === 0) return null;
     return handlingKnapp({ ikon: <RotateCcw className="h-4 w-4" />, tekst: t("timer.attestering.tabell.gjenaapneKort"), disabled: opptatt, onClick: () => gjenaapne(slaaSammen(attesterte)) });
@@ -509,7 +516,7 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
               {handlingKnapp({ ikon: <CornerUpLeft className="h-4 w-4" />, tekst: t("timer.attestering.returnerDag"), onClick: () => onReturnerDag?.(s.id) })}
             </>
           )}
-          {antallRader(attesterte) > 0 &&
+          {antallRader(attesterte) > 0 && !tilRetting(s) &&
             handlingKnapp({ ikon: <RotateCcw className="h-4 w-4" />, tekst: t("timer.attestering.tabell.gjenaapneKort"), disabled: opptatt, onClick: () => gjenaapne(attesterte) })}
           {sedelLenke(s.id)}
         </span>
@@ -533,7 +540,7 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
         )}
         {enKort && (laast(s) || egen) && jobbIkon(enKort)}
         {enKort && !s.attestertVisning && kortGjenaapne(enKort)}
-        {laast(s) && !egen && (
+        {laast(s) && !egen && !tilRetting(s) && (
           <Button size="sm" variant="secondary" className="whitespace-nowrap" onClick={() => setGjenaapneDag(s.id)} title={t("timer.attestering.tabell.gjenaapneDagen")} aria-label={t("timer.attestering.tabell.gjenaapneDagen")}>
             <RotateCcw className="mr-1 h-3.5 w-3.5" />
             {t("timer.attestering.tabell.gjenaapne")}

@@ -837,6 +837,7 @@
   "timer.attestering.container.pending": "{{total}} rida ootavad kinnitust",
   "timer.attestering.container.delvis": "{{attestert}} kinnitatud, {{returnert}} tagastatud, {{pending}} ootel / {{total}} rida",
   "timer.attestering.container.alleBehandlet": "Kõik read käsitletud ({{attestert}} kinnitatud, {{returnert}} tagastatud)",
+  "timer.attestering.container.tilRetting": "Päev on töötajale parandamiseks tagasi saadetud.",
   "timer.attestering.redigerHint.tekst": "Kas soovite, et ettevõte parandaks tööaegu otse atesteerimise ajal?",
   "timer.attestering.redigerHint.lenke": "Luba menüüs Seaded →",
   "timer.attestering.uke.label": "{{nr}}. nädal",

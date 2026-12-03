@@ -837,6 +837,7 @@
   "timer.attestering.container.pending": "{{total}} eilučių laukia patvirtinimo",
   "timer.attestering.container.delvis": "{{attestert}} patvirtinta, {{returnert}} grąžinta, {{pending}} iš {{total}} eilučių",
   "timer.attestering.container.alleBehandlet": "Apdorotos visos eilutės (patvirtinta {{attestert}}, grąžinta {{returnert}})",
+  "timer.attestering.container.tilRetting": "Diena grąžinta darbuotojui pataisyti.",
   "timer.attestering.redigerHint.tekst": "Norite, kad įmonė ištaisytų darbo valandas tiesiogiai atestacijos metu?",
   "timer.attestering.redigerHint.lenke": "Įgalinti nustatymuose →",
   "timer.attestering.uke.label": "{{nr}} savaitė",

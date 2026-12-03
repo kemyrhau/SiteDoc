@@ -837,6 +837,7 @@
   "timer.attestering.container.pending": "{{total}} řádků čekajících na atestaci",
   "timer.attestering.container.delvis": "{{attestert}} ověřeno, {{returnert}} vráceno, {{pending}} čeká na z {{total}} řádků",
   "timer.attestering.container.alleBehandlet": "Všechny zpracované řádky ({{attestert}} ověřeno, {{returnert}} vráceno)",
+  "timer.attestering.container.tilRetting": "Den byl zaslán zpět zaměstnanci k opravě.",
   "timer.attestering.redigerHint.tekst": "Chcete, aby společnost opravovala hodiny přímo při atestaci?",
   "timer.attestering.redigerHint.lenke": "Povolit v Nastavení →",
   "timer.attestering.uke.label": "Týden {{nr}}",

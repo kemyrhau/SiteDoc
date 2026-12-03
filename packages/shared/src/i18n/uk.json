@@ -837,6 +837,7 @@
   "timer.attestering.container.pending": "{{total}} рядків, які очікують атестації",
   "timer.attestering.container.delvis": "{{attestert}} засвідчено, {{returnert}} повернено, {{pending}} очікує на розгляд з {{total}} рядків",
   "timer.attestering.container.alleBehandlet": "Усі рядки оброблено ({{attestert}} засвідчено, {{returnert}} повернуто)",
+  "timer.attestering.container.tilRetting": "День повернуто працівнику для виправлення.",
   "timer.attestering.redigerHint.tekst": "Хочете, щоб компанія виправляла години безпосередньо під час атестації?",
   "timer.attestering.redigerHint.lenke": "Увімкнути в налаштуваннях →",
   "timer.attestering.uke.label": "Тиждень {{nr}}",

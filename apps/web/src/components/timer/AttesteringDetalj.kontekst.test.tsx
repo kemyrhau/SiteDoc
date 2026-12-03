@@ -80,3 +80,30 @@ describe("RETUR 08d2aef9 — detaljsiden sender prosjektKontekst videre til «Re
     expect(aapneRediger()).toEqual(expect.arrayContaining(["pA", "pB", "pI"]));
   });
 });
+
+describe("R33-L — detaljsiden for en returnert dag sier ikke at noe venter på attestering", () => {
+  // Testpanel runde 37 steg 3: «1 rader venter på attestering» på en returnert dag.
+  afterEach(cleanup);
+  function visDag(status: string) {
+    h.data["prosjekt.hentForTimer"] = FIRMALISTE;
+    h.data["timer.dagsseddel.hentForAttestering"] = {
+      id: "s1", organizationId: "org1", userId: "u1", dato: "2026-12-03", status,
+      timer: [RAD], tillegg: [], maskiner: [], varer: [], utlegg: [],
+      ansatt: { id: "u1", name: "Kari Nordmann", email: "k@x" }, prosjekt: null,
+      redigerTillatt: true, egneTimer: false, dagsnorm: 7.5, fravaerNormtakBrudd: null, ukeAvvikRadIder: [],
+    };
+    return render(<AttesteringDetalj sheetId="s1" tilbakeUrl="/dashbord/attestering" />);
+  }
+
+  it("returnert dag: «Til retting»-teksten, ikke «venter på attestering»", () => {
+    const { container } = visDag("returned");
+    expect(container.textContent).toContain("timer.attestering.container.tilRetting");
+    expect(container.textContent).not.toContain("timer.attestering.container.pending");
+  });
+
+  it("negativkontroll: sendt dag sier fortsatt at radene venter", () => {
+    const { container } = visDag("sent");
+    expect(container.textContent).toContain("timer.attestering.container.pending");
+    expect(container.textContent).not.toContain("timer.attestering.container.tilRetting");
+  });
+});

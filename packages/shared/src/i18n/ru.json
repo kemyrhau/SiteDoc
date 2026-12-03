@@ -837,6 +837,7 @@
   "timer.attestering.container.pending": "{{total}} строк ожидают подтверждения",
   "timer.attestering.container.delvis": "{{attestert}} подтверждено, {{returnert}} возвращено, {{pending}} ожидается из {{total}} строк",
   "timer.attestering.container.alleBehandlet": "Все строки обработаны ({{attestert}} подтверждено, {{returnert}} возвращено)",
+  "timer.attestering.container.tilRetting": "День отправлен обратно сотруднику на доработку.",
   "timer.attestering.redigerHint.tekst": "Хотите, чтобы компания корректировала часы непосредственно во время аттестации?",
   "timer.attestering.redigerHint.lenke": "Включить в настройках →",
   "timer.attestering.uke.label": "Неделя {{nr}}",

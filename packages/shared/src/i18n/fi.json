@@ -837,6 +837,7 @@
   "timer.attestering.container.pending": "{{total}} riviä odottaa vahvistusta",
   "timer.attestering.container.delvis": "{{attestert}} vahvistettu, {{returnert}} palautettu, {{pending}} vireillä / {{total}} riviä",
   "timer.attestering.container.alleBehandlet": "Kaikki rivit käsitelty ({{attestert}} varmennettu, {{returnert}} palautettu)",
+  "timer.attestering.container.tilRetting": "Päivä on lähetetty takaisin työntekijälle korjausta varten.",
   "timer.attestering.redigerHint.tekst": "Haluatko yrityksen korjaavan aukioloaikoja suoraan sertifioinnin aikana?",
   "timer.attestering.redigerHint.lenke": "Ota käyttöön kohdassa Asetukset →",
   "timer.attestering.uke.label": "Viikko {{nr}}",

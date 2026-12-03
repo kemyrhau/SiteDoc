@@ -837,6 +837,7 @@
   "timer.attestering.container.pending": "{{total}} Zeilen warten auf Attestierung",
   "timer.attestering.container.delvis": "{{attestert}} attestiert, {{returnert}} zurückgegeben, {{pending}} ausstehend von {{total}} Zeilen",
   "timer.attestering.container.alleBehandlet": "Alle Zeilen behandelt ({{attestert}} attestiert, {{returnert}} zurückgegeben)",
+  "timer.attestering.container.tilRetting": "Der Tag wurde zur Korrektur an den Mitarbeiter zurückgeschickt.",
   "timer.attestering.redigerHint.tekst": "Möchten Sie, dass das Unternehmen die Stunden direkt bei der Bescheinigung korrigiert?",
   "timer.attestering.redigerHint.lenke": "Aktivieren Sie in den Einstellungen →",
   "timer.attestering.uke.label": "Woche {{nr}}",

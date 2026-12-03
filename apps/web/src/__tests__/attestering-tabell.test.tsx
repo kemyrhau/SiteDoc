@@ -3057,3 +3057,30 @@ describe("runde 23 funn 4 — velgFlyttMaal med partner i et annet prosjekt", ()
     expect(velgFlyttMaal(kilde, dagens).map((m) => m.kortId)).toEqual(["kD"]);
   });
 });
+
+describe("R33-L — en returnert dag har ingen gjenåpning (serveren avviser den)", () => {
+  // Kenneth 2026-12-03 «Godkjent, rett teksten og merge»; testpanel runde 37 steg 3 viste «Gjenåpne» på
+  // en returnert dag. `gjenaapneAttestering` krever `accepted`, `gjenaapneRader` `sent`/`accepted`.
+  const paaRetting = (status: string) =>
+    sedel({ id: "r1", status, timer: [timer("t1", { attestertStatus: "attestert" })] } as Partial<AttSedel>);
+
+  it("«Til retting» (skrivebeskyttet): ingen «Gjenåpne dagen» og ingen ↺", () => {
+    const { queryAllByRole } = visMed([paaRetting("returned")], { readOnly: true });
+    expect(queryAllByRole("button", { name: /gjenaapne/ })).toHaveLength(0);
+  });
+
+  it("prosjektattestant: ingen ↺ på en returnert dag", () => {
+    const { queryAllByRole } = visMed([paaRetting("returned")], { readOnly: true, prosjektKontekst: new Set(["pA"]) });
+    expect(queryAllByRole("button", { name: /gjenaapne/ })).toHaveLength(0);
+  });
+
+  it("negativkontroll: attestert dag (accepted) har fortsatt «Gjenåpne dagen»", () => {
+    const { getByRole } = visMed([paaRetting("accepted")], { readOnly: true });
+    expect(getByRole("button", { name: /gjenaapneDagen/ })).toBeTruthy();
+  });
+
+  it("negativkontroll: sendt dag har fortsatt ↺ på den attesterte jobben", () => {
+    const { getAllByRole } = visMed([paaRetting("sent")]);
+    expect(getAllByRole("button", { name: "timer.attestering.tabell.gjenaapneKort" }).length).toBeGreaterThan(0);
+  });
+});

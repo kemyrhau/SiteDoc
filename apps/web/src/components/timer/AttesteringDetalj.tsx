@@ -325,14 +325,19 @@ export function AttesteringDetalj({
       {totaltAntallRader > 0 && (
         <div
           className={`mb-4 rounded-lg border p-3 text-sm ${
-            antallPending === 0
+            sheet.status === "returned"
+              ? "border-gray-200 bg-gray-50 text-gray-700"
+              : antallPending === 0
               ? "border-green-200 bg-green-50 text-green-900"
               : antallAttestert > 0 || antallReturnert > 0
                 ? "border-amber-200 bg-amber-50 text-amber-900"
                 : "border-gray-200 bg-gray-50 text-gray-700"
           }`}
         >
-          {antallPending === 0
+          {/* R33-L: en returnert dag venter ikke på attestering — den er hos arbeideren. */}
+          {sheet.status === "returned"
+            ? t("timer.attestering.container.tilRetting")
+            : antallPending === 0
             ? t("timer.attestering.container.alleBehandlet", {
                 attestert: antallAttestert,
                 returnert: antallReturnert,

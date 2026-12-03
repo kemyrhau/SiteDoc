@@ -110,6 +110,8 @@ export type AttSedel = {
    * Dagen er låst som på fanen «Attestert» og har ↺.
    */
   attestertVisning?: boolean;
+  /** Dagens status fra serveren (`DailySheet.status`); `returned` = hos arbeideren til retting. */
+  status?: string;
   fravaerKanAttesteres?: boolean;
   /**
    * RETUR 6 punkt 3 (alternativ A): serverens rett for «Ingen»-tillegget — sedelens attestant

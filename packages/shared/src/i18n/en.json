@@ -837,6 +837,7 @@
   "timer.attestering.container.pending": "{{total}} rows awaiting attestation",
   "timer.attestering.container.delvis": "{{attestert}} attested, {{returnert}} returned, {{pending}} pending of {{total}} rows",
   "timer.attestering.container.alleBehandlet": "All rows handled ({{attestert}} attested, {{returnert}} returned)",
+  "timer.attestering.container.tilRetting": "The day has been sent back to the employee for correction.",
   "timer.attestering.redigerHint.tekst": "Want the company to correct hours directly during attestation?",
   "timer.attestering.redigerHint.lenke": "Enable in Settings →",
   "timer.attestering.uke.label": "Week {{nr}}",

@@ -837,6 +837,7 @@
   "timer.attestering.container.pending": "{{total}} rreshta në pritje të vërtetimit",
   "timer.attestering.container.delvis": "{{attestert}} e vërtetuar, {{returnert}} e kthyer, {{pending}} në pritje prej {{total}} rreshtash",
   "timer.attestering.container.alleBehandlet": "Të gjitha rreshtat e trajtuara ({{attestert}} të vërtetuara, {{returnert}} të kthyera)",
+  "timer.attestering.container.tilRetting": "Dita i është kthyer punonjësit për korrigjim.",
   "timer.attestering.redigerHint.tekst": "Dëshironi që kompania të korrigjojë orët direkt gjatë vërtetimit?",
   "timer.attestering.redigerHint.lenke": "Aktivizojeni te Cilësimet →",
   "timer.attestering.uke.label": "Java {{nr}}",
