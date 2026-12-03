@@ -969,10 +969,12 @@ async function returnerHeleDagen(ctx: InnloggetCtx, sheetId: string, kommentar: 
   const pt = ctx.prismaTimer;
   const sheet = await pt.dailySheet.findUnique({
     where: { id: sheetId },
-    select: { id: true, userId: true, organizationId: true, status: true },
+    select: { id: true, userId: true, organizationId: true, status: true, returForespurtVed: true },
   });
   if (!sheet) throw new TRPCError({ code: "NOT_FOUND" });
-  if (sheet.status !== "sent") {
+  // R33-B F2: en godkjent dag med åpen forespørsel om retur kan returneres direkte.
+  const godkjentMedForesporsel = sheet.status === "accepted" && sheet.returForespurtVed !== null;
+  if (sheet.status !== "sent" && !godkjentMedForesporsel) {
     throw new TRPCError({
       code: "PRECONDITION_FAILED",
       message: `Kun innsendte dagssedler kan returneres (status: ${sheet.status})`,
@@ -984,7 +986,8 @@ async function returnerHeleDagen(ctx: InnloggetCtx, sheetId: string, kommentar: 
     pt.sheetTillegg.findMany({ where: iDagen }),
     pt.sheetMachine.findMany({ where: iDagen }),
   ]);
-  const venter = (r: { attestertStatus: string | null }) => r.attestertStatus === "pending";
+  // R33-B F2: på en godkjent dag venter ingen linje — retten holder da på minst én linje.
+  const venter = (r: { attestertStatus: string | null }) => godkjentMedForesporsel || r.attestertStatus === "pending";
   const ventende = [
     ...timer.filter(venter).map((r) => ({ sheetId, projectId: r.projectId, erReise: r.erReise })),
     ...tillegg.filter(venter).map((r) => ({ sheetId, projectId: r.projectId, tilleggUtenProsjekt: r.projectId === null })),
@@ -1030,7 +1033,13 @@ async function returnerHeleDagen(ctx: InnloggetCtx, sheetId: string, kommentar: 
     await tx.sheetMachine.updateMany({ where: ider(aapnes.maskin), data: tilbake });
     await tx.dailySheet.update({
       where: { id: sheetId },
-      data: { status: "returned", lederKommentar: kommentar.trim(), attestertAvUserId: null, attestertVed: null },
+      data: {
+        status: "returned",
+        lederKommentar: kommentar.trim(),
+        attestertAvUserId: null,
+        attestertVed: null,
+        ...RETUR_FORESPORSEL_LUKKET,
+      },
     });
   });
   await prisma.activity.create({
@@ -3145,6 +3154,16 @@ async function kontrollerSending(
 function harHoppedeRader(h: { tillegg: string[]; maskin: string[] } | undefined): h is { tillegg: string[]; maskin: string[] } {
   return !!h && h.tillegg.length + h.maskin.length > 0;
 }
+
+/**
+ * R33-B (Kenneth 2026-12-03): «Retur forespurt» vises bare mens forespørselen er åpen — den
+ * forsvinner når dagen returneres, gjenåpnes eller sendes på nytt. Feltene nulles samlet her.
+ */
+export const RETUR_FORESPORSEL_LUKKET = {
+  returForespurtVed: null,
+  returForespurtAvUserId: null,
+  returForespurtKommentar: null,
+} as const;
 
 async function nullstillReturnerte(pt: PrismaTimerKlient, sheetId: string): Promise<void> {
   const data = { attestertStatus: "pending", attestertAvUserId: null, attestertVed: null };
@@ -9973,6 +9992,121 @@ export const dagsseddelRouter = router({
       return slettet;
     }),
 
+  // ----- R33-B: be om retur -----------------------------------------------
+  // Kenneth 2026-12-03 («1 merke + teller på web, innboks på telefon · 2 ett steg · 3 valgfri
+  // tekst · 4 … felter som er skjult når de ikke er relevante»): arbeideren ber attestanten om å
+  // returnere en attestert/godkjent dag — `accepted`, eller `sent` med minst én attestert linje
+  // (der kan arbeideren ikke gjenåpne selv). Ingen statusendring: dagen står der den står, og
+  // attestanten returnerer med [Returner dagen] (F2: også direkte på `accepted`). Idempotent —
+  // en åpen forespørsel gir `ok` uten ny skriving (dobbelttrykk og telefonkøen).
+  beOmRetur: protectedProcedure
+    .input(z.object({ id: z.string().uuid(), kommentar: z.string().max(1000).optional() }))
+    .mutation(async ({ ctx, input }) => {
+      const pt = ctx.prismaTimer;
+      const sheet =
+        (await pt.dailySheet.findUnique({ where: { id: input.id } })) ??
+        (await pt.dailySheet.findUnique({ where: { clientUuid: input.id } }));
+      if (!sheet) throw new TRPCError({ code: "NOT_FOUND", message: "Dagsseddelen finnes ikke" });
+      // Bare egen dag — heller ikke firma-admin ber om retur på en annens dag.
+      if (sheet.userId !== ctx.userId) {
+        throw nokkelFeil("FORBIDDEN", "Du kan bare be om retur av din egen dag", "timer.returForesporsel.feil.ikkeEgen");
+      }
+      // Firmaisolering: arbeideren må fortsatt høre til firmaet som eier dagen.
+      const ansettelse = await prisma.organizationMember.findUnique({
+        where: { userId_organizationId: { userId: ctx.userId, organizationId: sheet.organizationId } },
+        select: { status: true },
+      });
+      if (!ansettelse) {
+        throw nokkelFeil("FORBIDDEN", "Du kan bare be om retur av din egen dag", "timer.returForesporsel.feil.ikkeEgen");
+      }
+      if (sheet.returForespurtVed) return { ok: true as const, returForespurtVed: sheet.returForespurtVed };
+
+      let attestert = sheet.status === "accepted";
+      if (!attestert && sheet.status === "sent") {
+        const iDagen = { sheetId: sheet.id, attestertStatus: "attestert" };
+        const [t, ti, m] = await Promise.all([
+          pt.sheetTimer.count({ where: iDagen }),
+          pt.sheetTillegg.count({ where: iDagen }),
+          pt.sheetMachine.count({ where: iDagen }),
+        ]);
+        attestert = t + ti + m > 0;
+      }
+      if (!attestert) {
+        throw nokkelFeil(
+          "PRECONDITION_FAILED",
+          "Retur kan bare bes om på en attestert eller godkjent dag",
+          "timer.returForesporsel.feil.ikkeAttestert",
+        );
+      }
+      const naa = new Date();
+      const kommentar = input.kommentar?.trim() || null;
+      // Vilkåret i `where` holder idempotensen også ved to samtidige kall.
+      const skrevet = await pt.dailySheet.updateMany({
+        where: { id: sheet.id, returForespurtVed: null },
+        data: { returForespurtVed: naa, returForespurtAvUserId: ctx.userId, returForespurtKommentar: kommentar },
+      });
+      if (skrevet.count === 0) {
+        const n = await pt.dailySheet.findUniqueOrThrow({ where: { id: sheet.id }, select: { returForespurtVed: true } });
+        return { ok: true as const, returForespurtVed: n.returForespurtVed };
+      }
+      await prisma.activity.create({
+        data: {
+          actorUserId: ctx.userId,
+          organizationId: sheet.organizationId,
+          targetType: "DailySheet",
+          targetId: sheet.id,
+          action: "be_om_retur",
+          payload: { status: sheet.status, kommentar },
+        },
+      });
+      return { ok: true as const, returForespurtVed: naa };
+    }),
+
+  // R33-B: åpne forespørsler om retur som brukeren kan svare på — samme omfang som
+  // [Returner dagen] (R33-L «a» utvidet etter F2): firma-admin ser alle dagene i firmaet,
+  // prosjektleder/«kan attestere» dagene med minst én linje på eget prosjekt. Egen dag vises
+  // aldri (ingen attesterer egne timer). Uten rett: tom liste (Hjem på telefon spør for alle).
+  returForesporsler: protectedProcedure
+    .input(z.object({ organizationId: z.string().uuid() }))
+    .query(async ({ ctx, input }) => {
+      const omfang = await attesteringsOmfang(ctx.userId, input.organizationId);
+      if (omfang.type === "prosjekter" && omfang.prosjektIder.length === 0) return [];
+      const paaProsjekt =
+        omfang.type === "prosjekter"
+          ? {
+              OR: [
+                { timer: { some: { projectId: { in: omfang.prosjektIder }, attestertStatus: { not: "erstattet" } } } },
+                { tillegg: { some: { projectId: { in: omfang.prosjektIder }, attestertStatus: { not: "erstattet" } } } },
+                { maskiner: { some: { projectId: { in: omfang.prosjektIder }, attestertStatus: { not: "erstattet" } } } },
+              ],
+            }
+          : {};
+      const sedler = await ctx.prismaTimer.dailySheet.findMany({
+        where: {
+          organizationId: input.organizationId,
+          returForespurtVed: { not: null },
+          status: { in: ["sent", "accepted"] },
+          userId: { not: ctx.userId },
+          ...paaProsjekt,
+        },
+        select: { id: true, userId: true, dato: true, status: true, returForespurtVed: true, returForespurtKommentar: true },
+        orderBy: { returForespurtVed: "asc" },
+      });
+      const brukere = await prisma.user.findMany({
+        where: { id: { in: Array.from(new Set(sedler.map((s) => s.userId))) } },
+        select: { id: true, name: true },
+      });
+      const navn = new Map(brukere.map((b) => [b.id, b.name]));
+      return sedler.map((s) => ({
+        id: s.id,
+        dato: s.dato.toISOString().slice(0, 10),
+        status: s.status,
+        ansatt: { id: s.userId, navn: navn.get(s.userId) ?? null },
+        returForespurtVed: s.returForespurtVed!.toISOString(),
+        kommentar: s.returForespurtKommentar,
+      }));
+    }),
+
   // ----- Status-overgang -------------------------------------------------
   // draft → sent. Krever minst én timer-rad. Leder-attestering (sent → returned/accepted)
   // implementeres i Runde 1C.
@@ -10005,7 +10139,7 @@ export const dagsseddelRouter = router({
 
       return ctx.prismaTimer.dailySheet.update({
         where: { id: sheet.id },
-        data: { status: "sent" },
+        data: { status: "sent", ...RETUR_FORESPORSEL_LUKKET },
       });
     }),
 
@@ -12334,7 +12468,7 @@ export const dagsseddelRouter = router({
         }),
         ctx.prismaTimer.dailySheet.update({
           where: { id: sheet.id },
-          data: { status: "sent", attestertVed: null, attestertAvUserId: null },
+          data: { status: "sent", attestertVed: null, attestertAvUserId: null, ...RETUR_FORESPORSEL_LUKKET },
         }),
       ]);
 
@@ -12668,7 +12802,8 @@ export const dagsseddelRouter = router({
           where: { id: { in: sheetIder }, status: "accepted" },
           data: { status: "sent", attestertVed: null, attestertAvUserId: null },
         });
-        await tx.dailySheet.updateMany({ where: { id: { in: sheetIder } }, data: { updatedAt: naa } });
+        // R33-B: gjenåpning lukker en åpen forespørsel om retur.
+        await tx.dailySheet.updateMany({ where: { id: { in: sheetIder } }, data: { updatedAt: naa, ...RETUR_FORESPORSEL_LUKKET } });
       });
 
       const sedler = await ctx.prismaTimer.dailySheet.findMany({
@@ -13644,6 +13779,9 @@ export const dagsseddelRouter = router({
           beskrivelse: s.beskrivelse,
           lederKommentar: s.lederKommentar,
           attestertVed: s.attestertVed?.toISOString() ?? null,
+          // R33-B: åpen forespørsel om retur følger dagen til telefonen (skjuler knappen,
+          // viser «Retur forespurt»). Kommentaren og hvem som spurte blir på serveren.
+          returForespurtVed: s.returForespurtVed?.toISOString() ?? null,
           // V19 (A-7, V19.7b): overlapp-tilstand på HODET (aldri radene). Mobilen
           // slipper lokal conflict KUN når konfliktVentendeSiden=null ∧
           // antallForslag=0 (valget tatt på PC); ellers består M8.
@@ -15365,6 +15503,8 @@ export const dagsseddelRouter = router({
             if (innkommendeStatus === "sent" && statusFoerITx !== "sent") {
               await kontrollerSending(tx, { id: sedel.id, organizationId: orgId });
               if (statusFoerITx === "returned") await nullstillReturnerte(tx, sedel.id);
+              // R33-B: ny sending lukker en eventuell forespørsel om retur.
+              await tx.dailySheet.updateMany({ where: { id: sedel.id }, data: RETUR_FORESPORSEL_LUKKET });
             }
             // M2 / regel 4: attestert tillegg og maskin som telefonen sendte, står urørt — meld
             // dem så telefonen speiler serverens linje (som `hoppetOver` for timerrader).

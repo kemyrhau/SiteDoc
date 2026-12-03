@@ -69,6 +69,8 @@ export type DagsseddelRolle = "arbeider" | "attestant";
  *  - arbeider: kladd sendes; returnert dag rettes og sendes på nytt; sendt dag gjenåpnes
  *    (B118: hele dagen, kun før noe er attestert — vakten står i `gjenaapneDagsseddel`).
  *  - attestant: sendt dag returneres eller attesteres; attestert dag gjenåpnes til sendt.
+ *    R33-B F2: attestert dag returneres direkte — bare med åpen forespørsel om retur (vakten
+ *    står i `returnerHeleDagen`).
  */
 export const DAGSSEDDEL_OVERGANGER: Record<DagsseddelRolle, Record<DagsseddelStatus, readonly DagsseddelStatus[]>> = {
   arbeider: {
@@ -81,7 +83,7 @@ export const DAGSSEDDEL_OVERGANGER: Record<DagsseddelRolle, Record<DagsseddelSta
     draft: [],
     sent: ["returned", "accepted"],
     returned: [],
-    accepted: ["sent"],
+    accepted: ["sent", "returned"],
   },
 };
 
@@ -95,4 +97,19 @@ export function erGyldigDagsseddelOvergang(fra: string, til: string, rolle: Dags
 export const LAASTE_RAD_STATUSER = ["attestert", "erstattet"] as const;
 export function erLaastRadStatus(status: string | null | undefined): boolean {
   return status === "attestert" || status === "erstattet";
+}
+
+/**
+ * R33-B (Kenneth 2026-12-03 «felter som er skjult når de ikke er relevante»): [Be om retur] vises
+ * bare på en attestert/godkjent dag — `accepted`, eller `sent` med minst én attestert linje (der
+ * kan arbeideren ikke gjenåpne selv) — og bare mens ingen forespørsel er åpen. Samme regel som
+ * serverens `beOmRetur`.
+ */
+export function kanBeOmRetur(dag: {
+  status: string;
+  harAttestertLinje: boolean;
+  returForespurtVed?: string | Date | null;
+}): boolean {
+  if (dag.returForespurtVed) return false;
+  return dag.status === "accepted" || (dag.status === "sent" && dag.harAttestertLinje);
 }

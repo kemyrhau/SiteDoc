@@ -118,6 +118,15 @@ function getUkestart(offset: number): Date {
   return d;
 }
 
+/** R33-B: ukeforskyvningen (som `getUkestart`) til uka som inneholder `dato` (YYYY-MM-DD). */
+function ukeOffsetFor(dato: string): number {
+  const d = new Date(`${dato}T12:00:00`);
+  d.setHours(0, 0, 0, 0);
+  const dag = d.getDay() === 0 ? 6 : d.getDay() - 1;
+  d.setDate(d.getDate() - dag);
+  return Math.round((d.getTime() - getUkestart(0).getTime()) / (7 * 86_400_000));
+}
+
 function getUkeslutt(start: Date): Date {
   const d = new Date(start);
   d.setDate(d.getDate() + 6);
@@ -290,6 +299,19 @@ export default function AttesteringSide() {
     },
     [skSlettetPrSedel, skHref, t],
   );
+  // R33-B (Kenneth 2026-12-03 «1 merke + teller på web»): åpne forespørsler om retur i firmaet,
+  // uavhengig av uka. Telleren står i fanerekka bare når det finnes en; trykk viser den eldste.
+  const { data: returForesporsler } = trpc.timer.dagsseddel.returForesporsler.useQuery(
+    { organizationId: orgId! },
+    { enabled: !!orgId && kanAttestere },
+  );
+  const antallReturForesporsler = returForesporsler?.length ?? 0;
+  const visEldsteReturForesporsel = () => {
+    const eldste = returForesporsler?.[0];
+    if (!eldste) return;
+    setUkeOffset(ukeOffsetFor(eldste.dato));
+    setAktivFane(eldste.status === "accepted" ? "accepted" : "sent");
+  };
   const sentRader = useMemo(() => (sentRaderRaw ?? []) as unknown as AttesteringRad[], [sentRaderRaw]);
   const acceptedRader = useMemo(() => (acceptedRaderRaw ?? []) as unknown as AttesteringRad[], [acceptedRaderRaw]);
   const returnedRader = useMemo(() => (returnedRaderRaw ?? []) as unknown as AttesteringRad[], [returnedRaderRaw]);
@@ -481,6 +503,7 @@ export default function AttesteringSide() {
             <p>{t("firma.timer.attesteringBeskrivelse")}</p>
             <p className="mt-2">{t("timer.attestering.hjelp.omfang")}</p>
             <p className="mt-2">{t("timer.attestering.hjelp.tilRetting")}</p>
+            <p className="mt-2">{t("timer.attestering.hjelp.returForesporsel")}</p>
             <p className="mt-2">{t("timer.attestering.tabell.hjelp.struktur")}</p>
             <p className="mt-2">{t("timer.attestering.tabell.hjelp.dato")} {t("timer.attestering.tabell.hjelp.aar")}</p>
             <p className="mt-2">{t("timer.attestering.tabell.hjelp.handlinger")}</p>
@@ -532,6 +555,16 @@ export default function AttesteringSide() {
             )}
           </button>
         ))}
+        {antallReturForesporsler > 0 && (
+          <button
+            type="button"
+            data-retur-teller=""
+            onClick={visEldsteReturForesporsel}
+            className="mb-1 ml-auto self-center whitespace-nowrap rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800 hover:bg-amber-100"
+          >
+            {t("timer.returForesporsel.teller", { antall: antallReturForesporsler })}
+          </button>
+        )}
       </div>
 
       {isLoading ? (
@@ -593,6 +626,7 @@ function ReturnerDialog({
   const returner = trpc.timer.dagsseddel.returner.useMutation({
     onSuccess: () => {
       void utils.timer.dagsseddel.hentTilAttesteringFirma.invalidate();
+      void utils.timer.dagsseddel.returForesporsler.invalidate();
       onLukk();
     },
     onError: (e: { message: string }) => setFeil(e.message),

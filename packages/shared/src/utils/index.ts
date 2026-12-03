@@ -469,6 +469,7 @@ export type {
 export { perspektivEtikett, utledPerspektiv, kvitteringEtikett, noeytralEtikett } from "./perspektivEtikett";
 export {
   timerStatusEtikett,
+  kanBeOmRetur,
   DAGSSEDDEL_STATUSER,
   DAGSSEDDEL_OVERGANGER,
   erGyldigDagsseddelOvergang,

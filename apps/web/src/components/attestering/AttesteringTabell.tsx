@@ -253,6 +253,11 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
    * «Gjenåpne» vises ikke.
    */
   const tilRetting = (s: AttSedel | undefined) => s?.status === "returned";
+  /**
+   * R33-B F2 (Kenneth 2026-12-03 «2 ett steg»): en godkjent dag der arbeideren ber om retur kan
+   * returneres direkte — unntaket fra `laast`. Serveren krever rett på minst én linje på dagen.
+   */
+  const returForespurtGodkjent = (s: AttSedel | undefined) => s?.status === "accepted" && !!s.returForespurtVed;
 
   const synlige = useMemo(
     () => filtrerModell(dager, { verdier: filterVerdier, beskrivelseSok }),
@@ -443,6 +448,8 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
     return (
       <span className="flex items-center gap-1">
         {s && egenMerke(s)}
+        {s && returMerke(s)}
+        {s && returForespurtGodkjent(s) && !s.egneTimer && egne.length > 0 && returnerForespurt(s)}
         {ventende.length === 0 && jobbIkon(kort)}
         {!laast(sedelFor(kort.sheetId)) && ventende.length > 0 && (
           <>
@@ -505,6 +512,8 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
         <span className="flex items-center gap-1">
           {slettetMerke?.(s.id)}
           {egenMerke(s)}
+          {returMerke(s)}
+          {returForespurtGodkjent(s) && !s.egneTimer && linjer.some(iKontekst) && returnerForespurt(s)}
           {egne.antallLinjer === 0 && enKort && jobbIkon(enKort)}
           {!laast(s) && egne.antallLinjer > 0 && (
             <>
@@ -528,6 +537,8 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
       <span className="flex items-center gap-1">
         {slettetMerke?.(s.id)}
         {egenMerke(s)}
+        {returMerke(s)}
+        {returForespurtGodkjent(s) && !egen && returnerForespurt(s)}
         {!laast(s) && !egen && (
           <>
             {/* Kort tekst (w5): raden heter alt «Sum <dato> · <ansatt>»; full tekst som tittel. */}
@@ -659,6 +670,30 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
   function egenMerke(s: AttSedel): ReactNode {
     if (!s.egneTimer) return null;
     return <AvvikMerker merker={[{ tekst: t("timer.attestering.egneTimer.merke"), forklaring: t("timer.attestering.egneTimer.forklaring") }]} />;
+  }
+
+  /**
+   * R33-B: «Ber om retur» bare mens forespørselen er åpen. Arbeiderens kommentar står på hover —
+   * bare når den finnes (ingen tom «Kommentar:»-linje).
+   */
+  function returMerke(s: AttSedel): ReactNode {
+    if (!s.returForespurtVed) return null;
+    const kommentar = s.returForespurtKommentar?.trim();
+    return (
+      <span data-retur-merke="">
+        <AvvikMerker
+          merker={[{ tekst: t("timer.returForesporsel.merke"), forklaring: kommentar ? t("timer.returForesporsel.kommentar", { kommentar }) : null }]}
+        />
+      </span>
+    );
+  }
+  /** R33-B F2: ↩ på godkjent dag med forespørsel — samme dialog som [Returner dagen]. */
+  function returnerForespurt(s: AttSedel): ReactNode {
+    return (
+      <span data-returner-forespurt="">
+        {handlingKnapp({ ikon: <CornerUpLeft className="h-4 w-4" />, tekst: t("timer.attestering.returnerDag"), onClick: () => onReturnerDag?.(s.id) })}
+      </span>
+    );
   }
 
   /**

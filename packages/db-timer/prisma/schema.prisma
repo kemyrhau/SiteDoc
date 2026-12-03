@@ -205,6 +205,12 @@ model DailySheet {
   konfliktVentendeSiden DateTime? @map("konflikt_ventende_siden") @db.Timestamptz()
   attestertAvUserId   String?   @map("attestert_av_user_id")
   attestertVed        DateTime? @map("attestert_ved") @db.Timestamptz()
+  // R33-B (Kenneth 2026-12-03): arbeideren ber om retur på en attestert/godkjent dag.
+  // Åpen forespørsel ⇔ returForespurtVed != null. Nulles når dagen returneres,
+  // gjenåpnes eller sendes på nytt. Additiv, nullable.
+  returForespurtVed       DateTime? @map("retur_forespurt_ved") @db.Timestamptz()
+  returForespurtAvUserId  String?   @map("retur_forespurt_av_user_id")
+  returForespurtKommentar String?   @map("retur_forespurt_kommentar") @db.Text
   createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz()
 
@@ -223,6 +229,7 @@ model DailySheet {
   @@index([byggeplassId, dato])
   @@index([avdelingId, dato])
   @@index([userId, syncStatus])
+  @@index([organizationId, returForespurtVed])
   @@map("daily_sheets")
   @@schema("timer")
 }

@@ -24,6 +24,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { StatusBadge } from "@/components/timer/StatusBadge";
+import { BeOmRetur } from "@/components/timer/BeOmRetur";
 import { SlettDagModal } from "@/components/timer/SlettDagModal";
 import { BekreftSlettRad } from "@/components/timer/BekreftSlettRad";
 import { ForslagValgSeksjon } from "@/components/timer/ForslagValgSeksjon";
@@ -1886,17 +1887,26 @@ export default function DagsseddelDetaljSide() {
               ? t("timer.gjenaapne.laastAttestert")
               : t("timer.gjenaapne.hjelp")}
           </p>
-          <Button
-            variant="secondary"
-            disabled={harAttestertRad}
-            onClick={() => {
-              setGjenaapneFeil(null);
-              setVisGjenaapneModal(true);
-            }}
-          >
-            <RotateCcw className="mr-2 h-4 w-4" />
-            {t("timer.gjenaapne.knapp")}
-          </Button>
+          {/* R33-B: med attestert linje kan arbeideren ikke gjenåpne selv — han ber om retur. */}
+          {harAttestertRad ? (
+            <BeOmRetur
+              sheetId={sheet.id}
+              status={sheet.status}
+              harAttestertLinje={harAttestertRad}
+              returForespurtVed={sheet.returForespurtVed}
+            />
+          ) : (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setGjenaapneFeil(null);
+                setVisGjenaapneModal(true);
+              }}
+            >
+              <RotateCcw className="mr-2 h-4 w-4" />
+              {t("timer.gjenaapne.knapp")}
+            </Button>
+          )}
         </div>
       )}
 
@@ -1933,7 +1943,7 @@ export default function DagsseddelDetaljSide() {
       )}
 
       {sheet.status === "accepted" && sheet.attestertVed && (
-        <div className="mb-4 rounded-lg border border-green-200 bg-green-50 p-4">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-green-200 bg-green-50 p-4">
           <div className="flex items-center gap-2 text-sm font-semibold text-green-900">
             <AlertCircle className="h-4 w-4" />
             {t("timer.detalj.attestertTittel", {
@@ -1942,6 +1952,13 @@ export default function DagsseddelDetaljSide() {
               ),
             })}
           </div>
+          {/* R33-B: arbeideren ber attestanten om retur — ett steg for attestanten. */}
+          <BeOmRetur
+            sheetId={sheet.id}
+            status={sheet.status}
+            harAttestertLinje={harAttestertRad}
+            returForespurtVed={sheet.returForespurtVed}
+          />
         </div>
       )}
 

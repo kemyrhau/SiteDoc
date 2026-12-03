@@ -112,6 +112,9 @@ export type AttSedel = {
   attestertVisning?: boolean;
   /** Dagens status fra serveren (`DailySheet.status`); `returned` = hos arbeideren til retting. */
   status?: string;
+  /** R33-B: arbeideren ber om retur (åpen forespørsel ⇔ satt). Kommentaren er valgfri. */
+  returForespurtVed?: string | Date | null;
+  returForespurtKommentar?: string | null;
   fravaerKanAttesteres?: boolean;
   /**
    * RETUR 6 punkt 3 (alternativ A): serverens rett for «Ingen»-tillegget — sedelens attestant

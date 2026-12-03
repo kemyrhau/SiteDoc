@@ -336,6 +336,7 @@ export default function MineTimerSide() {
               <p className="mt-2">{t("timer.mine.hjelp.tilleggUtleggTimerad")}</p>
               <p className="mt-2">{t("timer.mine.hjelp.reiseHjemreise")}</p>
               <p className="mt-2">{t("timer.mine.hjelp.korrigert")}</p>
+              <p className="mt-2">{t("timer.returForesporsel.hjelp")}</p>
             </HjelpFane>
           </HjelpKnapp>
         </div>
