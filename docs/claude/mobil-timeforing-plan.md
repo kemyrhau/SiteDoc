@@ -333,8 +333,11 @@ over (serverens krav ved sending) er uendret. Rad-vinduets krav er rettet: før 
 - Første tekst i kombinasjonen er førende (`forendeForValg`): nye rader arver den, feltet er valgfritt og viser
   den førende teksten som plassholder. En rad kan ha egen tekst.
 - Ikke krav når bare tiden endres på en lagret rad. Aldri for maskin eller reise.
-- Send-sperren på prosjektkortet sperrer bare et kort der ingen arbeidsrad har tekst (`forsteJobbUtenBeskrivelse` i
-  `ProsjektkortDagsoversikt.tsx`).
+- Send-sperren på prosjektkortet sperrer bare et kort der ingen arbeidsrad har tekst (`jobberUtenBeskrivelse` i
+  `beskrivelseRegel.ts`, kalt i `ProsjektkortDagsoversikt.tsx`; kortets merke bruker samme resultat). R33-S (svar
+  2026-12-03, *«Ja, arv»*): et kort uten tekst arver fra et *tidligere* kort i samme kombinasjon — en arbeidsrad
+  med tekst som starter før kortets første arbeidsrad (shared-nøkkelen på kortets effektive valg). Et tomt kort 1
+  sperres fortsatt; samme starttid eller tekst uten klokkeslett er ikke «tidligere». Serveren godtar begge.
 - K5 er endret samtidig (kort-id-spec § 5.5): radens egen tekst bevares.
 - Bekreft dag arver fra rader som alt er lagret på datoen (RETUR R33-T, simulator: et nytt kort i en kombinasjon med
   lagret «Dv» ble sperret). `hentLagredeArbeidsrader` (`apps/mobile/src/services/lagredeBeskrivelser.ts`) leser

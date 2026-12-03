@@ -36,7 +36,7 @@ import {
   type ProsjektLinjer,
 } from "../../../utils/dagsoversikt";
 import { raderForDag, grupperPaaKort } from "../../../utils/dagsoversiktRader";
-import { forsteJobbUtenBeskrivelse } from "../../../utils/beskrivelseRegel";
+import { jobberUtenBeskrivelse, kombinasjonFor } from "../../../utils/beskrivelseRegel";
 import {
   formatKortTall,
   kortNokkel,
@@ -417,15 +417,20 @@ export function ProsjektkortDagsoversikt({
   );
   // Beslutning 3 + R33-T (Kenneth 2026-12-03, mobil-timeforing-plan § 3.3): Send sperres når
   // en arbeidsoppgave (kortet) ikke har tekst på noen arbeidsrad — én tekst pr. kort er nok.
-  const manglerBeskrivelse = redigerbar
-    ? forsteJobbUtenBeskrivelse(
-        dag.rader.map((b) => b.rad),
-        (id) => {
-          const v = kortFor.timer.get(id);
-          return v ? kortNokkel(v) : undefined;
-        },
-      )
-    : null;
+  // R33-S («Ja, arv»): et kort uten tekst arver fra et tidligere kort i samme kombinasjon
+  // (shared-nøkkelen på kortets effektive valg); et tomt kort 1 sperres fortsatt.
+  const kortUtenTekst = jobberUtenBeskrivelse(
+    dag.rader.map((b) => b.rad),
+    (id) => {
+      const v = kortFor.timer.get(id);
+      return v ? kortNokkel(v) : undefined;
+    },
+    (id) => {
+      const v = kortFor.timer.get(id);
+      return v ? kombinasjonFor(v) : null;
+    },
+  );
+  const manglerBeskrivelse = redigerbar ? ([...kortUtenTekst.values()][0] ?? null) : null;
   // ORDRE (33) c2 (U11/F4, TF9): fraværskortet teller i beskrivelses-sperren — ett felt pr. kort.
   const fravaerRader = timerRader.filter((r) => r.utenProsjekt);
   const fravaerManglerBeskrivelse =
@@ -862,11 +867,9 @@ export function ProsjektkortDagsoversikt({
     const rader = gruppe?.rader ?? [];
     const utenRad = gruppe?.utenRad ?? { maskin: [], varer: [] };
     const sumTimer = rader.reduce((a, b) => a + b.rad.timer, 0);
-    // R33-T: kortet mangler tekst bare når ingen arbeidsrad i det har tekst.
-    const utenTekst = forsteJobbUtenBeskrivelse(
-      rader.map((b) => b.rad),
-      () => kortNokkel(valg),
-    );
+    // R33-T: kortet mangler tekst bare når ingen arbeidsrad i det har tekst. R33-S: og når
+    // intet tidligere kort i samme kombinasjon har tekst (samme regel som Send-sperren).
+    const utenTekst = kortUtenTekst.get(kortNokkel(valg)) ?? null;
     // Én beskrivelse pr. kort (ORDRE 24); gamle rader med ulik tekst vises alle, aldri skjult.
     const beskrivelser = [...new Set(rader.map((b) => (b.rad.beskrivelse ?? "").trim()).filter(Boolean))];
     const forsteRad = rader[0]?.rad ?? null;

@@ -8,6 +8,7 @@ import {
   medArvetBeskrivelse,
   forendeForValg,
   forsteJobbUtenBeskrivelse,
+  jobberUtenBeskrivelse,
   kombinasjonEndret,
   kreverBeskrivelse,
   type BeskrivelseRadInfo,
@@ -82,6 +83,36 @@ describe("forsteJobbUtenBeskrivelse (Send-sperren)", () => {
   });
   it("reise sperrer aldri", () => {
     expect(forsteJobbUtenBeskrivelse([rad("c", null, true)], (id) => kort[id])).toBeNull();
+  });
+});
+
+/** R33-S svar («Ja, arv»): send-sperren følger R33-A — arv fra et tidligere kort i samme kombinasjon. */
+describe("jobberUtenBeskrivelse — arv fra tidligere kort (R33-S)", () => {
+  const rad = (id: string, fraTid: string | null, beskrivelse: string | null) => ({ id, fraTid, beskrivelse, erReise: false });
+  // To kort-id-er (k1, k2) i samme kombinasjon K; k3 i en annen kombinasjon.
+  const kort: Record<string, string> = { a: "k1", b: "k2", c: "k3" };
+  const komb: Record<string, string> = { a: "K", b: "K", c: "L" };
+  const jobb = (id: string) => kort[id];
+  const kombinasjon = (id: string) => komb[id] ?? null;
+
+  it("kort 2 i samme kombinasjon uten tekst sperres ikke", () => {
+    const rader = [rad("a", "07:00", "Grøft"), rad("b", "12:00", null)];
+    expect(forsteJobbUtenBeskrivelse(rader, jobb, kombinasjon)).toBeNull();
+    expect(jobberUtenBeskrivelse(rader, jobb, kombinasjon).size).toBe(0);
+  });
+  it("negativkontroll: tomt kort 1 sperres fortsatt; kort 2 har egen tekst", () => {
+    const rader = [rad("a", "07:00", null), rad("b", "12:00", "Grøft")];
+    expect(forsteJobbUtenBeskrivelse(rader, jobb, kombinasjon)?.id).toBe("a");
+  });
+  it("annen kombinasjon arver ikke", () => {
+    expect(forsteJobbUtenBeskrivelse([rad("a", "07:00", "Grøft"), rad("c", "12:00", null)], jobb, kombinasjon)?.id).toBe("c");
+  });
+  it("samme starttid eller tekst uten klokkeslett er ikke «tidligere»", () => {
+    expect(forsteJobbUtenBeskrivelse([rad("a", "07:00", "Grøft"), rad("b", "07:00", null)], jobb, kombinasjon)?.id).toBe("b");
+    expect(forsteJobbUtenBeskrivelse([rad("a", null, "Grøft"), rad("b", "12:00", null)], jobb, kombinasjon)?.id).toBe("b");
+  });
+  it("uten kombinasjon: som før, pr. kort", () => {
+    expect(forsteJobbUtenBeskrivelse([rad("a", "07:00", "Grøft"), rad("b", "12:00", null)], jobb)?.id).toBe("b");
   });
 });
 
