@@ -713,7 +713,13 @@ export function SplittRadModal(props: Props) {
             </Pressable>
             </KnappMedForklaring>
           </TastaturScrollView>
-        <TastaturFerdig />
+        <TastaturFerdig
+          lagre={{
+            onPress: () => void handleLagre(),
+            deaktivert: !balansert || radTeller < 2 || folgerMedSperret || lagrer,
+            tekst: t("timer.splitt.lagre"),
+          }}
+        />
       </SafeAreaView>
     </Modal>
   );

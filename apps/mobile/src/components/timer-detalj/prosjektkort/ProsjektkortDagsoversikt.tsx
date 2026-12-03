@@ -35,7 +35,8 @@ import {
   type OversiktMaskinRad,
   type ProsjektLinjer,
 } from "../../../utils/dagsoversikt";
-import { raderForDag, grupperPaaKort, forsteRadUtenBeskrivelse } from "../../../utils/dagsoversiktRader";
+import { raderForDag, grupperPaaKort } from "../../../utils/dagsoversiktRader";
+import { forsteJobbUtenBeskrivelse } from "../../../utils/beskrivelseRegel";
 import {
   formatKortTall,
   kortNokkel,
@@ -414,8 +415,17 @@ export function ProsjektkortDagsoversikt({
       return brudd ? [{ valg: b.valg, maskinSum: brudd.maskinSum }] : [];
     }),
   );
-  // Beslutning 3: Send sperres når en arbeidsrad mangler beskrivelse.
-  const manglerBeskrivelse = redigerbar ? forsteRadUtenBeskrivelse(dag.rader.map((b) => b.rad)) : null;
+  // Beslutning 3 + R33-T (Kenneth 2026-12-03, mobil-timeforing-plan § 3.3): Send sperres når
+  // en arbeidsoppgave (kortet) ikke har tekst på noen arbeidsrad — én tekst pr. kort er nok.
+  const manglerBeskrivelse = redigerbar
+    ? forsteJobbUtenBeskrivelse(
+        dag.rader.map((b) => b.rad),
+        (id) => {
+          const v = kortFor.timer.get(id);
+          return v ? kortNokkel(v) : undefined;
+        },
+      )
+    : null;
   // ORDRE (33) c2 (U11/F4, TF9): fraværskortet teller i beskrivelses-sperren — ett felt pr. kort.
   const fravaerRader = timerRader.filter((r) => r.utenProsjekt);
   const fravaerManglerBeskrivelse =
@@ -852,7 +862,11 @@ export function ProsjektkortDagsoversikt({
     const rader = gruppe?.rader ?? [];
     const utenRad = gruppe?.utenRad ?? { maskin: [], varer: [] };
     const sumTimer = rader.reduce((a, b) => a + b.rad.timer, 0);
-    const utenTekst = rader.find((b) => !(b.rad.beskrivelse ?? "").trim())?.rad ?? null;
+    // R33-T: kortet mangler tekst bare når ingen arbeidsrad i det har tekst.
+    const utenTekst = forsteJobbUtenBeskrivelse(
+      rader.map((b) => b.rad),
+      () => kortNokkel(valg),
+    );
     // Én beskrivelse pr. kort (ORDRE 24); gamle rader med ulik tekst vises alle, aldri skjult.
     const beskrivelser = [...new Set(rader.map((b) => (b.rad.beskrivelse ?? "").trim()).filter(Boolean))];
     const forsteRad = rader[0]?.rad ?? null;
@@ -1254,7 +1268,14 @@ export function ProsjektkortDagsoversikt({
             // Koblet maskin følger raden også på byggeplass (GO punkt 5).
             foelgKobletMaskin(db(), radId);
             // K5 (c1): én beskrivelse pr. kort — teksten skrives på kortets øvrige arbeidsrader.
-            skrivKortBeskrivelse(db(), { sheetId: k.sheetId, radId, beskrivelse });
+            // R33-T (K5 endret, Kenneth 2026-12-03): radens egen tekst bevares — bare tomme rader
+            // og rader med den gamle teksten får den nye.
+            skrivKortBeskrivelse(db(), {
+              sheetId: k.sheetId,
+              radId,
+              beskrivelse,
+              forrigeTekst: redigert?.beskrivelse ?? null,
+            });
             setTimerModal(null);
             onEndret();
           }}

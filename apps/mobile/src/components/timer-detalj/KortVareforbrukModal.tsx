@@ -293,7 +293,9 @@ export function KortVareforbrukModal({
           </View>
         </View>
       </TastaturScrollView>
-      <TastaturFerdig />
+      <TastaturFerdig
+        lagre={{ onPress: () => void lagre(), deaktivert: !kanLagre, tekst: t("timer.prosjektkort.vareLagre") }}
+      />
     </Modal>
   );
 }

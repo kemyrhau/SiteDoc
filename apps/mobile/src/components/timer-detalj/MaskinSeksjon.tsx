@@ -998,7 +998,7 @@ export function MaskinRadModal({
           {handlinger && !lesemodus && <RadHandlinger handlinger={handlinger} />}
           </View>
         </TastaturScrollView>
-        <TastaturFerdig />
+        <TastaturFerdig lagre={lesemodus ? undefined : { onPress: lagre, deaktivert: !!jobb.bruddTekst }} />
 
         {visEquipmentVelger && (
           <EquipmentVelgerModal

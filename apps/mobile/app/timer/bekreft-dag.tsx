@@ -1240,6 +1240,7 @@ export default function BekreftDagSkjerm() {
   const alleSendt = erAlleDatoerSendt(forslag);
   const ikkeAnsatt = erAnsatt === false;
   const tomt = !ikkeAnsatt && erTomtForslag(forslag);
+  const kanBekrefteFraTastatur = !alleSendt && !ikkeAnsatt && !tomt;
   const manglerProsjekt = prosjektId == null;
   // DEL 5 a: datoer med sendt sedel vises FØR lagring — timene der lagres ikke.
   const sendte = sendteDatoer(forslag);
@@ -1920,13 +1921,35 @@ export default function BekreftDagSkjerm() {
 
       {Platform.OS === "ios" ? (
         <InputAccessoryView nativeID={TASTATUR_ID}>
-          <View className="border-t border-gray-200 bg-gray-100 px-4 py-2">
+          {/* R33-T (Kenneth 2026-12-03, «Tastaturet skal ikke skjule felt eller Lagre»):
+              bunnlinjas Bekreft står også over tastaturet, ved siden av «Ferdig». */}
+          <View className="flex-row gap-2 border-t border-gray-200 bg-gray-100 px-4 py-2">
             <Pressable
               onPress={() => Keyboard.dismiss()}
-              className="min-h-[44px] items-center justify-center rounded-lg bg-blue-600"
+              className={`min-h-[44px] flex-1 items-center justify-center rounded-lg ${
+                kanBekrefteFraTastatur ? "border border-gray-300 bg-white" : "bg-blue-600"
+              }`}
             >
-              <Text className="text-base font-semibold text-white">{t("handling.ferdig")}</Text>
+              <Text
+                className={`text-base font-semibold ${kanBekrefteFraTastatur ? "text-gray-800" : "text-white"}`}
+              >
+                {t("handling.ferdig")}
+              </Text>
             </Pressable>
+            {kanBekrefteFraTastatur ? (
+              <Pressable
+                onPress={() => {
+                  Keyboard.dismiss();
+                  bekreft();
+                }}
+                disabled={lagrer}
+                className={`min-h-[44px] flex-1 items-center justify-center rounded-lg ${
+                  lagrer ? "bg-blue-300" : "bg-blue-600"
+                }`}
+              >
+                <Text className="text-base font-semibold text-white">{t("timer.bekreftDag.bekreft")}</Text>
+              </Pressable>
+            ) : null}
           </View>
         </InputAccessoryView>
       ) : null}

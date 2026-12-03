@@ -244,6 +244,25 @@ describe("T12 — «+ Nytt prosjektkort» på prosjekt som alt har kort", () => 
     expect(nye.every((r) => r.beskrivelse === "Skifer")).toBe(true);
   });
 
+  it("R33-T A (29.12): reisen i det nye kortet står i det nye kortet, ikke i det første", () => {
+    const foer = forsteKort();
+    const reise = { projectId: "p1", byggeplassId: null, lonnsartId: "L-normal", aktivitetId: "a1", timer: 0.5, fraTid: "16:00", tilTid: "16:30" };
+    const andre = forberedBekreftDag(lokalDb(), kveld(), {
+      beskrivelse: { p1: "Skifer" },
+      nyttKort: "frø-1",
+      manuellReise: [reise],
+    }).forslag;
+    bekreftDag(lokalDb(), andre, { ...skriveCtx(), ecoId: null });
+    const nye = db().select().from(sheetTimerLocal).all().filter((r) => !foer.some(([id]) => id === r.id));
+    const nyeReiser = nye.filter((r) => r.erReise);
+    // Negativkontroll: oppsettet gir faktisk reise i det andre kortet.
+    expect(nyeReiser.length).toBeGreaterThan(0);
+    const nyttKort = nye.find((r) => !r.erReise)!.kortId;
+    expect(nyeReiser.every((r) => r.kortId === nyttKort)).toBe(true);
+    // Det første kortets reiser er urørt.
+    for (const [id, kortId] of foer) expect(db().select().from(sheetTimerLocal).all().find((r) => r.id === id)?.kortId).toBe(kortId);
+  });
+
   it("kontroll: uten «+ Nytt prosjektkort» (vanlig «+») legges raden i kortet som finnes", () => {
     forsteKort();
     const andre = forberedBekreftDag(lokalDb(), kveld(), { beskrivelse: { p1: "Skifer" } }).forslag;

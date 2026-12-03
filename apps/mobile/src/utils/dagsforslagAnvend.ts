@@ -262,11 +262,25 @@ export function anvendDagsforslag(
       );
     }
 
+    // R33-T (Kenneth 2026-12-03, A — «ført i kortet = står i kortet»): reisen bærer kortet
+    // den føres i. Har datoen ett kort for reisens prosjekt, får reisen det kortets id;
+    // flere kort (delt kort) → ingen id, serverens regel (`velgReiseKort`) avgjør som før.
+    const arbeidsKortId = (rad: (typeof d.rader)[number]) =>
+      kortIdForSkriving(resultat.id, rad.kortId, rad.projectId, ecoForKort(kortForRad(forslag, rad, d)));
+    const reiseKortId = (projectId: string): string | null => {
+      const ider = new Set(
+        d.rader.filter((r) => !r.erReise && r.projectId === projectId).map(arbeidsKortId),
+      );
+      const [eneste] = [...ider];
+      return ider.size === 1 && eneste ? eneste : null;
+    };
     for (const rad of d.rader) {
       const radId = ctx.nyId();
       const radKort = rad.erReise ? undefined : kortForRad(forslag, rad, d);
       const radEco = rad.erReise ? null : ecoForKort(radKort);
-      const radKortId = rad.erReise ? null : kortIdForSkriving(resultat.id, rad.kortId, rad.projectId, radEco);
+      const radKortId = rad.erReise
+        ? reiseKortId(rad.projectId)
+        : kortIdForSkriving(resultat.id, rad.kortId, rad.projectId, radEco);
       const radByggeplass = rad.erReise ? rad.byggeplassId : (rad.byggeplassId ?? eksplisittByggeplassId);
       db.insert(sheetTimerLocal)
         .values({
@@ -296,7 +310,7 @@ export function anvendDagsforslag(
           reiseKilde: rad.reiseKilde,
           reiseRegel: rad.reiseRegel ? JSON.stringify(rad.reiseRegel) : null,
           tidKilde: rad.tidKilde,
-          // Ordre c (spec § 5.1): kortets id; reise har ikke kort (§ 2.2).
+          // Ordre c (spec § 5.1): kortets id; reise: datoens eneste kort for prosjektet (R33-T A).
           kortId: radKortId,
           sistEndretLokalt: ctx.naa(),
         })

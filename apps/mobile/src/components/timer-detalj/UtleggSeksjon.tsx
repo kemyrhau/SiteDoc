@@ -855,6 +855,7 @@ export function UtleggRadModal({
               <TextInput
                 value={kommentar}
                 onChangeText={setKommentar}
+                inputAccessoryViewID={TASTATUR_FERDIG_ID}
                 multiline
                 numberOfLines={3}
                 className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-base text-gray-900"
@@ -885,7 +886,7 @@ export function UtleggRadModal({
               </Text>
             )}
           </TastaturScrollView>
-        <TastaturFerdig />
+        <TastaturFerdig lagre={{ onPress: lagre, deaktivert: !!lagreGatetAv || arbeider }} />
 
         {visVelger && (
           <UtleggVelgerModal

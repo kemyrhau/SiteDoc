@@ -546,10 +546,21 @@ describe("RETUR 36c-2 D4 — kildevakter for tastatur i Bekreft dag", () => {
     expect(skjerm()).toContain('{tastaturOppe ? <View className="h-[120px]" /> : null}');
   });
 
-  it("🔴 c: «Ferdig» er fullbredde-knapp ≥ 44 pt på iOS og Android", () => {
+  it("🔴 c: «Ferdig» er en knapp ≥ 44 pt på iOS og Android", () => {
     const knapp = "min-h-[44px] items-center justify-center rounded-lg bg-blue-600";
-    expect(skjerm()).toContain(knapp);
     expect(felt()).toContain(knapp);
+    // R33-T (Kenneth 2026-12-03): over tastaturet deler «Ferdig» linja med Bekreft (flex-1),
+    // og er hel bredde når Bekreft ikke vises.
+    expect(skjerm()).toContain("min-h-[44px] flex-1 items-center justify-center rounded-lg");
+    expect(skjerm()).toMatch(/kanBekrefteFraTastatur \? "border border-gray-300 bg-white" : "bg-blue-600"/);
+  });
+
+  it("🔴 R33-T: Bekreft står over tastaturet bare når bunnlinja viser Bekreft", () => {
+    expect(skjerm()).toContain("const kanBekrefteFraTastatur = !alleSendt && !ikkeAnsatt && !tomt;");
+    const i = skjerm().indexOf("<InputAccessoryView nativeID={TASTATUR_ID}>");
+    const tilbehor = skjerm().slice(i, skjerm().indexOf("</InputAccessoryView>", i));
+    expect(tilbehor).toContain("bekreft();");
+    expect(tilbehor).toContain('t("timer.bekreftDag.bekreft")');
   });
 
   it("🔴 d: scroll lukker ikke tastaturet", () => {

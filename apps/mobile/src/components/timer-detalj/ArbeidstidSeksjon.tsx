@@ -8,6 +8,7 @@ import {
   TextInput,
 } from "react-native";
 import { TastaturScrollView } from "./TastaturScrollView";
+import { TastaturFerdig, TASTATUR_FERDIG_ID } from "./TastaturFerdig";
 // eslint-disable-next-line no-restricted-imports -- pageSheet — simulator-målt 2026-08-31: SafeAreaView anvender arkets egen topp-inset (~10 pt), header-kontroller truffbare. fullScreen-feilen gjelder ikke pageSheet.
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Pencil, X, Clock } from "lucide-react-native";
@@ -293,6 +294,7 @@ export function RedigerArbeidstidModal({
             <TextInput
               value={nyBeskrivelse}
               onChangeText={setNyBeskrivelse}
+              inputAccessoryViewID={TASTATUR_FERDIG_ID}
               placeholder={t("timer.beskrivelsePlaceholder")}
               multiline
               numberOfLines={3}
@@ -322,6 +324,7 @@ export function RedigerArbeidstidModal({
             </Pressable>
           </View>
         </TastaturScrollView>
+        <TastaturFerdig lagre={{ onPress: lagre }} />
       </SafeAreaView>
     </Modal>
   );

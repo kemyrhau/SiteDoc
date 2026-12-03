@@ -34,12 +34,13 @@ export interface Radvalg {
 
 /**
  * Forhåndsutfylling av lønnsart + aktivitet for ny rad på et prosjekt (Q5):
- *  1. sist brukt på prosjektet — siste rad for (userId, projectId) ordnet på
- *     sedelens dato;
- *  2. ellers firmaets standard-lønnsart (`erStandardvalg`) og aktivitet
- *     «Anleggsarbeid», eller eneste aktive aktivitet;
- *  3. ellers null → brukeren velger.
- * Inaktive verdier fra steg 1 hoppes over (katalogen kan ha endret seg).
+ *  - lønnsart: firmaets standard (`erStandardvalg`), som på web. R33-T (Kenneth
+ *    2026-12-03, «lønnsart forhåndsvalgt Timelønn»): arven fra sist brukte rad er
+ *    fjernet — den kunne være en reiserad og ga Reisetid på ny arbeidsrad;
+ *  - aktivitet: sist brukt på prosjektet — siste rad for (userId, projectId)
+ *    ordnet på sedelens dato; ellers «Anleggsarbeid», eller eneste aktive;
+ *  - ellers null → brukeren velger.
+ * Inaktiv aktivitet fra sist brukte rad hoppes over (katalogen kan ha endret seg).
  */
 export function sistBrukteRadvalg(
   db: LokalDb,
@@ -59,7 +60,7 @@ export function sistBrukteRadvalg(
     .all();
 
   const siste = db
-    .select({ lonnsartId: sheetTimerLocal.lonnsartId, aktivitetId: sheetTimerLocal.aktivitetId })
+    .select({ aktivitetId: sheetTimerLocal.aktivitetId })
     .from(sheetTimerLocal)
     .innerJoin(dagsseddelLocal, eq(sheetTimerLocal.dagsseddelId, dagsseddelLocal.id))
     .where(and(eq(dagsseddelLocal.userId, userId), eq(sheetTimerLocal.projectId, projectId)))
@@ -67,15 +68,13 @@ export function sistBrukteRadvalg(
     .limit(1)
     .all()[0];
 
-  const sistLonnsart =
-    siste && aktiveLonnsarter.some((l) => l.id === siste.lonnsartId) ? siste.lonnsartId : null;
   const sistAktivitet =
     siste?.aktivitetId && aktiveAktiviteter.some((a) => a.id === siste.aktivitetId)
       ? siste.aktivitetId
       : null;
 
   return {
-    lonnsartId: sistLonnsart ?? aktiveLonnsarter.find((l) => l.erStandardvalg)?.id ?? null,
+    lonnsartId: aktiveLonnsarter.find((l) => l.erStandardvalg)?.id ?? null,
     aktivitetId: sistAktivitet ?? standardAktivitet(aktiveAktiviteter),
   };
 }

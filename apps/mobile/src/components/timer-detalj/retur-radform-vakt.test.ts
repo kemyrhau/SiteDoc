@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it, expect } from "vitest";
-import { radManglerBeskrivelse } from "../../utils/dagsoversiktRader";
+import { kreverBeskrivelse } from "../../utils/beskrivelseRegel";
 
 // RETUR radform (2026-11-12). Mobil har ingen renderer — at modalene stopper
 // før skriving vaktes i kilden, med mutanter som negativkontroll.
@@ -26,11 +26,14 @@ function blokk(kilde: string, start: string): string {
   return "";
 }
 
-/** Punkt 1: `lagre()` i TimerRadModal stopper arbeidsrad uten beskrivelse før skriving. */
+/**
+ * Punkt 1: `lagre()` i TimerRadModal stopper arbeidsrad uten beskrivelse før skriving.
+ * R33-T (Kenneth 2026-12-03, § 3.3): kravet gjelder bare første rad i ny kombinasjon.
+ */
 function beskrivelseSperret(kilde: string): boolean {
   const b = blokk(kilde, "function lagre(");
   const sjekk = b.search(
-    /if\s*\(\s*radManglerBeskrivelse\(\s*beskrivelse,\s*erReiseFlagg\s*,?\s*\)\s*,?\s*\)\s*\{\s*setBeskrivelseFeil\(true\);[^}]*return;\s*\}/,
+    /if\s*\(\s*kreverBeskrivelse\(\{\s*tekst:\s*beskrivelse,\s*erReise:\s*erReiseFlagg,\s*forende,[\s\S]*?\}\)\s*\)\s*\{\s*setBeskrivelseFeil\(true\);[^}]*return;\s*\}/,
   );
   const skriv = Math.min(
     ...["onLagre(", "onLeggTilOvertidDel("].map((s) => b.indexOf(s)).filter((i) => i >= 0),
@@ -54,11 +57,12 @@ function splittAvviserMaskinOverDel(kilde: string): boolean {
 }
 
 describe("punkt 1 — beskrivelse påkrevd på arbeidsrad", () => {
-  it("ren regel: arbeidsrad uten tekst mangler, reise unntatt", () => {
-    expect(radManglerBeskrivelse(null, false)).toBe(true);
-    expect(radManglerBeskrivelse("   ", false)).toBe(true);
-    expect(radManglerBeskrivelse("Forskaling", false)).toBe(false);
-    expect(radManglerBeskrivelse(null, true)).toBe(false);
+  it("ren regel: ny arbeidsrad uten tekst og uten førende krever, reise unntatt", () => {
+    const ny = { erReise: false, forende: null, nyRad: true, kombinasjonEndret: false };
+    expect(kreverBeskrivelse({ ...ny, tekst: "" })).toBe(true);
+    expect(kreverBeskrivelse({ ...ny, tekst: "   " })).toBe(true);
+    expect(kreverBeskrivelse({ ...ny, tekst: "Forskaling" })).toBe(false);
+    expect(kreverBeskrivelse({ ...ny, tekst: "", erReise: true })).toBe(false);
   });
 
   it("lagre() sperrer før skriving, med feltmelding", () => {
@@ -67,13 +71,13 @@ describe("punkt 1 — beskrivelse påkrevd på arbeidsrad", () => {
   });
 
   it("mutant: sperren fjernet → vakta feiler", () => {
-    const mutert = TIMER.replace(/if\s*\(\s*radManglerBeskrivelse\(/, "if (false && radManglerBeskrivelse(");
+    const mutert = TIMER.replace(/if\s*\(\s*kreverBeskrivelse\(/, "if (false && kreverBeskrivelse(");
     expect(mutert).not.toBe(TIMER);
     expect(beskrivelseSperret(mutert)).toBe(false);
   });
 
   it("mutant: reise-unntaket fjernet → vakta feiler", () => {
-    const mutert = TIMER.replace(/erReiseFlagg\s*,?\s*\)\s*,?\s*\)\s*\{\s*setBeskrivelseFeil/, "false)) { setBeskrivelseFeil");
+    const mutert = TIMER.replace(/(kreverBeskrivelse\(\{\s*tekst:\s*beskrivelse,\s*)erReise:\s*erReiseFlagg,/, "$1erReise: false,");
     expect(mutert).not.toBe(TIMER);
     expect(beskrivelseSperret(mutert)).toBe(false);
   });

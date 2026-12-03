@@ -56,3 +56,64 @@ describe("tastatur-innsetter-vakt (timer-detalj)", () => {
     expect(kilde).toMatch(/keyboardShouldPersistTaps="handled"/);
   });
 });
+
+/**
+ * R33-T (Kenneth 2026-12-03, «Tastaturet skal ikke skjule felt eller Lagre»): skjemaets
+ * Lagre står i linja over tastaturet (`TastaturFerdig lagre=…`), og hvert tekstfelt i
+ * skjemaet har linja (`inputAccessoryViewID`), så Lagre alltid kan trykkes.
+ */
+describe("R33-T — Lagre over tastaturet", () => {
+  const SKJEMA = [
+    "TimerSeksjon.tsx",
+    "TilleggSeksjon.tsx",
+    "UtleggSeksjon.tsx",
+    "MaskinSeksjon.tsx",
+    "SplittRadModal.tsx",
+    "KortVareforbrukModal.tsx",
+    "ArbeidstidSeksjon.tsx",
+    "BekreftDagRadTillegg.tsx",
+    "prosjektkort/FravaerKortModal.tsx",
+  ];
+  const les = (navn: string) => utenKommentarer(readFileSync(join(DIR, navn), "utf8"));
+
+  it.each(SKJEMA)("%s: TastaturFerdig får skjemaets lagre", (navn) => {
+    expect(les(navn)).toMatch(/<TastaturFerdig\s+lagre=\{/);
+  });
+
+  it("TastaturFerdig viser Lagre bare med lagre, og lukker tastaturet før lagring", () => {
+    const kilde = les("TastaturFerdig.tsx");
+    expect(kilde).toMatch(/\{lagre \? \(/);
+    expect(kilde).toMatch(/Keyboard\.dismiss\(\);\s*lagre\.onPress\(\);/);
+    expect(kilde).toContain("disabled={lagre.deaktivert}");
+  });
+
+  it.each([
+    ["TimerSeksjon.tsx", "placeholder={!erReiseFlagg && forende ? forende : t(\"timer.radBeskrivelsePlaceholder\")}"],
+    ["TilleggSeksjon.tsx", "onChangeText={setKommentar}"],
+    ["UtleggSeksjon.tsx", "onChangeText={setKommentar}"],
+    ["ArbeidstidSeksjon.tsx", "onChangeText={setNyBeskrivelse}"],
+    ["prosjektkort/FravaerKortModal.tsx", "onChangeText={setBeskrivelse}"],
+    ["BekreftDagRadTillegg.tsx", "onChangeText={setTekst}"],
+  ])("%s: tekstfeltet har linja over tastaturet", (navn, kjennetegn) => {
+    const kilde = les(navn);
+    const i = kilde.indexOf(kjennetegn);
+    expect(i).toBeGreaterThan(0);
+    const tagg = kilde.slice(kilde.lastIndexOf("<TextInput", i), kilde.indexOf("/>", i));
+    expect(tagg).toContain("inputAccessoryViewID={TASTATUR_FERDIG_ID}");
+  });
+
+  it("FraTilTidFelt: trykk utenfor tidsvelgeren lagrer valgt tid (første Lagre svelges ikke)", () => {
+    const kilde = les("FraTilTidFelt.tsx");
+    expect(kilde).toMatch(
+      /className="flex-1 justify-end bg-black\/40"\s*onPress=\{\(\) => \{\s*commit\(utkast, aktiv\);\s*setAktiv\(null\);/,
+    );
+  });
+
+  it("tillegg: knapper ved høyst 7 valg, velgeren med søk over det", () => {
+    const kilde = les("TilleggSeksjon.tsx");
+    expect(kilde).toContain("export const TILLEGG_KNAPPER_MAKS = 7;");
+    expect(kilde).toContain("liste.length > 0 && liste.length <= TILLEGG_KNAPPER_MAKS ? liste : null");
+    expect(kilde).toContain("{tilleggListe.length > TILLEGG_KNAPPER_MAKS && (");
+    expect(kilde).toMatch(/onPress=\{\(\) => setValgtTilleggId\(tl\.id\)\}/);
+  });
+});

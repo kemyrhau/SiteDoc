@@ -167,7 +167,7 @@ const rad: NyRad = {
 };
 
 describe("sistBrukteRadvalg", () => {
-  it("tar lønnsart + aktivitet fra siste rad på prosjektet (nyeste dato)", () => {
+  it("R33-T: lønnsart er firma-standard, aktivitet fra siste rad på prosjektet (nyeste dato)", () => {
     seedLonnsart("l-std", { standard: true });
     seedLonnsart("l-gml");
     seedLonnsart("l-ny");
@@ -181,8 +181,9 @@ describe("sistBrukteRadvalg", () => {
     seedSedel("s3", "2026-11-05");
     seedRad("r3", "s3", "p2", "l-std", "a-gml");
 
+    // Sist brukte lønnsart (l-ny) arves ikke — firmaets standard, som på web.
     expect(sistBrukteRadvalg(db(), "u1", "p1", "o1")).toEqual({
-      lonnsartId: "l-ny",
+      lonnsartId: "l-std",
       aktivitetId: "a-ny",
     });
     expect(sistBrukteRadvalg(db(), "u1", "p2", "o1")).toEqual({
@@ -192,7 +193,7 @@ describe("sistBrukteRadvalg", () => {
   });
 
   it("M11: en annen brukers nyere valg på samme prosjekt lekker ikke inn", () => {
-    seedLonnsart("l-min");
+    seedLonnsart("l-min", { standard: true });
     seedLonnsart("l-annen");
     seedAktivitet("a-min");
     seedAktivitet("a-annen");
@@ -205,9 +206,9 @@ describe("sistBrukteRadvalg", () => {
       lonnsartId: "l-min",
       aktivitetId: "a-min",
     });
-    // Negativkontroll: u2 får sitt eget valg.
+    // Negativkontroll: u2 får sin egen aktivitet; lønnsarten er firmaets standard for begge.
     expect(sistBrukteRadvalg(db(), "u2", "p1", "o1")).toEqual({
-      lonnsartId: "l-annen",
+      lonnsartId: "l-min",
       aktivitetId: "a-annen",
     });
   });

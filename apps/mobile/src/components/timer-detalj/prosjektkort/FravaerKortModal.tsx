@@ -10,6 +10,7 @@ import { lonnsartLocal } from "../../../db/schema";
 import { finnNormtakArtLokalt } from "../../../services/timerKatalog";
 import { hentOrganizationSettingLokalt } from "../../../services/organizationSettingKatalog";
 import { TastaturScrollView } from "../TastaturScrollView";
+import { TastaturFerdig, TASTATUR_FERDIG_ID } from "../TastaturFerdig";
 import { LonnsartVelgerModal } from "../TimerSeksjon";
 import { VelgerFelt } from "../VelgerFelt";
 import { KnappMedForklaring } from "../../KnappMedForklaring";
@@ -280,6 +281,7 @@ export function FravaerKortModal({
             <TextInput
               value={beskrivelse}
               onChangeText={setBeskrivelse}
+              inputAccessoryViewID={TASTATUR_FERDIG_ID}
               placeholder={t("timer.fravaerKort.beskrivelsePlaceholder")}
               multiline
               className={`min-h-[44px] rounded-lg border px-3 py-3 text-base text-gray-900 ${
@@ -298,6 +300,9 @@ export function FravaerKortModal({
             </Pressable>
           </KnappMedForklaring>
         </TastaturScrollView>
+        <TastaturFerdig
+          lagre={{ onPress: bekreft, deaktivert: sperre != null, tekst: t("timer.fravaerKort.bekreft") }}
+        />
         {velgerFor && (
           <LonnsartVelgerModal
             valgtId={linjer.find((l) => l.key === velgerFor)?.lonnsartId ?? ""}
