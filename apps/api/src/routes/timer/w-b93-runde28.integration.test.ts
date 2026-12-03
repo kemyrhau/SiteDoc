@@ -17,7 +17,8 @@ import { vareforbrukRouter } from "../vareforbruk";
  *  3  Ny linje med oppgitt kort-id på et kort med attestert linje avvises i alle sju veiene
  *     (`timer.feil.harAttestertLinje`): timer, delt reise, tillegg, utlegg, maskin, vare (dagskort), forson.
  *  N1 Ny linje uten kort-id (regel 3, kjent rest) og på nytt kort går igjennom.
- *  N2 Telefonens vare (uten `krevTimerad`) på samme kort går igjennom (V0/M1).
+ *  N2 Telefonens vare (uten `krevTimerad`) på samme kort avvises (M1 RETUR 3, Kenneth 2026-12-02 «Vi mangler
+ *     dette på telefon»): `timer.feil.harAttestertLinje`, ingen rad skrevet. Før RETUR 3 slapp den igjennom.
  *  N3 En vare på en ÅPEN timerad endres og slettes som før.
  *  4  Vare på en ERSTATTET timerad avvises også for eieren (mutant R2). Admin-sletting på attestert
  *     timerad avvises (Kontrollør 02.12: «ja, avvis») — dekket i test 2.
@@ -241,10 +242,15 @@ describe("W-B93 runde 28 — vare og ny linje på et kort med attestert linje", 
     expect(await prismaTimer.sheetTimer.count({ where: { sheetId: d.sheetId } })).toBe(4);
   });
 
-  it("N2: telefonens vare (uten krevTimerad) på samme kort går igjennom", async () => {
+  it("N2: telefonens vare (uten krevTimerad) på stengt kort avvises, ingen rad skrevet (M1 RETUR 3)", async () => {
     const d = await nyDag();
-    const ny = await vare().opprett({ projectId: P, dato: iso(d.dato), vareId: VARE, antall: 1, dagsseddelId: d.sheetId, sheetTimerId: d.b.id, kortId: d.kortId });
-    expect(await prismaVarelager.vareforbruk.count({ where: { id: ny.id } })).toBe(1);
+    const foer = await prismaVarelager.vareforbruk.count({ where: { dagsseddelId: d.sheetId } });
+    await avvist(
+      vare().opprett({ projectId: P, dato: iso(d.dato), vareId: VARE, antall: 1, dagsseddelId: d.sheetId, sheetTimerId: d.b.id, kortId: d.kortId }),
+      "PRECONDITION_FAILED",
+      HEL,
+    );
+    expect(await prismaVarelager.vareforbruk.count({ where: { dagsseddelId: d.sheetId } })).toBe(foer);
   });
 
   it("N3: vare på en åpen timerad endres og slettes som før", async () => {

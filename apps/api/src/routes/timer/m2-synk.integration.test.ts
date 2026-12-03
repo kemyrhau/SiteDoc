@@ -24,6 +24,10 @@ import { vareforbrukRouter } from "../vareforbruk";
  *      linje): telefonens vare går utenfor synken (`vareforbruk.opprett`, uten `krevTimerad`). Ny vare
  *      på stengt kort — koblet til timeraden, med oppgitt kort og etter regel 3 — avvises med
  *      `timer.feil.harAttestertLinje` og skrives ikke. Kontroll: kortet uten attestert linje tar varen.
+ *  S4  RETUR 4 (Kontrollør: mutant MD `kortId ??` → `null ??` overlevde S3): «Del opp» gir to kort med samme
+ *      nøkkel. En vare koblet til timeraden skal sjekkes mot DET kortet, ikke det eldste (regel 3):
+ *      koblet til det nyeste, stengte kortet → avvist; koblet til det nyeste, åpne kortet når det
+ *      eldste er stengt → skrevet på det åpne kortet.
  *  A1  SVAR RETUR 3 (M2 «status vises fra siste synk»): delvis attestering (`attesterRader` på én av to
  *      linjer) bumper sedelens `updatedAt`, så delta-pullen (`hentEndringerSiden` med markøren fra før)
  *      returnerer dagen med linja «attestert». Før rettingen sto dagen urørt og kom ikke med.
@@ -337,6 +341,49 @@ describe("M2 + M1 RETUR 3 — ny vare fra telefonens kø på stengt kort", () =>
     await vare().opprett(inn);
     const rad = await prismaVarelager.vareforbruk.findUnique({ where: { id: inn.id } });
     expect(rad?.kortId).toBe(d.kortId);
+  });
+
+  /**
+   * «Del opp»: to kort med samme nøkkel (prosjekt P) på én returnert dag. Kort A er eldst (radene
+   * 1 t eldre), kort B nyest. Hvert kort har en åpen timerad; `stengt` sier hvilket kort som også
+   * har en attestert linje.
+   */
+  async function delOppDag(stengt: "eldste" | "nyeste") {
+    const dato = nyDato();
+    const sheetId = randomUUID();
+    const [kortA, kortB] = [randomUUID(), randomUUID()];
+    await prismaTimer.dailySheet.create({
+      data: { id: sheetId, clientUuid: sheetId, organizationId: ORG, userId: ARB, registrertAvUserId: ARB, aktivitetId: AKT, dato, status: "returned" },
+    });
+    const t0 = Date.now() - 2 * 3_600_000;
+    const rad = (kortId: string, fra: string, til: string, timer: number, ms: number, attestert = false) =>
+      prismaTimer.sheetTimer.create({
+        data: {
+          sheetId, aktivitetId: AKT, projectId: P, kortId, lonnsartId: TL, pauseMin: 0, fraTid: fra, tilTid: til, timer,
+          createdAt: new Date(ms),
+          ...(attestert ? { attestertStatus: "attestert", attestertSnapshot: SNAPSHOT } : {}),
+        },
+      });
+    const aAapen = await rad(kortA, "07:00", "09:00", 2, t0);
+    if (stengt === "eldste") await rad(kortA, "09:00", "10:00", 1, t0 + 1, true);
+    const bAapen = await rad(kortB, "12:00", "14:00", 2, t0 + 3_600_000);
+    if (stengt === "nyeste") await rad(kortB, "14:00", "15:00", 1, t0 + 3_600_001, true);
+    return { sheetId, dato, kortA, kortB, aAapen, bAapen };
+  }
+
+  it("🔴 S4: «Del opp» — vare koblet til timeraden på det nyeste, stengte kortet (eldste åpent) → avvist", async () => {
+    const d = await delOppDag("nyeste");
+    const inn = { id: randomUUID(), projectId: P, dato: iso(d.dato), vareId: VARE, antall: 53, dagsseddelId: d.sheetId, sheetTimerId: d.bAapen.id };
+    await expect(vare().opprett(inn)).rejects.toMatchObject(avvist);
+    expect(await prismaVarelager.vareforbruk.findUnique({ where: { id: inn.id } })).toBeNull();
+  });
+
+  it("🔴 S4 omvendt: eldste kort stengt, vare koblet til timeraden på det nyeste, åpne kortet → skrevet der", async () => {
+    const d = await delOppDag("eldste");
+    const inn = { id: randomUUID(), projectId: P, dato: iso(d.dato), vareId: VARE, antall: 53, dagsseddelId: d.sheetId, sheetTimerId: d.bAapen.id };
+    await vare().opprett(inn);
+    const rad = await prismaVarelager.vareforbruk.findUnique({ where: { id: inn.id } });
+    expect(rad?.kortId).toBe(d.kortB);
   });
 });
 
