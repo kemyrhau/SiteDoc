@@ -259,6 +259,7 @@ Svar på avvik mellom [mobil-timeforing-plan.md](mobil-timeforing-plan.md) og we
 2. Aktiviteten velges pr. timelinje som på web i dag; ett kort kan ha linjer med ulik aktivitet. B92s «aktivitet i kortets hode» og «serveren avviser en linje med annen aktivitet» bygges ikke. Kenneth: «denne påstanden stemmer og skal beholdes», og «ok» på anbefalingen. Summeringen av kortene i dagens hode (B92, B121 A) står.
 3. B91 står: merket «foreslått»/«rettet» i attesteringen for tid fra GPS-dagen (G3). Kenneth: «B91 ok behold».
 4. «Del opp» på telefonen (M5) deler som web: tillegg, utlegg og vare blir i kort A. Kenneth: «Del opp (M5): ok» (jf. § Del opp punkt 1).
+5. GPS-dagen (G4) foreslår som web: firmaets standard lønnsart (`erStandardvalg`) og dagens aktivitet, på ny dag firmaets standard «Anleggsarbeid» (`standardAktivitetId` i `packages/shared/src/utils/timerForvalg.ts`). Ikke «sist brukt på prosjektet». Kenneth 2026-12-04: «ja, følg web».
 
 ## Arbeidstid i dag (web)
 
