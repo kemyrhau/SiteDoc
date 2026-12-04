@@ -13,6 +13,7 @@
 import {
   beskrivelseKombinasjon,
   forendeBeskrivelse as delForende,
+  jobberSomManglerBeskrivelse,
   type BeskrivelseSedelByggeplass,
 } from "@sitedoc/shared";
 
@@ -107,57 +108,60 @@ export function beskrivelseSomLagres(tekst: string, forende: string | null): str
   return tekst.trim() || forende || null;
 }
 
-type SperreRad = { id: string; beskrivelse: string | null; erReise: boolean; fraTid?: string | null };
+type SperreRad = {
+  id: string;
+  beskrivelse: string | null;
+  erReise: boolean;
+  fraTid?: string | null;
+  attestertStatus?: string | null;
+};
 
-/** `a` er før `b` (`HH:MM`; uten klokkeslett er sist, likt er ikke før). */
-const forTid = (a: string | null | undefined, b: string | null | undefined) =>
-  a != null && (b == null || a < b);
+/** Kortet en rad står i: telefonens kortnøkkel + kortets valg (kombinasjonen). */
+export type SperreKort = BeskrivelseValg & { nokkel: string };
 
 /**
- * Send-sperren (prosjektkort): jobbene (kortene) som mangler tekst, med jobbens første arbeidsrad,
- * i radenes rekkefølge. `jobb` gir radens jobb; rader i samme jobb deler kravet.
+ * Send-sperren (prosjektkort): kortene som mangler tekst, med kortets første arbeidsrad, i
+ * radenes rekkefølge.
  *
- * R33-S (svar 2026-12-03, Kenneth «Ja, arv» / «første beskrivelse er førende»): med `kombinasjon`
- * (shared-nøkkelen, `kombinasjonFor`) arver et kort uten tekst fra et TIDLIGERE kort i samme
- * kombinasjon — en arbeidsrad med tekst som starter før kortets første arbeidsrad. Samme
- * rekkefølgeregel som R33-A: et tomt kort 1 dekkes ikke til av kort 2.
+ * «+ Beskrivelse» (ORDRE F1–F6 MOBIL 2026-12-04, vedtak-timer-web.md § Beskrivelse pkt 2):
+ * regelen er shared `jobberSomManglerBeskrivelse` — samme som web og serverens `send`. Et kort
+ * uten tekst arver når en arbeidsrad i et annet kort i samme kombinasjon har tekst, også en
+ * senere (erstatter R33-S «bare tidligere kort»). Reise sendes ikke inn: på telefonen krever
+ * reise aldri tekst (O14 pkt 4 gjelder web). Rader uten kort teller ikke (vises ikke i kort).
  */
 export function jobberUtenBeskrivelse<T extends SperreRad>(
   rader: readonly T[],
-  jobb: (id: string) => unknown,
-  kombinasjon?: (id: string) => string | null,
-): Map<unknown, T> {
-  const nokkel = (r: T) => jobb(r.id) ?? r.id;
-  const arbeid = rader.filter((r) => !r.erReise);
-  const medTekst = arbeid.filter((r) => (r.beskrivelse ?? "").trim());
-  const harTekst = new Set(medTekst.map(nokkel));
-  const start = new Map<unknown, string | null>();
-  for (const r of arbeid) {
-    const n = nokkel(r);
-    const t = r.fraTid ?? null;
-    if (!start.has(n) || forTid(t, start.get(n))) start.set(n, t);
-  }
-  const arver = (r: T) => {
-    const k = kombinasjon?.(r.id);
-    if (k == null) return false;
-    const n = nokkel(r);
-    return medTekst.some((t) => nokkel(t) !== n && kombinasjon!(t.id) === k && forTid(t.fraTid, start.get(n)));
-  };
-  const ut = new Map<unknown, T>();
-  for (const r of arbeid) {
-    const n = nokkel(r);
-    if (!ut.has(n) && !harTekst.has(n) && !arver(r)) ut.set(n, r);
+  kortAv: (id: string) => SperreKort | undefined,
+): Map<string, T> {
+  const arbeid = rader.filter((r) => !r.erReise && kortAv(r.id) !== undefined);
+  const delte = arbeid.map((r) => {
+    const k = kortAv(r.id)!;
+    return {
+      id: r.id,
+      kortId: k.nokkel,
+      projectId: k.projectId,
+      byggeplassId: k.byggeplassId,
+      externalCostObjectId: k.ecoId,
+      erReise: false,
+      attestertStatus: r.attestertStatus ?? null,
+      beskrivelse: r.beskrivelse,
+      fraTid: r.fraTid ?? null,
+    };
+  });
+  const ut = new Map<string, T>();
+  for (const nokkel of jobberSomManglerBeskrivelse(delte)) {
+    const forste = arbeid.find((r) => kortAv(r.id)!.nokkel === nokkel);
+    if (forste) ut.set(nokkel, forste);
   }
   return ut;
 }
 
-/** Første jobb som mangler tekst (`jobberUtenBeskrivelse`), eller `null`. */
+/** Første kort som mangler tekst (`jobberUtenBeskrivelse`), eller `null`. */
 export function forsteJobbUtenBeskrivelse<T extends SperreRad>(
   rader: readonly T[],
-  jobb: (id: string) => unknown,
-  kombinasjon?: (id: string) => string | null,
+  kortAv: (id: string) => SperreKort | undefined,
 ): T | null {
-  return [...jobberUtenBeskrivelse(rader, jobb, kombinasjon).values()][0] ?? null;
+  return [...jobberUtenBeskrivelse(rader, kortAv).values()][0] ?? null;
 }
 
 /** Lagret arbeidsrad på dagen (lokal DB) med datoen den står på. */

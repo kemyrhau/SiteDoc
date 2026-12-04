@@ -30,6 +30,21 @@ function overtidDelLagres(kilde: string): boolean {
 }
 
 describe("radform — kildevakter", () => {
+  // Simulatorfunn 2026-12-04: «timerRad is not a function» — hjelperen ble kalt i
+  // render før `const timerRad` var satt (TS ser ikke bruk inne i en tilbakekalling).
+  const timerRadForDefinisjon = (kilde: string) => {
+    const def = kilde.indexOf("const timerRad =");
+    const forsteKall = kilde.search(/\btimerRad\(/);
+    return def >= 0 && forsteKall >= 0 && forsteKall < def;
+  };
+  it("timerRad kalles ikke før den er definert i dagsoversikten", () => {
+    expect(OVERSIKT).toContain("const timerRad =");
+    expect(timerRadForDefinisjon(OVERSIKT)).toBe(false);
+    const mutert = OVERSIKT.replace("const kortUtenTekst = jobberUtenBeskrivelse(", "const _x = timerRad(null);\n  const kortUtenTekst = jobberUtenBeskrivelse(");
+    expect(mutert).not.toBe(OVERSIKT);
+    expect(timerRadForDefinisjon(mutert)).toBe(true);
+  });
+
   it("M10: onLeggTilOvertidDel kaller leggTilTimerRad, og dagsnormTimer sendes", () => {
     expect(overtidDelLagres(OVERSIKT)).toBe(true);
     expect(OVERSIKT).toContain("dagsnormTimer={normTimer}");
@@ -62,8 +77,8 @@ describe("radform — kildevakter", () => {
 
   it("Send sperres og peker til raden som mangler beskrivelse", () => {
     // R33-T: én tekst pr. kort er nok — jobben er kortet.
-    // R33-S: arv fra tidligere kort i samme kombinasjon (shared-nøkkel på kortets valg).
-    expect(OVERSIKT).toMatch(/jobberUtenBeskrivelse\(\s*dag\.rader\.map\(\(b\) => b\.rad\),\s*\(id\) => \{\s*const v = kortFor\.timer\.get\(id\);\s*return v \? kortNokkel\(v\) : undefined;\s*\},\s*\(id\) => \{\s*const v = kortFor\.timer\.get\(id\);\s*return v \? kombinasjonFor\(v\) : null;/);
+    // «+ Beskrivelse» (2026-12-04): shared `jobberSomManglerBeskrivelse` med kortets valg + kortnøkkel.
+    expect(OVERSIKT).toMatch(/jobberUtenBeskrivelse\(\s*dag\.rader\.map\([\s\S]{0,160}\(id\) => \{\s*const v = kortFor\.timer\.get\(id\);\s*return v \? \{ \.\.\.v, nokkel: kortNokkel\(v\) \} : undefined;/);
     expect(OVERSIKT).toContain("const utenTekst = kortUtenTekst.get(kortNokkel(valg)) ?? null;");
     // ORDRE (33) c2 (TF9, U11/F4): fraværskortet uten beskrivelse sperrer også — trykket åpner kortet.
     expect(OVERSIKT).toMatch(/manglerBeskrivelse\s*\?\s*aapneTimer\(kortFor\.timer\.get\(manglerBeskrivelse\.id\)!, manglerBeskrivelse\.id, true\)\s*:\s*fravaerManglerBeskrivelse\s*\?\s*setFravaerKort\(\{ nyLinje: false \}\)\s*:\s*normtakBrudd\s*\?\s*undefined\s*:\s*onSend\?\.\(\)/);

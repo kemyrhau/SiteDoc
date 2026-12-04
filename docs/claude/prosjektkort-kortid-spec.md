@@ -424,7 +424,7 @@ Ingen funksjon fjernes. «ENDRES» betyr at funksjonen virker som før for bruke
 | Tillegg/utlegg følger datokortet (25) | `knyttLonnUtleggTilKort`, `kortForLinje`, `sedelPerDato` | **ENDRES:** linja bærer valgt korts id. Standardvalg (`kortMedFlestTimer`) som før. |
 | (26) stopp når valgt dato er sendt | merget `780f388c` (develop) | **BEVARES.** Kort-id-ordren for Bekreft dag bygger oppå (26); vakten og omregningen av kortene skal stå. |
 | `maskinOverTak` og maskin ≤ arbeid | `ProsjektkortDagsoversikt.tsx:332`; server `krevIngenNyeMaskinBrudd` (w9) | Telefonen: pr. bøtte til w9m. Serveren: **pr. kort fra w9** (2026-11-19, B22 A; [timer.md § Maskin ≤ arbeidstimer](timer.md)). |
-| Send-sperre og lagre-sperre (beskrivelse) | `jobberUtenBeskrivelse`, `kreverBeskrivelse` (`beskrivelseRegel.ts`) | **BEVARES**, rettet R33-T (2026-12-03): én tekst pr. arbeidsoppgave; R33-S: arv fra tidligere kort i samme kombinasjon, se `mobil-timeforing-plan.md` § 3.3. |
+| Send-sperre og lagre-sperre (beskrivelse) | `jobberUtenBeskrivelse`, `kreverBeskrivelse` (`beskrivelseRegel.ts`) | **BEVARES**, rettet R33-T (2026-12-03): én tekst pr. arbeidsoppgave; F1–F6 (2026-12-04): arv fra alle kort i samme kombinasjon via shared `jobberSomManglerBeskrivelse`, se `mobil-timeforing-plan.md` § 3.3. |
 | Matpause (én bærer pr. sedel) | `handterPauseToggle`, `pauseBaererProsjekt` | **BEVARES** — pausen bæres av en rad, ikke av et kort. |
 | Reise skilt fra arbeid, reisekjede (17) | dag-seksjonen, `reiseManuell.ts` | **BEVARES** — reise har ikke kort (§ 2.2). |
 | «Uten rad» | `raderForDag` | **BEVARES** — vises i kortet linja bærer id til. |

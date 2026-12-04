@@ -345,10 +345,10 @@ over (serverens krav ved sending) er uendret. Rad-vinduets krav er rettet: før 
   den førende teksten som plassholder. En rad kan ha egen tekst.
 - Ikke krav når bare tiden endres på en lagret rad. Aldri for maskin eller reise.
 - Send-sperren på prosjektkortet sperrer bare et kort der ingen arbeidsrad har tekst (`jobberUtenBeskrivelse` i
-  `beskrivelseRegel.ts`, kalt i `ProsjektkortDagsoversikt.tsx`; kortets merke bruker samme resultat). R33-S (svar
-  2026-12-03, *«Ja, arv»*): et kort uten tekst arver fra et *tidligere* kort i samme kombinasjon — en arbeidsrad
-  med tekst som starter før kortets første arbeidsrad (shared-nøkkelen på kortets effektive valg). Et tomt kort 1
-  sperres fortsatt; samme starttid eller tekst uten klokkeslett er ikke «tidligere». Serveren godtar begge.
+  `beskrivelseRegel.ts`, kalt i `ProsjektkortDagsoversikt.tsx`; kortets merke bruker samme resultat). Telefonen bruker
+  webens og serverens regel, shared `jobberSomManglerBeskrivelse` (F1–F6, Kenneth «følg web», 2026-12-04): et kort
+  uten tekst passerer når en arbeidsrad i samme kombinasjon har tekst, også i et *senere* kort. Reise teller ikke
+  som tekst. R33-S-regelen «bare tidligere kort» er erstattet.
 - K5 er endret samtidig (kort-id-spec § 5.5): radens egen tekst bevares.
 - Bekreft dag arver fra rader som alt er lagret på datoen (RETUR R33-T, simulator: et nytt kort i en kombinasjon med
   lagret «Dv» ble sperret). `hentLagredeArbeidsrader` (`apps/mobile/src/services/lagredeBeskrivelser.ts`) leser
@@ -367,8 +367,8 @@ over (serverens krav ved sending) er uendret. Rad-vinduets krav er rettet: før 
     server krever i dag bare i prosjektkort-modus. Web-endringen er leveransen W-BESK (§ 6), verifisert av Kenneth i
     testpanelet.
   - Tomt kort 1: telefonen følger web. En senere tekst i samme kombinasjon dekker kort 1 (pkt 2, Kenneth «følg web»).
-    Telefonens sperre bytter fra `jobberUtenBeskrivelse` til shared `jobberSomManglerBeskrivelse`, og regelen «bare
-    kort *etter* tekstkortet arver» over går ut. Leveranse: M4.
+    Telefonens sperre bruker nå shared `jobberSomManglerBeskrivelse` (inne i `jobberUtenBeskrivelse`), og regelen
+    «bare kort *etter* tekstkortet arver» er gått ut. Leveranse: M4 (F1–F6-ordren).
 
 ### 3.4 Dagskort-modus — samme føring som web (D1)
 

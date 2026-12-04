@@ -36,7 +36,7 @@ import {
   type ProsjektLinjer,
 } from "../../../utils/dagsoversikt";
 import { dagPaaKort } from "./dagPaaKort";
-import { jobberUtenBeskrivelse, kombinasjonFor } from "../../../utils/beskrivelseRegel";
+import { jobberUtenBeskrivelse } from "../../../utils/beskrivelseRegel";
 import {
   kortNokkel,
   kortNokkelFor,
@@ -409,17 +409,13 @@ export function ProsjektkortDagsoversikt({
   );
   // Beslutning 3 + R33-T (Kenneth 2026-12-03, mobil-timeforing-plan § 3.3): Send sperres når
   // en arbeidsoppgave (kortet) ikke har tekst på noen arbeidsrad — én tekst pr. kort er nok.
-  // R33-S («Ja, arv»): et kort uten tekst arver fra et tidligere kort i samme kombinasjon
-  // (shared-nøkkelen på kortets effektive valg); et tomt kort 1 sperres fortsatt.
+  // «+ Beskrivelse» (vedtak § Beskrivelse pkt 2): shared `jobberSomManglerBeskrivelse` — et kort
+  // uten tekst arver fra en arbeidsrad med tekst i et annet kort i samme kombinasjon (også senere).
   const kortUtenTekst = jobberUtenBeskrivelse(
-    dag.rader.map((b) => b.rad),
+    dag.rader.map((b) => ({ ...b.rad, attestertStatus: timerRader.find((r) => r.id === b.rad.id)?.attestertStatus ?? null })),
     (id) => {
       const v = kortFor.timer.get(id);
-      return v ? kortNokkel(v) : undefined;
-    },
-    (id) => {
-      const v = kortFor.timer.get(id);
-      return v ? kombinasjonFor(v) : null;
+      return v ? { ...v, nokkel: kortNokkel(v) } : undefined;
     },
   );
   const manglerBeskrivelse = redigerbar ? ([...kortUtenTekst.values()][0] ?? null) : null;

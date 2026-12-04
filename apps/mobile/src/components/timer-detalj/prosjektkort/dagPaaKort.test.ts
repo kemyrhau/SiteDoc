@@ -90,10 +90,12 @@ describe("F6 dagPaaKort — webens grupperPaaKort på telefonen", () => {
 describe("forsteJobbUtenBeskrivelse (R33-T: én tekst pr. jobb)", () => {
   const r = (id: string, beskrivelse: string | null, erReise = false) => ({ id, beskrivelse, erReise });
   it("hver rad sin egen jobb: første uten tekst; blanke teller som mangler", () => {
-    expect(forsteJobbUtenBeskrivelse([r("a", "Støp"), r("b", "  "), r("c", null)], (id) => id)?.id).toBe("b");
+    const egen = (id: string) => ({ nokkel: id, projectId: "p1", byggeplassId: null, ecoId: id });
+    expect(forsteJobbUtenBeskrivelse([r("a", "Støp"), r("b", "  "), r("c", null)], egen)?.id).toBe("b");
   });
   it("reise krever ikke beskrivelse; alle utfylt → null", () => {
-    expect(forsteJobbUtenBeskrivelse([r("a", null, true), r("b", "Forskaling")], (id) => id)).toBeNull();
+    const egen = (id: string) => ({ nokkel: id, projectId: "p1", byggeplassId: null, ecoId: id });
+    expect(forsteJobbUtenBeskrivelse([r("a", null, true), r("b", "Forskaling")], egen)).toBeNull();
   });
 });
 
@@ -174,14 +176,17 @@ describe("(27b RETUR) kildevakter — maskin/varer pr. linje, navn-trykk", () =>
 });
 
 // O14 pkt 4 (R5): web krever beskrivelse på et kort med bare reise; mobil er uendret (vedtaket
-// gjelder web). Mobilens egen regel unntar reise, og mobil bruker ikke den delte web-regelen.
+// gjelder web). Fra «+ Beskrivelse» (2026-12-04) bruker mobil den delte regelen, men sender
+// bare arbeidsrader inn — reise krever aldri tekst på telefonen.
 describe("O14 pkt 4 — mobilens beskrivelsesregel er uendret for et kort med bare reise", () => {
   it("reise uten beskrivelse mangler ingenting på mobil", () => {
     expect(kreverBeskrivelse({ tekst: "", erReise: true, forende: null, nyRad: true, kombinasjonEndret: false })).toBe(false);
-    expect(forsteJobbUtenBeskrivelse([{ id: "r", beskrivelse: null, erReise: true }], () => "k")).toBeNull();
+    const k = () => ({ nokkel: "k", projectId: "p1", byggeplassId: null, ecoId: null });
+    expect(forsteJobbUtenBeskrivelse([{ id: "r", beskrivelse: null, erReise: true }], k)).toBeNull();
   });
-  it("mobil importerer ikke den delte web-regelen jobbManglerBeskrivelse/jobberSomManglerBeskrivelse", () => {
-    const fil = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "dagPaaKort.ts"), "utf8");
-    expect(fil).not.toMatch(/jobbManglerBeskrivelse|jobberSomManglerBeskrivelse/);
+  it("mobil sender bare arbeidsrader til den delte regelen (reise unntatt)", () => {
+    const fil = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../../../utils/beskrivelseRegel.ts"), "utf8");
+    expect(fil).toMatch(/const arbeid = rader\.filter\(\(r\) => !r\.erReise/);
+    expect(fil).not.toMatch(/jobbManglerBeskrivelse/);
   });
 });
