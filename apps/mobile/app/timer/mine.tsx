@@ -15,6 +15,7 @@ import {
 import { useAuth } from "../../src/providers/AuthProvider";
 import { useTimerSync } from "../../src/providers/TimerSyncProvider";
 import { useReLesVedSynk } from "../../src/hooks/useReLesVedSynk";
+import { formaterTimer } from "../../src/lib/tallformat";
 
 /**
  * «Mine timer» mobil — kompakt rapport-visning på tvers av prosjekter
@@ -236,7 +237,7 @@ export default function MineTimerSide() {
               {t("timer.mine.totaltTimer")}
             </Text>
             <Text className="mt-1 text-2xl font-semibold text-blue-900">
-              {oppsummering.totalt.toFixed(2)}t
+              {formaterTimer(oppsummering.totalt)}t
             </Text>
           </View>
           <View className="flex-1 rounded-lg border border-purple-200 bg-purple-50 p-3">
@@ -264,7 +265,7 @@ export default function MineTimerSide() {
               >
                 <Text className="flex-1 text-sm text-gray-900">{a.navn}</Text>
                 <Text className="font-mono text-sm text-gray-700">
-                  {a.timer.toFixed(2)}t
+                  {formaterTimer(a.timer)}t
                 </Text>
               </View>
             ))}
@@ -296,7 +297,7 @@ export default function MineTimerSide() {
                     {formatDato(rad.dato)}
                   </Text>
                   <Text className="font-mono text-sm text-gray-900">
-                    {rad.totaltimer.toFixed(2)}t
+                    {formaterTimer(rad.totaltimer)}t
                   </Text>
                 </View>
                 <View className="mt-0.5 flex-row items-center gap-2">

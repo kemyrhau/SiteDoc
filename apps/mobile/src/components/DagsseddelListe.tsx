@@ -44,6 +44,7 @@ import {
   type UkeTotal,
 } from "../services/timerListeLokal";
 import { skalVarsleSkjulteTimer } from "@sitedoc/shared";
+import { formaterTimer } from "../lib/tallformat";
 
 /**
  * Utkast for prosjektkort (C3): rydd GPS-utkast for avsluttede dager, slett
@@ -286,7 +287,7 @@ export function DagsseddelListe({
                     {formatDato(element.dato)}
                   </Text>
                   <Text className="font-mono text-sm text-gray-700">
-                    {(0).toFixed(2)} {t("timer.tEnhet")}
+                    {formaterTimer(0)} {t("timer.tEnhet")}
                   </Text>
                   <ChevronRight size={18} color="#9ca3af" />
                 </View>
@@ -312,7 +313,7 @@ export function DagsseddelListe({
                 {formatDato(item.dato)}
               </Text>
               <Text className="font-mono text-sm text-gray-700">
-                {item.totaltimer.toFixed(2)} {t("timer.tEnhet")}
+                {formaterTimer(item.totaltimer)} {t("timer.tEnhet")}
               </Text>
               <ChevronRight size={18} color="#9ca3af" />
             </View>

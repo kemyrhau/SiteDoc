@@ -48,6 +48,7 @@ import { skrivUtlegg, type NyttUtlegg } from "../../services/tilleggUtleggSkriv"
 import { useKortLaas } from "./prosjektkortKontekst";
 import { KortLaasFelt } from "./KortLaasFelt";
 import { vedleggKilde } from "../../lib/vedleggKilde";
+import { formaterBelop } from "../../lib/tallformat";
 
 /**
  * UtleggSeksjon (U4) — registrering av utlegg/fakturert på mobil, mockup 8c.
@@ -285,7 +286,7 @@ function UtleggRadVis({
         </Text>
       ) : (
         <Text className="font-mono text-base text-gray-900">
-          {(rad.belop ?? 0).toFixed(2)}
+          {formaterBelop(rad.belop ?? 0)}
         </Text>
       )}
       {redigerbar && (

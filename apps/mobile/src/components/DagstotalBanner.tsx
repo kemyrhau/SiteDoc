@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { eq, and } from "drizzle-orm";
 import { hentDatabase } from "../db/database";
 import { dagsseddelLocal, sheetTimerLocal } from "../db/schema";
+import { formaterTimer } from "../lib/tallformat";
 
 /**
  * DagstotalBanner — viser sum timer på tvers av prosjekter for en gitt
@@ -71,7 +72,7 @@ export function DagstotalBanner({
       <Clock size={14} color="#1e40af" />
       <Text className="text-xs text-blue-900">
         {t("timer.banner.dagstotal", {
-          timer: oppsummering.totalt.toFixed(2),
+          timer: formaterTimer(oppsummering.totalt),
           antall: oppsummering.antallSedler,
         })}
       </Text>

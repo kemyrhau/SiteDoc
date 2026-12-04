@@ -109,6 +109,7 @@ import {
 } from "../../src/lib/forsoningSpeil";
 import { useReLesVedSynk } from "../../src/hooks/useReLesVedSynk";
 import { useFirma } from "../../src/kontekst/FirmaKontekst";
+import { formaterTimer } from "../../src/lib/tallformat";
 
 /** Felt-settet `forsonDagskort` tar for en rad (uten id = ny rad). */
 type ForsonRad = {
@@ -1361,7 +1362,7 @@ export default function DagsseddelDetalj() {
             >
               <Send size={16} color="#ffffff" />
               <Text className="text-base font-semibold text-white">
-                {t("timer.sendMedSum", { timer: totaltimer.toFixed(2) })}
+                {t("timer.sendMedSum", { timer: formaterTimer(totaltimer) })}
               </Text>
             </Pressable>
           )}

@@ -12,6 +12,6 @@ const LISTE = readFileSync(join(her, "../../app/timer/attestering/index.tsx"), "
 describe("🔴 B10 — brudd i mobilens attesteringsliste", () => {
   it("leser serverfeltet fravaerNormtakBrudd og bygger linja med den delte funksjonen", () => {
     expect(LISTE).toContain("fravaerNormtakBrudd?: NormtakBruddData | null");
-    expect(LISTE).toMatch(/byggNormtakBruddLinje\(t, rad\.fravaerNormtakBrudd, formatKortTall\)/);
+    expect(LISTE).toMatch(/byggNormtakBruddLinje\(t, rad\.fravaerNormtakBrudd, formaterTimer\)/);
   });
 });

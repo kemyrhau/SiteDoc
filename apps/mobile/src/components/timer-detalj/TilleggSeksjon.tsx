@@ -41,6 +41,7 @@ import { KortLaasFelt } from "./KortLaasFelt";
 import { vedleggKilde } from "../../lib/vedleggKilde";
 import { LESEMODUS_STIL, LesemodusMelding, LinjeMerke } from "./prosjektkort/LinjeStatus";
 import { erLinjeStengt } from "../../utils/radStatus";
+import { formaterMengde } from "../../lib/tallformat";
 
 interface TilleggSeksjonProps {
   sheetId: string;
@@ -323,7 +324,7 @@ function TilleggRadVis({
           </View>
         )}
       </View>
-      <Text className="font-mono text-base text-gray-900">{rad.antall.toFixed(2)}</Text>
+      <Text className="font-mono text-base text-gray-900">{formaterMengde(rad.antall)}</Text>
       {redigerbar && !stengt && (
         <View className="flex-row gap-1">
           <Pressable

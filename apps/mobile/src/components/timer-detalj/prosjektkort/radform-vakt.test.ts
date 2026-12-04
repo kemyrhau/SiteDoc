@@ -74,7 +74,7 @@ describe("radform — kildevakter", () => {
     // SVAR (33) pkt 2 (U12): taket bruker datoens eksakte norm, ikke cachet fallback.
     expect(OVERSIKT).toMatch(/bruddForDag\(\{\s*dagsnorm: normtakTimer/);
     expect(OVERSIKT).toMatch(/disabled=\{normtakBrudd != null && !manglerBeskrivelse\}/);
-    expect(OVERSIKT).toContain("byggNormtakBruddLinje(t, normtakBrudd.data, formatKortTall)");
+    expect(OVERSIKT).toContain("byggNormtakBruddLinje(t, normtakBrudd.data, formaterTimer)");
     expect(OVERSIKT).toMatch(/onPress=\{rettNormtakBrudd\}/);
     expect(OVERSIKT).toContain('t("timer.normtak.slettFravaer")');
   });

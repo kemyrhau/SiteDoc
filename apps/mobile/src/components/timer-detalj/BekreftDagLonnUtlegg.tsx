@@ -11,6 +11,7 @@ import { slettLokaltBilde } from "../../services/lokalBilde";
 import type { LonnUtlegg } from "../../utils/dagsforslagAnvend";
 import type { BeskrivelseKort } from "../../utils/beskrivelseKort";
 import { kortForLinje } from "../../utils/lonnUtleggKort";
+import { formaterBelop } from "../../lib/tallformat";
 
 /**
  * ORDRE Tillegg/Utlegg i Bekreft dag: lønnstillegg og utlegg føres her og holdes
@@ -135,7 +136,7 @@ export function BekreftDagLonnUtlegg({
       {verdi.utlegg.map((u) => {
         const kategori = finnUtleggskategoriLokalt(u.expenseCategoryId);
         const detalj = [
-          u.belop != null ? u.belop.toFixed(2) : null,
+          u.belop != null ? formaterBelop(u.belop) : null,
           flereProsjekter ? prosjektNavn(u.projectId) : null,
           u.kvittering ? t("timer.kvittering") : null,
           u.kommentar,

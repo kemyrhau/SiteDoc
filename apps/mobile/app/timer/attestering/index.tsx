@@ -21,7 +21,7 @@ import { trpc } from "../../../src/lib/trpc";
 import { useFirma } from "../../../src/kontekst/FirmaKontekst";
 import { formatNorskDato } from "../../../src/utils/dato";
 import { prosjektVisningsnavn } from "../../../src/utils/prosjektNavn";
-import { formatKortTall } from "../../../src/lib/prosjektkortMobil";
+import { formaterTimer } from "../../../src/lib/tallformat";
 
 type AttesteringRad = {
   id: string;
@@ -205,7 +205,7 @@ function SedelKort({
           </Text>
         )}
         <Text className="mt-1 text-xs text-gray-500">
-          {rad.totaltimer.toFixed(2)} {t("timer.timerEnhet")}
+          {formaterTimer(rad.totaltimer)} {t("timer.timerEnhet")}
           {" · "}
           {rad.antallRader} rader
         </Text>
@@ -218,7 +218,7 @@ function SedelKort({
         {/* B10: dagen er i brudd — samme linje som web (attestering sperret, F9 = A). */}
         {rad.fravaerNormtakBrudd && (
           <Text className="mt-1 text-xs text-amber-700" style={{ fontVariant: ["tabular-nums"] }}>
-            {byggNormtakBruddLinje(t, rad.fravaerNormtakBrudd, formatKortTall)}
+            {byggNormtakBruddLinje(t, rad.fravaerNormtakBrudd, formaterTimer)}
           </Text>
         )}
         {/* D2-attestantvarsel (ledd 2): uke-avvik-badge — kun badgen på mobil. */}

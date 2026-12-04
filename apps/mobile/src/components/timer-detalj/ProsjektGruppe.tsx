@@ -26,6 +26,7 @@ import { TilleggSeksjon } from "./TilleggSeksjon";
 import { UtleggSeksjon } from "./UtleggSeksjon";
 import { MaskinSeksjon } from "./MaskinSeksjon";
 import { VareforbrukLesListe, type VisVarelinje } from "./VareforbrukLesListe";
+import { formaterTimer } from "../../lib/tallformat";
 
 /**
  * Prosjekt-gruppe for dagsseddel-detaljen (T7-3b2/T7-4e): ECO-bøtter med timer
@@ -170,7 +171,7 @@ export function ProsjektGruppe({
             </View>
           </View>
           <Text className="text-sm font-semibold text-sitedoc-primary">
-            {prosjektTimer.toFixed(2)} {t("timer.tEnhet")}
+            {formaterTimer(prosjektTimer)} {t("timer.tEnhet")}
           </Text>
         </Pressable>
       )}
@@ -352,11 +353,11 @@ function EcoBucket({
 
       {/* Arbeidstimer (hovedpost) */}
       <Text className="mb-1 text-xs font-medium text-gray-700">
-        {t("timer.gruppe.arbeidstimer")} ({sumTimer.toFixed(2)} {t("timer.tEnhet")})
+        {t("timer.gruppe.arbeidstimer")} ({formaterTimer(sumTimer)} {t("timer.tEnhet")})
         {sumReise > 0 ? (
           <Text className="font-normal text-gray-500">
             {"  "}
-            {t("timer.gruppe.reise", { timer: sumReise.toFixed(2) })}
+            {t("timer.gruppe.reise", { timer: formaterTimer(sumReise) })}
           </Text>
         ) : null}
       </Text>
@@ -408,7 +409,7 @@ function EcoBucket({
           <Text
             className="text-xs font-medium text-gray-700"
           >
-            {t("timer.gruppe.maskin", { maskin: sumMaskin.toFixed(2) })}
+            {t("timer.gruppe.maskin", { maskin: formaterTimer(sumMaskin) })}
           </Text>
         </View>
       )}
