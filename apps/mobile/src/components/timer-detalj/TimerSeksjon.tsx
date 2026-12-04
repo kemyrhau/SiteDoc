@@ -96,11 +96,11 @@ import {
   tilFraAntall,
   tilErEtterFra,
   finnOverlappendeTidsrom,
-  foreslaOvertidSplitt,
+  vurderOvertidSplitt,
   type OvertidForslag,
 } from "@sitedoc/shared";
 import { ProsjektFelt } from "./ProsjektVelger";
-import { autoOvertidVedLagring } from "./autoOvertidVedLagring";
+import { autoOvertidVedLagring, radensOvertid } from "./autoOvertidVedLagring";
 import { FraTilTidFelt } from "./FraTilTidFelt";
 import { VelgerFelt } from "./VelgerFelt";
 import { TastaturTekstInput, type TastaturLagre } from "./TastaturFerdig";
@@ -1703,11 +1703,13 @@ export function TimerRadModal({
   const dagLaast = !!opprettelse?.laastDagId;
 
   // V21: overtidsforslag for denne raden — sedelens øvrige rader + dialogens
-  // gjeldende verdier, delt regel (`foreslaOvertidSplitt`). Kun et forslag;
-  // ingenting skrives før knappen trykkes.
-  const overtidForslag = useMemo(() => {
-    if (dagsnormTimer == null || !onLeggTilOvertidDel) return null;
-    if (!fraTid || !tilTid || !valgtLonnsartId) return null;
+  // gjeldende verdier, delt regel (`vurderOvertidSplitt`). Kun et forslag;
+  // ingenting skrives før knappen trykkes. F5: over normen uten overtidsart → nivået
+  // (`overtidManglerNivaa`), og vinduet sier fra som web.
+  const overtidRad = useMemo(() => {
+    const ingen = { forslag: null, manglerNivaa: null };
+    if (dagsnormTimer == null || !onLeggTilOvertidDel) return ingen;
+    if (!fraTid || !tilTid || !valgtLonnsartId) return ingen;
     const katalog = hentLonnsarterLokalt(organizationId);
     const nivaaFor = (id: string | null) =>
       katalog.find((l) => l.id === id)?.overtidsnivaa ?? null;
@@ -1732,15 +1734,14 @@ export function TimerRadModal({
         overtidsnivaa: nivaaFor(valgtLonnsartId),
       },
     ];
-    return (
-      foreslaOvertidSplitt(rader, dagsnormTimer, katalog, {
+    return radensOvertid(
+      vurderOvertidSplitt(rader, dagsnormTimer, katalog, {
         pauseFra: (r) =>
           r.fraTid && r.tilTid
             ? pauseKontekst.pauseFraFor({ id: r.id, fraTid: r.fraTid, tilTid: r.tilTid })
             : "00:00",
-      }).find(
-        (f) => f.radId === egenId,
-      ) ?? null
+      }),
+      egenId,
     );
   }, [
     dagsnormTimer,
@@ -1755,6 +1756,8 @@ export function TimerRadModal({
     erReiseFlagg,
     pauseKontekst,
   ]);
+  const overtidForslag = overtidRad.forslag;
+  const overtidManglerNivaa = overtidRad.manglerNivaa;
   // O5 B på mobil (Kenneth 2026-11-28 «A, del automatisk»): i dagskortet (`autoOvertid`)
   // deler «Lagre» raden i normaltid + overtid når dagen går over normen — samme regel som
   // webens raddialog. Ny rad, eller endret Fra, Til eller pause (`autoOvertidVedLagring`);
@@ -2240,6 +2243,14 @@ export function TimerRadModal({
                 </Text>
               </Pressable>
             </View>
+          )}
+
+          {/* F5: over normen, men firmaet har ingen overtidsart med nivået — sies fra
+              som web (`JobbSkjema.tsx`, samme nøkkel). Raden lagres som normaltid. */}
+          {overtidManglerNivaa != null && (
+            <Text className="text-xs text-amber-800" testID="overtid-mangler-art">
+              {t("timer.overtidForslag.manglerArt", { nivaa: overtidManglerNivaa })}
+            </Text>
           )}
 
           {/* Underprosjekt (valgfritt) — Tilleggsarbeid, Endring m.fl. */}
