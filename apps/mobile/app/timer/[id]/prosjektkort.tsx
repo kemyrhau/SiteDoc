@@ -30,7 +30,8 @@ import {
 } from "../../../src/lib/prosjektkortMobil";
 import { formatNorskDato, formatTidspunkt, isoTidspunktTilHHMM } from "../../../src/utils/dato";
 import { feilmeldingTekst } from "../../../src/utils/synkFeil";
-import { GjenaapneKnapp } from "../../../src/components/timer-detalj/prosjektkort/GjenaapneKnapp";
+import { GjenaapneKnapp } from "../../../src/components/timer-detalj/GjenaapneKnapp";
+import { harAttestertRad } from "../../../src/utils/gjenaapne-tilgang";
 
 /**
  * ORDRE 35 (I2): prosjektkortets samleside, flyttet ut av `app/timer/[id].tsx`
@@ -401,6 +402,7 @@ export default function ProsjektkortSkjerm() {
           <GjenaapneKnapp
             status={sedel.status}
             syncStatus={sedel.syncStatus}
+            harAttestertRad={harAttestertRad(s.timerRader, s.tilleggRader, s.maskinRader)}
             pending={s.gjenaapnerPending}
             onGjenaapne={s.gjenaapne}
           />

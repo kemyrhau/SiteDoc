@@ -99,9 +99,12 @@ describe("ORDRE (23) — vakt: kortskjermen er ikke en blindvei", () => {
     expect(SAMLESIDE).toContain("<GjenaapneKnapp");
   });
 
-  it("🔴 dagskortet beholder sin egen gjenåpne og bruker ikke de nye filene", () => {
+  // F3 (ORDRE F1–F6 MOBIL, 2026-12-04): «én knapp i stedet for to kopier» —
+  // dagskortet bruker nå `GjenaapneKnapp`, men beholder sitt eget kall og sin
+  // egen feilmapping.
+  it("🔴 dagskortet beholder sitt eget gjenåpne-kall og bruker ikke hooken", () => {
     expect(DAGSKORT).toContain("gjenaapneDagsseddel.useMutation");
-    for (const navn of ["useGjenaapneDagsseddel", "GjenaapneKnapp", "seHeleDagen", "visSeHeleDagen"]) {
+    for (const navn of ["useGjenaapneDagsseddel", "seHeleDagen", "visSeHeleDagen"]) {
       expect(DAGSKORT).not.toContain(navn);
     }
   });

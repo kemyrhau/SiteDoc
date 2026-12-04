@@ -221,8 +221,11 @@ describe("ORDRE 37 — varesøket over tastaturet", () => {
 // 2026-11-16 TILLEGG (33) pkt 4.2 (F6, Kenneth: «vise nå, opprette senere»):
 // + `View Text Text Text` etter prosjektgruppene — lese-gruppa «Fravær» for rader
 // uten prosjekt (før: de falt på sedelens prosjekt). Ingen annen tagg er endret.
+// 2026-12-04 F3 (ORDRE F1–F6 MOBIL: «én knapp i stedet for to kopier»): den
+// inline gjenåpne-kopien (`Pressable RotateCcw Text Text` ×2) er byttet til
+// `<GjenaapneKnapp>` (`timer-detalj/GjenaapneKnapp.tsx`). Ingen annen tagg er endret.
 const DAGSKORT_TAGG_HASH =
-  "93ce2b3d25110b2caeead7b8355023f0f255ea74559f485b7ad12e03a2c089f9";
+  "90cff61581ddebb3431c861c4fa6124ca108323d3d1dc150479d47644315dc03";
 
 function jsxTagger(kilde: string): string {
   const uten = kilde.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");

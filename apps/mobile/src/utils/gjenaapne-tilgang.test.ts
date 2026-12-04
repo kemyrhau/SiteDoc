@@ -31,3 +31,43 @@ describe("kanGjenaapneDagsseddel", () => {
     expect(kanGjenaapneDagsseddel("accepted", "synced")).toBe(false);
   });
 });
+
+// F3 (ORDRE F1–F6 MOBIL): gjenåpne grået ut på forhånd ved attestert rad, som web.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { harAttestertRad } from "./gjenaapne-tilgang";
+
+describe("F3 harAttestertRad", () => {
+  it("én attestert rad i hvilken som helst liste sperrer", () => {
+    expect(harAttestertRad([{ attestertStatus: "pending" }], [], [{ attestertStatus: "attestert" }])).toBe(true);
+    expect(harAttestertRad([], [{ attestertStatus: "attestert" }], [])).toBe(true);
+  });
+  it("negativkontroll: pending/returnert/null sperrer ikke", () => {
+    expect(
+      harAttestertRad(
+        [{ attestertStatus: "pending" }, { attestertStatus: null }],
+        [{ attestertStatus: "returnert" }],
+        [{}],
+      ),
+    ).toBe(false);
+  });
+});
+
+describe("F3 én knapp (kildevakt)", () => {
+  const rot = join(__dirname, "..", "..");
+  const les = (p: string) => readFileSync(join(rot, p), "utf8");
+  it("knappen sperrer på attestert rad med webens tekst", () => {
+    const k = les("src/components/timer-detalj/GjenaapneKnapp.tsx");
+    expect(k).toContain("!harAttestertRad && kanGjenaapneDagsseddel(status, syncStatus)");
+    expect(k).toContain("timer.gjenaapne.laastAttestert");
+  });
+  it.each(["app/timer/[id].tsx", "app/timer/[id]/prosjektkort.tsx", "app/timer/[id]/kort/[projectId].tsx"])(
+    "%s bruker GjenaapneKnapp med harAttestertRad, ingen egen kopi",
+    (p) => {
+      const s = les(p);
+      expect(s).toContain("<GjenaapneKnapp");
+      expect(s).toMatch(/harAttestertRad=\{harAttestertRad\(/);
+      expect(s).not.toContain("timer.gjenaapne.sperretKonflikt");
+    },
+  );
+});

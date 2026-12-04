@@ -75,7 +75,8 @@ import {
   type KortUtfall,
 } from "../../../../src/components/timer-detalj/prosjektkort/kortRadFlytt";
 import { KortHode } from "../../../../src/components/timer-detalj/prosjektkort/ProsjektkortSamleside";
-import { GjenaapneKnapp } from "../../../../src/components/timer-detalj/prosjektkort/GjenaapneKnapp";
+import { GjenaapneKnapp } from "../../../../src/components/timer-detalj/GjenaapneKnapp";
+import { harAttestertRad } from "../../../../src/utils/gjenaapne-tilgang";
 import { useGjenaapneDagsseddel } from "../../../../src/components/timer-detalj/prosjektkort/useGjenaapneDagsseddel";
 import { visSeHeleDagen } from "../../../../src/components/timer-detalj/prosjektkort/gjenaapne";
 import type {
@@ -660,6 +661,7 @@ export default function ProsjektkortSkjerm() {
           <GjenaapneKnapp
             status={sedel.status}
             syncStatus={sedel.syncStatus}
+            harAttestertRad={harAttestertRad(timerRader, tilleggRader, maskinRader)}
             pending={gjenaapnerPending}
             onGjenaapne={gjenaapne}
           />

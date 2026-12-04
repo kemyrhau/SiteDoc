@@ -88,7 +88,8 @@ import { dagskortStandardProsjekt, delDagskortRader } from "../../src/utils/dags
 import { harMaskinforerbevisLokalt } from "../../src/services/maskinKatalog";
 import { formatNorskDato, formatTidspunkt, isoTidspunktTilHHMM } from "../../src/utils/dato";
 import { feilmeldingTekst } from "../../src/utils/synkFeil";
-import { kanGjenaapneDagsseddel } from "../../src/utils/gjenaapne-tilgang";
+import { harAttestertRad } from "../../src/utils/gjenaapne-tilgang";
+import { GjenaapneKnapp } from "../../src/components/timer-detalj/GjenaapneKnapp";
 import { kanSletteDagsseddel } from "../../src/utils/slett-tilgang";
 import type { ForsonRad as DeltForsonRad } from "@sitedoc/shared";
 import { arbeidOgReise, forsokInnsending, svarPaaPauseSporsmaal, erGyldigDagsseddelOvergang } from "@sitedoc/shared";
@@ -1369,45 +1370,16 @@ export default function DagsseddelDetalj() {
               {t("timer.sendGodkjennHint")}
             </Text>
           )}
-          {/* UF-4: recall — kun på SENDT sedel (ikke godkjent). */}
-          {sedel.status === "sent" &&
-            (kanGjenaapneDagsseddel(sedel.status, sedel.syncStatus) ? (
-              <>
-                <Pressable
-                  onPress={gjenaapne}
-                  disabled={gjenaapneMutation.isPending}
-                  className="flex-row items-center justify-center gap-2 rounded-lg border border-blue-300 bg-white py-3 active:bg-blue-50 disabled:opacity-50"
-                >
-                  <RotateCcw size={16} color="#1e40af" />
-                  <Text className="text-base font-medium text-sitedoc-primary">
-                    {t("timer.gjenaapne.knapp")}
-                  </Text>
-                </Pressable>
-                <Text className="text-center text-xs text-gray-500">
-                  {t("timer.gjenaapne.hjelp")}
-                </Text>
-              </>
-            ) : (
-              /* Datatap-ordre 2026-09-30: Gjenåpne er DEAKTIVERT i conflict.
-                 Å gjenåpne ville bumpe server-updatedAt → neste pull sletter de
-                 lokale radene (som kun finnes her). Knappen står synlig men grå
-                 så flaten ikke blir en ny stille tomhet, med tekst som sier at
-                 timene er bevart og at lederen kan returnere sedelen. */
-              <>
-                <Pressable
-                  disabled
-                  className="flex-row items-center justify-center gap-2 rounded-lg border border-gray-200 bg-gray-50 py-3 opacity-50"
-                >
-                  <RotateCcw size={16} color="#9ca3af" />
-                  <Text className="text-base font-medium text-gray-400">
-                    {t("timer.gjenaapne.knapp")}
-                  </Text>
-                </Pressable>
-                <Text className="text-center text-xs text-gray-500">
-                  {t("timer.gjenaapne.sperretKonflikt")}
-                </Text>
-              </>
-            ))}
+          {/* UF-4: recall — kun på SENDT sedel (ikke godkjent). F3: samme knapp
+              som prosjektkort-modus; sperret ved konflikt (datatap-ordre
+              2026-09-30) og ved attestert rad (som web). */}
+          <GjenaapneKnapp
+            status={sedel.status}
+            syncStatus={sedel.syncStatus}
+            pending={gjenaapneMutation.isPending}
+            harAttestertRad={harAttestertRad(timerRader, tilleggRader, maskinRader)}
+            onGjenaapne={gjenaapne}
+          />
           {/* F2: «Slett» bare på utkast, som web og serveren (`SLETT_BARE_UTKAST`). */}
           {kanSletteDagsseddel(sedel.status) && (
             <Pressable
