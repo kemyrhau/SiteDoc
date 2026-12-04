@@ -34,3 +34,11 @@ export function harAttestertRad(
 ): boolean {
   return lister.some((l) => l.some((r) => r.attestertStatus === "attestert"));
 }
+
+/**
+ * F3: forklaringen under den sperrede knappen. Attestert rad → webens `laastAttestert`;
+ * ellers (konflikt) `sperretKonflikt`. Brukes av `GjenaapneKnapp`.
+ */
+export function gjenaapneSperreNokkel(attestert: boolean): "timer.gjenaapne.laastAttestert" | "timer.gjenaapne.sperretKonflikt" {
+  return attestert ? "timer.gjenaapne.laastAttestert" : "timer.gjenaapne.sperretKonflikt";
+}

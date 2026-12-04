@@ -9,7 +9,7 @@
 import { Pressable, Text } from "react-native";
 import { useTranslation } from "react-i18next";
 import { RotateCcw } from "lucide-react-native";
-import { kanGjenaapneDagsseddel } from "../../utils/gjenaapne-tilgang";
+import { gjenaapneSperreNokkel, kanGjenaapneDagsseddel } from "../../utils/gjenaapne-tilgang";
 
 interface Props {
   status: string;
@@ -50,7 +50,7 @@ export function GjenaapneKnapp({ status, syncStatus, pending, harAttestertRad, o
         <Text className="text-base font-medium text-gray-400">{t("timer.gjenaapne.knapp")}</Text>
       </Pressable>
       <Text className="text-center text-xs text-gray-500">
-        {t(harAttestertRad ? "timer.gjenaapne.laastAttestert" : "timer.gjenaapne.sperretKonflikt")}
+        {t(gjenaapneSperreNokkel(harAttestertRad))}
       </Text>
     </>
   );
