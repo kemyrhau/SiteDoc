@@ -3,7 +3,7 @@ name: mobil-timer-status
 description: Status for timeføringen på telefonen mot web 2026-12-04 — tapte vedtak (Kenneths ord som ikke står i vedtaksfila), vindu for vindu web · mobil · plan · vedtak, forslag fra den nye koden og spørsmål til Kenneth. Bare Timer-modulen.
 sist_verifisert_mot_kode: 2026-12-04 (develop @ `e52add58`; lest, ikke kjørt; svar og vedtak rettet etter develop @ `28a27c12`)
 eier: fabel — orkestrator fører vedtakene i vedtak-timer-web.md
-status: 🟡 2026-12-04 — leveranse på Kenneths ordre 2026-12-03 («Be fabel ta en statusoppdatering. hvor står koden nå -> be fabel oppdatere sin plan»), avgrenset til Timer-modulen («be fabel fokusere på timer modulen»). Rettet samme dag etter Kenneths svar 2026-12-04 (S1–S5 besvart, grunnregel 5). Ingenting er bestilt.
+status: 🟡 2026-12-04 — leveranse på Kenneths ordre 2026-12-03 («Be fabel ta en statusoppdatering. hvor står koden nå -> be fabel oppdatere sin plan»), avgrenset til Timer-modulen («be fabel fokusere på timer modulen»). Rettet samme dag etter Kenneths svar 2026-12-04 (S1–S5 besvart, grunnregel 5; S8 besvart samme dag). Ingenting er bestilt.
 ---
 
 # Timeføring på telefonen — status mot web (2026-12-04)
@@ -101,7 +101,7 @@ Kilder: orkestrators transkript `20399ade-…jsonl`, også meldinger lagt i kø 
 | 15 | Utlegg | Kvittering merkes som mangler; timerad og «uten prosjekt» i dagskort | Kvittering påkrevd (`kreverKvittering`); ingen timerad og ingen «uten prosjekt» i dagskort | B95 ja (står 2026-12-04) | Dagskort pkt 3, 4 🔴; Telefonplanen pkt 1 | 🟢 kvittering · 🔴 dagskort |
 | 16 | Reise (manuell) | `ReiseKort`: Tur/Retur, overføring, «Annet sted»; Fra/Til/antall redigerbare; midnattsdeling; uten kjøretid; «Før som reisetid likevel» under terskel; «Hva gjorde du?»; uten prosjekt i dagskort | `ReiseKort` (mobil): Tur/Retur, overføring, annet kontor, underprosjekt; Fra/Til bare uten oppmøtested (O22); **med oppmøtested ignoreres arbeiderens valg** (`manuellReiseInput`), under terskel lagres som arbeid; ingen midnattsdeling, uten kjøretid, «Annet sted» eller «Hva gjorde du?»; bare prosjektkort-modus | § 9.2, M3 | Reisevinduet pkt 4, 5, 20, 23, 28 | 🔴 (pkt 20 og 23: «mobil i egen runde») · ✅ O22 |
 | 17 | Reise i dagskort-modus | `ReiseKort` i begge moduser | Finnes ikke (`ProsjektGruppe` har ingen reise) | MD3, D1 | Dagskort pkt 4 🔴 | 🔴 |
-| 18 | Fravær | Føres ikke på web | «+ Fravær» i prosjektkortet og Bekreft dag, også når firmaet bruker dagskort-modus (`BD`, ingen modussjekk) | § 3.2 | Dagskort pkt 6 ❓ | 🟢 · ❓ → **S8** |
+| 18 | Fravær | Føres ikke på web | «+ Fravær» i prosjektkortet og Bekreft dag, også når firmaet bruker dagskort-modus (`BD`, ingen modussjekk) | § 3.2, D1-F | Dagskort pkt 6: S8 besvart nei 2026-12-04, fravær føres i begge moduser | 🟢 · 🔴 dagskortet fører ikke fravær (S8) |
 | 19 | «Del opp» | Kort A og B, «↶ Angre», fordeling (`DelOppVindu`) | ✂-splitt pr. rad (`SplittRadModal`); «Del til eget kort» i Bekreft dag | § 9.6, M5 | § Del opp; Telefonplanen pkt 4: tillegg, utlegg og vare blir i kort A | 🔴 (M5) |
 
 ### 2.3 Bekreft dag (bare telefon; nærmeste på web er «Arbeidstid i dag», R33-K)
@@ -132,7 +132,7 @@ Kilder: orkestrators transkript `20399ade-…jsonl`, også meldinger lagt i kø 
 | 36 | Kostnad på rett kort | Kortets id med linja | Kortets id fra kortskjermen (M8 `30025a60`); ny dagskort-rad får ikke eget kort lokalt | MK5, D1 | W-B116 (B116 nei) | ✅ prosjektkort · 🔴 dagskort (D1) |
 | 37 | Uten nett | Krever nett | Liste, dag og sending virker; gjenåpne, endre synket vare og slette returnert dag krever nett | UN1–UN3 | CLAUDE.md («MÅ fungere offline») | 🟢 |
 
-**Telling (37 linjer):** 🔴 på 25, ❓ på 4, 🟢 på 10, ✅ på 14, 🟡 på 1. En linje kan ha flere markører.
+**Telling (37 linjer):** 🔴 på 26, ❓ på 3, 🟢 på 10, ✅ på 14, 🟡 på 1. En linje kan ha flere markører.
 
 ## 3. Forslag fra den nye koden (ingen er bestilt)
 
@@ -167,8 +167,9 @@ og stilles ikke.
 | S4 | Beskrivelse i dagskort-modus | **Besvart 2026-12-04:** kreves i begge moduser på web og telefon. Vedtak § Beskrivelse på timeraden. Leveranse W-BESK |
 | S5 | Tomt kort 1 når et senere kort har tekst | **Besvart 2026-12-04:** «følg web». Vedtak § Beskrivelse pkt 2. Leveranse M4 |
 | S6 | Forklaringslinje på stengt kort også på web | **Avgjort:** web endres ikke (grunnregel 5: web skjuler knappene). Telefonens linje står som vedtatt (§ Retur av dag pkt 6); den gir samme resultat som web, bare med forklaring |
+| S8 | «+ Fravær» i Bekreft dag i firma med dagskort-modus | **Besvart 2026-12-04 (nei til å skjule):** «Fravær kan føres i Bekreft dag i begge moduser, og dagskortet bør da få det samme.» Vedtak § Dagskort-modus pkt 6. Leveranse D1-F (telefonen; web fører ikke fravær) |
 
-Web har ikke Bekreft dag, GPS-forslag eller fravær. S7 og S8 har derfor ikke noe svar fra web og står åpne.
+Web har ikke Bekreft dag, GPS-forslag eller fravær. S7 har derfor ikke noe svar fra web og står åpen.
 
 **S7 — Bekreft dag: reise foreslått av GPS-dagen**
 - Vedtak: ingen av Kenneth. K12(a) i `timer-gps-lag3-4-spec.md` («reise er regel, ikke valg») er tatt ved gate (grunnregel 1: ikke hjemmel). Nærmeste ord: Kenneth 2026-11-21, «hvem vet best hva som er reise? er det programmet eller bruker?» (vedtak § Reisevinduet, om reisetid eller arbeidstid under terskel).
@@ -178,12 +179,3 @@ Web har ikke Bekreft dag, GPS-forslag eller fravær. S7 og S8 har derfor ikke no
 - Forsvinner: K12(a).
 - Svarer du nei: som i dag; reisen fjernes på dagen etter lagring.
 - Anbefaling: ja. Det følger grunnregel 2.
-
-**S8 — Bekreft dag: «+ Fravær» i firma med dagskort-modus**
-- Vedtak: vedtak § Dagskort-modus pkt 6, ❓. Fravær uten prosjekt er vedtatt for prosjektkort-modus (2026-11-16). Web fører ikke fravær.
-- Kode i dag: `BD` viser «+ Fravær» uten å sjekke modus; dagskortet oppretter ikke fravær (`dagskortFravaer.ts`).
-- I dag: i et firma med dagskort-modus kan arbeideren føre fravær i Bekreft dag, men ikke i dagen.
-- Svarer du ja: «+ Fravær» skjules i Bekreft dag når firmaet bruker dagskort-modus.
-- Forsvinner: fravær fra Bekreft dag i dagskort-modus.
-- Svarer du nei: fravær kan føres i Bekreft dag i begge moduser, og dagskortet bør da få det samme.
-- Anbefaling: ja, til fravær i dagskort-modus er avgjort.
