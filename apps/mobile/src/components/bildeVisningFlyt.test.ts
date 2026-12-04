@@ -1,0 +1,128 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, it, expect, vi } from "vitest";
+import {
+  visningsIndeks,
+  meldLukketStraks,
+  onDismissFor,
+  lukkVisning,
+  trykkAnnoter,
+  annoterEtterLukk,
+  hentAnnoterEtterLukk,
+} from "./bildeVisningFlyt";
+
+// ORDRE 2026-12-04 «Bildevisning i sjekkliste» (telefon, Kontrollør-RETUR pkt 3).
+// FASIT: «hvis jeg trykker i bildet, så ønsker jeg at bildet vises i … appen» / «fra et åpent
+// bilde er det fint å kunne aktivere annotering ved behov».
+
+const BILDER = [{ id: "a" }, { id: "b" }, { id: "c" }];
+
+/**
+ * Simulerer feltet + visningen slik komponentene kobler dem: feltets tilstand (åpen indeks,
+ * husket bilde, åpnet annotering) og modalens `onDismiss`, som bare iOS kaller.
+ */
+function felt(os: string) {
+  const t = { indeks: null as number | null, annotert: [] as string[] };
+  const husk = { current: null as string | null };
+  const sett = (i: number | null) => { t.indeks = i; };
+  const onLukket = () => {
+    const id = hentAnnoterEtterLukk(husk);
+    if (id) t.annotert.push(id);
+  };
+  return {
+    t,
+    trykk: (id: string) => sett(visningsIndeks(BILDER, id)),
+    annoter: () => trykkAnnoter(os, BILDER[t.indeks ?? 0].id, (id) => annoterEtterLukk(id, husk, sett), onLukket),
+    lukk: () => lukkVisning(os, () => sett(null), onLukket),
+    /** Modalen er borte: iOS kaller `onDismiss`, Android har ingen. */
+    modalBorte: () => onDismissFor(os, onLukket)?.(),
+  };
+}
+
+describe("bildevisning (telefon) — flyt", () => {
+  it("trykk på bilde 2 åpner visningen på bilde 2 («2 / 3»)", () => {
+    expect(visningsIndeks(BILDER, "b")).toBe(1);
+    expect(visningsIndeks(BILDER, "c")).toBe(2);
+    expect(visningsIndeks(BILDER, "x")).toBeNull();
+    const f = felt("ios");
+    f.trykk("b");
+    expect(f.t.indeks).toBe(1);
+  });
+
+  it("bare iOS venter på onDismiss", () => {
+    const cb = vi.fn();
+    expect(onDismissFor("ios", cb)).toBe(cb);
+    expect(onDismissFor("android", cb)).toBeUndefined();
+    expect(meldLukketStraks("ios")).toBe(false);
+    expect(meldLukketStraks("android")).toBe(true);
+  });
+
+  for (const os of ["ios", "android"]) {
+    it(`${os}: Annoter lukker visningen, og annoteringen åpnes for bildet som vises etter lukk`, () => {
+      const f = felt(os);
+      f.trykk("c");
+      f.annoter();
+      expect(f.t.indeks).toBeNull();
+      f.modalBorte();
+      expect(f.t.annotert).toEqual(["c"]);
+    });
+
+    it(`${os}: lukk uten Annoter åpner ingen annotering`, () => {
+      const f = felt(os);
+      f.trykk("a");
+      f.lukk();
+      f.modalBorte();
+      expect(f.t.indeks).toBeNull();
+      expect(f.t.annotert).toEqual([]);
+    });
+  }
+
+  it("iOS: annoteringen åpnes ikke før modalen er borte (to modaler oppå hverandre virker ikke)", () => {
+    const f = felt("ios");
+    f.trykk("b");
+    f.annoter();
+    expect(f.t.annotert).toEqual([]);
+    f.modalBorte();
+    expect(f.t.annotert).toEqual(["b"]);
+  });
+});
+
+// Kildevakter: komponentene bruker flyten (ellers vokter testene over ingenting).
+const her = dirname(fileURLToPath(import.meta.url));
+const utenKommentarer = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+const FELT = utenKommentarer(readFileSync(join(her, "rapportobjekter", "FeltDokumentasjon.tsx"), "utf-8"));
+const VISNING = utenKommentarer(readFileSync(join(her, "BildeVisning.tsx"), "utf-8"));
+
+const vakter = {
+  aapning: (k: string) => k.includes("settVisningIndeks(visningsIndeks(bildeVedlegg, v.id));"),
+  annoter: (k: string) => /onAnnoter=\{\s*leseModus\s*\?\s*undefined\s*:\s*\(id\) => annoterEtterLukk\(id, annoterEtterLukkRef, settVisningIndeks\)/.test(k),
+  lukket: (k: string) => k.includes("const id = hentAnnoterEtterLukk(annoterEtterLukkRef);") && k.includes("onLukket={visningLukket}"),
+  dismiss: (k: string) => k.includes("onDismiss={onDismissFor(Platform.OS, onLukket)}"),
+  lukk: (k: string) => k.includes("lukkVisning(Platform.OS, onLukk, onLukket)") && k.includes("onRequestClose={lukk}"),
+  annoterKnapp: (k: string) => k.includes("onPress={() => trykkAnnoter(Platform.OS, aktiv.id, onAnnoter, onLukket)}"),
+};
+
+describe("bildevisning (telefon) — kildevakter for flyten", () => {
+  it("feltet og visningen bruker flyten", () => {
+    expect(vakter.aapning(FELT)).toBe(true);
+    expect(vakter.annoter(FELT)).toBe(true);
+    expect(vakter.lukket(FELT)).toBe(true);
+    expect(vakter.dismiss(VISNING)).toBe(true);
+    expect(vakter.lukk(VISNING)).toBe(true);
+    expect(vakter.annoterKnapp(VISNING)).toBe(true);
+  });
+
+  it("negativkontroll: mutanter gir rødt", () => {
+    const mutanter: [string, string, (k: string) => boolean][] = [
+      [FELT, FELT.replace("settVisningIndeks(visningsIndeks(bildeVedlegg, v.id));", "settVisningIndeks(0);"), vakter.aapning],
+      [FELT, FELT.replace("annoterEtterLukk(id, annoterEtterLukkRef, settVisningIndeks)", "settAnnoteringBilde(id)"), vakter.annoter],
+      [VISNING, VISNING.replace("onDismiss={onDismissFor(Platform.OS, onLukket)}", ""), vakter.dismiss],
+      [VISNING, VISNING.replace("trykkAnnoter(Platform.OS, aktiv.id, onAnnoter, onLukket)", "onAnnoter(aktiv.id)"), vakter.annoterKnapp],
+    ];
+    for (const [kilde, m, vakt] of mutanter) {
+      expect(m).not.toBe(kilde);
+      expect(vakt(m)).toBe(false);
+    }
+  });
+});

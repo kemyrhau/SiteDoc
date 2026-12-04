@@ -8,6 +8,7 @@ import { klemIndeks } from "@sitedoc/shared";
 import { AutentisertBilde } from "./AutentisertBilde";
 import { BildeFallback } from "./BildeFallback";
 import { useModalInnsetter } from "./ModalInnsetter";
+import { lukkVisning, onDismissFor, trykkAnnoter } from "./bildeVisningFlyt";
 
 /**
  * Fullskjerm-bildevisning (ORDRE 2026-12-04 «Bildevisning i sjekkliste», Kenneth: «se og zoome
@@ -59,10 +60,7 @@ export function BildeVisning({
   const gyldig = klemIndeks(indeks, bilder.length);
   const aktiv = gyldig === null ? null : bilder[gyldig];
 
-  const lukk = useCallback(() => {
-    onLukk();
-    if (Platform.OS !== "ios") onLukket?.();
-  }, [onLukk, onLukket]);
+  const lukk = useCallback(() => lukkVisning(Platform.OS, onLukk, onLukket), [onLukk, onLukket]);
 
   const side = useCallback(
     ({ item, index }: ListRenderItemInfo<VisningsBilde>) => (
@@ -83,7 +81,7 @@ export function BildeVisning({
       transparent
       animationType="fade"
       onRequestClose={lukk}
-      onDismiss={Platform.OS === "ios" ? onLukket : undefined}
+      onDismiss={onDismissFor(Platform.OS, onLukket)}
       supportedOrientations={["portrait", "landscape"]}
     >
       <GestureHandlerRootView style={{ flex: 1 }}>
@@ -122,10 +120,7 @@ export function BildeVisning({
           {onAnnoter && aktiv && (
             <View className="absolute bottom-0 self-center" style={{ paddingBottom: innsett.bottom + 16 }}>
               <Pressable
-                onPress={() => {
-                  onAnnoter(aktiv.id);
-                  if (Platform.OS !== "ios") onLukket?.();
-                }}
+                onPress={() => trykkAnnoter(Platform.OS, aktiv.id, onAnnoter, onLukket)}
                 accessibilityRole="button"
                 className="flex-row items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2.5"
               >

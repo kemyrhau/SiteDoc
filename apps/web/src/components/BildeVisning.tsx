@@ -36,7 +36,27 @@ export interface BildeVisningProps {
   under?: ReactNode;
   /** Nederst på skjermen (feltet: Annoter / Slett). */
   handlinger?: ReactNode;
+  /**
+   * Størrelse som før 2026-12-04 (Kontrollør-RETUR pkt 4): «felt» = sjekklistefeltets visning
+   * (bakgrunn black/80, bildet inntil 90vh × 90vw); «bildeside» = bildesidens (black/90, 75vh med
+   * plass til metadata). Standard «bildeside».
+   */
+  storrelse?: "felt" | "bildeside";
 }
+
+/** Klassene pr. størrelse — feltet skal ikke vise bildet mindre enn før. */
+export const STORRELSE = {
+  felt: {
+    bakgrunn: "bg-black/80",
+    flate: "flex max-h-[90vh] max-w-[90vw] flex-col items-center",
+    bilde: "max-h-[90vh] max-w-[90vw] rounded object-contain",
+  },
+  bildeside: {
+    bakgrunn: "bg-black/90",
+    flate: "flex max-h-[85vh] max-w-[90vw] flex-col items-center",
+    bilde: "max-h-[75vh] max-w-full object-contain",
+  },
+} as const;
 
 export function BildeVisning({
   url,
@@ -52,7 +72,9 @@ export function BildeVisning({
   crossOrigin,
   under,
   handlinger,
+  storrelse = "bildeside",
 }: BildeVisningProps) {
+  const kl = STORRELSE[storrelse];
   const { t } = useTranslation();
   const [z, settZ] = useState<ZoomTilstand>(UZOOMET);
   const flateRef = useRef<HTMLDivElement>(null);
@@ -105,7 +127,7 @@ export function BildeVisning({
   return (
     <div
       ref={rotRef}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/90"
+      className={`fixed inset-0 z-50 flex items-center justify-center ${kl.bakgrunn}`}
       onClick={onLukk}
     >
       <button onClick={(e) => { e.stopPropagation(); onLukk(); }} className={`absolute right-4 top-4 z-10 ${knapp}`} aria-label={t("bildevisning.lukk")}>
@@ -143,7 +165,7 @@ export function BildeVisning({
         </button>
       )}
 
-      <div className="flex max-h-[85vh] max-w-[90vw] flex-col items-center" onClick={(e) => e.stopPropagation()}>
+      <div className={kl.flate} onClick={(e) => e.stopPropagation()}>
         {zoom ? (
           <div ref={flateRef} className="flex max-w-full items-center justify-center">
             <div
@@ -170,7 +192,7 @@ export function BildeVisning({
                 url={url}
                 alt={alt}
                 draggable={false}
-                className="max-h-[75vh] max-w-full select-none object-contain"
+                className={`${kl.bilde} select-none`}
                 crossOrigin={crossOrigin}
               />
             </div>
@@ -179,7 +201,7 @@ export function BildeVisning({
           <SignertBilde
             url={url}
             alt={alt}
-            className="max-h-[75vh] max-w-full object-contain"
+            className={kl.bilde}
             crossOrigin={crossOrigin}
           />
         )}

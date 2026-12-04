@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { blaIndeks, kanBla, klemIndeks } from "./bildeBla";
+import { blaIndeks, indeksEtterSletting, kanBla, klemIndeks } from "./bildeBla";
 
 describe("bildeBla", () => {
   it("rundt: siste → første og første → siste", () => {
@@ -38,5 +38,12 @@ describe("bildeBla", () => {
     expect(klemIndeks(0, 0)).toBeNull();
     expect(klemIndeks(-1, 3)).toBe(0);
     expect(klemIndeks(1, 3)).toBe(1);
+  });
+
+  it("indeksEtterSletting: samme plass, siste når siste slettes, null når tom", () => {
+    expect(indeksEtterSletting(0, 3)).toBe(0);
+    expect(indeksEtterSletting(1, 3)).toBe(1);
+    expect(indeksEtterSletting(2, 3)).toBe(1);
+    expect(indeksEtterSletting(0, 1)).toBeNull();
   });
 });
