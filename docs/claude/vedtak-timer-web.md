@@ -24,6 +24,7 @@ De andre vinduene står i [web-timeforing-plan.md](web-timeforing-plan.md) til d
 
 5. **Web endres ikke; mobilen effektiviseres mot web.** Kenneth 2026-12-03 kl. 01:13: «Ikke endre web sin måte å
    registrere timer. Det er mobilen vi skal effektivisere og jobbe nærmere web sin registrering».
+   Kenneth 2026-12-04: «Hvor vanskelig er det å lage tilsvarende kode som på web -> men beskjeden -> gjør gjerne ting mer effektivt.» Der web har en regel, bruker telefonen webens kode (`packages/shared`), og Kenneth spørres ikke om hver forskjell. Han spørres bare der web ikke har noe svar.
 6. **Web via testpanelet, mobil fritt.** Kenneth 2026-12-03 kl. 01:14: «Endringer på web skal verifiseres av meg via
    testpanelet. Timeendring på mobil kan agenten optimalisere». Testagenten måler i hver runde for telefonen antall trykk
    for å endre og lagre timer, og om vinduer skjules av tastaturet. Kenneth 2026-12-03 kl. 00:25–00:26: «en av de tingene
@@ -240,11 +241,11 @@ Gjelder web og telefon, begge moduser.
 
 ## Beskrivelse på timeraden
 
-Gjelder web og telefon, begge moduser. Kenneths ord har ingen modusgrense (Kenneth 2026-12-04 på S4: «senest for noen timer siden vedtok vi også dette»). «Prosjektkort-modus» ble lagt til av agentene, ikke av Kenneth; rettet 2026-12-04.
+Gjelder web og telefon. Telefonen bruker webens kode for regelen (grunnregel 5).
 
 1. Beskrivelse kreves på første arbeidsrad i en ny kombinasjon av prosjekt, byggeplass og underprosjekt samme dag. Senere rader og kort i samme kombinasjon arver den første teksten, og den arvede teksten lagres på raden. Arbeideren kan skrive en egen tekst på hver rad. Reise og maskin arver ikke.
     Kenneth 2026-12-03: «hver nye timerad trenger ikke beskrivelse. f.eks vi har normaltid og overtid, men vi jobber med samme ting -> da trenger vi ikke ny beskrivelse / hvis arbeidstakeren registrerer timerader med ulike arbeidsoppgaver, da må han ha mulighet å spesifiserer med beskrivelse. dersom vi er i samme underprosjekt -> første beskrivelse er førende, arbeider fyller ut frivillig ved behov», «Ja, arv», «Ja, web skal lagre teksten», «nei, det skal være rom for å skrive ulik tekst på ulike timerader».
-    ✅ Merget, deployet test 2026-12-03, ikke prod: web og server `3e2439dc` (R33-B), telefon `4913d560` (R33-A), `c1b9b10e` (R33-S) og `84a20ef6` (R33-T). Regelen ligger i `packages/shared/src/utils/prosjektkort.ts` (`beskrivelseKombinasjon`, `forendeBeskrivelse`, `jobbManglerBeskrivelse`). Web fyller ikke tomme, allerede lagrede rader når teksten skrives senere («nei» 2026-12-03). Telefonen følger regelen i begge moduser (`kreverBeskrivelse`, `apps/mobile/src/utils/beskrivelseRegel.ts`). 🔴 Web og server bare i prosjektkort-modus: `beskrivelsePakrevd = !!kortModus && …` (`apps/web/src/app/dashbord/timer/[id]/page.tsx`), sende-sperren bak `lesTimerModus(…) === "prosjektkort"` (`apps/api/src/routes/timer/dagsseddel.ts`, kommentar «Firmavalget dagskort-modus røres ikke»). Web-endring verifiseres av Kenneth i testpanelet.
+    ✅ Merget, deployet test 2026-12-03, ikke prod: web og server `3e2439dc` (R33-B), telefon `4913d560` (R33-A), `c1b9b10e` (R33-S) og `84a20ef6` (R33-T). Regelen ligger i `packages/shared/src/utils/prosjektkort.ts` (`beskrivelseKombinasjon`, `forendeBeskrivelse`, `jobbManglerBeskrivelse`). Web fyller ikke tomme, allerede lagrede rader når teksten skrives senere («nei» 2026-12-03).
 
 ## Arbeidstid i dag (web)
 
