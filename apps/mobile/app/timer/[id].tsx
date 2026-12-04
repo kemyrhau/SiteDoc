@@ -1195,7 +1195,7 @@ export default function DagsseddelDetalj() {
             <Text className="mt-1 text-xs text-amber-800">
               {t("timer.glemtDag.hjelp", {
                 sluttTid: isoTidspunktTilHHMM(sedel.endAt),
-                timer: totaltimer.toFixed(1),
+                timer: formaterTimer(totaltimer),
                 antall: timerRader.length,
               })}
             </Text>

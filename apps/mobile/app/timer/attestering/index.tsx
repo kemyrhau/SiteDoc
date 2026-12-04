@@ -228,7 +228,7 @@ function SedelKort({
             <Text className="text-[11px] font-medium text-amber-700">
               {retning === "over"
                 ? t("timer.attestering.pivot.avvikOver", {
-                    timer: avvik.avvikTimer.toFixed(1),
+                    timer: formaterTimer(avvik.avvikTimer),
                   })
                 : t("timer.attestering.pivot.avvikUnder")}
             </Text>

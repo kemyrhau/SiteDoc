@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import { formaterTimer } from "../../../src/lib/tallformat";
 import { DagskortSammenligning } from "../../../src/components/timer-detalj/DagskortSammenligning";
 import { TimerStatusMerkelapp } from "../../../src/components/TimerStatusMerkelapp";
 import { kanSletteDagsseddel } from "../../../src/utils/slett-tilgang";
@@ -270,7 +271,7 @@ export default function ProsjektkortSkjerm() {
             <Text className="mt-1 text-xs text-amber-800">
               {t("timer.glemtDag.hjelp", {
                 sluttTid: isoTidspunktTilHHMM(sedel.endAt),
-                timer: s.totaltimer.toFixed(1),
+                timer: formaterTimer(s.totaltimer),
                 antall: s.timerRader.length,
               })}
             </Text>

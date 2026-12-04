@@ -39,7 +39,21 @@ describe("F4 tallformat på telefonen", () => {
     "app/timer/[id].tsx",
     "app/timer/[id]/kort/[projectId].tsx",
     "app/timer/attestering/index.tsx",
+    // RETUR F1–F6 pkt 3 (Kontrollørens merknad 3):
+    "app/timer/[id]/prosjektkort.tsx",
+    "src/components/HjemTimerChip.tsx",
+    "src/components/timer-attestering/AttesteringDetaljMobil.tsx",
   ];
+  /**
+   * Visning formatert uten lib/tallformat: `.toFixed(n)` som i18n-verdi (`timer: x.toFixed(1),`), i JSX
+   * (`{x.toFixed(2)}`) eller i mal (`${x.toFixed(2)}`), eller `String(<sum>)` (M24). Inndataverdier i
+   * skjemafelt (punktum-desimal) er ikke visning og fanges ikke.
+   */
+  const egenFormatering = (s: string) =>
+    /:\s*[\w.()]+\.toFixed\(\d\)\s*,/.test(s) ||
+    /\{\s*[\w.()]+\.toFixed\(\d\)\s*\}/.test(s) ||
+    /\$\{[^}]*\.toFixed\(\d\)\}/.test(s) ||
+    /String\(\s*\w*[sS]um\w*\s*\)/.test(s);
   it.each(VISNING)("%s viser tall med lib/tallformat, ingen egen formatering", (p) => {
     const s = les(p);
     expect(s).toMatch(/from "[./]*(src\/)?lib\/tallformat"/);
@@ -47,6 +61,18 @@ describe("F4 tallformat på telefonen", () => {
     // Visning i JSX/tekst: ingen `.toFixed(2)}` eller `toFixed(2) }` igjen.
     expect(s).not.toMatch(/\.toFixed\(2\)\s*\}/);
     expect(s).not.toMatch(/: \w+(\.\w+)*\.toFixed\(2\),?\s*\n?\s*[})]/);
+    expect(egenFormatering(s)).toBe(false);
+  });
+  it("negativkontroll: toFixed(1) i i18n-verdi og String(dagSum) i samlesiden fanges (M24)", () => {
+    const samle = les("src/components/timer-detalj/prosjektkort/ProsjektkortSamleside.tsx");
+    expect(egenFormatering(samle)).toBe(false);
+    const mutert = samle.replace("timer: formaterTimer(dagSum),", "timer: String(dagSum),");
+    expect(mutert).not.toBe(samle);
+    expect(egenFormatering(mutert)).toBe(true);
+    const id = les("app/timer/[id].tsx");
+    const mutertId = id.replace("timer: formaterTimer(totaltimer),", "timer: totaltimer.toFixed(1),");
+    expect(mutertId).not.toBe(id);
+    expect(egenFormatering(mutertId)).toBe(true);
   });
   it("prosjektkortMobil har ikke lenger formatKortTall", () => {
     expect(les("src/lib/prosjektkortMobil.ts")).not.toContain("formatKortTall");
