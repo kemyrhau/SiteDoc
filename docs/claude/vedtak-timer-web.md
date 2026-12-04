@@ -240,11 +240,11 @@ Gjelder web og telefon, begge moduser.
 
 ## Beskrivelse på timeraden
 
-Gjelder web og telefon, prosjektkort-modus.
+Gjelder web og telefon, begge moduser. Kenneths ord har ingen modusgrense (Kenneth 2026-12-04 på S4: «senest for noen timer siden vedtok vi også dette»). «Prosjektkort-modus» ble lagt til av agentene, ikke av Kenneth; rettet 2026-12-04.
 
 1. Beskrivelse kreves på første arbeidsrad i en ny kombinasjon av prosjekt, byggeplass og underprosjekt samme dag. Senere rader og kort i samme kombinasjon arver den første teksten, og den arvede teksten lagres på raden. Arbeideren kan skrive en egen tekst på hver rad. Reise og maskin arver ikke.
     Kenneth 2026-12-03: «hver nye timerad trenger ikke beskrivelse. f.eks vi har normaltid og overtid, men vi jobber med samme ting -> da trenger vi ikke ny beskrivelse / hvis arbeidstakeren registrerer timerader med ulike arbeidsoppgaver, da må han ha mulighet å spesifiserer med beskrivelse. dersom vi er i samme underprosjekt -> første beskrivelse er førende, arbeider fyller ut frivillig ved behov», «Ja, arv», «Ja, web skal lagre teksten», «nei, det skal være rom for å skrive ulik tekst på ulike timerader».
-    ✅ Merget, deployet test 2026-12-03, ikke prod: web og server `3e2439dc` (R33-B), telefon `4913d560` (R33-A), `c1b9b10e` (R33-S) og `84a20ef6` (R33-T). Regelen ligger i `packages/shared/src/utils/prosjektkort.ts` (`beskrivelseKombinasjon`, `forendeBeskrivelse`, `jobbManglerBeskrivelse`). Web fyller ikke tomme, allerede lagrede rader når teksten skrives senere («nei» 2026-12-03).
+    ✅ Merget, deployet test 2026-12-03, ikke prod: web og server `3e2439dc` (R33-B), telefon `4913d560` (R33-A), `c1b9b10e` (R33-S) og `84a20ef6` (R33-T). Regelen ligger i `packages/shared/src/utils/prosjektkort.ts` (`beskrivelseKombinasjon`, `forendeBeskrivelse`, `jobbManglerBeskrivelse`). Web fyller ikke tomme, allerede lagrede rader når teksten skrives senere («nei» 2026-12-03). Telefonen følger regelen i begge moduser (`kreverBeskrivelse`, `apps/mobile/src/utils/beskrivelseRegel.ts`). 🔴 Web og server bare i prosjektkort-modus: `beskrivelsePakrevd = !!kortModus && …` (`apps/web/src/app/dashbord/timer/[id]/page.tsx`), sende-sperren bak `lesTimerModus(…) === "prosjektkort"` (`apps/api/src/routes/timer/dagsseddel.ts`, kommentar «Firmavalget dagskort-modus røres ikke»). Web-endring verifiseres av Kenneth i testpanelet.
 
 ## Arbeidstid i dag (web)
 
