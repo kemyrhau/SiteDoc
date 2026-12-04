@@ -15,6 +15,7 @@ import { lagreLokaltBilde, hentFilstorrelse, lokalBildeSti } from "../../service
 import { useOpplastingsKo } from "../../providers/OpplastingsKoProvider";
 import { BildeAnnotering } from "../BildeAnnotering";
 import { KameraModal } from "../KameraModal";
+import { BildeVisning } from "../BildeVisning";
 import { TegningsSkjermbilde } from "../TegningsSkjermbilde";
 import { useProsjekt } from "../../kontekst/ProsjektKontekst";
 import { AUTH_CONFIG } from "../../config/auth";
@@ -280,6 +281,22 @@ export function FeltDokumentasjon({
 
   const valgtVedlegg = vedlegg.find((v) => v.id === valgtVedleggId);
 
+  // Fullskjerm-bildevisning (ORDRE 2026-12-04). «Annoter» der lukker visningen og åpner dagens
+  // annotering for bildet når modalen er borte (to modaler oppå hverandre er ustabilt på iOS).
+  const bildeVedlegg = vedlegg.filter((v) => v.type === "bilde");
+  const [visningIndeks, settVisningIndeks] = useState<number | null>(null);
+  const annoterEtterLukkRef = useRef<string | null>(null);
+  const visningLukket = useCallback(() => {
+    const id = annoterEtterLukkRef.current;
+    annoterEtterLukkRef.current = null;
+    if (!id) return;
+    const v = vedleggRef.current.find((x) => x.id === id);
+    if (!v || v.type !== "bilde") return;
+    // Samme vei som verktøylinjas Annoter: valgt vedlegg + annoteringsApning.
+    settValgtVedleggId(id);
+    settAnnoteringBilde(annoteringsApning(v).kilde);
+  }, []);
+
   const håndterSlett = useCallback(() => {
     if (!valgtVedleggId) return;
     onFjernVedlegg(valgtVedleggId);
@@ -423,7 +440,18 @@ export function FeltDokumentasjon({
             return (
               <Pressable
                 key={v.id}
+                // ORDRE 2026-12-04 (bildevisning): trykk på et bilde åpner fullskjermvisningen, også i
+                // lesemodus. Markeringen (verktøylinja ‹ › Slett Annoter) er uendret, men på langt
+                // trykk. Andre vedlegg markeres på trykk som før.
                 onPress={() => {
+                  if (v.type === "bilde") {
+                    settVisningIndeks(bildeVedlegg.findIndex((b) => b.id === v.id));
+                    return;
+                  }
+                  if (leseModus) return;
+                  settValgtVedleggId(erValgt ? null : v.id);
+                }}
+                onLongPress={() => {
                   if (leseModus) return;
                   settValgtVedleggId(erValgt ? null : v.id);
                 }}
@@ -558,6 +586,25 @@ export function FeltDokumentasjon({
           </Text>
         </View>
       )}
+
+      <BildeVisning
+        bilder={bildeVedlegg.map((v) => ({
+          id: v.id,
+          uri: miniatyrKilde(v, AUTH_CONFIG.apiUrl, lokalBildeSti(v.filnavn)),
+        }))}
+        startIndeks={visningIndeks ?? 0}
+        synlig={visningIndeks !== null}
+        onLukk={() => settVisningIndeks(null)}
+        onAnnoter={
+          leseModus
+            ? undefined
+            : (id) => {
+                annoterEtterLukkRef.current = id;
+                settVisningIndeks(null);
+              }
+        }
+        onLukket={visningLukket}
+      />
 
       {/* Bildeannotering modal */}
       <Modal visible={!!annoteringBilde} animationType="slide" presentationStyle="fullScreen">

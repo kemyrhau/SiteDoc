@@ -486,7 +486,7 @@ Mobilappen bruker `hentStatusHandlinger()` direkte — skal migreres til posisjo
 
 ## Bildevedlegg
 
-- Lightbox i web: klikk thumbnail → fullskjerm med navigering (piler) og slett-knapp
+- Fullskjerm-visning i sjekkliste/oppgave (ORDRE 2026-12-04, `feat/sjekkliste-bildevisning`): klikk på miniatyr → `BildeVisning` (`apps/web/src/components/BildeVisning.tsx`) med zoom (musehjul mot pekeren 1–5×, + − «Tilpass», dobbeltklikk, dra når zoomet — `lib/bildeZoom.ts`), ‹ › og ←/→ (går rundt, shared `blaIndeks`), Esc, «n / N» øverst. «Annoter» og «Slett bilde» nederst som før, ikke i lesemodus. Tastaturet er av mens annoteringen ligger over. Gjelder sjekkliste- og oppgavedetalj (også HMS, som åpner de sidene). Vakter: `components/BildeVisning.test.ts`
 - Sletting fra vedlegg: fjerner fra `data`-JSON OG fra `images`-tabellen via `bilde.slettMedUrl`
 - Bilder med GPS men uten tegningskobling: plasseres via georeferanse-fallback i Rapportlokasjon-modus
 
@@ -971,7 +971,7 @@ Samlet oversikt over alle bilder i prosjektet. To visningsmodus:
 - Områdevalg: dra rektangel for å filtrere bilder i et område
 - Zoom (0.25x–3x)
 
-`BildeLightbox`: Fullskjerm overlay med pil-navigering, metadata, rapport-lenke. Escape lukker.
+`BildeLightbox`: Fullskjerm overlay med pil-navigering, metadata, rapport-lenke. Escape lukker. Bygger på den felles `BildeVisning` med `visTeller={false}`, `rundt={false}`: zoomer som sjekklistefeltet (RETTING 2026-12-04), ellers som før — teller i metadata-linja, stopper i endene, ingen Annoter (vakt i `components/BildeVisning.test.ts`).
 
 ## Byggeplassvelger (toppbar)
 
