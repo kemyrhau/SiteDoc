@@ -2,14 +2,15 @@
 
 import { useState, useRef, useCallback } from "react";
 import { useTranslation } from "react-i18next";
-import { Paperclip, Upload, Clipboard, Trash2, Map, X, ChevronLeft, ChevronRight, Pencil } from "lucide-react";
+import { Paperclip, Upload, Clipboard, Trash2, Map, Pencil } from "lucide-react";
 import { formaterDatoTidPunkt } from "@sitedoc/pdf";
-import type { AnnoteringsLag } from "@sitedoc/shared";
+import { klemIndeks, type AnnoteringsLag } from "@sitedoc/shared";
 import type { Vedlegg } from "./typer";
 import { TegningsModal } from "./TegningsModal";
 import { BildeAnnotering } from "./BildeAnnotering";
 import { annoteringsKilde, erAnnotert, byggAnnoteringsPatch, dataUrlTilBlob } from "./annotering-lag";
 import { SignertBilde } from "@/components/SignertBilde";
+import { BildeVisning } from "@/components/BildeVisning";
 
 interface FeltDokumentasjonProps {
   kommentar: string;
@@ -276,73 +277,52 @@ export function FeltDokumentasjon({
         </div>
       )}
 
-      {/* Lightbox */}
+      {/* Fullskjerm-bildevisning (ORDRE 2026-12-04): zoom, ←/→, Esc, «n / N», går rundt.
+          Annoter/Slett som før (ikke i lesemodus). Tastaturet er av mens annoteringen ligger over. */}
       {(() => {
         const lbBilde = lightboxIdx !== null ? bildeVedlegg[lightboxIdx] : null;
         if (!lbBilde || lightboxIdx === null) return null;
         return (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80"
-            onClick={() => setLightboxIdx(null)}
-          >
-            <button
-              onClick={(e) => { e.stopPropagation(); setLightboxIdx(null); }}
-              className="absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white hover:bg-white/20"
-            >
-              <X size={24} />
-            </button>
-            {bildeVedlegg.length > 1 && (
-              <>
-                <button
-                  onClick={(e) => { e.stopPropagation(); setLightboxIdx((lightboxIdx - 1 + bildeVedlegg.length) % bildeVedlegg.length); }}
-                  className="absolute left-4 rounded-full bg-white/10 p-2 text-white hover:bg-white/20"
-                >
-                  <ChevronLeft size={24} />
-                </button>
-                <button
-                  onClick={(e) => { e.stopPropagation(); setLightboxIdx((lightboxIdx + 1) % bildeVedlegg.length); }}
-                  className="absolute right-16 rounded-full bg-white/10 p-2 text-white hover:bg-white/20"
-                >
-                  <ChevronRight size={24} />
-                </button>
-              </>
-            )}
-            <SignertBilde
-              url={lbBilde.url}
-              alt={lbBilde.filnavn}
-              className="max-h-[90vh] max-w-[90vw] rounded object-contain"
-              onClick={(e) => e.stopPropagation()}
-            />
-            {!leseModus && (
-              <div className="absolute bottom-6 flex items-center gap-3" onClick={(e) => e.stopPropagation()}>
-                {annoterbart && (
+          <BildeVisning
+            url={lbBilde.url}
+            alt={lbBilde.filnavn}
+            antall={bildeVedlegg.length}
+            indeks={lightboxIdx}
+            onEndreIndeks={setLightboxIdx}
+            onLukk={() => setLightboxIdx(null)}
+            rundt
+            tastatur={annoteringVedleggId === null}
+            handlinger={
+              leseModus ? undefined : (
+                <>
+                  {annoterbart && (
+                    <button
+                      onClick={() => settAnnoteringVedleggId(lbBilde.id)}
+                      className="flex items-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                    >
+                      <Pencil size={14} className="mr-1.5 inline" />
+                      {t("felt.annoter")}
+                      {erAnnotert(lbBilde) && (
+                        <span className="ml-2 text-xs font-normal text-blue-100">
+                          {t("annotering.kanRedigeres")}
+                        </span>
+                      )}
+                    </button>
+                  )}
                   <button
-                    onClick={() => settAnnoteringVedleggId(lbBilde.id)}
-                    className="flex items-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                    onClick={() => {
+                      onFjernVedlegg(lbBilde.id);
+                      setLightboxIdx(klemIndeks(lightboxIdx, bildeVedlegg.length - 1));
+                    }}
+                    className="flex items-center rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
                   >
-                    <Pencil size={14} className="mr-1.5 inline" />
-                    {t("felt.annoter")}
-                    {erAnnotert(lbBilde) && (
-                      <span className="ml-2 text-xs font-normal text-blue-100">
-                        {t("annotering.kanRedigeres")}
-                      </span>
-                    )}
+                    <Trash2 size={14} className="mr-1.5 inline" />
+                    {t("rapportobjekt.dokumentasjon.slettBilde")}
                   </button>
-                )}
-                <button
-                  onClick={() => {
-                    onFjernVedlegg(lbBilde.id);
-                    if (bildeVedlegg.length <= 1) setLightboxIdx(null);
-                    else setLightboxIdx(Math.min(lightboxIdx, bildeVedlegg.length - 2));
-                  }}
-                  className="flex items-center rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
-                >
-                  <Trash2 size={14} className="mr-1.5 inline" />
-                  {t("rapportobjekt.dokumentasjon.slettBilde")}
-                </button>
-              </div>
-            )}
-          </div>
+                </>
+              )
+            }
+          />
         );
       })()}
 
