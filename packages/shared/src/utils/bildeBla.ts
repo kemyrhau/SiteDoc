@@ -27,3 +27,11 @@ export function klemIndeks(indeks: number, antall: number): number | null {
   if (antall <= 0) return null;
   return Math.min(Math.max(indeks, 0), antall - 1);
 }
+
+/**
+ * Indeksen som vises etter at bildet på `indeks` er slettet fra en liste med `antallFoer` bilder:
+ * samme plass (neste bilde rykker inn), siste bilde når det var det siste, `null` når listen blir tom.
+ */
+export function indeksEtterSletting(indeks: number, antallFoer: number): number | null {
+  return klemIndeks(indeks, antallFoer - 1);
+}

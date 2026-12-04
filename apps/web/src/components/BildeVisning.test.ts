@@ -36,6 +36,8 @@ const feltetsVisning = (kilde: string) => {
     /\brundt\b(?!=\{false\})/.test(v) &&
     !/\bzoom=\{false\}/.test(v) &&
     v.includes("tastatur={annoteringVedleggId === null}") &&
+    v.includes('storrelse="felt"') &&
+    v.includes("setLightboxIdx(indeksEtterSletting(lightboxIdx, bildeVedlegg.length))") &&
     v.includes("settAnnoteringVedleggId(lbBilde.id)") &&
     /leseModus \? undefined/.test(v)
   );
@@ -55,7 +57,7 @@ describe("BildeVisning — kildevakter", () => {
     expect(bildesidenRiktig(rundt)).toBe(false);
   });
 
-  it("sjekklistefeltet: zoom, går rundt, Annoter i visningen, tastatur av under annoteringen", () => {
+  it("sjekklistefeltet: zoom, går rundt, Annoter i visningen, tastatur av under annoteringen, størrelse og slett-indeks som før", () => {
     expect(feltetsVisning(FELT)).toBe(true);
   });
 
@@ -63,7 +65,9 @@ describe("BildeVisning — kildevakter", () => {
     const utenAnnoter = FELT.replace("settAnnoteringVedleggId(lbBilde.id)", "void 0");
     const utenZoom = FELT.replace("<BildeVisning", "<BildeVisning\n            zoom={false}");
     const alltidTastatur = FELT.replace("tastatur={annoteringVedleggId === null}", "");
-    for (const m of [utenAnnoter, utenZoom, alltidTastatur]) {
+    const mindre = FELT.replace('storrelse="felt"', 'storrelse="bildeside"');
+    const feilSlett = FELT.replace("indeksEtterSletting(lightboxIdx, bildeVedlegg.length)", "indeksEtterSletting(lightboxIdx + 1, bildeVedlegg.length)");
+    for (const m of [utenAnnoter, utenZoom, alltidTastatur, mindre, feilSlett]) {
       expect(m).not.toBe(FELT);
       expect(feltetsVisning(m)).toBe(false);
     }

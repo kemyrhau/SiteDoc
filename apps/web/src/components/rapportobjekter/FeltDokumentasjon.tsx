@@ -4,7 +4,7 @@ import { useState, useRef, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { Paperclip, Upload, Clipboard, Trash2, Map, Pencil } from "lucide-react";
 import { formaterDatoTidPunkt } from "@sitedoc/pdf";
-import { klemIndeks, type AnnoteringsLag } from "@sitedoc/shared";
+import { indeksEtterSletting, type AnnoteringsLag } from "@sitedoc/shared";
 import type { Vedlegg } from "./typer";
 import { TegningsModal } from "./TegningsModal";
 import { BildeAnnotering } from "./BildeAnnotering";
@@ -291,6 +291,7 @@ export function FeltDokumentasjon({
             onEndreIndeks={setLightboxIdx}
             onLukk={() => setLightboxIdx(null)}
             rundt
+            storrelse="felt"
             tastatur={annoteringVedleggId === null}
             handlinger={
               leseModus ? undefined : (
@@ -312,7 +313,7 @@ export function FeltDokumentasjon({
                   <button
                     onClick={() => {
                       onFjernVedlegg(lbBilde.id);
-                      setLightboxIdx(klemIndeks(lightboxIdx, bildeVedlegg.length - 1));
+                      setLightboxIdx(indeksEtterSletting(lightboxIdx, bildeVedlegg.length));
                     }}
                     className="flex items-center rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
                   >

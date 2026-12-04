@@ -16,6 +16,7 @@ import { useOpplastingsKo } from "../../providers/OpplastingsKoProvider";
 import { BildeAnnotering } from "../BildeAnnotering";
 import { KameraModal } from "../KameraModal";
 import { BildeVisning } from "../BildeVisning";
+import { annoterEtterLukk, hentAnnoterEtterLukk, visningsIndeks } from "../bildeVisningFlyt";
 import { TegningsSkjermbilde } from "../TegningsSkjermbilde";
 import { useProsjekt } from "../../kontekst/ProsjektKontekst";
 import { AUTH_CONFIG } from "../../config/auth";
@@ -287,8 +288,7 @@ export function FeltDokumentasjon({
   const [visningIndeks, settVisningIndeks] = useState<number | null>(null);
   const annoterEtterLukkRef = useRef<string | null>(null);
   const visningLukket = useCallback(() => {
-    const id = annoterEtterLukkRef.current;
-    annoterEtterLukkRef.current = null;
+    const id = hentAnnoterEtterLukk(annoterEtterLukkRef);
     if (!id) return;
     const v = vedleggRef.current.find((x) => x.id === id);
     if (!v || v.type !== "bilde") return;
@@ -445,7 +445,7 @@ export function FeltDokumentasjon({
                 // trykk. Andre vedlegg markeres på trykk som før.
                 onPress={() => {
                   if (v.type === "bilde") {
-                    settVisningIndeks(bildeVedlegg.findIndex((b) => b.id === v.id));
+                    settVisningIndeks(visningsIndeks(bildeVedlegg, v.id));
                     return;
                   }
                   if (leseModus) return;
@@ -598,10 +598,7 @@ export function FeltDokumentasjon({
         onAnnoter={
           leseModus
             ? undefined
-            : (id) => {
-                annoterEtterLukkRef.current = id;
-                settVisningIndeks(null);
-              }
+            : (id) => annoterEtterLukk(id, annoterEtterLukkRef, settVisningIndeks)
         }
         onLukket={visningLukket}
       />

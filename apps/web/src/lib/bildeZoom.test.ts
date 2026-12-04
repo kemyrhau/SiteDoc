@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { zoomMot, flytt, UZOOMET, ZOOM_MAKS } from "./bildeZoom";
+import { zoomMot, flytt, UZOOMET } from "./bildeZoom";
 
 describe("bildeZoom", () => {
   it("zoom mot midten gir ingen forskyvning", () => {
@@ -13,7 +13,9 @@ describe("bildeZoom", () => {
     expect((p.y - z.y) / z.skala).toBeCloseTo((p.y - 0) / 1);
   });
   it("klemmes til 1–5; ut til 1 nullstiller", () => {
-    expect(zoomMot({ skala: 4, x: 10, y: 10 }, 3).skala).toBe(ZOOM_MAKS);
+    // Hardkodet (Kontrollør K11): ordren sier 1–5×, ikke «det konstanten er».
+    expect(zoomMot({ skala: 4, x: 10, y: 10 }, 3).skala).toBe(5);
+    expect(zoomMot(UZOOMET, 4.5).skala).toBe(4.5);
     expect(zoomMot({ skala: 1.2, x: 30, y: 5 }, 0.5)).toEqual(UZOOMET);
   });
   it("dra flytter bare når zoomet", () => {

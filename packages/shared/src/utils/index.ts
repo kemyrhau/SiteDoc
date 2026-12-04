@@ -5,7 +5,7 @@ export type { RettighetsOverrides, AdminNiva } from "./statusHandlinger";
 export { vaerkodeTilTekst, finnVaerTimeIndeks, byggVaerSnapshot } from "./vaer";
 export type { VaerHourly, VaerSnapshot } from "./vaer";
 export { nesteBildeNr, nummererRepeaterBilder, leggTilVedleggIRad } from "./bildeNr";
-export { kanBla, blaIndeks, klemIndeks, type BlaRetning } from "./bildeBla";
+export { kanBla, blaIndeks, klemIndeks, indeksEtterSletting, type BlaRetning } from "./bildeBla";
 export { erLokalVedleggUrl, erServerVedleggUrl, bevarOriginalUrl, vedleggSignatur, vedleggEndret, harLokaltVedlegg, sammenstillMedLokaleVedlegg, utelatFeltMedLokaleVedlegg } from "./vedleggLokal";
 export { feltKartFraRad, medFeltKart, settVedleggUrlIDokument, settOriginalUrlIDokument, flatUtOriginaler } from "./repeaterRad";
 export { beregnSynligeMapper } from "./mappeTilgang";
