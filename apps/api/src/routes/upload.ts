@@ -5,6 +5,7 @@ import { mkdir, open, unlink, rename } from "fs/promises";
 import { join, extname } from "path";
 import { pipeline } from "stream/promises";
 import { prisma } from "@sitedoc/db";
+import { signerHvisPrivat } from "../utils/hmac";
 import { sjekkRateLimit, hentKlientIp } from "../utils/rateLimiter";
 import { erTillattOpplasting } from "../utils/uploadsFiltype";
 
@@ -157,8 +158,12 @@ export async function uploadRoute(server: FastifyInstance) {
       lagretExt = magiskEndelse;
     }
 
+    // Privat opplasting signeres ved emisjon: klienten holder URL-en i lokal skjemastate
+    // (ny/annotert vedlegg) til neste refetch, og en rå `/uploads/privat/` gir da 401 → ødelagt
+    // miniatyr. Signaturen er kortlevd og re-signeres ved emisjon (`signerHvisPrivat`).
+    const rå = `/uploads/${privat ? "privat/" : ""}${lagretFilnavn}`;
     return reply.send({
-      fileUrl: `/uploads/${privat ? "privat/" : ""}${lagretFilnavn}`,
+      fileUrl: privat ? (signerHvisPrivat(rå) ?? rå) : rå,
       fileName: data.filename,
       fileType: lagretExt.replace(".", ""),
       fileSize: data.file.bytesRead,
