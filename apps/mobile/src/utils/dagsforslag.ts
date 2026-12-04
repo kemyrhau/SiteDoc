@@ -609,7 +609,7 @@ export type DagsforslagRettingDato = {
   arbeidFra?: string;
   /** Arbeidsvinduets slutt "HH:MM". Reise retur forankres her (A1). */
   arbeidTil?: string;
-  /** Erstatter fordelt pause for datoen (0–120). */
+  /** Erstatter fordelt pause for datoen (minutter, ≥ 0 — tallfelt som web, F1). */
   pauseMin?: number;
   /** Fjerner datoens arbeidsrader. Reiseradene står (K12 a). */
   fjernArbeid?: boolean;
@@ -639,6 +639,12 @@ export type DagsforslagRettingDato = {
   lonnsartPerLinje?: Partial<Record<ArbeidLinje, string>>;
   /** POST (13) L2: overføringsrader arbeideren har fjernet for datoen. */
   fjernOverforing?: Array<"ut" | "retur">;
+  /**
+   * F1 (vedtak-timer-web.md § Telefonplanen pkt 6): GPS-foreslåtte reiser
+   * (matrise) arbeideren har fjernet for datoen. Bare reisekortet forsvinner —
+   * arbeidsvinduet står (arbeideren retter Fra/Til selv).
+   */
+  fjernReise?: Array<"ut" | "retur">;
   /**
    * Kenneth-vedtak 2026-11-15: reisekort arbeideren har rettet, pr.
    * `kjedeNokkel`. Rettet kort er fast punkt; beregnede naboer flytter seg
@@ -1416,6 +1422,7 @@ function beregnDagsforslagKjerne(input: BeregnDagsforslagInput): Dagsforslag {
       pauseMin: rettDato?.pauseMin ?? pauseFordelt[i]!,
       pauseFra: pauseFraPerSeg[i] ?? null,
       fjernArbeid: rettDato?.fjernArbeid === true,
+      fjernReise: rettDato?.fjernReise ?? [],
       overtidFra: rettDato?.overtidFra ?? null,
       overtidLonnsartId: rettDato?.overtidLonnsartId ?? null,
       overtidAv: rettDato?.overtidAv === true,
@@ -1731,8 +1738,10 @@ function beregnSegment(a: {
   pauseMin: number;
   /** ORDRE 2026-11-13: pausepunktet (`pauseFraForRad`) for segmentets arbeid. */
   pauseFra: string | null;
-  /** L3-A: arbeideren fjernet datoens arbeidsrader (K12 a — reisen står). */
+  /** L3-A: arbeideren fjernet datoens arbeidsrader (reisen står). */
   fjernArbeid: boolean;
+  /** F1: GPS-reiser arbeideren har fjernet (bare raden; vinduet står). */
+  fjernReise?: ReadonlyArray<"ut" | "retur">;
   /** ORDRE 34 pkt 4: rettet overtid-start "HH:MM" — null = split ved dagsnorm. */
   overtidFra: string | null;
   /** ORDRE 34 pkt 4: valgt overtid-lønnsart — null = `velgOvertidLonnsart`. */
@@ -1962,7 +1971,7 @@ function beregnSegment(a: {
   //   ut:    fraTid = segment-start,        tilTid = segment-start + kjøretid
   //   retur: fraTid = segment-slutt − kjøretid, tilTid = segment-slutt
   for (const r of [a.utReise, a.returReise]) {
-    if (!r) continue;
+    if (!r || a.fjernReise?.includes(r.retning)) continue;
     const kjoretidMs = r.kjoretidMin * 60_000;
     let fraIso: string;
     let tilIso: string;

@@ -1,32 +1,31 @@
 /**
- * R33-F (Kenneth 2026-12-03: «arbeider skal alltid kunne selv bestemme fra til,
- * vi foreslår bare»): arbeiderens Fra/Til i Bekreft dag.
+ * F1 Bekreft dag (vedtak-timer-web.md § Fra og Til i Bekreft dag pkt 1, grunnregel 2 og 5):
+ * arbeideren bestemmer alltid selv Fra og Til; appen foreslår bare.
  *
- * - Flyttes Fra forbi Til (eller til lik), foreslås Til = ny Fra + forrige
- *   varighet, kappet ved 23:59 samme dato (som `rundTilNarmeste` og
- *   `manuellDag`). Arbeideren kan endre Til fritt etterpå.
+ * - Når Fra settes, foreslås Til med webens kode (`tilFraAntall`, som
+ *   `tilFraTimer` i `apps/web/src/lib/jobbSkjema.ts`): Fra + dagsnorm + pausen
+ *   når den faller i tiden. Forbi midnatt stopper den ved 23:59 som web. Hver
+ *   ny Fra foreslår på nytt; Til kan rettes fritt.
  * - Står Til ≤ Fra etter arbeiderens egen retting, er det en melding under
  *   feltet og en sperre på [Bekreft] — feltet og resten av redigeringen står.
  *
  * REN: ingen React Native-avhengighet.
  */
-import { hhmmTilMin, minTilHhmm } from "@sitedoc/shared";
+import { hhmmTilMin, pauseVinduFra, tilFraAntall } from "@sitedoc/shared";
 import type { DagsforslagDag, DagsforslagRetting } from "./dagsforslag";
 
-const SISTE_MINUTT = 23 * 60 + 59;
-/** Varighet når forrige Fra/Til alt sto feil vei (samme som `manuellDag`). */
-const RESERVE_VARIGHET_MIN = 60;
-
 /**
- * Til-forslaget når arbeideren setter ny Fra. null = Til står (ny Fra er før Til).
+ * Til-forslaget når arbeideren setter Fra. null = ingen dagsnorm å regne med
+ * (Til står som den er).
  */
-export function foreslaaTilVedNyFra(nyFra: string, fra: string, til: string): string | null {
-  const nyFraMin = hhmmTilMin(nyFra);
-  const tilMin = hhmmTilMin(til);
-  if (nyFraMin < tilMin) return null;
-  const varighet = tilMin - hhmmTilMin(fra);
-  const neste = nyFraMin + (varighet > 0 ? varighet : RESERVE_VARIGHET_MIN);
-  return minTilHhmm(Math.min(neste, SISTE_MINUTT));
+export function foreslaaTilFraNorm(a: {
+  fra: string;
+  dagsnorm: number | null | undefined;
+  pauseMin: number;
+  pauseEtterTimer: number;
+}): string | null {
+  if (!a.dagsnorm || a.dagsnorm <= 0) return null;
+  return tilFraAntall(a.fra, a.dagsnorm, pauseVinduFra(a.fra, a.pauseEtterTimer), Math.max(0, a.pauseMin));
 }
 
 /** Til ≤ Fra (samme dato). */
@@ -75,4 +74,34 @@ export function datoerMedUgyldigFraTil(
       return fraTilUgyldig(fra, til);
     })
     .map((d) => d.dato);
+}
+
+type PerDato = DagsforslagRetting["perDato"];
+
+/**
+ * F1 pkt 5 (grunnregel 2): ±15/±60 på sluttiden flytter slutten — arbeiderens
+ * rettinger (pause, lønnsart, overtid, fjerninger, Fra) står. Bare en rettet
+ * Til hørte til forrige slutt og faller bort.
+ */
+export function utenArbeidTil(perDato: PerDato): PerDato {
+  if (!perDato) return perDato;
+  return Object.fromEntries(
+    Object.entries(perDato).map(([dato, r]) => {
+      const { arbeidTil: _til, ...rest } = r;
+      return [dato, rest];
+    }),
+  );
+}
+
+/** F1 pkt 5: datobytte i manuell modus — rettingene følger med til ny dato (web beholder). */
+export function flyttPerDato(perDato: PerDato, fraDato: string, tilDato: string): PerDato {
+  const r = perDato?.[fraDato];
+  if (!r || fraDato === tilDato) return perDato;
+  return { [tilDato]: r };
+}
+
+/** F1 pkt 4: pausefeltet som web (`min={0}`, heltall, ingen øvre grense). null = ikke et tall. */
+export function lesPauseMin(tekst: string): number | null {
+  if (!/^\d+$/.test(tekst.trim())) return null;
+  return Number(tekst.trim());
 }
