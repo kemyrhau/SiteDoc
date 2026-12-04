@@ -35,7 +35,7 @@ import {
   type OversiktMaskinRad,
   type ProsjektLinjer,
 } from "../../../utils/dagsoversikt";
-import { raderForDag, grupperPaaKort } from "../../../utils/dagsoversiktRader";
+import { dagPaaKort } from "./dagPaaKort";
 import { jobberUtenBeskrivelse, kombinasjonFor } from "../../../utils/beskrivelseRegel";
 import {
   kortNokkel,
@@ -361,32 +361,24 @@ export function ProsjektkortDagsoversikt({
     }
     return { timer, maskin, vare };
   }, [grupper]);
-  // Én boks pr. rad i tidsrekkefølge; maskin/varer under sin rad, resten
-  // under «Uten rad». Ingen sammenslåing (dagsoversiktRader.ts).
-  const dag = useMemo(
-    () =>
-      raderForDag({
-        timer: oversiktTimer.filter((r) => kortFor.timer.has(r.id)),
-        maskin: maskinRader
-          .filter((m) => kortFor.maskin.has(m.id))
-          .map((m) => ({ ...m, projectId: m.projectId ?? sedel.projectId })),
-        varer: varer.filter((v) => kortFor.vare.has(v.id)),
-      }),
-    [oversiktTimer, maskinRader, varer, kortFor, sedel.projectId],
-  );
-  // ORDRE (27b): radene samles i prosjektkortet sitt (linjer i tidsrekkefølge).
-  // «Uten rad» (gamle, ukoblede linjer) står i kortet linja selv hører til.
-  const kortGrupper = useMemo(() => {
+  // F6 (ORDRE F1–F6 MOBIL): webens `grupperPaaKort` (shared) via `dagPaaKort` — én linje
+  // pr. rad i kortet sitt, maskin/varer under raden i samme kort, resten under «Uten rad».
+  // Kortet hver linje står i er telefonens `kortNokkel`. Ingen sammenslåing.
+  const { kort: kortGrupper, rader: dagRader } = useMemo(() => {
     const nokkel = (m: Map<string, ProsjektKortValg>) => (id: string) => {
       const v = m.get(id);
       return v ? kortNokkel(v) : undefined;
     };
-    return grupperPaaKort(dag, {
-      timer: nokkel(kortFor.timer),
-      maskin: nokkel(kortFor.maskin),
-      vare: nokkel(kortFor.vare),
-    });
-  }, [dag, kortFor]);
+    return dagPaaKort(
+      {
+        timer: oversiktTimer,
+        maskin: maskinRader.map((m) => ({ ...m, projectId: m.projectId ?? sedel.projectId })),
+        varer,
+      },
+      { timer: nokkel(kortFor.timer), maskin: nokkel(kortFor.maskin), vare: nokkel(kortFor.vare) },
+    );
+  }, [oversiktTimer, maskinRader, varer, kortFor, sedel.projectId]);
+  const dag = { rader: dagRader };
   const kortEtterNokkel = useMemo(() => new Map(kort.map((v) => [kortNokkel(v), v])), [kort]);
   const kortUtenRader = kort.filter((valg) => !kortGrupper.some((g) => g.nokkel === kortNokkel(valg)));
   const blokkFor = (valg: ProsjektKortValg) =>

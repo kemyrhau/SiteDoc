@@ -45,8 +45,8 @@ describe("radform — kildevakter", () => {
     expect(overtidDelLagres(OVERSIKT.replace("onLeggTilOvertidDel={", "onX={"))).toBe(false);
   });
 
-  it("radene bygges av raderForDag; ingen gammel prosjekt-oppsummering", () => {
-    expect(OVERSIKT).toMatch(/raderForDag\(\{/);
+  it("radene bygges av dagPaaKort (shared grupperPaaKort, F6); ingen gammel prosjekt-oppsummering", () => {
+    expect(OVERSIKT).toMatch(/dagPaaKort\(\s*\{/);
     // ORDRE (27b): radboksen er erstattet av linja i prosjektkortet.
     expect(OVERSIKT).toContain("function kortLinje(");
     expect(OVERSIKT).toContain("function prosjektkort(");
