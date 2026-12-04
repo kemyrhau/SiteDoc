@@ -16,6 +16,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { DagskortSammenligning } from "../../../src/components/timer-detalj/DagskortSammenligning";
 import { TimerStatusMerkelapp } from "../../../src/components/TimerStatusMerkelapp";
+import { kanSletteDagsseddel } from "../../../src/utils/slett-tilgang";
 import { DagstotalBanner } from "../../../src/components/DagstotalBanner";
 import { RedigerArbeidstidModal } from "../../../src/components/timer-detalj/ArbeidstidSeksjon";
 import { ProsjektkortDagsoversikt } from "../../../src/components/timer-detalj/prosjektkort/ProsjektkortDagsoversikt";
@@ -403,7 +404,8 @@ export default function ProsjektkortSkjerm() {
             pending={s.gjenaapnerPending}
             onGjenaapne={s.gjenaapne}
           />
-          {(sedel.status === "draft" || sedel.status === "returned") && (
+          {/* F2: «Slett» bare på utkast, som web og serveren (`SLETT_BARE_UTKAST`). */}
+          {kanSletteDagsseddel(sedel.status) && (
             <Pressable
               onPress={s.slettSedel}
               className="flex-row items-center justify-center gap-2 rounded-lg border border-red-300 bg-white py-3 active:bg-red-50"

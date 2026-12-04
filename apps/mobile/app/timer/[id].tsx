@@ -89,6 +89,7 @@ import { harMaskinforerbevisLokalt } from "../../src/services/maskinKatalog";
 import { formatNorskDato, formatTidspunkt, isoTidspunktTilHHMM } from "../../src/utils/dato";
 import { feilmeldingTekst } from "../../src/utils/synkFeil";
 import { kanGjenaapneDagsseddel } from "../../src/utils/gjenaapne-tilgang";
+import { kanSletteDagsseddel } from "../../src/utils/slett-tilgang";
 import type { ForsonRad as DeltForsonRad } from "@sitedoc/shared";
 import { arbeidOgReise, forsokInnsending, svarPaaPauseSporsmaal, erGyldigDagsseddelOvergang } from "@sitedoc/shared";
 import { hentLokaleVarelinjer } from "../../src/services/vareforbrukSync";
@@ -1407,10 +1408,8 @@ export default function DagsseddelDetalj() {
                 </Text>
               </>
             ))}
-          {/* Kenneth-vedtak 2026-10-09 (2): slett draft ELLER returnert-ikke-attestert.
-              attestertVed=null gjelder alltid for returned i mobil-cachen (en attestert
-              sedel har status accepted, ikke returned). */}
-          {(sedel.status === "draft" || sedel.status === "returned") && (
+          {/* F2: «Slett» bare på utkast, som web og serveren (`SLETT_BARE_UTKAST`). */}
+          {kanSletteDagsseddel(sedel.status) && (
             <Pressable
               onPress={slettSedel}
               className="flex-row items-center justify-center gap-2 rounded-lg border border-red-300 bg-white py-3 active:bg-red-50"
