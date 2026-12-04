@@ -236,8 +236,11 @@ describe("arvIForslag", () => {
   it("kort 2 og 3 arver fra første kort med tekst", () => {
     expect(arvIForslag([k("a"), k("b"), k("c")], { a: "Dv" }, ingenEco)).toEqual({ b: "Dv", c: "Dv" });
   });
-  it("tomt kort 1 arver ikke fra kort 2; kort 3 arver fra kort 2", () => {
-    expect(arvIForslag([k("a"), k("b"), k("c")], { b: "Grøft" }, ingenEco)).toEqual({ c: "Grøft" });
+  it("🔴 vedtak pkt 2: tomt kort 1 dekkes av kort 2s tekst; kort 3 arver også", () => {
+    expect(arvIForslag([k("a"), k("b"), k("c")], { b: "Grøft" }, ingenEco)).toEqual({ a: "Grøft", c: "Grøft" });
+  });
+  it("første tekst i forslaget er førende for alle tomme kort i kombinasjonen", () => {
+    expect(arvIForslag([k("a"), k("b"), k("c"), k("d")], { b: "Grøft", d: "Støp" }, ingenEco)).toEqual({ a: "Grøft", c: "Grøft" });
   });
   it("annen kombinasjon (byggeplass, underprosjekt, prosjekt, dato) arver ikke", () => {
     const kort = [k("a"), k("b", { byggeplassId: "b2" }), k("c", { projectId: "p2" }), k("d", { dato: "2026-12-04" }), k("e")];

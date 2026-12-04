@@ -355,20 +355,20 @@ over (serverens krav ved sending) er uendret. Rad-vinduets krav er rettet: før 
   dagens arbeidsrader; `arvetKortBeskrivelse` gir den førende teksten pr. kort, og `medArvetBeskrivelse` fyller tomme
   kort før sperren og skrivingen i `app/timer/bekreft-dag.tsx`. Teksten vises som plassholder.
 - Kort i samme forslag arver av hverandre (R33-A, Kenneth 2026-12-03: *«Ja, arv»* — *«dersom vi er i samme
-  underprosjekt -> første beskrivelse er førende, arbeider fyller ut frivillig ved behov»*). `arvIForslag` gir kort 2
-  og senere teksten fra det første kortet i samme kombinasjon med egen tekst, også etter «Del til eget kort». Lagrede
-  rader på datoen går foran. Et tomt kort 1 arver ikke fra kort 2; sperren står da på kort 1. Bekreft dag og «Nytt
-  prosjektkort» (manuell modus) går gjennom samme skjerm. Serverens krav (`jobberSomManglerBeskrivelse`) er uendret:
-  den arvede teksten skrives på kortets rader. Rekkefølgen (bare kort *etter* tekstkortet arver) er telefonens egen
-  regel oppå shared-kombinasjonen — shared ser ikke på rekkefølgen. Kortenes og de lagrede radenes byggeplass er løst
+  underprosjekt -> første beskrivelse er førende, arbeider fyller ut frivillig ved behov»*). `arvIForslag` gir hvert
+  kort uten egen tekst kombinasjonens førende tekst fra shared `forendeBeskrivelse` (via `forendeForValg`): første
+  kort i forslaget med tekst i samme kombinasjon, også et *senere* kort — et tomt kort 1 dekkes av kort 2s tekst og
+  sperres ikke (vedtak § Beskrivelse pkt 2, RETUR F1–F6 pkt 1). Gjelder også etter «Del til eget kort». Lagrede
+  rader på datoen går foran. Bekreft dag og «Nytt prosjektkort» (manuell modus) går gjennom samme skjerm. Den arvede
+  teksten skrives på kortets rader, så serverens `jobberSomManglerBeskrivelse` er oppfylt. Kortenes og de lagrede radenes byggeplass er løst
   som kortets identitet (`radens ?? dagens`, `kortMedArbeid`); det gir samme likhet som serverens effektive byggeplass.
 - **Vedtatt 2026-12-04, ikke bygget** ([vedtak-timer-web.md](vedtak-timer-web.md) § Beskrivelse på timeraden):
   - Beskrivelse kreves i begge moduser, på web og telefon. Telefonen krever alt i begge (`kreverBeskrivelse`); web og
     server krever i dag bare i prosjektkort-modus. Web-endringen er leveransen W-BESK (§ 6), verifisert av Kenneth i
     testpanelet.
   - Tomt kort 1: telefonen følger web. En senere tekst i samme kombinasjon dekker kort 1 (pkt 2, Kenneth «følg web»).
-    Telefonens sperre bruker nå shared `jobberSomManglerBeskrivelse` (inne i `jobberUtenBeskrivelse`), og regelen
-    «bare kort *etter* tekstkortet arver» er gått ut. Leveranse: M4 (F1–F6-ordren).
+    Telefonens sperre bruker nå shared `jobberSomManglerBeskrivelse` (inne i `jobberUtenBeskrivelse`) og Bekreft dag
+    shared `forendeBeskrivelse` (inne i `arvIForslag`); regelen «bare kort *etter* tekstkortet arver» er gått ut. Leveranse: M4 (F1–F6-ordren).
 
 ### 3.4 Dagskort-modus — samme føring som web (D1)
 

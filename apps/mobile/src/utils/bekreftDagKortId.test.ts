@@ -253,9 +253,22 @@ describe("R33-A — «Del til eget kort» i samme kombinasjon arver teksten", ()
     expect(manglerBeskrivelse(medArv(forslag, { "kort-2": "eco-2" }))).toEqual(["kort-2"]);
   });
 
-  it("tomt kort 1 dekkes ikke til av kort 2: sperren står på kort 1", () => {
+  it("🔴 vedtak § Beskrivelse pkt 2: tomt kort 1 dekkes av kort 2s tekst, ingen sperre, lagres med teksten", () => {
     const { forslag } = forberedBekreftDag(lokalDb(), kontekst(), delt({ beskrivelse: { "kort-2": "Skifer" } }));
-    expect(manglerBeskrivelse(medArv(forslag))).toEqual(["p1"]);
+    const f = medArv(forslag);
+    expect(f.beskrivelsePerKort).toMatchObject({ p1: "Skifer", "kort-2": "Skifer" });
+    expect(manglerBeskrivelse(f)).toEqual([]);
+    expect(bekreftDag(lokalDb(), f, skriveCtx()).handling.type).toBe("suksess");
+    const kort1 = db().select().from(sheetTimerLocal).all().filter((r) => !r.erReise && r.kortId !== "kort-2");
+    expect(kort1.length).toBeGreaterThan(0);
+    expect(kort1.every((r) => r.beskrivelse === "Skifer")).toBe(true);
+  });
+
+  it("negativkontroll: kort 2 i annen kombinasjon dekker ikke kort 1", () => {
+    const { forslag } = forberedBekreftDag(
+      lokalDb(), kontekst(), delt({ beskrivelse: { "kort-2": "Skifer" }, ecoPerKort: { "kort-2": "eco-2" } }),
+    );
+    expect(manglerBeskrivelse(medArv(forslag, { "kort-2": "eco-2" }))).toEqual(["p1"]);
   });
 });
 

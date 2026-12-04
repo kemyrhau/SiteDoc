@@ -724,9 +724,9 @@ export default function BekreftDagSkjerm() {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- sendtNonce: les datoen på nytt etter lagring/sending
   }, [bruker?.id, orgId, arbeidKort, ecoForKort, sendtNonce]);
-  // R33-A (Kenneth 2026-12-03: «Ja, arv»): kort 2 og senere i samme kombinasjon arver teksten
-  // fra det første kortet i forslaget med egen tekst. Lagrede rader på datoen er tidligere på
-  // dagen og går foran. Arvet tekst kan overskrives og sperrer ikke.
+  // R33-A + vedtak § Beskrivelse pkt 2: et kort uten tekst arver kombinasjonens førende tekst
+  // (shared `forendeBeskrivelse`) — første kort med tekst, også et senere; tomt kort 1 dekkes av
+  // kort 2. Lagrede rader på datoen går foran. Arvet tekst kan overskrives og sperrer ikke.
   const arvetTekst = useMemo(() => {
     const iForslag = beregnet
       ? arvIForslag(arbeidKort, beregnet.forslag.beskrivelsePerKort, (nokkel) => {
