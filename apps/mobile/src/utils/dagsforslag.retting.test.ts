@@ -512,3 +512,19 @@ describe("ORDRE (33) TF21 (A-vakt) — fravær på normallinja deler ikke kortet
   });
 });
 
+
+describe("F1 pkt 6 (vedtak-timer-web.md § Telefonplanen pkt 6) — GPS-reise kan fjernes", () => {
+  const DATO0 = () => beregnDagsforslag(lagInput()).datoer[0]!.dato;
+  it("🔴 fjernReise ut fjerner bare ut-reisen; arbeidet og retur står", () => {
+    const uten = beregnDagsforslag(lagInput());
+    const f = beregnDagsforslag(lagInput({ retting: { perDato: { [DATO0()]: { fjernReise: ["ut"] } } } }));
+    expect(reise(uten, "ut")).toBeDefined();
+    expect(reise(f, "ut")).toBeUndefined();
+    expect(reise(f, "retur")).toEqual(reise(uten, "retur"));
+    expect(arbeid(f)).toEqual(arbeid(uten));
+  });
+  it("angre (tom liste) gir samme forslag som uten retting", () => {
+    const uten = beregnDagsforslag(lagInput());
+    expect(beregnDagsforslag(lagInput({ retting: { perDato: { [DATO0()]: { fjernReise: [] } } } }))).toEqual(uten);
+  });
+});

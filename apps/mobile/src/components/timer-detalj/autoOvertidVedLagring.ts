@@ -25,3 +25,18 @@ export function autoOvertidVedLagring<T>(
     : null;
   return tidEndretForOvertid(foer, naa) ? overtidForslag : null;
 }
+
+/**
+ * F5 (ORDRE F1–F6 MOBIL, 2026-12-04): radens del av `vurderOvertidSplitt` — forslaget,
+ * eller nivået når raden går over normen og firmaet mangler en aktiv overtidsart med
+ * nivået. Da sier timeradvinduet fra med webens tekst (`timer.overtidForslag.manglerArt`,
+ * som `JobbSkjema.tsx`), og raden lagres som normaltid.
+ */
+export function radensOvertid<F extends { radId: string }>(
+  vurdering: { forslag: readonly F[]; manglerArt: { nivaa: number; radIder: readonly string[] } | null },
+  radId: string,
+): { forslag: F | null; manglerNivaa: number | null } {
+  const forslag = vurdering.forslag.find((f) => f.radId === radId) ?? null;
+  const manglerNivaa = !forslag && vurdering.manglerArt?.radIder.includes(radId) ? vurdering.manglerArt.nivaa : null;
+  return { forslag, manglerNivaa };
+}

@@ -2,6 +2,7 @@ import { View, Text } from "react-native";
 import { Calendar } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import type { UkeTotal } from "../services/timerListeLokal";
+import { formaterTimer } from "../lib/tallformat";
 
 /**
  * UkeTotalBanner — viser innværende ukes totalsum (Runde 2.7 2026-05-02).
@@ -23,7 +24,7 @@ export function UkeTotalBanner({ totalt, antall, ukeNr }: UkeTotal) {
       <Text className="flex-1 text-xs text-gray-700">
         {t("timer.banner.uketotal", {
           ukeNr,
-          timer: totalt.toFixed(2),
+          timer: formaterTimer(totalt),
           antall,
         })}
       </Text>

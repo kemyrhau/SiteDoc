@@ -80,6 +80,7 @@ import {
 } from "../../utils/maskinTimerad";
 import { LESEMODUS_STIL, LesemodusMelding, LinjeMerke } from "./prosjektkort/LinjeStatus";
 import { erLinjeStengt } from "../../utils/radStatus";
+import { formaterTimer, formaterMengde } from "../../lib/tallformat";
 
 type MaskinKategori = "kjoretoy" | "anleggsmaskin" | "smautstyr";
 const MASKIN_KATEGORIER: MaskinKategori[] = [
@@ -429,7 +430,7 @@ function MaskinRadVis({
           )}
           {rad.mengde !== null && rad.mengde !== undefined && (
             <Text className="text-xs text-gray-500">
-              {rad.mengde.toFixed(2)} {rad.enhet ?? ""}
+              {formaterMengde(rad.mengde)} {rad.enhet ?? ""}
             </Text>
           )}
           {rad.fraTid && rad.tilTid && (
@@ -439,7 +440,7 @@ function MaskinRadVis({
           )}
         </View>
       </View>
-      <Text className="font-mono text-base text-gray-900">{rad.timer.toFixed(2)}</Text>
+      <Text className="font-mono text-base text-gray-900">{formaterTimer(rad.timer)}</Text>
       {redigerbar && (
         <View className="flex-row gap-1">
           <Pressable
@@ -808,7 +809,7 @@ export function MaskinRadModal({
     if (fraTid && tilTid) {
       const forventet = effektiveTimerFraSpenn(fraTid, tilTid, pauseFra, standardPauseMin);
       if (Math.abs(forventet - tall) > 0.01) {
-        setFeil(t("timer.feil.timerAvvik", { forventet: forventet.toFixed(2) }));
+        setFeil(t("timer.feil.timerAvvik", { forventet: formaterTimer(forventet) }));
         return;
       }
     }

@@ -237,7 +237,7 @@ lest, ikke kjørt. Det som er antatt, står som **ANTATT**. Forkortelser:
 | **GJ1** | **Delt og brukt av telefonen:** `grupperPaaKort`, maskinkobling, `klassifiserManuellReise`/`finnDagsramme`, `velgReiseKort`, `foreslaOvertidSplitt`/`tidEndretForOvertid`, pauseberegning, `lesTimerModus`, kort-id, `beregnDelOppFordeling`/`reiserForDelOpp`. | `packages/shared/src/utils/` |
 | **GJ2** | **Delt, men bare brukt av web:** `jobbTid`, `sisteTimerad`, `delMengde`, `tilleggProsjektkrav`, `returSedel`, deler av `reiseManuell` (`finnKantFlytt`, `startEtterSluttIJobb`, `annetStedTekst`, `kontorReiseRute`), `egetReiseKort`/`b33Prosjekt`, `vurderOvertidSplitt`, `vareTimerader`. Telefonen kan ta dem i bruk uten flytting. | `packages/shared/src/utils/` |
 | **GJ3** | **`splittPause.ts`** er delt. `fordelPauseVedSplitt` brukes bare av API-et; `timerForSplittDeler` har ingen kaller. | `packages/shared/src/utils/splittPause.ts` |
-| **GJ4** | **Tallformat er ikke delt.** Web har `lib/tallformat.ts` (desimalregelen); telefonen har sin egen `formatKortTall`. ✅ S0 `c9fdb637`: flyttet til `packages/shared/src/utils/tallformat.ts`; telefonen bruker det ennå ikke (M4/D1). | `apps/web/src/lib/tallformat.ts:27-47`; `M/src/lib/prosjektkortMobil.ts:135-139` |
+| **GJ4** | **Tallformat er ikke delt.** Web har `lib/tallformat.ts` (desimalregelen); telefonen har sin egen `formatKortTall`. ✅ S0 `c9fdb637`: flyttet til `packages/shared/src/utils/tallformat.ts`; telefonen bruker det fra F4 (2026-12-04) via `apps/mobile/src/lib/tallformat.ts`; `formatKortTall` er fjernet. | `apps/web/src/lib/tallformat.ts:27-47`; `M/src/lib/prosjektkortMobil.ts:135-139` |
 | **GJ5** | **Forvalg er ikke delt.** Web: `registrerTimer.ts`, `jobbSkjema.ts`, `timerByggeplass.ts`. Telefon: `nyTimerRad.ts`, `nyRadTider.ts`, `manuellDag.ts`. Reglene er like i hovedsak, men skrevet to ganger. ✅ S0 `c9fdb637`: flyttet til `packages/shared/src/utils/timerForvalg.ts` og `timerByggeplass.ts`; telefonen bruker det ennå ikke (M4/D1). | `apps/web/src/lib/registrerTimer.ts:73-134`; `apps/web/src/lib/jobbSkjema.ts:40-64`; `M/src/services/nyTimerRad.ts` |
 | **GJ6** | **Overtidsdeling og matpause** ved lagring ligger på hver flate (web og server i PC-veien, telefonen i `TimerSeksjon`). Bare forslaget er delt (GJ1). | `D:4104-4153, 8082-8129`; `TD/TimerSeksjon.tsx:560-570` |
 | **GJ7** | **Kortmalen kan ikke deles som komponent.** `KortMal.tsx` er DOM. Det som kan flyttes, er dataene: `KORT_RADER`, i18n-kartet, `rader47For` (`P:2829`) og den rene `fordelPaaTimerad.ts:36-105`. ✅ S0 `c9fdb637`: flyttet til `packages/shared/src/utils/kortMal.ts` og `fordelPaaTimerad.ts`; telefonen bruker det ennå ikke (M4/D1). | `C/kort/KortMal.tsx`; `P:2829` |
@@ -345,30 +345,30 @@ over (serverens krav ved sending) er uendret. Rad-vinduets krav er rettet: før 
   den førende teksten som plassholder. En rad kan ha egen tekst.
 - Ikke krav når bare tiden endres på en lagret rad. Aldri for maskin eller reise.
 - Send-sperren på prosjektkortet sperrer bare et kort der ingen arbeidsrad har tekst (`jobberUtenBeskrivelse` i
-  `beskrivelseRegel.ts`, kalt i `ProsjektkortDagsoversikt.tsx`; kortets merke bruker samme resultat). R33-S (svar
-  2026-12-03, *«Ja, arv»*): et kort uten tekst arver fra et *tidligere* kort i samme kombinasjon — en arbeidsrad
-  med tekst som starter før kortets første arbeidsrad (shared-nøkkelen på kortets effektive valg). Et tomt kort 1
-  sperres fortsatt; samme starttid eller tekst uten klokkeslett er ikke «tidligere». Serveren godtar begge.
+  `beskrivelseRegel.ts`, kalt i `ProsjektkortDagsoversikt.tsx`; kortets merke bruker samme resultat). Telefonen bruker
+  webens og serverens regel, shared `jobberSomManglerBeskrivelse` (F1–F6, Kenneth «følg web», 2026-12-04): et kort
+  uten tekst passerer når en arbeidsrad i samme kombinasjon har tekst, også i et *senere* kort. Reise teller ikke
+  som tekst. R33-S-regelen «bare tidligere kort» er erstattet.
 - K5 er endret samtidig (kort-id-spec § 5.5): radens egen tekst bevares.
 - Bekreft dag arver fra rader som alt er lagret på datoen (RETUR R33-T, simulator: et nytt kort i en kombinasjon med
   lagret «Dv» ble sperret). `hentLagredeArbeidsrader` (`apps/mobile/src/services/lagredeBeskrivelser.ts`) leser
   dagens arbeidsrader; `arvetKortBeskrivelse` gir den førende teksten pr. kort, og `medArvetBeskrivelse` fyller tomme
   kort før sperren og skrivingen i `app/timer/bekreft-dag.tsx`. Teksten vises som plassholder.
 - Kort i samme forslag arver av hverandre (R33-A, Kenneth 2026-12-03: *«Ja, arv»* — *«dersom vi er i samme
-  underprosjekt -> første beskrivelse er førende, arbeider fyller ut frivillig ved behov»*). `arvIForslag` gir kort 2
-  og senere teksten fra det første kortet i samme kombinasjon med egen tekst, også etter «Del til eget kort». Lagrede
-  rader på datoen går foran. Et tomt kort 1 arver ikke fra kort 2; sperren står da på kort 1. Bekreft dag og «Nytt
-  prosjektkort» (manuell modus) går gjennom samme skjerm. Serverens krav (`jobberSomManglerBeskrivelse`) er uendret:
-  den arvede teksten skrives på kortets rader. Rekkefølgen (bare kort *etter* tekstkortet arver) er telefonens egen
-  regel oppå shared-kombinasjonen — shared ser ikke på rekkefølgen. Kortenes og de lagrede radenes byggeplass er løst
+  underprosjekt -> første beskrivelse er førende, arbeider fyller ut frivillig ved behov»*). `arvIForslag` gir hvert
+  kort uten egen tekst kombinasjonens førende tekst fra shared `forendeBeskrivelse` (via `forendeForValg`): første
+  kort i forslaget med tekst i samme kombinasjon, også et *senere* kort — et tomt kort 1 dekkes av kort 2s tekst og
+  sperres ikke (vedtak § Beskrivelse pkt 2, RETUR F1–F6 pkt 1). Gjelder også etter «Del til eget kort». Lagrede
+  rader på datoen går foran. Bekreft dag og «Nytt prosjektkort» (manuell modus) går gjennom samme skjerm. Den arvede
+  teksten skrives på kortets rader, så serverens `jobberSomManglerBeskrivelse` er oppfylt. Kortenes og de lagrede radenes byggeplass er løst
   som kortets identitet (`radens ?? dagens`, `kortMedArbeid`); det gir samme likhet som serverens effektive byggeplass.
 - **Vedtatt 2026-12-04, ikke bygget** ([vedtak-timer-web.md](vedtak-timer-web.md) § Beskrivelse på timeraden):
   - Beskrivelse kreves i begge moduser, på web og telefon. Telefonen krever alt i begge (`kreverBeskrivelse`); web og
     server krever i dag bare i prosjektkort-modus. Web-endringen er leveransen W-BESK (§ 6), verifisert av Kenneth i
     testpanelet.
   - Tomt kort 1: telefonen følger web. En senere tekst i samme kombinasjon dekker kort 1 (pkt 2, Kenneth «følg web»).
-    Telefonens sperre bytter fra `jobberUtenBeskrivelse` til shared `jobberSomManglerBeskrivelse`, og regelen «bare
-    kort *etter* tekstkortet arver» over går ut. Leveranse: M4.
+    Telefonens sperre bruker nå shared `jobberSomManglerBeskrivelse` (inne i `jobberUtenBeskrivelse`) og Bekreft dag
+    shared `forendeBeskrivelse` (inne i `arvIForslag`); regelen «bare kort *etter* tekstkortet arver» er gått ut. Leveranse: M4 (F1–F6-ordren).
 
 ### 3.4 Dagskort-modus — samme føring som web (D1)
 

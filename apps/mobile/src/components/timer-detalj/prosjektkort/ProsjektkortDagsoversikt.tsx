@@ -35,10 +35,9 @@ import {
   type OversiktMaskinRad,
   type ProsjektLinjer,
 } from "../../../utils/dagsoversikt";
-import { raderForDag, grupperPaaKort } from "../../../utils/dagsoversiktRader";
-import { jobberUtenBeskrivelse, kombinasjonFor } from "../../../utils/beskrivelseRegel";
+import { dagPaaKort } from "./dagPaaKort";
+import { jobberUtenBeskrivelse } from "../../../utils/beskrivelseRegel";
 import {
-  formatKortTall,
   kortNokkel,
   kortNokkelFor,
   kortValgFor,
@@ -55,6 +54,7 @@ import {
   radProsjektId,
   type SedelKortKontekst,
 } from "../../../lib/prosjektkortMobil";
+import { formaterTimer, formaterMengde } from "../../../lib/tallformat";
 import { TimerRadModal } from "../TimerSeksjon";
 import { MaskinRadModal, TimeradVelgerModal } from "../MaskinSeksjon";
 import { maskinerSomKreverRadenLokalt, utleieEnhetLokalt } from "../../../services/maskinKoblingLokal";
@@ -361,32 +361,24 @@ export function ProsjektkortDagsoversikt({
     }
     return { timer, maskin, vare };
   }, [grupper]);
-  // Én boks pr. rad i tidsrekkefølge; maskin/varer under sin rad, resten
-  // under «Uten rad». Ingen sammenslåing (dagsoversiktRader.ts).
-  const dag = useMemo(
-    () =>
-      raderForDag({
-        timer: oversiktTimer.filter((r) => kortFor.timer.has(r.id)),
-        maskin: maskinRader
-          .filter((m) => kortFor.maskin.has(m.id))
-          .map((m) => ({ ...m, projectId: m.projectId ?? sedel.projectId })),
-        varer: varer.filter((v) => kortFor.vare.has(v.id)),
-      }),
-    [oversiktTimer, maskinRader, varer, kortFor, sedel.projectId],
-  );
-  // ORDRE (27b): radene samles i prosjektkortet sitt (linjer i tidsrekkefølge).
-  // «Uten rad» (gamle, ukoblede linjer) står i kortet linja selv hører til.
-  const kortGrupper = useMemo(() => {
+  // F6 (ORDRE F1–F6 MOBIL): webens `grupperPaaKort` (shared) via `dagPaaKort` — én linje
+  // pr. rad i kortet sitt, maskin/varer under raden i samme kort, resten under «Uten rad».
+  // Kortet hver linje står i er telefonens `kortNokkel`. Ingen sammenslåing.
+  const { kort: kortGrupper, rader: dagRader } = useMemo(() => {
     const nokkel = (m: Map<string, ProsjektKortValg>) => (id: string) => {
       const v = m.get(id);
       return v ? kortNokkel(v) : undefined;
     };
-    return grupperPaaKort(dag, {
-      timer: nokkel(kortFor.timer),
-      maskin: nokkel(kortFor.maskin),
-      vare: nokkel(kortFor.vare),
-    });
-  }, [dag, kortFor]);
+    return dagPaaKort(
+      {
+        timer: oversiktTimer,
+        maskin: maskinRader.map((m) => ({ ...m, projectId: m.projectId ?? sedel.projectId })),
+        varer,
+      },
+      { timer: nokkel(kortFor.timer), maskin: nokkel(kortFor.maskin), vare: nokkel(kortFor.vare) },
+    );
+  }, [oversiktTimer, maskinRader, varer, kortFor, sedel.projectId]);
+  const dag = { rader: dagRader };
   const kortEtterNokkel = useMemo(() => new Map(kort.map((v) => [kortNokkel(v), v])), [kort]);
   const kortUtenRader = kort.filter((valg) => !kortGrupper.some((g) => g.nokkel === kortNokkel(valg)));
   const blokkFor = (valg: ProsjektKortValg) =>
@@ -417,17 +409,13 @@ export function ProsjektkortDagsoversikt({
   );
   // Beslutning 3 + R33-T (Kenneth 2026-12-03, mobil-timeforing-plan § 3.3): Send sperres når
   // en arbeidsoppgave (kortet) ikke har tekst på noen arbeidsrad — én tekst pr. kort er nok.
-  // R33-S («Ja, arv»): et kort uten tekst arver fra et tidligere kort i samme kombinasjon
-  // (shared-nøkkelen på kortets effektive valg); et tomt kort 1 sperres fortsatt.
+  // «+ Beskrivelse» (vedtak § Beskrivelse pkt 2): shared `jobberSomManglerBeskrivelse` — et kort
+  // uten tekst arver fra en arbeidsrad med tekst i et annet kort i samme kombinasjon (også senere).
   const kortUtenTekst = jobberUtenBeskrivelse(
-    dag.rader.map((b) => b.rad),
+    dag.rader.map((b) => ({ ...b.rad, attestertStatus: timerRader.find((r) => r.id === b.rad.id)?.attestertStatus ?? null })),
     (id) => {
       const v = kortFor.timer.get(id);
-      return v ? kortNokkel(v) : undefined;
-    },
-    (id) => {
-      const v = kortFor.timer.get(id);
-      return v ? kombinasjonFor(v) : null;
+      return v ? { ...v, nokkel: kortNokkel(v) } : undefined;
     },
   );
   const manglerBeskrivelse = redigerbar ? ([...kortUtenTekst.values()][0] ?? null) : null;
@@ -459,7 +447,7 @@ export function ProsjektkortDagsoversikt({
     if (!e) return vehicleId;
     return `${e.merke ?? ""} ${e.modell ?? ""}`.trim() || e.internNavn || vehicleId;
   };
-  const t2 = (n: number) => `${formatKortTall(n)} ${t("timer.tEnhet")}`;
+  const t2 = (n: number) => `${formaterTimer(n)} ${t("timer.tEnhet")}`;
 
   const aapneTimer = (kortValg: ProsjektKortValg, radId: string | null, fokusBeskrivelse = false) => {
     // M2 / B120 A: en attestert linje åpnes som lesevindu — også når dagen ikke er redigerbar.
@@ -801,7 +789,7 @@ export function ProsjektkortDagsoversikt({
             setVareValgt({ vare: v, kort: valg });
           }}
         >
-          {v.vare.navn} {formatKortTall(v.antall).replace(/,0$/, "")} {v.vare.enhet}
+          {v.vare.navn} {formaterMengde(v.antall)} {v.vare.enhet}
           {v.syncStatus === "pending" ? ` · ${t("timer.sync.venter")}` : ""}
         </Verdi>
         {/* Som VareforbrukLesListe: avvist linje viser serverens grunn. */}
@@ -983,7 +971,7 @@ export function ProsjektkortDagsoversikt({
               style={{ fontVariant: ["tabular-nums"] }}
             >
               {t("timer.fravaerKort.linje", {
-                timer: formatKortTall(r.timer),
+                timer: formaterTimer(r.timer),
                 art: finnLonnsartLokalt(r.lonnsartId)?.navn ?? "",
               })}
             </Text>
@@ -1034,11 +1022,11 @@ export function ProsjektkortDagsoversikt({
             {overtidSum > 0 || (sum.maskin != null && sum.maskin > 0) || sum.reise > 0 ? (
               <Text className="text-sm text-gray-500" style={{ fontVariant: ["tabular-nums"] }}>
                 {[
-                  overtidSum > 0 ? t("timer.dagsoversikt.sumOvertid", { timer: formatKortTall(overtidSum) }) : null,
+                  overtidSum > 0 ? t("timer.dagsoversikt.sumOvertid", { timer: formaterTimer(overtidSum) }) : null,
                   sum.maskin != null && sum.maskin > 0
-                    ? t("timer.prosjektkort.sumMaskin", { timer: formatKortTall(sum.maskin) })
+                    ? t("timer.prosjektkort.sumMaskin", { timer: formaterTimer(sum.maskin) })
                     : null,
-                  sum.reise > 0 ? t("timer.prosjektkort.sumReise", { timer: formatKortTall(sum.reise) }) : null,
+                  sum.reise > 0 ? t("timer.prosjektkort.sumReise", { timer: formaterTimer(sum.reise) }) : null,
                 ]
                   .filter(Boolean)
                   .join(" · ")}
@@ -1047,7 +1035,7 @@ export function ProsjektkortDagsoversikt({
             {maskinOverTak.map((b) => (
               <Text key={kortNokkel(b.valg)} className="text-sm text-amber-700">
                 {prosjektNavn(b.valg.projectId)} ·{" "}
-                {t("timer.gruppe.maskin", { maskin: formatKortTall(b.maskinSum) })} ·{" "}
+                {t("timer.gruppe.maskin", { maskin: formaterTimer(b.maskinSum) })} ·{" "}
                 {t("timer.rediger.maskinOverstiger")}
               </Text>
             ))}
@@ -1057,7 +1045,7 @@ export function ProsjektkortDagsoversikt({
             >
               <Text className="text-sm text-gray-500" style={{ fontVariant: ["tabular-nums"] }}>
                 {t("timer.dagsoversikt.normRamme", {
-                  norm: normTimer != null ? formatKortTall(normTimer) : "–",
+                  norm: normTimer != null ? formaterTimer(normTimer) : "–",
                   fra: ramme.fra,
                   til: ramme.til,
                   pause: ramme.pauseMin,
@@ -1099,7 +1087,7 @@ export function ProsjektkortDagsoversikt({
             {normtakBrudd && (
               <View className="py-1">
                 <Text className="text-sm text-amber-700" style={{ fontVariant: ["tabular-nums"] }}>
-                  {byggNormtakBruddLinje(t, normtakBrudd.data, formatKortTall)}
+                  {byggNormtakBruddLinje(t, normtakBrudd.data, formaterTimer)}
                 </Text>
                 {redigerbar && (
                   <Pressable
@@ -1109,7 +1097,7 @@ export function ProsjektkortDagsoversikt({
                   >
                     <Text className="text-sm font-semibold text-amber-700">
                       {normtakBrudd.rettTil > 0
-                        ? t("timer.normtak.rettTil", { timer: formatKortTall(normtakBrudd.rettTil) })
+                        ? t("timer.normtak.rettTil", { timer: formaterTimer(normtakBrudd.rettTil) })
                         : t("timer.normtak.slettFravaer")}
                     </Text>
                   </Pressable>
@@ -1137,10 +1125,10 @@ export function ProsjektkortDagsoversikt({
                     ? t(sendTekst.nokkel)
                     : sendTekst.nokkel === "timer.prosjektkort.sendDagenMedReise"
                       ? t(sendTekst.nokkel, {
-                          timer: formatKortTall(sendTekst.timer),
-                          reise: formatKortTall(sendTekst.reise),
+                          timer: formaterTimer(sendTekst.timer),
+                          reise: formaterTimer(sendTekst.reise),
                         })
-                      : t(sendTekst.nokkel, { timer: formatKortTall(sendTekst.timer) })}
+                      : t(sendTekst.nokkel, { timer: formaterTimer(sendTekst.timer) })}
                 </Text>
               </Pressable>
             )}
@@ -1392,7 +1380,7 @@ export function ProsjektkortDagsoversikt({
           <Pressable className="flex-1 justify-end bg-black/40" onPress={lukkVare}>
             <Pressable className="rounded-t-2xl bg-white px-4 pb-8 pt-4" onPress={() => {}}>
               <Text className="mb-2 text-base font-semibold text-gray-900">
-                {vareValgt.vare.vare.navn} {formatKortTall(vareValgt.vare.antall).replace(/,0$/, "")}{" "}
+                {vareValgt.vare.vare.navn} {formaterMengde(vareValgt.vare.antall)}{" "}
                 {vareValgt.vare.vare.enhet}
               </Text>
               {vareFeil && <Text className="mb-2 text-sm text-amber-700">{vareFeil}</Text>}
@@ -1402,7 +1390,8 @@ export function ProsjektkortDagsoversikt({
                   <Pressable
                     onPress={() => {
                       setVareFeil(null);
-                      setVareMengde(formatKortTall(vareValgt.vare.antall).replace(/,0$/, ""));
+                      // Inndatafelt: rå verdi med komma (F4 gjelder visning), tolkes av `Number(… .replace(",", "."))`.
+                      setVareMengde(String(vareValgt.vare.antall).replace(".", ","));
                     }}
                     className="min-h-[44px] justify-center border-t border-gray-100 active:bg-gray-50"
                   >

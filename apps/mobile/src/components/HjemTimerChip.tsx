@@ -3,6 +3,7 @@ import { View, Text, Pressable, ActivityIndicator } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { Play, Clock, ChevronRight, FileText } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import { formaterTimer } from "../lib/tallformat";
 import { eq, and } from "drizzle-orm";
 import { hentDatabase } from "../db/database";
 import { dagsseddelLocal, sheetTimerLocal } from "../db/schema";
@@ -143,7 +144,7 @@ export function HjemTimerChip() {
           <Text className="flex-1 text-sm text-gray-700" numberOfLines={1}>
             {t("timer.hjemChip.dagskortPaabegynt", {
               antall: dagskort.antallRader,
-              timer: dagskort.totalTimer.toFixed(1),
+              timer: formaterTimer(dagskort.totalTimer),
             })}
           </Text>
         </Pressable>

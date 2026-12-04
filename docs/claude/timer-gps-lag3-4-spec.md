@@ -162,6 +162,8 @@ Avvist står: automatisk besøk uten trykk (`mannskap.md:197`).
   senere her.)
 - **Tomt forslag** (0 rader, f.eks. < rundingsgrense): «Ingen timer å føre» · [Avslutt dag] · [Ikke nå]. Avslutt
   lukker økta uten sedel (K14).
+  Gjelder bare forslag uten arbeiderens egen Fra/Til-retting (F1, timer.md § L3-A): 0 t etter retting viser
+  feltet med «Til må være etter Fra» og sperret [Bekreft].
 - **`ikkeAnsatt` / `kildeManglet` / `prosjektUkjent`**: skjermen åpner likevel; prosjekt-feltet er tomt og rødt
   («Velg prosjekt»), Bekreft er deaktivert til valgt. `ikkeAnsatt` viser dagens melding (`dff9cfcd`) og kun [Avslutt
   dag uten timer]/[Ikke nå].
@@ -173,10 +175,10 @@ Skjermen viser **ett kort pr. segment** i kronologisk rekkefølge, pr. dato (del
 | Element | Kilde | Redigerbar? |
 |---|---|---|
 | Topplinje: dato · «Start 06:52 · Slutt 15:31 · 8,2 t» · norm-status (`normStatus`) | `Dagsforslag` | Nei (summen regnes om live) |
-| Reise ut: «Reise · Kontor → Lillestrøm skole · 06:52–07:24 · 32 min · 28 km» + regel («over 30 min → reisetid») | reiserad (V3/V10/V11/V15, `reiseKilde='matrise'`) | Nei — utledes. Fjernes bare ved å endre start-sted (K12) |
+| Reise ut: «Reise · Kontor → Lillestrøm skole · 06:52–07:24 · 32 min · 28 km» + regel («over 30 min → reisetid») | reiserad (V3/V10/V11/V15, `reiseKilde='matrise'`) | Utledes; arbeideren kan fjerne den med angre (F1, erstatter K12 a — vedtak-timer-web.md § Telefonplanen pkt 6) |
 | Arbeid pr. besøk: «**Lillestrøm skole** · 2041 · 07:24–11:30 · 4,0 t · Anleggsarbeid» | arbeidsrad pr. besøk, `tidKilde='stempel'` | **Ja:** prosjekt · byggeplass (velger), fra/til (klokke), aktivitet, fjern |
 | Mellometappe: «Kjøring til Fetsund bru · 11:30–11:55 · 25 min · arbeidstid (V9)» | mellom-rad (§ 4.3) | Tidene følger naboradene; kan ikke slettes alene |
-| Pause: «Pause 30 min trukket 11:30–12:00» | `pauseMin` + V6-vindu | Ja: pause-minutter (0–120) |
+| Pause: «Pause 30 min trukket 11:30–12:00» | `pauseMin` + V6-vindu | Ja: tallfelt i minutter, heltall ≥ 0, intet tak (F1, vedtak-timer-web.md § Fra og Til pkt 4) |
 | Reise retur: «Reise · Fetsund bru → Kontor · 15:31–16:02 …» | V7, fra SISTE besøk | Nei — utledes |
 | Årsak-linje når reise mangler: «Ingen reise foreslått: posisjon utilgjengelig» / «Fetsund bru mangler plassering» / «ingen matrisecelle» | V12/V13 `reiseAarsak`/`destinasjonAarsak` | Nei (lenke til hjelp) |
 | Overtid: merke «OT 50 % fra 15:00» på raden som bærer | V4 (§ 4.4) | Nei — utledes |

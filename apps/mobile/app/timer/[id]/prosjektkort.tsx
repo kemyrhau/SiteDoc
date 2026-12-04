@@ -14,8 +14,10 @@ import {
   X,
 } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import { formaterTimer } from "../../../src/lib/tallformat";
 import { DagskortSammenligning } from "../../../src/components/timer-detalj/DagskortSammenligning";
 import { TimerStatusMerkelapp } from "../../../src/components/TimerStatusMerkelapp";
+import { kanSletteDagsseddel } from "../../../src/utils/slett-tilgang";
 import { DagstotalBanner } from "../../../src/components/DagstotalBanner";
 import { RedigerArbeidstidModal } from "../../../src/components/timer-detalj/ArbeidstidSeksjon";
 import { ProsjektkortDagsoversikt } from "../../../src/components/timer-detalj/prosjektkort/ProsjektkortDagsoversikt";
@@ -29,7 +31,8 @@ import {
 } from "../../../src/lib/prosjektkortMobil";
 import { formatNorskDato, formatTidspunkt, isoTidspunktTilHHMM } from "../../../src/utils/dato";
 import { feilmeldingTekst } from "../../../src/utils/synkFeil";
-import { GjenaapneKnapp } from "../../../src/components/timer-detalj/prosjektkort/GjenaapneKnapp";
+import { GjenaapneKnapp } from "../../../src/components/timer-detalj/GjenaapneKnapp";
+import { harAttestertRad } from "../../../src/utils/gjenaapne-tilgang";
 
 /**
  * ORDRE 35 (I2): prosjektkortets samleside, flyttet ut av `app/timer/[id].tsx`
@@ -268,7 +271,7 @@ export default function ProsjektkortSkjerm() {
             <Text className="mt-1 text-xs text-amber-800">
               {t("timer.glemtDag.hjelp", {
                 sluttTid: isoTidspunktTilHHMM(sedel.endAt),
-                timer: s.totaltimer.toFixed(1),
+                timer: formaterTimer(s.totaltimer),
                 antall: s.timerRader.length,
               })}
             </Text>
@@ -400,10 +403,12 @@ export default function ProsjektkortSkjerm() {
           <GjenaapneKnapp
             status={sedel.status}
             syncStatus={sedel.syncStatus}
+            harAttestertRad={harAttestertRad(s.timerRader, s.tilleggRader, s.maskinRader)}
             pending={s.gjenaapnerPending}
             onGjenaapne={s.gjenaapne}
           />
-          {(sedel.status === "draft" || sedel.status === "returned") && (
+          {/* F2: «Slett» bare på utkast, som web og serveren (`SLETT_BARE_UTKAST`). */}
+          {kanSletteDagsseddel(sedel.status) && (
             <Pressable
               onPress={s.slettSedel}
               className="flex-row items-center justify-center gap-2 rounded-lg border border-red-300 bg-white py-3 active:bg-red-50"

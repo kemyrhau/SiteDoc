@@ -154,9 +154,10 @@ describe("POST (8) punkt 1 — samme knapp og skjuleregel som det lagrede kortet
     expect(DAGSEKSJON).toContain("resolverLonnsartId={reiseKnappLonnsartId}");
   });
 
-  it("knappen er kun i manuell modus", () => {
-    expect(BEKREFT).toContain("manuell && orgId ? hentReiseKnappLokalt(orgId) : null");
-    expect(BEKREFT).toContain("{manuell && !alleSendt && !ikkeAnsatt && !tomt && prosjektId ? (");
+  // F1 (vedtak-timer-web.md § Telefonplanen pkt 6, erstatter K12 a): «+ Reise» står også på GPS-dagen.
+  it("knappen står i begge moduser", () => {
+    expect(BEKREFT).toContain("() => (orgId ? hentReiseKnappLokalt(orgId) : null)");
+    expect(BEKREFT).toContain("{!alleSendt && !ikkeAnsatt && !tomt && prosjektId ? (");
   });
 });
 

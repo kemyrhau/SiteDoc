@@ -45,7 +45,6 @@ import { useMiniToast, MiniToast } from "../../../../src/components/MiniToast";
 import { useReLesVedSynk } from "../../../../src/hooks/useReLesVedSynk";
 import { formatNorskDato, isoTidspunktTilHHMM } from "../../../../src/utils/dato";
 import {
-  formatKortTall,
   fraRuteParam,
   erProsjektKort,
   utledetKortNokkel,
@@ -62,6 +61,7 @@ import {
   utenIdTilKort,
   varerForProsjekt,
 } from "../../../../src/lib/prosjektkortMobil";
+import { formaterTimer } from "../../../../src/lib/tallformat";
 import { KortValgModal } from "../../../../src/components/timer-detalj/prosjektkort/KortValgModal";
 import { BekreftSlettModal } from "../../../../src/components/timer-detalj/prosjektkort/BekreftSlettModal";
 import {
@@ -75,7 +75,8 @@ import {
   type KortUtfall,
 } from "../../../../src/components/timer-detalj/prosjektkort/kortRadFlytt";
 import { KortHode } from "../../../../src/components/timer-detalj/prosjektkort/ProsjektkortSamleside";
-import { GjenaapneKnapp } from "../../../../src/components/timer-detalj/prosjektkort/GjenaapneKnapp";
+import { GjenaapneKnapp } from "../../../../src/components/timer-detalj/GjenaapneKnapp";
+import { harAttestertRad } from "../../../../src/utils/gjenaapne-tilgang";
 import { useGjenaapneDagsseddel } from "../../../../src/components/timer-detalj/prosjektkort/useGjenaapneDagsseddel";
 import { visSeHeleDagen } from "../../../../src/components/timer-detalj/prosjektkort/gjenaapne";
 import type {
@@ -484,7 +485,7 @@ export default function ProsjektkortSkjerm() {
   };
   const slettTekst = [
     t("timer.kort.slettTekst", {
-      timer: formatKortTall(innhold.timer.reduce((a, r) => a + r.timer, 0)),
+      timer: formaterTimer(innhold.timer.reduce((a, r) => a + r.timer, 0)),
       kort: kortNavn(valg),
       dato: formatNorskDato(sedel.dato),
     }),
@@ -660,6 +661,7 @@ export default function ProsjektkortSkjerm() {
           <GjenaapneKnapp
             status={sedel.status}
             syncStatus={sedel.syncStatus}
+            harAttestertRad={harAttestertRad(timerRader, tilleggRader, maskinRader)}
             pending={gjenaapnerPending}
             onGjenaapne={gjenaapne}
           />

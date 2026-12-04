@@ -14,7 +14,7 @@ import {
 import { TastaturScrollView } from "./TastaturScrollView";
 import { TastaturTekstInput, type TastaturLagre } from "./TastaturFerdig";
 import { hentByggeplasserForProsjektLokalt } from "../../services/byggeplassKatalog";
-import { formatKortTall } from "../../lib/prosjektkortMobil";
+import { formaterMengde } from "../../lib/tallformat";
 import { lagVaresokFokus, varesokRullMal } from "../../utils/varesokRulling";
 
 /**
@@ -193,7 +193,7 @@ export function KortVareforbrukModal({
               </Text>
               {fortIDag.map((l, i) => (
                 <Text key={i} className="text-sm text-gray-900">
-                  {`${l.navn} · ${formatKortTall(l.antall).replace(/,0$/, "")} ${l.enhet}`}
+                  {`${l.navn} · ${formaterMengde(l.antall)} ${l.enhet}`}
                 </Text>
               ))}
             </View>

@@ -10,7 +10,7 @@ import { trpc } from "../../../lib/trpc";
 import { hentWebUrl } from "../../../config/auth";
 import { apnLenke } from "../../../lib/apnLenke";
 import { erReiseRadVisning } from "../../../utils/reiseRad";
-import { formatKortTall } from "../../../lib/prosjektkortMobil";
+import { formaterTimer } from "../../../lib/tallformat";
 import { TimerRadModal } from "../TimerSeksjon";
 import { SplittRadModal } from "../SplittRadModal";
 import { ReiseKort } from "../ReiseKort";
@@ -128,7 +128,7 @@ export function DagSeksjon({
               {t("timer.prosjektkort.kolonne.reise")}
             </Text>
             <Text className="text-sm text-gray-900">
-              {formatKortTall(r.timer ?? 0)} {enhet}
+              {formaterTimer(r.timer ?? 0)} {enhet}
             </Text>
             <Text className="flex-1 text-right text-sm text-gray-500" numberOfLines={1}>
               {prosjektNavn(r.projectId ?? sedel.projectId)}

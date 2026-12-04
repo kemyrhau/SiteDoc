@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo } from "react";
 import { View, Text, Pressable, ScrollView, ActivityIndicator } from "react-native";
 import { Check, RotateCcw, AlertCircle, AlertTriangle } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import { formaterMengde, formaterTimer } from "../../lib/tallformat";
 import { useRouter } from "expo-router";
 import { trpc } from "../../lib/trpc";
 import { RadCheckbox } from "./RadCheckbox";
@@ -274,7 +275,7 @@ export function AttesteringDetaljMobil({
             <AlertTriangle size={14} color="#b91c1c" />
             <Text className="flex-1 text-xs text-red-900">
               {t("timer.attestering.arbeidstidVarsel", {
-                timer: totaltimer.toFixed(2),
+                timer: formaterTimer(totaltimer),
                 terskel: sheet.arbeidstidVarselTimer ?? 13,
               })}
             </Text>
@@ -284,7 +285,7 @@ export function AttesteringDetaljMobil({
         {/* Timer-rader */}
         <Seksjon
           tittel={t("timer.detalj.timerRader")}
-          undertittel={`${totaltimer.toFixed(2)} ${t("timer.timerEnhet")}`}
+          undertittel={`${formaterTimer(totaltimer)} ${t("timer.timerEnhet")}`}
           tom={timerRader.length === 0}
         >
           {timerRader.map((rad) => (
@@ -293,7 +294,7 @@ export function AttesteringDetaljMobil({
               valgt={valgteTimer.has(rad.id)}
               tilgjengelig={radKanVelges(rad)}
               status={rad.attestertStatus}
-              hovedtekst={`${tilTall(rad.timer).toFixed(2)} ${t("timer.timerEnhet")}`}
+              hovedtekst={`${formaterTimer(tilTall(rad.timer))} ${t("timer.timerEnhet")}`}
               // V20 TILLEGG 2: bæreren viser matpausen skrivebeskyttet (parité med web).
               undertekst={
                 rad.pauseMin && rad.pauseMin > 0
@@ -317,7 +318,7 @@ export function AttesteringDetaljMobil({
               valgt={valgteTillegg.has(rad.id)}
               tilgjengelig={radKanVelges(rad)}
               status={rad.attestertStatus}
-              hovedtekst={`${tilTall(rad.antall).toFixed(2)}`}
+              hovedtekst={formaterMengde(tilTall(rad.antall))}
               undertekst={rad.kommentar ?? null}
               hoyreVerdi={undefined}
               onTrykk={() => toggle(valgteTillegg, rad.id, setValgteTillegg)}
@@ -336,7 +337,7 @@ export function AttesteringDetaljMobil({
               valgt={valgteMaskin.has(rad.id)}
               tilgjengelig={radKanVelges(rad)}
               status={rad.attestertStatus}
-              hovedtekst={`${tilTall(rad.timer).toFixed(2)} ${t("timer.timerEnhet")}`}
+              hovedtekst={`${formaterTimer(tilTall(rad.timer))} ${t("timer.timerEnhet")}`}
               undertekst={
                 rad.mengde !== null
                   ? `${tilTall(rad.mengde)} ${rad.enhet ?? ""}`

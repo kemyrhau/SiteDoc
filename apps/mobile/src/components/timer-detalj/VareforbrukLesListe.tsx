@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { View, Text } from "react-native";
 import { Package } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
-import { formatKortTall } from "../../lib/prosjektkortMobil";
+import { formaterMengde } from "../../lib/tallformat";
 import type { LokalVarelinje } from "../../services/vareforbrukSync";
 
 export type VisVarelinje = {
@@ -44,7 +44,7 @@ export function VareforbrukLesListe({ varer, children }: { varer: VisVarelinje[]
               <Text className="mr-2 text-xs text-amber-700">{t("timer.sync.venter")}</Text>
             )}
             <Text className="text-sm text-gray-900">
-              {formatKortTall(v.antall).replace(/,0$/, "")} {v.vare.enhet}
+              {formaterMengde(v.antall)} {v.vare.enhet}
             </Text>
           </View>
           {v.syncStatus === "avvist" && v.feilmelding && (
