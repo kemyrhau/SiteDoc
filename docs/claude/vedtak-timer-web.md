@@ -260,6 +260,7 @@ Svar på avvik mellom [mobil-timeforing-plan.md](mobil-timeforing-plan.md) og we
 3. B91 står: merket «foreslått»/«rettet» i attesteringen for tid fra GPS-dagen (G3). Kenneth: «B91 ok behold».
 4. «Del opp» på telefonen (M5) deler som web: tillegg, utlegg og vare blir i kort A. Kenneth: «Del opp (M5): ok» (jf. § Del opp punkt 1).
 5. GPS-dagen (G4) foreslår som web: firmaets standard lønnsart (`erStandardvalg`) og dagens aktivitet, på ny dag firmaets standard «Anleggsarbeid» (`standardAktivitetId` i `packages/shared/src/utils/timerForvalg.ts`). Ikke «sist brukt på prosjektet». Kenneth 2026-12-04: «ja, følg web».
+6. En reise foreslått av GPS-dagen i Bekreft dag kan fjernes (med angre), og «+ Reise» står også på GPS-dagen. Avgjort etter grunnregel 2 («Bruker bestemmer registrering -> programmet bestemmer ingen ting -> vi kun foreslår»); erstatter K12(a) i `timer-gps-lag3-4-spec.md`, som ikke var Kenneths ord (S7 i `mobil-timer-status.md`). 🔴 I dag: søppelkasse bare på overføring (`KjedeLinje` i `apps/mobile/app/timer/bekreft-dag.tsx`).
 
 ## Arbeidstid i dag (web)
 
@@ -273,7 +274,7 @@ Svar på avvik mellom [mobil-timeforing-plan.md](mobil-timeforing-plan.md) og we
     Kenneth 2026-12-03: «arbeider skal alltid kunne selv bestemme fra til, vi foreslår bare. denne regelen er brutt i denne reprogrammeringen av mobilappen», «jeg skal ha det slik at når et tidspunkt fra settes -> foreslå + dagsnorm», «la arbeider justere til rett tid».
     Kenneth 2026-12-03 kl. 23:19 om den tomme skjermen: «Denne funksjonen liker jeg ikke. Denne blokerer jo helt arbeiderens egne valg. Hvem har sakt at arbeidet skal vare mer enn 3 timer?» Det finnes ingen 3-timersgrense i koden; skjermen ble tom fordi Fra lå etter Til.
     🔴 Telefonen: Fra etter Til gir 0 timer, og da skjuler `erTomtForslag` (`apps/mobile/src/utils/bekreftDag.ts`) hele redigeringen i `bekreft-dag.tsx`. Arbeideren kan ikke rette tiden. I manuell modus settes Til til firmaets sluttid (`manuellDag.ts`), og `rettSegmentVindu` (`dagsforslag.ts`) sjekker ikke Fra mot Til. Rettingen `fix/r33-fra-til-alltid` @ `3bb42fe6` (w1) er stoppet og står på vent.
-    ❓ Hva Til blir når Fra + dagsnormen går forbi midnatt, er ikke vedtatt. Kenneth 2026-12-03 om et forslag som stoppet ved midnatt: «dette har jeg aldri sakt». Det er heller ikke vedtatt om pausen regnes med i forslaget.
+    Avgjort etter grunnregel 5 (2026-12-04): Til regnes med webens kode `tilFraAntall` (`packages/shared/src/utils/pauseBeregning.ts`, brukt av web i `tilFraTimer`, `apps/web/src/lib/jobbSkjema.ts`): Fra + dagsnorm + pausen når pausen faller i tiden. Går det forbi midnatt, stopper web ved 23:59 (`minTilHhmm`); Til kan rettes. Kenneth 2026-12-03 om et forslag som stoppet ved midnatt: «dette har jeg aldri sakt» — det gjaldt den gamle regelen «Fra + forrige varighet».
 
 2. Meldingen og knappen «Fortsett senere» i Bekreft dag fjernes. Arbeideren fører Fra, og Til regnes ut som Fra + dagsnorm.
     Kenneth 2026-12-03 kl. 23:25–23:27: «[Fortsett senere] -> dette er jo ingen logisk forklaring på hva som skjer», «jeg skal ikke ha noe mellomlagre og fortsette senere». Kenneth 2026-12-04 på S1 (`mobil-timer-status.md` § 4): «fjern denne meldingen, den er upresis. funksjon skal være fra - til. brukeren kan legge til egne timer, ved fra(sett inn klokkeslett)  - til (automatisk utregn "kl"  + "dags norm").»
