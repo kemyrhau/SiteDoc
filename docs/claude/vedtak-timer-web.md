@@ -260,9 +260,9 @@ Gjelder web og telefon, prosjektkort-modus.
     🔴 Telefonen: Fra etter Til gir 0 timer, og da skjuler `erTomtForslag` (`apps/mobile/src/utils/bekreftDag.ts`) hele redigeringen i `bekreft-dag.tsx`. Arbeideren kan ikke rette tiden. I manuell modus settes Til til firmaets sluttid (`manuellDag.ts`), og `rettSegmentVindu` (`dagsforslag.ts`) sjekker ikke Fra mot Til. Rettingen `fix/r33-fra-til-alltid` @ `3bb42fe6` (w1) er stoppet og står på vent.
     ❓ Hva Til blir når Fra + dagsnormen går forbi midnatt, er ikke vedtatt. Kenneth 2026-12-03 om et forslag som stoppet ved midnatt: «dette har jeg aldri sakt». Det er heller ikke vedtatt om pausen regnes med i forslaget.
 
-2. Bekreft dag har ingen mellomlagring for å fortsette senere.
-    Kenneth 2026-12-03 kl. 23:25–23:27: «[Fortsett senere] -> dette er jo ingen logisk forklaring på hva som skjer», «fortsett sener kan bety -> mellomlagre -> fortsette registrering og lagring senere», «jeg skal ikke ha noe mellomlagre og fortsette senere».
-    🔴 Knappen finnes: `t("timer.bekreftDag.fortsettSenere")` i `apps/mobile/app/timer/bekreft-dag.tsx`, utkastet lagres i `prosjektkort_utkast_local`. Den ble bygget 2026-11-13 (`1499458a`) fordi «Ikke nå» forkastet endringer uten varsel. Hva som skal skje med det arbeideren har fylt ut når hen går ut av Bekreft dag, er spørsmål S1 i `mobil-timer-status.md`.
+2. Bekreft dag har ingen mellomlagring og ingen knapp «Fortsett senere». Arbeideren fører Fra og Til.
+    Kenneth 2026-12-03 kl. 23:25–23:27: «[Fortsett senere] -> dette er jo ingen logisk forklaring på hva som skjer», «jeg skal ikke ha noe mellomlagre og fortsette senere». Kenneth 2026-12-04 på S1 (`mobil-timer-status.md` § 4): «fjern denne meldingen, den er upresis. funksjon skal være fra - til. brukeren kan legge til egne timer, ved fra(sett inn klokkeslett)  - til (automatisk utregn "kl"  + "dags norm").»
+    🔴 Ikke bygget. Knappen står i dag: `t("timer.bekreftDag.fortsettSenere")` i `apps/mobile/app/timer/bekreft-dag.tsx`, utkastet i `prosjektkort_utkast_local` (`1499458a`). Konsekvensen som ble lagt fram i S1: går arbeideren ut uten å lagre, går endringene tapt.
 3. Forslag om normal dag ved tidlig oppmøte eller sen avslutning bygges ikke nå. Tidene foreslås som i dag.
     Kenneth 2026-12-03 kl. 22:31–22:34: «hvis arbeideren er på oppmøtested og trykker start dag, og er på oppmøtested og trykker avslutt dag, da er dette en sterk indikator på at dette er rett tid» og «la oss beholde slik det er i dag. men legg dette som en backlogg. jeg må drøfte dette med firma».
     ✅ Uendret. BACKLOG B124.
