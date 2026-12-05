@@ -1589,6 +1589,49 @@ describe("ORDRE 36e — skriving under push tapes ikke", () => {
     expect(utleggFor("s-n2")).toEqual(["ut-s-n2"]);
   });
 
+  // o13 klokkeskjevhet (Kontrollør gate J): pullen stempler sistSynkronisert med SERVERENS klokke
+  // (serverTidMs), linjene med TELEFONENS. Går telefonen bak, ligger en fersk linje under
+  // sistSynkronisert, og nettets sistSynk-ledd ser den ikke. Kjøringsvinduet (telefonens klokke i
+  // begge ender) fanger linja skrevet under kjøringen; for linja skrevet før kjøringen er det roten
+  // som bærer: en skrevet linje setter sedelen pending, og pullen hopper over pending sedler helt.
+  const SERVER_FORAN = () => Date.now() + 10 * 60_000;
+
+  it("🔴 klokkeskjevhet (o13): linje skrevet under kjøringen, sistSynkronisert foran telefonen — vinduet holder den", async () => {
+    seedSedel({ id: "s1", dato: "2026-11-08", status: "draft", syncStatus: "pending" });
+    seedSedel({ id: "s-sk", dato: "2026-11-09", status: "draft", syncStatus: "synced" });
+    db().update(dagsseddelLocal).set({ sistSynkronisert: SERVER_FORAN() }).where(eq(dagsseddelLocal.id, "s-sk")).run();
+    const klient = klientMedSkrivingUnderPush([okSvar("s1")], pullUtenRader("s-sk"), () =>
+      seedTilleggOgUtlegg("s-sk", Date.now()),
+    );
+
+    await syncTimer(klient, "u1");
+
+    expect(tilleggFor("s-sk")).toEqual(["tl-s-sk"]);
+    expect(utleggFor("s-sk")).toEqual(["ut-s-sk"]);
+    expect(sedelFor("s-sk").syncStatus).toBe("pending");
+  });
+
+  it("🔴 klokkeskjevhet (o13): linje skrevet før kjøringen på pending sedel står, uansett klokkene", async () => {
+    seedSedel({ id: "s-sk2", dato: "2026-11-09", status: "draft", syncStatus: "synced" });
+    // Linja skrevet med telefonens klokke, langt under serverens sistSynkronisert; skriveveien
+    // (markerEndretOgLes) setter sedelen pending — det Gjenåpne ikke lenger skriver over.
+    db().update(dagsseddelLocal).set({ sistSynkronisert: SERVER_FORAN(), syncStatus: "pending" }).where(eq(dagsseddelLocal.id, "s-sk2")).run();
+    seedTilleggOgUtlegg("s-sk2", 5000);
+
+    await syncTimer(lagKlient(pullUtenRader("s-sk2")), "u1");
+
+    expect(tilleggFor("s-sk2")).toEqual(["tl-s-sk2"]);
+    expect(utleggFor("s-sk2")).toEqual(["ut-s-sk2"]);
+  });
+
+  it("vakt (o13): uten roten (sedel synced) ser nettet ikke en linje under serverens klokke — derfor bærer roten", async () => {
+    seedSedel({ id: "s-sk3", dato: "2026-11-09", status: "draft", syncStatus: "synced" });
+    db().update(dagsseddelLocal).set({ sistSynkronisert: SERVER_FORAN() }).where(eq(dagsseddelLocal.id, "s-sk3")).run();
+    seedTilleggOgUtlegg("s-sk3", 5000);
+    await syncTimer(lagKlient(pullUtenRader("s-sk3")), "u1");
+    expect(tilleggFor("s-sk3")).toEqual([]);
+  });
+
   it("vakt (o13): tillegg/utlegg serveren har (paaServer) eller fra før kjøringen erstattes fortsatt", async () => {
     seedSedel({ id: "s-paa", dato: "2026-11-09", status: "draft", syncStatus: "synced" });
     seedSedel({ id: "s-gml2", dato: "2026-11-10", status: "draft", syncStatus: "synced" });
