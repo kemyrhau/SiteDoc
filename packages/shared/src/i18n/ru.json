@@ -548,6 +548,7 @@
   "timer.vedlegg.ingen": "Нет вложений",
   "timer.vedlegg.lagreForst": "Сначала сохраните строку, чтобы прикрепить квитанцию.",
   "timer.vedlegg.laster": "Загрузка…",
+  "timer.vedlegg.behandler": "Обработка фото…",
   "timer.vedlegg.opplastingFeilet": "Не удалось загрузить квитанцию. Пожалуйста, попробуйте еще раз.",
   "timer.kol.utlegg": "Затраты",
   "timer.ingenUtleggRader": "Расходы не зафиксированы",
