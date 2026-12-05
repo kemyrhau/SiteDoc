@@ -265,7 +265,7 @@ Svar på avvik mellom [mobil-timeforing-plan.md](mobil-timeforing-plan.md) og we
 ## Bilde i nytt utlegg (telefon)
 
 1. Et bilde arbeideren har tatt eller valgt i «nytt utlegg», går aldri tapt. «Lagre» virker som før. Lukkes vinduet uten «Lagre» (X, sveip eller at vinduet forsvinner), blir bildet liggende som utkast for kortet og vises igjen neste gang «nytt utlegg» åpnes på samme kort. Ingen dialog. Bildet slettes bare når arbeideren fjerner det, ved «Lagre» (bildet går da til raden), eller når dagen er slettet eller utkastet er eldre enn 30 dager. Sending sletter det ikke. Kenneth 2026-12-05: punkt 3 = «A»; rydderegel 1 + 3 (orkestrator 2026-12-05, «et bilde du har tatt eller valgt går aldri tapt»). Andre vinduer på telefon og web lagrer bildet med én gang på en lagret rad, og maskin og vare har ikke bilde: ingen endring der.
-    🟡 o13 `fix/mobil-usendt-linje-pull-og-bildelaas`, ikke merget. `utkastbilde.ts` (`lagreUtkastbilde`, `hentUtkastbilde`, `taUtkastbildeTilRad`, `ryddUtkastbilder`) og `UtleggRadModal` i `UtleggSeksjon.tsx` (`utkastNokkel`); rydding etter hver timersynk (`ryddUtkastbilderMotDb` i `TimerSyncProvider.tsx`). Bekreft dag (`onOpprett`, ingen sedel ennå) bruker ikke utkastet. Test: `utkastbilde.test.ts`.
+    🟡 o13 `fix/mobil-usendt-linje-pull-og-bildelaas`, ikke merget. `utkastbilde.ts` (`lagreUtkastbilde`, `hentUtkastbilde`, `taUtkastbildeTilRad`, `ryddUtkastbilder`, `utkastNokkelForVindu`; nøkkel = bruker + dato + kort, så utkastet følger dagen når synken gir sedelen ny id) og `UtleggRadModal` i `UtleggSeksjon.tsx`; rydding etter hver timersynk (`ryddUtkastbilderMotDb` i `TimerSyncProvider.tsx`). Bekreft dag (`onOpprett`, ingen sedel ennå) bruker ikke utkastet. Test: `utkastbilde.test.ts`.
 
 ## Arbeidstid i dag (web)
 

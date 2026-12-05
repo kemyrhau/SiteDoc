@@ -23,6 +23,7 @@ import {
 } from "@sitedoc/shared";
 import { hentDatabase } from "../../db/database";
 import {
+  dagsseddelLocal,
   sheetUtleggLocal,
   sheetUtleggVedleggLocal,
   slettedeRaderLocal,
@@ -57,7 +58,7 @@ import {
   hentUtkastbilde,
   lagreUtkastbilde,
   taUtkastbildeTilRad,
-  utkastbildeNokkel,
+  utkastNokkelForVindu,
 } from "../../services/utkastbilde";
 import { BehandlerBilde } from "./BehandlerBilde";
 
@@ -579,10 +580,24 @@ export function UtleggRadModal({
   } | null>(null);
 
   // o13 vedtak A (Kenneth 2026-12-05): bildet i «nytt utlegg» på en sedel holdes som utkast pr.
-  // (sedel, kort) — X/sveip/avmontering sletter det ikke, neste åpning på samme kort viser det.
+  // (dag, kort) — X/sveip/avmontering sletter det ikke, neste åpning på samme kort viser det.
+  // Dagen = (bruker, dato), så utkastet følger sedelen når synken gir den ny id.
   // Bekreft dag (`onOpprett`, ingen sedel ennå) og redigering bruker ikke utkastet.
-  const utkastNokkel =
-    erRedigering || onOpprett || !sheetId ? null : utkastbildeNokkel(sheetId, kortFelt);
+  const utkastDag = useMemo(() => {
+    if (!sheetId) return null;
+    const r = hentDatabase()
+      ?.select({ userId: dagsseddelLocal.userId, dato: dagsseddelLocal.dato })
+      .from(dagsseddelLocal)
+      .where(eq(dagsseddelLocal.id, sheetId))
+      .all()[0];
+    return r ?? null;
+  }, [sheetId]);
+  const utkastNokkel = utkastNokkelForVindu({
+    erRedigering,
+    bekreftDag: !!onOpprett,
+    dag: utkastDag,
+    kort: kortFelt,
+  });
   useEffect(() => {
     if (!utkastNokkel) return;
     let aktiv = true;
@@ -624,7 +639,7 @@ export function UtleggRadModal({
       if (utkastNokkel) {
         // Utkastet erstatter et eldre utkastbilde på samme kort (lagreUtkastbilde sletter det).
         setPendingFoto(
-          await lagreUtkastbilde(utkastNokkel, sheetId, res.uri, {
+          await lagreUtkastbilde(utkastNokkel, utkastDag!, res.uri, {
             filnavn,
             filstorrelse: res.filstorrelse,
             gpsLat: res.gpsLat,
