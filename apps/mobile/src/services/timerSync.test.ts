@@ -1418,6 +1418,68 @@ describe("ORDRE 36e — skriving under push tapes ikke", () => {
     expect(sedelFor("s2").syncStatus).toBe("pending");
   });
 
+  /** Tillegg + utlegg skrevet lokalt (aldri sendt: paaServer NULL) — som prosjektkortets lagring. */
+  function seedTilleggOgUtlegg(sedelId: string, stempel: number, paaServer: boolean | null = null) {
+    db()
+      .insert(schema.sheetTilleggLocal)
+      .values({ id: `tl-${sedelId}`, dagsseddelId: sedelId, projectId: "p1", tilleggId: "t1", antall: 1, paaServer, sistEndretLokalt: stempel })
+      .run();
+    db()
+      .insert(schema.sheetUtleggLocal)
+      .values({
+        id: `ut-${sedelId}`,
+        dagsseddelId: sedelId,
+        projectId: "p1",
+        expenseCategoryId: "k1",
+        belop: 250,
+        ordningVedFoering: "utlegg",
+        foertVed: stempel,
+        paaServer,
+        sistEndretLokalt: stempel,
+      })
+      .run();
+  }
+  const tilleggFor = (id: string) =>
+    db().select().from(schema.sheetTilleggLocal).where(eq(schema.sheetTilleggLocal.dagsseddelId, id)).all().map((r) => r.id);
+  const utleggFor = (id: string) =>
+    db().select().from(schema.sheetUtleggLocal).where(eq(schema.sheetUtleggLocal.dagsseddelId, id)).all().map((r) => r.id);
+
+  it("🔴 pull-nett (o13): synced sedel med usendt tillegg og utlegg skrevet under kjøringen erstattes ikke", async () => {
+    // Kenneth 2026-12-05: «Bildet ble lastet opp men plutselig så ble tillegget borte i kortet».
+    seedSedel({ id: "s1", dato: "2026-11-08", status: "draft", syncStatus: "pending" });
+    seedSedel({ id: "s2", dato: "2026-11-09", status: "draft", syncStatus: "synced" });
+    const klient = klientMedSkrivingUnderPush([okSvar("s1")], pullUtenRader("s2"), () =>
+      seedTilleggOgUtlegg("s2", Date.now()),
+    );
+
+    await syncTimer(klient, "u1");
+
+    expect(tilleggFor("s2")).toEqual(["tl-s2"]);
+    expect(utleggFor("s2")).toEqual(["ut-s2"]);
+    expect(sedelFor("s2").syncStatus).toBe("pending");
+  });
+
+  it("vakt (o13): tillegg/utlegg serveren har (paaServer) eller fra før kjøringen erstattes fortsatt", async () => {
+    seedSedel({ id: "s-paa", dato: "2026-11-09", status: "draft", syncStatus: "synced" });
+    seedSedel({ id: "s-gml2", dato: "2026-11-10", status: "draft", syncStatus: "synced" });
+    seedTilleggOgUtlegg("s-gml2", 1000);
+    const pull = pullUtenRader("s-paa");
+    pull.sedler.push(serverSedel({ id: "s-gml2", dato: "2026-11-10", status: "draft" }));
+    pull.levendeSedler.push({ id: "s-gml2", clientUuid: "s-gml2" });
+    seedSedel({ id: "s1", dato: "2026-11-08", status: "draft", syncStatus: "pending" });
+    const klient = klientMedSkrivingUnderPush([okSvar("s1")], pull, () =>
+      seedTilleggOgUtlegg("s-paa", Date.now(), true),
+    );
+
+    await syncTimer(klient, "u1");
+
+    expect(tilleggFor("s-paa")).toEqual([]);
+    expect(utleggFor("s-paa")).toEqual([]);
+    expect(sedelFor("s-paa").syncStatus).toBe("synced");
+    expect(tilleggFor("s-gml2")).toEqual([]);
+    expect(sedelFor("s-gml2").syncStatus).toBe("synced");
+  });
+
   it("vakt: vanlig sync uten endring under push → synced som før, tombstones ryddet", async () => {
     seedSedel({ id: "s-vanlig", dato: "2026-11-09", status: "draft", syncStatus: "pending" });
     db()
