@@ -12,7 +12,7 @@ import { avvisningsVarsel, klassifiserLagreFeil, type AvvisningsVarsel } from ".
 import { useAuth } from "../providers/AuthProvider";
 import { lokalIsoDato } from "../utils/dato";
 import { lagreDokumentSpeil, hentDokumentSpeil } from "../services/dokumentSpeil";
-import { utledDokumentRettighet, beregnLaasteFelter, nesteBildeNr, nummererRepeaterBilder, sammenstillMedLokaleVedlegg, erObjektSynlig, løsKollisjonsVerdi, velgDokumentVisning } from "@sitedoc/shared";
+import { utledDokumentRettighet, beregnLaasteFelter, nesteBildeNr, nummererRepeaterBilder, sammenstillMedLokaleVedlegg, erObjektSynlig, løsKollisjonsVerdi, velgDokumentVisning, byggBaseVedlegg } from "@sitedoc/shared";
 import { erstattetVedlegg, type AnnoteringsFelter } from "../lib/annoteringLagring";
 import { anvendOpplasting } from "../lib/originalOpplasting";
 import { lagreUtvalg } from "../lib/lagreUtvalg";
@@ -490,6 +490,8 @@ export function useOppgaveSkjema(oppgaveId: string, rettighetInput?: RettighetIn
           id: oppgaveId,
           data: utenLokale,
           base,
+          // Slett bilde: vedleggene vi kjente pr. felt — serveren sletter bare disse (api.md).
+          baseVedlegg: byggBaseVedlegg(sendteIder, (id) => basisRef.current[id]),
         });
         for (const id of sendteIder) basisRef.current[id] = data[id];
 

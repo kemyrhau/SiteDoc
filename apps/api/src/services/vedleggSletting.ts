@@ -14,6 +14,10 @@ import { kanoniserForSletting } from "../utils/hmac";
  * Vern:
  *  - Slettesettet beregnes ETTER kollisjonsmergen, og bare fra felt klienten faktisk sendte. Et
  *    felt telefonen holder tilbake (lokal URL) sendes ikke og sletter derfor ingenting.
+ *  - Bare vedlegg klienten beviselig kjente til slettes: id-en må stå i klientens `baseVedlegg` for
+ *    feltet (Kontrollør-RETUR 2026-12-05). Mergen lar innkommende `vedlegg` vinne blindt, så en
+ *    stale klient som aldri så et bilde en annen la til, ville ellers slettet det permanent. Uten
+ *    `baseVedlegg` (eldre app) slettes ingenting — data oppfører seg som før.
  *  - Et vedlegg som fortsatt finnes i et sendt felt (flyttet, eller bevart av mergen) slettes ikke.
  *  - Filer slettes etter commit, og bare når ingen `Image`-rad eller sjekkliste/oppgave refererer dem.
  *  - Godkjent-låsen avviser vedleggsendring i `oppdaterData` før vi kommer hit.
@@ -69,20 +73,27 @@ export function fjernVedlegg(node: unknown, ider: ReadonlySet<string>): unknown 
 }
 
 /**
- * Hvilke vedlegg ble slettet ved denne lagringen? Vedlegg som fantes i et SENDT felt før, og som
- * ikke finnes i noe sendt felt etter mergen. Returnerer `data` der gjenværende kopier av de
+ * Hvilke vedlegg ble slettet ved denne lagringen? Vedlegg som fantes i et SENDT felt før, som
+ * klienten hadde i sin basis for feltet (`baseVedlegg`), og som ikke finnes i noe sendt felt etter
+ * mergen. Returnerer `data` der gjenværende kopier av de
  * slettede (f.eks. topp-nivå-kopien `settVedleggUrl` legger når raden ikke er synket ennå) er fjernet.
  */
 export function beregnVedleggSletting(args: {
   eksisterende: Record<string, unknown>;
   merget: Record<string, unknown>;
   sendteFelt: readonly string[];
+  /** Klientens kjente vedlegg-id-er pr. sendt felt. Mangler den, slettes ingenting. */
+  baseVedlegg: Record<string, readonly string[]> | undefined;
 }): { data: Record<string, unknown>; slettede: SlettetVedlegg[] } {
-  const { eksisterende, merget, sendteFelt } = args;
+  const { eksisterende, merget, sendteFelt, baseVedlegg } = args;
+  if (!baseVedlegg) return { data: merget, slettede: [] };
   const for_ = new Map<string, string[]>();
   const etter = new Map<string, string[]>();
   for (const feltId of sendteFelt) {
-    samleVedlegg(eksisterende[feltId], for_);
+    const kjent = new Set(baseVedlegg[feltId] ?? []);
+    for (const [id, stier] of samleVedlegg(eksisterende[feltId])) {
+      if (kjent.has(id)) for_.set(id, stier);
+    }
     samleVedlegg(merget[feltId], etter);
   }
   const ider = new Set([...for_.keys()].filter((id) => !etter.has(id)));

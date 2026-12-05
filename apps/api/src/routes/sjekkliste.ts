@@ -861,6 +861,9 @@ export const sjekklisteRouter = router({
         // inneholdt (verdi pr. feltId). Til stede = ny klient → kollisjonsmerge;
         // fraværende = eldre klient → blind merge som før (ingen regresjon).
         base: z.record(z.string(), z.unknown()).optional(),
+        // Slett bilde: vedlegg-id-ene klienten kjente pr. sendt felt (også i tabellrader). Bare
+        // disse kan slettes; uten feltet (eldre app) slettes ingenting (vedleggSletting.ts).
+        baseVedlegg: z.record(z.string(), z.array(z.string().min(1)).max(1000)).optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -1029,7 +1032,7 @@ export const sjekklisteRouter = router({
 
         // Slett bilde (Kenneth 2026-12-05): vedlegg som forsvant fra et sendt felt slettes helt —
         // andre kopier i data, Image-radene her, filene etter commit. Beregnet ETTER mergen.
-        const sletting = beregnVedleggSletting({ eksisterende, merget, sendteFelt: Object.keys(innData) });
+        const sletting = beregnVedleggSletting({ eksisterende, merget, sendteFelt: Object.keys(innData), baseVedlegg: input.baseVedlegg });
         merget = sletting.data;
         await slettBilderader(tx, { checklistId: input.id }, sletting.slettede);
 

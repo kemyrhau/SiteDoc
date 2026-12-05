@@ -4,7 +4,7 @@ import { useState, useCallback, useRef, useMemo, useEffect } from "react";
 import { trpc } from "@/lib/trpc";
 import type { FeltVerdi, Vedlegg, RapportObjekt, Tilfoyelse } from "@/components/rapportobjekter/typer";
 import { TOM_FELTVERDI } from "@/components/rapportobjekter/typer";
-import { utledDokumentRettighet, beregnLaasteFelter, nesteBildeNr, nummererRepeaterBilder, erObjektSynlig, løsKollisjonsVerdi, raaUploadsSti, raaVedleggIData } from "@sitedoc/shared";
+import { utledDokumentRettighet, beregnLaasteFelter, nesteBildeNr, nummererRepeaterBilder, erObjektSynlig, løsKollisjonsVerdi, raaUploadsSti, raaVedleggIData, vedleggIder } from "@sitedoc/shared";
 import type { DokumentRettighet, DokumentflytRolle } from "@sitedoc/shared";
 
 type LagreStatus = "idle" | "lagrer" | "lagret" | "feil";
@@ -81,6 +81,9 @@ export function useOppgaveSkjema(oppgaveId: string, rettighetInput?: RettighetIn
   // Kollisjons-deteksjon (dirty-scopet payload) — se useSjekklisteSkjema for modellen.
   const endredeRef = useRef<Set<string>>(new Set());
   const basisRef = useRef<Record<string, unknown>>({});
+  // Slett bilde: vedlegg-id-ene pr. felt ved siste synk (`baseVedlegg`) — serveren sletter bare
+  // et vedlegg vi kjente og fjernet, aldri et en annen la til (api.md § Sletting av bilde).
+  const basisVedleggRef = useRef<Record<string, string[]>>({});
   const [sisteKollisjoner, settSisteKollisjoner] = useState<{ feltId: string }[]>([]);
 
   // Append-only (Vedtak B, 2026-08-29): et felt låses for verdi-endring når det har en
@@ -151,6 +154,9 @@ export function useOppgaveSkjema(oppgaveId: string, rettighetInput?: RettighetIn
 
     basisRef.current = Object.fromEntries(
       Object.entries(initialisert).map(([id, fv]) => [id, fv.verdi ?? null]),
+    );
+    basisVedleggRef.current = Object.fromEntries(
+      Object.entries(initialisert).map(([id, fv]) => [id, vedleggIder(fv)]),
     );
     endredeRef.current = new Set();
   }, [oppgave, alleObjekter, erInitialisert]);
@@ -232,7 +238,9 @@ export function useOppgaveSkjema(oppgaveId: string, rettighetInput?: RettighetIn
     settLagreStatus("lagrer");
 
     try {
-      const res = await oppdaterDataMutasjon.mutateAsync({ id: oppgaveId, data, base });
+      const baseVedlegg = Object.fromEntries(sendt.map((id) => [id, basisVedleggRef.current[id] ?? []]));
+      const res = await oppdaterDataMutasjon.mutateAsync({ id: oppgaveId, data, base, baseVedlegg });
+      for (const id of sendt) basisVedleggRef.current[id] = vedleggIder(data[id]);
       for (const id of sendt) basisRef.current[id] = sendtVerdier[id];
 
       const kollisjoner = (res as { kollisjoner?: { feltId: string }[] })?.kollisjoner ?? [];
