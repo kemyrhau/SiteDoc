@@ -12,6 +12,7 @@ import {
   slettVedleggFiler,
   byggReferansesjekk,
   diskSti,
+  finnUploadsRot,
 } from "./vedleggSletting";
 import { kollisjonsmerge } from "./kollisjonsmerge";
 import { settUrlPaaVedlegg } from "./vedleggUrl";
@@ -563,4 +564,20 @@ describe("sjekkliste og oppgave rydder pil-kopi i settVedleggUrl", () => {
       }
     });
   }
+});
+
+describe("finnUploadsRot — web-prosessen finner API-ets filer (runde 40 steg 6/7/11)", () => {
+  it("🔴 cwd apps/web uten egen uploads → apps/api/uploads", () => {
+    const rot = realpathSync(mkdtempSync(join(tmpdir(), "uploadsrot-")));
+    mkdirSync(join(rot, "apps", "web"), { recursive: true });
+    mkdirSync(join(rot, "apps", "api", "uploads"), { recursive: true });
+    expect(finnUploadsRot(join(rot, "apps", "web"))).toBe(join(rot, "apps", "api", "uploads"));
+  });
+  it("egen uploads (Docker-volum, API-prosessen) vinner", () => {
+    const rot = realpathSync(mkdtempSync(join(tmpdir(), "uploadsrot-")));
+    mkdirSync(join(rot, "apps", "web", "uploads"), { recursive: true });
+    mkdirSync(join(rot, "apps", "api", "uploads"), { recursive: true });
+    expect(finnUploadsRot(join(rot, "apps", "web"))).toBe(join(rot, "apps", "web", "uploads"));
+    expect(finnUploadsRot(join(rot, "apps", "api"))).toBe(join(rot, "apps", "api", "uploads"));
+  });
 });

@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { unlink } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
 import { erRaaUploadsUrl, UPLOADS_PREFIKS } from "@sitedoc/shared";
@@ -250,8 +251,20 @@ export async function slettBilderader(
   return res.count;
 }
 
-// Samme rot som `routes/upload.ts` skriver til.
-const UPLOADS_ROT = resolve(join(process.cwd(), "uploads"));
+/**
+ * Uploads-roten for filslettingen: samme mappe som `routes/upload.ts` skriver til.
+ * Web kjører tRPC-routeren i Next-prosessen (`app/api/trpc`), med cwd `apps/web`. I Docker er
+ * uploads-volumet montert der også, men lokalt finnes ikke `apps/web/uploads`. Da ga hver
+ * `unlink` ENOENT, som svelges, og sletting fra web lot filene ligge (runde 40 steg 6/7/11).
+ * Finnes ikke egen `uploads`, brukes API-ets (`../api/uploads`).
+ */
+export function finnUploadsRot(cwd = process.cwd(), finnes: (sti: string) => boolean = existsSync): string {
+  const egen = resolve(join(cwd, "uploads"));
+  if (finnes(egen)) return egen;
+  const api = resolve(join(cwd, "..", "api", "uploads"));
+  return finnes(api) ? api : egen;
+}
+const UPLOADS_ROT = finnUploadsRot();
 
 /** Disk-sti for en rå `/uploads/`-sti, eller null hvis den peker ut av uploads-roten. */
 export function diskSti(sti: string, rot = UPLOADS_ROT): string | null {
