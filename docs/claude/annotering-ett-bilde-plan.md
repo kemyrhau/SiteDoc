@@ -99,7 +99,7 @@ Ingen data slettes og ingen migrering kjøres. Visningsregelen i § 1 skiller mo
 | Vedlegg i dag | Kjennetegn | Etter alternativ 2 |
 |---|---|---|
 | Uannotert | ingen `annotering` | Uendret |
-| Tre artefakter med lag (web fra 2026-09-29, telefon fra 2026-10-28) | `annotering` finnes, `url` ≠ `originalUrl` | Vises som i dag på `url`. Åpnes det for ny annotering (originalen + laget, som i dag), lagres det etter ny modell: `url` settes tilbake til `originalUrl`. Den gamle JPEG-fila blir uten referanse, men ligger på disk |
+| Tre artefakter med lag (web fra 2026-09-29, telefon fra 2026-10-28) | `annotering` finnes, `url` ≠ `originalUrl` | Vises som i dag på `url`. Åpnes det for ny annotering (originalen + laget, som i dag), lagres det etter ny modell: `url` settes tilbake til `originalUrl`. Den gamle JPEG-fila blir uten referanse, men ligger på disk. 🔴 Målt i A6: den eksisterende kopiryddingen (rydd pil-kopi, 2026-12-05) sletter den etter commit, og `Image`-raden repointes til originalen ([api.md § Sletting av bilde](api.md)) |
 | Innbrent uten lag (telefon 21.–28.10, eller eldre) | `originalUrl` uten `annotering`, eller bare `url` | Uendret for alltid. `annoteringsKilde` åpner fortsatt `url`, så de innbrente pilene ikke forsvinner (`vedlegg.ts:22-30`) |
 
 Gamle JPEG-filer frigjøres bare hvis Kenneth sier ja til å slette dem (spørsmål 2 i § 6). Det kan gjøres med ryddejobben i
@@ -114,7 +114,7 @@ alternativ 1 eller filslettingen på `fix/slett-bilde-tabellrad`.
 | **Ytelse på telefon** | 40 miniatyrer med SVG oppå | Målt i A4 (2026-12-05, simulator iPhone SE 3, iOS 17, Expo Go dev-modus, median av 10): montering av 40 miniatyrer 33 ms uten lag, 100 ms med 10 lag, 252 ms med 40 lag — en engangskostnad ved montering, ikke ved rulling. Ikke målt på fysisk eldre iPhone. «Ferdig» blir raskere uten JPEG i full oppløsning |
 | **PDF-tid** | Composite pr. annotert bilde i `bilde-inliner` | Anslag: noen titall ms pr. bilde i en `sharp`-kjede som alt kjører. Måles i A3 på en rapport med 40 bilder, 10 annotert, før og etter |
 | **Originalen kommer aldri opp fra telefonen** | Med JPEG-en kunne `flatUtOriginaler` falle tilbake til det flate bildet | Originalen er eneste fil og går i køen som et vanlig foto. Samme risiko som et uannotert foto i dag, ikke større |
-| **Godkjent dokument** | Låsen fanger ikke en endret `annotering` når `filnavn` ikke endres | Måles og rettes i A6 før bryteren slås |
+| **Godkjent dokument** | Låsen fanger ikke en endret `annotering` når `filnavn` ikke endres | 🟢 Rettet i A6: `vedleggSignatur` tar med `stabilJson(annotering)` (`vedleggLokal.ts`) |
 | **Bilder-modulen og zip** | Leser `Image.fileUrl`. Hvis raden peker på originalen uten oppslag i laget, mangler pilene | A5 kommer før bryteren (A6) |
 
 ## 5. Leveranser, i rekkefølge
@@ -128,7 +128,7 @@ Visningsstedene bygges først. Bryteren som slutter å lage JPEG kommer sist, s�
 | A3 | PDF: composite i `bilde-inliner` | `apps/api` | Nei før A6 |
 | A4 | Telefonen: SVG-overlegg (`AnnoteringsLagOverlegg`, `parse` + `SvgAst` fordi parseren ikke dekoder entiteter), `miniatyrKilde` snus, `flatUtOriginaler` hopper over ny modell | `apps/mobile` (OTA) | Nei før A6 |
 | A5 | Bilder-modulen og zip: laget via `vedleggId` (`lagForBildefil`: laget hører til rad-fila bare når den er `originalUrl`), composite i eksporten. At Image-raden beholder originalen når mobil annoterer, følger av bryteren (A6: ingen ny JPEG å upserte) | `apps/api`, `apps/web` | Ja: mobilfoto annotert på web får piler i Bilder-modulen |
-| A6 | Bryteren: «Ferdig» lager ingen JPEG, patchen setter `url` = `originalUrl`, låsen fanger `annotering`. Vedtaket 2026-09-29 rettes i `lag.ts`, `vedlegg.ts` og `shared-pakker.md` | `packages/shared`, `apps/web`, `apps/mobile`, `apps/api` | Ja: én fil pr. annotert bilde |
+| A6 | Bryteren: «Ferdig» lager ingen JPEG, patchen setter `url` = `originalUrl`, låsen fanger `annotering`. Vedtaket 2026-09-29 rettes i `lag.ts`, `vedlegg.ts` og `shared-pakker.md` | `packages/shared`, `apps/web`, `apps/mobile`, `apps/api` | Ja: én fil pr. annotert bilde. 🟡 Bygget 2026-12-05 på `feat/annotering-ett-bilde`, ikke merget. Innbrent uten lag (`trengerUtflatetKopi`) beholder JPEG-veien |
 
 ## 6. Anbefaling og spørsmål til Kenneth
 
@@ -136,7 +136,7 @@ Visningsstedene bygges først. Bryteren som slutter å lage JPEG kommer sist, s�
 Gevinsten er ca. 20 % pr. befaring fra telefonen og mer fra PC. Pilene står likt på web, telefon, PDF og i eksporten.
 «Ferdig» blir raskere på telefonen. Kostnaden er én delt tegner og ti visningssteder, de fleste med samme komponent.
 
-**Vedtak, Kenneth 2026-12-05: «2 ja»** — svar JA på spørsmål 1 under. 🔴 Ikke bygget: A1–A6 bestilt hos w1 2026-12-05. Spørsmål 2 (slette gamle utflatede JPEG-er) er ikke besvart og tas opp etter A6.
+**Vedtak, Kenneth 2026-12-05: «2 ja»** — svar JA på spørsmål 1 under. 🟡 A1–A6 bygget på `feat/annotering-ett-bilde` 2026-12-05, ikke merget. Spørsmål 2 (slette gamle utflatede JPEG-er) er ikke besvart og tas opp etter A6.
 
 **SPØRSMÅL 1:** Skal et nytt annotert bilde lagres som originalen pluss laget, uten utflatet JPEG?
 - **Ja:** fra A6 lagres én fil pr. annotert bilde (ca. 3,4 MB spart pr. befaring med 40 bilder og 10 annotert). Pilene

@@ -38,6 +38,15 @@ describe("ANNOTERINGS_HTML — delt tegnemotor", () => {
     expect(ANNOTERINGS_HTML).toContain("bytes: bytes, kvalitet: kvalitet, eksportMs:");
   });
 
+  // A6 (én fil pr. annotert bilde): «Ferdig» lager ingen JPEG — bare laget går ut. JPEG-en lages
+  // kun når verten ber om den (innbrent bilde uten lag, `trengerUtflatetKopi`).
+  it("🔴 A6: uten medJpeg sendes bare laget — ingen toDataURL, ingen hvit bakgrunn", () => {
+    expect(ANNOTERINGS_HTML).toContain("case 'lagre': lagre(data.medJpeg === true); break;");
+    expect(ANNOTERINGS_HTML).toContain("for (var qi = 0; medJpeg && qi < EKSPORT_KVALITETER.length; qi++)");
+    expect(ANNOTERINGS_HTML).toMatch(/if \(medJpeg\) \{\s*\/\/[^\n]*\n\s*canvas\.backgroundColor = '#ffffff';/);
+    expect(ANNOTERINGS_HTML).toMatch(/if \(!medJpeg\) \{\s*postTilVert\(\{ type: 'ferdig', lag: lag \}\);\s*return;/);
+  });
+
   // Befaring (Kenneth 2026-10-21, BHO4): stor forbokstav automatisk etter punktum.
   it("tekst-tastaturet har autocapitalize='sentences' (stor forbokstav etter punktum)", () => {
     expect(ANNOTERINGS_HTML).toContain("setAttribute('autocapitalize', 'sentences')");
