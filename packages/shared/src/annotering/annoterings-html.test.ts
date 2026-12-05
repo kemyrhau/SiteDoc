@@ -91,7 +91,10 @@ describe("ANNOTERINGS_HTML — delt tegnemotor", () => {
     // (Serialiseringen filtrerer nå tom IText først — se egen tom-tekst-vakt-test;
     // her vokter vi bare at objektene faktisk map-es til toObject.)
     expect(ANNOTERINGS_HTML).toContain("fabricVersion: fabric.version");
-    expect(ANNOTERINGS_HTML).toContain(".map(function(o) { return o.toObject(); })");
+    expect(ANNOTERINGS_HTML).toContain(".map(serialiser)");
+    expect(ANNOTERINGS_HTML).toContain("var d = o.toObject();");
+    // Tekst får linjene Fabric brøt den til — SVG-tegneren (`lagSvg.ts`) viser samme ombryting.
+    expect(ANNOTERINGS_HTML).toContain("d.textLines = o.textLines.map(");
     // settLag: enlivenObjects legger objektene oppå bakgrunnen (uten å tømme canvas)
     expect(ANNOTERINGS_HTML).toContain("enlivenObjects");
   });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { annoteringsKilde, byggAnnoteringsPatch, erAnnotert } from "./vedlegg";
+import { annoteringsKilde, byggAnnoteringsPatch, erAnnotert, visningsBilde } from "./vedlegg";
 import type { AnnoteringsLag } from "./lag";
 
 const LAG: AnnoteringsLag = { fabricVersion: "5.3.0", bredde: 390, hoyde: 520, objekter: [{ type: "circle" }] };
@@ -55,5 +55,29 @@ describe("byggAnnoteringsPatch", () => {
     );
     expect(p.originalUrl).toBe("/uploads/privat/o.jpg");
     expect(p.annotering).toBeUndefined();
+  });
+});
+
+describe("visningsBilde — én fil pr. annotert bilde (A1)", () => {
+  it("ny modell (url = originalUrl + lag): originalen med laget oppå", () => {
+    const v = { url: "/uploads/privat/o.jpg", originalUrl: "/uploads/privat/o.jpg", annotering: LAG };
+    expect(visningsBilde(v)).toEqual({ url: "/uploads/privat/o.jpg", lag: LAG });
+  });
+
+  it("ny modell med signert url: sammenlikner rå sti", () => {
+    const v = { url: "/uploads/privat/o.jpg?exp=1&sig=abc", originalUrl: "/uploads/privat/o.jpg", annotering: LAG };
+    expect(visningsBilde(v)).toEqual({ url: v.url, lag: LAG });
+  });
+
+  it("🔴 gammel modell (url = utflatet JPEG): bare url — ingen dobbel pil", () => {
+    const v = { url: "/uploads/privat/a.jpg", originalUrl: "/uploads/privat/o.jpg", annotering: LAG };
+    expect(visningsBilde(v)).toEqual({ url: "/uploads/privat/a.jpg" });
+  });
+
+  it("uannotert og innbrent uten lag: bare url", () => {
+    expect(visningsBilde({ url: "/uploads/privat/o.jpg" })).toEqual({ url: "/uploads/privat/o.jpg" });
+    expect(visningsBilde({ url: "/uploads/privat/o.jpg", originalUrl: "/uploads/privat/o.jpg" })).toEqual({
+      url: "/uploads/privat/o.jpg",
+    });
   });
 });

@@ -6,6 +6,7 @@
 // (utflatet JPEG). Laget er tegnet i koordinatene til bildet det ble åpnet på, så laget og
 // basisbildet må alltid høre sammen.
 import type { AnnoteringsLag } from "./lag";
+import { raaUploadsSti } from "../utils/uploadsSti";
 
 /** Det annoteringen trenger av et vedlegg (web- og mobil-typen er begge strukturelt slik). */
 export interface AnnoterbartVedlegg {
@@ -46,4 +47,18 @@ export function byggAnnoteringsPatch(
     originalUrl,
     annotering: annoteringsKilde(eksisterende) === originalUrl ? lag : undefined,
   };
+}
+
+/**
+ * Hva som VISES for et vedlegg (én fil pr. annotert bilde, plan `annotering-ett-bilde-plan.md` § 1).
+ * Ny modell: `url` ER originalen og laget tegnes oppå som SVG (`lagTilSvg`) → `{ url, lag }`.
+ * Ellers (uannotert, eller gammel modell der `url` er den utflatede JPEG-en med pilene brent inn)
+ * → bare `{ url }`, som før. Url-ene sammenliknes som rå sti (signaturen `?exp=&sig=` fjernes),
+ * siden server-svar er signert.
+ */
+export function visningsBilde(vedlegg: AnnoterbartVedlegg): { url: string; lag?: AnnoteringsLag } {
+  if (vedlegg.annotering && vedlegg.originalUrl && raaUploadsSti(vedlegg.url) === raaUploadsSti(vedlegg.originalUrl)) {
+    return { url: vedlegg.url, lag: vedlegg.annotering };
+  }
+  return { url: vedlegg.url };
 }

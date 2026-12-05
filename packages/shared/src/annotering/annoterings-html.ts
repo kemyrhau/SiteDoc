@@ -1393,6 +1393,16 @@ export function lagAnnoteringsHtml(opts?: { anker?: AnnoteringsAnker }): string 
       function erTomTekst(o) {
         return (o.type === 'i-text' || o.type === 'text' || o.type === 'textbox') && (!o.text || !o.text.trim());
       }
+      // Tekst får linjene Fabric selv brøt den til (\`textLines\`), så SVG-tegneren (\`lagSvg.ts\`,
+      // én fil pr. annotert bilde) viser samme ombryting uten å måle fonten. Fabric regner linjene
+      // på nytt ved gjenåpning, så feltet påvirker ikke redigering.
+      function serialiser(o) {
+        var d = o.toObject();
+        if ((o.type === 'textbox' || o.type === 'i-text' || o.type === 'text') && Array.isArray(o.textLines)) {
+          d.textLines = o.textLines.map(function(l) { return Array.isArray(l) ? l.join('') : String(l); });
+        }
+        return d;
+      }
       // Annotasjonslaget UT sammen med den utflatede JPEG-en (tre-artefakt-modellen):
       // objektene som DATA (uten bakgrunnsbildet — det er originalen, lagret separat),
       // pluss canvas-dimensjonene og Fabric-versjonen (redigerbarhet + framtidssikring).
@@ -1400,7 +1410,7 @@ export function lagAnnoteringsHtml(opts?: { anker?: AnnoteringsAnker }): string 
         fabricVersion: fabric.version,
         bredde: canvas.width,
         hoyde: canvas.height,
-        objekter: objekter.filter(function(o) { return !erTomTekst(o); }).map(function(o) { return o.toObject(); }),
+        objekter: objekter.filter(function(o) { return !erTomTekst(o); }).map(serialiser),
       };
       // bytes/kvalitet/eksportMs følger med så RN kan logge størrelse+tid i dev (orkestrator iv).
       postTilVert({ type: 'ferdig', dataUrl: dataUrl, lag: lag, bytes: bytes, kvalitet: kvalitet, eksportMs: Math.round(eksportMs) });
