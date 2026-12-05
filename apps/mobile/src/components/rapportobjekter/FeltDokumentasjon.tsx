@@ -7,7 +7,7 @@ import { Camera, Images, Paperclip, Map, FileText, Trash2, Pencil, ChevronLeft, 
 import * as DocumentPicker from "expo-document-picker";
 import { randomUUID } from "expo-crypto";
 import type { Vedlegg } from "../../hooks/useSjekklisteSkjema";
-import type { AnnoteringsLag } from "@sitedoc/shared";
+import { KOMPRIMERING_KAMERA, type AnnoteringsLag } from "@sitedoc/shared";
 import { komprimer, hentGps, velgBilder } from "../../services/bilde";
 import { formatOpptakKort } from "../../utils/dato";
 import { lastOppFil } from "../../services/opplasting";
@@ -157,7 +157,8 @@ export function FeltDokumentasjon({
         // innendørs før Balanced — tallene viser hvor tiden går. Miniatyren i kameraet venter ikke.
         const t0 = Date.now();
         const [komprimert, gps] = await Promise.all([
-          komprimer(uri).then((k) => {
+          // Appens kamera (KameraModal, 5:4-guide) er eneste sted bildet beskjæres til 5:4.
+          komprimer(uri, KOMPRIMERING_KAMERA).then((k) => {
             if (__DEV__) console.log(`[kamera] komprimert ${Date.now() - t0} ms`);
             return k;
           }),

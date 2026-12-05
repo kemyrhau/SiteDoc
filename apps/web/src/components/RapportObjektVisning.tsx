@@ -154,7 +154,7 @@ function RepeaterBarnVedlegg({
               <SignertBilde
                 url={bilde.url}
                 alt={bilde.filnavn}
-                className="w-full rounded border border-gray-200 object-cover"
+                className="w-full rounded border border-gray-200 bg-gray-50 object-contain"
                 style={{ aspectRatio: "5/4" }}
               />
               {bilde.opprettet && (
@@ -351,7 +351,7 @@ function ObjektInnhold({
                       <SignertBilde
                         url={bilde.url}
                         alt={bilde.filnavn ?? "Vedlegg"}
-                        className="w-full rounded border border-gray-200 object-cover"
+                        className="w-full rounded border border-gray-200 bg-gray-50 object-contain"
                         style={{ aspectRatio: "5/4" }}
                       />
                       {bilde.opprettet && (

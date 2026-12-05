@@ -1034,7 +1034,7 @@ function KartVisningMedValg({
             .header .info { font-size: 10px; color: #666; margin-top: 2px; }
             .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
             .bilde { page-break-inside: avoid; border: 1px solid #e5e7eb; border-radius: 4px; overflow: hidden; }
-            .bilde img { width: 100%; aspect-ratio: 5/4; object-fit: cover; display: block; }
+            .bilde img { width: 100%; aspect-ratio: 5/4; object-fit: contain; background: #f9fafb; display: block; }
             .meta { padding: 2mm 3mm; font-size: 8px; line-height: 1.4; background: #f9fafb; }
             .meta .nr { font-weight: 600; font-size: 9px; color: #111; }
             .meta .dato { color: #555; }

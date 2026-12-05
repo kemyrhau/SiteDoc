@@ -13,7 +13,10 @@
 export const BILDE_MAKS_BREDDE = 1920;
 export const BILDE_MAL_MAKS_KB = 400;
 export const BILDE_MAL_MIN_KB = 300;
-/** Bredde:høyde. Bildet beskjæres fra midten til dette forholdet. */
+/**
+ * Bredde:høyde for bildeplassen i rapport, PDF og utskrift. Kamerabildet i appen beskjæres
+ * fra midten til dette forholdet; bilder fra fil/galleri beholdes hele (Kenneth 2026-12-05).
+ */
 export const BILDE_FORHOLD = 5 / 4;
 export const BILDE_START_KVALITET = 0.8;
 export const BILDE_TRINN_START = 0.7;
@@ -50,9 +53,20 @@ export function beregnMalStorrelse(bredde: number, hoyde: number): { bredde: num
 export const BILDE_PIKSELBUDSJETT = BILDE_MAKS_BREDDE * Math.round(BILDE_MAKS_BREDDE / BILDE_FORHOLD);
 
 export interface KomprimeringValg {
-  /** `false`: hele bildet beholdes (ingen 5:4-utsnitt), bare krympet til pikselbudsjettet. */
+  /**
+   * `true`: 5:4-utsnitt fra midten (bare appens kamera). Ellers (standard): hele bildet
+   * beholdes, bare krympet til pikselbudsjettet.
+   */
   beskjaer?: boolean;
 }
+
+/**
+ * To veier (Kenneth 2026-12-05): «bilder tatt med kamera i appen, tar bildet direkte i 5:4»;
+ * bilder fra galleri/bildearkiv og alle web-opplastinger beskjæres ikke — plassen i rapporten
+ * er 5:4 og viser hele bildet. Telefonen: `taBilde()` og KameraModal → KAMERA; `velgBilde(r)` → FIL.
+ */
+export const KOMPRIMERING_KAMERA: KomprimeringValg = { beskjaer: true };
+export const KOMPRIMERING_FIL: KomprimeringValg = { beskjaer: false };
 
 /**
  * Kvitteringer (tillegg/utlegg) beskjæres ikke — Kenneth 2026-12-05: «hele kvitteringen
@@ -62,8 +76,8 @@ export const KVITTERING_KOMPRIMERING: KomprimeringValg = { beskjaer: false };
 
 /**
  * Utsnitt og målstørrelse for ett bilde.
- * - Beskjæring (standard): 5:4 fra midten, maks 1920 bredde.
- * - Uten beskjæring: hele bildet, skalert så bredde × høyde ≤ `BILDE_PIKSELBUDSJETT`.
+ * - Uten beskjæring (standard, `KOMPRIMERING_FIL`): hele bildet, skalert så bredde × høyde ≤ `BILDE_PIKSELBUDSJETT`.
+ * - Beskjæring (`KOMPRIMERING_KAMERA`): 5:4 fra midten, maks 1920 bredde.
  *   En lang stående kvittering (1:3) blir da ~991×2974 i stedet for 640×1920, så teksten
  *   holder seg lesbar, og filstørrelsen havner i samme område som et vanlig bilde.
  * Skalerer aldri opp.
@@ -71,9 +85,9 @@ export const KVITTERING_KOMPRIMERING: KomprimeringValg = { beskjaer: false };
 export function planleggBildeKomprimering(
   bredde: number,
   hoyde: number,
-  valg: KomprimeringValg = {},
+  valg: KomprimeringValg = KOMPRIMERING_FIL,
 ): { utsnitt: BildeUtsnitt; mal: { bredde: number; hoyde: number } } {
-  if (valg.beskjaer === false) {
+  if (valg.beskjaer !== true) {
     const utsnitt = { x: 0, y: 0, bredde, hoyde };
     const piksler = bredde * hoyde;
     if (piksler <= BILDE_PIKSELBUDSJETT) return { utsnitt, mal: { bredde, hoyde } };

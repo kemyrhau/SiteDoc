@@ -7,6 +7,8 @@ import {
   velgKomprimering,
   planleggBildeKomprimering,
   KVITTERING_KOMPRIMERING,
+  KOMPRIMERING_KAMERA,
+  KOMPRIMERING_FIL,
   BILDE_PIKSELBUDSJETT,
   BILDE_MAKS_BREDDE,
   BILDE_MAL_MAKS_KB,
@@ -91,10 +93,19 @@ describe("bildekomprimering — felles parametere", () => {
       expect(planleggBildeKomprimering(800, 2400, KVITTERING_KOMPRIMERING).mal).toEqual({ bredde: 800, hoyde: 2400 });
     });
 
-    it("vanlig bilde beskjæres fortsatt til 5:4 (standard og eksplisitt)", () => {
-      const forventet = { utsnitt: { x: 0, y: 800, bredde: 3000, hoyde: 2400 }, mal: { bredde: 1920, hoyde: 1536 } };
-      expect(planleggBildeKomprimering(3000, 4000)).toEqual(forventet);
-      expect(planleggBildeKomprimering(3000, 4000, { beskjaer: true })).toEqual(forventet);
+    it("🔴 stående bilde fra fil/galleri (standard) beholder forholdet — 5:4 er plassen i rapporten", () => {
+      const fil = { utsnitt: { x: 0, y: 0, bredde: 3000, hoyde: 4000 }, mal: { bredde: 1487, hoyde: 1982 } };
+      expect(planleggBildeKomprimering(3000, 4000)).toEqual(fil);
+      expect(planleggBildeKomprimering(3000, 4000, KOMPRIMERING_FIL)).toEqual(fil);
+      expect(KOMPRIMERING_FIL).toEqual({ beskjaer: false });
+    });
+
+    it("kamerabildet beskjæres til 5:4 (KOMPRIMERING_KAMERA)", () => {
+      expect(KOMPRIMERING_KAMERA).toEqual({ beskjaer: true });
+      expect(planleggBildeKomprimering(3000, 4000, KOMPRIMERING_KAMERA)).toEqual({
+        utsnitt: { x: 0, y: 800, bredde: 3000, hoyde: 2400 },
+        mal: { bredde: 1920, hoyde: 1536 },
+      });
     });
 
     it("telefonen: kvitteringsstiene sender KVITTERING_KOMPRIMERING, rapportbildene ikke", () => {
@@ -113,7 +124,11 @@ describe("bildekomprimering — felles parametere", () => {
       expect(bilde).toContain("komprimer(resultat.assets[0].uri, valg)");
       expect(bilde).toContain("komprimer(asset.uri, valg)");
       expect(bilde).toContain("velgBilder(1, gpsAktivert, undefined, valg)");
-      expect(bilde).toMatch(/if \(valg\.beskjaer === false\) \{[\s\S]*?planleggBildeKomprimering/);
+      // Bare kameraet beskjærer: utsnittet kjøres kun når beskjaer === true.
+      expect(bilde).toMatch(/if \(valg\.beskjaer === true\) \{[\s\S]*?beregnCropAction/);
+      expect(bilde).toContain("taBilde(gpsAktivert = true, valg: KomprimeringValg = KOMPRIMERING_KAMERA)");
+      expect(bilde).toMatch(/onFremdrift\?: \(ferdig: number, total: number\) => void,\s*valg: KomprimeringValg = KOMPRIMERING_FIL,/);
+      expect(bilde).toContain("velgBilde(gpsAktivert = true, valg: KomprimeringValg = KOMPRIMERING_FIL)");
     });
   });
 });
