@@ -52,5 +52,14 @@ describe("bildevalgene bruker låsen og viser «Behandler bildet …»", () => {
       // Ingen bildevalg rundt låsen: taBilde/velgBilde kalles bare inne i kjor(...).
       expect(kilde).not.toMatch(/setArbeider\(true\);\s*try \{\s*const res = kilde === "kamera"/);
     });
+
+    // Kontrollør gate J (ii): «Ingen vedlegg» skal ikke stå samtidig med «Behandler bildet …».
+    it(`${fil}: «Ingen vedlegg» skjules mens bildet behandles`, () => {
+      const kilde = les(fil);
+      const ingen = [...kilde.matchAll(/t\("timer\.vedlegg\.ingen"\)/g)];
+      expect(ingen.length).toBe(1);
+      const foran = kilde.slice(Math.max(0, ingen[0]!.index! - 160), ingen[0]!.index!);
+      expect(foran).toMatch(/!arbeider && \(?\s*<Text[^>]*>\s*\{?$/);
+    });
   }
 });

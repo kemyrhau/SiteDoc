@@ -262,6 +262,11 @@ Svar på avvik mellom [mobil-timeforing-plan.md](mobil-timeforing-plan.md) og we
 5. GPS-dagen (G4) foreslår som web: firmaets standard lønnsart (`erStandardvalg`) og dagens aktivitet, på ny dag firmaets standard «Anleggsarbeid» (`standardAktivitetId` i `packages/shared/src/utils/timerForvalg.ts`). Ikke «sist brukt på prosjektet». Kenneth 2026-12-04: «ja, følg web».
 6. En reise foreslått av GPS-dagen i Bekreft dag kan fjernes (med angre), og «+ Reise» står også på GPS-dagen. Avgjort etter grunnregel 2 («Bruker bestemmer registrering -> programmet bestemmer ingen ting -> vi kun foreslår»); erstatter K12(a) i `timer-gps-lag3-4-spec.md`, som ikke var Kenneths ord (S7 i `mobil-timer-status.md`). ✅ Merget `7622293e` (F1–F6, telefon), ikke OTA. Før: 🔴 I dag: søppelkasse bare på overføring (`KjedeLinje` i `apps/mobile/app/timer/bekreft-dag.tsx`).
 
+## Bilde i nytt utlegg (telefon)
+
+1. Et bilde arbeideren har tatt eller valgt i «nytt utlegg», går aldri tapt. «Lagre» virker som før. Lukkes vinduet uten «Lagre» (X, sveip eller at vinduet forsvinner), blir bildet liggende som utkast for kortet og vises igjen neste gang «nytt utlegg» åpnes på samme kort. Ingen dialog. Bildet slettes bare når arbeideren fjerner det, ved «Lagre» (bildet går da til raden), eller når dagen er slettet eller utkastet er eldre enn 30 dager. Sending sletter det ikke. Kenneth 2026-12-05: punkt 3 = «A»; rydderegel 1 + 3 (orkestrator 2026-12-05, «et bilde du har tatt eller valgt går aldri tapt»). Andre vinduer på telefon og web lagrer bildet med én gang på en lagret rad, og maskin og vare har ikke bilde: ingen endring der.
+    🟡 o13 `fix/mobil-usendt-linje-pull-og-bildelaas`, ikke merget. `utkastbilde.ts` (`lagreUtkastbilde`, `hentUtkastbilde`, `taUtkastbildeTilRad`, `ryddUtkastbilder`) og `UtleggRadModal` i `UtleggSeksjon.tsx` (`utkastNokkel`); rydding etter hver timersynk (`ryddUtkastbilderMotDb` i `TimerSyncProvider.tsx`). Bekreft dag (`onOpprett`, ingen sedel ennå) bruker ikke utkastet. Test: `utkastbilde.test.ts`.
+
 ## Arbeidstid i dag (web)
 
 1. Fra og Til i «Arbeidstid i dag» på «Ny dagsseddel» og «Rediger header» vises som tekst fra kalenderen eller firmaets standard og kan ikke endres. Tiden rettes på radene. Pause kan fortsatt endres.

@@ -50,6 +50,13 @@ import { KortLaasFelt } from "./KortLaasFelt";
 import { vedleggKilde } from "../../lib/vedleggKilde";
 import { formaterBelop } from "../../lib/tallformat";
 import { useBildeLaas } from "./bildeLaas";
+import {
+  fjernUtkastbilde,
+  hentUtkastbilde,
+  lagreUtkastbilde,
+  taUtkastbildeTilRad,
+  utkastbildeNokkel,
+} from "../../services/utkastbilde";
 import { BehandlerBilde } from "./BehandlerBilde";
 
 /**
@@ -557,6 +564,24 @@ export function UtleggRadModal({
     gpsLng?: number;
   } | null>(null);
 
+  // o13 vedtak A (Kenneth 2026-12-05): bildet i «nytt utlegg» på en sedel holdes som utkast pr.
+  // (sedel, kort) — X/sveip/avmontering sletter det ikke, neste åpning på samme kort viser det.
+  // Bekreft dag (`onOpprett`, ingen sedel ennå) og redigering bruker ikke utkastet.
+  const utkastNokkel =
+    erRedigering || onOpprett || !sheetId ? null : utkastbildeNokkel(sheetId, kortFelt);
+  useEffect(() => {
+    if (!utkastNokkel) return;
+    let aktiv = true;
+    hentUtkastbilde(utkastNokkel)
+      .then((b) => {
+        if (aktiv && b) setPendingFoto((naa) => naa ?? b);
+      })
+      .catch(() => {});
+    return () => {
+      aktiv = false;
+    };
+  }, [utkastNokkel]);
+
   // Ordning: for eksisterende rad er den IMMUTABEL (radens stempel). For ny rad
   // utledes den on-device fra prosjekt + kategori (aldri valgt).
   const ordningOgKilde = useMemo(() => {
@@ -581,9 +606,21 @@ export function UtleggRadModal({
     return kjorBildevalg(async () => {
       const res = kilde === "kamera" ? await taBilde() : await velgBilde();
       if (!res) return;
+      const filnavn = `kvittering-${randomUUID()}.jpg`;
+      if (utkastNokkel) {
+        // Utkastet erstatter et eldre utkastbilde på samme kort (lagreUtkastbilde sletter det).
+        setPendingFoto(
+          await lagreUtkastbilde(utkastNokkel, sheetId, res.uri, {
+            filnavn,
+            filstorrelse: res.filstorrelse,
+            gpsLat: res.gpsLat,
+            gpsLng: res.gpsLng,
+          }),
+        );
+        return;
+      }
       // Erstatt evt. tidligere pending-bilde (rydd den gamle lokale fila).
       if (pendingFoto?.lokalSti) await slettLokaltBilde(pendingFoto.lokalSti);
-      const filnavn = `kvittering-${randomUUID()}.jpg`;
       const lokalSti = await lagreLokaltBilde(res.uri, filnavn);
       setPendingFoto({
         lokalSti,
@@ -596,8 +633,9 @@ export function UtleggRadModal({
   }
 
   async function lukkOgRyddPending() {
-    // Forkast: rydd pending-bildet så det ikke blir foreldreløst.
-    if (pendingFoto?.lokalSti) await slettLokaltBilde(pendingFoto.lokalSti);
+    // Vedtak A: utkastbildet blir liggende (vises igjen neste gang). Uten utkast (Bekreft dag):
+    // rydd pending-bildet så det ikke blir foreldreløst.
+    if (!utkastNokkel && pendingFoto?.lokalSti) await slettLokaltBilde(pendingFoto.lokalSti);
     onLukk();
   }
 
@@ -652,6 +690,9 @@ export function UtleggRadModal({
 
     // Ny rad: stemple ordning + foertVed ved føring (offline, uten server).
     if (!ordning) return;
+    // Vedtak A: utkastbildet flyttes til raden (vanlig bildemappe), utkastet slettes.
+    const kvittering =
+      utkastNokkel && pendingFoto ? await taUtkastbildeTilRad(utkastNokkel, pendingFoto) : pendingFoto;
     const nytt: NyttUtlegg = {
       id: nyRadId,
       projectId,
@@ -660,7 +701,7 @@ export function UtleggRadModal({
       kommentar: kommentar.trim() || null,
       ordningVedFoering: ordning,
       foertVed: Date.now(),
-      kvittering: pendingFoto,
+      kvittering,
       byggeplassId: kortFelt?.byggeplassId ?? null,
       externalCostObjectId: kortFelt?.externalCostObjectId ?? null,
       // M8: kortets id når utlegget føres på kortets eget prosjekt; utelatt = regel 3.
@@ -813,7 +854,8 @@ export function UtleggRadModal({
                       />
                       <Pressable
                         onPress={async () => {
-                          if (pendingFoto.lokalSti) await slettLokaltBilde(pendingFoto.lokalSti);
+                          if (utkastNokkel) await fjernUtkastbilde(utkastNokkel);
+                          else if (pendingFoto.lokalSti) await slettLokaltBilde(pendingFoto.lokalSti);
                           setPendingFoto(null);
                         }}
                         hitSlop={8}
