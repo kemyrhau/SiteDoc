@@ -300,7 +300,7 @@ describe("rydd pil-kopi ved ny annotering", () => {
   });
 
   it("ny annotering rydder forrige kopi (gjennom ekte kollisjonsmerge)", () => {
-    expect(kjor({ ...andre(U2), baseVedleggUrl: { a: U1 } })).toEqual([{ id: "a", stier: [U1] }]);
+    expect(kjor({ ...andre(U2), baseVedleggUrl: { a: U1 } })).toMatchObject([{ id: "a", stier: [U1] }]);
   });
   it("negativkontroll: samme url som før (ingen ny annotering) rydder ingenting", () => {
     expect(kjor({ ...andre(U1), baseVedleggUrl: { a: U1 } })).toEqual([]);
@@ -322,7 +322,7 @@ describe("rydd pil-kopi ved ny annotering", () => {
       baseVedlegg: { f: ["a"] },
       baseVedleggUrl: { a: U1 },
     });
-    expect(r).toEqual([{ id: "a", stier: [U1] }]);
+    expect(r).toMatchObject([{ id: "a", stier: [U1] }]);
   });
 
   it("originalen står: en kjent url lik originalen ryddes aldri, heller ikke ved byttet original", () => {
@@ -358,7 +358,7 @@ describe("rydd pil-kopi ved ny annotering", () => {
   it("negativkontroll: url-basis tatt fra serveren (U2) ville ryddet en annens kopi", () => {
     const eksisterende = { f: { verdi: null, vedlegg: [A(U2, O)] } };
     const r = kjor({ eksisterende, innData: { f: { verdi: null, vedlegg: [A(U3, O)] } }, base: { f: null }, baseVedlegg: { f: ["a"] }, baseVedleggUrl: { a: U2 } });
-    expect(r).toEqual([{ id: "a", stier: [U2] }]);
+    expect(r).toMatchObject([{ id: "a", stier: [U2] }]);
   });
 
   it("referert fil: står den forrige url-en fortsatt i dokumentet (kopi i annet felt), ryddes den ikke", () => {
@@ -387,7 +387,7 @@ describe("rydd pil-kopi ved ny annotering", () => {
   });
 
   it("signert url i klientens basis kanoniseres til rå sti", () => {
-    expect(kjor({ ...andre(U2), baseVedleggUrl: { a: `${U1}?exp=1&sig=abc` } })).toEqual([{ id: "a", stier: [U1] }]);
+    expect(kjor({ ...andre(U2), baseVedleggUrl: { a: `${U1}?exp=1&sig=abc` } })).toMatchObject([{ id: "a", stier: [U1] }]);
   });
 
   it("tabellcelle: forrige kopi i en rad ryddes", () => {
@@ -397,7 +397,7 @@ describe("rydd pil-kopi ved ny annotering", () => {
       baseVedlegg: { rep: ["a"] },
       baseVedleggUrl: { a: U1 },
     });
-    expect(r).toEqual([{ id: "a", stier: [U1] }]);
+    expect(r).toMatchObject([{ id: "a", stier: [U1] }]);
   });
 });
 
@@ -416,10 +416,10 @@ describe("rydd pil-kopi på telefonen (settVedleggUrl)", () => {
   const foer = { f: { verdi: null, vedlegg: [A(U1, O)] } };
 
   it("ny annotering rydder forrige kopi", () => {
-    expect(patch(foer, U1)).toEqual([{ id: "a", stier: [U1] }]);
+    expect(patch(foer, U1)).toMatchObject([{ id: "a", stier: [U1] }]);
   });
   it("signert forrigeUrl kanoniseres", () => {
-    expect(patch(foer, `${U1}?exp=1&sig=x`)).toEqual([{ id: "a", stier: [U1] }]);
+    expect(patch(foer, `${U1}?exp=1&sig=x`)).toMatchObject([{ id: "a", stier: [U1] }]);
   });
   it("uten forrigeUrl (eldre app, første annotering) ryddes ingenting", () => {
     expect(patch(foer, undefined)).toEqual([]);
@@ -449,6 +449,29 @@ describe("rydd pil-kopi på telefonen (settVedleggUrl)", () => {
 });
 
 describe("slettKopiBilderader", () => {
+  it("🔴 vedleggets egen rad på kopien FLYTTES til ny url (A6: bildet blir i Bilder-modulen), resten slettes", async () => {
+    const updateMany = vi.fn(async () => ({ count: 1 }));
+    const deleteMany = vi.fn(async () => ({ count: 0 }));
+    const tx = { image: { updateMany, deleteMany } } as unknown as Prisma.TransactionClient;
+    const ryddet = [{ id: "a", stier: ["/uploads/privat/u1.jpg"], nyUrl: "/uploads/privat/o.jpg" }];
+    expect(await slettKopiBilderader(tx, { taskId: "t1" }, ryddet)).toBe(0);
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { taskId: "t1", vedleggId: "a", fileUrl: { in: ["/uploads/privat/u1.jpg"] } },
+      data: { fileUrl: "/uploads/privat/o.jpg" },
+    });
+    expect(updateMany.mock.invocationCallOrder[0]).toBeLessThan(deleteMany.mock.invocationCallOrder[0]!);
+  });
+  it("beregnKopiRydding gir vedleggets nye url (gammel modell → ny: url tilbake til originalen)", () => {
+    const vedlegg = (url: string) => [{ id: "x", url, originalUrl: "/uploads/privat/o.jpg", annotering: {} }];
+    const ryddet = beregnKopiRydding({
+      eksisterende: { f: { vedlegg: vedlegg("/uploads/privat/u0.jpg") } },
+      merget: { f: { vedlegg: vedlegg("/uploads/privat/o.jpg?exp=1&sig=s") } },
+      sendteFelt: ["f"],
+      baseVedlegg: { f: ["x"] },
+      baseVedleggUrl: { x: "/uploads/privat/u0.jpg" },
+    });
+    expect(ryddet).toEqual([{ id: "x", stier: ["/uploads/privat/u0.jpg"], nyUrl: "/uploads/privat/o.jpg" }]);
+  });
   it("sletter bare på fileUrl i dette dokumentet — aldri på vedleggId (gjeldende rad)", async () => {
     const deleteMany = vi.fn(async () => ({ count: 1 }));
     const tx = { image: { deleteMany } } as unknown as Prisma.TransactionClient;

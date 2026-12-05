@@ -27,6 +27,8 @@ export interface SlettetVedlegg {
   id: string;
   /** Rå `/uploads/`-stier (viste bilde og original) som hørte til vedlegget. */
   stier: string[];
+  /** Kopirydding: vedleggets url etter erstatningen. `Image`-raden flyttes dit (`slettKopiBilderader`). */
+  nyUrl?: string;
 }
 
 const erObjekt = (v: unknown): v is Record<string, unknown> =>
@@ -168,7 +170,7 @@ export function beregnKopiRydding(args: {
       if (foer.originalUrl !== etter.originalUrl) continue;
       if (u0 === etter.url || u0 === etter.originalUrl) continue;
       if (alleEtter.has(u0) || ut.some((r) => r.stier.includes(u0))) continue;
-      ut.push({ id, stier: [u0] });
+      ut.push({ id, stier: [u0], ...(etter.url ? { nyUrl: etter.url } : {}) });
     }
   }
   return ut;
@@ -198,16 +200,31 @@ export function beregnUrlPatchRydding(args: {
   if (!naa.originalUrl || naa.originalUrl === u0) return [];
   if (u0 === kanonisk(nyUrl)) return [];
   if ([...samleVedlegg(etter).values()].flat().includes(u0)) return [];
-  return [{ id: vedleggId, stier: [u0] }];
+  const ny = kanonisk(nyUrl);
+  return [{ id: vedleggId, stier: [u0], ...(ny ? { nyUrl: ny } : {}) }];
 }
 
-/** Slett `Image`-radene til ryddede kopier — bare på `fileUrl`, aldri på `vedleggId` (gjeldende rad). */
+/**
+ * `Image`-radene til ryddede kopier. Vedleggets egen rad (`vedleggId`) på kopien FLYTTES til
+ * vedleggets nye url — bildet er der fortsatt, bare fila byttes. Før ble den slettet, og et
+ * mobil-annotert bilde (raden på den utflatede kopien) forsvant fra Bilder-modulen når det ble
+ * annotert på nytt på web — og ved overgangen til én fil pr. annotert bilde (A6), der `url` går
+ * tilbake til originalen. Andre rader på kopien (uten `vedleggId`, eldre klienter) slettes som før.
+ * Returnerer antall slettede.
+ */
 export async function slettKopiBilderader(
   tx: Prisma.TransactionClient,
   dokument: { checklistId: string } | { taskId: string },
   ryddet: SlettetVedlegg[],
 ): Promise<number> {
   if (ryddet.length === 0) return 0;
+  for (const r of ryddet) {
+    if (!r.nyUrl) continue;
+    await tx.image.updateMany({
+      where: { ...dokument, vedleggId: r.id, fileUrl: { in: r.stier } },
+      data: { fileUrl: r.nyUrl },
+    });
+  }
   const res = await tx.image.deleteMany({
     where: { ...dokument, fileUrl: { in: ryddet.flatMap((r) => r.stier) } },
   });
