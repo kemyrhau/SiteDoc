@@ -79,9 +79,9 @@ export function FeltDokumentasjon({
           console.error("Annotering: opplasting feilet:", respons.statusText);
           return;
         }
-        const data = (await respons.json()) as { fileUrl: string; fileName: string };
+        const data = (await respons.json()) as { fileUrl: string; visningsUrl?: string; fileName: string };
         // url → ny JPEG, originalUrl bevart (én gang), annotering = laget.
-        onOppdaterVedlegg(annoteringVedleggId, byggAnnoteringsPatch(v, data.fileUrl, lag));
+        onOppdaterVedlegg(annoteringVedleggId, byggAnnoteringsPatch(v, data.visningsUrl ?? data.fileUrl, lag));
       } catch (feil) {
         console.error("Annotering: opplasting feilet:", feil);
       } finally {
@@ -112,12 +112,13 @@ export function FeltDokumentasjon({
         return;
       }
 
-      const data = await respons.json() as { fileUrl: string; fileName: string };
+      const data = await respons.json() as { fileUrl: string; visningsUrl?: string; fileName: string };
 
       onLeggTilVedlegg({
         id: genererVedleggId(),
         type: erBildeType(data.fileName) ? "bilde" : "fil",
-        url: data.fileUrl,
+        // Signert visningsUrl kun i lokal skjemastate; skjema-hookene stripper (raaVedleggIData) før lagring.
+        url: data.visningsUrl ?? data.fileUrl,
         filnavn: data.fileName,
         opprettet: new Date().toISOString(),
       });
