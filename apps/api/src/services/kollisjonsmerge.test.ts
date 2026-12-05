@@ -289,3 +289,126 @@ describe("kollisjonsmerge — repeater celle-nivå", () => {
     expect(rader.map((r) => r._radId).sort()).toEqual(["r1", "rWeb"]);
   });
 });
+
+// RETUR 3 RUNDE 40, svar 2 (orkestrator-ja 2026-12-05): telefonen overskrev webens radbilde i
+// BLD-021 (14:41:51) — kollisjonsvernet så bare `verdi`, og klientens `vedlegg` vant blindt.
+// FASIT: «aldri slett noe klienten ikke oppga». Klientens liste først, serverens ukjente sist,
+// ingen id to ganger. Eldre app uten `baseVedlegg` som før.
+describe("kollisjonsmerge — vedlegg klienten ikke kjente står", () => {
+  const bilde = (id: string) => ({ id, type: "bilde", url: `/uploads/privat/${id}.jpg`, filnavn: `${id}.jpg` });
+  const rad = (radId: string, celle: Record<string, unknown>) => ({ _radId: radId, felter: { c: celle } });
+  const vedleggI = (m: Record<string, unknown>, felt: string) => (m[felt] as { vedlegg: { id: string }[] }).vedlegg.map((v) => v.id);
+  const radVedlegg = (m: Record<string, unknown>, felt: string) =>
+    ((m[felt] as { verdi: { felter: { c: { vedlegg: { id: string }[] } } }[] }).verdi[0]!.felter.c.vedlegg).map((v) => v.id);
+
+  it("🔴 tabellrad: web la bilde i raden, telefon med eldre basis lagrer tabellen → webbildet står, telefonens bilde kommer med", () => {
+    const eksisterende = { r: felt([rad("R", felt(null, { vedlegg: [bilde("web")] }))]) };
+    const innData = { r: felt([rad("R", felt(null, { vedlegg: [bilde("tlf")] }))]) };
+    const { merget } = kollisjonsmerge({
+      eksisterende,
+      innData,
+      base: { r: [rad("R", felt(null))] },
+      baseVedlegg: { r: [] },
+      appendOnly: false,
+      ...base,
+    });
+    expect(radVedlegg(merget, "r")).toEqual(["tlf", "web"]);
+  });
+
+  it("🔴 vanlig felt: web la bilde, telefon endrer kommentar med eldre kopi → webbildet står", () => {
+    const eksisterende = { f: felt("x", { vedlegg: [bilde("a"), bilde("web")] }) };
+    const innData = { f: felt("x", { kommentar: "fra telefon", vedlegg: [bilde("a")] }) };
+    const { merget } = kollisjonsmerge({
+      eksisterende,
+      innData,
+      base: { f: "x" },
+      baseVedlegg: { f: ["a"] },
+      appendOnly: false,
+      ...base,
+    });
+    expect(vedleggI(merget, "f")).toEqual(["a", "web"]);
+    expect((merget.f as { kommentar: string }).kommentar).toBe("fra telefon");
+  });
+
+  it("felt som mangler i baseVedlegg: klienten kjente ingen → serverens står", () => {
+    const { merget } = kollisjonsmerge({
+      eksisterende: { f: felt("x", { vedlegg: [bilde("web")] }) },
+      innData: { f: felt("y") },
+      base: { f: "x" },
+      baseVedlegg: {},
+      appendOnly: false,
+      ...base,
+    });
+    expect(vedleggI(merget, "f")).toEqual(["web"]);
+  });
+
+  it("negativ: klienten kjente bildet og fjernet det → borte (felt og tabellrad)", () => {
+    const felt1 = kollisjonsmerge({
+      eksisterende: { f: felt("x", { vedlegg: [bilde("a"), bilde("b")] }) },
+      innData: { f: felt("x", { vedlegg: [bilde("a")] }) },
+      base: { f: "x" },
+      baseVedlegg: { f: ["a", "b"] },
+      appendOnly: false,
+      ...base,
+    });
+    expect(vedleggI(felt1.merget, "f")).toEqual(["a"]);
+    const tabell = kollisjonsmerge({
+      eksisterende: { r: felt([rad("R", felt(null, { vedlegg: [bilde("a"), bilde("b")] }))]) },
+      innData: { r: felt([rad("R", felt(null, { vedlegg: [bilde("b")] }))]) },
+      base: { r: [rad("R", felt(null, { vedlegg: [bilde("a"), bilde("b")] }))] },
+      baseVedlegg: { r: ["a", "b"] },
+      appendOnly: false,
+      ...base,
+    });
+    expect(radVedlegg(tabell.merget, "r")).toEqual(["b"]);
+  });
+
+  it("ingen dobbeltføring: id både hos klient og server står én gang, i klientens form", () => {
+    const { merget } = kollisjonsmerge({
+      eksisterende: { f: felt("x", { vedlegg: [bilde("a"), bilde("web")] }) },
+      innData: { f: felt("x", { vedlegg: [{ ...bilde("a"), url: "/ny.jpg" }] }) },
+      base: { f: "x" },
+      baseVedlegg: { f: [] },
+      appendOnly: false,
+      ...base,
+    });
+    const v = (merget.f as { vedlegg: { id: string; url: string }[] }).vedlegg;
+    expect(v.map((x) => x.id)).toEqual(["a", "web"]);
+    expect(v[0]!.url).toBe("/ny.jpg");
+  });
+
+  it("tabellens objektnivå-vedlegg vernes likt", () => {
+    const { merget } = kollisjonsmerge({
+      eksisterende: { r: felt([rad("R", felt(null))], { vedlegg: [bilde("web")] }) },
+      innData: { r: felt([rad("R", felt("ny"))], { vedlegg: [] }) },
+      base: { r: [rad("R", felt(null))] },
+      baseVedlegg: { r: [] },
+      appendOnly: false,
+      ...base,
+    });
+    expect(vedleggI(merget, "r")).toEqual(["web"]);
+  });
+
+  it("eldre app uten baseVedlegg: som før — klientens liste vinner", () => {
+    const { merget } = kollisjonsmerge({
+      eksisterende: { r: felt([rad("R", felt(null, { vedlegg: [bilde("web")] }))]), f: felt("x", { vedlegg: [bilde("web2")] }) },
+      innData: { r: felt([rad("R", felt(null))]), f: felt("x") },
+      base: { r: [rad("R", felt(null))], f: "x" },
+      appendOnly: false,
+      ...base,
+    });
+    expect(radVedlegg(merget, "r")).toEqual([]);
+    expect(vedleggI(merget, "f")).toEqual([]);
+  });
+});
+
+describe("kollisjonsmerge — rutene sender baseVedlegg", () => {
+  it("sjekkliste og oppgave gir kollisjonsmerge klientens kjente vedlegg", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    for (const rute of ["sjekkliste.ts", "oppgave.ts"]) {
+      const kilde = readFileSync(join(__dirname, "..", "routes", rute), "utf8");
+      expect(kilde, rute).toMatch(/kollisjonsmerge\(\{[^}]*baseVedlegg: input\.baseVedlegg,/);
+    }
+  });
+});

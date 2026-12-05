@@ -48,6 +48,14 @@
  * `@sitedoc/shared/utils/repeaterRad` (`feltKartFraRad`/`medFeltKart`) — ingen tredje.
  * Eldre flate rader (uten `_radId`, før rad-id-vedtaket 2026-08-22) matches ikke og
  * følger innkommende blindt, som før — produksjonsformen `{ _radId, felter }` er stien.
+ *
+ * VEDLEGG (runde 40, 2026-12-05 — «aldri slett noe klienten ikke oppga»): `vedlegg` er ikke en
+ * `verdi` og fikk ingen kollisjon; klientens liste vant blindt, så en telefon med eldre kopi fjernet
+ * et radbilde web nettopp la til (BLD-021). Med `baseVedlegg` (id-ene klienten kjente pr. sendt felt,
+ * også i tabellrader) blir lista klientens, pluss serverens vedlegg klienten verken sendte eller
+ * kjente — sist, aldri samme id to ganger (`flettVedlegg`). Gjelder feltet, hver tabellcelle og
+ * tabellens objektnivå. Fjerning av et kjent vedlegg honoreres som før. Uten `baseVedlegg`
+ * (eldre app) som før: klientens liste vinner.
  */
 
 import { feltKartFraRad, medFeltKart } from "@sitedoc/shared/utils";
@@ -76,6 +84,13 @@ export interface KollisjonsmergeInput {
   naa: string;
   /** Oppgave i sendt tilstand → enhver endring av et utfylt felt blir tilføyelse. */
   appendOnly: boolean;
+  /**
+   * Vedlegg-id-ene klienten kjente pr. sendt felt (også i tabellrader). Til stede → vedlegg på
+   * serveren som klienten ikke kjente, bevares. Fraværende (eldre app) → klientens liste vinner.
+   */
+  baseVedlegg?: Record<string, readonly string[]>;
+  /** Internt (tabellceller): kjent-settet for hele tabellen, brukes for hver celle. */
+  kjenteVedlegg?: ReadonlySet<string>;
 }
 
 export interface Kollisjon {
@@ -133,6 +148,39 @@ function somArray(v: unknown): unknown[] {
   return Array.isArray(v) ? v : [];
 }
 
+function vedleggId(v: unknown): string {
+  const id = (v as { id?: unknown } | null | undefined)?.id;
+  return typeof id === "string" ? id : "";
+}
+
+/**
+ * Klientens vedleggsliste + serverens vedlegg klienten verken sendte eller kjente (sist, i
+ * serverens rekkefølge). Samme id står aldri to ganger; klientens form vinner.
+ */
+export function flettVedlegg(server: unknown, inn: unknown, kjent: ReadonlySet<string>): unknown[] {
+  const ut: unknown[] = [];
+  const sett = new Set<string>();
+  for (const v of somArray(inn)) {
+    const id = vedleggId(v);
+    if (id && sett.has(id)) continue;
+    if (id) sett.add(id);
+    ut.push(v);
+  }
+  for (const v of somArray(server)) {
+    const id = vedleggId(v);
+    if (!id || sett.has(id) || kjent.has(id)) continue;
+    sett.add(id);
+    ut.push(v);
+  }
+  return ut;
+}
+
+/** Felt med flettede vedlegg når klienten sendte en liste og et kjent-sett finnes. */
+function medFlettedeVedlegg(felt: Feltobjekt, serverFelt: Feltobjekt, innFelt: Feltobjekt, kjent: ReadonlySet<string> | undefined): Feltobjekt {
+  if (!kjent || !("vedlegg" in innFelt)) return felt;
+  return { ...felt, vedlegg: flettVedlegg(serverFelt.vedlegg, innFelt.vedlegg, kjent) };
+}
+
 /**
  * Celle-nivå merge av ÉN repeater. Matcher rader på `_radId`, kjører skalar-logikken
  * pr. celle i matchede rader (rekursivt `kollisjonsmerge`), legger til nye rader, og
@@ -148,8 +196,9 @@ function mergeRepeaterFelt(args: {
   brukerId: string;
   naa: string;
   appendOnly: boolean;
+  kjenteVedlegg: ReadonlySet<string> | undefined;
 }): { rader: unknown[]; kollisjoner: Kollisjon[] } {
-  const { feltId, serverRader, innRader, baseRader, brukerNavn, brukerId, naa, appendOnly } = args;
+  const { feltId, serverRader, innRader, baseRader, brukerNavn, brukerId, naa, appendOnly, kjenteVedlegg } = args;
   const kollisjoner: Kollisjon[] = [];
 
   const serverById = new Map<string, unknown>();
@@ -198,6 +247,7 @@ function mergeRepeaterFelt(args: {
       brukerId,
       naa,
       appendOnly,
+      kjenteVedlegg,
     });
     rader.push(medFeltKart(innRad, res.merget));
     // Rapporter på repeaterens feltId; verdien er nå cellas skalar (lesbar, ikke rå rad).
@@ -220,15 +270,17 @@ function mergeRepeaterFelt(args: {
 }
 
 export function kollisjonsmerge(input: KollisjonsmergeInput): KollisjonsmergeResultat {
-  const { eksisterende, innData, base, brukerNavn, brukerId, naa, appendOnly } = input;
+  const { eksisterende, innData, base, brukerNavn, brukerId, naa, appendOnly, baseVedlegg, kjenteVedlegg } = input;
   const merget: Record<string, unknown> = { ...eksisterende };
   const kollisjoner: Kollisjon[] = [];
 
   for (const [feltId, innFeltRaw] of Object.entries(innData)) {
     const serverFelt = (eksisterende[feltId] ?? {}) as Feltobjekt;
     const innFelt = (innFeltRaw ?? {}) as Feltobjekt;
+    // Vedlegg klienten ikke kjente, står (tabellcelle: tabellens sett; felt: baseVedlegg[feltId]).
+    const kjent = kjenteVedlegg ?? (baseVedlegg ? new Set(baseVedlegg[feltId] ?? []) : undefined);
     // Deep pr.-felt: bær fram server-only-nøkler (tilfoyelser/grenseSnapshot/original).
-    const deep: Feltobjekt = { ...serverFelt, ...innFelt };
+    const deep: Feltobjekt = medFlettedeVedlegg({ ...serverFelt, ...innFelt }, serverFelt, innFelt, kjent);
 
     const serverVerdi = serverFelt.verdi;
     const innVerdi = innFelt.verdi;
@@ -247,11 +299,12 @@ export function kollisjonsmerge(input: KollisjonsmergeInput): KollisjonsmergeRes
         brukerId,
         naa,
         appendOnly,
+        kjenteVedlegg: kjent,
       });
       // Bær fram server-only-nøkler på repeater-OBJEKTET (kommentar/vedlegg utenfor rader,
-      // grenseSnapshot); objektnivå-verdier merges blindt (inn vinner) som før — kun radene
-      // er kollisjonsbeskyttet i denne ordren. `verdi` er det ferdig-mergede rad-arrayet.
-      merget[feltId] = { ...serverFelt, ...innFelt, verdi: rader };
+      // grenseSnapshot); objektnivå-verdier merges blindt (inn vinner) som før, unntatt vedlegg
+      // klienten ikke kjente (`deep`). `verdi` er det ferdig-mergede rad-arrayet.
+      merget[feltId] = { ...deep, verdi: rader };
       kollisjoner.push(...cellK);
       continue;
     }

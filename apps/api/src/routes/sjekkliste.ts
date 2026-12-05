@@ -1025,6 +1025,7 @@ export const sjekklisteRouter = router({
             brukerId: ctx.userId,
             naa: new Date().toISOString(),
             appendOnly: false,
+            baseVedlegg: input.baseVedlegg,
           });
           merget = res.merget;
           kollisjoner = res.kollisjoner;

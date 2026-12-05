@@ -1086,6 +1086,7 @@ export const oppgaveRouter = router({
             brukerId: ctx.userId,
             naa: new Date().toISOString(),
             appendOnly: oppgave.status !== "draft",
+            baseVedlegg: input.baseVedlegg,
           });
           merget = res.merget;
           kollisjoner = res.kollisjoner;
