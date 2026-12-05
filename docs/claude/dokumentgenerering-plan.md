@@ -427,7 +427,7 @@ Rører ikke PDF-laget og kan tas av en mobil-agent når som helst.
 Del av [annotering-ett-bilde-plan.md](annotering-ett-bilde-plan.md). Ny modell betyr at vedlegget er originalen pluss et lag (`visningsBilde`).
 
 - **Hvor laget brennes inn:** `komprimerBilde(bytes, lag)` i `apps/api/src/services/arkiv/bilde-inliner.ts` gjør det i PDF-kopien, aldri i fila på disk.
-  - Kjeden er: skaler (maks 1600) → rå piksler → `composite` med `lagTilSvg(lag, {bredde, hoyde})` i nøyaktig den størrelsen → JPEG q88.
+  - Kjeden er: EXIF-orientering rettes (`.rotate()`, gate C 2026-12-05 — laget er tegnet på det rettede fotoet) → skaler (maks 1600) → rå piksler → `composite` med `lagTilSvg(lag, {bredde, hoyde})` i nøyaktig den størrelsen → JPEG q88.
   - Rå piksler trengs fordi sharp kompositterer etter resize uansett kallrekkefølge.
 - **Nøkkel:** dedup og oppslag bruker `bildeNokkel`, som er url uten lag og url + sha1 av laget med lag.
   - `sammenstilling.ts` samler `visningsBilde(v)` og slår opp med samme nøkkel (`inlinDataBilder`).
@@ -439,7 +439,8 @@ Del av [annotering-ett-bilde-plan.md](annotering-ett-bilde-plan.md). Ny modell b
   - Teksten tegnes av librsvg med serverens font: Arial om den finnes, ellers fontconfig-erstatning.
 - **Tester:**
   - `bilde-inliner.test.ts` (A3): piksel i laget, negativkontroll, 3200 → 1600, nøkkel, dedup og manglende;
-  - `sammenstilling.test.ts` (A3): ny modell gir rød midte, gammel modell og uten lag gir grå.
+  - `sammenstilling.test.ts` (A3): ny modell gir rød midte, gammel modell og uten lag gir grå;
+  - `bilde-inliner.test.ts` (EXIF): et EXIF-6-foto 400×300 blir 300×400 med laget øverst til venstre, i både PDF og zip, med negativkontroll på at testbildet bærer EXIF 6.
 
 ### PDF: tekst før bilder + løpende bildenummer ✅ LEVERT (`feat/pdf-tekst-for-bilder`, 2026-11-04)
 

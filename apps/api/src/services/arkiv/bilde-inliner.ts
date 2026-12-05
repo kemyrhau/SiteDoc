@@ -29,7 +29,11 @@ const JPEG_KVALITET = 88;
  * for SVG-input så librsvg ikke kaster på ett mega-path-attributt (> ~10 MB).
  */
 export async function komprimerBilde(bytes: Buffer, lag?: AnnoteringsLag): Promise<Buffer> {
+  // `.rotate()` uten vinkel = EXIF-orientering: nettleseren og annoteringen ser fotoet rettet, så
+  // laget er tegnet i rettede koordinater (Kontrollør, gate C 2026-12-05). Ellers ble et EXIF-6-foto
+  // liggende i PDF-en, med laget strukket over feil akser.
   const skalert = aapneBilde(bytes)
+    .rotate()
     .flatten({ background: "#ffffff" })
     .resize({ width: MAKS_KANT, height: MAKS_KANT, fit: "inside", withoutEnlargement: true });
   if (!lag) return skalert.jpeg({ quality: JPEG_KVALITET }).toBuffer();
@@ -47,10 +51,11 @@ export async function komprimerBilde(bytes: Buffer, lag?: AnnoteringsLag): Promi
 /**
  * Brenner annoteringslaget inn i en KOPI av bildet i full oppløsning (zip-eksporten, A5). Fila på
  * disk røres aldri — eksporten er en kopi til kunden, ikke lagring. Samme composite som PDF-en
- * (`komprimerBilde`), men uten nedskalering. PNG forblir PNG; alt annet blir JPEG.
+ * (`komprimerBilde`), men uten nedskalering. PNG forblir PNG; alt annet blir JPEG. EXIF-orienteringen
+ * rettes først (`.rotate()`), som i `komprimerBilde`.
  */
 export async function brennInnLag(bytes: Buffer, lag: AnnoteringsLag): Promise<{ data: Buffer; format: "png" | "jpeg" }> {
-  const { data, info } = await aapneBilde(bytes).raw().toBuffer({ resolveWithObject: true });
+  const { data, info } = await aapneBilde(bytes).rotate().raw().toBuffer({ resolveWithObject: true });
   const format = (await aapneBilde(bytes).metadata()).format === "png" ? "png" : "jpeg";
   const svg = Buffer.from(lagTilSvg(lag, { bredde: info.width, hoyde: info.height }));
   const kjede = sharp(data, { raw: { width: info.width, height: info.height, channels: info.channels } }).composite([

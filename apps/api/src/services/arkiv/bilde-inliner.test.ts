@@ -168,3 +168,46 @@ describe("A5: brennInnLag — zip-kopien i full oppløsning", () => {
     expect(erRød(await piksel(data, 1600, 1200))).toBe(true);
   });
 });
+
+describe("EXIF-orientering (gate C 2026-12-05): fotoet rettes før laget brennes inn", () => {
+  // 400×300 lagret liggende med EXIF 6 (vis 90° med klokka) → vises 300×400. Laget er tegnet på det
+  // RETTEDE fotoet: rød firkant øverst til venstre i 300×400-flaten.
+  const LAG = {
+    fabricVersion: "5.3.1",
+    bredde: 300,
+    hoyde: 400,
+    objekter: [{ type: "rect", left: 0, top: 0, width: 100, height: 100, fill: "#ef4444", strokeWidth: 0 }],
+  };
+  const exif6 = () =>
+    sharp({ create: { width: 400, height: 300, channels: 3, background: { r: 128, g: 128, b: 128 } } })
+      .withMetadata({ orientation: 6 })
+      .jpeg()
+      .toBuffer();
+  const piksel = async (b: Buffer, x: number, y: number) => {
+    const { data, info } = await sharp(b).raw().toBuffer({ resolveWithObject: true });
+    const i = (y * info.width + x) * info.channels;
+    return [data[i]!, data[i + 1]!, data[i + 2]!];
+  };
+  const erRød = ([r, g, b]: number[]) => r! > 180 && g! < 110 && b! < 110;
+
+  it("negativkontroll: testbildet bærer faktisk EXIF 6 og er lagret liggende", async () => {
+    const meta = await sharp(await exif6()).metadata();
+    expect([meta.orientation, meta.width, meta.height]).toEqual([6, 400, 300]);
+  });
+
+  it("komprimerBilde (PDF): 300×400, laget øverst til venstre, ikke nederst til høyre", async () => {
+    const jpg = await komprimerBilde(await exif6(), LAG);
+    const meta = await sharp(jpg).metadata();
+    expect([meta.width, meta.height]).toEqual([300, 400]);
+    expect(erRød(await piksel(jpg, 50, 50))).toBe(true);
+    expect(erRød(await piksel(jpg, 250, 350))).toBe(false);
+  });
+
+  it("brennInnLag (zip): 300×400, laget øverst til venstre", async () => {
+    const { data } = await brennInnLag(await exif6(), LAG);
+    const meta = await sharp(data).metadata();
+    expect([meta.width, meta.height]).toEqual([300, 400]);
+    expect(erRød(await piksel(data, 50, 50))).toBe(true);
+    expect(erRød(await piksel(data, 250, 350))).toBe(false);
+  });
+});
