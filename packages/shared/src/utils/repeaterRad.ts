@@ -120,8 +120,10 @@ export function flatUtOriginaler<T extends Record<string, unknown>>(
   skalFlates: (originalUrl: string) => boolean,
 ): T {
   return endreVedleggIDokument(feltVerdier, null, (v) => {
-    if (typeof v.originalUrl !== "string" || !skalFlates(v.originalUrl)) return null;
+    if (typeof v.originalUrl !== "string") return null;
+    // Ny modell sjekkes FØR predikatet: kallere teller predikatets ja som «tapt» (vilkår 2, gate C).
     if (raaUploadsSti(v.url) === raaUploadsSti(v.originalUrl)) return null;
+    if (!skalFlates(v.originalUrl)) return null;
     const { originalUrl: _o, annotering: _a, ...flatt } = v;
     return flatt;
   });

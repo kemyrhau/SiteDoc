@@ -45,6 +45,15 @@ describe("en original som aldri kommer opp flater ut vedlegget, så feltet når 
     expect(harLokaltVedlegg(feltVerdier.f1)).toBe(false); // når serveren igjen
   });
 
+  it("🔴 ny modell (url = originalUrl = lokalfila) uten levende oppføring: urørt OG ikke meldt tapt (vilkår 2, gate C)", () => {
+    // Ellers skrev køen raden tilbake uendret med erSynkronisert=false og sendte «originalTapt» ved hver oppstart.
+    const før = { f1: { kommentar: "Riss", vedlegg: [{ id: "v", type: "bilde", url: ORIGINAL, originalUrl: ORIGINAL, annotering: LAG }] } };
+    const ut = flatUtForeldreloseOriginaler(før, new Set());
+    expect(ut.tapte).toEqual([]);
+    expect(ut.feltVerdier).toBe(før);
+    expect(harLokaltVedlegg(før.f1)).toBe(true); // feltet holdes unna serveren som et vanlig ulastet foto
+  });
+
   it("originalen ligger fortsatt i køen → urørt", () => {
     const før = felt();
     const ut = flatUtForeldreloseOriginaler(før, new Set([ORIGINAL]));
