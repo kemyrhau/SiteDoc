@@ -72,7 +72,7 @@ describe("timer-detalj: kvitteringsopplasting godtar PDF", () => {
     expect(kilde).not.toMatch(/accept="image\/\*"/);
   });
   it("PDF sendes urørt, bilde komprimeres; PDF over grensen stoppes med t()", () => {
-    expect(kilde.match(/const sendt = erKvitteringPdf\(fil\.type\) \? fil : await komprimerBilde\(fil, KVITTERING_KOMPRIMERING\);/g)?.length ?? 0).toBe(2);
+    expect(kilde.match(/const sendt = erKvitteringPdf\(fil\.type\) \? fil : await komprimerBilde\(fil\);/g)?.length ?? 0).toBe(2);
     expect(kilde.match(/kontrollerKvitteringFil\(fil\.type, fil\.size\)\.ok === false/g)?.length ?? 0).toBe(2);
     expect(kilde.match(/setVedleggFeil\(t\("timer\.vedlegg\.pdfForStor", \{ maks: KVITTERING_PDF_MAKS_MB \}\)\)/g)?.length ?? 0).toBe(2);
   });

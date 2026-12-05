@@ -13,6 +13,8 @@ import {
   BILDE_MIN_KVALITET,
   BILDE_MELLOM_TILLEGG,
   planleggBildeKomprimering,
+  KOMPRIMERING_KAMERA,
+  KOMPRIMERING_FIL,
   type KomprimeringValg,
 } from "@sitedoc/shared";
 
@@ -155,19 +157,20 @@ function beregnCropAction(
 
 export async function komprimer(
   uri: string,
-  valg: KomprimeringValg = {},
+  valg: KomprimeringValg = KOMPRIMERING_FIL,
 ): Promise<{ uri: string; filstorrelse: number }> {
-  // Steg 0: Hent bildedimensjoner for 5:4 crop
+  // Steg 0: Hent bildedimensjoner
   const dimensjoner = await ImageManipulator.manipulateAsync(uri, [], {});
   const actions: ImageManipulator.Action[] = [];
-  if (valg.beskjaer === false) {
-    // Kvittering (KVITTERING_KOMPRIMERING): hele bildet, bare krympet til pikselbudsjettet.
-    const { mal } = planleggBildeKomprimering(dimensjoner.width, dimensjoner.height, valg);
-    if (mal.bredde < dimensjoner.width) actions.push({ resize: { width: mal.bredde, height: mal.hoyde } });
-  } else {
+  if (valg.beskjaer === true) {
+    // Appens kamera (KOMPRIMERING_KAMERA): 5:4-utsnitt fra midten, maks 1920 bredde.
     const cropAction = beregnCropAction(dimensjoner.width, dimensjoner.height);
     if (cropAction) actions.push(cropAction);
     actions.push({ resize: { width: MAKS_BREDDE } });
+  } else {
+    // Galleri/bildearkiv og kvitteringer: hele bildet, bare krympet til pikselbudsjettet.
+    const { mal } = planleggBildeKomprimering(dimensjoner.width, dimensjoner.height, valg);
+    if (mal.bredde < dimensjoner.width) actions.push({ resize: { width: mal.bredde, height: mal.hoyde } });
   }
 
   // Steg 1: Crop til 5:4 + skaler til maks 1920px bredde
@@ -252,7 +255,7 @@ export async function hentGps(): Promise<{ lat: number; lng: number } | null> {
   }
 }
 
-export async function taBilde(gpsAktivert = true, valg: KomprimeringValg = {}): Promise<BildeResultat | null> {
+export async function taBilde(gpsAktivert = true, valg: KomprimeringValg = KOMPRIMERING_KAMERA): Promise<BildeResultat | null> {
   const { status } = await ImagePicker.requestCameraPermissionsAsync();
   if (status !== "granted") return null;
 
@@ -303,7 +306,7 @@ export async function velgBilder(
   // Fremdrift per ferdig-komprimert bilde — lar UI vise «Behandler bilde i/N»
   // gjennom hele den sekvensielle jobben (10 bilder × ~7 native kall tar tid).
   onFremdrift?: (ferdig: number, total: number) => void,
-  valg: KomprimeringValg = {},
+  valg: KomprimeringValg = KOMPRIMERING_FIL,
 ): Promise<BildeResultat[]> {
   const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (status !== "granted") return [];
@@ -353,6 +356,6 @@ export async function velgBilder(
 }
 
 /** Tynn wrapper — ett bilde (TilleggSeksjon/UtleggSeksjon: ett bilde per utlegg). */
-export async function velgBilde(gpsAktivert = true, valg: KomprimeringValg = {}): Promise<BildeResultat | null> {
+export async function velgBilde(gpsAktivert = true, valg: KomprimeringValg = KOMPRIMERING_FIL): Promise<BildeResultat | null> {
   return (await velgBilder(1, gpsAktivert, undefined, valg))[0] ?? null;
 }

@@ -350,7 +350,7 @@ export function FeltDokumentasjon({
                           {...visningsBilde(v)}
                           alt={v.filnavn}
                           rammeKlasse="block w-full"
-                          className="w-full rounded border border-gray-200 object-cover"
+                          className="w-full rounded border border-gray-200 bg-gray-50 object-contain"
                           style={{ aspectRatio: "5/4" }}
                         />
                         {v.opprettet && (

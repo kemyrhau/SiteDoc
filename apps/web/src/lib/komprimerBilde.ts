@@ -1,13 +1,13 @@
-import { planleggBildeKomprimering, velgKomprimering, type KomprimeringValg } from "@sitedoc/shared";
+import { planleggBildeKomprimering, velgKomprimering, KOMPRIMERING_FIL } from "@sitedoc/shared";
 
 /**
  * Komprimerer et bilde på klienten før opplasting, med samme parametere som
- * telefonens `komprimer()` (`@sitedoc/shared` `bilde/komprimering`): 5:4-utsnitt fra
- * midten, maks 1920 px bredde (aldri oppskalering), JPEG, kvalitet trinnvis ned til
- * ≤400 KB. CLAUDE.md: «Bilder komprimeres til 300–400 KB før opplasting.»
+ * telefonens `komprimer()` (`@sitedoc/shared` `bilde/komprimering`): hele bildet krympet
+ * til pikselbudsjettet (aldri oppskalering), JPEG, kvalitet trinnvis ned til ≤400 KB.
+ * CLAUDE.md: «Bilder komprimeres til 300–400 KB før opplasting.»
  *
- * `valg.beskjaer === false` (kvitteringer, `KVITTERING_KOMPRIMERING`): hele bildet
- * beholdes og krympes bare til pikselbudsjettet.
+ * Web beskjærer aldri (`KOMPRIMERING_FIL`, Kenneth 2026-12-05): 5:4 er plassen i
+ * rapporten, ikke bildet. Bare appens kamera tar bildet i 5:4.
  *
  * Ikke-bilder (PDF, Word …), SVG og GIF går urørt. Kan nettleseren ikke dekode
  * bildet (f.eks. HEIC i Chrome), sendes originalen — en opplasting skal aldri
@@ -22,7 +22,7 @@ export function erKomprimerbartBilde(fil: File): boolean {
   return type.startsWith("image/") && type !== "image/svg+xml" && type !== "image/gif";
 }
 
-export async function komprimerBilde(fil: File, valg: KomprimeringValg = {}): Promise<File> {
+export async function komprimerBilde(fil: File): Promise<File> {
   if (!erKomprimerbartBilde(fil)) return fil;
   let bilde: ImageBitmap;
   try {
@@ -32,7 +32,7 @@ export async function komprimerBilde(fil: File, valg: KomprimeringValg = {}): Pr
     return fil;
   }
   try {
-    const { utsnitt, mal } = planleggBildeKomprimering(bilde.width, bilde.height, valg);
+    const { utsnitt, mal } = planleggBildeKomprimering(bilde.width, bilde.height, KOMPRIMERING_FIL);
     const canvas = document.createElement("canvas");
     canvas.width = mal.bredde;
     canvas.height = mal.hoyde;

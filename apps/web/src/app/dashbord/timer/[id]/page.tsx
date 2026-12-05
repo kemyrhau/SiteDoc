@@ -136,7 +136,6 @@ import { SokbarNedtrekk } from "@/components/timer/SokbarNedtrekk";
 import { lesTallFelt } from "@/lib/tallFelt";
 import { komprimerBilde } from "@/lib/komprimerBilde";
 import {
-  KVITTERING_KOMPRIMERING,
   KVITTERING_PDF_MAKS_MB,
   erKvitteringPdf,
   kontrollerKvitteringFil,
@@ -7326,7 +7325,7 @@ function TilleggRadDialog({
         setVedleggFeil(t("timer.vedlegg.pdfForStor", { maks: KVITTERING_PDF_MAKS_MB }));
         return;
       }
-      const sendt = erKvitteringPdf(fil.type) ? fil : await komprimerBilde(fil, KVITTERING_KOMPRIMERING);
+      const sendt = erKvitteringPdf(fil.type) ? fil : await komprimerBilde(fil);
       formData.append("file", sendt);
       // Timer-kvittering/utlegg er sensitiv → uploads/privat/ (signatur-KUN, S1 Fase 1)
       const res = await fetch("/api/upload?privat=1", { method: "POST", body: formData });
@@ -8116,7 +8115,7 @@ function UtleggRadDialog({
         setVedleggFeil(t("timer.vedlegg.pdfForStor", { maks: KVITTERING_PDF_MAKS_MB }));
         return;
       }
-      const sendt = erKvitteringPdf(fil.type) ? fil : await komprimerBilde(fil, KVITTERING_KOMPRIMERING);
+      const sendt = erKvitteringPdf(fil.type) ? fil : await komprimerBilde(fil);
       formData.append("file", sendt);
       const res = await fetch("/api/upload?privat=1", { method: "POST", body: formData });
       const raaTekst = await res.text();
