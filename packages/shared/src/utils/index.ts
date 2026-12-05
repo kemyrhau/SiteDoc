@@ -658,7 +658,7 @@ export {
 } from "./sokMatch";
 
 export { UPLOADS_PREFIKS, UPLOADS_PRIVAT_PREFIKS, erRaaUploadsUrl, erForgiftetUploadsUrl, raaUploadsSti, raaVedleggIData } from "./uploadsSti";
-export { vedleggIder, byggBaseVedlegg } from "./vedleggIder";
+export { vedleggIder, byggBaseVedlegg, vedleggUrler, byggBaseVedleggUrl } from "./vedleggIder";
 
 export {
   SIGNERT_BILDE_DEBOUNCE_MS,

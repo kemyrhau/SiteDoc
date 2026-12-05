@@ -5,7 +5,9 @@ import { describe, it, expect, vi } from "vitest";
 import type { Prisma, PrismaClient } from "@sitedoc/db";
 import {
   beregnVedleggSletting,
+  beregnKopiRydding,
   slettBilderader,
+  slettKopiBilderader,
   slettVedleggFiler,
   byggReferansesjekk,
   diskSti,
@@ -259,6 +261,160 @@ describe("byggReferansesjekk", () => {
   });
 });
 
+/**
+ * Rydd pil-kopi (Kenneth 2026-12-05: «ikke ønskelig å lagre to bilder for hver gang»): ny annotering
+ * beholder id-en og får ny utflatet `url`; forrige utflatede kopi (U1) ryddes — Image-rad og fil —
+ * når klienten kjente den. Originalen (O) røres aldri; første annotering rydder ingenting.
+ */
+describe("rydd pil-kopi ved ny annotering", () => {
+  const O = "/uploads/privat/o.jpg";
+  const U1 = "/uploads/privat/u1.jpg";
+  const U2 = "/uploads/privat/u2.jpg";
+  const U3 = "/uploads/privat/u3.jpg";
+  const A = (url: string, originalUrl?: string) => ({ id: "a", type: "bilde", url, ...(originalUrl ? { originalUrl } : {}), filnavn: "a.jpg" });
+  const kjor = (args: {
+    eksisterende: Record<string, unknown>;
+    innData: Record<string, unknown>;
+    base?: Record<string, unknown>;
+    baseVedlegg?: Record<string, string[]>;
+    baseVedleggUrl?: Record<string, string>;
+  }) => {
+    const merget = args.base
+      ? kollisjonsmerge({ eksisterende: args.eksisterende, innData: args.innData, base: args.base, brukerNavn: "B", brukerId: "b", naa: "t", appendOnly: false }).merget
+      : { ...args.eksisterende, ...args.innData };
+    return beregnKopiRydding({
+      eksisterende: args.eksisterende,
+      merget,
+      sendteFelt: Object.keys(args.innData),
+      baseVedlegg: args.baseVedlegg,
+      baseVedleggUrl: args.baseVedleggUrl,
+    });
+  };
+  const andre = (url: string) => ({
+    eksisterende: { f: { verdi: null, vedlegg: [A(U1, O)] } },
+    innData: { f: { verdi: null, vedlegg: [A(url, O)] } },
+    base: { f: null },
+    baseVedlegg: { f: ["a"] },
+  });
+
+  it("ny annotering rydder forrige kopi (gjennom ekte kollisjonsmerge)", () => {
+    expect(kjor({ ...andre(U2), baseVedleggUrl: { a: U1 } })).toEqual([{ id: "a", stier: [U1] }]);
+  });
+  it("negativkontroll: samme url som før (ingen ny annotering) rydder ingenting", () => {
+    expect(kjor({ ...andre(U1), baseVedleggUrl: { a: U1 } })).toEqual([]);
+  });
+
+  it("første annotering rydder ingenting — forrige url er originalen", () => {
+    const r = kjor({
+      eksisterende: { f: { vedlegg: [A(O)] } },
+      innData: { f: { vedlegg: [A(U1, O)] } },
+      baseVedlegg: { f: ["a"] },
+      baseVedleggUrl: { a: O },
+    });
+    expect(r).toEqual([]);
+  });
+  it("negativkontroll: andre annotering med samme form rydder", () => {
+    const r = kjor({
+      eksisterende: { f: { vedlegg: [A(U1, O)] } },
+      innData: { f: { vedlegg: [A(U2, O)] } },
+      baseVedlegg: { f: ["a"] },
+      baseVedleggUrl: { a: U1 },
+    });
+    expect(r).toEqual([{ id: "a", stier: [U1] }]);
+  });
+
+  it("originalen står: en kjent url lik originalen ryddes aldri, heller ikke ved byttet original", () => {
+    expect(kjor({ ...andre(U2), baseVedleggUrl: { a: O } })).toEqual([]);
+    // Ny original (nytt bilde, ikke annotering) → ikke vår sak.
+    const r = kjor({
+      eksisterende: { f: { vedlegg: [A(U1, O)] } },
+      innData: { f: { vedlegg: [A(U2, "/uploads/privat/ny-o.jpg")] } },
+      baseVedlegg: { f: ["a"] },
+      baseVedleggUrl: { a: U1 },
+    });
+    expect(r).toEqual([]);
+  });
+  it("negativkontroll: samme original og kjent kopi ≠ original → kopien ryddes, aldri O", () => {
+    const r = kjor({ ...andre(U2), baseVedleggUrl: { a: U1 } });
+    expect(r.flatMap((x) => x.stier)).not.toContain(O);
+    expect(r.flatMap((x) => x.stier)).toContain(U1);
+  });
+
+  it("stale klient rydder ingenting: uten url-basis (eldre app), og uten id i baseVedlegg", () => {
+    expect(kjor({ ...andre(U2) })).toEqual([]);
+    expect(kjor({ ...andre(U2), baseVedlegg: undefined, baseVedleggUrl: { a: U1 } })).toEqual([]);
+    expect(kjor({ ...andre(U2), baseVedlegg: { f: [] }, baseVedleggUrl: { a: U1 } })).toEqual([]);
+  });
+  it("stale klient: A annoterte til U2 mens B (som kjente U1) annoterte til U3 — A sin U2 ryddes aldri", () => {
+    const eksisterende = { f: { verdi: null, vedlegg: [A(U2, O)] } };
+    const r = kjor({ eksisterende, innData: { f: { verdi: null, vedlegg: [A(U3, O)] } }, base: { f: null }, baseVedlegg: { f: ["a"] }, baseVedleggUrl: { a: U1 } });
+    expect(r.flatMap((x) => x.stier)).not.toContain(U2);
+    // B sender uendret bilde (U1) uten å vite om U2: ingenting ryddes.
+    const r2 = kjor({ eksisterende, innData: { f: { verdi: "ny", vedlegg: [A(U1, O)] } }, base: { f: null }, baseVedlegg: { f: ["a"] }, baseVedleggUrl: { a: U1 } });
+    expect(r2).toEqual([]);
+  });
+  it("negativkontroll: url-basis tatt fra serveren (U2) ville ryddet en annens kopi", () => {
+    const eksisterende = { f: { verdi: null, vedlegg: [A(U2, O)] } };
+    const r = kjor({ eksisterende, innData: { f: { verdi: null, vedlegg: [A(U3, O)] } }, base: { f: null }, baseVedlegg: { f: ["a"] }, baseVedleggUrl: { a: U2 } });
+    expect(r).toEqual([{ id: "a", stier: [U2] }]);
+  });
+
+  it("referert fil: står den forrige url-en fortsatt i dokumentet (kopi i annet felt), ryddes den ikke", () => {
+    const r = kjor({
+      eksisterende: { f: { vedlegg: [A(U1, O)] }, kopi: { vedlegg: [A(U1, O)] } },
+      innData: { f: { vedlegg: [A(U2, O)] } },
+      baseVedlegg: { f: ["a"] },
+      baseVedleggUrl: { a: U1 },
+    });
+    expect(r).toEqual([]);
+  });
+  it("referert fil: referert et annet sted i databasen → fila står; negativkontroll: ikke referert → slettes", async () => {
+    const rot = realpathSync(mkdtempSync(join(tmpdir(), "piltkopi-")));
+    mkdirSync(join(rot, "privat"));
+    for (const f of ["o.jpg", "u1.jpg", "u2.jpg"]) writeFileSync(join(rot, "privat", f), "x");
+    const ryddet = kjor({ ...andre(U2), baseVedleggUrl: { a: U1 } });
+    const logg = vi.spyOn(console, "info").mockImplementation(() => {});
+    expect(await slettVedleggFiler({ dokumentId: "c1", slettede: ryddet, erReferert: async () => true, rot })).toEqual([]);
+    expect(existsSync(join(rot, "privat", "u1.jpg"))).toBe(true);
+    expect(await slettVedleggFiler({ dokumentId: "c1", slettede: ryddet, erReferert: async () => false, rot })).toEqual([U1]);
+    expect(existsSync(join(rot, "privat", "u1.jpg"))).toBe(false);
+    expect(existsSync(join(rot, "privat", "o.jpg"))).toBe(true);
+    expect(existsSync(join(rot, "privat", "u2.jpg"))).toBe(true);
+    expect(logg).toHaveBeenCalledWith(`[VEDLEGG-SLETT] dokument=c1 vedlegg=a sti=${U1}`);
+    logg.mockRestore();
+  });
+
+  it("signert url i klientens basis kanoniseres til rå sti", () => {
+    expect(kjor({ ...andre(U2), baseVedleggUrl: { a: `${U1}?exp=1&sig=abc` } })).toEqual([{ id: "a", stier: [U1] }]);
+  });
+
+  it("tabellcelle: forrige kopi i en rad ryddes", () => {
+    const r = kjor({
+      eksisterende: { rep: { verdi: [rad([A(U1, O)])] } },
+      innData: { rep: { verdi: [rad([A(U2, O)])] } },
+      baseVedlegg: { rep: ["a"] },
+      baseVedleggUrl: { a: U1 },
+    });
+    expect(r).toEqual([{ id: "a", stier: [U1] }]);
+  });
+});
+
+describe("slettKopiBilderader", () => {
+  it("sletter bare på fileUrl i dette dokumentet — aldri på vedleggId (gjeldende rad)", async () => {
+    const deleteMany = vi.fn(async () => ({ count: 1 }));
+    const tx = { image: { deleteMany } } as unknown as Prisma.TransactionClient;
+    expect(await slettKopiBilderader(tx, { taskId: "t1" }, [{ id: "a", stier: ["/uploads/privat/u1.jpg"] }])).toBe(1);
+    expect(deleteMany).toHaveBeenCalledWith({ where: { taskId: "t1", fileUrl: { in: ["/uploads/privat/u1.jpg"] } } });
+    expect(JSON.stringify(deleteMany.mock.calls)).not.toContain("vedleggId");
+  });
+  it("ingenting ryddet → ingen spørring", async () => {
+    const deleteMany = vi.fn();
+    const tx = { image: { deleteMany } } as unknown as Prisma.TransactionClient;
+    expect(await slettKopiBilderader(tx, { checklistId: "c" }, [])).toBe(0);
+    expect(deleteMany).not.toHaveBeenCalled();
+  });
+});
+
 // Kildevakt: begge lagringsveiene bruker slettingen — etter mergen, i transaksjonen, filer etter commit.
 const utenKommentarer = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
 const RUTER = {
@@ -271,9 +427,11 @@ const brukerSletting = (k: string, [tabell, dok]: readonly [string, string]) =>
     String.raw`const \{ svar, slettede \} = await ctx\.prisma\.\$transaction\([\s\S]*?kollisjonsmerge\(` +
       String.raw`[\s\S]*?merget = \{ \.\.\.eksisterende, \.\.\.innData \};\s*\}\s*` +
       String.raw`const sletting = beregnVedleggSletting\(\{ eksisterende, merget, sendteFelt: Object\.keys\(innData\), baseVedlegg: input\.baseVedlegg \}\);\s*` +
-      String.raw`merget = sletting\.data;\s*await slettBilderader\(tx, \{ ${dok}: input\.id \}, sletting\.slettede\);` +
+      String.raw`merget = sletting\.data;\s*await slettBilderader\(tx, \{ ${dok}: input\.id \}, sletting\.slettede\);\s*` +
+      String.raw`const ryddet = beregnKopiRydding\(\{ eksisterende, merget, sendteFelt: Object\.keys\(innData\), baseVedlegg: input\.baseVedlegg, baseVedleggUrl: input\.baseVedleggUrl \}\);\s*` +
+      String.raw`await slettKopiBilderader\(tx, \{ ${dok}: input\.id \}, ryddet\);` +
       String.raw`[\s\S]*?tx\.${tabell}\.update\(\{\s*where: \{ id: input\.id \},\s*data: \{\s*data: merget as Prisma\.InputJsonValue` +
-      String.raw`[\s\S]*?slettede: sletting\.slettede,\s*\};\s*\}\);\s*` +
+      String.raw`[\s\S]*?slettede: \[\.\.\.sletting\.slettede, \.\.\.ryddet\],\s*\};\s*\}\);\s*` +
       String.raw`await slettVedleggFiler\(\{ dokumentId: input\.id, slettede, erReferert: byggReferansesjekk\(ctx\.prisma\) \}\);\s*return svar;`,
   ).test(k);
 
@@ -288,6 +446,9 @@ describe("sjekkliste og oppgave sletter via lagringen", () => {
         k.replace("baseVedlegg: input.baseVedlegg })", "baseVedlegg: Object.fromEntries(Object.keys(innData).map((f) => [f, Object.keys(eksisterende)])) })"),
         k.replace(/await slettBilderader\([^;]*;/, ""),
         k.replace(/await slettVedleggFiler\([^;]*;/, ""),
+        k.replace(/await slettKopiBilderader\([^;]*;/, ""),
+        k.replace("baseVedleggUrl: input.baseVedleggUrl })", "baseVedleggUrl: undefined })"),
+        k.replace("[...sletting.slettede, ...ryddet]", "sletting.slettede"),
       ];
       for (const m of mutanter) {
         expect(m).not.toBe(k);

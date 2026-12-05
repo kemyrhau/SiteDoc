@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { vedleggIder, byggBaseVedlegg } from "./vedleggIder";
+import { vedleggIder, byggBaseVedlegg, vedleggUrler, byggBaseVedleggUrl } from "./vedleggIder";
 
 describe("vedleggIder", () => {
   it("topp-nivå og tabellrader, uten duplikater", () => {
@@ -17,5 +17,17 @@ describe("vedleggIder", () => {
   it("byggBaseVedlegg: pr. sendt felt fra basis", () => {
     const basis: Record<string, unknown> = { f: { vedlegg: [{ id: "a" }] }, g: undefined };
     expect(byggBaseVedlegg(["f", "g"], (id) => basis[id])).toEqual({ f: ["a"], g: [] });
+  });
+  it("vedleggUrler: første url pr. id, også i rader", () => {
+    const felt = {
+      vedlegg: [{ id: "a", url: "/uploads/a1.jpg" }, { id: "a", url: "/uploads/a2.jpg" }, { id: "x" }],
+      verdi: [{ felter: { c: { vedlegg: [{ id: "b", url: "/uploads/b.jpg" }] } } }],
+    };
+    expect(vedleggUrler(felt)).toEqual({ a: "/uploads/a1.jpg", b: "/uploads/b.jpg" });
+  });
+  it("byggBaseVedleggUrl: bare id-ene i baseVedlegg", () => {
+    expect(byggBaseVedleggUrl({ f: ["a"], g: [] }, { a: "/uploads/a.jpg", b: "/uploads/b.jpg" })).toEqual({
+      a: "/uploads/a.jpg",
+    });
   });
 });

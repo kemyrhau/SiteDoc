@@ -20,9 +20,10 @@ function les(f: string) {
 const VAKTER: Array<{ navn: string; re: (idn: string) => RegExp; mutant: [RegExp, string] }> = [
   {
     navn: "sender baseVedlegg fra vedleggBasisRef",
-    re: () => /data: utenLokale,\s*base,\s*baseVedlegg: baseVedleggFor\(sendteIder, vedleggBasisRef\.current\),\s*\}\);/,
+    re: () =>
+      /data: utenLokale,\s*base,\s*baseVedlegg: baseVedleggFor\(sendteIder, vedleggBasisRef\.current\.ider\),\s*baseVedleggUrl: byggBaseVedleggUrl\(baseVedleggFor\(sendteIder, vedleggBasisRef\.current\.ider\), vedleggBasisRef\.current\.urler\),\s*\}\);/,
     // Negativkontroll: basis = serverBasis (gammel atferd).
-    mutant: [/baseVedleggFor\(sendteIder, vedleggBasisRef\.current\)/, "byggBaseVedlegg(sendteIder, (id) => basisRef.current[id])"],
+    mutant: [/baseVedlegg: baseVedleggFor\(sendteIder, vedleggBasisRef\.current\.ider\)/, "baseVedlegg: byggBaseVedlegg(sendteIder, (id) => basisRef.current[id])"],
   },
   {
     navn: "init: kladdens lagrede basis når kladden brukes",
@@ -34,8 +35,8 @@ const VAKTER: Array<{ navn: string; re: (idn: string) => RegExp; mutant: [RegExp
   },
   {
     navn: "kladden lagrer basisen",
-    re: () => /const basisJson = JSON\.stringify\(basisVedlegg\);[\s\S]*?basisVedlegg: basisJson,[\s\S]*?basisVedlegg: basisJson,/,
-    mutant: [/const basisJson = JSON\.stringify\(basisVedlegg\);/, "const basisJson = null;"],
+    re: () => /const basisJson = skrivVedleggBasis\(basisVedlegg\);[\s\S]*?basisVedlegg: basisJson,[\s\S]*?basisVedlegg: basisJson,/,
+    mutant: [/const basisJson = skrivVedleggBasis\(basisVedlegg\);/, "const basisJson = null;"],
   },
   {
     navn: "ventende skriving sender basisen med",
@@ -47,8 +48,18 @@ const VAKTER: Array<{ navn: string; re: (idn: string) => RegExp; mutant: [RegExp
   },
   {
     navn: "basisen avanseres etter vellykket sending",
-    re: () => /basisRef\.current\[id\] = data\[id\];\s*vedleggBasisRef\.current\[id\] = vedleggIder\(data\[id\]\);/,
-    mutant: [/vedleggBasisRef\.current\[id\] = vedleggIder\(data\[id\]\);/, ""],
+    re: () => /basisRef\.current\[id\] = data\[id\];\s*vedleggBasisRef\.current\.ider\[id\] = vedleggIder\(data\[id\]\);/,
+    mutant: [/vedleggBasisRef\.current\.ider\[id\] = vedleggIder\(data\[id\]\);/, ""],
+  },
+  {
+    navn: "url-basisen avanseres etter vellykket sending",
+    re: () => /vedleggBasisRef\.current\.ider\[id\] = vedleggIder\(data\[id\]\);\s*Object\.assign\(vedleggBasisRef\.current\.urler, vedleggUrler\(data\[id\]\)\);/,
+    mutant: [/Object\.assign\(vedleggBasisRef\.current\.urler, vedleggUrler\(data\[id\]\)\);/, ""],
+  },
+  {
+    navn: "sender baseVedleggUrl fra url-basisen",
+    re: () => /baseVedleggUrl: byggBaseVedleggUrl\([^\n]*vedleggBasisRef\.current\.urler\),/,
+    mutant: [/vedleggBasisRef\.current\.urler\),\n/, "{}),\n"],
   },
 ];
 

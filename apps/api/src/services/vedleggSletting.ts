@@ -108,6 +108,85 @@ export function beregnVedleggSletting(args: {
   return { data: fjernVedlegg(merget, ider) as Record<string, unknown>, slettede };
 }
 
+const kanonisk = (u: unknown): string | null => {
+  if (typeof u !== "string") return null;
+  const sti = kanoniserForSletting(u);
+  return erRaaUploadsUrl(sti) ? sti : null;
+};
+
+/** Første forekomst pr. vedlegg-id: kanonisk `url` og `originalUrl` (null når ikke rå `/uploads/`). */
+function vedleggUrler(node: unknown, ut = new Map<string, { url: string | null; originalUrl: string | null }>()) {
+  if (Array.isArray(node)) {
+    for (const el of node) vedleggUrler(el, ut);
+    return ut;
+  }
+  if (!erObjekt(node)) return ut;
+  for (const [nokkel, verdi] of Object.entries(node)) {
+    if (nokkel === "vedlegg" && Array.isArray(verdi)) {
+      for (const v of verdi) {
+        if (!erObjekt(v) || typeof v.id !== "string" || ut.has(v.id)) continue;
+        ut.set(v.id, { url: kanonisk(v.url), originalUrl: kanonisk(v.originalUrl) });
+      }
+    } else {
+      vedleggUrler(verdi, ut);
+    }
+  }
+  return ut;
+}
+
+/**
+ * Rydd forrige pil-kopi ved ny annotering (Kenneth 2026-12-05: «ikke ønskelig å lagre to bilder for
+ * hver gang»). Ny annotering beholder vedleggets id og får en ny utflatet `url`; den forrige utflatede
+ * fila ble liggende. Her ryddes den forrige `url` (U0) for et vedlegg X i et sendt felt når:
+ *  - klienten beviselig kjente U0: X står i `baseVedlegg[felt]` og `baseVedleggUrl[X] = U0`
+ *    (stale-vern som slettingen; uten url-basis ryddes ingenting),
+ *  - X finnes før og etter mergen med SAMME `originalUrl` (en annotering, ikke et nytt bilde),
+ *  - U0 ≠ X sin url etter mergen, og U0 ≠ `originalUrl` (første annotering rydder ingenting —
+ *    originalen røres aldri),
+ *  - U0 står ikke igjen noe sted i dokumentet etter mergen.
+ * Returnerer stiene som skal ryddes (Image-rader på `fileUrl`, filer etter commit med referansesjekk).
+ */
+export function beregnKopiRydding(args: {
+  eksisterende: Record<string, unknown>;
+  merget: Record<string, unknown>;
+  sendteFelt: readonly string[];
+  baseVedlegg: Record<string, readonly string[]> | undefined;
+  baseVedleggUrl: Record<string, string> | undefined;
+}): SlettetVedlegg[] {
+  const { eksisterende, merget, sendteFelt, baseVedlegg, baseVedleggUrl } = args;
+  if (!baseVedlegg || !baseVedleggUrl) return [];
+  const for_ = vedleggUrler(eksisterende);
+  const alleEtter = new Set([...samleVedlegg(merget).values()].flat());
+  const ut: SlettetVedlegg[] = [];
+  for (const feltId of sendteFelt) {
+    const kjent = new Set(baseVedlegg[feltId] ?? []);
+    for (const [id, etter] of vedleggUrler(merget[feltId])) {
+      if (!kjent.has(id)) continue;
+      const u0 = kanonisk(baseVedleggUrl[id]);
+      const foer = for_.get(id);
+      if (!u0 || !foer || !etter.originalUrl) continue;
+      if (foer.originalUrl !== etter.originalUrl) continue;
+      if (u0 === etter.url || u0 === etter.originalUrl) continue;
+      if (alleEtter.has(u0) || ut.some((r) => r.stier.includes(u0))) continue;
+      ut.push({ id, stier: [u0] });
+    }
+  }
+  return ut;
+}
+
+/** Slett `Image`-radene til ryddede kopier — bare på `fileUrl`, aldri på `vedleggId` (gjeldende rad). */
+export async function slettKopiBilderader(
+  tx: Prisma.TransactionClient,
+  dokument: { checklistId: string } | { taskId: string },
+  ryddet: SlettetVedlegg[],
+): Promise<number> {
+  if (ryddet.length === 0) return 0;
+  const res = await tx.image.deleteMany({
+    where: { ...dokument, fileUrl: { in: ryddet.flatMap((r) => r.stier) } },
+  });
+  return res.count;
+}
+
 /** Slett `Image`-radene for de slettede vedleggene i dette dokumentet (inne i transaksjonen). */
 export async function slettBilderader(
   tx: Prisma.TransactionClient,

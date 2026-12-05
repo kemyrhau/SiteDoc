@@ -6,7 +6,7 @@ import { byggEndringsloggInnslag, skrivEndringslogg } from "../services/endrings
 import { byggeplassFilterViaTegning } from "../services/byggeplassFilter";
 import { frysGrenseSnapshots } from "../services/grenseLagring";
 import { kollisjonsmerge, type Kollisjon } from "../services/kollisjonsmerge";
-import { beregnVedleggSletting, slettBilderader, slettVedleggFiler, byggReferansesjekk } from "../services/vedleggSletting";
+import { beregnVedleggSletting, beregnKopiRydding, slettBilderader, slettKopiBilderader, slettVedleggFiler, byggReferansesjekk } from "../services/vedleggSletting";
 import { router, protectedProcedure } from "../trpc/trpc";
 import { signerBilder, signerDataRad, signerDataRader, avvisForgiftetVedleggIData } from "../utils/vedleggSignering";
 import { berikMedMetadata } from "../services/dokumentMetadata";
@@ -903,6 +903,8 @@ export const oppgaveRouter = router({
         // Slett bilde: vedlegg-id-ene klienten kjente pr. sendt felt (også i tabellrader). Bare
         // disse kan slettes; uten feltet (eldre app) slettes ingenting (vedleggSletting.ts).
         baseVedlegg: z.record(z.string(), z.array(z.string().min(1)).max(1000)).optional(),
+        // Rydd pil-kopi: url-en klienten kjente pr. vedlegg (api.md § Sletting av bilde).
+        baseVedleggUrl: z.record(z.string(), z.string().min(1).max(2000)).optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -1096,6 +1098,8 @@ export const oppgaveRouter = router({
         const sletting = beregnVedleggSletting({ eksisterende, merget, sendteFelt: Object.keys(innData), baseVedlegg: input.baseVedlegg });
         merget = sletting.data;
         await slettBilderader(tx, { taskId: input.id }, sletting.slettede);
+        const ryddet = beregnKopiRydding({ eksisterende, merget, sendteFelt: Object.keys(innData), baseVedlegg: input.baseVedlegg, baseVedleggUrl: input.baseVedleggUrl });
+        await slettKopiBilderader(tx, { taskId: input.id }, ryddet);
 
         // Trinn 3 del B: frys kravsnapshot sidestilt med verdi på tallfelt (server-frys ved
         // lagring). Speiler sjekkliste.oppdaterData — samme delte helper.
@@ -1134,7 +1138,7 @@ export const oppgaveRouter = router({
         // Kollisjoner følger med som ekstra felt (klienten varsler skriveren).
         return {
           svar: Object.assign(signerDataRad(oppdatert) as object, { kollisjoner }),
-          slettede: sletting.slettede,
+          slettede: [...sletting.slettede, ...ryddet],
         };
       });
       // Etter commit: filene, bare når ingen refererer dem lenger.
