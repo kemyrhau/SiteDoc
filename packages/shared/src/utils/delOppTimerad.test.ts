@@ -52,6 +52,27 @@ describe("foreslaDelOppFordeling — Kenneth 2026-11-28 «Ja, begge»", () => {
     expect(Object.fromEntries(f.reiser.map((r) => [r.id, r.del]))).toEqual({ ut: 1, hjem: 0, "uten-foer": 1, "uten-etter": 0 });
   });
 
+  // Kenneth 2026-12-06 «fordeles etter tid»: ✂ bruker samme regel som «Del opp» av jobben.
+  it("(b) etter tid: reisen følger delen den starter i, også midt i dagen", () => {
+    const tre = [
+      { projectId: P, fraTid: "07:00", tilTid: "10:00", timer: 3 },
+      { projectId: P, fraTid: "10:00", tilTid: "13:00", timer: 3 },
+      { projectId: P, fraTid: "13:00", tilTid: "15:00", timer: 2 },
+    ];
+    const reiser = [
+      { id: "utFoer", retning: "ut", fraTid: "06:30" },
+      { id: "returMidt", retning: "retur", fraTid: "11:00" },
+      { id: "utMidt", retning: "ut", fraTid: "13:30" },
+      { id: "utenRetningMidt", retning: null, fraTid: "10:00" },
+      { id: "hjemEtter", retning: "retur", fraTid: "15:00" },
+      { id: "utenTid", retning: "ut", fraTid: null },
+    ];
+    const f = foreslaDelOppFordeling(tre, { ...koblet, reiser }, P);
+    expect(Object.fromEntries(f.reiser.map((r) => [r.id, r.del]))).toEqual({
+      utFoer: 0, returMidt: 1, utMidt: 2, utenRetningMidt: 1, hjemEtter: 2, utenTid: 0,
+    });
+  });
+
   it("maskin og vare går ikke til en del i et annet prosjekt", () => {
     const blandet = [deler[0]!, { ...deler[1]!, projectId: "p2" }];
     const f = foreslaDelOppFordeling(blandet, koblet, P);
@@ -158,6 +179,15 @@ describe("reiserForDelOpp (testfunn steg 2: reiser velges på prosjekt i dagskor
     const fri = rad("fri", "15:00", "15:10", { erReise: true });
     expect(ider(reiserForDelOpp(a, [arbUt, a, b, fri]))).toEqual(["arbUt"]);
     expect(ider(reiserForDelOpp(b, [arbUt, a, b, fri]))).toEqual(["fri"]);
+  });
+
+  it("etter tid (Kenneth 2026-12-06): reise midt i dagen hører til timeraden den starter i", () => {
+    const a = rad("a", "07:00", "11:00");
+    const b = rad("b", "12:00", "15:00");
+    const returMidt = rad("returMidt", "11:00", "11:30", { erReise: true, reiseRetning: "retur" });
+    const utMidt = rad("utMidt", "12:30", "12:45", { erReise: true, reiseRetning: "ut" });
+    expect(ider(reiserForDelOpp(a, [ut, a, returMidt, b, utMidt, hjem]))).toEqual(["ut", "returMidt"]);
+    expect(ider(reiserForDelOpp(b, [ut, a, returMidt, b, utMidt, hjem]))).toEqual(["utMidt", "hjem"]);
   });
 
   it("reise i annet prosjekt er ikke med; reiserad og rad uten prosjekt gir ingen", () => {

@@ -5,7 +5,8 @@
  * Kenneth 2026-11-28 «Ja, begge»:
  *  (a) maskintimer og vareantall fordeles forholdsmessig etter delenes timer — et forslag
  *      arbeideren kan justere. Tillegg og utlegg flyttes hele, forslaget er delen med flest timer.
- *  (b) reise ut følger delen som starter først, reise hjem delen som slutter sist.
+ *  (b) reise ut følger delen som starter først, reise hjem delen som slutter sist. Fra 2026-12-06
+ *      (Kenneth «fordeles etter tid»): reisen følger delen den starter i (`reiseDelEtterTid`).
  *
  * ÉN regel for server (`splittRadEier`), web og mobil (vinduet «Del opp», «Følger med»).
  *
@@ -111,10 +112,36 @@ function sisteDel(deler: readonly DelOppDel[]): number {
 }
 
 /**
- * (b) Reise ut → første del, reise hjem → siste del. Uten retning: starter reisen før første
- * del, er den en utreise; ellers en hjemreise (samme lesning som `velgReiseKort`).
+ * Reisen fordeles etter tid (Kenneth 2026-12-06: «fordeles etter tid»; 2026-11-30: «så slipper
+ * brukere å lære ny måte i ulike vinduer»). ÉN regel for «Del opp» av en jobb (`fordelVedDelJobb`),
+ * ✂ av en timerad (`foreslaDelOppFordeling`) og «Følger med» i dagskort-modus (`reiserForDelOpp`):
+ * reisen hører til delen den starter i — den seneste delen som starter senest ved reisens start.
+ * Starter reisen før alle delene, hører den til den første. Uten reisens eller delenes
+ * starttid → `null`, og kalleren følger retningen som før.
+ */
+export function reiseDelEtterTid(
+  deler: readonly { fraTid?: string | null }[],
+  reiseFraTid: string | null,
+): number | null {
+  if (!reiseFraTid) return null;
+  let tidligste = -1;
+  let eier = -1;
+  deler.forEach((d, i) => {
+    if (!d.fraTid) return;
+    if (tidligste < 0 || d.fraTid < deler[tidligste]!.fraTid!) tidligste = i;
+    if (d.fraTid <= reiseFraTid && (eier < 0 || d.fraTid > deler[eier]!.fraTid!)) eier = i;
+  });
+  if (tidligste < 0) return null;
+  return eier >= 0 ? eier : tidligste;
+}
+
+/**
+ * (b) Etter tid (`reiseDelEtterTid`). Uten klokkeslett: reise ut → første del, reise hjem →
+ * siste del; uten retning en hjemreise (samme lesning som `velgReiseKort`).
  */
 function delForReise(deler: readonly DelOppDel[], reise: { retning: string | null; fraTid: string | null }): number {
+  const etterTid = reiseDelEtterTid(deler, reise.fraTid);
+  if (etterTid !== null) return etterTid;
   if (reise.retning === "ut") return forsteDel(deler);
   if (reise.retning === "retur") return sisteDel(deler);
   const forste = deler[forsteDel(deler)]!;
@@ -272,9 +299,9 @@ const tidFor = (t: string | null) => t ?? "";
 /**
  * Dagskort-modus: reisene som hører til timeraden velges på PROSJEKT, ikke kort. En reise fra
  * eller til kontoret lagres uten byggeplass og havner da i eget kort (`velgReiseKort`), men
- * hører likevel til prosjektets arbeid. Reise ut hører til prosjektets første arbeidsrad, reise
- * hjem til den siste; uten retning: før første arbeid → første, ellers → siste (som
- * `velgReiseKort`). Har prosjektet flere timerader, vises reisen bare under raden den grenser
+ * hører likevel til prosjektets arbeid. Reisen hører til arbeidsraden den starter i
+ * (`reiseDelEtterTid`, Kenneth 2026-12-06); før første arbeid → første. Uten klokkeslett: reise ut
+ * → første arbeidsrad, hjem → siste; uten retning → siste (som `velgReiseKort`). Har prosjektet flere timerader, vises reisen bare under raden den grenser
  * til. Prosjektkort-modus bruker kortet (kalleren), ikke denne.
  */
 export function reiserForDelOpp(
@@ -292,6 +319,8 @@ export function reiserForDelOpp(
   return iProsjekt
     .filter((r) => r.id !== original.id && erReiseRad(r))
     .filter((r) => {
+      const etterTid = reiseDelEtterTid(arbeid, r.fraTid);
+      if (etterTid !== null) return arbeid[etterTid]!.id === original.id;
       const retning = r.erReise === true ? r.reiseRetning : r.arbeidReiseRetning;
       const eier =
         retning === "ut"

@@ -81,7 +81,8 @@ har `parentRadId` og historikk. Ingen variant-bytte trenger å røre noen av dem
    `delMengde`).
 2. **Riktig kort ved deling:** linjene plasseres i kortet der tiden deres hører hjemme, med `fordelVedDelJobb`
    (`packages/shared/src/utils/delOpp.ts:151`, samme regel som «Følger med»). Vare deles forholdsmessig; tillegg og
-   utlegg går hele til delen med flest timer; reise ut → A, retur → B. Maskin følger vinduet. Brukeren flytter bare
+   utlegg går hele til delen med flest timer; reisen går til delen den starter i (`reiseDelEtterTid`, Kenneth 2026-12-06
+   «fordeles etter tid»; uten starttid ut → A, retur → B). Maskin følger vinduet. Brukeren flytter bare
    det som er feil. Gjelder også attesteringen: § 8.22-svaret «maskin og
    varer blir i A» er opphevet.
 3. **Prosjekt og byggeplass** kan byttes på hvert kort.

@@ -117,4 +117,24 @@ describe("fordelVedDelJobb — punkt 2: linjene følger tiden", () => {
     const ut = f({ reiser: [{ id: "ut", retning: "ut", fraTid: "06:00" }, { id: "hjem", retning: "retur", fraTid: "15:00" }] });
     expect(ut.reiser).toEqual(["hjem"]);
   });
+
+  // Kenneth 2026-12-06 «fordeles etter tid»: reisen havner i kortet der tiden dens hører hjemme.
+  it("reise etter tid: ut før A → A, retur etter B → B, midt i dagen etter klokkeslettet", () => {
+    const ut = f({
+      reiser: [
+        { id: "utFoerA", retning: "ut", fraTid: "06:30" },
+        { id: "returEtterB", retning: "retur", fraTid: "15:00" },
+        { id: "returFoerKl", retning: "retur", fraTid: "10:30" },
+        { id: "utEtterKl", retning: "ut", fraTid: "12:00" },
+        { id: "utenRetningFoerKl", retning: null, fraTid: "09:00" },
+        { id: "utenRetningVedKl", retning: null, fraTid: "11:00" },
+      ],
+    });
+    expect(ut.reiser).toEqual(["returEtterB", "utEtterKl", "utenRetningVedKl"]);
+  });
+
+  it("reise uten starttid følger retningen som før", () => {
+    const ut = f({ reiser: [{ id: "ut", retning: "ut", fraTid: null }, { id: "hjem", retning: "retur", fraTid: null }] });
+    expect(ut.reiser).toEqual(["hjem"]);
+  });
 });

@@ -146,7 +146,9 @@ export type DelJobbFolger = {
  * samme regel som «Del opp» av en timerad (`foreslaDelOppFordeling`). En koblet linje følger
  * timeradens deler (rad helt i A → A, helt i B → B, krysset → timene i hver del); en linje uten
  * kobling følger jobbens deler. Vare deles forholdsmessig; tillegg og utlegg går hele til delen
- * med flest timer (A ved likhet); reise ut → første del, hjem → siste del. Maskin følger vinduet.
+ * med flest timer (A ved likhet). Reisen følger delen den starter i: før klokkeslettet → A, ved
+ * eller etter → B (`reiseDelEtterTid`, Kenneth 2026-12-06 «fordeles etter tid»); uten starttid ut →
+ * A, retur → B. Maskin følger vinduet.
  */
 export function fordelVedDelJobb(input: DelJobbFolgerInput): DelJobbFolger {
   const deler = (sheetTimerId: string | null): DelOppDel[] => {

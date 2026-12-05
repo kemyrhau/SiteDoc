@@ -810,6 +810,7 @@ export {
   validerDelOppFordeling,
   beregnDelOppFordeling,
   reiserForDelOpp,
+  reiseDelEtterTid,
 } from "./delOppTimerad";
 export type { DelOppDel, DelOppKoblet, DelOppFordeling, DelOppFeil, DelOppSedelRad } from "./delOppTimerad";
 export { fordelPauseVedSplitt, timerForSplittDeler } from "./splittPause";
