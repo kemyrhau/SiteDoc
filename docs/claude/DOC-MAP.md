@@ -40,6 +40,7 @@ sist_verifisert_mot_kode: 2026-05-16
 | Timeføring på telefonen — planen for likhet med web og GPS-veien som lager kort endres | `mobil-timeforing-plan.md` (skisser i `skisser-mobil-timeforing/`; registreringsvinduene § 9). Spørsmål til Kenneth fortsetter B-serien fra `web-timeforing/8-apne-sporsmal.md` |
 | Timer på telefonen — status mot web måles på nytt (vindu for vindu, tapte vedtak, forslag, spørsmål S-serien) | `mobil-timer-status.md` (rettes, ikke tilføyes; planen følger i `mobil-timeforing-plan.md`) |
 | Bildeannotering — lagringsmodell (original + lag uten utflatet JPEG), visningssteder for piler, overgang | `annotering-ett-bilde-plan.md` (plan; tegnemotoren og lag-formatet står i `shared-pakker.md` § annotering) |
+| Kvitteringer (utlegg og tillegg) — skanning, komprimering, PDF-vedlegg | `kvittering-skanning-vurdering.md` (vurdering; komprimeringen står i `apps/mobile/src/services/bilde.ts`) |
 | Lønnsgrupper i Timer (grupper pr. firma, «Gjelder lønnsgrupper», overtid innen gruppa) — spec eller Kenneths svar endres | `spec-lonnsgrupper.md` (🟡 spec, ikke bygget). Når en ordre er merget, føres det bygde i `timer.md` |
 | Timer/GPS/prosjekt-utredning (dag-flyt, T.8 m.fl.) | `timer-gps-prosjekt-utredning.md` |
 | PSI/§15-geofence-håndheving (nivåer, per firma/byggeplass) | `psi-geofence-handhevning-utredning.md` (🟡 parkert grunnlagsdok) |
