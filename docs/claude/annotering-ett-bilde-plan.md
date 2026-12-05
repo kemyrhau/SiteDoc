@@ -136,6 +136,8 @@ Visningsstedene bygges først. Bryteren som slutter å lage JPEG kommer sist, s�
 Gevinsten er ca. 20 % pr. befaring fra telefonen og mer fra PC. Pilene står likt på web, telefon, PDF og i eksporten.
 «Ferdig» blir raskere på telefonen. Kostnaden er én delt tegner og ti visningssteder, de fleste med samme komponent.
 
+**Vedtak, Kenneth 2026-12-05: «2 ja»** — svar JA på spørsmål 1 under. 🔴 Ikke bygget: A1–A6 bestilt hos w1 2026-12-05. Spørsmål 2 (slette gamle utflatede JPEG-er) er ikke besvart og tas opp etter A6.
+
 **SPØRSMÅL 1:** Skal et nytt annotert bilde lagres som originalen pluss laget, uten utflatet JPEG?
 - **Ja:** fra A6 lagres én fil pr. annotert bilde (ca. 3,4 MB spart pr. befaring med 40 bilder og 10 annotert). Pilene
   tegnes oppå originalen overalt. Gamle annoterte bilder vises som før. Det kan bli små forskjeller mellom editoren og
