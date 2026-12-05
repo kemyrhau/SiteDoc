@@ -34,7 +34,10 @@ export interface BildeVisningProps {
   crossOrigin?: "anonymous";
   /** Under bildet (bildesiden: metadata). */
   under?: ReactNode;
-  /** Nederst på skjermen (feltet: Annoter / Slett). */
+  /**
+   * Knapperad under bildet (feltet: Annoter / Slett) — egen rad med trygg bunnmarg, aldri over
+   * bildet eller helt i skjermkanten (runde 39 funn A).
+   */
   handlinger?: ReactNode;
   /**
    * Størrelse som før 2026-12-04 (Kontrollør-RETUR pkt 4): «felt» = sjekklistefeltets visning
@@ -50,11 +53,14 @@ export const STORRELSE = {
     bakgrunn: "bg-black/80",
     flate: "flex max-h-[90vh] max-w-[90vw] flex-col items-center",
     bilde: "max-h-[90vh] max-w-[90vw] rounded object-contain",
+    /** Med knapperad: inntil 90vh, men aldri inn i raden. */
+    bildeMedRad: "max-h-[min(90vh,calc(100vh-6rem))] max-w-[90vw] rounded object-contain",
   },
   bildeside: {
     bakgrunn: "bg-black/90",
     flate: "flex max-h-[85vh] max-w-[90vw] flex-col items-center",
     bilde: "max-h-[75vh] max-w-full object-contain",
+    bildeMedRad: "max-h-[75vh] max-w-full object-contain",
   },
 } as const;
 
@@ -123,25 +129,84 @@ export function BildeVisning({
 
   const zoomet = zoom && z.skala > 1;
   const knapp = "rounded-full bg-white/10 p-2 text-white hover:bg-white/20";
+  const bildeKl = handlinger ? kl.bildeMedRad : kl.bilde;
 
   return (
     <div
       ref={rotRef}
-      className={`fixed inset-0 z-50 flex items-center justify-center ${kl.bakgrunn}`}
+      className={`fixed inset-0 z-50 flex flex-col ${kl.bakgrunn}`}
       onClick={onLukk}
     >
-      <button onClick={(e) => { e.stopPropagation(); onLukk(); }} className={`absolute right-4 top-4 z-10 ${knapp}`} aria-label={t("bildevisning.lukk")}>
+      {/* Bildeflaten er klippet: et zoomet, dratt bilde kan aldri legge seg over knappene
+          (runde 39 steg 3). Kontrollene ligger etter bildet i DOM-en og på z-20. */}
+      <div data-bildeflate className="relative z-0 flex min-h-0 flex-1 items-center justify-center overflow-hidden">
+        <div className={kl.flate} onClick={(e) => e.stopPropagation()}>
+          {zoom ? (
+            <div ref={flateRef} className="flex max-w-full items-center justify-center">
+              <div
+                className="max-w-full"
+                style={{ transform: `translate(${z.x}px, ${z.y}px) scale(${z.skala})`, cursor: zoomet ? "grab" : "zoom-in" }}
+                onDoubleClick={(e) => {
+                  const p = punkt(e.clientX, e.clientY);
+                  settZ((f) => (f.skala > 1 ? UZOOMET : zoomMot(f, 2, p)));
+                }}
+                onPointerDown={(e) => {
+                  if (z.skala <= 1) return;
+                  draRef.current = { x: e.clientX, y: e.clientY };
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                }}
+                onPointerMove={(e) => {
+                  const d = draRef.current;
+                  if (!d) return;
+                  draRef.current = { x: e.clientX, y: e.clientY };
+                  settZ((f) => flytt(f, e.clientX - d.x, e.clientY - d.y));
+                }}
+                onPointerUp={() => { draRef.current = null; }}
+                onPointerCancel={() => { draRef.current = null; }}
+              >
+                <SignertBilde
+                  url={url}
+                  alt={alt}
+                  draggable={false}
+                  className={`${bildeKl} select-none`}
+                  crossOrigin={crossOrigin}
+                />
+              </div>
+            </div>
+          ) : (
+            <SignertBilde
+              url={url}
+              alt={alt}
+              className={bildeKl}
+              crossOrigin={crossOrigin}
+            />
+          )}
+          {under}
+        </div>
+      </div>
+
+      {handlinger && (
+        <div
+          data-knapperad
+          className="relative z-20 flex shrink-0 items-center justify-center gap-3 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {handlinger}
+        </div>
+      )}
+
+      <button onClick={(e) => { e.stopPropagation(); onLukk(); }} className={`absolute right-4 top-4 z-20 ${knapp}`} aria-label={t("bildevisning.lukk")}>
         <X className="h-5 w-5" />
       </button>
 
       {visTeller && antall > 0 && (
-        <span className="absolute left-1/2 top-5 z-10 -translate-x-1/2 text-sm text-white/80">
+        <span className="pointer-events-none absolute left-1/2 top-5 z-20 -translate-x-1/2 text-sm text-white/80">
           {t("bildevisning.teller", { n: indeks + 1, antall })}
         </span>
       )}
 
       {zoom && (
-        <div className="absolute left-4 top-4 z-10 flex gap-2" onClick={(e) => e.stopPropagation()}>
+        <div className="absolute left-4 top-4 z-20 flex gap-2" onClick={(e) => e.stopPropagation()}>
           <button onClick={() => settZ((f) => zoomMot(f, 1 / ZOOM_STEG))} disabled={!zoomet} className={`${knapp} disabled:opacity-40`} title={t("bildevisning.zoomUt")} aria-label={t("bildevisning.zoomUt")}>
             <ZoomOut className="h-5 w-5" />
           </button>
@@ -155,63 +220,14 @@ export function BildeVisning({
       )}
 
       {kanBla(indeks, antall, -1, rundt) && (
-        <button onClick={(e) => { e.stopPropagation(); bla(-1); }} className="absolute left-4 z-10 rounded-full bg-white/10 p-3 text-white hover:bg-white/20" aria-label={t("bildevisning.forrige")}>
+        <button onClick={(e) => { e.stopPropagation(); bla(-1); }} className="absolute left-4 top-1/2 z-20 -translate-y-1/2 rounded-full bg-white/10 p-3 text-white hover:bg-white/20" aria-label={t("bildevisning.forrige")}>
           <ChevronLeft className="h-6 w-6" />
         </button>
       )}
       {kanBla(indeks, antall, 1, rundt) && (
-        <button onClick={(e) => { e.stopPropagation(); bla(1); }} className="absolute right-4 z-10 rounded-full bg-white/10 p-3 text-white hover:bg-white/20" aria-label={t("bildevisning.neste")}>
+        <button onClick={(e) => { e.stopPropagation(); bla(1); }} className="absolute right-4 top-1/2 z-20 -translate-y-1/2 rounded-full bg-white/10 p-3 text-white hover:bg-white/20" aria-label={t("bildevisning.neste")}>
           <ChevronRight className="h-6 w-6" />
         </button>
-      )}
-
-      <div className={kl.flate} onClick={(e) => e.stopPropagation()}>
-        {zoom ? (
-          <div ref={flateRef} className="flex max-w-full items-center justify-center">
-            <div
-              className="max-w-full"
-              style={{ transform: `translate(${z.x}px, ${z.y}px) scale(${z.skala})`, cursor: zoomet ? "grab" : "zoom-in" }}
-              onDoubleClick={(e) => {
-                const p = punkt(e.clientX, e.clientY);
-                settZ((f) => (f.skala > 1 ? UZOOMET : zoomMot(f, 2, p)));
-              }}
-              onPointerDown={(e) => {
-                if (z.skala <= 1) return;
-                draRef.current = { x: e.clientX, y: e.clientY };
-                e.currentTarget.setPointerCapture(e.pointerId);
-              }}
-              onPointerMove={(e) => {
-                const d = draRef.current;
-                if (!d) return;
-                draRef.current = { x: e.clientX, y: e.clientY };
-                settZ((f) => flytt(f, e.clientX - d.x, e.clientY - d.y));
-              }}
-              onPointerUp={() => { draRef.current = null; }}
-            >
-              <SignertBilde
-                url={url}
-                alt={alt}
-                draggable={false}
-                className={`${kl.bilde} select-none`}
-                crossOrigin={crossOrigin}
-              />
-            </div>
-          </div>
-        ) : (
-          <SignertBilde
-            url={url}
-            alt={alt}
-            className={kl.bilde}
-            crossOrigin={crossOrigin}
-          />
-        )}
-        {under}
-      </div>
-
-      {handlinger && (
-        <div className="absolute bottom-6 z-10 flex items-center gap-3" onClick={(e) => e.stopPropagation()}>
-          {handlinger}
-        </div>
       )}
     </div>
   );

@@ -7,6 +7,8 @@
  * Android har ikke `onDismiss`, så der meldes det straks.
  */
 
+import { blaIndeks, kanBla, type BlaRetning } from "@sitedoc/shared";
+
 /** Indeks i visningen for et trykket bilde; `null` hvis id-en ikke er et bilde i lista. */
 export function visningsIndeks(bilder: readonly { id: string }[], id: string): number | null {
   const i = bilder.findIndex((b) => b.id === id);
@@ -55,4 +57,12 @@ export function hentAnnoterEtterLukk(husk: { current: string | null }): string |
   const id = husk.current;
   husk.current = null;
   return id;
+}
+
+/**
+ * ‹ › på telefonen (runde 39 funn B): neste indeks i retningen, eller `null` i enden. Stopper i
+ * endene som sveipet (ingen rundgang).
+ */
+export function pilIndeks(indeks: number, antall: number, retning: BlaRetning): number | null {
+  return kanBla(indeks, antall, retning, false) ? blaIndeks(indeks, antall, retning, false) : null;
 }

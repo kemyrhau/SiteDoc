@@ -15,6 +15,11 @@ export interface RapportObjektProps {
   verdi: unknown;
   onEndreVerdi: (verdi: unknown) => void;
   leseModus?: boolean;
+  /**
+   * Godkjent-lås (Kenneth-vedtak 2026-10-21) på vedlegg-tilbehøret — også for admin. Feltene får den
+   * via `FeltWrapper`; repeateren trenger den for radfeltenes vedlegg (runde 39 steg 5, BLD-020).
+   */
+  vedleggLaast?: boolean;
   prosjektId?: string;
   barneObjekter?: RapportObjekt[];
   /**

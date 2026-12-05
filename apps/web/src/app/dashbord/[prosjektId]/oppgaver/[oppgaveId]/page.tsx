@@ -1127,6 +1127,7 @@ export default function OppgaveDetaljSide() {
                     objekt={objekt}
                     verdi={feltVerdi.verdi}
                     onEndreVerdi={(v) => settVerdi(objekt.id, v)}
+                    vedleggLaast={vedleggLaast}
                     leseModus={verdiLeseModus}
                     prosjektId={params.prosjektId}
                     barneObjekter={barneObjekterMap.get(objekt.id)}

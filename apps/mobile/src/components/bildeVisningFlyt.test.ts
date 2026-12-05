@@ -10,6 +10,7 @@ import {
   trykkAnnoter,
   annoterEtterLukk,
   hentAnnoterEtterLukk,
+  pilIndeks,
 } from "./bildeVisningFlyt";
 
 // ORDRE 2026-12-04 «Bildevisning i sjekkliste» (telefon, Kontrollør-RETUR pkt 3).
@@ -41,6 +42,14 @@ function felt(os: string) {
 }
 
 describe("bildevisning (telefon) — flyt", () => {
+  it("‹ › blar ett bilde og stopper i endene (som sveipet)", () => {
+    expect(pilIndeks(0, 3, 1)).toBe(1);
+    expect(pilIndeks(1, 3, -1)).toBe(0);
+    expect(pilIndeks(2, 3, 1)).toBeNull();
+    expect(pilIndeks(0, 3, -1)).toBeNull();
+    expect(pilIndeks(0, 1, 1)).toBeNull();
+  });
+
   it("trykk på bilde 2 åpner visningen på bilde 2 («2 / 3»)", () => {
     expect(visningsIndeks(BILDER, "b")).toBe(1);
     expect(visningsIndeks(BILDER, "c")).toBe(2);
@@ -100,6 +109,9 @@ const vakter = {
   lukket: (k: string) => k.includes("const id = hentAnnoterEtterLukk(annoterEtterLukkRef);") && k.includes("onLukket={visningLukket}"),
   dismiss: (k: string) => k.includes("onDismiss={onDismissFor(Platform.OS, onLukket)}"),
   lukk: (k: string) => k.includes("lukkVisning(Platform.OS, onLukk, onLukket)") && k.includes("onRequestClose={lukk}"),
+  piler: (k: string) =>
+    k.includes("pilIndeks(gyldig, bilder.length, -1)") && k.includes("pilIndeks(gyldig, bilder.length, 1)") &&
+    k.includes("onPress={() => gaaTil(forrige)}") && k.includes("onPress={() => gaaTil(neste)}"),
   annoterKnapp: (k: string) => k.includes("onPress={() => trykkAnnoter(Platform.OS, aktiv.id, onAnnoter, onLukket)}"),
 };
 
@@ -111,6 +123,7 @@ describe("bildevisning (telefon) — kildevakter for flyten", () => {
     expect(vakter.dismiss(VISNING)).toBe(true);
     expect(vakter.lukk(VISNING)).toBe(true);
     expect(vakter.annoterKnapp(VISNING)).toBe(true);
+    expect(vakter.piler(VISNING)).toBe(true);
   });
 
   it("negativkontroll: mutanter gir rødt", () => {
@@ -118,6 +131,7 @@ describe("bildevisning (telefon) — kildevakter for flyten", () => {
       [FELT, FELT.replace("settVisningIndeks(visningsIndeks(bildeVedlegg, v.id));", "settVisningIndeks(0);"), vakter.aapning],
       [FELT, FELT.replace("annoterEtterLukk(id, annoterEtterLukkRef, settVisningIndeks)", "settAnnoteringBilde(id)"), vakter.annoter],
       [VISNING, VISNING.replace("onDismiss={onDismissFor(Platform.OS, onLukket)}", ""), vakter.dismiss],
+      [VISNING, VISNING.replace("onPress={() => gaaTil(neste)}", "onPress={() => undefined}"), vakter.piler],
       [VISNING, VISNING.replace("trykkAnnoter(Platform.OS, aktiv.id, onAnnoter, onLukket)", "onAnnoter(aktiv.id)"), vakter.annoterKnapp],
     ];
     for (const [kilde, m, vakt] of mutanter) {
