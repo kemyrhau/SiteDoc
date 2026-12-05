@@ -101,11 +101,10 @@ describe("bildekomprimering — felles parametere", () => {
       const les = (rel: string) => readFileSync(resolve(__dirname, "../../../../apps/mobile/src", rel), "utf8");
       const kall = /taBilde\(true, KVITTERING_KOMPRIMERING\) : await velgBilde\(true, KVITTERING_KOMPRIMERING\)/g;
       expect(les("components/timer-detalj/TilleggSeksjon.tsx").match(kall)?.length).toBe(1);
-      // Utlegg: lagret rad og ny rad går begge via `hentKvittering` (ett kall, PDF-ordren 2026-12-05).
-      const utlegg = les("components/timer-detalj/UtleggSeksjon.tsx");
-      expect(utlegg.match(kall)?.length).toBe(1);
-      expect(utlegg.match(/await hentKvittering\(kilde, t\)/g)?.length).toBe(2);
-      for (const f of ["components/timer-detalj/TilleggSeksjon.tsx", "components/timer-detalj/UtleggSeksjon.tsx"]) {
+      // Utlegg: lagret rad og ny rad går begge via `services/hentKvittering.ts` (ett kall, PDF-ordren 2026-12-05).
+      expect(les("services/hentKvittering.ts").match(kall)?.length).toBe(1);
+      expect(les("components/timer-detalj/UtleggSeksjon.tsx").match(/await hentKvittering\(kilde, t\)/g)?.length).toBe(2);
+      for (const f of ["components/timer-detalj/TilleggSeksjon.tsx", "components/timer-detalj/UtleggSeksjon.tsx", "services/hentKvittering.ts"]) {
         expect(les(f)).not.toMatch(/taBilde\(\)|velgBilde\(\)/);
       }
       expect(les("components/rapportobjekter/FeltDokumentasjon.tsx")).not.toContain("KVITTERING_KOMPRIMERING");
