@@ -16,7 +16,8 @@ interface KameraModalProps {
    *  eller null hvis noe feilet. */
   onBilde: (uri: string) => Promise<{ vedleggId: string; uri: string } | null>;
   /** Annoterer et bilde tatt i økta — erstatter vedlegget ikke-destruktivt (samme vedleggId). */
-  onAnnoterBilde: (vedleggId: string, annotertUri: string, lag?: AnnoteringsLag) => Promise<void>;
+  /** `annotertUri` bare når en utflatet JPEG ble laget (gammel modell); ellers bare laget (A6). */
+  onAnnoterBilde: (vedleggId: string, lag: AnnoteringsLag, annotertUri?: string) => Promise<void>;
   onLukk: () => void;
 }
 
@@ -193,17 +194,18 @@ export function KameraModal({ synlig, onBilde, onAnnoterBilde, onLukk }: KameraM
   // Del 2: «Ferdig» i annoteringen → erstatt vedlegget ikke-destruktivt, oppdater miniatyren
   // til den annoterte versjonen og gå tilbake til kameraet.
   const håndterAnnoterFerdig = useCallback(
-    async (annotertUri: string, lag: AnnoteringsLag) => {
+    async (lag: AnnoteringsLag, annotertUri?: string) => {
       const mål = annoterMål;
       settAnnoterMål(null);
       if (!mål || !kanAnnoteres(mål)) return;
       settØktBilder((prev) =>
         prev.map((b) =>
-          b.nokkel === mål.nokkel ? { ...b, uri: annotertUri, annotert: true, lag } : b,
+          // Ny modell (A6): miniatyren beholder originalen og laget tegnes oppå.
+          b.nokkel === mål.nokkel ? { ...b, uri: annotertUri ?? b.uri, annotert: true, lag } : b,
         ),
       );
       try {
-        await onAnnoterBilde(mål.vedleggId, annotertUri, lag);
+        await onAnnoterBilde(mål.vedleggId, lag, annotertUri);
       } catch (e) {
         console.error("Annoter kamerabilde feilet:", e);
       }

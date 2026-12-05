@@ -64,7 +64,11 @@ interface BildeAnnoteringProps {
   /** Lagret lag (redigerbar annotering, 2026-10-28): objektene legges på `bildeUri` (originalen)
    *  og kan velges, flyttes, endres og slettes. Uten lag: tegn oppå bildet som før. */
   lag?: AnnoteringsLag;
-  onFerdig: (annotertBildeUri: string, lag: AnnoteringsLag) => void;
+  /** Be motoren om en utflatet JPEG (gammel modell, `trengerMobilJpeg`). Ellers gir Ferdig bare
+   *  laget — én fil pr. annotert bilde (A6). */
+  medJpeg?: boolean;
+  /** Laget, og stien til den utflatede JPEG-en når `medJpeg`. */
+  onFerdig: (lag: AnnoteringsLag, annotertBildeUri?: string) => void;
   /** Hvilken query bildets signerte URL kommer fra — fornyelsen invaliderer bare den. */
   fornyKilde: FornyKilde;
   onAvbryt: () => void;
@@ -83,7 +87,7 @@ const VERKTOYER: { id: Verktoy; ikon: typeof ArrowUpRight; labelKey: string }[] 
   { id: "text", ikon: Type, labelKey: "annotering.verktoy.tekst" },
 ];
 
-export function BildeAnnotering({ bildeUri, lag, onFerdig, onAvbryt, fornyKilde }: BildeAnnoteringProps) {
+export function BildeAnnotering({ bildeUri, lag, medJpeg = false, onFerdig, onAvbryt, fornyKilde }: BildeAnnoteringProps) {
   const { t } = useTranslation();
   const insets = useModalInnsetter();
   const { height: vindusHoyde } = useWindowDimensions();
@@ -224,6 +228,9 @@ export function BildeAnnotering({ bildeUri, lag, onFerdig, onAvbryt, fornyKilde 
         } else if (data.type === "bildeFeil") {
           // Bildet lot seg ikke dekode i WebView-en — aldri et stille svart lerret.
           settBildeStatus("feil");
+        } else if (data.type === "ferdig" && data.lag && !data.dataUrl) {
+          // Én fil pr. annotert bilde (A6): bare laget — ingen fil skrives.
+          onFerdig(data.lag as AnnoteringsLag);
         } else if (data.type === "ferdig" && data.dataUrl) {
           // Dev-logg av eksportstørrelse + tid (orkestrator iv) — gir Kenneths telefontest tall.
           if (__DEV__) {
@@ -238,7 +245,7 @@ export function BildeAnnotering({ bildeUri, lag, onFerdig, onAvbryt, fornyKilde 
           await FileSystem.writeAsStringAsync(filsti, base64Data, {
             encoding: FileSystem.EncodingType.Base64,
           });
-          onFerdig(filsti, data.lag as AnnoteringsLag);
+          onFerdig(data.lag as AnnoteringsLag, filsti);
         } else if (data.type === "scrollKorrigert") {
           // Frys-fiks (RETUR 5965e37b): WKWebView forsøkte å scrolle lerretet ved tastaturet;
           // scroll-pinnen tilbakestilte det. Dev-signal gir Kenneths telefontest en bekreftelse.
@@ -278,7 +285,7 @@ export function BildeAnnotering({ bildeUri, lag, onFerdig, onAvbryt, fornyKilde 
           onPress={() => {
             if (!erKlar || lagrer) return;
             settLagrer(true);
-            sendMelding({ type: "lagre" });
+            sendMelding({ type: "lagre", medJpeg });
           }}
           disabled={!erKlar || lagrer}
           hitSlop={16}

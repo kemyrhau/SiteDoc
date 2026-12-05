@@ -21,7 +21,7 @@ import { annoterEtterLukk, hentAnnoterEtterLukk, visningsIndeks } from "../bilde
 import { TegningsSkjermbilde } from "../TegningsSkjermbilde";
 import { useProsjekt } from "../../kontekst/ProsjektKontekst";
 import { AUTH_CONFIG } from "../../config/auth";
-import { annoteringsApning, byggKameraAnnotering, byggMobilAnnotering, erstattetVedlegg, forrigeKopiUrl, type AnnoteringsFelter } from "../../lib/annoteringLagring";
+import { annoteringsApning, byggKameraAnnotering, byggMobilAnnotering, byggNyModellAnnotering, erstattetVedlegg, forrigeKopiUrl, trengerMobilJpeg, type AnnoteringsFelter } from "../../lib/annoteringLagring";
 import { miniatyrKilde } from "../../lib/miniatyrKilde";
 
 // Et vedlegg med lokal URL er ikke lastet opp ennå (køen har ikke gitt det en
@@ -183,19 +183,27 @@ export function FeltDokumentasjon({
     [håndterBilde],
   );
 
-  // Del 2/3 (kamera): annoterer brukeren et bilde inne i kameraet, erstattes vedlegget
-  // ikke-destruktivt via SAMME vei som annoterings-modalen (onErstattVedlegg + kø med
-  // samme vedleggId). Kappløp-vernet i opplastingskøen sikrer at annoteringen vinner selv
-  // om originalen ennå ikke er ferdig opplastet.
+  // Del 2/3 (kamera): annoterer brukeren et bilde inne i kameraet, lagres laget via SAMME vei
+  // som annoterings-modalen (onErstattVedlegg). Ny modell (A6): ingen fil og ingen kø. Gammel
+  // modell (annotertUri finnes): kø med samme vedleggId, der kappløp-vernet sikrer at
+  // annoteringen vinner selv om originalen ennå ikke er ferdig opplastet.
   // Funn 1c (telefontest 2026-10-29): laget og originalen lagres som i skjemaet (byggKameraAnnotering,
   // testet). Vedlegget leses fra ref — callbacken skal være stabil så KameraModal ikke re-rendres.
   const håndterAnnoterKameraBilde = useCallback(
-    async (vedleggId: string, annotertUri: string, lag?: AnnoteringsLag) => {
+    async (vedleggId: string, lag: AnnoteringsLag, annotertUri?: string) => {
       if (!onErstattVedlegg) return;
+      const v = vedleggRef.current.find((x) => x.id === vedleggId);
+      if (!annotertUri) {
+        // Én fil pr. annotert bilde (A6): ingen ny fil og ingen køoppføring — fotoets egen
+        // oppføring tar originalen opp, og laget følger feltet til serveren.
+        if (!v) return;
+        const { url, felter } = byggNyModellAnnotering(v, lag);
+        onErstattVedlegg(vedleggId, url, v.filnavn, felter);
+        return;
+      }
       const filnavn = `annotert_${Date.now()}.jpg`;
       const lokalSti = await lagreLokaltBilde(annotertUri, filnavn);
-      const v = vedleggRef.current.find((x) => x.id === vedleggId);
-      const { felter, beholdLokalSti } = byggKameraAnnotering(v, lokalSti, lag);
+      const { felter, beholdLokalSti } = byggKameraAnnotering(v, lag);
       // Rydd pil-kopi: forrige utflatede kopi (rå server-url, ikke originalen) — køen sender den.
       const forrigeUrl = forrigeKopiUrl(v, v ? erstattetVedlegg(v, lokalSti, filnavn, felter) : undefined);
       onErstattVedlegg(vedleggId, lokalSti, filnavn, felter);
@@ -625,9 +633,21 @@ export function FeltDokumentasjon({
             // levende, så en rå URL byttes med den signerte når data er hentet på nytt.
             bildeUri={valgtVedlegg ? annoteringsApning(valgtVedlegg).kilde : annoteringBilde}
             lag={valgtVedlegg ? annoteringsApning(valgtVedlegg).lag : undefined}
+            medJpeg={valgtVedlegg ? trengerMobilJpeg(valgtVedlegg) : false}
             fornyKilde="dokument"
-            onFerdig={async (annotert, lag) => {
+            onFerdig={async (lag, annotert) => {
               settAnnoteringBilde(null);
+              if (!annotert) {
+                // Én fil pr. annotert bilde (A6): ingen ny fil og ingen køoppføring. Originalen
+                // er bildet; laget følger feltet til serveren (en lokal original tas opp av sin
+                // egen køoppføring først, `harLokaltVedlegg`).
+                if (valgtVedlegg && valgtVedleggId && onErstattVedlegg) {
+                  const { url, felter } = byggNyModellAnnotering(valgtVedlegg, lag);
+                  onErstattVedlegg(valgtVedleggId, url, valgtVedlegg.filnavn, felter);
+                }
+                settValgtVedleggId(null);
+                return;
+              }
               if (valgtVedlegg && valgtVedleggId && onErstattVedlegg) {
                 // Erstatt original med annotert bilde (unngår duplikat). .jpg — annoteringen
                 // eksporteres nå som JPEG (annoterings-html.ts), ikke PNG (BACKLOG-772).
@@ -635,7 +655,7 @@ export function FeltDokumentasjon({
                 const lokalSti = await lagreLokaltBilde(annotert, filnavn);
                 // Laget + originalen lagres som på web; en lokal original (ikke oppe ennå) holdes i
                 // køen og blir originalUrl når den er lastet opp.
-                const { felter, beholdLokalSti } = byggMobilAnnotering(valgtVedlegg, lokalSti, lag);
+                const { felter, beholdLokalSti } = byggMobilAnnotering(valgtVedlegg, lag);
                 const forrigeUrl = forrigeKopiUrl(valgtVedlegg, erstattetVedlegg(valgtVedlegg, lokalSti, filnavn, felter));
                 onErstattVedlegg(valgtVedleggId, lokalSti, filnavn, felter);
                 // Legg i opplastingskø med samme vedlegg-ID

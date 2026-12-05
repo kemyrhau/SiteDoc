@@ -47,7 +47,7 @@ rapport (`TERMINALE_DOKUMENTSTATUSER` = approved/closed/cancelled) kan vedlegg I
 annoteres/erstattes/slettes, **heller ikke av admin**. Godkjent er strengere enn sendt; endring
 krever Gjenåpne. Håndheving i to lag: **server** (`oppgave`/`sjekkliste.oppdaterData` avviser
 vedlegg-endring via `vedleggEndret`; `settVedleggUrl` avviser nytt vedlegg / filnavn-endring via
-`finnVedleggFilnavn`), **klient** (`vedleggLaast`-prop til `FeltWrapper` → tilbehør-lesemodus; egen
+`finnVedleggFilnavn`; fra A6 2026-12-05 ser `vedleggSignatur` også `annotering`, så et nytt lag på samme fil avvises), **klient** (`vedleggLaast`-prop til `FeltWrapper` → tilbehør-lesemodus; egen
 fra `leseModus` som admin omgår). Topp-nivå-vedlegg dekkes på alle fire flater. Repeater-nestede
 vedlegg dekkes av serveren og, fra 2026-12-05 (runde 39 steg 5), også i klienten på web og telefon:
 sidene sender `vedleggLaast` til rendereren → `RepeaterObjekt` → radfeltenes tilbehør (vakter
