@@ -575,6 +575,8 @@ export function useSjekklisteSkjema(sjekklisteId: string, rettighetInput?: Retti
         });
         // Avanser basis for sendte felt til det som faktisk ble sendt.
         for (const id of sendteIder) {
+          // Id-er som forlater basisen (slettet her og sendt), forblir kjente: en eldre henting tar dem ikke inn igjen (gate F).
+          for (const v of vedleggBasisRef.current.ider[id] ?? []) kjenteVedleggRef.current.add(v);
           basisRef.current[id] = data[id];
           vedleggBasisRef.current.ider[id] = vedleggIder(data[id]);
           Object.assign(vedleggBasisRef.current.urler, vedleggUrler(data[id]));

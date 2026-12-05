@@ -74,7 +74,7 @@ const ider = (v: unknown) => ((v as { id: string }[] | undefined) ?? []).map((x)
 const celleIder = (fv: { verdi: unknown }) =>
   ider((fv.verdi as { felter: Record<string, { vedlegg: unknown }> }[])[0]?.felter[C]?.vedlegg);
 const sendt = () =>
-  mutateAsync.mock.calls.map((k) => k[0] as { data: Record<string, { vedlegg: unknown }>; baseVedlegg: Record<string, string[]>; baseVedleggUrl?: Record<string, string> });
+  mutateAsync.mock.calls.map((k) => k[0] as { data: Record<string, { vedlegg: unknown }>; base: Record<string, unknown>; baseVedlegg: Record<string, string[]>; baseVedleggUrl?: Record<string, string> });
 
 async function last(bruk: () => Felles) {
   tilstand.data = dokument([bilde("v1")], []);
@@ -146,5 +146,16 @@ describe.each(HOOKS)("%s på web: åpent skjema henter bilder andre har lagret",
     await act(async () => { slipp(); await vi.runAllTimersAsync(); });
     await annenOktLagrer(rerender); // invalideringen etter lagringen henter på nytt
     expect(ider(result.current.hentFeltVerdi(A).vedlegg)).toEqual(["v1", "web"]);
+  });
+
+  it("6. cellebilde hentet inn, så endres tabellen: base for tabellen er serverens verdi (gate F)", async () => {
+    const { result, rerender } = await last(bruk);
+    await annenOktLagrer(rerender);
+    const rader = result.current.hentFeltVerdi(R).verdi as unknown[];
+    act(() => result.current.settVerdi(R, [...rader, { _radId: "r2", felter: {} }]));
+    await kjor();
+    const s = sendt().at(-1)!;
+    const server = (tilstand.data as { data: Record<string, { verdi: unknown }> }).data[R]!.verdi;
+    expect(s.base[R]).toEqual(server);
   });
 });

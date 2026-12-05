@@ -87,6 +87,9 @@ function dokument(aVedlegg: unknown[], radVedlegg: unknown[]) {
 }
 
 type Felles = Pick<ReturnType<typeof useSjekklisteSkjema>, "hentFeltVerdi" | "settVerdi" | "settKommentar" | "fjernVedlegg">;
+const lokalSti = (id: string) => `file:///data/sitedoc-bilder/${id}.jpg`;
+const lokalBilde = (id: string) => ({ id, type: "bilde", filnavn: `${id}.jpg`, url: lokalSti(id) });
+type MedLeggTil = Felles & { leggTilVedlegg: (id: string, v: never) => void };
 const HOOKS: [string, () => Felles][] = [
   ["sjekkliste", () => useSjekklisteSkjema("d1")],
   ["oppgave", () => useOppgaveSkjema("d1")],
@@ -117,7 +120,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-describe.each(HOOKS)("%s på telefonen: åpent skjema henter bilder andre har lagret", (_n, bruk) => {
+describe.each(HOOKS)("%s på telefonen: åpent skjema henter bilder andre har lagret", (type, bruk) => {
   it("🔴 1. bildet dukker opp i urørt felt og urørt tabellcelle; kladden får rå url og kjent basis", async () => {
     const { result, rerender, unmount } = await renderHook(bruk);
     await annenOktLagrer(rerender);
@@ -176,6 +179,33 @@ describe.each(HOOKS)("%s på telefonen: åpent skjema henter bilder andre har la
     await act(async () => { slipp(); await vi.runAllTimersAsync(); });
     await annenOktLagrer(rerender); // invalideringen etter lagringen henter på nytt
     expect(ider(result.current.hentFeltVerdi(A).vedlegg)).toEqual(["v1", "web"]);
+    await unmount();
+  });
+
+  it("🔴 6. bilde lastet opp i økta, slettet og sendt, kommer ikke tilbake fra en eldre henting (gate F)", async () => {
+    tilstand.data = dokument([], []);
+    const { result, rerender, unmount } = await renderHook(bruk as () => MedLeggTil);
+    await act(async () => result.current.leggTilVedlegg(A, lokalBilde("v2") as never));
+    await kjor();
+    await act(async () => { tilstand.callback?.("d1", type, A, "v2", "/uploads/privat/v2.jpg", { lokalSti: lokalSti("v2"), hendelse: "fullfort" }); });
+    await act(async () => result.current.fjernVedlegg(A, "v2"));
+    await kjor();
+    expect(sendt().filter((s) => A in s.data).at(-1)?.baseVedlegg[A]).toEqual(["v2"]);
+    // Eldre henting (startet før serveren slettet v2) kommer fram etter lagringen.
+    tilstand.data = dokument([bilde("v2")], []);
+    tilstand.oppdatert += 1;
+    await rerender();
+    await act(async () => {});
+    expect(ider(result.current.hentFeltVerdi(A).vedlegg)).toEqual([]);
+    await unmount();
+  });
+
+  it("7. felt med lokalt vedlegg (file://) røres ikke av hentingen", async () => {
+    const { result, rerender, unmount } = await renderHook(bruk as () => MedLeggTil);
+    await act(async () => result.current.leggTilVedlegg(A, lokalBilde("v3") as never));
+    await kjor();
+    await annenOktLagrer(rerender);
+    expect(ider(result.current.hentFeltVerdi(A).vedlegg)).toEqual(["v1", "v3"]);
     await unmount();
   });
 });

@@ -569,6 +569,8 @@ export function useOppgaveSkjema(oppgaveId: string, rettighetInput?: RettighetIn
             baseVedleggUrl: byggBaseVedleggUrl(baseVedleggFor(sendteIder, vedleggBasisRef.current.ider), vedleggBasisRef.current.urler),
           });
           for (const id of sendteIder) {
+            // Id-er som forlater basisen (slettet her og sendt), forblir kjente: en eldre henting tar dem ikke inn igjen (gate F).
+            for (const v of vedleggBasisRef.current.ider[id] ?? []) kjenteVedleggRef.current.add(v);
             basisRef.current[id] = data[id];
             vedleggBasisRef.current.ider[id] = vedleggIder(data[id]);
               Object.assign(vedleggBasisRef.current.urler, vedleggUrler(data[id]));
