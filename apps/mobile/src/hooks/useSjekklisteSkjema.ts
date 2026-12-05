@@ -11,7 +11,7 @@ import { useAuth } from "../providers/AuthProvider";
 import { samleSignerteVedleggUrler, resolveSignerteUrler } from "../utils/signerteUrler";
 import { avvisningsVarsel, klassifiserLagreFeil, type AvvisningsVarsel } from "../utils/lagreFeil";
 import { lagreDokumentSpeil, hentDokumentSpeil } from "../services/dokumentSpeil";
-import { utledDokumentRettighet, nesteBildeNr, nummererRepeaterBilder, sammenstillMedLokaleVedlegg, erObjektSynlig, løsKollisjonsVerdi, velgDokumentVisning } from "@sitedoc/shared";
+import { utledDokumentRettighet, nesteBildeNr, nummererRepeaterBilder, sammenstillMedLokaleVedlegg, erObjektSynlig, løsKollisjonsVerdi, velgDokumentVisning, byggBaseVedlegg } from "@sitedoc/shared";
 import { erstattetVedlegg, type AnnoteringsFelter } from "../lib/annoteringLagring";
 import { anvendOpplasting } from "../lib/originalOpplasting";
 import { lagreUtvalg } from "../lib/lagreUtvalg";
@@ -498,6 +498,8 @@ export function useSjekklisteSkjema(sjekklisteId: string, rettighetInput?: Retti
           id: sjekklisteId,
           data: utenLokale,
           base,
+          // Slett bilde: vedleggene vi kjente pr. felt — serveren sletter bare disse (api.md).
+          baseVedlegg: byggBaseVedlegg(sendteIder, (id) => basisRef.current[id]),
         });
         // Avanser basis for sendte felt til det som faktisk ble sendt.
         for (const id of sendteIder) basisRef.current[id] = data[id];

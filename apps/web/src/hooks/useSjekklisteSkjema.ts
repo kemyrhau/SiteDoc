@@ -4,7 +4,7 @@ import { useState, useCallback, useRef, useMemo, useEffect } from "react";
 import { trpc } from "@/lib/trpc";
 import type { FeltVerdi, Vedlegg, RapportObjekt, Tilfoyelse } from "@/components/rapportobjekter/typer";
 import { TOM_FELTVERDI } from "@/components/rapportobjekter/typer";
-import { utledDokumentRettighet, nesteBildeNr, nummererRepeaterBilder, erObjektSynlig, løsKollisjonsVerdi, raaUploadsSti, raaVedleggIData } from "@sitedoc/shared";
+import { utledDokumentRettighet, nesteBildeNr, nummererRepeaterBilder, erObjektSynlig, løsKollisjonsVerdi, raaUploadsSti, raaVedleggIData, vedleggIder } from "@sitedoc/shared";
 import type { DokumentRettighet } from "@sitedoc/shared";
 import type { RettighetInput } from "./useOppgaveSkjema";
 
@@ -70,6 +70,9 @@ export function useSjekklisteSkjema(sjekklisteId: string, rettighetInput?: Retti
   // `base` slik at serveren kan skille «endret av meg» fra «klobber en annens ferske verdi».
   const endredeRef = useRef<Set<string>>(new Set());
   const basisRef = useRef<Record<string, unknown>>({});
+  // Slett bilde: vedlegg-id-ene pr. felt ved siste synk (`baseVedlegg`) — serveren sletter bare
+  // et vedlegg vi kjente og fjernet, aldri et en annen la til (api.md § Sletting av bilde).
+  const basisVedleggRef = useRef<Record<string, string[]>>({});
   const [sisteKollisjoner, settSisteKollisjoner] = useState<{ feltId: string }[]>([]);
 
   const utils = trpc.useUtils();
@@ -120,6 +123,9 @@ export function useSjekklisteSkjema(sjekklisteId: string, rettighetInput?: Retti
     // Basis = server-synket verdi pr. felt; ingen felt er «endret» ved init.
     basisRef.current = Object.fromEntries(
       Object.entries(initialisert).map(([id, fv]) => [id, fv.verdi ?? null]),
+    );
+    basisVedleggRef.current = Object.fromEntries(
+      Object.entries(initialisert).map(([id, fv]) => [id, vedleggIder(fv)]),
     );
     endredeRef.current = new Set();
   }, [sjekkliste, alleObjekter, erInitialisert]);
@@ -206,7 +212,9 @@ export function useSjekklisteSkjema(sjekklisteId: string, rettighetInput?: Retti
     settLagreStatus("lagrer");
 
     try {
-      const res = await oppdaterDataMutasjon.mutateAsync({ id: sjekklisteId, data, base });
+      const baseVedlegg = Object.fromEntries(sendt.map((id) => [id, basisVedleggRef.current[id] ?? []]));
+      const res = await oppdaterDataMutasjon.mutateAsync({ id: sjekklisteId, data, base, baseVedlegg });
+      for (const id of sendt) basisVedleggRef.current[id] = vedleggIder(data[id]);
       // Avanser basis til det som faktisk ble sendt (felt endret under flight er re-dirty).
       for (const id of sendt) basisRef.current[id] = sendtVerdier[id];
 
