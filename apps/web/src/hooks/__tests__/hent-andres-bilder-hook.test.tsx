@@ -5,6 +5,7 @@
  * lastes, serveren får et bilde fra en annen økt, queryen henter på nytt (fokus/refetch).
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { StrictMode, useEffect, useState } from "react";
 import { renderHook, act } from "@testing-library/react";
 
 const mutateAsync = vi.fn(async (_input: unknown) => ({}));
@@ -157,5 +158,64 @@ describe.each(HOOKS)("%s på web: åpent skjema henter bilder andre har lagret",
     const s = sendt().at(-1)!;
     const server = (tilstand.data as { data: Record<string, { verdi: unknown }> }).data[R]!.verdi;
     expect(s.base[R]).toEqual(server);
+  });
+});
+
+// Runde 41 steg 7 (Kenneth: «jeg sletter bildet -> da skal alle tilhørende bilder slettes fra server» —
+// et bilde brukeren ikke slettet, slettes aldri). Next 14 App Router kjører React Strict Mode i dev, som
+// kaller state-updatere to ganger: innhentingen må vise bildet OG bare føre det i basisen når det vises.
+describe.each(HOOKS)("%s på web i Strict Mode: innhentet bilde vises og slettes aldri", (_n, bruk) => {
+  // Som siden: komponenten har annen state som oppdateres i samme effekt-runde FØR skjema-hooken.
+  // Da har fiberen ventende oppdateringer, React regner ikke updateren ut på forhånd («eager»), og
+  // Strict Mode kjører den to ganger under render.
+  function useSomSiden() {
+    const [, settTeller] = useState(0);
+    const data = tilstand.data;
+    useEffect(() => settTeller((n) => n + 1), [data]);
+    return bruk();
+  }
+  async function lastStreng() {
+    tilstand.data = dokument([bilde("v1")], []);
+    const h = renderHook(useSomSiden, { wrapper: StrictMode as never });
+    await act(async () => {});
+    return h;
+  }
+  // Ingen lagring sender i baseVedlegg et bilde som mangler i data uten at brukeren slettet det.
+  const ingenUtilsiktetSletting = (slettetAvBruker: string[] = []) => {
+    for (const s of sendt()) {
+      for (const [id, base] of Object.entries(s.baseVedlegg)) {
+        const sendte = ider(s.data[id]?.vedlegg);
+        expect(base.filter((v) => !sendte.includes(v) && !slettetAvBruker.includes(v))).toEqual([]);
+      }
+    }
+  };
+
+  it("🔴 a. innhentet bilde vises i skjemaets verdi", async () => {
+    const { result, rerender } = await lastStreng();
+    await annenOktLagrer(rerender);
+    expect(ider(result.current.hentFeltVerdi(A).vedlegg)).toEqual(["v1", "web"]);
+    expect(celleIder(result.current.hentFeltVerdi(R))).toEqual(["webR"]);
+  });
+
+  it("🔴 b. samme felt endres i tekst etter innhentingen — bildet står etter lagring", async () => {
+    const { result, rerender } = await lastStreng();
+    await annenOktLagrer(rerender);
+    act(() => result.current.settVerdi(A, "tekst fra A"));
+    await kjor();
+    const s = sendt().at(-1)!;
+    expect(ider(s.data[A]?.vedlegg)).toEqual(["v1", "web"]);
+    ingenUtilsiktetSletting();
+  });
+
+  it("c. samme forløp uten innhenting (stale fane) — baseVedlegg nevner aldri bildet A ikke kjente", async () => {
+    // Serveren har «web», men A har ikke hentet på nytt. A kjenner bare v1, så baseVedlegg er [v1] og
+    // serveren lar ukjente vedlegg stå (oppdaterData: «vedlegg klienten ikke kjente står», 5c8cf4f9).
+    const { result } = await lastStreng();
+    act(() => result.current.settVerdi(A, "tekst fra A"));
+    await kjor();
+    const s = sendt().at(-1)!;
+    expect(s.baseVedlegg[A]).toEqual(["v1"]);
+    expect(ider(s.data[A]?.vedlegg)).toEqual(["v1"]);
+    ingenUtilsiktetSletting();
   });
 });

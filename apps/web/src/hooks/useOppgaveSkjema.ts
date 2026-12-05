@@ -180,27 +180,41 @@ export function useOppgaveSkjema(oppgaveId: string, rettighetInput?: RettighetIn
   // ellers fikk et utløpt radbilde aldri fersk signatur og Annoter feilet (runde 40 steg 5).
   useEffect(() => {
     const serverData = (oppgave?.data ?? {}) as Record<string, unknown>;
+    // Bilder andre har lagret i et felt brukeren ikke har endret, tas inn (Kenneth 2026-12-05:
+    // «bildene dukker opp i felt du ikke har endret selv»). Basisen følger med, så neste
+    // lagring av feltet kjenner bildet og aldri sletter det. Regnes ut HER og ikke i
+    // state-updateren: React kan kjøre en updater to ganger (Strict Mode i dev, avbrutt render),
+    // og andre gang kjente refene bildet allerede — skjemaet viste det ikke, mens basisen hadde
+    // det, og neste lagring slettet bildet fra serveren (runde 41 steg 7).
+    const kilde = feltVerdierRef.current;
+    const kjenteFoer = new Set(kjenteVedleggRef.current);
+    const innhentet: Record<string, FeltVerdi> = {};
+    for (const [id, fv] of Object.entries(kilde)) {
+      if (endredeRef.current.has(id) || iLuftaRef.current.has(id)) continue;
+      const ny = taInnNyeVedlegg(fv, serverData[id], kjenteFoer);
+      if (ny === fv) continue;
+      innhentet[id] = ny;
+      basisRef.current[id] = ny.verdi ?? null;
+      basisVedleggRef.current[id] = vedleggIder(ny);
+      Object.assign(basisVedleggUrlRef.current, vedleggUrler(raaVedleggIData(ny)));
+      for (const v of vedleggIder(ny)) kjenteVedleggRef.current.add(v);
+    }
+    // Updateren er ren: samme svar hver gang den kjøres. Er feltet byttet ut siden effekten leste
+    // det, tas de samme bildene inn i den nye verdien — det som står i basisen, vises alltid.
     settFeltVerdier((prev) => {
       let endret = false;
       const neste: typeof prev = {};
       for (const [id, fv] of Object.entries(prev)) {
-        if (endredeRef.current.has(id) || iLuftaRef.current.has(id)) {
+        let ut: FeltVerdi = fv;
+        if (id in innhentet) {
+          ut = fv === kilde[id] ? innhentet[id]! : taInnNyeVedlegg(fv, serverData[id], kjenteFoer);
+        } else if (endredeRef.current.has(id) || iLuftaRef.current.has(id)) {
           neste[id] = fv;
           continue;
         }
-        // Bilder andre har lagret i et felt brukeren ikke har endret, tas inn (Kenneth 2026-12-05:
-        // «bildene dukker opp i felt du ikke har endret selv»). Basisen følger med, så neste
-        // lagring av feltet kjenner bildet og aldri sletter det.
-        const innhentet = taInnNyeVedlegg(fv, serverData[id], kjenteVedleggRef.current);
-        if (innhentet !== fv) {
-          basisRef.current[id] = innhentet.verdi ?? null;
-          basisVedleggRef.current[id] = vedleggIder(innhentet);
-          Object.assign(basisVedleggUrlRef.current, vedleggUrler(raaVedleggIData(innhentet)));
-          for (const v of vedleggIder(innhentet)) kjenteVedleggRef.current.add(v);
-        }
-        const fersk = rehydrerSignerteUrler(innhentet, serverData[id]);
-        if (fersk !== fv) endret = true;
-        neste[id] = fersk;
+        ut = rehydrerSignerteUrler(ut, serverData[id]);
+        if (ut !== fv) endret = true;
+        neste[id] = ut;
       }
       return endret ? neste : prev;
     });
