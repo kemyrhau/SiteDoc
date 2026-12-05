@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { KVITTERING_KOMPRIMERING } from "@sitedoc/shared";
 import { komprimerBilde, erKomprimerbartBilde } from "../komprimerBilde";
 
 // jsdom har verken createImageBitmap eller canvas-koding: begge mockes. Koderen gir
@@ -42,6 +43,20 @@ describe("komprimerBilde (web) — samme resultat som telefonen", () => {
     expect(createImageBitmap).toHaveBeenCalledWith(expect.any(File), { imageOrientation: "from-image" });
   });
 
+  it("kvittering 1:3 (KVITTERING_KOMPRIMERING) beholder hele høyden, krympes til budsjettet", async () => {
+    vi.mocked(createImageBitmap).mockResolvedValueOnce(bitmap(1500, 4500) as unknown as ImageBitmap);
+    const ut = await komprimerBilde(stortFoto(), KVITTERING_KOMPRIMERING);
+    expect(ut.type).toBe("image/jpeg");
+    expect(tegnet).toEqual([0, 0, 1500, 4500, 0, 0, 991, 2974]);
+    expect(lerret).toMatchObject({ width: 991, height: 2974 });
+  });
+
+  it("vanlig bilde uten valg beskjæres fortsatt", async () => {
+    vi.mocked(createImageBitmap).mockResolvedValueOnce(bitmap(3000, 4000) as unknown as ImageBitmap);
+    await komprimerBilde(stortFoto());
+    expect(tegnet).toEqual([0, 800, 3000, 2400, 0, 0, 1920, 1536]);
+  });
+
   it("PDF og Word går urørt (samme objekt, ingen dekoding)", async () => {
     for (const fil of [
       new File(["%PDF-1.7"], "tegning.pdf", { type: "application/pdf" }),
@@ -76,8 +91,13 @@ describe("kallstedene komprimerer før opplasting", () => {
     ["app/dashbord/timer/[id]/page.tsx", 2, 0],
   ])("%s", (fil, komprimert, raa) => {
     const kilde = les(fil);
-    expect(kilde.match(/formData\.append\("file", await komprimerBilde\(fil\)\)/g)?.length ?? 0).toBe(komprimert);
+    expect(kilde.match(/formData\.append\("file", await komprimerBilde\(fil(, KVITTERING_KOMPRIMERING)?\)\)/g)?.length ?? 0).toBe(komprimert);
     expect(kilde.match(/formData\.append\("file", fil\)/g)?.length ?? 0).toBe(raa);
+  });
+
+  it("kvitteringer (timer) beskjæres ikke, rapportbilder (FeltDokumentasjon) gjør", () => {
+    expect(les("app/dashbord/timer/[id]/page.tsx").match(/komprimerBilde\(fil, KVITTERING_KOMPRIMERING\)/g)?.length).toBe(2);
+    expect(les("components/rapportobjekter/FeltDokumentasjon.tsx")).not.toContain("KVITTERING_KOMPRIMERING");
   });
 
   it("FeltDokumentasjon: lastOppFil komprimerer, annoteringen sender sin ferdige JPEG", () => {

@@ -34,6 +34,7 @@ import {
   utledOrdningOgKildeLokalt,
 } from "../../services/timerKatalog";
 import { taBilde, velgBilde } from "../../services/bilde";
+import { KVITTERING_KOMPRIMERING } from "@sitedoc/shared";
 import { lagreLokaltBilde, slettLokaltBilde } from "../../services/lokalBilde";
 import { fjernUtleggVedleggServer } from "../../services/bildeRegistrering";
 import { useOpplastingsKo } from "../../providers/OpplastingsKoProvider";
@@ -398,7 +399,7 @@ function UtleggVedleggSeksjon({
     async (kilde: "kamera" | "galleri") => {
       setArbeider(true);
       try {
-        const res = kilde === "kamera" ? await taBilde() : await velgBilde();
+        const res = kilde === "kamera" ? await taBilde(true, KVITTERING_KOMPRIMERING) : await velgBilde(true, KVITTERING_KOMPRIMERING);
         if (!res) return;
         const db = hentDatabase();
         if (!db) return;
@@ -576,7 +577,7 @@ export function UtleggRadModal({
   async function taKvittering(kilde: "kamera" | "galleri") {
     setArbeider(true);
     try {
-      const res = kilde === "kamera" ? await taBilde() : await velgBilde();
+      const res = kilde === "kamera" ? await taBilde(true, KVITTERING_KOMPRIMERING) : await velgBilde(true, KVITTERING_KOMPRIMERING);
       if (!res) return;
       // Erstatt evt. tidligere pending-bilde (rydd den gamle lokale fila).
       if (pendingFoto?.lokalSti) await slettLokaltBilde(pendingFoto.lokalSti);
