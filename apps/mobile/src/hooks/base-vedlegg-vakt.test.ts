@@ -48,7 +48,8 @@ const VAKTER: Array<{ navn: string; re: (idn: string) => RegExp; mutant: [RegExp
   },
   {
     navn: "basisen avanseres etter vellykket sending",
-    re: () => /basisRef\.current\[id\] = data\[id\];\s*vedleggBasisRef\.current\.ider\[id\] = vedleggIder\(data\[id\]\);/,
+    // Suksess-stien (med url-basisen etter); permanent-grenen flytter også `ider` (gate E), men ikke `urler`.
+    re: () => /basisRef\.current\[id\] = data\[id\];\s*vedleggBasisRef\.current\.ider\[id\] = vedleggIder\(data\[id\]\);\s*Object\.assign\(vedleggBasisRef\.current\.urler/,
     mutant: [/vedleggBasisRef\.current\.ider\[id\] = vedleggIder\(data\[id\]\);/, ""],
   },
   {

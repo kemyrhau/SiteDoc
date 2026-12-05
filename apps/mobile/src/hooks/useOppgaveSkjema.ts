@@ -568,7 +568,12 @@ export function useOppgaveSkjema(oppgaveId: string, rettighetInput?: RettighetIn
           // Godkjent-lås (eller annen vakt-avvisning): forespørselen kan ALDRI lykkes.
           // Avansér basis for de avviste feltene så de ikke er dirty → ingen ny retry.
           // Behold lokal data (SQLite + annotert fil) urørt. Vis ÉN melding.
-          for (const id of sendteIder) basisRef.current[id] = data[id];
+          // Også vedlegg-basisen (gate E @ 5c8cf4f9): ellers ser `lagreUtvalg` et kjent vedlegg som
+          // mangler lokalt og sender det avviste feltet med hver lagring — da avvises alt.
+          for (const id of sendteIder) {
+            basisRef.current[id] = data[id];
+            vedleggBasisRef.current.ider[id] = vedleggIder(data[id]);
+          }
           settHarEndringer(false);
           settSynkStatus("synkronisert");
           settAvvisningVarsel(avvisningsVarsel(statusRef.current));
