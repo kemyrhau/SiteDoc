@@ -37,7 +37,10 @@ html[data-testpanel] dialog:modal {
   bottom: var(--testpanel-h);
   max-height: calc(100vh - var(--testpanel-h) - 2em - 6px);
 }
+html[data-testpanel] .fixed.inset-0 { bottom: var(--testpanel-h); }
 `;
+// .fixed.inset-0 (Kenneth runde 39 funn A): overlegg som bildevisningen dekker hele viewporten og
+// får ikke body-marg — bunnen løftes over panelet, så knapperaden (Annoter/Slett) ikke skjules.
 // dialog:modal (Kenneth 2026-11-27: «modalen er så lang at den ligger bak testpanelet»):
 // top layer sentreres mot hele viewporten (UA inset 0). Bunnen løftes over panelet og høyden
 // kappes, så vinduet ruller inni (UA overflow: auto) og Lagre kan nås.
