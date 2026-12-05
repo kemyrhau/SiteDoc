@@ -6,6 +6,7 @@ import { byggEndringsloggInnslag, skrivEndringslogg } from "../services/endrings
 import { byggeplassFilterViaTegning } from "../services/byggeplassFilter";
 import { frysGrenseSnapshots } from "../services/grenseLagring";
 import { kollisjonsmerge, type Kollisjon } from "../services/kollisjonsmerge";
+import { beregnVedleggSletting, slettBilderader, slettVedleggFiler, byggReferansesjekk } from "../services/vedleggSletting";
 import { router, protectedProcedure } from "../trpc/trpc";
 import { signerBilder, signerDataRad, signerDataRader, avvisForgiftetVedleggIData } from "../utils/vedleggSignering";
 import { berikMedMetadata } from "../services/dokumentMetadata";
@@ -1058,7 +1059,7 @@ export const oppgaveRouter = router({
       }
 
       // Feltvis merge i transaksjon: hent fersk data og merg kun innsendte felt
-      return ctx.prisma.$transaction(async (tx) => {
+      const { svar, slettede } = await ctx.prisma.$transaction(async (tx) => {
         const fersk = await tx.task.findUniqueOrThrow({
           where: { id: input.id },
           select: { data: true },
@@ -1086,6 +1087,12 @@ export const oppgaveRouter = router({
         } else {
           merget = { ...eksisterende, ...innData };
         }
+
+        // Slett bilde (Kenneth 2026-12-05): vedlegg som forsvant fra et sendt felt slettes helt —
+        // andre kopier i data, Image-radene her, filene etter commit. Beregnet ETTER mergen.
+        const sletting = beregnVedleggSletting({ eksisterende, merget, sendteFelt: Object.keys(innData) });
+        merget = sletting.data;
+        await slettBilderader(tx, { taskId: input.id }, sletting.slettede);
 
         // Trinn 3 del B: frys kravsnapshot sidestilt med verdi på tallfelt (server-frys ved
         // lagring). Speiler sjekkliste.oppdaterData — samme delte helper.
@@ -1122,8 +1129,14 @@ export const oppgaveRouter = router({
 
         // S1 Fase 1b: signér vedlegg-URL i data ved emisjon (data-redigering).
         // Kollisjoner følger med som ekstra felt (klienten varsler skriveren).
-        return Object.assign(signerDataRad(oppdatert) as object, { kollisjoner });
+        return {
+          svar: Object.assign(signerDataRad(oppdatert) as object, { kollisjoner }),
+          slettede: sletting.slettede,
+        };
       });
+      // Etter commit: filene, bare når ingen refererer dem lenger.
+      await slettVedleggFiler({ dokumentId: input.id, slettede, erReferert: byggReferansesjekk(ctx.prisma) });
+      return svar;
     }),
 
   // Funn C (bilder i raden): punkt-patch av ÉN vedlegg-URL i Task.data. Speiler
