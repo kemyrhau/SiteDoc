@@ -8,7 +8,7 @@ import { indeksEtterSletting, visningsBilde, type AnnoteringsLag } from "@sitedo
 import type { Vedlegg } from "./typer";
 import { TegningsModal } from "./TegningsModal";
 import { BildeAnnotering } from "./BildeAnnotering";
-import { annoteringsKilde, erAnnotert, byggAnnoteringsPatch, dataUrlTilBlob } from "./annotering-lag";
+import { annoteringsKilde, erAnnotert, byggAnnoteringsPatch, byggUtflatetPatch, dataUrlTilBlob, trengerUtflatetKopi } from "./annotering-lag";
 import { AnnotertBilde } from "@/components/AnnotertBilde";
 import { BildeVisning } from "@/components/BildeVisning";
 
@@ -62,14 +62,20 @@ export function FeltDokumentasjon({
   const annoterbart = !leseModus && !!onOppdaterVedlegg;
 
   const håndterAnnoteringFerdig = useCallback(
-    async (dataUrl: string, lag: AnnoteringsLag) => {
+    async (lag: AnnoteringsLag, dataUrl?: string) => {
       const v = vedlegg.find((x) => x.id === annoteringVedleggId);
       if (!annoteringVedleggId || !v || !onOppdaterVedlegg) {
         settAnnoteringVedleggId(null);
         return;
       }
       try {
-        // Utflatet JPEG lastes opp som en NY fil (originalfila overskrives aldri).
+        if (!trengerUtflatetKopi(v)) {
+          // Én fil pr. annotert bilde (A6): ingen opplasting — url = originalen, laget lagres.
+          onOppdaterVedlegg(annoteringVedleggId, byggAnnoteringsPatch(v, lag));
+          return;
+        }
+        // Innbrent bilde uten lag (gammel modell, planen § 3): utflatet JPEG som en NY fil, som før.
+        if (!dataUrl) return;
         const fil = new File([dataUrlTilBlob(dataUrl)], `annotert-${Date.now()}.jpg`, {
           type: "image/jpeg",
         });
@@ -81,8 +87,7 @@ export function FeltDokumentasjon({
           return;
         }
         const data = (await respons.json()) as { fileUrl: string; visningsUrl?: string; fileName: string };
-        // url → ny JPEG, originalUrl bevart (én gang), annotering = laget.
-        onOppdaterVedlegg(annoteringVedleggId, byggAnnoteringsPatch(v, data.visningsUrl ?? data.fileUrl, lag));
+        onOppdaterVedlegg(annoteringVedleggId, byggUtflatetPatch(v, data.visningsUrl ?? data.fileUrl));
       } catch (feil) {
         console.error("Annotering: opplasting feilet:", feil);
       } finally {
@@ -433,6 +438,7 @@ export function FeltDokumentasjon({
           <BildeAnnotering
             bildeUrl={annoteringsKilde(v)}
             lag={v.annotering}
+            medJpeg={trengerUtflatetKopi(v)}
             onFerdig={håndterAnnoteringFerdig}
             onAvbryt={() => settAnnoteringVedleggId(null)}
           />

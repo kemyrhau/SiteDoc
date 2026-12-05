@@ -13,8 +13,9 @@ import { hentMedFornyelse } from "@/lib/hentMedFornyelse";
 // <iframe srcDoc>. Broen i HTML-en er toveis (window.parent.postMessage på web,
 // window.ReactNativeWebView på mobil), så komponenten trenger ingen egen motor.
 //
-// Eksport: JPEG q0.92 med hvit bakgrunn (HTML-en eier formatet). onFerdig får
-// data-URL-en; kalleren avgjør lagring (nytt vedlegg, original bevart).
+// Én fil pr. annotert bilde (A6): Ferdig gir bare laget — originalen er bildet. Med `medJpeg`
+// (innbrent bilde uten lag, `trengerUtflatetKopi`) får onFerdig også en utflatet JPEG som før.
+// Kalleren avgjør lagringen.
 
 type Verktoy = "select" | "arrow" | "circle" | "rect" | "draw" | "text";
 
@@ -23,8 +24,10 @@ interface BildeAnnoteringProps {
   bildeUrl: string;
   /** Eksisterende lag hvis bildet er annotert før — objektene lastes redigerbart. */
   lag?: AnnoteringsLag;
-  /** Kalles med utflatet JPEG data-URL + laget når brukeren trykker Ferdig. */
-  onFerdig: (dataUrl: string, lag: AnnoteringsLag) => void;
+  /** Be motoren om en utflatet JPEG i tillegg (bare innbrent bilde uten lag, gammel modell). */
+  medJpeg?: boolean;
+  /** Kalles med laget (og JPEG data-URL-en når `medJpeg`) når brukeren trykker Ferdig. */
+  onFerdig: (lag: AnnoteringsLag, dataUrl?: string) => void;
   onAvbryt: () => void;
 }
 
@@ -38,7 +41,7 @@ const VERKTOYER: { id: Verktoy; ikon: typeof ArrowUpRight; labelKey: string }[] 
   { id: "text", ikon: Type, labelKey: "annotering.verktoy.tekst" },
 ];
 
-export function BildeAnnotering({ bildeUrl, lag, onFerdig, onAvbryt }: BildeAnnoteringProps) {
+export function BildeAnnotering({ bildeUrl, lag, medJpeg = false, onFerdig, onAvbryt }: BildeAnnoteringProps) {
   const { t } = useTranslation();
   // Åpnes et eksisterende lag: start i Flytt-modus (rediger). Ellers Pil (tegn).
   const [aktivtVerktoy, settAktivtVerktoy] = useState<Verktoy>(lag ? "select" : "arrow");
@@ -116,8 +119,8 @@ export function BildeAnnotering({ bildeUrl, lag, onFerdig, onAvbryt }: BildeAnno
             settBildeFeil(true);
           }
         })();
-      } else if (data.type === "ferdig" && typeof data.dataUrl === "string") {
-        onFerdigRef.current(data.dataUrl, data.lag as AnnoteringsLag);
+      } else if (data.type === "ferdig" && data.lag) {
+        onFerdigRef.current(data.lag as AnnoteringsLag, typeof data.dataUrl === "string" ? data.dataUrl : undefined);
       }
     };
     window.addEventListener("message", håndterMelding);
@@ -146,7 +149,7 @@ export function BildeAnnotering({ bildeUrl, lag, onFerdig, onAvbryt }: BildeAnno
         <span className="text-base font-semibold text-white">{t("annotering.tittel")}</span>
         <button
           type="button"
-          onClick={() => sendMelding({ type: "lagre" })}
+          onClick={() => sendMelding({ type: "lagre", medJpeg })}
           disabled={!erKlar}
           className={`min-w-[60px] py-2 text-right text-base font-semibold ${
             erKlar ? "text-blue-400 hover:text-blue-300" : "cursor-not-allowed text-gray-600"

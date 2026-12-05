@@ -9,14 +9,23 @@ import type { Vedlegg } from "../typer";
 // BildeAnnotering (iframe/Fabric) mockes bort — vi tester FeltDokumentasjons
 // lagrings-wiring, ikke tegnemotoren. Mocken fanger props og eksponerer
 // Ferdig/Avbryt så vi kan utløse onFerdig/onAvbryt deterministisk.
-let sisteProps: { bildeUrl: string; lag?: AnnoteringsLag } | null = null;
+let sisteProps: { bildeUrl: string; lag?: AnnoteringsLag; medJpeg?: boolean } | null = null;
 const PROVE_LAG: AnnoteringsLag = { fabricVersion: "5.3.0", bredde: 400, hoyde: 300, objekter: [{ type: "group" }] };
 vi.mock("../BildeAnnotering", () => ({
-  BildeAnnotering: (props: { bildeUrl: string; lag?: AnnoteringsLag; onFerdig: (d: string, l: AnnoteringsLag) => void; onAvbryt: () => void }) => {
-    sisteProps = { bildeUrl: props.bildeUrl, lag: props.lag };
+  BildeAnnotering: (props: {
+    bildeUrl: string;
+    lag?: AnnoteringsLag;
+    medJpeg?: boolean;
+    onFerdig: (l: AnnoteringsLag, d?: string) => void;
+    onAvbryt: () => void;
+  }) => {
+    sisteProps = { bildeUrl: props.bildeUrl, lag: props.lag, medJpeg: props.medJpeg };
     return (
       <div>
-        <button onClick={() => props.onFerdig("data:image/jpeg;base64," + btoa("XYZ"), PROVE_LAG)}>MOCK_FERDIG</button>
+        {/* Som motoren: JPEG-en finnes bare når verten ba om den (medJpeg). */}
+        <button onClick={() => props.onFerdig(PROVE_LAG, props.medJpeg ? "data:image/jpeg;base64," + btoa("XYZ") : undefined)}>
+          MOCK_FERDIG
+        </button>
         <button onClick={() => props.onAvbryt()}>MOCK_AVBRYT</button>
       </div>
     );
@@ -95,19 +104,33 @@ describe("FeltDokumentasjon — bildeannotering (tre-artefakt-modellen)", () => 
     expect(screen.queryByText("MOCK_FERDIG")).toBeNull();
   });
 
-  it("TEST 1 — Ferdig laster opp utflatet JPEG og patcher vedlegget; originalUrl bevares", async () => {
+  it("🔴 TEST 1 (A6) — Ferdig laster IKKE opp noe: url = originalUrl = originalen, laget lagres", async () => {
     const { onOppdaterVedlegg } = setup(original);
     åpneAnnotering();
+    expect(sisteProps?.medJpeg).toBe(false);
     fireEvent.click(screen.getByText("MOCK_FERDIG"));
 
     await waitFor(() => expect(onOppdaterVedlegg).toHaveBeenCalledTimes(1));
-    // Opplasting gikk til privat-stien.
-    expect(fetchMock).toHaveBeenCalledWith("/api/upload?privat=1", expect.objectContaining({ method: "POST" }));
+    expect(fetchMock).not.toHaveBeenCalled(); // én fil pr. annotert bilde
     const [id, patch] = onOppdaterVedlegg.mock.calls[0]!;
     expect(id).toBe("v1");
-    expect(patch.url).toBe("/uploads/privat/ny.jpg"); // utflatet JPEG
+    expect(patch.url).toBe(original.url);
     expect(patch.originalUrl).toBe(original.url); // 🔴 originalen bevart
     expect(patch.annotering).toEqual(PROVE_LAG); // laget lagret
+  });
+
+  it("TEST 1b — innbrent bilde uten lag (gammel modell) beholder JPEG-veien: opplasting, originalen står, intet lag", async () => {
+    const innbrent: Vedlegg = { ...original, url: "/uploads/privat/innbrent.jpg", originalUrl: original.url };
+    const { onOppdaterVedlegg } = setup(innbrent);
+    åpneAnnotering();
+    expect(sisteProps?.medJpeg).toBe(true);
+    fireEvent.click(screen.getByText("MOCK_FERDIG"));
+    await waitFor(() => expect(onOppdaterVedlegg).toHaveBeenCalledTimes(1));
+    expect(fetchMock).toHaveBeenCalledWith("/api/upload?privat=1", expect.objectContaining({ method: "POST" }));
+    const patch = onOppdaterVedlegg.mock.calls[0]![1];
+    expect(patch.url).toBe("/uploads/privat/ny.jpg");
+    expect(patch.originalUrl).toBe(original.url);
+    expect(patch.annotering).toBeUndefined();
   });
 
   it("TEST 2 — gjenåpning av annotert bilde åpner på ORIGINALEN og sender laget", () => {
@@ -139,9 +162,9 @@ describe("FeltDokumentasjon — bildeannotering (tre-artefakt-modellen)", () => 
 describe("FeltDokumentasjon — visningsUrl fra upload-svaret (vises uten reload)", () => {
   const SVAR = { fileUrl: "/uploads/privat/ny.jpg", visningsUrl: "/uploads/privat/ny.jpg?exp=1&sig=s", fileName: "ny.jpg" };
 
-  it("annotering: patch.url = visningsUrl", async () => {
+  it("annotering (innbrent uten lag, JPEG-veien): patch.url = visningsUrl", async () => {
     fetchMock.mockResolvedValue({ ok: true, json: async () => SVAR });
-    const { onOppdaterVedlegg } = setup(original);
+    const { onOppdaterVedlegg } = setup({ ...original, url: "/uploads/privat/innbrent.jpg", originalUrl: original.url });
     åpneAnnotering();
     fireEvent.click(screen.getByText("MOCK_FERDIG"));
     await waitFor(() => expect(onOppdaterVedlegg).toHaveBeenCalledTimes(1));

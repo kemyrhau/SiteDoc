@@ -494,12 +494,12 @@ Mobilappen bruker `hentStatusHandlinger()` direkte — skal migreres til posisjo
 
 Web-flaten kan annotere bilder — verktøy pil/sirkel/firkant/frihånd/tekst + **Flytt** (velg og dra eksisterende objekt). Inngang: «Annoter»-knappen i lightboxen (`FeltDokumentasjon.tsx`). Tegnemotoren er den DELTE HTML-en i `@sitedoc/shared` (`ANNOTERINGS_HTML`), lastet i en `<iframe srcDoc>` — samme motor som mobil bruker via WebView (se [shared-pakker.md § Bildeannotering](shared-pakker.md) + [mobil.md](mobil.md)).
 
-🔴 **Tre-artefakt-modellen (Kenneth-vedtak 2026-09-29) — originalen røres aldri:**
-- `Vedlegg.url` = utflatet JPEG (q0.92, hvit bakgrunn) — det som vises i lista/PDF/hos mottaker.
-- `Vedlegg.originalUrl` = bevart originalfoto, satt ÉN gang ved første annotering, deretter uendret (bevis).
-- `Vedlegg.annotering` = Fabric-laget som DATA (`AnnoteringsLag`) — objektene, canvas-dims og Fabric-versjonen. Lar annoteringen gjenåpnes og REDIGERES (pilen flyttes, ikke tegnes på nytt).
+🔴 **Én fil pr. annotert bilde (A6, Kenneth 2026-12-05 «2 ja», [plan](annotering-ett-bilde-plan.md)) — originalen røres aldri:**
+- `Vedlegg.url` = `Vedlegg.originalUrl` = originalfotoet (bevis). «Ferdig» laster ikke opp noen fil (`håndterAnnoteringFerdig` → `byggAnnoteringsPatch`).
+- `Vedlegg.annotering` = Fabric-laget som DATA (`AnnoteringsLag`) — objektene, canvas-dims og Fabric-versjonen. Tegnes oppå originalen der bildet vises (`AnnotertBilde`, under), og lar annoteringen gjenåpnes og REDIGERES (pilen flyttes, ikke tegnes på nytt).
+- Gammel modell (2026-09-29 → A6): `url` var en utflatet JPEG i tillegg. Slike vedlegg vises som før; annoteres de på nytt, går de over til ny modell. Innbrent bilde uten lag med egen `originalUrl` (`trengerUtflatetKopi`) får fortsatt JPEG: `BildeAnnotering medJpeg`, opplasting og `byggUtflatetPatch`.
 
-Lagres via `oppdaterVedlegg` (in-place patch i `useSjekklisteSkjema`/`useOppgaveSkjema`/`RepeaterObjekt` — **aldri** fjern+legg-til, som ville slettet originalfila). Utflatet JPEG lastes opp som en NY fil (`/api/upload?privat=1`); `url` peker på den, `originalUrl` på originalen. Kilde- og patch-reglene bor i `@sitedoc/shared` `annotering/vedlegg.ts` (delt med mobil fra 2026-10-28) og re-eksporteres fra `annotering-lag.ts` (+ `__tests__/annotering-lag.test.ts`, `feltdokumentasjon-annotering.test.tsx`). Koordinat-normalisering (lag laget på én skjermstørrelse åpnet på en annen) i `@sitedoc/shared` `reskalerLagObjekt` (tvilling inlinet i HTML-en).
+Lagres via `oppdaterVedlegg` (in-place patch i `useSjekklisteSkjema`/`useOppgaveSkjema`/`RepeaterObjekt` — **aldri** fjern+legg-til, som ville slettet originalfila). Bare på JPEG-veien lastes en utflatet JPEG opp som en NY fil (`/api/upload?privat=1`); `url` peker på den, `originalUrl` på originalen. Kilde- og patch-reglene bor i `@sitedoc/shared` `annotering/vedlegg.ts` (delt med mobil fra 2026-10-28) og re-eksporteres fra `annotering-lag.ts` (+ `__tests__/annotering-lag.test.ts`, `feltdokumentasjon-annotering.test.tsx`). Koordinat-normalisering (lag laget på én skjermstørrelse åpnet på en annen) i `@sitedoc/shared` `reskalerLagObjekt` (tvilling inlinet i HTML-en).
 
 🟢 **Laget som SVG oppå originalen** (A2 i [annotering-ett-bilde-plan.md](annotering-ett-bilde-plan.md), 2026-12-05). `components/AnnotertBilde.tsx` tegner fotoet med `SignertBilde` og legger laget over som et `<img>`.
 - Overlegget er en SVG-data-URI fra `lagTilSvgDataUri`. Et `<img>` kjører aldri skript i SVG.
