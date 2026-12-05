@@ -129,6 +129,7 @@ Klikk-budsjett: **Send 3 → 2 taps** (primær → bekreft), **hvem-har-ballen 0
 
 **Komprimering (`komprimer()`):**
 1. 5:4 senter-crop → 2. Maks 1920px → 3. Iterativ kvalitet 300–400 KB → 4. GPS-tag → 5. Lokal lagring
+Parameterne (1920 px, 300–400 KB, 5:4, kvalitetsrekken 0,8 → 0,7 … 0,2 + mellomforsøk) bor i `@sitedoc/shared` `bilde/komprimering.ts` og deles med web (`apps/web/src/lib/komprimerBilde.ts`). Vakt: `komprimering.test.ts` feiler hvis `bilde.ts` får egne tall.
 
 **Kamerazoom:** `0.5x`/`1x`/`3x` knapper. **5:4 crop-guide:** Halvgjennomsiktig overlay.
 
