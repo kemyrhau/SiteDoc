@@ -137,6 +137,39 @@ describe("BildeVisning — zoom", () => {
   });
 });
 
+describe("BildeVisning — knapper over bildet, knapperad under (runde 39 steg 3 + funn A)", () => {
+  it("bildet ligger i en klippet flate; knapper og piler ligger etter den, på z-20", () => {
+    const { container } = vis({ handlinger: <button>{"felt.annoter"}</button> });
+    const flate = container.querySelector("[data-bildeflate]") as HTMLElement;
+    expect(flate.className).toContain("overflow-hidden");
+    expect(flate.contains(screen.getByAltText("b.jpg"))).toBe(true);
+    for (const navn of ["bildevisning.zoomInn", "bildevisning.forrige", "bildevisning.neste", "bildevisning.lukk"]) {
+      const knapp = screen.getByLabelText(navn);
+      expect(flate.contains(knapp)).toBe(false);
+      // Etter bildeflaten i DOM-en og på et høyere lag.
+      expect(flate.compareDocumentPosition(knapp) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect((knapp.closest(".z-20") ?? knapp).className).toContain("z-20");
+    }
+  });
+
+  it("handlinger står i en egen rad under bildet (ikke over det, ikke helt i kanten)", () => {
+    const { container } = vis({ handlinger: <button>{"felt.annoter"}</button> });
+    const rad = container.querySelector("[data-knapperad]") as HTMLElement;
+    const flate = container.querySelector("[data-bildeflate]") as HTMLElement;
+    expect(rad.contains(screen.getByText("felt.annoter"))).toBe(true);
+    expect(flate.contains(rad)).toBe(false);
+    expect(rad.className).not.toMatch(/\babsolute\b/);
+    expect(rad.className).toContain("safe-area-inset-bottom");
+    expect(flate.compareDocumentPosition(rad) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("uten handlinger: ingen knapperad, feltets bilde inntil 90vh som før", () => {
+    const { container } = vis({ storrelse: "felt" });
+    expect(container.querySelector("[data-knapperad]")).toBeNull();
+    expect(screen.getByAltText("b.jpg").className).toContain("max-h-[90vh]");
+  });
+});
+
 describe("BildeLightbox (bildesiden)", () => {
   const bilder: LightboxBilde[] = [0, 1, 2].map((i) => ({
     id: `b${i}`,

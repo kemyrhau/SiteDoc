@@ -3,18 +3,19 @@ import { View, Text, Pressable, Modal, FlatList, useWindowDimensions, Platform, 
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
-import { X, Pencil } from "lucide-react-native";
+import { X, Pencil, ChevronLeft, ChevronRight } from "lucide-react-native";
 import { klemIndeks } from "@sitedoc/shared";
 import { AutentisertBilde } from "./AutentisertBilde";
 import { BildeFallback } from "./BildeFallback";
 import { useModalInnsetter } from "./ModalInnsetter";
-import { lukkVisning, onDismissFor, trykkAnnoter } from "./bildeVisningFlyt";
+import { lukkVisning, onDismissFor, pilIndeks, trykkAnnoter } from "./bildeVisningFlyt";
 
 /**
  * Fullskjerm-bildevisning (ORDRE 2026-12-04 «Bildevisning i sjekkliste», Kenneth: «se og zoome
  * inn på bildene uten annotering» / «bla fra bilde til bilde og bakover igjen» / «hvis jeg trykker
  * i bildet, så ønsker jeg at bildet vises i … appen»).
  *  - Sveip fram/tilbake (vannrett side-liste, stopper i endene), «n / N» øverst.
+ *  - ‹ › i tillegg til sveip (runde 39 funn B), skjult i endene.
  *  - Zoom med to fingre (1–5×), dobbelttrykk inn/ut, dra når zoomet — gesture-handler + reanimated,
  *    så det virker på både iOS og Android (ScrollView-zoom er bare iOS). Sveip er sperret mens
  *    bildet er zoomet.
@@ -61,6 +62,15 @@ export function BildeVisning({
   const aktiv = gyldig === null ? null : bilder[gyldig];
 
   const lukk = useCallback(() => lukkVisning(Platform.OS, onLukk, onLukket), [onLukk, onLukket]);
+
+  const gaaTil = (ny: number | null) => {
+    if (ny === null) return;
+    listeRef.current?.scrollToIndex({ index: ny, animated: true });
+    settIndeks(ny);
+    settZoomet(false);
+  };
+  const forrige = gyldig === null ? null : pilIndeks(gyldig, bilder.length, -1);
+  const neste = gyldig === null ? null : pilIndeks(gyldig, bilder.length, 1);
 
   const side = useCallback(
     ({ item, index }: ListRenderItemInfo<VisningsBilde>) => (
@@ -117,6 +127,28 @@ export function BildeVisning({
               <X size={24} color="#ffffff" />
             </Pressable>
           </View>
+          {forrige !== null && (
+            <Pressable
+              onPress={() => gaaTil(forrige)}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={t("bildevisning.forrige")}
+              className="absolute left-3 top-1/2 -mt-6 h-12 w-12 items-center justify-center rounded-full bg-white/15"
+            >
+              <ChevronLeft size={28} color="#ffffff" />
+            </Pressable>
+          )}
+          {neste !== null && (
+            <Pressable
+              onPress={() => gaaTil(neste)}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={t("bildevisning.neste")}
+              className="absolute right-3 top-1/2 -mt-6 h-12 w-12 items-center justify-center rounded-full bg-white/15"
+            >
+              <ChevronRight size={28} color="#ffffff" />
+            </Pressable>
+          )}
           {onAnnoter && aktiv && (
             <View className="absolute bottom-0 self-center" style={{ paddingBottom: innsett.bottom + 16 }}>
               <Pressable

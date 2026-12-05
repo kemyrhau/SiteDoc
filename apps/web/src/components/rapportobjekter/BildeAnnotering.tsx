@@ -5,6 +5,8 @@ import { useTranslation } from "react-i18next";
 import { ArrowUpRight, Circle, Square, Pencil, Type, Undo2, MousePointer2, Trash2 } from "lucide-react";
 import { ANNOTERINGS_HTML, type AnnoteringsLag } from "@sitedoc/shared";
 import { byggBildeSrc } from "@/components/SignertBilde";
+import { trpc } from "@/lib/trpc";
+import { hentMedFornyelse } from "@/lib/hentMedFornyelse";
 
 // Web-flatens innpakning rundt den DELTE tegnemotoren (@sitedoc/shared
 // ANNOTERINGS_HTML). Samme HTML som mobil bruker via WebView — her lastet i en
@@ -52,6 +54,11 @@ export function BildeAnnotering({ bildeUrl, lag, onFerdig, onAvbryt }: BildeAnno
     iframeRef.current?.contentWindow?.postMessage(JSON.stringify(melding), "*");
   }, []);
 
+  // Nyeste bilde-URL (fersk signatur etter fornyelse) — leses av hentingen under.
+  const utils = trpc.useUtils();
+  const bildeUrlRef = useRef(bildeUrl);
+  bildeUrlRef.current = bildeUrl;
+
   // onFerdig via ref — holder meldingslytteren stabil (montert én gang)
   const onFerdigRef = useRef(onFerdig);
   onFerdigRef.current = onFerdig;
@@ -80,13 +87,22 @@ export function BildeAnnotering({ bildeUrl, lag, onFerdig, onAvbryt }: BildeAnno
         // så det initielle verktøyet så gjeninnlastede objekter blir flyttbare.
         void (async () => {
           try {
-            const respons = await fetch(byggBildeSrc(bildeUrl));
-            if (!respons.ok) {
-              console.error("Annotering: bildehenting feilet:", respons.statusText);
+            // Fersk signatur (runde 39 funn C): utløpt signatur fornyes via serveren, som
+            // `SignertBilde` gjør, i stedet for «Bildet kunne ikke åpnes».
+            const blob = await hentMedFornyelse({
+              url: () => bildeUrlRef.current,
+              hent: (u) => fetch(byggBildeSrc(u)),
+              forny: async () => {
+                await utils.invalidate();
+                // La React rendre de ferske URL-ene inn i `bildeUrlRef`.
+                await new Promise((ferdig) => setTimeout(ferdig, 100));
+              },
+            });
+            if (!blob) {
+              console.error("Annotering: bildehenting feilet");
               settBildeFeil(true);
               return;
             }
-            const blob = await respons.blob();
             const leser = new FileReader();
             leser.onloadend = () => {
               if (typeof leser.result === "string") {
@@ -106,7 +122,7 @@ export function BildeAnnotering({ bildeUrl, lag, onFerdig, onAvbryt }: BildeAnno
     };
     window.addEventListener("message", håndterMelding);
     return () => window.removeEventListener("message", håndterMelding);
-  }, [bildeUrl, lag, sendMelding]);
+  }, [bildeUrl, lag, sendMelding, utils]);
 
   const håndterVerktoybytte = useCallback(
     (verktoy: Verktoy) => {
