@@ -9,9 +9,8 @@
 import { useCallback } from "react";
 import { Alert } from "react-native";
 import { useTranslation } from "react-i18next";
-import { eq } from "drizzle-orm";
 import { hentDatabase } from "../../../db/database";
-import { dagsseddelLocal } from "../../../db/schema";
+import { settSedelKladdLokalt } from "../../../utils/sendtDag";
 import { useTimerSync } from "../../../providers/TimerSyncProvider";
 import { trpc } from "../../../lib/trpc";
 import { gjenaapneFeilmelding } from "./gjenaapne";
@@ -35,12 +34,8 @@ export function useGjenaapneDagsseddel(sheetId: string, { onGjenaapnet, onFeil }
       {
         onSuccess: () => {
           const db = hentDatabase();
-          if (db) {
-            db.update(dagsseddelLocal)
-              .set({ status: "draft", syncStatus: "synced", sistEndretLokalt: Date.now() })
-              .where(eq(dagsseddelLocal.id, sheetId))
-              .run();
-          }
+          // o13: syncStatus røres ikke — pending forblir pending (se settSedelKladdLokalt).
+          if (db) settSedelKladdLokalt(db, sheetId);
           oppdaterTellere();
           onGjenaapnet();
         },
