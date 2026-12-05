@@ -23,6 +23,8 @@ export interface KoOppforingRef {
   opprettet: number;
   /** Lokal fil oppføringen laster opp. Trengs bare for `beholdLokalSti`. */
   lokalSti?: string;
+  /** Forrige utflatede kopi oppføringen skal rydde (rydd pil-kopi). Trengs bare for `arvForrigeUrl`. */
+  forrigeUrl?: string | null;
 }
 
 /** En oppføring som pågår akkurat nå kan ikke trygt slettes (den er lest inn i minnet). */
@@ -70,4 +72,24 @@ export function skalSkriveVedleggUrl(
       o.id !== denne.id &&
       o.opprettet > denne.opprettet,
   );
+}
+
+/**
+ * Rydd pil-kopi på telefonen (orkestrator-ordre 2026-12-05): forrige kopi for en NY oppføring.
+ * Annoterer brukeren på nytt før forrige annotering er oppe, er vedleggets url lokal, så den nye
+ * oppføringen har ingen egen forrige kopi — men serveren har fortsatt kopien den eldre oppføringen
+ * skulle rydde. Den eldre kanselleres (eller blir foreldet og skriver aldri), så den nye arver dens
+ * `forrigeUrl`. Bare fra oppføringer som ikke er fullført: en fullført har alt skrevet sin url.
+ * Serveren rydder uansett bare når url-en fortsatt er vedleggets url der.
+ */
+export function arvForrigeUrl(
+  vedleggId: string,
+  egen: string | undefined,
+  eksisterende: KoOppforingRef[],
+): string | undefined {
+  if (egen) return egen;
+  const kandidat = eksisterende
+    .filter((o) => o.vedleggId === vedleggId && o.status !== FULLFORT && o.forrigeUrl)
+    .sort((a, b) => b.opprettet - a.opprettet)[0];
+  return kandidat?.forrigeUrl ?? undefined;
 }

@@ -20,7 +20,7 @@ import { annoterEtterLukk, hentAnnoterEtterLukk, visningsIndeks } from "../bilde
 import { TegningsSkjermbilde } from "../TegningsSkjermbilde";
 import { useProsjekt } from "../../kontekst/ProsjektKontekst";
 import { AUTH_CONFIG } from "../../config/auth";
-import { annoteringsApning, byggKameraAnnotering, byggMobilAnnotering, type AnnoteringsFelter } from "../../lib/annoteringLagring";
+import { annoteringsApning, byggKameraAnnotering, byggMobilAnnotering, erstattetVedlegg, forrigeKopiUrl, type AnnoteringsFelter } from "../../lib/annoteringLagring";
 import { miniatyrKilde } from "../../lib/miniatyrKilde";
 
 // Et vedlegg med lokal URL er ikke lastet opp ennå (køen har ikke gitt det en
@@ -195,6 +195,8 @@ export function FeltDokumentasjon({
       const lokalSti = await lagreLokaltBilde(annotertUri, filnavn);
       const v = vedleggRef.current.find((x) => x.id === vedleggId);
       const { felter, beholdLokalSti } = byggKameraAnnotering(v, lokalSti, lag);
+      // Rydd pil-kopi: forrige utflatede kopi (rå server-url, ikke originalen) — køen sender den.
+      const forrigeUrl = forrigeKopiUrl(v, v ? erstattetVedlegg(v, lokalSti, filnavn, felter) : undefined);
       onErstattVedlegg(vedleggId, lokalSti, filnavn, felter);
       const filstorrelse = await hentFilstorrelse(lokalSti);
       await leggIKoRef.current({
@@ -208,6 +210,7 @@ export function FeltDokumentasjon({
         filstorrelse,
         gpsAktivert: false,
         beholdLokalSti,
+        forrigeUrl,
       });
     },
     [onErstattVedlegg, sjekklisteId, oppgaveIdForKo, objektId],
@@ -626,6 +629,7 @@ export function FeltDokumentasjon({
                 // Laget + originalen lagres som på web; en lokal original (ikke oppe ennå) holdes i
                 // køen og blir originalUrl når den er lastet opp.
                 const { felter, beholdLokalSti } = byggMobilAnnotering(valgtVedlegg, lokalSti, lag);
+                const forrigeUrl = forrigeKopiUrl(valgtVedlegg, erstattetVedlegg(valgtVedlegg, lokalSti, filnavn, felter));
                 onErstattVedlegg(valgtVedleggId, lokalSti, filnavn, felter);
                 // Legg i opplastingskø med samme vedlegg-ID
                 const filstorrelse = await hentFilstorrelse(lokalSti);
@@ -640,6 +644,7 @@ export function FeltDokumentasjon({
                   filstorrelse,
                   gpsAktivert: false,
                   beholdLokalSti,
+                  forrigeUrl,
                 });
                 settValgtVedleggId(null);
               } else {

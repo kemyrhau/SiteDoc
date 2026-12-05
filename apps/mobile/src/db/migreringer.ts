@@ -1606,7 +1606,8 @@ export function kjorMigreringer() {
   // Slett bilde (RETUR 2 2026-12-05): kladdens vedlegg-basis. Additiv, nullable, ingen backfill —
   // NULL betyr kladd fra før kolonnen, og da brukes kladdens egne id-er (lib/vedleggBasis.ts).
   // Kladdene (`felt_verdier`) røres ikke. Idempotent via PRAGMA.
-  for (const [tabell, kol] of KLADD_BASIS_KOLONNER) {
+  // Rydd pil-kopi (2026-12-05): `opplastings_ko.forrige_url` på samme måte — ventende køer røres ikke.
+  for (const [tabell, kol] of [...KLADD_BASIS_KOLONNER, ...KO_FORRIGE_URL_KOLONNER]) {
     try {
       const kolonner = db.getAllSync(`PRAGMA table_info(${tabell})`) as Array<{ name: string }>;
       if (!kolonner.find((k) => k.name === kol)) {
@@ -1623,6 +1624,10 @@ export const KLADD_BASIS_KOLONNER = [
   ["sjekkliste_feltdata", "basis_vedlegg"],
   ["oppgave_feltdata", "basis_vedlegg"],
 ] as const;
+
+/** Rydd pil-kopi på telefonen: køraden husker forrige utflatede kopi (tabell, kolonne). NULL = rad fra
+ *  før kolonnen eller ingen forrige kopi — da ryddes ingenting. */
+export const KO_FORRIGE_URL_KOLONNER = [["opplastings_ko", "forrige_url"]] as const;
 
 /** POST (13) del B: periode-cachens kilde-kolonne (tabell, kolonne). */
 export const OPPMOTE_KILDE_KOLONNER = [["oppmote_periode_local", "kilde"]] as const;

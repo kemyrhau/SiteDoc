@@ -18,7 +18,7 @@ import { slettLokaltBilde } from "../services/lokalBilde";
 import { registrerBildeIDatabase, patchVedleggUrl } from "../services/bildeRegistrering";
 import { abonnerKoen } from "../lib/koTrigger";
 import { fullforVedleggUrl } from "../lib/vedleggFullforing";
-import { oppforingerAaKansellere, skalSkriveVedleggUrl, type KoOppforingRef } from "../utils/koDedup";
+import { arvForrigeUrl, oppforingerAaKansellere, skalSkriveVedleggUrl, type KoOppforingRef } from "../utils/koDedup";
 import {
   anvendOpplasting,
   erLevendeOppforing,
@@ -50,6 +50,9 @@ export interface NyKoOppforing {
   /** Redigerbar annotering (2026-10-28): lokalstien til originalen laget er tegnet på. Den
    *  oppføringen kanselleres ikke av denne — originalen må opp og blir `originalUrl`. */
   beholdLokalSti?: string;
+  /** Rydd pil-kopi (2026-12-05): forrige utflatede kopi annoteringen erstatter (rå `/uploads/`).
+   *  Lagres på køraden (`forrige_url`) og sendes med `settVedleggUrl`. */
+  forrigeUrl?: string;
 }
 
 type OpplastingFullfortCallback = (
@@ -702,6 +705,7 @@ export function OpplastingsKoProvider({ children }: { children: ReactNode }) {
                   vedleggId: oppforing.vedleggId,
                   url: resultat.fileUrl,
                   filnavn: resultat.fileName,
+                  forrigeUrl: oppforing.forrigeUrl ?? undefined,
                 }),
               publiser: () => {
                 publiserFullfort(dokumentId, dokumentType, oppforing.objektId, oppforing.vedleggId, resultat.fileUrl, opplastet);
@@ -820,6 +824,7 @@ export function OpplastingsKoProvider({ children }: { children: ReactNode }) {
 
       console.log("[KØ] Legger i kø:", oppforing.filnavn, "sjekkliste:", oppforing.sjekklisteId, "oppgave:", oppforing.oppgaveId, "sti:", oppforing.lokalSti.slice(-50));
 
+      let forrigeUrl = oppforing.forrigeUrl;
       // Kappløp-vern (2026-10-22): annoterer brukeren et kamerabilde før originalen er
       // lastet opp, deler de to oppføringene vedleggId. Kanseller ikke-fullførte,
       // ikke-pågående oppføringer for samme vedlegg FØR den nye settes inn, så den nyeste
@@ -832,6 +837,7 @@ export function OpplastingsKoProvider({ children }: { children: ReactNode }) {
             status: opplastingsKo.status,
             opprettet: opplastingsKo.opprettet,
             lokalSti: opplastingsKo.lokalSti,
+            forrigeUrl: opplastingsKo.forrigeUrl,
           })
           .from(opplastingsKo)
           .where(eq(opplastingsKo.vedleggId, oppforing.vedleggId))
@@ -842,7 +848,10 @@ export function OpplastingsKoProvider({ children }: { children: ReactNode }) {
             status: r.status ?? "",
             opprettet: r.opprettet ?? 0,
             lokalSti: r.lokalSti,
+            forrigeUrl: r.forrigeUrl,
           }));
+        // Rydd pil-kopi: arv forrige kopi fra en eldre oppføring som kanselleres eller blir foreldet.
+        forrigeUrl = arvForrigeUrl(oppforing.vedleggId, oppforing.forrigeUrl, eksisterende);
         const kanseller = oppforingerAaKansellere(oppforing.vedleggId, eksisterende, oppforing.beholdLokalSti);
         for (const id of kanseller) {
           db.delete(opplastingsKo).where(eq(opplastingsKo.id, id)).run();
@@ -871,6 +880,7 @@ export function OpplastingsKoProvider({ children }: { children: ReactNode }) {
             gpsLat: oppforing.gpsLat ?? null,
             gpsLng: oppforing.gpsLng ?? null,
             gpsAktivert: oppforing.gpsAktivert ?? false,
+            forrigeUrl: forrigeUrl ?? null,
             status: "venter",
             forsok: 0,
             opprettet: Date.now(),

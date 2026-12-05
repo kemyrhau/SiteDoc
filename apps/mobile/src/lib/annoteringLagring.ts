@@ -9,6 +9,7 @@ import {
   bevarOriginalUrl,
   byggAnnoteringsPatch,
   erLokalVedleggUrl,
+  erRaaUploadsUrl,
   raaUploadsSti,
   type AnnoteringsLag,
 } from "@sitedoc/shared";
@@ -94,4 +95,21 @@ export function byggKameraAnnotering(
 ): { felter: AnnoteringsFelter | undefined; beholdLokalSti: string | undefined } {
   if (!v || !lag) return { felter: undefined, beholdLokalSti: undefined };
   return byggMobilAnnotering(v, lokalSti, lag);
+}
+
+/**
+ * Rydd pil-kopi på telefonen (orkestrator-ordre 2026-12-05, «lite lagring mye informasjon»): den
+ * forrige utflatede kopien en ny annotering erstatter. Køraden husker den (`forrige_url`) og sender
+ * den med `settVedleggUrl`, som rydder den når serveren fortsatt har den som vedleggets url. Bare en
+ * rå `/uploads/`-url som ikke er originalen etter erstatningen — første annotering (url = original)
+ * og en lokal url (forrige annotering ikke oppe ennå) gir ingenting.
+ */
+export function forrigeKopiUrl(
+  foer: Pick<Vedlegg, "url"> | undefined,
+  etter: Pick<Vedlegg, "originalUrl"> | undefined,
+): string | undefined {
+  if (!foer) return undefined;
+  const u = raaUploadsSti(foer.url);
+  if (!erRaaUploadsUrl(u)) return undefined;
+  return u === raaUploadsSti(etter?.originalUrl) ? undefined : u;
 }

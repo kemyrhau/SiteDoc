@@ -6,6 +6,7 @@ import type { Prisma, PrismaClient } from "@sitedoc/db";
 import {
   beregnVedleggSletting,
   beregnKopiRydding,
+  beregnUrlPatchRydding,
   slettBilderader,
   slettKopiBilderader,
   slettVedleggFiler,
@@ -13,6 +14,7 @@ import {
   diskSti,
 } from "./vedleggSletting";
 import { kollisjonsmerge } from "./kollisjonsmerge";
+import { settUrlPaaVedlegg } from "./vedleggUrl";
 import { vedleggIder } from "@sitedoc/shared";
 
 // FASIT (Kenneth 2026-12-05): «jeg sletter bildet -> da skal alle tilhørende bilder slettes fra
@@ -399,6 +401,53 @@ describe("rydd pil-kopi ved ny annotering", () => {
   });
 });
 
+describe("rydd pil-kopi på telefonen (settVedleggUrl)", () => {
+  // Telefonen synker ikke feltet med lokal url; den nye annoteringen når serveren via køens
+  // settVedleggUrl. Køraden husker forrige kopi (forrigeUrl).
+  const O = "/uploads/privat/o.jpg";
+  const U1 = "/uploads/privat/u1.jpg";
+  const U2 = "/uploads/privat/u2.jpg";
+  const A = (url: string, originalUrl?: string) => ({ id: "a", type: "bilde", url, ...(originalUrl ? { originalUrl } : {}), filnavn: "a.jpg" });
+  const patch = (foer: Record<string, unknown>, forrigeUrl: string | undefined, nyUrl = U2) => {
+    const etter = JSON.parse(JSON.stringify(foer)) as Record<string, unknown>;
+    settUrlPaaVedlegg(etter, "a", nyUrl, "a.jpg");
+    return beregnUrlPatchRydding({ foer, etter, vedleggId: "a", forrigeUrl, nyUrl });
+  };
+  const foer = { f: { verdi: null, vedlegg: [A(U1, O)] } };
+
+  it("ny annotering rydder forrige kopi", () => {
+    expect(patch(foer, U1)).toEqual([{ id: "a", stier: [U1] }]);
+  });
+  it("signert forrigeUrl kanoniseres", () => {
+    expect(patch(foer, `${U1}?exp=1&sig=x`)).toEqual([{ id: "a", stier: [U1] }]);
+  });
+  it("uten forrigeUrl (eldre app, første annotering) ryddes ingenting", () => {
+    expect(patch(foer, undefined)).toEqual([]);
+  });
+  it("stale kø-rad: serveren har en annen url nå (en annen annoterte) → ingenting", () => {
+    expect(patch({ f: { verdi: null, vedlegg: [A("/uploads/privat/annen.jpg", O)] } }, U1)).toEqual([]);
+  });
+  it("forrigeUrl er originalen → ingenting (originalen røres aldri)", () => {
+    expect(patch({ f: { verdi: null, vedlegg: [A(O, O)] } }, O)).toEqual([]);
+  });
+  it("uten originalUrl på serveren → ingenting (ikke en redigerbar annotering)", () => {
+    expect(patch({ f: { verdi: null, vedlegg: [A(U1)] } }, U1)).toEqual([]);
+  });
+  it("samme url som den nye → ingenting", () => {
+    expect(patch(foer, U1, U1)).toEqual([]);
+  });
+  it("kopien er fortsatt referert et annet sted i dokumentet → ingenting", () => {
+    const delt = { f: { verdi: null, vedlegg: [A(U1, O)] }, g: { verdi: null, vedlegg: [{ id: "b", type: "bilde", url: U1 }] } };
+    expect(patch(delt, U1)).toEqual([]);
+  });
+  it("vedlegget finnes ikke på serveren → ingenting", () => {
+    expect(patch({ f: { verdi: null, vedlegg: [] } }, U1)).toEqual([]);
+  });
+  it("ikke-rå forrigeUrl (lokal fil) → ingenting", () => {
+    expect(patch(foer, "file:///lokal.jpg")).toEqual([]);
+  });
+});
+
 describe("slettKopiBilderader", () => {
   it("sletter bare på fileUrl i dette dokumentet — aldri på vedleggId (gjeldende rad)", async () => {
     const deleteMany = vi.fn(async () => ({ count: 1 }));
@@ -453,6 +502,41 @@ describe("sjekkliste og oppgave sletter via lagringen", () => {
       for (const m of mutanter) {
         expect(m).not.toBe(k);
         expect(brukerSletting(m, DOK[navn])).toBe(false);
+      }
+    });
+  }
+});
+
+// Kildevakt: settVedleggUrl rydder i transaksjonen (Image-rader på fileUrl) og filer etter commit.
+const ryddVedPatch = (k: string, [tabell, dok]: readonly [string, string]) =>
+  new RegExp(
+    String.raw`settVedleggUrl: protectedProcedure[\s\S]*?forrigeUrl: z\.string\(\)\.min\(1\)\.max\(2000\)\.optional\(\),` +
+      String.raw`[\s\S]*?const \{ erstattet, ryddet \} = await ctx\.prisma\.\$transaction\(` +
+      String.raw`[\s\S]*?const erstattet = settUrlPaaVedlegg\(` +
+      String.raw`[\s\S]*?const ryddet = beregnUrlPatchRydding\(\{\s*foer: \(fersk\.data \?\? \{\}\) as Record<string, unknown>,\s*etter: data,\s*vedleggId: input\.vedleggId,\s*forrigeUrl: input\.forrigeUrl,\s*nyUrl: input\.url,\s*\}\);` +
+      String.raw`\s*await tx\.${tabell}\.update\(\{\s*where: \{ id: input\.id \},\s*data: \{ data: data as Prisma\.InputJsonValue \},\s*\}\);` +
+      String.raw`\s*await slettKopiBilderader\(tx, \{ ${dok}: input\.id \}, ryddet\);\s*return \{ erstattet, ryddet \};\s*\}\);` +
+      String.raw`\s*await slettVedleggFiler\(\{ dokumentId: input\.id, slettede: ryddet, erReferert: byggReferansesjekk\(ctx\.prisma\) \}\);` +
+      String.raw`\s*return \{ ok: true, erstattet \};`,
+  ).test(k);
+
+describe("sjekkliste og oppgave rydder pil-kopi i settVedleggUrl", () => {
+  for (const navn of ["sjekkliste", "oppgave"] as const) {
+    it(navn, () => expect(ryddVedPatch(RUTER[navn], DOK[navn])).toBe(true));
+    it(`${navn}: negativkontroll`, () => {
+      const k = RUTER[navn];
+      const i = k.indexOf("settVedleggUrl: protectedProcedure");
+      const fra = (a: string | RegExp, b: string) => k.slice(0, i) + k.slice(i).replace(a, b);
+      const mutanter = [
+        fra("forrigeUrl: input.forrigeUrl,", "forrigeUrl: undefined,"),
+        fra(/await slettKopiBilderader\([^;]*;/, ""),
+        fra(/await slettVedleggFiler\([^;]*;/, ""),
+        fra("etter: data,", "etter: {},"),
+        fra("forrigeUrl: z.string().min(1).max(2000).optional(),", ""),
+      ];
+      for (const m of mutanter) {
+        expect(m).not.toBe(k);
+        expect(ryddVedPatch(m, DOK[navn])).toBe(false);
       }
     });
   }
