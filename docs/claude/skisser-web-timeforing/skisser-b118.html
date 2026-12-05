@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<title>Skisser — B118 attestering pr. dag</title>
+<!--
+  FORSLAG (Fabel 2026-12-06, timer-attestering-pr-dag-spec.md), ikke bygget. Kilde for b118-*.png i denne mappa.
+  Ett bilde: skisser-b118.html?steg=idag | a | b | c   (bredde 1440 css-px, 2x)
+  Tegnet med Chrome uten vindu: --headless --screenshot --window-size=1440,<høyde> --force-device-scale-factor=2.
+  Samme dag i alle fire: Ola Nordmann fr. 04.12., to kort på to prosjekter i samme firma.
+    Kort 1: 2301 Skolen (prosjektleder Per)   07:00–12:00  5,0 t  (to linjer: timelønn 4,0 + reise 1,0)
+    Kort 2: 1050 Hallen (prosjektleder Kari)  12:30–17:00  4,5 t
+  Navn, prosjekter og tider er EKSEMPLER. «I dag» er tegnet etter koden (AttesteringTabell.tsx:439-458, 494-511, 534, 1180-1182;
+  AttesteringDetaljMobil.tsx:69-71, 146-154), ikke et skjermbilde.
+  Ordet på merket er «Attestert», ikke «Godkjent» (CLAUDE.md: Attestering ≠ Godkjenning) — se spørsmål S3 i specen.
+-->
+<style>
+  :root { --kant:#e5e7eb; --tekst:#111827; --demp:#6b7280; --primar:#1e40af; --gronn:#15803d; --amber:#b45309; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#e5e7eb; color:var(--tekst); font:14px/20px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing:antialiased; width:1440px; }
+  .steg { display:none; width:1440px; padding:18px 20px 22px; }
+  .steg.vis { display:block; }
+  .hode { display:flex; align-items:center; gap:12px; margin-bottom:12px; }
+  .nr { background:var(--primar); color:#fff; font-weight:800; font-size:14px; padding:5px 12px; border-radius:999px; }
+  .nr.graa { background:#4b5563; color:#fff; font-weight:800; }
+  .r > div:first-child { text-overflow:clip; } .nr.anb { background:#047857; }
+  .tittel { font-size:21px; font-weight:700; }
+  .rad { display:flex; gap:20px; align-items:flex-start; }
+  .panel { width:690px; flex:none; background:#f9fafb; border:1px solid #d1d5db; border-radius:10px; padding:12px 14px 14px; }
+  .panel.smal { width:440px; }
+  .hvem { font-size:13px; font-weight:700; color:#374151; margin-bottom:8px; display:flex; gap:8px; align-items:center; }
+  .hvem .rolle { font-weight:500; color:var(--demp); }
+  .t { background:#fff; border:1px solid var(--kant); border-radius:8px; overflow:hidden; }
+  .r { display:grid; grid-template-columns:28px 1fr 110px 60px 190px; align-items:center; border-bottom:1px solid var(--kant); min-height:38px; }
+  .r > div { padding:6px 6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .r .n { text-align:right; font-variant-numeric:tabular-nums; }
+  .r.dag { background:#eff6ff; border-top:2px solid #1d4ed8; font-weight:600; }
+  .r.dag > div:first-child { border-left:4px solid #1d4ed8; align-self:stretch; }
+  .r.jobb { font-weight:600; background:#fff; border-top:1px solid #d1d5db; }
+  .r.jobb > div:first-child, .r.li > div:first-child { border-left:4px solid #60a5fa; align-self:stretch; }
+  .r.k2 > div:first-child { border-left-color:#f59e0b !important; }
+  .r.li { color:#1f2937; }
+  .r.li .navn { padding-left:18px; font-weight:400; }
+  .r.ned { color:#9ca3af; } .r.ned .navn { color:#9ca3af; }
+  .cb { display:inline-block; width:13px; height:13px; border:1.5px solid #9ca3af; border-radius:3px; background:#fff; }
+  .kn { display:inline-flex; align-items:center; height:26px; border:1px solid var(--kant); border-radius:5px; background:#fff; padding:0 8px; font-size:12.5px; color:#374151; font-weight:500; }
+  .att { display:inline-flex; align-items:center; gap:6px; height:32px; background:var(--primar); color:#fff; font-weight:600; font-size:14px; border-radius:6px; padding:0 14px; white-space:nowrap; }
+  .att.av { background:#9ca3af; }
+  .ok { display:inline-flex; align-items:center; gap:4px; border-radius:999px; background:#dcfce7; border:1px solid #86efac; color:#166534; font-size:11.5px; font-weight:600; padding:1px 8px; }
+  .ok.t1 { background:#ecfdf5; border-color:#a7f3d0; color:#047857; }
+  .vent { display:inline-flex; border-radius:999px; background:#fffbeb; border:1px solid #fcd34d; color:#92400e; font-size:11.5px; font-weight:600; padding:1px 8px; }
+  .graa { color:var(--demp); font-weight:400; }
+  .bunn { display:flex; align-items:center; gap:10px; margin-top:10px; }
+  .status { font-size:13px; color:#374151; }
+  .status b { font-weight:700; }
+  .ring { outline:2px solid #f59e0b; outline-offset:2px; }
+  .tekst { margin-top:12px; background:#fff; border:1px solid var(--kant); border-radius:10px; padding:10px 16px 12px; font-size:15px; line-height:22px; }
+  .tekst b { font-weight:700; } .tekst .rod { color:#b91c1c; font-weight:700; } .tekst .gro { color:#047857; font-weight:700; }
+  .inst { background:#fff; border:1px solid var(--kant); border-radius:8px; padding:12px 14px; }
+  .inst h4 { margin:0 0 8px; font-size:14px; }
+  .valg { display:flex; gap:8px; align-items:flex-start; margin:6px 0; font-size:13.5px; }
+  .valg i { display:inline-block; width:14px; height:14px; border:1.5px solid #6b7280; border-radius:50%; margin-top:3px; flex:none; }
+  .valg i.p { border:4px solid var(--primar); }
+  .valg small { display:block; color:var(--demp); font-size:12px; line-height:17px; }
+  .pil { font-size:28px; color:#9ca3af; align-self:center; }
+</style>
+</head>
+<body>
+
+<!-- ============================ I DAG ============================ -->
+<div class="steg" id="idag">
+  <div class="hode"><span class="nr graa">I DAG</span><span class="tittel">Attestering pr. dag, pr. kort eller pr. utvalg av kort (develop @ af2d8a2a)</span></div>
+  <div class="rad">
+    <div class="panel">
+      <div class="hvem">Per <span class="rolle">· prosjektleder 2301 Skolen, web</span></div>
+      <div class="t">
+        <div class="r dag"><div></div><div>fr. 04.12 · Ola Nordmann <span class="graa">· 2 jobber</span></div><div class="n">07:00–17:00</div><div class="n">9,50</div><div style="text-align:right"><span class="kn">Attester</span> <span class="kn">↩</span></div></div>
+        <div class="r jobb"><div><span class="cb"></span></div><div>2301 Skolen <span class="graa">· Byggeplass A</span></div><div class="n">07:00–12:00</div><div class="n">5,00</div><div style="text-align:right"><span class="kn ring">✓ Attester kort</span></div></div>
+        <div class="r li"><div></div><div class="navn">Timelønn</div><div class="n">07:00–11:00</div><div class="n">4,00</div><div></div></div>
+        <div class="r li"><div></div><div class="navn">Reise</div><div class="n">11:00–12:00</div><div class="n">1,00</div><div></div></div>
+        <div class="r jobb k2 ned"><div></div><div>et annet prosjekt</div><div class="n">12:30–17:00</div><div class="n">4,50</div><div style="text-align:right"><span class="vent">venter</span></div></div>
+      </div>
+      <div class="bunn"><span class="kn ring">Attester utvalget (1)</span><span class="status">avkrysning pr. jobb, på tvers av dager</span></div>
+    </div>
+    <div class="panel smal">
+      <div class="hvem">Lise <span class="rolle">· firma-admin, telefon</span></div>
+      <div class="t">
+        <div class="r jobb" style="grid-template-columns:28px 1fr 110px 60px 40px"><div><span class="cb" style="background:#1e40af;border-color:#1e40af"></span></div><div>Timelønn · 2301</div><div class="n">07:00–11:00</div><div class="n">4,00</div><div></div></div>
+        <div class="r jobb" style="grid-template-columns:28px 1fr 110px 60px 40px"><div><span class="cb" style="background:#1e40af;border-color:#1e40af"></span></div><div>Reise · 2301</div><div class="n">11:00–12:00</div><div class="n">1,00</div><div></div></div>
+        <div class="r jobb k2" style="grid-template-columns:28px 1fr 110px 60px 40px"><div><span class="cb" style="background:#1e40af;border-color:#1e40af"></span></div><div>Timelønn · 1050</div><div class="n">12:30–17:00</div><div class="n">4,50</div><div></div></div>
+      </div>
+      <div class="bunn"><span class="att ring">Attester valgte</span><span class="status">avkrysning pr. linje</span></div>
+    </div>
+  </div>
+  <div class="tekst">
+    <b>Tre klikknivåer på web:</b> dagen («Attester», bare prosjektlederens egne linjer), kortet («✓ Attester kort») og utvalget (avkrysning pr. jobb). <b>Telefonen</b> (bare firma-admin) krysser av pr. linje.
+    Prosjektlederen ser allerede hele dagen, og andres attesterte jobber har et grønt merke med navn og tid. <span class="rod">Ingen rekkefølge:</span> firma-admin kan attestere før prosjektlederen, og den som tar siste linje, gjør dagen attestert.
+  </div>
+</div>
+
+<!-- ============================ A: ETT TRINN ============================ -->
+<div class="steg" id="a">
+  <div class="hode"><span class="nr">A</span><span class="tittel">Pr. dag, ett trinn — hver prosjektleder attesterer dagen for sine prosjekter</span></div>
+  <div class="rad">
+    <div class="panel">
+      <div class="hvem">1 · Per <span class="rolle">· prosjektleder 2301 Skolen</span></div>
+      <div class="t">
+        <div class="r dag"><div></div><div>fr. 04.12 · Ola Nordmann <span class="graa">· 2 jobber</span></div><div class="n">07:00–17:00</div><div class="n">9,50</div><div style="text-align:right"><span class="vent">0 av 2 kort</span></div></div>
+        <div class="r jobb"><div></div><div>2301 Skolen <span class="graa">· Byggeplass A</span></div><div class="n">07:00–12:00</div><div class="n">5,00</div><div style="text-align:right"><span class="kn">↩ Returner dagen</span></div></div>
+        <div class="r li"><div></div><div class="navn">Timelønn</div><div class="n">07:00–11:00</div><div class="n">4,00</div><div style="text-align:right"><span class="kn">✎ Rett</span></div></div>
+        <div class="r li"><div></div><div class="navn">Reise</div><div class="n">11:00–12:00</div><div class="n">1,00</div><div style="text-align:right"><span class="kn">✎ Rett</span></div></div>
+        <div class="r jobb k2 ned"><div></div><div>et annet prosjekt <span class="graa">· attesteres av sin prosjektleder</span></div><div class="n">12:30–17:00</div><div class="n">4,50</div><div style="text-align:right"><span class="vent">venter</span></div></div>
+      </div>
+      <div class="bunn"><span class="att ring">✓ Attester dagen · dine prosjekter 5,00 t</span></div>
+    </div>
+    <div class="panel">
+      <div class="hvem">2 · Kari <span class="rolle">· prosjektleder 1050 Hallen, etter Per</span></div>
+      <div class="t">
+        <div class="r dag"><div></div><div>fr. 04.12 · Ola Nordmann <span class="graa">· 2 jobber</span></div><div class="n">07:00–17:00</div><div class="n">9,50</div><div style="text-align:right"><span class="vent">1 av 2 kort</span></div></div>
+        <div class="r jobb ned"><div></div><div>et annet prosjekt</div><div class="n">07:00–12:00</div><div class="n">5,00</div><div style="text-align:right"><span class="ok">✓ Attestert · Per 04.12</span></div></div>
+        <div class="r jobb k2"><div></div><div>1050 Hallen <span class="graa">· Byggeplass B</span></div><div class="n">12:30–17:00</div><div class="n">4,50</div><div style="text-align:right"><span class="kn">↩ Returner dagen</span></div></div>
+        <div class="r li k2"><div></div><div class="navn">Timelønn</div><div class="n">12:30–17:00</div><div class="n">4,50</div><div style="text-align:right"><span class="kn">✎ Rett</span></div></div>
+      </div>
+      <div class="bunn"><span class="att ring">✓ Attester dagen · dine prosjekter 4,50 t</span><span class="status">→ dagen blir <b>attestert</b> og går til lønn</span></div>
+    </div>
+  </div>
+  <div class="tekst">
+    <b>Én knapp pr. dag.</b> Den attesterer alle ventende linjer på dagen som attestanten har rett til. «Attester kort» utgår, og avkrysningen flyttes fra jobb til dag.
+    Linjer andre har attestert, står merket med navn og dato. <b>Dagen er attestert</b> når siste linje er attestert, uansett hvem som tok den.
+    Lønnsansvarlig (firma-admin) kan attestere hele dagen alene, som i dag. <span class="gro">Ingen migrering.</span>
+  </div>
+</div>
+
+<!-- ============================ B: TO TRINN SOM FIRMAVALG ============================ -->
+<div class="steg" id="b">
+  <div class="hode"><span class="nr anb">B · ANBEFALT</span><span class="tittel">Pr. dag, firmavalg «To trinn»: prosjektleder, så lønnsansvarlig</span></div>
+  <div class="rad">
+    <div class="panel smal">
+      <div class="hvem">Firmaoppsett <span class="rolle">· Timer → Attestering</span></div>
+      <div class="inst">
+        <h4>Rekkefølge for attestering</h4>
+        <div class="valg"><i></i><div>Ett trinn <small>Prosjektleder eller lønnsansvarlig attesterer. Dagen går til lønn når alle linjer er attestert. (Standard)</small></div></div>
+        <div class="valg"><i class="p"></i><div>To trinn <small>1. Prosjektlederne attesterer sine prosjekter. 2. Lønnsansvarlig attesterer dagen. Dagen går til lønn etter trinn 2.</small></div></div>
+      </div>
+      <div class="tekst" style="margin-top:12px; font-size:13.5px; line-height:20px">
+        Etter trinn 1 står dagen i lønnsansvarliges kø som <b>«Klar for lønn»</b>. Linjene er låst for prosjektlederne; de kan bare trekke tilbake sin egen attestering til trinn 2 er gjort.
+      </div>
+    </div>
+    <div class="panel" style="width:890px">
+      <div class="hvem">Trinn 2 · Lise <span class="rolle">· lønnsansvarlig, etter Per og Kari</span></div>
+      <div class="t">
+        <div class="r dag"><div></div><div>fr. 04.12 · Ola Nordmann <span class="graa">· 2 jobber</span></div><div class="n">07:00–17:00</div><div class="n">9,50</div><div style="text-align:right"><span class="ok t1">Klar for lønn · 2 av 2 kort</span></div></div>
+        <div class="r jobb"><div></div><div>2301 Skolen <span class="graa">· Byggeplass A</span></div><div class="n">07:00–12:00</div><div class="n">5,00</div><div style="text-align:right"><span class="ok t1">✓ Prosjektleder · Per 04.12</span></div></div>
+        <div class="r li"><div></div><div class="navn">Timelønn</div><div class="n">07:00–11:00</div><div class="n">4,00</div><div></div></div>
+        <div class="r li"><div></div><div class="navn">Reise</div><div class="n">11:00–12:00</div><div class="n">1,00</div><div></div></div>
+        <div class="r jobb k2"><div></div><div>1050 Hallen <span class="graa">· Byggeplass B</span></div><div class="n">12:30–17:00</div><div class="n">4,50</div><div style="text-align:right"><span class="ok t1">✓ Prosjektleder · Kari 05.12</span></div></div>
+      </div>
+      <div class="bunn"><span class="att ring">✓ Attester dagen for lønn</span><span class="kn">↩ Returner dagen</span><span class="status">→ <b>Attestert</b>, går til lønn</span></div>
+    </div>
+  </div>
+  <div class="tekst">
+    <b>Prosjektlederne</b> ser og gjør det samme som i A (bildet A, panel 1 og 2), men merket heter «✓ Prosjektleder». <b>Lønnsansvarlig</b> attesterer hele dagen i ett klikk og kan returnere den.
+    Firma uten prosjektledere velger «Ett trinn» og merker ingen forskjell. <span class="rod">Migrering:</span> ett felt i firmainnstillingene, med «Ett trinn» som standard (additivt).
+  </div>
+</div>
+
+<!-- ============================ C: ALLTID TO TRINN ============================ -->
+<div class="steg" id="c">
+  <div class="hode"><span class="nr">C</span><span class="tittel">Pr. dag, alltid to trinn i alle firma (ingen innstilling)</span></div>
+  <div class="rad">
+    <div class="panel">
+      <div class="hvem">Lite firma · Lise <span class="rolle">· firma-admin, også prosjektleder</span></div>
+      <div class="t">
+        <div class="r dag"><div></div><div>fr. 04.12 · Ola Nordmann <span class="graa">· 1 jobb</span></div><div class="n">07:00–15:00</div><div class="n">7,50</div><div style="text-align:right"><span class="vent">Trinn 1 av 2</span></div></div>
+        <div class="r jobb"><div></div><div>2301 Skolen</div><div class="n">07:00–15:00</div><div class="n">7,50</div><div></div></div>
+      </div>
+      <div class="bunn"><span class="att">✓ Attester · prosjektleder</span></div>
+    </div>
+    <div class="pil">→</div>
+    <div class="panel" style="width:640px">
+      <div class="hvem">Samme Lise <span class="rolle">· etter trinn 1</span></div>
+      <div class="t">
+        <div class="r dag"><div></div><div>fr. 04.12 · Ola Nordmann <span class="graa">· 1 jobb</span></div><div class="n">07:00–15:00</div><div class="n">7,50</div><div style="text-align:right"><span class="ok t1">Klar for lønn</span></div></div>
+        <div class="r jobb"><div></div><div>2301 Skolen</div><div class="n">07:00–15:00</div><div class="n">7,50</div><div style="text-align:right"><span class="ok t1">✓ Prosjektleder · Lise</span></div></div>
+      </div>
+      <div class="bunn"><span class="att ring">✓ Attester dagen for lønn</span><span class="status">andre klikk for samme person</span></div>
+    </div>
+  </div>
+  <div class="tekst">
+    <b>Samme regel for alle.</b> Enkelt å forklare, men <span class="rod">firma der én person gjør begge deler, må attestere hver dag to ganger</span>.
+    Ingen migrering, men endrer attesteringen for alle firma på én gang.
+  </div>
+</div>
+
+<script>
+  const steg = new URLSearchParams(location.search).get("steg") || "a";
+  const el = document.getElementById(steg) || document.getElementById("a");
+  el.classList.add("vis");
+  requestAnimationFrame(() => { document.title = "H" + Math.ceil(el.getBoundingClientRect().height); });
+</script>
+</body>
+</html>
