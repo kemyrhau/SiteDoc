@@ -45,8 +45,11 @@ annoteres/erstattes/slettes, **heller ikke av admin**. Godkjent er strengere enn
 krever Gjenåpne. Håndheving i to lag: **server** (`oppgave`/`sjekkliste.oppdaterData` avviser
 vedlegg-endring via `vedleggEndret`; `settVedleggUrl` avviser nytt vedlegg / filnavn-endring via
 `finnVedleggFilnavn`), **klient** (`vedleggLaast`-prop til `FeltWrapper` → tilbehør-lesemodus; egen
-fra `leseModus` som admin omgår). Topp-nivå-vedlegg dekkes på alle fire flater; repeater-nestede
-vedlegg dekkes av serveren (og for oppgave også av append-only via `verdiLeseModus`).
+fra `leseModus` som admin omgår). Topp-nivå-vedlegg dekkes på alle fire flater. Repeater-nestede
+vedlegg dekkes av serveren og, fra 2026-12-05 (runde 39 steg 5), også i klienten på web og telefon:
+sidene sender `vedleggLaast` til rendereren → `RepeaterObjekt` → radfeltenes tilbehør (vakter
+`rapportobjekter/repeater-vedleggslaas-vakt.test.ts`, web `__tests__/repeater-vedleggslaas.test.tsx`).
+Radene selv (Legg til / Slett rad) er feltverdi og låses ikke.
 
 🔴 **Permanent avvisning gir ingen retry (RETUR 75282ec4).** Blir en rapport `approved` MENS en
 annotering-opplasting pågår, kaller opplastingskøen `settVedleggUrlIDokument` + `planleggLagring`

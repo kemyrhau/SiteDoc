@@ -19,6 +19,11 @@ export interface RapportObjektProps {
   verdi: unknown;
   onEndreVerdi: (verdi: unknown) => void;
   leseModus?: boolean;
+  /**
+   * Godkjent-lås (Kenneth-vedtak 2026-10-21) på vedlegg-tilbehøret — også for admin. Feltene får den
+   * via `FeltWrapper`; repeateren trenger den for radfeltenes vedlegg (som web, runde 39 steg 5).
+   */
+  vedleggLaast?: boolean;
   // `prosjektId` FJERNET 2026-08-24: den var valgfri og ble aldri threadet til repeater-barn,
   // så prop-brukende felt (rom/sone/lokasjon/drawing_position) ble stille tomme uten kompileringsfeil.
   // Alle prosjekt-avhengige felt henter nå fra kontekst (`useProsjekt().valgtProsjektId`), som de
