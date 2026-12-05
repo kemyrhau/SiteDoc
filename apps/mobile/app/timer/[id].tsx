@@ -89,6 +89,7 @@ import { harMaskinforerbevisLokalt } from "../../src/services/maskinKatalog";
 import { formatNorskDato, formatTidspunkt, isoTidspunktTilHHMM } from "../../src/utils/dato";
 import { feilmeldingTekst } from "../../src/utils/synkFeil";
 import { harAttestertRad } from "../../src/utils/gjenaapne-tilgang";
+import { settSedelKladdLokalt } from "../../src/utils/sendtDag";
 import { GjenaapneKnapp } from "../../src/components/timer-detalj/GjenaapneKnapp";
 import { kanSletteDagsseddel } from "../../src/utils/slett-tilgang";
 import type { ForsonRad as DeltForsonRad } from "@sitedoc/shared";
@@ -832,17 +833,9 @@ export default function DagsseddelDetalj() {
       { id: sheetId },
       {
         onSuccess: () => {
+          // o13: syncStatus røres ikke — pending forblir pending (se settSedelKladdLokalt).
           const db = hentDatabase();
-          if (db) {
-            db.update(dagsseddelLocal)
-              .set({
-                status: "draft",
-                syncStatus: "synced",
-                sistEndretLokalt: Date.now(),
-              })
-              .where(eq(dagsseddelLocal.id, sheetId))
-              .run();
-          }
+          if (db) settSedelKladdLokalt(db, sheetId);
           oppdaterTellere();
           lesData();
         },
