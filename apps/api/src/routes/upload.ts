@@ -70,6 +70,20 @@ async function bildeEndelseFraMagic(filsti: string): Promise<".png" | ".jpg" | n
   }
 }
 
+/**
+ * `fileUrl` er ALLTID rå (`/uploads/...`): den lagres i DB av alle skrive-veier (web, telefon,
+ * timer) og signert URL i DB er forbudt (`erForgiftetUploadsUrl`). Privat opplasting får i tillegg
+ * `visningsUrl` (signert, kortlevd) til lokal visning før neste refetch signerer ved emisjon.
+ */
+export function byggUploadUrler(
+  lagretFilnavn: string,
+  privat: boolean,
+): { fileUrl: string; visningsUrl?: string } {
+  const rå = `/uploads/${privat ? "privat/" : ""}${lagretFilnavn}`;
+  if (!privat) return { fileUrl: rå };
+  return { fileUrl: rå, visningsUrl: signerHvisPrivat(rå) ?? rå };
+}
+
 export async function uploadRoute(server: FastifyInstance) {
   // Sørg for at uploads-mappene eksisterer (inkl. privat for sensitive filer)
   await mkdir(UPLOADS_DIR, { recursive: true });
@@ -158,12 +172,8 @@ export async function uploadRoute(server: FastifyInstance) {
       lagretExt = magiskEndelse;
     }
 
-    // Privat opplasting signeres ved emisjon: klienten holder URL-en i lokal skjemastate
-    // (ny/annotert vedlegg) til neste refetch, og en rå `/uploads/privat/` gir da 401 → ødelagt
-    // miniatyr. Signaturen er kortlevd og re-signeres ved emisjon (`signerHvisPrivat`).
-    const rå = `/uploads/${privat ? "privat/" : ""}${lagretFilnavn}`;
     return reply.send({
-      fileUrl: privat ? (signerHvisPrivat(rå) ?? rå) : rå,
+      ...byggUploadUrler(lagretFilnavn, privat),
       fileName: data.filename,
       fileType: lagretExt.replace(".", ""),
       fileSize: data.file.bytesRead,
