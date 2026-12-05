@@ -6,7 +6,7 @@ import { byggEndringsloggInnslag, skrivEndringslogg } from "../services/endrings
 import { byggeplassFilterViaTegning } from "../services/byggeplassFilter";
 import { frysGrenseSnapshots } from "../services/grenseLagring";
 import { kollisjonsmerge, type Kollisjon } from "../services/kollisjonsmerge";
-import { beregnVedleggSletting, beregnKopiRydding, beregnUrlPatchRydding, slettBilderader, slettKopiBilderader, slettVedleggFiler, byggReferansesjekk } from "../services/vedleggSletting";
+import { beregnVedleggSletting, etterkommerePrFelt, beregnKopiRydding, beregnUrlPatchRydding, slettBilderader, slettKopiBilderader, slettVedleggFiler, byggReferansesjekk } from "../services/vedleggSletting";
 import { router, protectedProcedure } from "../trpc/trpc";
 import { signerBilder, signerDataRad, signerDataRader, avvisForgiftetVedleggIData } from "../utils/vedleggSignering";
 import { berikMedMetadata } from "../services/dokumentMetadata";
@@ -922,7 +922,7 @@ export const oppgaveRouter = router({
               projectId: true,
               enableChangeLog: true,
               // config: trinn 3 del B — grense-frys trenger min/maks/kravType/styrendeFeltId.
-              objects: { select: { id: true, label: true, type: true, config: true } },
+              objects: { select: { id: true, label: true, type: true, config: true, parentId: true } },
             },
           },
         },
@@ -1095,7 +1095,7 @@ export const oppgaveRouter = router({
 
         // Slett bilde (Kenneth 2026-12-05): vedlegg som forsvant fra et sendt felt slettes helt —
         // andre kopier i data, Image-radene her, filene etter commit. Beregnet ETTER mergen.
-        const sletting = beregnVedleggSletting({ eksisterende, merget, sendteFelt: Object.keys(innData), baseVedlegg: input.baseVedlegg });
+        const sletting = beregnVedleggSletting({ eksisterende, merget, sendteFelt: Object.keys(innData), baseVedlegg: input.baseVedlegg, etterkommere: etterkommerePrFelt(oppgave.template?.objects ?? []) });
         merget = sletting.data;
         await slettBilderader(tx, { taskId: input.id }, sletting.slettede);
         const ryddet = beregnKopiRydding({ eksisterende, merget, sendteFelt: Object.keys(innData), baseVedlegg: input.baseVedlegg, baseVedleggUrl: input.baseVedleggUrl });

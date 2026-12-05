@@ -6,7 +6,7 @@ import { byggEndringsloggInnslag, skrivEndringslogg } from "../services/endrings
 import { byggeplassFilterDirekte } from "../services/byggeplassFilter";
 import { frysGrenseSnapshots } from "../services/grenseLagring";
 import { kollisjonsmerge, type Kollisjon } from "../services/kollisjonsmerge";
-import { beregnVedleggSletting, beregnKopiRydding, beregnUrlPatchRydding, slettBilderader, slettKopiBilderader, slettVedleggFiler, byggReferansesjekk } from "../services/vedleggSletting";
+import { beregnVedleggSletting, etterkommerePrFelt, beregnKopiRydding, beregnUrlPatchRydding, slettBilderader, slettKopiBilderader, slettVedleggFiler, byggReferansesjekk } from "../services/vedleggSletting";
 import { router, protectedProcedure } from "../trpc/trpc";
 import { documentStatusSchema } from "@sitedoc/shared";
 import { isValidStatusTransition, statusKreverBegrunnelse } from "@sitedoc/shared";
@@ -883,7 +883,7 @@ export const sjekklisteRouter = router({
               domain: true,
               enableChangeLog: true,
               // config: trinn 3 del B — grense-frys trenger min/maks/kravType/styrendeFeltId.
-              objects: { select: { id: true, label: true, type: true, config: true } },
+              objects: { select: { id: true, label: true, type: true, config: true, parentId: true } },
             },
           },
         },
@@ -1034,7 +1034,7 @@ export const sjekklisteRouter = router({
 
         // Slett bilde (Kenneth 2026-12-05): vedlegg som forsvant fra et sendt felt slettes helt —
         // andre kopier i data, Image-radene her, filene etter commit. Beregnet ETTER mergen.
-        const sletting = beregnVedleggSletting({ eksisterende, merget, sendteFelt: Object.keys(innData), baseVedlegg: input.baseVedlegg });
+        const sletting = beregnVedleggSletting({ eksisterende, merget, sendteFelt: Object.keys(innData), baseVedlegg: input.baseVedlegg, etterkommere: etterkommerePrFelt(sjekkliste.template.objects) });
         merget = sletting.data;
         await slettBilderader(tx, { checklistId: input.id }, sletting.slettede);
         const ryddet = beregnKopiRydding({ eksisterende, merget, sendteFelt: Object.keys(innData), baseVedlegg: input.baseVedlegg, baseVedleggUrl: input.baseVedleggUrl });

@@ -5,6 +5,7 @@ import { describe, it, expect, vi } from "vitest";
 import type { Prisma, PrismaClient } from "@sitedoc/db";
 import {
   beregnVedleggSletting,
+  etterkommerePrFelt,
   beregnKopiRydding,
   beregnUrlPatchRydding,
   slettBilderader,
@@ -97,6 +98,40 @@ describe("beregnVedleggSletting", () => {
  * til — sletter ingenting. Ekte `kollisjonsmerge` (som lar innkommende `vedlegg` vinne blindt) +
  * `beregnVedleggSletting` + `slettVedleggFiler`.
  */
+describe("spøkelsesplassen: radbilde lagt på toppnivå av settVedleggUrl (runde 40 RETUR 2)", () => {
+  // Telefonen holdt tabellfeltet tilbake (lokal url i raden); køens settVedleggUrl fant ikke
+  // vedlegget og la det under barnefeltets id på toppnivå. Raden nådde aldri serveren med bildet.
+  const eksisterende = { barn: { vedlegg: [V] }, rep: { verdi: [rad([])] } };
+  const merget = { ...eksisterende, rep: { verdi: [rad([])] } };
+  const etterkommere = { rep: ["barn"] };
+
+  it("🔴 id-en klienten oppga for tabellfeltet slettes også fra spøkelsesplassen", () => {
+    const r = beregnVedleggSletting({ eksisterende, merget, sendteFelt: ["rep"], baseVedlegg: { rep: ["v1"] }, etterkommere });
+    expect(r.slettede).toEqual([{ id: "v1", stier: ["/uploads/privat/a.jpg", "/uploads/privat/o.jpg"] }]);
+    expect(ider(r.data)).toEqual([]);
+  });
+  it("negativ: stale klient som ikke oppga id-en sletter ikke spøkelseskopien", () => {
+    const r = beregnVedleggSletting({ eksisterende, merget, sendteFelt: ["rep"], baseVedlegg: { rep: [] }, etterkommere });
+    expect(r.slettede).toEqual([]);
+    expect(ider(r.data)).toEqual(['"id":"v1"']);
+  });
+  it("negativ: bare det sendte feltets egne etterkommere — et annet tabellfelts barn røres ikke", () => {
+    const e = { annetBarn: { vedlegg: [V] }, rep: { verdi: [] } };
+    const r = beregnVedleggSletting({ eksisterende: e, merget: e, sendteFelt: ["rep"], baseVedlegg: { rep: ["v1"] }, etterkommere: { rep: ["barn"], annen: ["annetBarn"] } });
+    expect(r.slettede).toEqual([]);
+  });
+  it("negativ: uten etterkommere-kartet (som før) står spøkelset", () => {
+    const r = beregnVedleggSletting({ eksisterende, merget, sendteFelt: ["rep"], baseVedlegg: { rep: ["v1"] } });
+    expect(r.slettede).toEqual([]);
+  });
+});
+
+describe("etterkommerePrFelt", () => {
+  it("barn og barnebarn pr. felt fra parentId", () => {
+    expect(etterkommerePrFelt([{ id: "rep" }, { id: "b1", parentId: "rep" }, { id: "b2", parentId: "b1" }, { id: "løs", parentId: null }])).toEqual({ rep: ["b1", "b2"], b1: ["b2"] });
+  });
+});
+
 describe("stale klient sletter ingenting (RETUR)", () => {
   const P = { id: "p", type: "bilde", url: "/uploads/privat/p.jpg", originalUrl: "/uploads/privat/po.jpg" };
   const R = { id: "r", type: "bilde", url: "/uploads/privat/r.jpg" };
@@ -499,7 +534,7 @@ const brukerSletting = (k: string, [tabell, dok]: readonly [string, string]) =>
   new RegExp(
     String.raw`const \{ svar, slettede \} = await ctx\.prisma\.\$transaction\([\s\S]*?kollisjonsmerge\(` +
       String.raw`[\s\S]*?merget = \{ \.\.\.eksisterende, \.\.\.innData \};\s*\}\s*` +
-      String.raw`const sletting = beregnVedleggSletting\(\{ eksisterende, merget, sendteFelt: Object\.keys\(innData\), baseVedlegg: input\.baseVedlegg \}\);\s*` +
+      String.raw`const sletting = beregnVedleggSletting\(\{ eksisterende, merget, sendteFelt: Object\.keys\(innData\), baseVedlegg: input\.baseVedlegg, etterkommere: etterkommerePrFelt\(${tabell === "task" ? String.raw`oppgave\.template\?\.objects \?\? \[\]` : String.raw`sjekkliste\.template\.objects`}\) \}\);\s*` +
       String.raw`merget = sletting\.data;\s*await slettBilderader\(tx, \{ ${dok}: input\.id \}, sletting\.slettede\);\s*` +
       String.raw`const ryddet = beregnKopiRydding\(\{ eksisterende, merget, sendteFelt: Object\.keys\(innData\), baseVedlegg: input\.baseVedlegg, baseVedleggUrl: input\.baseVedleggUrl \}\);\s*` +
       String.raw`await slettKopiBilderader\(tx, \{ ${dok}: input\.id \}, ryddet\);` +
@@ -511,12 +546,18 @@ const brukerSletting = (k: string, [tabell, dok]: readonly [string, string]) =>
 describe("sjekkliste og oppgave sletter via lagringen", () => {
   for (const navn of ["sjekkliste", "oppgave"] as const) {
     it(navn, () => expect(brukerSletting(RUTER[navn], DOK[navn])).toBe(true));
+    it(`${navn}: malobjektene hentes med parentId (spøkelsesplassen)`, () => {
+      const valg = "objects: { select: { id: true, label: true, type: true, config: true, parentId: true } }";
+      const k = RUTER[navn];
+      expect(k.slice(0, k.indexOf("const sletting = beregnVedleggSletting"))).toContain(valg);
+    });
     it(`${navn}: negativkontroll`, () => {
       const k = RUTER[navn];
       const mutanter = [
         k.replace("merget = sletting.data;", ""),
         k.replace("sendteFelt: Object.keys(innData)", "sendteFelt: Object.keys(eksisterende)"),
-        k.replace("baseVedlegg: input.baseVedlegg })", "baseVedlegg: Object.fromEntries(Object.keys(innData).map((f) => [f, Object.keys(eksisterende)])) })"),
+        k.replace(/, etterkommere: etterkommerePrFelt\([^)]*\)/, ""),
+        k.replace("baseVedlegg: input.baseVedlegg, etterkommere", "baseVedlegg: Object.fromEntries(Object.keys(innData).map((f) => [f, Object.keys(eksisterende)])), etterkommere"),
         k.replace(/await slettBilderader\([^;]*;/, ""),
         k.replace(/await slettVedleggFiler\([^;]*;/, ""),
         k.replace(/await slettKopiBilderader\([^;]*;/, ""),

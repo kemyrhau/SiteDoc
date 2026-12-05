@@ -75,6 +75,28 @@ export function fjernVedlegg(node: unknown, ider: ReadonlySet<string>): unknown 
   return ut;
 }
 
+/** Alle etterkommere (barn, barnebarn …) pr. felt fra malens `parentId`. Felt uten barn utelates. */
+export function etterkommerePrFelt(objekter: readonly { id: string; parentId?: string | null }[]): Record<string, string[]> {
+  const barn = new Map<string, string[]>();
+  for (const o of objekter) {
+    if (!o.parentId) continue;
+    barn.set(o.parentId, [...(barn.get(o.parentId) ?? []), o.id]);
+  }
+  const ut: Record<string, string[]> = {};
+  for (const forelder of barn.keys()) {
+    const samlet: string[] = [];
+    const ko = [...(barn.get(forelder) ?? [])];
+    while (ko.length > 0) {
+      const id = ko.shift()!;
+      if (samlet.includes(id)) continue;
+      samlet.push(id);
+      ko.push(...(barn.get(id) ?? []));
+    }
+    ut[forelder] = samlet;
+  }
+  return ut;
+}
+
 /**
  * Hvilke vedlegg ble slettet ved denne lagringen? Vedlegg som fantes i et SENDT felt før, som
  * klienten hadde i sin basis for feltet (`baseVedlegg`), og som ikke finnes i noe sendt felt etter
@@ -87,15 +109,24 @@ export function beregnVedleggSletting(args: {
   sendteFelt: readonly string[];
   /** Klientens kjente vedlegg-id-er pr. sendt felt. Mangler den, slettes ingenting. */
   baseVedlegg: Record<string, readonly string[]> | undefined;
+  /**
+   * Etterkommer-felt pr. felt (`etterkommerePrFelt`). Spøkelsesplassen: `settVedleggUrl` legger et
+   * radbilde serveren ikke fant på toppnivå under barnefeltets id når tabellfeltet ennå ikke er
+   * synket. En id klienten oppga for tabellfeltet regnes da også som «fantes før» der — bare under
+   * det sendte feltets egne etterkommere, aldri for id-er klienten ikke oppga (runde 40 RETUR 2).
+   */
+  etterkommere?: Readonly<Record<string, readonly string[]>>;
 }): { data: Record<string, unknown>; slettede: SlettetVedlegg[] } {
-  const { eksisterende, merget, sendteFelt, baseVedlegg } = args;
+  const { eksisterende, merget, sendteFelt, baseVedlegg, etterkommere } = args;
   if (!baseVedlegg) return { data: merget, slettede: [] };
   const for_ = new Map<string, string[]>();
   const etter = new Map<string, string[]>();
   for (const feltId of sendteFelt) {
     const kjent = new Set(baseVedlegg[feltId] ?? []);
-    for (const [id, stier] of samleVedlegg(eksisterende[feltId])) {
-      if (kjent.has(id)) for_.set(id, stier);
+    for (const kilde of [feltId, ...(etterkommere?.[feltId] ?? [])]) {
+      for (const [id, stier] of samleVedlegg(eksisterende[kilde])) {
+        if (kjent.has(id) && !for_.has(id)) for_.set(id, stier);
+      }
     }
     samleVedlegg(merget[feltId], etter);
   }
