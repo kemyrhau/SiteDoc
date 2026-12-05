@@ -659,6 +659,7 @@ export {
 
 export { UPLOADS_PREFIKS, UPLOADS_PRIVAT_PREFIKS, erRaaUploadsUrl, erForgiftetUploadsUrl, raaUploadsSti, raaVedleggIData } from "./uploadsSti";
 export { vedleggIder, byggBaseVedlegg, vedleggUrler, byggBaseVedleggUrl } from "./vedleggIder";
+export { taInnNyeVedlegg } from "./taInnNyeVedlegg";
 
 export {
   SIGNERT_BILDE_DEBOUNCE_MS,

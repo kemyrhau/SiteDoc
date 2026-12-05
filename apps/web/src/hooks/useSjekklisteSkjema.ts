@@ -5,7 +5,7 @@ import { trpc } from "@/lib/trpc";
 import { rehydrerSignerteUrler } from "@/lib/rehydrerSignerteUrler";
 import type { FeltVerdi, Vedlegg, RapportObjekt, Tilfoyelse } from "@/components/rapportobjekter/typer";
 import { TOM_FELTVERDI } from "@/components/rapportobjekter/typer";
-import { utledDokumentRettighet, nesteBildeNr, nummererRepeaterBilder, erObjektSynlig, løsKollisjonsVerdi, raaVedleggIData, vedleggIder, vedleggUrler, byggBaseVedleggUrl } from "@sitedoc/shared";
+import { utledDokumentRettighet, nesteBildeNr, nummererRepeaterBilder, erObjektSynlig, løsKollisjonsVerdi, raaVedleggIData, vedleggIder, vedleggUrler, byggBaseVedleggUrl, taInnNyeVedlegg } from "@sitedoc/shared";
 import type { DokumentRettighet } from "@sitedoc/shared";
 import type { RettighetInput } from "./useOppgaveSkjema";
 
@@ -77,6 +77,11 @@ export function useSjekklisteSkjema(sjekklisteId: string, rettighetInput?: Retti
   // Rydd pil-kopi: url-en pr. vedlegg ved siste synk (`baseVedleggUrl`) — serveren rydder forrige
   // utflatede kopi bare når vi kjente den (api.md § Sletting av bilde).
   const basisVedleggUrlRef = useRef<Record<string, string>>({});
+  // Hent bilder andre har lagret (ORDRE 2026-12-05): alle vedlegg-id-er klienten noen gang har
+  // kjent, og feltene som er i luften. Et kjent vedlegg tas aldri inn igjen (det er slettet her
+  // eller av en annen), og et felt under sending røres ikke.
+  const kjenteVedleggRef = useRef<Set<string>>(new Set());
+  const iLuftaRef = useRef<Set<string>>(new Set());
   const [sisteKollisjoner, settSisteKollisjoner] = useState<{ feltId: string }[]>([]);
 
   const utils = trpc.useUtils();
@@ -133,6 +138,7 @@ export function useSjekklisteSkjema(sjekklisteId: string, rettighetInput?: Retti
     );
     basisVedleggUrlRef.current = vedleggUrler(initialisert);
     endredeRef.current = new Set();
+    kjenteVedleggRef.current = new Set(Object.values(basisVedleggRef.current).flat());
   }, [sjekkliste, alleObjekter, erInitialisert]);
 
   // Re-hydrer vedlegg-URL-er fra den SIGNERTE queryen (funn 1). `feltVerdier` seedes bare
@@ -150,7 +156,21 @@ export function useSjekklisteSkjema(sjekklisteId: string, rettighetInput?: Retti
       let endret = false;
       const neste: typeof prev = {};
       for (const [id, fv] of Object.entries(prev)) {
-        const fersk = endredeRef.current.has(id) ? fv : rehydrerSignerteUrler(fv, serverData[id]);
+        if (endredeRef.current.has(id) || iLuftaRef.current.has(id)) {
+          neste[id] = fv;
+          continue;
+        }
+        // Bilder andre har lagret i et felt brukeren ikke har endret, tas inn (Kenneth 2026-12-05:
+        // «bildene dukker opp i felt du ikke har endret selv»). Basisen følger med, så neste
+        // lagring av feltet kjenner bildet og aldri sletter det.
+        const innhentet = taInnNyeVedlegg(fv, serverData[id], kjenteVedleggRef.current);
+        if (innhentet !== fv) {
+          basisRef.current[id] = innhentet.verdi ?? null;
+          basisVedleggRef.current[id] = vedleggIder(innhentet);
+          Object.assign(basisVedleggUrlRef.current, vedleggUrler(raaVedleggIData(innhentet)));
+          for (const v of vedleggIder(innhentet)) kjenteVedleggRef.current.add(v);
+        }
+        const fersk = rehydrerSignerteUrler(innhentet, serverData[id]);
         if (fersk !== fv) endret = true;
         neste[id] = fersk;
       }
@@ -185,6 +205,7 @@ export function useSjekklisteSkjema(sjekklisteId: string, rettighetInput?: Retti
     const sendt = [...endredeRef.current];
     if (sendt.length === 0) return;
     endredeRef.current = new Set();
+    for (const id of sendt) iLuftaRef.current.add(id);
     // Skrive-vei-vaksine: `feltVerdier` seedes fra den SIGNERTE queryen (og re-hydreres til
     // signerte URL-er, se effekten under), så en vedlegg-URL kan bære `sig=` i lokal state.
     // Serveren avviser en signert («forgiftet») URL i data — strip til rå sti før utsendelse.
@@ -202,6 +223,7 @@ export function useSjekklisteSkjema(sjekklisteId: string, rettighetInput?: Retti
       const res = await oppdaterDataMutasjon.mutateAsync({ id: sjekklisteId, data, base, baseVedlegg, baseVedleggUrl });
       for (const id of sendt) {
         basisVedleggRef.current[id] = vedleggIder(data[id]);
+        for (const v of basisVedleggRef.current[id]) kjenteVedleggRef.current.add(v);
         Object.assign(basisVedleggUrlRef.current, vedleggUrler(data[id]));
       }
       // Avanser basis til det som faktisk ble sendt (felt endret under flight er re-dirty).
@@ -238,6 +260,8 @@ export function useSjekklisteSkjema(sjekklisteId: string, rettighetInput?: Retti
       settLagreStatus("feil");
       if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
       statusTimerRef.current = setTimeout(() => settLagreStatus("idle"), 3000);
+    } finally {
+      for (const id of sendt) iLuftaRef.current.delete(id);
     }
   }, [sjekklisteId, oppdaterDataMutasjon, utils]);
 

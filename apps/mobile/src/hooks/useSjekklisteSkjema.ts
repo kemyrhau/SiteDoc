@@ -11,7 +11,7 @@ import { useAuth } from "../providers/AuthProvider";
 import { samleSignerteVedleggUrler, resolveSignerteUrler } from "../utils/signerteUrler";
 import { avvisningsVarsel, klassifiserLagreFeil, type AvvisningsVarsel } from "../utils/lagreFeil";
 import { lagreDokumentSpeil, hentDokumentSpeil } from "../services/dokumentSpeil";
-import { utledDokumentRettighet, nesteBildeNr, nummererRepeaterBilder, sammenstillMedLokaleVedlegg, erObjektSynlig, løsKollisjonsVerdi, velgDokumentVisning, vedleggIder, vedleggUrler, byggBaseVedleggUrl } from "@sitedoc/shared";
+import { utledDokumentRettighet, nesteBildeNr, nummererRepeaterBilder, sammenstillMedLokaleVedlegg, erObjektSynlig, løsKollisjonsVerdi, velgDokumentVisning, vedleggIder, vedleggUrler, byggBaseVedleggUrl, taInnNyeVedlegg, harLokaltVedlegg, raaVedleggIData } from "@sitedoc/shared";
 import { erstattetVedlegg, type AnnoteringsFelter } from "../lib/annoteringLagring";
 import { anvendOpplasting } from "../lib/originalOpplasting";
 import { lagreUtvalg } from "../lib/lagreUtvalg";
@@ -259,6 +259,9 @@ export function useSjekklisteSkjema(sjekklisteId: string, rettighetInput?: Retti
   // annen la til mens vi var offline, skal ikke slettes). Url-ene pr. vedlegg gir `baseVedleggUrl`
   // (rydd pil-kopi). Lagres i SQLite med kladden.
   const vedleggBasisRef = useRef<KladdBasis>({ ider: {}, urler: {} });
+  // Hent bilder andre har lagret (ORDRE 2026-12-05): alle vedlegg-id-er klienten har kjent. Et kjent
+  // vedlegg tas aldri inn igjen — det er slettet her eller av en annen.
+  const kjenteVedleggRef = useRef<Set<string>>(new Set());
   const [sisteKollisjoner, settSisteKollisjoner] = useState<{ feltId: string }[]>([]);
   const [avvisningVarsel, settAvvisningVarsel] = useState<AvvisningsVarsel | null>(null);
 
@@ -464,6 +467,37 @@ export function useSjekklisteSkjema(sjekklisteId: string, rettighetInput?: Retti
     return avregistrer;
   }, [sjekklisteId, registrerCallback]);
 
+  // Hent bilder andre har lagret (ORDRE 2026-12-05, Kenneth: «bildene dukker opp i felt du ikke har
+  // endret selv»). Ved hver ny henting (fokus via AppState → focusManager, invalidering etter egen
+  // lagring) tas serverens ukjente vedlegg inn i felt og tabellceller som er like basisen, uten
+  // lokale vedlegg, og ikke mens en lagring pågår. Basisen følger med, så neste lagring av feltet
+  // kjenner bildet og aldri sletter det. Kladden skrives med uendret synk-flagg.
+  useEffect(() => {
+    if (!erInitialisert || !sjekklisteQuery.isSuccess || lagrerNaaRef.current) return;
+    const serverData = (serverSjekkliste?.data ?? {}) as Record<string, unknown>;
+    const lokal = feltVerdierRef.current;
+    const { sendes } = lagreUtvalg(lokal, basisRef.current, vedleggBasisRef.current.ider);
+    // Alt i vedlegg-basisen er kjent (første kjøring er rett etter init, før brukeren har slettet noe).
+    for (const v of Object.values(vedleggBasisRef.current.ider).flat()) kjenteVedleggRef.current.add(v);
+    let endret = false;
+    const neste: Record<string, FeltVerdi> = { ...lokal };
+    for (const [id, fv] of Object.entries(lokal)) {
+      if (id in sendes || harLokaltVedlegg(fv)) continue;
+      const ny = taInnNyeVedlegg(fv, raaVedleggIData(serverData[id]), kjenteVedleggRef.current);
+      if (ny === fv) continue;
+      endret = true;
+      neste[id] = ny;
+      basisRef.current[id] = ny;
+      vedleggBasisRef.current.ider[id] = vedleggIder(ny);
+      Object.assign(vedleggBasisRef.current.urler, vedleggUrler(ny));
+      for (const v of vedleggIder(ny)) kjenteVedleggRef.current.add(v);
+    }
+    if (!endret) return;
+    feltVerdierRef.current = neste;
+    settFeltVerdier(neste);
+    skrivTilSQLite(sjekklisteId, lagreUtvalg(neste, basisRef.current).data, erSQLiteSynkronisert(sjekklisteId), vedleggBasisRef.current);
+  }, [erInitialisert, sjekklisteQuery.isSuccess, sjekklisteQuery.dataUpdatedAt, sjekklisteId]);
+
   // Signerte vedlegg-URL-er fra server-emisjonen (private bilder). Brukes KUN i
   // visning — `feltVerdier` beholder den rå URL-en så synk ikke forgifter data.
   const signerteUrler = useMemo(() => {
@@ -544,6 +578,7 @@ export function useSjekklisteSkjema(sjekklisteId: string, rettighetInput?: Retti
           basisRef.current[id] = data[id];
           vedleggBasisRef.current.ider[id] = vedleggIder(data[id]);
           Object.assign(vedleggBasisRef.current.urler, vedleggUrler(data[id]));
+          for (const v of vedleggBasisRef.current.ider[id]) kjenteVedleggRef.current.add(v);
         }
 
         const kollisjoner = (res as { kollisjoner?: { feltId: string }[] })?.kollisjoner ?? [];
