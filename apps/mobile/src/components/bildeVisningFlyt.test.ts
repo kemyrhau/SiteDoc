@@ -111,7 +111,9 @@ const vakter = {
   lukk: (k: string) => k.includes("lukkVisning(Platform.OS, onLukk, onLukket)") && k.includes("onRequestClose={lukk}"),
   piler: (k: string) =>
     k.includes("pilIndeks(gyldig, bilder.length, -1)") && k.includes("pilIndeks(gyldig, bilder.length, 1)") &&
-    k.includes("onPress={() => gaaTil(forrige)}") && k.includes("onPress={() => gaaTil(neste)}"),
+    k.includes("onPress={() => gaaTil(forrige)}") && k.includes("onPress={() => gaaTil(neste)}") &&
+    // Pila skal faktisk bla lista, ikke bare bytte teller (Kontrollør P3).
+    /const gaaTil = \(ny: number \| null\) => \{\s*if \(ny === null\) return;\s*listeRef\.current\?\.scrollToIndex\(\{ index: ny, animated: true \}\);/.test(k),
   annoterKnapp: (k: string) => k.includes("onPress={() => trykkAnnoter(Platform.OS, aktiv.id, onAnnoter, onLukket)}"),
 };
 
@@ -132,6 +134,7 @@ describe("bildevisning (telefon) — kildevakter for flyten", () => {
       [FELT, FELT.replace("annoterEtterLukk(id, annoterEtterLukkRef, settVisningIndeks)", "settAnnoteringBilde(id)"), vakter.annoter],
       [VISNING, VISNING.replace("onDismiss={onDismissFor(Platform.OS, onLukket)}", ""), vakter.dismiss],
       [VISNING, VISNING.replace("onPress={() => gaaTil(neste)}", "onPress={() => undefined}"), vakter.piler],
+      [VISNING, VISNING.replace("listeRef.current?.scrollToIndex({ index: ny, animated: true });", ""), vakter.piler],
       [VISNING, VISNING.replace("trykkAnnoter(Platform.OS, aktiv.id, onAnnoter, onLukket)", "onAnnoter(aktiv.id)"), vakter.annoterKnapp],
     ];
     for (const [kilde, m, vakt] of mutanter) {
