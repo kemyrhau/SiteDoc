@@ -2,6 +2,17 @@ import * as ImagePicker from "expo-image-picker";
 import * as ImageManipulator from "expo-image-manipulator";
 import * as Location from "expo-location";
 import * as FileSystem from "expo-file-system/legacy";
+import {
+  BILDE_MAKS_BREDDE,
+  BILDE_MAL_MAKS_KB,
+  BILDE_MAL_MIN_KB,
+  BILDE_FORHOLD,
+  BILDE_START_KVALITET,
+  BILDE_TRINN_START,
+  BILDE_KVALITET_STEG,
+  BILDE_MIN_KVALITET,
+  BILDE_MELLOM_TILLEGG,
+} from "@sitedoc/shared";
 
 export interface BildeResultat {
   uri: string;
@@ -101,10 +112,11 @@ function loggExifDiag(kilde: string, exif: Record<string, unknown> | null | unde
   );
 }
 
-const MAKS_BREDDE = 1920;
-const MAL_MAKS_KB = 400;
-const MAL_MIN_KB = 300;
-const MAL_FORHOLD = 5 / 4; // 1.25 — bredde:høyde
+// Felles med web (`apps/web/src/lib/komprimerBilde.ts`): samme parametere gir samme resultat.
+const MAKS_BREDDE = BILDE_MAKS_BREDDE;
+const MAL_MAKS_KB = BILDE_MAL_MAKS_KB;
+const MAL_MIN_KB = BILDE_MAL_MIN_KB;
+const MAL_FORHOLD = BILDE_FORHOLD; // 1.25 — bredde:høyde
 
 /** Beregn 5:4 senter-crop action basert på bildedimensjoner */
 function beregnCropAction(
@@ -151,7 +163,7 @@ export async function komprimer(uri: string): Promise<{ uri: string; filstorrels
   let resultat = await ImageManipulator.manipulateAsync(
     uri,
     actions,
-    { compress: 0.8, format: ImageManipulator.SaveFormat.JPEG },
+    { compress: BILDE_START_KVALITET, format: ImageManipulator.SaveFormat.JPEG },
   );
 
   // Sjekk størrelse
@@ -159,8 +171,8 @@ export async function komprimer(uri: string): Promise<{ uri: string; filstorrels
   let storrelseKB = info.exists && "size" in info ? info.size / 1024 : 0;
 
   // Steg 2: Iterativt reduser kvalitet til innenfor mål
-  let kvalitet = 0.7;
-  while (storrelseKB > MAL_MAKS_KB && kvalitet >= 0.1) {
+  let kvalitet = BILDE_TRINN_START;
+  while (storrelseKB > MAL_MAKS_KB && kvalitet >= BILDE_MIN_KVALITET) {
     resultat = await ImageManipulator.manipulateAsync(
       uri,
       actions,
@@ -168,12 +180,12 @@ export async function komprimer(uri: string): Promise<{ uri: string; filstorrels
     );
     info = await FileSystem.getInfoAsync(resultat.uri);
     storrelseKB = info.exists && "size" in info ? info.size / 1024 : 0;
-    kvalitet -= 0.1;
+    kvalitet -= BILDE_KVALITET_STEG;
   }
 
   // Hvis for liten, prøv litt høyere kvalitet
-  if (storrelseKB < MAL_MIN_KB && kvalitet < 0.7) {
-    const mellomKvalitet = kvalitet + 0.15;
+  if (storrelseKB < MAL_MIN_KB && kvalitet < BILDE_TRINN_START) {
+    const mellomKvalitet = kvalitet + BILDE_MELLOM_TILLEGG;
     const mellomResultat = await ImageManipulator.manipulateAsync(
       uri,
       actions,

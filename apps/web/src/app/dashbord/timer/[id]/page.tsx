@@ -135,6 +135,7 @@ import {
 } from "@sitedoc/shared";
 import { SokbarNedtrekk } from "@/components/timer/SokbarNedtrekk";
 import { lesTallFelt } from "@/lib/tallFelt";
+import { komprimerBilde } from "@/lib/komprimerBilde";
 
 function tilTall(v: unknown): number {
   if (v === null || v === undefined) return 0;
@@ -7312,7 +7313,7 @@ function TilleggRadDialog({
     setLasterOpp(true);
     try {
       const formData = new FormData();
-      formData.append("file", fil);
+      formData.append("file", await komprimerBilde(fil));
       // Timer-kvittering/utlegg er sensitiv → uploads/privat/ (signatur-KUN, S1 Fase 1)
       const res = await fetch("/api/upload?privat=1", { method: "POST", body: formData });
       // Funn 1: robust svar-lesing — les som tekst, forsøk JSON. Et ikke-JSON-svar
@@ -8093,7 +8094,7 @@ function UtleggRadDialog({
     setLasterOpp(true);
     try {
       const formData = new FormData();
-      formData.append("file", fil);
+      formData.append("file", await komprimerBilde(fil));
       const res = await fetch("/api/upload?privat=1", { method: "POST", body: formData });
       const raaTekst = await res.text();
       let data: { fileUrl?: string; fileSize?: number; error?: string } = {};

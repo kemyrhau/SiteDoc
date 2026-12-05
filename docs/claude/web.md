@@ -563,6 +563,7 @@ Logo, prosjektnummer · prosjektnavn, lokasjon · tegning, dato med klokkeslett,
 ### Tekniske detaljer
 - **ProsjektId-oppslag:** Sjekkliste bruker `template.projectId`, oppgave bruker `bestillerEnterprise.projectId`
 - **Fil-URL-mønster:** `logoSrc`/`vedleggSrc` konverterer `/uploads/x` → `/api/uploads/x` (Next.js rewrite). Opplasting via `POST /api/upload`
+- **Bildekomprimering før opplasting (2026-12-05):** `komprimerBilde(fil)` (`apps/web/src/lib/komprimerBilde.ts`) gir samme resultat som telefonens `komprimer()`: 5:4-utsnitt fra midten, maks 1920 px bredde (aldri oppskalering), JPEG med kvalitetsløkken fra `@sitedoc/shared` `bilde/komprimering.ts` til ≤400 KB. PDF, Word, SVG og GIF går urørt. Kan nettleseren ikke dekode bildet (HEIC i Chrome), sendes originalen. Kallsteder: `FeltDokumentasjon` `lastOppFil` og kvitteringsopplastingene for tillegg og utlegg i `timer/[id]/page.tsx`. Annoteringen komprimeres alt i `annoterings-html.ts`. Tegnings-skjermbildet (`TegningsModal`, PNG) komprimeres ikke. Web leser ikke EXIF; EXIF strippes. Tester: `lib/__tests__/komprimerBilde.test.ts` (inkl. kildevakter på kallstedene).
 - **Sjekkliste vs oppgave:** Sjekkliste har vær-felt i header. Oppgave har prioritet-felt og oversikt+utsnitt-tegning
 
 **Data-attributter:** `data-panel="sekundaert"`, `data-toolbar`.
