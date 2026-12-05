@@ -163,10 +163,11 @@ describe("BildeVisning — knapper over bildet, knapperad under (runde 39 steg 3
     expect(flate.compareDocumentPosition(rad) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("uten handlinger: ingen knapperad, feltets bilde inntil 90vh som før", () => {
+  // 90 % av visningens egen boks (målt, runde 41) — størrelsen testes i bildevisning-egen-boks.test.tsx.
+  it("uten handlinger: ingen knapperad; umålt boks (0 px) gir aldri et bilde på 0 px", () => {
     const { container } = vis({ storrelse: "felt" });
     expect(container.querySelector("[data-knapperad]")).toBeNull();
-    expect(screen.getByAltText("b.jpg").className).toContain("max-h-[90vh]");
+    expect(screen.getByAltText("b.jpg").style.maxHeight).toBe("100%");
   });
 });
 

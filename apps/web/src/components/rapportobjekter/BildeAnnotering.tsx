@@ -172,7 +172,8 @@ export function BildeAnnotering({ bildeUrl, lag, medJpeg = false, onFerdig, onAv
       </div>
 
       {/* Tegneflate (delt HTML via iframe) */}
-      <div className="relative flex-1">
+      {/* min-h-0: tegneflaten krymper i et lavt vindu, så verktøyraden under aldri skyves ut. */}
+      <div className="relative min-h-0 flex-1">
         <iframe
           ref={iframeRef}
           title={t("annotering.tittel")}
