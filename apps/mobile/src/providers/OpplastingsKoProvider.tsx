@@ -27,6 +27,7 @@ import {
   type FullfortOpplasting,
   type SqliteUtfall,
 } from "../lib/originalOpplasting";
+import { kjentVedleggIKladd } from "../lib/vedleggBasis";
 import { useNettverk } from "./NettverkProvider";
 import { AUTH_CONFIG } from "../config/auth";
 
@@ -338,18 +339,19 @@ export function OpplastingsKoProvider({ children }: { children: ReactNode }) {
         // som skjema-hookene. Returnerer samme referanse når ingenting er endret.
         const ny = anvendOpplasting(feltVerdier, vedleggId, serverUrl, opplasting);
         const endret = ny !== feltVerdier;
+        // Bildet ligger nå på serveren: kjent i kladdens basis (skjermen kan være lukket), så en
+        // sletting før feltet ble sendt når serveren (runde 40 RETUR 2, lib/vedleggBasis.ts).
+        const nyBasis = opplasting?.hendelse === "originalTapt" ? null : kjentVedleggIKladd(rad.basisVedlegg, ny, vedleggId);
 
-        if (endret) {
+        if (endret || nyBasis) {
+          const sett = {
+            ...(endret ? { feltVerdier: JSON.stringify(ny), erSynkronisert: false } : {}),
+            ...(nyBasis ? { basisVedlegg: nyBasis } : {}),
+          };
           if (dokumentType === "sjekkliste") {
-            db.update(sjekklisteFeltdata)
-              .set({ feltVerdier: JSON.stringify(ny), erSynkronisert: false })
-              .where(eq(sjekklisteFeltdata.id, rad.id))
-              .run();
+            db.update(sjekklisteFeltdata).set(sett).where(eq(sjekklisteFeltdata.id, rad.id)).run();
           } else {
-            db.update(oppgaveFeltdata)
-              .set({ feltVerdier: JSON.stringify(ny), erSynkronisert: false })
-              .where(eq(oppgaveFeltdata.id, rad.id))
-              .run();
+            db.update(oppgaveFeltdata).set(sett).where(eq(oppgaveFeltdata.id, rad.id)).run();
           }
         }
         return endret ? "endret" : "uendret";

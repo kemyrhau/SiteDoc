@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { velgVedleggBasis, baseVedleggFor, lesVedleggBasis, skrivVedleggBasis, vedleggBasisFra } from "./vedleggBasis";
+import { velgVedleggBasis, baseVedleggFor, lesVedleggBasis, skrivVedleggBasis, vedleggBasisFra, leggTilKjentVedlegg, kjentVedleggIKladd } from "./vedleggBasis";
 
 /**
  * Slett bilde, Kontrollør-RETUR 2 (2026-12-05): telefonen med usynket offline-kladd skal sende
@@ -99,5 +99,30 @@ describe("lesVedleggBasis / skrivVedleggBasis", () => {
     expect(lesVedleggBasis(null)).toBeNull();
     expect(lesVedleggBasis("ikke json")).toBeNull();
     expect(lesVedleggBasis("[1]")).toBeNull();
+  });
+});
+
+describe("kjent etter opplasting (runde 40 RETUR 2)", () => {
+  const rad = { verdi: [{ _radId: "r1", felter: { barn: { verdi: null, kommentar: "", vedlegg: [{ id: "v1", url: "/uploads/privat/v1.jpg" }] } } }], kommentar: "", vedlegg: [] };
+  const felt = { rep: rad, f: { verdi: null, kommentar: "", vedlegg: [] } };
+
+  it("radbildet blir kjent i tabellfeltet som bærer det", () => {
+    const b = { ider: { rep: [], f: [] }, urler: {} };
+    expect(leggTilKjentVedlegg(b, felt, "v1")).toBe(true);
+    expect(b.ider).toEqual({ rep: ["v1"], f: [] });
+  });
+  it("allerede kjent eller ikke i dokumentet → uendret", () => {
+    const b = { ider: { rep: ["v1"] }, urler: {} };
+    expect(leggTilKjentVedlegg(b, felt, "v1")).toBe(false);
+    expect(leggTilKjentVedlegg(b, felt, "ukjent")).toBe(false);
+    expect(b.ider).toEqual({ rep: ["v1"] });
+  });
+  it("kladden: lagret basis får id-en, url-ene beholdes", () => {
+    const json = skrivVedleggBasis({ ider: { rep: [] }, urler: { x: "/uploads/privat/x.jpg" } });
+    expect(lesVedleggBasis(kjentVedleggIKladd(json, felt, "v1"))).toEqual({ ider: { rep: ["v1"] }, urler: { x: "/uploads/privat/x.jpg" } });
+  });
+  it("kladd uten lagret basis eller uten endring → null (ingen skriving)", () => {
+    expect(kjentVedleggIKladd(null, felt, "v1")).toBeNull();
+    expect(kjentVedleggIKladd(skrivVedleggBasis({ ider: { rep: ["v1"] }, urler: {} }), felt, "v1")).toBeNull();
   });
 });

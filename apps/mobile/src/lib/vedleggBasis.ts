@@ -44,6 +44,34 @@ export function velgVedleggBasis(args: {
   };
 }
 
+/**
+ * Køen har lastet opp vedlegget og lagt det på serveren (`settVedleggUrl`): telefonen kjenner det nå
+ * i feltet som bærer det (tabellfeltet for et radbilde). Slettes bildet før feltet ble sendt, oppgir
+ * `baseVedlegg` id-en, så serveren sletter det — også kopien `settVedleggUrl` la på toppnivå under
+ * barnefeltet (runde 40 RETUR 2, 2026-12-05). Muterer `basis.ider`; returnerer om den endret seg.
+ */
+export function leggTilKjentVedlegg(basis: KladdBasis, felt: Record<string, unknown>, vedleggId: string): boolean {
+  for (const [feltId, f] of Object.entries(felt)) {
+    if (!vedleggIder(f).includes(vedleggId)) continue;
+    const kjente = basis.ider[feltId] ?? [];
+    if (kjente.includes(vedleggId)) return false;
+    basis.ider[feltId] = [...kjente, vedleggId];
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Samme for kladden i SQLite når skjermen er lukket (køen skriver da bare SQLite). Kladd uten
+ * lagret basis (null) trenger ingenting: init bruker da kladdens egne id-er. Ny JSON, eller null
+ * når ingenting endres.
+ */
+export function kjentVedleggIKladd(basisJson: string | null | undefined, felt: Record<string, unknown>, vedleggId: string): string | null {
+  const basis = lesVedleggBasis(basisJson);
+  if (!basis || !leggTilKjentVedlegg(basis, felt, vedleggId)) return null;
+  return skrivVedleggBasis(basis);
+}
+
 /** `baseVedlegg` for de sendte feltene. */
 export function baseVedleggFor(sendteIder: readonly string[], basis: VedleggBasis): VedleggBasis {
   return Object.fromEntries(sendteIder.map((id) => [id, basis[id] ?? []]));

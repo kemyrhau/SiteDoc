@@ -42,7 +42,7 @@ const VAKTER: Array<{ navn: string; re: (idn: string) => RegExp; mutant: [RegExp
     navn: "ventende skriving sender basisen med",
     re: (idn) =>
       new RegExp(
-        String.raw`skrivTilSQLite\(${idn}, lagreUtvalg\(feltVerdierRef\.current, basisRef\.current\)\.data, false, vedleggBasisRef\.current\);`,
+        String.raw`skrivTilSQLite\(${idn}, lagreUtvalg\(feltVerdierRef\.current, basisRef\.current, vedleggBasisRef\.current\.ider\)\.data, false, vedleggBasisRef\.current\);`,
       ),
     mutant: [/\.data, false, vedleggBasisRef\.current\);/, ".data, false, {});"],
   },

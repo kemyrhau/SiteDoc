@@ -16,7 +16,7 @@ import { utledDokumentRettighet, beregnLaasteFelter, nesteBildeNr, nummererRepea
 import { erstattetVedlegg, type AnnoteringsFelter } from "../lib/annoteringLagring";
 import { anvendOpplasting } from "../lib/originalOpplasting";
 import { lagreUtvalg } from "../lib/lagreUtvalg";
-import { velgVedleggBasis, baseVedleggFor, lesVedleggBasis, skrivVedleggBasis, type KladdBasis } from "../lib/vedleggBasis";
+import { velgVedleggBasis, baseVedleggFor, leggTilKjentVedlegg, lesVedleggBasis, skrivVedleggBasis, type KladdBasis } from "../lib/vedleggBasis";
 import { tilOppgaveVisning } from "../lib/oppgaveVisning";
 import type { DokumentRettighet, DokumentflytRolle } from "@sitedoc/shared";
 import type { Vedlegg, FeltVerdi, Tilfoyelse } from "./useSjekklisteSkjema";
@@ -452,6 +452,9 @@ export function useOppgaveSkjema(oppgaveId: string, rettighetInput?: RettighetIn
         // Returverdien sier om skjermen tok hendelsen: køen sletter ikke en originals lokalfil
         // før SQLite eller en montert skjerm har tatt server-URL-en (RETUR M1).
         const tok = anvendOpplasting(feltVerdierRef.current, vedleggId, serverUrl, opplasting) !== feltVerdierRef.current;
+        // Bildet ligger nå på serveren: kjent i feltet som bærer det, så en sletting før feltet ble
+        // sendt når serveren (`baseVedlegg`, runde 40 RETUR 2). Lagres i kladden med neste skriving.
+        if (opplasting?.hendelse !== "originalTapt") leggTilKjentVedlegg(vedleggBasisRef.current, feltVerdierRef.current, vedleggId);
         settFeltVerdier((prev) => anvendOpplasting(prev, vedleggId, serverUrl, opplasting));
         // Trigger server-synk slik at oppdatert URL lagres i PostgreSQL
         planleggLagringRef.current?.();
@@ -493,7 +496,7 @@ export function useOppgaveSkjema(oppgaveId: string, rettighetInput?: RettighetIn
     if (!oppgaveId) return;
 
     // Rensede data (ORDRE 5): signerte `/uploads/`-URL-er avvises av serveren for hele feltet.
-    const { data, sendes: utenLokale } = lagreUtvalg(feltVerdierRef.current, basisRef.current);
+    const { data, sendes: utenLokale } = lagreUtvalg(feltVerdierRef.current, basisRef.current, vedleggBasisRef.current.ider);
 
     // 1. Skriv til SQLite umiddelbart (alltid suksess)
     skrivTilSQLite(oppgaveId, data, false, vedleggBasisRef.current);
@@ -617,7 +620,7 @@ export function useOppgaveSkjema(oppgaveId: string, rettighetInput?: RettighetIn
       clearTimeout(lagreTimerRef.current);
       lagreTimerRef.current = null;
       if (!oppgaveId) return false;
-      skrivTilSQLite(oppgaveId, lagreUtvalg(feltVerdierRef.current, basisRef.current).data, false, vedleggBasisRef.current);
+      skrivTilSQLite(oppgaveId, lagreUtvalg(feltVerdierRef.current, basisRef.current, vedleggBasisRef.current.ider).data, false, vedleggBasisRef.current);
       return true;
     };
     const abonnement = AppState.addEventListener("change", (tilstand) => {

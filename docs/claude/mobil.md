@@ -142,6 +142,8 @@ Klikk-budsjett: **Send 3 → 2 taps** (primær → bekreft), **hvem-har-ballen 0
 
 **URL-konstruksjon:** Alle `/uploads/`-URLer MÅ gå via Next.js proxy: `sitedoc.no/api/uploads/...` (IKKE direkte til API-serveren). Dette gjelder både mobilappen og WebView.
 
+**Slett et bilde før feltet nådde serveren** (🟡 `feat/annotering-ett-bilde`, ikke merget; runde 40 RETUR 2, 2026-12-05): når køen er ferdig med et bilde, blir id-en kjent i vedlegg-basisen for feltet som bærer det (tabellfeltet for et radbilde): `leggTilKjentVedlegg` i opplastings-callbacken i begge hooks, og `kjentVedleggIKladd` i køens SQLite-skriving når skjermen er lukket. `lagreUtvalg` sender et felt der et kjent vedlegg mangler lokalt, også når det ellers er likt serveren. Da oppgir `baseVedlegg` id-en, og serveren sletter bildet, også kopien `settVedleggUrl` la på toppnivå — [api.md § Sletting av bilde](api.md#sletting-av-bilde-i-sjekkliste-og-oppgave). Test gjennom de ekte hookene: `hooks/slettFoerSynk-hook.test.ts` med `src/test/renderHook.ts` (minimal renderHook på `react-dom/client`, ingen nye pakker).
+
 **Filmrull:** Horisontal ScrollView med 72×72px thumbnails (IKKE FlatList).
 
 **Bilderekkefølge:** Velg bilde → `◀`/`▶`-piler i verktøylinjen for å flytte. `flyttVedlegg(objektId, vedleggId, "opp"|"ned")` i begge hooks. Rekkefølgen lagres i vedlegg-arrayet og reflekteres i PDF.

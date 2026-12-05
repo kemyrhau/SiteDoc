@@ -41,3 +41,21 @@ describe("lagreUtvalg", () => {
     expect(lagreUtvalg(data, {}).sendes.a!.verdi).toBe("https://x.no/b?sig=1");
   });
 });
+
+describe("kjent vedlegg mangler lokalt (runde 40 RETUR 2)", () => {
+  const B = { id: "v1", type: "bilde" as const, url: "/uploads/privat/v1.jpg", filnavn: "v1.jpg" };
+  it("felt likt basis, men et kjent vedlegg mangler lokalt → sendes", () => {
+    expect(Object.keys(lagreUtvalg({ f: fv([]) }, { f: fv([]) }, { f: ["v1"] }).sendes)).toEqual(["f"]);
+  });
+  it("kjent vedlegg finnes lokalt → ikke sendt (uendret)", () => {
+    expect(lagreUtvalg({ f: fv([B]) }, { f: fv([B]) }, { f: ["v1"] }).sendes).toEqual({});
+  });
+  it("uten kjente id-er (som før) → ikke sendt", () => {
+    expect(lagreUtvalg({ f: fv([]) }, { f: fv([]) }).sendes).toEqual({});
+    expect(lagreUtvalg({ f: fv([]) }, { f: fv([]) }, { f: [] }).sendes).toEqual({});
+  });
+  it("felt med lokalt vedlegg holdes fortsatt unna", () => {
+    const lokal = { ...B, id: "v2", url: "file:///lokal.jpg" };
+    expect(lagreUtvalg({ f: fv([lokal]) }, { f: fv([lokal]) }, { f: ["v1"] }).sendes).toEqual({});
+  });
+});
