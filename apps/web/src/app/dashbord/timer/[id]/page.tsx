@@ -7,7 +7,6 @@ import { useTranslation } from "react-i18next";
 import { trpc } from "@/lib/trpc";
 import { Button, Input, Modal, Spinner } from "@sitedoc/ui";
 import { KnappMedForklaring } from "@/components/KnappMedForklaring";
-import { SignertBilde } from "@/components/SignertBilde";
 import { SignertLenke } from "@/components/SignertLenke";
 import {
   Pencil,
@@ -136,7 +135,13 @@ import {
 import { SokbarNedtrekk } from "@/components/timer/SokbarNedtrekk";
 import { lesTallFelt } from "@/lib/tallFelt";
 import { komprimerBilde } from "@/lib/komprimerBilde";
-import { KVITTERING_KOMPRIMERING } from "@sitedoc/shared";
+import {
+  KVITTERING_KOMPRIMERING,
+  KVITTERING_PDF_MAKS_MB,
+  erKvitteringPdf,
+  kontrollerKvitteringFil,
+} from "@sitedoc/shared";
+import { KvitteringMiniatyr } from "@/components/KvitteringMiniatyr";
 
 function tilTall(v: unknown): number {
   if (v === null || v === undefined) return 0;
@@ -4688,8 +4693,8 @@ function RaderTillegg({
                       nyFane
                       title={v.fileName}
                     >
-                      <SignertBilde
-                        url={v.fileUrl}
+                      <KvitteringMiniatyr
+                        v={v}
                         alt={t("timer.vedlegg.tittel")}
                         className="h-14 w-14 rounded border border-gray-200 object-cover hover:opacity-80"
                       />
@@ -7284,6 +7289,7 @@ function TilleggRadDialog({
       id: string;
       fileUrl: string;
       fileName: string;
+      mimeType: string;
       sheetTilleggId: string;
     }>
   ).filter((v) => v.sheetTilleggId === rad?.id);
@@ -7315,7 +7321,12 @@ function TilleggRadDialog({
     try {
       const formData = new FormData();
       // Navn/type/størrelse følger filen som faktisk sendes (PNG → JPEG etter komprimering).
-      const sendt = await komprimerBilde(fil, KVITTERING_KOMPRIMERING);
+      // PDF sendes urørt under grensen; bilder komprimeres (Kenneth 2026-12-05 «Ja»).
+      if (erKvitteringPdf(fil.type) && kontrollerKvitteringFil(fil.type, fil.size).ok === false) {
+        setVedleggFeil(t("timer.vedlegg.pdfForStor", { maks: KVITTERING_PDF_MAKS_MB }));
+        return;
+      }
+      const sendt = erKvitteringPdf(fil.type) ? fil : await komprimerBilde(fil, KVITTERING_KOMPRIMERING);
       formData.append("file", sendt);
       // Timer-kvittering/utlegg er sensitiv → uploads/privat/ (signatur-KUN, S1 Fase 1)
       const res = await fetch("/api/upload?privat=1", { method: "POST", body: formData });
@@ -7526,10 +7537,11 @@ function TilleggRadDialog({
                 <div className="flex flex-wrap gap-2">
                   {radVedlegg.map((v) => (
                     <div key={v.id} className="relative">
-                      <SignertBilde
-                        url={v.fileUrl}
+                      <KvitteringMiniatyr
+                        v={v}
                         alt={v.fileName}
                         className="h-16 w-16 rounded border border-gray-200 object-cover"
+                        aapnePdf
                       />
                       <button
                         type="button"
@@ -7550,7 +7562,7 @@ function TilleggRadDialog({
                   : t("timer.vedlegg.leggTil")}
                 <input
                   type="file"
-                  accept="image/*"
+                  accept="image/*,application/pdf"
                   className="hidden"
                   disabled={lasterOpp}
                   onChange={handleVedleggValgt}
@@ -7709,8 +7721,8 @@ function RaderUtlegg({
                       nyFane
                       title={v.fileName}
                     >
-                      <SignertBilde
-                        url={v.fileUrl}
+                      <KvitteringMiniatyr
+                        v={v}
                         alt={t("timer.vedlegg.tittel")}
                         className="h-14 w-14 rounded border border-gray-200 object-cover hover:opacity-80"
                       />
@@ -8068,6 +8080,7 @@ function UtleggRadDialog({
       id: string;
       fileUrl: string;
       fileName: string;
+      mimeType: string;
       sheetUtleggId: string;
     }>
   ).filter((v) => v.sheetUtleggId === rad?.id);
@@ -8098,7 +8111,12 @@ function UtleggRadDialog({
     try {
       const formData = new FormData();
       // Navn/type/størrelse følger filen som faktisk sendes (PNG → JPEG etter komprimering).
-      const sendt = await komprimerBilde(fil, KVITTERING_KOMPRIMERING);
+      // PDF sendes urørt under grensen; bilder komprimeres (Kenneth 2026-12-05 «Ja»).
+      if (erKvitteringPdf(fil.type) && kontrollerKvitteringFil(fil.type, fil.size).ok === false) {
+        setVedleggFeil(t("timer.vedlegg.pdfForStor", { maks: KVITTERING_PDF_MAKS_MB }));
+        return;
+      }
+      const sendt = erKvitteringPdf(fil.type) ? fil : await komprimerBilde(fil, KVITTERING_KOMPRIMERING);
       formData.append("file", sendt);
       const res = await fetch("/api/upload?privat=1", { method: "POST", body: formData });
       const raaTekst = await res.text();
@@ -8248,10 +8266,11 @@ function UtleggRadDialog({
                 <div className="flex flex-wrap gap-2">
                   {radVedlegg.map((v) => (
                     <div key={v.id} className="relative">
-                      <SignertBilde
-                        url={v.fileUrl}
+                      <KvitteringMiniatyr
+                        v={v}
                         alt={v.fileName}
                         className="h-16 w-16 rounded border border-gray-200 object-cover"
+                        aapnePdf
                       />
                       <button
                         type="button"
@@ -8270,7 +8289,7 @@ function UtleggRadDialog({
                 {lasterOpp ? t("timer.vedlegg.laster") : t("timer.vedlegg.leggTil")}
                 <input
                   type="file"
-                  accept="image/*"
+                  accept="image/*,application/pdf"
                   className="hidden"
                   disabled={lasterOpp}
                   onChange={handleVedleggValgt}

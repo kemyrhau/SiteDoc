@@ -208,6 +208,8 @@ import {
   delMengde,
   fordelVedDelJobb,
   erGyldigDagsseddelOvergang,
+  kvitteringPdfInnenforGrense,
+  KVITTERING_PDF_MAKS_MB,
 } from "@sitedoc/shared";
 import {
   klassifiserSyncRader,
@@ -6608,6 +6610,15 @@ export async function slettKortMedAlt(
   });
 }
 
+/**
+ * PDF-kvittering (Kenneth 2026-12-05 «Ja»): sendes urørt, men over grensen avvises den også
+ * her (`kvitteringPdfInnenforGrense`) — samme regel som web og telefon.
+ */
+const KVITTERING_PDF_FOR_STOR = {
+  message: `PDF-kvitteringen er større enn ${KVITTERING_PDF_MAKS_MB} MB.`,
+  path: ["fileSize"],
+};
+
 export const dagsseddelRouter = router({
   // List dagssedler for innlogget bruker, eller for et prosjekt (admin-perspektiv senere).
   list: protectedProcedure
@@ -9187,7 +9198,7 @@ export const dagsseddelRouter = router({
         fileSize: z.number().int().min(0),
         gpsLat: z.number().nullable().optional(),
         gpsLng: z.number().nullable().optional(),
-      }),
+      }).refine(kvitteringPdfInnenforGrense, KVITTERING_PDF_FOR_STOR),
     )
     .mutation(async ({ ctx, input }) => {
       const rad = await ctx.prismaTimer.sheetTillegg.findUnique({
@@ -9610,7 +9621,7 @@ export const dagsseddelRouter = router({
         fileSize: z.number().int().min(0),
         gpsLat: z.number().nullable().optional(),
         gpsLng: z.number().nullable().optional(),
-      }),
+      }).refine(kvitteringPdfInnenforGrense, KVITTERING_PDF_FOR_STOR),
     )
     .mutation(async ({ ctx, input }) => {
       const rad = await ctx.prismaTimer.sheetUtlegg.findUnique({

@@ -7,11 +7,13 @@ import {
   Modal,
   FlatList,
   Image,
+  Alert,
 } from "react-native";
+import type { TFunction } from "i18next";
 import { TastaturScrollView } from "./TastaturScrollView";
 // eslint-disable-next-line no-restricted-imports -- pageSheet (2 modaler i fila) — simulator-målt 2026-08-31: SafeAreaView anvender arkets egen topp-inset (~10 pt), header-kontroller truffbare. fullScreen-feilen gjelder ikke pageSheet.
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Plus, Trash2, Pencil, X, Check, Camera, ImagePlus, Clock } from "lucide-react-native";
+import { Plus, Trash2, Pencil, X, Check, Camera, ImagePlus, Clock, FileText } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { eq } from "drizzle-orm";
 import { randomUUID } from "expo-crypto";
@@ -34,7 +36,9 @@ import {
   utledOrdningOgKildeLokalt,
 } from "../../services/timerKatalog";
 import { taBilde, velgBilde } from "../../services/bilde";
-import { KVITTERING_KOMPRIMERING } from "@sitedoc/shared";
+import { KVITTERING_KOMPRIMERING, KVITTERING_PDF_MAKS_MB, KVITTERING_PDF_MIME, erKvitteringPdf } from "@sitedoc/shared";
+import { velgKvitteringPdf } from "../../services/kvitteringPdf";
+import { KvitteringPdfIkon } from "./KvitteringPdfIkon";
 import { lagreLokaltBilde, slettLokaltBilde } from "../../services/lokalBilde";
 import { fjernUtleggVedleggServer } from "../../services/bildeRegistrering";
 import { useOpplastingsKo } from "../../providers/OpplastingsKoProvider";
@@ -306,6 +310,26 @@ function UtleggRadVis({
 
 type LokaltUtleggVedlegg = typeof sheetUtleggVedleggLocal.$inferSelect;
 
+type KvitteringKilde = "kamera" | "galleri" | "pdf";
+type HentetKvittering = { uri: string; filstorrelse: number; gpsLat?: number; gpsLng?: number; mimeType: string };
+
+/**
+ * Henter én kvittering: bilde (komprimert, KVITTERING_KOMPRIMERING) eller PDF (urørt, under
+ * grensen — Kenneth 2026-12-05 «Ja»). PDF over grensen gir varsel via `t()` og null.
+ */
+async function hentKvittering(kilde: KvitteringKilde, t: TFunction): Promise<HentetKvittering | null> {
+  if (kilde === "pdf") {
+    const pdf = await velgKvitteringPdf();
+    if (pdf && "feil" in pdf) {
+      Alert.alert(t("timer.vedlegg.tittel"), t("timer.vedlegg.pdfForStor", { maks: KVITTERING_PDF_MAKS_MB }));
+      return null;
+    }
+    return pdf ? { ...pdf, mimeType: KVITTERING_PDF_MIME } : null;
+  }
+  const res = kilde === "kamera" ? await taBilde(true, KVITTERING_KOMPRIMERING) : await velgBilde(true, KVITTERING_KOMPRIMERING);
+  return res ? { ...res, mimeType: "image/jpeg" } : null;
+}
+
 /** Én kvittering-miniatyr (speil av tillegg-VedleggBilde, signerUtleggVedlegg). */
 function UtleggVedleggBilde({
   v,
@@ -331,7 +355,9 @@ function UtleggVedleggBilde({
 
   return (
     <View className="relative">
-      {uri && (
+      {erKvitteringPdf(v.mimeType) ? (
+        <KvitteringPdfIkon uri={uri} className="h-20 w-20" tilgjengelighetsnavn={t("timer.vedlegg.aapnePdf")} />
+      ) : uri && (
         <AutentisertBilde
           fornyKilde="utleggVedlegg"
           uri={uri}
@@ -396,15 +422,15 @@ function UtleggVedleggSeksjon({
   );
 
   const leggVed = useCallback(
-    async (kilde: "kamera" | "galleri") => {
+    async (kilde: KvitteringKilde) => {
       setArbeider(true);
       try {
-        const res = kilde === "kamera" ? await taBilde(true, KVITTERING_KOMPRIMERING) : await velgBilde(true, KVITTERING_KOMPRIMERING);
+        const res = await hentKvittering(kilde, t);
         if (!res) return;
         const db = hentDatabase();
         if (!db) return;
         const vedleggId = randomUUID();
-        const filnavn = `kvittering-${vedleggId}.jpg`;
+        const filnavn = `kvittering-${vedleggId}.${erKvitteringPdf(res.mimeType) ? "pdf" : "jpg"}`;
         const lokalSti = await lagreLokaltBilde(res.uri, filnavn);
         db.insert(sheetUtleggVedleggLocal)
           .values({
@@ -413,7 +439,7 @@ function UtleggVedleggSeksjon({
             lokalSti,
             serverUrl: null,
             filnavn,
-            mimeType: "image/jpeg",
+            mimeType: res.mimeType,
             filstorrelse: res.filstorrelse,
             sistEndretLokalt: Date.now(),
           })
@@ -424,18 +450,18 @@ function UtleggVedleggSeksjon({
           vedleggId,
           lokalSti,
           filnavn,
-          mimeType: "image/jpeg",
+          mimeType: res.mimeType,
           filstorrelse: res.filstorrelse,
           gpsLat: res.gpsLat,
           gpsLng: res.gpsLng,
-          gpsAktivert: true,
+          gpsAktivert: !erKvitteringPdf(res.mimeType),
         });
         setRefreshKey((k) => k + 1);
       } finally {
         setArbeider(false);
       }
     },
-    [sheetUtleggId, leggIKo],
+    [sheetUtleggId, leggIKo, t],
   );
 
   const fjern = useCallback(async (v: LokaltUtleggVedlegg) => {
@@ -485,6 +511,15 @@ function UtleggVedleggSeksjon({
             style={{ minHeight: 44 }}
           >
             <ImagePlus size={18} color="#1e40af" />
+          </Pressable>
+          <Pressable
+            onPress={() => leggVed("pdf")}
+            disabled={arbeider}
+            accessibilityLabel={t("timer.vedlegg.leggTilPdf")}
+            className="items-center justify-center rounded-lg border border-dashed border-gray-300 bg-white px-4 active:bg-gray-50"
+            style={{ minHeight: 44 }}
+          >
+            <FileText size={18} color="#1e40af" />
           </Pressable>
         </View>
       )}
@@ -552,6 +587,7 @@ export function UtleggRadModal({
     filstorrelse?: number;
     gpsLat?: number;
     gpsLng?: number;
+    mimeType?: string;
   } | null>(null);
 
   // Ordning: for eksisterende rad er den IMMUTABEL (radens stempel). For ny rad
@@ -574,14 +610,14 @@ export function UtleggRadModal({
     [valgtKategoriId],
   );
 
-  async function taKvittering(kilde: "kamera" | "galleri") {
+  async function taKvittering(kilde: KvitteringKilde) {
     setArbeider(true);
     try {
-      const res = kilde === "kamera" ? await taBilde(true, KVITTERING_KOMPRIMERING) : await velgBilde(true, KVITTERING_KOMPRIMERING);
+      const res = await hentKvittering(kilde, t);
       if (!res) return;
       // Erstatt evt. tidligere pending-bilde (rydd den gamle lokale fila).
       if (pendingFoto?.lokalSti) await slettLokaltBilde(pendingFoto.lokalSti);
-      const filnavn = `kvittering-${randomUUID()}.jpg`;
+      const filnavn = `kvittering-${randomUUID()}.${erKvitteringPdf(res.mimeType) ? "pdf" : "jpg"}`;
       const lokalSti = await lagreLokaltBilde(res.uri, filnavn);
       setPendingFoto({
         lokalSti,
@@ -589,6 +625,7 @@ export function UtleggRadModal({
         filstorrelse: res.filstorrelse,
         gpsLat: res.gpsLat,
         gpsLng: res.gpsLng,
+        mimeType: res.mimeType,
       });
     } finally {
       setArbeider(false);
@@ -807,10 +844,18 @@ export function UtleggRadModal({
                   </Text>
                   {pendingFoto ? (
                     <View className="relative self-start">
-                      <Image
-                        source={{ uri: pendingFoto.lokalSti }}
-                        className="h-24 w-24 rounded-lg bg-gray-100"
-                      />
+                      {erKvitteringPdf(pendingFoto.mimeType) ? (
+                        <KvitteringPdfIkon
+                          uri={pendingFoto.lokalSti}
+                          className="h-24 w-24"
+                          tilgjengelighetsnavn={t("timer.vedlegg.aapnePdf")}
+                        />
+                      ) : (
+                        <Image
+                          source={{ uri: pendingFoto.lokalSti }}
+                          className="h-24 w-24 rounded-lg bg-gray-100"
+                        />
+                      )}
                       <Pressable
                         onPress={async () => {
                           if (pendingFoto.lokalSti) await slettLokaltBilde(pendingFoto.lokalSti);
@@ -845,6 +890,15 @@ export function UtleggRadModal({
                         style={{ minHeight: 44 }}
                       >
                         <ImagePlus size={18} color="#1e40af" />
+                      </Pressable>
+                      <Pressable
+                        onPress={() => taKvittering("pdf")}
+                        disabled={arbeider}
+                        accessibilityLabel={t("timer.vedlegg.leggTilPdf")}
+                        className="items-center justify-center rounded-lg border border-dashed border-gray-300 bg-white px-4 active:bg-gray-50"
+                        style={{ minHeight: 44 }}
+                      >
+                        <FileText size={18} color="#1e40af" />
                       </Pressable>
                     </View>
                   )}
