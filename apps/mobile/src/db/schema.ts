@@ -17,6 +17,9 @@ export const sjekklisteFeltdata = sqliteTable("sjekkliste_feltdata", {
   erSynkronisert: integer("er_synkronisert", { mode: "boolean" }).notNull().default(false),
   sistEndretLokalt: integer("sist_endret_lokalt").notNull(), // Unix timestamp ms
   sistSynkronisert: integer("sist_synkronisert"), // Unix timestamp ms, null hvis aldri synkronisert
+  // Vedlegg-id-ene telefonen kjente pr. felt da kladden ble skrevet (JSON `Record<feltId, id[]>`).
+  // «Slett bilde» sender disse som `baseVedlegg` (lib/vedleggBasis.ts). NULL = kladd fra før kolonnen.
+  basisVedlegg: text("basis_vedlegg"),
 });
 
 /**
@@ -34,6 +37,9 @@ export const oppgaveFeltdata = sqliteTable("oppgave_feltdata", {
   erSynkronisert: integer("er_synkronisert", { mode: "boolean" }).notNull().default(false),
   sistEndretLokalt: integer("sist_endret_lokalt").notNull(), // Unix timestamp ms
   sistSynkronisert: integer("sist_synkronisert"), // Unix timestamp ms, null hvis aldri synkronisert
+  // Vedlegg-id-ene telefonen kjente pr. felt da kladden ble skrevet (JSON `Record<feltId, id[]>`).
+  // «Slett bilde» sender disse som `baseVedlegg` (lib/vedleggBasis.ts). NULL = kladd fra før kolonnen.
+  basisVedlegg: text("basis_vedlegg"),
 });
 
 export const opplastingsKo = sqliteTable("opplastings_ko", {

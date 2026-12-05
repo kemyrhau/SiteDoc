@@ -105,7 +105,7 @@ Bruker endrer felt
 ### Vedlegg-håndtering
 
 - `leggTilVedlegg(objektId, vedlegg)` → oppdater feltdata + legg i opplastingskø
-- `fjernVedlegg(objektId, vedleggId)` → fjern fra feltdata. Serveren sletter resten (kopier, `Image`-rad, filer) når lagringen når fram — 🟡 [api.md § Sletting av bilde](../../../../docs/claude/api.md); ingen egen slettekø på telefonen. `lagreIntern` sender `baseVedlegg: byggBaseVedlegg(sendteIder, (id) => basisRef.current[id])` — bare vedlegg i basisen kan slettes, så en stale/offline klient sletter aldri et bilde en annen la til (begge hooks, rør aldri én alene)
+- `fjernVedlegg(objektId, vedleggId)` → fjern fra feltdata. Serveren sletter resten (kopier, `Image`-rad, filer) når lagringen når fram — 🟡 [api.md § Sletting av bilde](../../../../docs/claude/api.md); ingen egen slettekø på telefonen. `lagreIntern` sender `baseVedlegg: baseVedleggFor(sendteIder, vedleggBasisRef.current)` — bare vedlegg i basisen kan slettes, så en stale/offline klient sletter aldri et bilde en annen la til (begge hooks, rør aldri én alene). 🔴 `vedleggBasisRef` ≠ `basisRef`: med usynket kladd ved init er den kladdens lagrede basis (`basis_vedlegg`, `velgVedleggBasis` i `lib/vedleggBasis.ts`), ikke serverens nåværende vedlegg (RETUR 2 2026-12-05). Den skrives med hvert `skrivTilSQLite` og flyttes til det som ble sendt etter vellykket lagring (ikke ved permanent avvisning — serveren er uendret)
 - Bakgrunnskø-callback oppdaterer lokal URL → server URL i sanntid
 - `dokumentType`-filter sikrer at sjekkliste-hook kun reagerer på sjekkliste-opplastinger
 

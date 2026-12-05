@@ -12,10 +12,11 @@ import { avvisningsVarsel, klassifiserLagreFeil, type AvvisningsVarsel } from ".
 import { useAuth } from "../providers/AuthProvider";
 import { lokalIsoDato } from "../utils/dato";
 import { lagreDokumentSpeil, hentDokumentSpeil } from "../services/dokumentSpeil";
-import { utledDokumentRettighet, beregnLaasteFelter, nesteBildeNr, nummererRepeaterBilder, sammenstillMedLokaleVedlegg, erObjektSynlig, løsKollisjonsVerdi, velgDokumentVisning, byggBaseVedlegg } from "@sitedoc/shared";
+import { utledDokumentRettighet, beregnLaasteFelter, nesteBildeNr, nummererRepeaterBilder, sammenstillMedLokaleVedlegg, erObjektSynlig, løsKollisjonsVerdi, velgDokumentVisning, vedleggIder } from "@sitedoc/shared";
 import { erstattetVedlegg, type AnnoteringsFelter } from "../lib/annoteringLagring";
 import { anvendOpplasting } from "../lib/originalOpplasting";
 import { lagreUtvalg } from "../lib/lagreUtvalg";
+import { velgVedleggBasis, baseVedleggFor, lesVedleggBasis, type VedleggBasis } from "../lib/vedleggBasis";
 import { tilOppgaveVisning } from "../lib/oppgaveVisning";
 import type { DokumentRettighet, DokumentflytRolle } from "@sitedoc/shared";
 import type { Vedlegg, FeltVerdi, Tilfoyelse } from "./useSjekklisteSkjema";
@@ -127,6 +128,22 @@ function lesSQLiteFeltdata(oppgaveId: string): Record<string, FeltVerdi> | null 
   }
 }
 
+/** Kladdens lagrede vedlegg-basis (slett bilde, lib/vedleggBasis.ts); null = ingen/eldre kladd. */
+function lesSQLiteVedleggBasis(oppgaveId: string): VedleggBasis | null {
+  try {
+    const db = hentDatabase();
+    if (!db) return null;
+    const rader = db
+      .select({ basisVedlegg: oppgaveFeltdata.basisVedlegg })
+      .from(oppgaveFeltdata)
+      .where(eq(oppgaveFeltdata.oppgaveId, oppgaveId))
+      .all();
+    return lesVedleggBasis(rader[0]?.basisVedlegg);
+  } catch {
+    return null;
+  }
+}
+
 function erSQLiteSynkronisert(oppgaveId: string): boolean {
   try {
     const db = hentDatabase();
@@ -147,11 +164,13 @@ function skrivTilSQLite(
   oppgaveId: string,
   feltVerdier: Record<string, FeltVerdi>,
   synkronisert: boolean,
+  basisVedlegg: VedleggBasis,
 ) {
   try {
     const db = hentDatabase();
     if (!db) return;
     const json = JSON.stringify(feltVerdier);
+    const basisJson = JSON.stringify(basisVedlegg);
     const rader = db
       .select({ id: oppgaveFeltdata.id })
       .from(oppgaveFeltdata)
@@ -162,6 +181,7 @@ function skrivTilSQLite(
       db.update(oppgaveFeltdata)
         .set({
           feltVerdier: json,
+          basisVedlegg: basisJson,
           erSynkronisert: synkronisert,
           sistEndretLokalt: Date.now(),
           ...(synkronisert ? { sistSynkronisert: Date.now() } : {}),
@@ -174,6 +194,7 @@ function skrivTilSQLite(
           id: randomUUID(),
           oppgaveId,
           feltVerdier: json,
+          basisVedlegg: basisJson,
           erSynkronisert: synkronisert,
           sistEndretLokalt: Date.now(),
           sistSynkronisert: synkronisert ? Date.now() : null,
@@ -203,6 +224,10 @@ export function useOppgaveSkjema(oppgaveId: string, rettighetInput?: RettighetIn
   // Base = server-basis pr. felt; oppgave er append-only utenfor draft, så et forsøk på å
   // endre et utfylt felt blir en tilføyelse på serveren.
   const basisRef = useRef<Record<string, FeltVerdi>>({});
+  // Slett bilde: vedlegg-id-ene klienten KJENTE pr. felt → `baseVedlegg`. Egen fra `basisRef`:
+  // med usynket kladd er den kladdens lagrede basis, ikke serverens nåværende vedlegg (et bilde en
+  // annen la til mens vi var offline, skal ikke slettes). Lagres i SQLite med kladden.
+  const vedleggBasisRef = useRef<VedleggBasis>({});
   const [sisteKollisjoner, settSisteKollisjoner] = useState<{ feltId: string }[]>([]);
   const [avvisningVarsel, settAvvisningVarsel] = useState<AvvisningsVarsel | null>(null);
 
@@ -311,6 +336,13 @@ export function useOppgaveSkjema(oppgaveId: string, rettighetInput?: RettighetIn
     const sqliteData = lesSQLiteFeltdata(oppgaveId);
     const sqliteSynkronisert = erSQLiteSynkronisert(oppgaveId);
 
+    const kladdBrukes = !!sqliteData && !sqliteSynkronisert;
+    vedleggBasisRef.current = velgVedleggBasis({
+      server: serverBasis,
+      kladd: kladdBrukes ? sqliteData : null,
+      lagret: kladdBrukes ? lesSQLiteVedleggBasis(oppgaveId) : null,
+    });
+
     if (sqliteData && !sqliteSynkronisert) {
       // SQLite har usynkroniserte lokale endringer — bruk dem
       settFeltVerdier(sqliteData);
@@ -403,7 +435,7 @@ export function useOppgaveSkjema(oppgaveId: string, rettighetInput?: RettighetIn
       (o) => !DISPLAY_TYPER.has(o.type) && AUTO_FILL_TYPER.has(o.type) && initialisert[o.id]?.verdi != null,
     );
     const altSynket = !harAutoFylt && !harLokaleVedlegg;
-    skrivTilSQLite(oppgaveId, sammenstilt, altSynket);
+    skrivTilSQLite(oppgaveId, sammenstilt, altSynket, vedleggBasisRef.current);
     settSynkStatus(altSynket ? "synkronisert" : "lokalt_lagret");
   }, [oppgave, alleObjekter, erInitialisert, oppgaveId, bruker?.id]);
 
@@ -463,7 +495,7 @@ export function useOppgaveSkjema(oppgaveId: string, rettighetInput?: RettighetIn
     const { data, sendes: utenLokale } = lagreUtvalg(feltVerdierRef.current, basisRef.current);
 
     // 1. Skriv til SQLite umiddelbart (alltid suksess)
-    skrivTilSQLite(oppgaveId, data, false);
+    skrivTilSQLite(oppgaveId, data, false, vedleggBasisRef.current);
     settLagreStatus("lagret");
     settSynkStatus("lokalt_lagret");
 
@@ -478,7 +510,7 @@ export function useOppgaveSkjema(oppgaveId: string, rettighetInput?: RettighetIn
 
       if (sendteIder.length === 0) {
         settHarEndringer(false);
-        skrivTilSQLite(oppgaveId, data, true);
+        skrivTilSQLite(oppgaveId, data, true, vedleggBasisRef.current);
         settSynkStatus("synkronisert");
         return;
       }
@@ -491,9 +523,12 @@ export function useOppgaveSkjema(oppgaveId: string, rettighetInput?: RettighetIn
           data: utenLokale,
           base,
           // Slett bilde: vedleggene vi kjente pr. felt — serveren sletter bare disse (api.md).
-          baseVedlegg: byggBaseVedlegg(sendteIder, (id) => basisRef.current[id]),
+          baseVedlegg: baseVedleggFor(sendteIder, vedleggBasisRef.current),
         });
-        for (const id of sendteIder) basisRef.current[id] = data[id];
+        for (const id of sendteIder) {
+          basisRef.current[id] = data[id];
+          vedleggBasisRef.current[id] = vedleggIder(data[id]);
+        }
 
         const kollisjoner = (res as { kollisjoner?: { feltId: string }[] })?.kollisjoner ?? [];
         if (kollisjoner.length > 0) {
@@ -519,7 +554,7 @@ export function useOppgaveSkjema(oppgaveId: string, rettighetInput?: RettighetIn
         settHarEndringer(false);
 
         // Marker som synkronisert i SQLite
-        skrivTilSQLite(oppgaveId, data, true);
+        skrivTilSQLite(oppgaveId, data, true, vedleggBasisRef.current);
         settSynkStatus("synkronisert");
       } catch (feil) {
         if (klassifiserLagreFeil(feil) === "permanent") {
@@ -578,7 +613,7 @@ export function useOppgaveSkjema(oppgaveId: string, rettighetInput?: RettighetIn
       clearTimeout(lagreTimerRef.current);
       lagreTimerRef.current = null;
       if (!oppgaveId) return false;
-      skrivTilSQLite(oppgaveId, lagreUtvalg(feltVerdierRef.current, basisRef.current).data, false);
+      skrivTilSQLite(oppgaveId, lagreUtvalg(feltVerdierRef.current, basisRef.current).data, false, vedleggBasisRef.current);
       return true;
     };
     const abonnement = AppState.addEventListener("change", (tilstand) => {
