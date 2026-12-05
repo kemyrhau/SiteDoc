@@ -43,4 +43,12 @@ describe("Kenneth: «modalen er så lang at den ligger bak testpanelet»", () =>
     expect(regel).toContain("max-height:calc(100vh-var(--testpanel-h)-2em-6px)");
     expect(document.documentElement.hasAttribute("data-testpanel")).toBe(true);
   });
+
+  it("fullskjerm-overlegg (fixed inset-0, f.eks. bildevisningen) løftes over panelet (runde 39 funn A)", async () => {
+    render(<Testpanel />);
+    const panel = await screen.findByTestId("testpanel");
+    const css = Array.from(panel.querySelectorAll("style")).map((s) => s.textContent ?? "").join("\n");
+    const m = /html\[data-testpanel\]\s+\.fixed\.inset-0\s*\{([^}]*)\}/.exec(css);
+    expect(m?.[1]?.replace(/\s+/g, "")).toContain("bottom:var(--testpanel-h)");
+  });
 });
