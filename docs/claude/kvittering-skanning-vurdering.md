@@ -125,6 +125,8 @@ Det krever ikke noe nytt app-bygg, men det er et ekstra steg utenfor appen.
    eget EAS-bygg.
 3. **Ikke** skanning i nettleseren. Web får heller PDF-vedlegg, med ikon i timer-detaljen.
 
+**Vedtak, Kenneth 2026-12-05: «ja»** til spørsmål 1 under. 🔴 Ikke bygget: bestilt hos o13 2026-12-05 på `fix/web-komprimer-bilder`. Spørsmål 2 og 3 er ikke besvart.
+
 **SPØRSMÅL 1:** Skal kvitteringer få egen komprimering nå (hele kvitteringen, 1600 px, lavere kvalitet, gråtone på web)?
 - **Ja:** ca. halvparten av lagringen pr. kvittering; ingen kvittering kuttes; ingen nytt app-bygg. Arbeideren må
   fortsatt fotografere rett ovenfra.
