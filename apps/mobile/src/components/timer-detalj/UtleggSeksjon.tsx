@@ -7,9 +7,7 @@ import {
   Modal,
   FlatList,
   Image,
-  Alert,
 } from "react-native";
-import type { TFunction } from "i18next";
 import { TastaturScrollView } from "./TastaturScrollView";
 // eslint-disable-next-line no-restricted-imports -- pageSheet (2 modaler i fila) — simulator-målt 2026-08-31: SafeAreaView anvender arkets egen topp-inset (~10 pt), header-kontroller truffbare. fullScreen-feilen gjelder ikke pageSheet.
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -35,9 +33,8 @@ import {
   utledOrdningLokalt,
   utledOrdningOgKildeLokalt,
 } from "../../services/timerKatalog";
-import { taBilde, velgBilde } from "../../services/bilde";
-import { KVITTERING_KOMPRIMERING, KVITTERING_PDF_MAKS_MB, KVITTERING_PDF_MIME, erKvitteringPdf } from "@sitedoc/shared";
-import { velgKvitteringPdf } from "../../services/kvitteringPdf";
+import { erKvitteringPdf } from "@sitedoc/shared";
+import { hentKvittering, type KvitteringKilde } from "../../services/hentKvittering";
 import { KvitteringPdfIkon } from "./KvitteringPdfIkon";
 import { lagreLokaltBilde, slettLokaltBilde } from "../../services/lokalBilde";
 import { fjernUtleggVedleggServer } from "../../services/bildeRegistrering";
@@ -309,26 +306,6 @@ function UtleggRadVis({
 }
 
 type LokaltUtleggVedlegg = typeof sheetUtleggVedleggLocal.$inferSelect;
-
-type KvitteringKilde = "kamera" | "galleri" | "pdf";
-type HentetKvittering = { uri: string; filstorrelse: number; gpsLat?: number; gpsLng?: number; mimeType: string };
-
-/**
- * Henter én kvittering: bilde (komprimert, KVITTERING_KOMPRIMERING) eller PDF (urørt, under
- * grensen — Kenneth 2026-12-05 «Ja»). PDF over grensen gir varsel via `t()` og null.
- */
-async function hentKvittering(kilde: KvitteringKilde, t: TFunction): Promise<HentetKvittering | null> {
-  if (kilde === "pdf") {
-    const pdf = await velgKvitteringPdf();
-    if (pdf && "feil" in pdf) {
-      Alert.alert(t("timer.vedlegg.tittel"), t("timer.vedlegg.pdfForStor", { maks: KVITTERING_PDF_MAKS_MB }));
-      return null;
-    }
-    return pdf ? { ...pdf, mimeType: KVITTERING_PDF_MIME } : null;
-  }
-  const res = kilde === "kamera" ? await taBilde(true, KVITTERING_KOMPRIMERING) : await velgBilde(true, KVITTERING_KOMPRIMERING);
-  return res ? { ...res, mimeType: "image/jpeg" } : null;
-}
 
 /** Én kvittering-miniatyr (speil av tillegg-VedleggBilde, signerUtleggVedlegg). */
 function UtleggVedleggBilde({
