@@ -6,11 +6,12 @@ import {
   TextInput,
   Modal,
   FlatList,
+  Alert,
 } from "react-native";
 import { TastaturScrollView } from "./TastaturScrollView";
 // eslint-disable-next-line no-restricted-imports -- pageSheet (2 modaler i fila) — simulator-målt 2026-08-31: SafeAreaView anvender arkets egen topp-inset (~10 pt), header-kontroller truffbare. fullScreen-feilen gjelder ikke pageSheet.
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Plus, Trash2, Pencil, X, Check, Camera, ImagePlus, Clock, Split } from "lucide-react-native";
+import { Plus, Trash2, Pencil, X, Check, Camera, ImagePlus, Clock, Split, FileText } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { eq } from "drizzle-orm";
 import { randomUUID } from "expo-crypto";
@@ -23,7 +24,9 @@ import {
 } from "../../db/schema";
 import { finnProsjektLokalt } from "../../services/prosjektKatalog";
 import { taBilde, velgBilde } from "../../services/bilde";
-import { KVITTERING_KOMPRIMERING } from "@sitedoc/shared";
+import { KVITTERING_KOMPRIMERING, KVITTERING_PDF_MAKS_MB, KVITTERING_PDF_MIME, erKvitteringPdf } from "@sitedoc/shared";
+import { velgKvitteringPdf } from "../../services/kvitteringPdf";
+import { KvitteringPdfIkon } from "./KvitteringPdfIkon";
 import { lagreLokaltBilde, slettLokaltBilde } from "../../services/lokalBilde";
 import { fjernTilleggVedleggServer } from "../../services/bildeRegistrering";
 import { useOpplastingsKo } from "../../providers/OpplastingsKoProvider";
@@ -389,7 +392,9 @@ function VedleggBilde({
 
   return (
     <View className="relative">
-      {uri && (
+      {erKvitteringPdf(v.mimeType) ? (
+        <KvitteringPdfIkon uri={uri} className="h-20 w-20" tilgjengelighetsnavn={t("timer.vedlegg.aapnePdf")} />
+      ) : uri && (
         <AutentisertBilde
           fornyKilde="tilleggVedlegg"
           uri={uri}
@@ -455,15 +460,27 @@ function VedleggSeksjon({
   );
 
   const leggVed = useCallback(
-    async (kilde: "kamera" | "galleri") => {
+    async (kilde: "kamera" | "galleri" | "pdf") => {
       setArbeider(true);
       try {
-        const res = kilde === "kamera" ? await taBilde(true, KVITTERING_KOMPRIMERING) : await velgBilde(true, KVITTERING_KOMPRIMERING);
+        // PDF (Kenneth 2026-12-05 «Ja»): urørt, under grensen; bilder komprimeres.
+        let res: { uri: string; filstorrelse: number; gpsLat?: number; gpsLng?: number } | null;
+        if (kilde === "pdf") {
+          const pdf = await velgKvitteringPdf();
+          if (pdf && "feil" in pdf) {
+            Alert.alert(t("timer.vedlegg.tittel"), t("timer.vedlegg.pdfForStor", { maks: KVITTERING_PDF_MAKS_MB }));
+            return;
+          }
+          res = pdf;
+        } else {
+          res = kilde === "kamera" ? await taBilde(true, KVITTERING_KOMPRIMERING) : await velgBilde(true, KVITTERING_KOMPRIMERING);
+        }
         if (!res) return;
         const db = hentDatabase();
         if (!db) return;
         const vedleggId = randomUUID();
-        const filnavn = `kvittering-${vedleggId}.jpg`;
+        const mimeType = kilde === "pdf" ? KVITTERING_PDF_MIME : "image/jpeg";
+        const filnavn = `kvittering-${vedleggId}.${kilde === "pdf" ? "pdf" : "jpg"}`;
         const lokalSti = await lagreLokaltBilde(res.uri, filnavn);
         db.insert(sheetTilleggVedleggLocal)
           .values({
@@ -472,7 +489,7 @@ function VedleggSeksjon({
             lokalSti,
             serverUrl: null,
             filnavn,
-            mimeType: "image/jpeg",
+            mimeType,
             filstorrelse: res.filstorrelse,
             sistEndretLokalt: Date.now(),
           })
@@ -483,18 +500,18 @@ function VedleggSeksjon({
           vedleggId,
           lokalSti,
           filnavn,
-          mimeType: "image/jpeg",
+          mimeType,
           filstorrelse: res.filstorrelse,
           gpsLat: res.gpsLat,
           gpsLng: res.gpsLng,
-          gpsAktivert: true,
+          gpsAktivert: kilde !== "pdf",
         });
         setRefreshKey((k) => k + 1);
       } finally {
         setArbeider(false);
       }
     },
-    [sheetTilleggId, leggIKo],
+    [sheetTilleggId, leggIKo, t],
   );
 
   const fjern = useCallback(async (v: LokaltTilleggVedlegg) => {
@@ -547,6 +564,14 @@ function VedleggSeksjon({
             className="rounded-lg border border-gray-300 bg-white px-4 py-3 active:bg-gray-50"
           >
             <ImagePlus size={18} color="#1e40af" />
+          </Pressable>
+          <Pressable
+            onPress={() => leggVed("pdf")}
+            disabled={arbeider}
+            accessibilityLabel={t("timer.vedlegg.leggTilPdf")}
+            className="rounded-lg border border-gray-300 bg-white px-4 py-3 active:bg-gray-50"
+          >
+            <FileText size={18} color="#1e40af" />
           </Pressable>
         </View>
       )}

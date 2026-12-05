@@ -94,7 +94,7 @@ describe("kallstedene komprimerer før opplasting", () => {
 
   it("timer-kvitteringer: sender den komprimerte filen og lagrer dens navn/type/størrelse", () => {
     const kilde = les("app/dashbord/timer/[id]/page.tsx");
-    expect(kilde.match(/const sendt = await komprimerBilde\(fil, KVITTERING_KOMPRIMERING\);/g)?.length ?? 0).toBe(2);
+    expect(kilde.match(/const sendt = erKvitteringPdf\(fil\.type\) \? fil : await komprimerBilde\(fil, KVITTERING_KOMPRIMERING\);/g)?.length ?? 0).toBe(2);
     expect(kilde.match(/formData\.append\("file", sendt\)/g)?.length ?? 0).toBe(2);
     expect(kilde.match(/formData\.append\("file", fil\)/g)?.length ?? 0).toBe(0);
     // PNG → JPEG: vedlegget skal ikke beholde originalens navn/type (sidefunn i kvittering-skanning-vurdering.md).
