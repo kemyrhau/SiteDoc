@@ -46,6 +46,44 @@ export function beregnMalStorrelse(bredde: number, hoyde: number): { bredde: num
   return { bredde: BILDE_MAKS_BREDDE, hoyde: Math.round((hoyde * BILDE_MAKS_BREDDE) / bredde) };
 }
 
+/** Pikselbudsjett for bilder som ikke beskjæres: samme antall piksler som et 5:4-bilde i 1920 bredde. */
+export const BILDE_PIKSELBUDSJETT = BILDE_MAKS_BREDDE * Math.round(BILDE_MAKS_BREDDE / BILDE_FORHOLD);
+
+export interface KomprimeringValg {
+  /** `false`: hele bildet beholdes (ingen 5:4-utsnitt), bare krympet til pikselbudsjettet. */
+  beskjaer?: boolean;
+}
+
+/**
+ * Kvitteringer (tillegg/utlegg) beskjæres ikke — Kenneth 2026-12-05: «hele kvitteringen
+ * lagres og bare krympes i størrelse». Brukes av web og telefon.
+ */
+export const KVITTERING_KOMPRIMERING: KomprimeringValg = { beskjaer: false };
+
+/**
+ * Utsnitt og målstørrelse for ett bilde.
+ * - Beskjæring (standard): 5:4 fra midten, maks 1920 bredde.
+ * - Uten beskjæring: hele bildet, skalert så bredde × høyde ≤ `BILDE_PIKSELBUDSJETT`.
+ *   En lang stående kvittering (1:3) blir da ~991×2974 i stedet for 640×1920, så teksten
+ *   holder seg lesbar, og filstørrelsen havner i samme område som et vanlig bilde.
+ * Skalerer aldri opp.
+ */
+export function planleggBildeKomprimering(
+  bredde: number,
+  hoyde: number,
+  valg: KomprimeringValg = {},
+): { utsnitt: BildeUtsnitt; mal: { bredde: number; hoyde: number } } {
+  if (valg.beskjaer === false) {
+    const utsnitt = { x: 0, y: 0, bredde, hoyde };
+    const piksler = bredde * hoyde;
+    if (piksler <= BILDE_PIKSELBUDSJETT) return { utsnitt, mal: { bredde, hoyde } };
+    const s = Math.sqrt(BILDE_PIKSELBUDSJETT / piksler);
+    return { utsnitt, mal: { bredde: Math.floor(bredde * s), hoyde: Math.floor(hoyde * s) } };
+  }
+  const utsnitt = beregnBildeUtsnitt(bredde, hoyde);
+  return { utsnitt, mal: beregnMalStorrelse(utsnitt.bredde, utsnitt.hoyde) };
+}
+
 /**
  * Kjører kvalitetsløkken over en koder (`kod(kvalitet)` → antall byte + resultat).
  * Ren og plattformuavhengig, slik at løkken testes uten canvas. Speiler telefonens

@@ -23,6 +23,7 @@ import {
 } from "../../db/schema";
 import { finnProsjektLokalt } from "../../services/prosjektKatalog";
 import { taBilde, velgBilde } from "../../services/bilde";
+import { KVITTERING_KOMPRIMERING } from "@sitedoc/shared";
 import { lagreLokaltBilde, slettLokaltBilde } from "../../services/lokalBilde";
 import { fjernTilleggVedleggServer } from "../../services/bildeRegistrering";
 import { useOpplastingsKo } from "../../providers/OpplastingsKoProvider";
@@ -457,7 +458,7 @@ function VedleggSeksjon({
     async (kilde: "kamera" | "galleri") => {
       setArbeider(true);
       try {
-        const res = kilde === "kamera" ? await taBilde() : await velgBilde();
+        const res = kilde === "kamera" ? await taBilde(true, KVITTERING_KOMPRIMERING) : await velgBilde(true, KVITTERING_KOMPRIMERING);
         if (!res) return;
         const db = hentDatabase();
         if (!db) return;

@@ -12,6 +12,8 @@ import {
   BILDE_KVALITET_STEG,
   BILDE_MIN_KVALITET,
   BILDE_MELLOM_TILLEGG,
+  planleggBildeKomprimering,
+  type KomprimeringValg,
 } from "@sitedoc/shared";
 
 export interface BildeResultat {
@@ -151,13 +153,22 @@ function beregnCropAction(
   }
 }
 
-export async function komprimer(uri: string): Promise<{ uri: string; filstorrelse: number }> {
+export async function komprimer(
+  uri: string,
+  valg: KomprimeringValg = {},
+): Promise<{ uri: string; filstorrelse: number }> {
   // Steg 0: Hent bildedimensjoner for 5:4 crop
   const dimensjoner = await ImageManipulator.manipulateAsync(uri, [], {});
-  const cropAction = beregnCropAction(dimensjoner.width, dimensjoner.height);
   const actions: ImageManipulator.Action[] = [];
-  if (cropAction) actions.push(cropAction);
-  actions.push({ resize: { width: MAKS_BREDDE } });
+  if (valg.beskjaer === false) {
+    // Kvittering (KVITTERING_KOMPRIMERING): hele bildet, bare krympet til pikselbudsjettet.
+    const { mal } = planleggBildeKomprimering(dimensjoner.width, dimensjoner.height, valg);
+    if (mal.bredde < dimensjoner.width) actions.push({ resize: { width: mal.bredde, height: mal.hoyde } });
+  } else {
+    const cropAction = beregnCropAction(dimensjoner.width, dimensjoner.height);
+    if (cropAction) actions.push(cropAction);
+    actions.push({ resize: { width: MAKS_BREDDE } });
+  }
 
   // Steg 1: Crop til 5:4 + skaler til maks 1920px bredde
   let resultat = await ImageManipulator.manipulateAsync(
@@ -241,7 +252,7 @@ export async function hentGps(): Promise<{ lat: number; lng: number } | null> {
   }
 }
 
-export async function taBilde(gpsAktivert = true): Promise<BildeResultat | null> {
+export async function taBilde(gpsAktivert = true, valg: KomprimeringValg = {}): Promise<BildeResultat | null> {
   const { status } = await ImagePicker.requestCameraPermissionsAsync();
   if (status !== "granted") return null;
 
@@ -253,7 +264,7 @@ export async function taBilde(gpsAktivert = true): Promise<BildeResultat | null>
 
   if (resultat.canceled || !resultat.assets[0]) return null;
 
-  const komprimert = await komprimer(resultat.assets[0].uri);
+  const komprimert = await komprimer(resultat.assets[0].uri, valg);
   let gps: { lat: number; lng: number } | null = null;
   if (gpsAktivert) {
     gps = await hentGps();
@@ -292,6 +303,7 @@ export async function velgBilder(
   // Fremdrift per ferdig-komprimert bilde — lar UI vise «Behandler bilde i/N»
   // gjennom hele den sekvensielle jobben (10 bilder × ~7 native kall tar tid).
   onFremdrift?: (ferdig: number, total: number) => void,
+  valg: KomprimeringValg = {},
 ): Promise<BildeResultat[]> {
   const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (status !== "granted") return [];
@@ -320,7 +332,7 @@ export async function velgBilder(
       loggExifDiag(`galleri ${i + 1}/${resultat.assets.length}`, exif);
       const opptakTidspunkt = exifOpptakTidspunkt(exif);
       const posisjon = gpsAktivert ? exifOpptakPosisjon(exif) : null;
-      const komprimert = await komprimer(asset.uri);
+      const komprimert = await komprimer(asset.uri, valg);
       resultater.push({
         uri: komprimert.uri,
         filstorrelse: komprimert.filstorrelse,
@@ -341,6 +353,6 @@ export async function velgBilder(
 }
 
 /** Tynn wrapper — ett bilde (TilleggSeksjon/UtleggSeksjon: ett bilde per utlegg). */
-export async function velgBilde(gpsAktivert = true): Promise<BildeResultat | null> {
-  return (await velgBilder(1, gpsAktivert))[0] ?? null;
+export async function velgBilde(gpsAktivert = true, valg: KomprimeringValg = {}): Promise<BildeResultat | null> {
+  return (await velgBilder(1, gpsAktivert, undefined, valg))[0] ?? null;
 }

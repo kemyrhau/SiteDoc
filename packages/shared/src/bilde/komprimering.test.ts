@@ -5,6 +5,9 @@ import {
   beregnBildeUtsnitt,
   beregnMalStorrelse,
   velgKomprimering,
+  planleggBildeKomprimering,
+  KVITTERING_KOMPRIMERING,
+  BILDE_PIKSELBUDSJETT,
   BILDE_MAKS_BREDDE,
   BILDE_MAL_MAKS_KB,
   BILDE_MAL_MIN_KB,
@@ -63,5 +66,52 @@ describe("bildekomprimering — felles parametere", () => {
       expect(kilde).toContain(navn);
     }
     expect(kilde).not.toMatch(/=\s*1920;|compress:\s*0\.8|kvalitet\s*=\s*0\.7;/);
+  });
+
+  describe("kvitteringer beskjæres ikke (Kenneth 2026-12-05)", () => {
+    it("pikselbudsjettet er et 5:4-bilde i 1920 bredde", () => {
+      expect(BILDE_PIKSELBUDSJETT).toBe(1920 * 1536);
+      expect(KVITTERING_KOMPRIMERING).toEqual({ beskjaer: false });
+    });
+
+    it("stående kvittering 1:3 beholder hele høyden, krympes til budsjettet", () => {
+      const { utsnitt, mal } = planleggBildeKomprimering(1500, 4500, KVITTERING_KOMPRIMERING);
+      expect(utsnitt).toEqual({ x: 0, y: 0, bredde: 1500, hoyde: 4500 });
+      expect(mal.bredde * mal.hoyde).toBeLessThanOrEqual(BILDE_PIKSELBUDSJETT);
+      expect(mal.bredde * mal.hoyde).toBeGreaterThan(0.99 * BILDE_PIKSELBUDSJETT);
+      expect(mal.hoyde / mal.bredde).toBeCloseTo(3, 2);
+      expect(mal).toEqual({ bredde: 991, hoyde: 2974 });
+    });
+
+    it("telefonfoto av kvittering (3:4) beholdes helt, liten kvittering skaleres ikke opp", () => {
+      expect(planleggBildeKomprimering(3024, 4032, KVITTERING_KOMPRIMERING)).toEqual({
+        utsnitt: { x: 0, y: 0, bredde: 3024, hoyde: 4032 },
+        mal: { bredde: 1487, hoyde: 1982 },
+      });
+      expect(planleggBildeKomprimering(800, 2400, KVITTERING_KOMPRIMERING).mal).toEqual({ bredde: 800, hoyde: 2400 });
+    });
+
+    it("vanlig bilde beskjæres fortsatt til 5:4 (standard og eksplisitt)", () => {
+      const forventet = { utsnitt: { x: 0, y: 800, bredde: 3000, hoyde: 2400 }, mal: { bredde: 1920, hoyde: 1536 } };
+      expect(planleggBildeKomprimering(3000, 4000)).toEqual(forventet);
+      expect(planleggBildeKomprimering(3000, 4000, { beskjaer: true })).toEqual(forventet);
+    });
+
+    it("telefonen: kvitteringsstiene sender KVITTERING_KOMPRIMERING, rapportbildene ikke", () => {
+      const les = (rel: string) => readFileSync(resolve(__dirname, "../../../../apps/mobile/src", rel), "utf8");
+      const kall = /taBilde\(true, KVITTERING_KOMPRIMERING\) : await velgBilde\(true, KVITTERING_KOMPRIMERING\)/g;
+      expect(les("components/timer-detalj/TilleggSeksjon.tsx").match(kall)?.length).toBe(1);
+      expect(les("components/timer-detalj/UtleggSeksjon.tsx").match(kall)?.length).toBe(2);
+      for (const f of ["components/timer-detalj/TilleggSeksjon.tsx", "components/timer-detalj/UtleggSeksjon.tsx"]) {
+        expect(les(f)).not.toMatch(/taBilde\(\)|velgBilde\(\)/);
+      }
+      expect(les("components/rapportobjekter/FeltDokumentasjon.tsx")).not.toContain("KVITTERING_KOMPRIMERING");
+      const bilde = les("services/bilde.ts");
+      // valget føres helt gjennom: taBilde/velgBilde → velgBilder → komprimer
+      expect(bilde).toContain("komprimer(resultat.assets[0].uri, valg)");
+      expect(bilde).toContain("komprimer(asset.uri, valg)");
+      expect(bilde).toContain("velgBilder(1, gpsAktivert, undefined, valg)");
+      expect(bilde).toMatch(/if \(valg\.beskjaer === false\) \{[\s\S]*?planleggBildeKomprimering/);
+    });
   });
 });
