@@ -105,7 +105,7 @@ Bruker endrer felt
 ### Vedlegg-håndtering
 
 - `leggTilVedlegg(objektId, vedlegg)` → oppdater feltdata + legg i opplastingskø
-- `fjernVedlegg(objektId, vedleggId)` → fjern fra feltdata
+- `fjernVedlegg(objektId, vedleggId)` → fjern fra feltdata. Serveren sletter resten (kopier, `Image`-rad, filer) når lagringen når fram — 🟡 [api.md § Sletting av bilde](../../../../docs/claude/api.md); ingen egen slettekø på telefonen
 - Bakgrunnskø-callback oppdaterer lokal URL → server URL i sanntid
 - `dokumentType`-filter sikrer at sjekkliste-hook kun reagerer på sjekkliste-opplastinger
 
