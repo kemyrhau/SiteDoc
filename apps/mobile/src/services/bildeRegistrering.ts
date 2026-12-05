@@ -171,6 +171,9 @@ export async function patchVedleggUrl(params: {
   vedleggId: string;
   url: string;
   filnavn?: string;
+  /** Rydd pil-kopi: forrige utflatede kopi — serveren rydder den når den fortsatt er vedleggets url.
+   *  Eldre API ignorerer feltet (Zod stripper ukjente nøkler). */
+  forrigeUrl?: string;
 }): Promise<boolean> {
   const token = await hentSessionToken();
   if (!token) return false;
@@ -192,6 +195,7 @@ export async function patchVedleggUrl(params: {
         vedleggId: params.vedleggId,
         url: params.url,
         ...(params.filnavn ? { filnavn: params.filnavn } : {}),
+        ...(params.forrigeUrl ? { forrigeUrl: params.forrigeUrl } : {}),
       }),
     });
     if (!respons.ok) {

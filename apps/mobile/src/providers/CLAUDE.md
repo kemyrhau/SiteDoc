@@ -18,6 +18,9 @@ Kjernelogikk for offline bildeopplasting:
 4. Ved suksess: server-URL erstatter lokal URL i feltdata, lokal fil slettes
 5. Ved nettverksovergang: køen starter automatisk
 
+### Rydd pil-kopi (2026-12-05)
+- En annotering legges i køen med `forrigeUrl` (forrige utflatede kopi, `forrigeKopiUrl`). Køraden lagrer den i `forrige_url`; en ny oppføring uten egen arver den fra en eldre ikke-fullført for samme vedlegg (`arvForrigeUrl`, `utils/koDedup.ts`), siden den eldre kanselleres eller blir foreldet. `patchVedleggUrl` sender den med `settVedleggUrl`, og serveren rydder kopien — [api.md § Sletting av bilde](../../../../docs/claude/api.md). Vakt: `forrigeUrl-vakt.test.ts`
+
 ### Kvitteringer (timer: tillegg/utlegg)
 - Køraden settes ikke `fullfort` før serveren har bekreftet registreringen (`registrerBildeIDatabase` gir utfall). 404 eller nettfeil: `venter` med `serverUrl` på køraden, og neste forsøk registrerer uten ny opplasting. Lokalfila slettes først etter bekreftelse.
 - `varsleKoen()` (`lib/koTrigger.ts`) fra timerSync vekker køen og nullstiller backoff — se [timer.md § Telefontest A/B](../../../../docs/claude/timer.md)

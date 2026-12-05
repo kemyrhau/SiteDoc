@@ -66,6 +66,9 @@ export const opplastingsKo = sqliteTable("opplastings_ko", {
   serverUrl: text("server_url"),
   feilmelding: text("feilmelding"),
   opprettet: integer("opprettet").notNull(), // Unix timestamp ms
+  // Rydd pil-kopi (2026-12-05): forrige utflatede kopi en annotering erstatter. Sendes med
+  // `settVedleggUrl`, som rydder den når serveren fortsatt har den. NULL = ingenting å rydde.
+  forrigeUrl: text("forrige_url"),
 });
 
 /* ============================================================================

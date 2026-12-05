@@ -6,7 +6,7 @@ import { byggEndringsloggInnslag, skrivEndringslogg } from "../services/endrings
 import { byggeplassFilterDirekte } from "../services/byggeplassFilter";
 import { frysGrenseSnapshots } from "../services/grenseLagring";
 import { kollisjonsmerge, type Kollisjon } from "../services/kollisjonsmerge";
-import { beregnVedleggSletting, beregnKopiRydding, slettBilderader, slettKopiBilderader, slettVedleggFiler, byggReferansesjekk } from "../services/vedleggSletting";
+import { beregnVedleggSletting, beregnKopiRydding, beregnUrlPatchRydding, slettBilderader, slettKopiBilderader, slettVedleggFiler, byggReferansesjekk } from "../services/vedleggSletting";
 import { router, protectedProcedure } from "../trpc/trpc";
 import { documentStatusSchema } from "@sitedoc/shared";
 import { isValidStatusTransition, statusKreverBegrunnelse } from "@sitedoc/shared";
@@ -1100,6 +1100,9 @@ export const sjekklisteRouter = router({
         vedleggId: z.string().min(1),
         url: z.string().min(1),
         filnavn: z.string().optional(),
+        // Rydd pil-kopi (2026-12-05): forrige utflatede kopi køraden husket. Valgfri — eldre app
+        // sender den ikke, og da ryddes ingenting.
+        forrigeUrl: z.string().min(1).max(2000).optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -1132,7 +1135,7 @@ export const sjekklisteRouter = router({
       // Serverlås: avvis vedlegg-URL-patch når gjeldende signaturrunde er avsluttet.
       await verifiserRundeIkkeLaast(ctx.prisma, { checklistId: input.id });
 
-      return ctx.prisma.$transaction(async (tx) => {
+      const { erstattet, ryddet } = await ctx.prisma.$transaction(async (tx) => {
         const fersk = await tx.checklist.findUniqueOrThrow({
           where: { id: input.id },
           select: { data: true },
@@ -1194,12 +1197,25 @@ export const sjekklisteRouter = router({
           data[input.objektId] = felt;
         }
 
+        // Rydd pil-kopi: forrige utflatede kopi, når serveren fortsatt har den som vedleggets url.
+        const ryddet = beregnUrlPatchRydding({
+          foer: (fersk.data ?? {}) as Record<string, unknown>,
+          etter: data,
+          vedleggId: input.vedleggId,
+          forrigeUrl: input.forrigeUrl,
+          nyUrl: input.url,
+        });
+
         await tx.checklist.update({
           where: { id: input.id },
           data: { data: data as Prisma.InputJsonValue },
         });
-        return { ok: true, erstattet };
+        await slettKopiBilderader(tx, { checklistId: input.id }, ryddet);
+        return { erstattet, ryddet };
       });
+      // Etter commit: fila, bare når ingen refererer den lenger.
+      await slettVedleggFiler({ dokumentId: input.id, slettede: ryddet, erReferert: byggReferansesjekk(ctx.prisma) });
+      return { ok: true, erstattet };
     }),
 
   // Forbedre oversettelse: manuell redigering eller re-oversettelse med bedre motor

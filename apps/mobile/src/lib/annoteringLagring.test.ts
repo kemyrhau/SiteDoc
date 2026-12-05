@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { AnnoteringsLag } from "@sitedoc/shared";
-import { annoteringsApning, byggKameraAnnotering, byggMobilAnnotering, erstattetVedlegg } from "./annoteringLagring";
+import { annoteringsApning, byggKameraAnnotering, byggMobilAnnotering, erstattetVedlegg, forrigeKopiUrl } from "./annoteringLagring";
 import type { Vedlegg } from "../hooks/useSjekklisteSkjema";
 
 // Redigerbar annotering på mobil (Kenneth 2026-10-28): før sendte mobil `settBilde` uten lag og
@@ -101,5 +101,34 @@ describe("originalUrl lagres alltid rå", () => {
     expect(lokal.originalUrl).toBe("file:///doc/o.jpg");
     const ekstern = erstattetVedlegg(server, "file:///doc/a.jpg", "a.jpg", { originalUrl: "https://x.no/b.jpg?sig=1", annotering: LAG });
     expect(ekstern.originalUrl).toBe("https://x.no/b.jpg?sig=1");
+  });
+});
+
+describe("rydd pil-kopi på telefonen: forrige kopi køraden husker", () => {
+  const O = "/uploads/privat/o.jpg";
+  const U1 = "/uploads/privat/u1.jpg";
+  const annotert: Vedlegg = { id: "v", type: "bilde", url: U1, originalUrl: O, filnavn: "u1.jpg", annotering: LAG };
+  const etter = (v: Vedlegg) => erstattetVedlegg(v, "file:///ny.jpg", "ny.jpg", byggMobilAnnotering(v, "file:///ny.jpg", LAG).felter);
+
+  it("andre annotering: forrige utflatede kopi", () => {
+    expect(forrigeKopiUrl(annotert, etter(annotert))).toBe(U1);
+  });
+  it("signert url gir den rå stien", () => {
+    const v = { ...annotert, url: `${U1}?exp=1&sig=x` };
+    expect(forrigeKopiUrl(v, etter(v))).toBe(U1);
+  });
+  it("første annotering (url = originalen) gir ingenting — originalen ryddes aldri", () => {
+    expect(forrigeKopiUrl(server, etter(server))).toBeUndefined();
+  });
+  it("forrige annotering ikke oppe ennå (lokal url) gir ingenting", () => {
+    const v = { ...annotert, url: "file:///forrige.jpg" };
+    expect(forrigeKopiUrl(v, etter(v))).toBeUndefined();
+  });
+  it("kamera uten lag (originalen bevares) — samme regel", () => {
+    expect(forrigeKopiUrl(annotert, erstattetVedlegg(annotert, "file:///ny.jpg", "ny.jpg"))).toBe(U1);
+    expect(forrigeKopiUrl(server, erstattetVedlegg(server, "file:///ny.jpg", "ny.jpg"))).toBeUndefined();
+  });
+  it("ukjent vedlegg gir ingenting", () => {
+    expect(forrigeKopiUrl(undefined, undefined)).toBeUndefined();
   });
 });

@@ -174,6 +174,33 @@ export function beregnKopiRydding(args: {
   return ut;
 }
 
+/**
+ * Rydd pil-kopi på telefonen (orkestrator-ordre 2026-12-05): telefonen synker ikke et felt med lokal
+ * url, så en ny annotering når serveren via `settVedleggUrl` (køen), ikke `oppdaterData`. Køraden
+ * husker forrige utflatede kopi (`forrigeUrl`); den ryddes med samme vern som `beregnKopiRydding`:
+ *  - kjent: serverens nåværende `url` for vedlegget er `forrigeUrl` (en stale kø-rad rydder ingenting),
+ *  - vedlegget har en `originalUrl` på serveren, og `forrigeUrl` er ikke den (originalen røres aldri),
+ *  - `forrigeUrl` ≠ ny url, og den står ikke igjen noe sted i dokumentet etter patchen.
+ * Uten `forrigeUrl` (eldre app, første annotering) ryddes ingenting.
+ */
+export function beregnUrlPatchRydding(args: {
+  foer: Record<string, unknown>;
+  etter: Record<string, unknown>;
+  vedleggId: string;
+  forrigeUrl: string | undefined;
+  nyUrl: string;
+}): SlettetVedlegg[] {
+  const { foer, etter, vedleggId, forrigeUrl, nyUrl } = args;
+  const u0 = kanonisk(forrigeUrl);
+  if (!u0) return [];
+  const naa = vedleggUrler(foer).get(vedleggId);
+  if (!naa || naa.url !== u0) return [];
+  if (!naa.originalUrl || naa.originalUrl === u0) return [];
+  if (u0 === kanonisk(nyUrl)) return [];
+  if ([...samleVedlegg(etter).values()].flat().includes(u0)) return [];
+  return [{ id: vedleggId, stier: [u0] }];
+}
+
 /** Slett `Image`-radene til ryddede kopier — bare på `fileUrl`, aldri på `vedleggId` (gjeldende rad). */
 export async function slettKopiBilderader(
   tx: Prisma.TransactionClient,
