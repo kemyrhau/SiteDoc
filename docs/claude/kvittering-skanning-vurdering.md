@@ -132,6 +132,8 @@ Det krever ikke noe nytt app-bygg, men det er et ekstra steg utenfor appen.
   fortsatt fotografere rett ovenfra.
 - **Nei:** o13 alene: hele kvitteringen, men samme størrelse som et vanlig foto (300–400 KB).
 
+**Vedtak, Kenneth 2026-12-05: «ja»** til spørsmål 2 under. 🔴 Ikke bygget: legges inn i neste planlagte app-bygg (G5). Krever native modul og EAS-bygg, så den kan ikke prøves i Expo Go. Spørsmål 3 (PDF) er ikke besvart.
+
 **SPØRSMÅL 2:** Skal telefonen få «Skann kvittering» (systemets dokumentskanner) i neste planlagte app-bygg?
 - **Ja:** rett og beskåret kvittering automatisk, flere sider; på Android krever første bruk nett. Bruker plass i et
   bygg som alt er planlagt; legger til en native avhengighet.
