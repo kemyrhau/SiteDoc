@@ -6,6 +6,11 @@
 // annotert i samme økt er `originalUrl` selv rå → 401 → «Kunne ikke laste». Et annotert vedlegg
 // viser derfor aldri `originalUrl`: den rå `url` sendes til `AutentisertBilde`, som regner rå som
 // fornybar og henter den signerte (refetch) selv.
+//
+// Én fil pr. annotert bilde (A4, 2026-12-05): regelen gjelder bare GAMMEL modell, der `url` er den
+// utflatede kopien og altså ≠ `originalUrl`. I ny modell er `url` = `originalUrl` (originalen, laget
+// tegnes oppå med `AnnoteringsLagOverlegg`) — da er vedlegget et vanlig foto og får lokalfila.
+import { raaUploadsSti } from "@sitedoc/shared";
 
 export interface MiniatyrVedlegg {
   url: string;
@@ -28,8 +33,9 @@ export function miniatyrKilde(v: MiniatyrVedlegg, apiUrl: string, lokalReserve: 
   const full = (u: string) => (u.startsWith("/") ? `${apiUrl}${u}` : u);
   if (erLokal(v.url)) return v.url;
   if (erRaaPrivat(v.url)) {
-    // Annotert (har en original): vis det annoterte bildet, aldri originalen.
-    if (v.originalUrl) return full(v.url);
+    // Gammel modell (url = utflatet kopi ≠ originalen): vis det annoterte bildet, aldri originalen.
+    if (v.originalUrl && raaUploadsSti(v.originalUrl) !== v.url) return full(v.url);
+    // Uannotert, eller ny modell (url = originalen): lokalfila, som et vanlig foto.
     return lokalReserve;
   }
   return full(v.url);

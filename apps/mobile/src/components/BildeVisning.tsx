@@ -6,6 +6,8 @@ import { useTranslation } from "react-i18next";
 import { X, Pencil, ChevronLeft, ChevronRight } from "lucide-react-native";
 import { klemIndeks } from "@sitedoc/shared";
 import { AutentisertBilde } from "./AutentisertBilde";
+import { AnnoteringsLagOverlegg } from "./AnnoteringsLagOverlegg";
+import type { AnnoteringsLag } from "@sitedoc/shared";
 import { BildeFallback } from "./BildeFallback";
 import { useModalInnsetter } from "./ModalInnsetter";
 import { lukkVisning, onDismissFor, pilIndeks, trykkAnnoter } from "./bildeVisningFlyt";
@@ -22,7 +24,8 @@ import { lukkVisning, onDismissFor, pilIndeks, trykkAnnoter } from "./bildeVisni
  *  - «Annoter» (tillegg 2026-12-04: «fra et åpent bilde er det fint å kunne aktivere annotering
  *    ved behov») bare når `onAnnoter` er gitt (ikke lesemodus); kaller dagens annotering.
  */
-export type VisningsBilde = { id: string; uri: string };
+/** `lag`: ny modell (url = originalen) — laget tegnes oppå og zoomer med bildet (A4). */
+export type VisningsBilde = { id: string; uri: string; lag?: AnnoteringsLag };
 
 const ZOOM_MAKS = 5;
 
@@ -76,6 +79,7 @@ export function BildeVisning({
     ({ item, index }: ListRenderItemInfo<VisningsBilde>) => (
       <ZoomBilde
         uri={item.uri}
+        lag={item.lag}
         bredde={width}
         hoyde={height}
         aktiv={index === gyldig}
@@ -170,12 +174,14 @@ export function BildeVisning({
 /** Ett bilde med zoom (to fingre, dobbelttrykk) og dra når zoomet. Nullstilles når siden forlates. */
 function ZoomBilde({
   uri,
+  lag,
   bredde,
   hoyde,
   aktiv,
   onZoomEndret,
 }: {
   uri: string;
+  lag?: AnnoteringsLag;
   bredde: number;
   hoyde: number;
   aktiv: boolean;
@@ -277,6 +283,7 @@ function ZoomBilde({
               </View>
             }
           />
+          {lag && <AnnoteringsLagOverlegg lag={lag} tilpasning="contain" />}
         </Animated.View>
       </View>
     </GestureDetector>

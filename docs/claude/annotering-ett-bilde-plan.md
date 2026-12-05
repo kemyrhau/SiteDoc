@@ -111,7 +111,7 @@ alternativ 1 eller filslettingen på `fix/slett-bilde-tabellrad`.
 |---|---|---|
 | **Fabric-versjon** | I dag er JPEG-en reserven: et lag Fabric ikke kan lese, koster redigerbarhet, aldri bildet ([shared-pakker.md](shared-pakker.md) § annotering). Uten JPEG er laget selve pilene | Visningen leser laget med vår egen `lagTilSvg`, ikke med Fabric. En Fabric-oppgradering kan da ødelegge redigering, men ikke visning. `fabricVersion` lagres fortsatt. Testsett med ett lag pr. objekttype, også eldre `i-text`/`text` |
 | **Ulik tegning i editor og visning** | Pil, kant eller tekstbryting ser annerledes ut enn det arbeideren tegnet | Lagre de ombrutte tekstlinjene. Pikseltest i Playwright (e2e-oppsettet i `tests/e2e/annotering/` finnes): Fabric-lerret mot original + `lagTilSvg`, samme lag |
-| **Ytelse på telefon** | 40 miniatyrer med SVG oppå | Et lag er 1–6 former; `SvgXml` på 72 px er lite arbeid (anslag, ikke målt). Måles i A4 på en eldre iPhone. «Ferdig» blir raskere uten JPEG i full oppløsning |
+| **Ytelse på telefon** | 40 miniatyrer med SVG oppå | Målt i A4 (2026-12-05, simulator iPhone SE 3, iOS 17, Expo Go dev-modus, median av 10): montering av 40 miniatyrer 33 ms uten lag, 100 ms med 10 lag, 252 ms med 40 lag — en engangskostnad ved montering, ikke ved rulling. Ikke målt på fysisk eldre iPhone. «Ferdig» blir raskere uten JPEG i full oppløsning |
 | **PDF-tid** | Composite pr. annotert bilde i `bilde-inliner` | Anslag: noen titall ms pr. bilde i en `sharp`-kjede som alt kjører. Måles i A3 på en rapport med 40 bilder, 10 annotert, før og etter |
 | **Originalen kommer aldri opp fra telefonen** | Med JPEG-en kunne `flatUtOriginaler` falle tilbake til det flate bildet | Originalen er eneste fil og går i køen som et vanlig foto. Samme risiko som et uannotert foto i dag, ikke større |
 | **Godkjent dokument** | Låsen fanger ikke en endret `annotering` når `filnavn` ikke endres | Måles og rettes i A6 før bryteren slås |
@@ -126,7 +126,7 @@ Visningsstedene bygges først. Bryteren som slutter å lage JPEG kommer sist, s�
 | A1 | `lagTilSvg` + visningsregel i `vedlegg.ts`; tegnemotoren lagrer tekstlinjene; pikseltest | `packages/shared` | Nei |
 | A2 | `AnnotertBilde` på web: filmrull, utskriftsvisning, lightbox, `RapportObjektVisning` | `apps/web` | Nei før A6 (gamle vedlegg har `url` ≠ `originalUrl`) |
 | A3 | PDF: composite i `bilde-inliner` | `apps/api` | Nei før A6 |
-| A4 | Telefonen: `SvgXml`-overlegg, `miniatyrKilde` snus, `flatUtOriginaler` redesignes | `apps/mobile` (OTA) | Nei før A6 |
+| A4 | Telefonen: SVG-overlegg (`AnnoteringsLagOverlegg`, `parse` + `SvgAst` fordi parseren ikke dekoder entiteter), `miniatyrKilde` snus, `flatUtOriginaler` hopper over ny modell | `apps/mobile` (OTA) | Nei før A6 |
 | A5 | Bilder-modulen og zip: laget via `vedleggId`, Image-raden beholder originalen, composite i eksporten | `apps/api`, `apps/web` | Ja: mobilfoto annotert på web får piler i Bilder-modulen |
 | A6 | Bryteren: «Ferdig» lager ingen JPEG, patchen setter `url` = `originalUrl`, låsen fanger `annotering`. Vedtaket 2026-09-29 rettes i `lag.ts`, `vedlegg.ts` og `shared-pakker.md` | `packages/shared`, `apps/web`, `apps/mobile`, `apps/api` | Ja: én fil pr. annotert bilde |
 

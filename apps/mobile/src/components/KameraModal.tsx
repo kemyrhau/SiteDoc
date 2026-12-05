@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import type { AnnoteringsLag } from "@sitedoc/shared";
 import { bekreftOpptak, kanAnnoteres, leggTilVentende, type OktBilde } from "../lib/kameraStripe";
 import { BildeAnnotering } from "./BildeAnnotering";
+import { AnnoteringsLagOverlegg } from "./AnnoteringsLagOverlegg";
 
 interface KameraModalProps {
   synlig: boolean;
@@ -381,6 +382,8 @@ export function KameraModal({ synlig, onBilde, onAnnoterBilde, onLukk }: KameraM
                   hitSlop={4}
                 >
                   <Image source={{ uri: b.uri }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
+                  {/* Ny modell (A4): miniatyren er originalen, laget tegnes oppå. Gammel: den annoterte fila. */}
+                  {b.lag && b.uri === b.originalUri && <AnnoteringsLagOverlegg lag={b.lag} tilpasning="cover" />}
                   {/* Rediger-markør: trykk åpner annotering (på nytt hvis alt annotert). */}
                   <View className={`absolute bottom-0 right-0 items-center justify-center rounded-tl-md p-0.5 ${b.annotert ? "bg-blue-600" : "bg-black/60"}`}>
                     <Pencil size={11} color="#ffffff" />

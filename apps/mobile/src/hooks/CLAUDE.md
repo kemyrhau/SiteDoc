@@ -30,6 +30,9 @@ og annotert i samme økt. Kilden avgjøres nå i `lib/miniatyrKilde.ts` (testet)
 laste» er `AutentisertBilde`s `fallback` (kun terminaltilstand) — ikke lenger et klebrig merke pr.
 vedlegg satt ved første `onError`, som hindret fornyelsen. Kamera-annotering lagrer laget og en
 lokal original som skjemaet (`byggKameraAnnotering`).
+Regelen gjelder **gammel modell** (`url` = utflatet kopi ≠ `originalUrl`). I ny modell (A4,
+2026-12-05: `url` = `originalUrl`) er vedlegget et vanlig foto og får lokalfila; laget tegnes oppå med
+`AnnoteringsLagOverlegg` — se [mobil.md § Annoteringslaget som SVG](../../../../docs/claude/mobil.md).
 
 🟢 **Redigerbar annotering (2026-10-28)** — `erstattVedlegg` tar en valgfri `AnnoteringsFelter`
 (`{originalUrl, annotering}` fra `lib/annoteringLagring.ts`) og bruker `erstattetVedlegg`. Med lag

@@ -7,7 +7,8 @@ import { Camera, Images, Paperclip, Map, FileText, Trash2, Pencil, ChevronLeft, 
 import * as DocumentPicker from "expo-document-picker";
 import { randomUUID } from "expo-crypto";
 import type { Vedlegg } from "../../hooks/useSjekklisteSkjema";
-import type { AnnoteringsLag } from "@sitedoc/shared";
+import { visningsBilde, type AnnoteringsLag } from "@sitedoc/shared";
+import { AnnoteringsLagOverlegg } from "../AnnoteringsLagOverlegg";
 import { komprimer, hentGps, velgBilder } from "../../services/bilde";
 import { formatOpptakKort } from "../../utils/dato";
 import { lastOppFil } from "../../services/opplasting";
@@ -428,6 +429,8 @@ export function FeltDokumentasjon({
             // bildet (aldri originalen), og AutentisertBilde fornyer en rå URL selv. KUN visning:
             // v.url (det som persisteres) er urørt.
             const bildeUrl = miniatyrKilde(v, AUTH_CONFIG.apiUrl, lokalBildeSti(v.filnavn));
+            // Ny modell (url = originalen): laget tegnes oppå som SVG (A4). Gammel modell: intet lag.
+            const lag = v.type === "bilde" ? visningsBilde(v).lag : undefined;
             // Opptaks-tid UNDER hvert bilde (Kenneth-vedtak 2026-09-04). Nøkkel-
             // tilstedeværelse skiller som i dokgen: undefined = vedlegg lagd før
             // feltet → vis historisk `opprettet`; null/"" = nytt bilde uten EXIF →
@@ -486,6 +489,9 @@ export function FeltDokumentasjon({
                         </View>
                       }
                     />
+                    {lag && (
+                      <AnnoteringsLagOverlegg lag={lag} tilpasning="cover" innrykk={erValgt ? 2 : 0} hjorneRadius={8} />
+                    )}
                     {/* Løpende bildenummer — refererbart i tekst («se bilde 07») */}
                     {v.bildeNr != null && (
                       <View className="absolute left-1 top-1 rounded bg-black/60 px-1">
@@ -594,6 +600,7 @@ export function FeltDokumentasjon({
         bilder={bildeVedlegg.map((v) => ({
           id: v.id,
           uri: miniatyrKilde(v, AUTH_CONFIG.apiUrl, lokalBildeSti(v.filnavn)),
+          lag: visningsBilde(v).lag,
         }))}
         startIndeks={visningIndeks ?? 0}
         synlig={visningIndeks !== null}
