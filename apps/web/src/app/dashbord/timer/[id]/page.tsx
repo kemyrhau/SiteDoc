@@ -7314,7 +7314,9 @@ function TilleggRadDialog({
     setLasterOpp(true);
     try {
       const formData = new FormData();
-      formData.append("file", await komprimerBilde(fil, KVITTERING_KOMPRIMERING));
+      // Navn/type/størrelse følger filen som faktisk sendes (PNG → JPEG etter komprimering).
+      const sendt = await komprimerBilde(fil, KVITTERING_KOMPRIMERING);
+      formData.append("file", sendt);
       // Timer-kvittering/utlegg er sensitiv → uploads/privat/ (signatur-KUN, S1 Fase 1)
       const res = await fetch("/api/upload?privat=1", { method: "POST", body: formData });
       // Funn 1: robust svar-lesing — les som tekst, forsøk JSON. Et ikke-JSON-svar
@@ -7339,9 +7341,9 @@ function TilleggRadDialog({
       await tilfoyVedlegg.mutateAsync({
         sheetTilleggId: rad.id,
         fileUrl: data.fileUrl,
-        fileName: fil.name,
-        mimeType: fil.type || "application/octet-stream",
-        fileSize: data.fileSize ?? fil.size,
+        fileName: sendt.name,
+        mimeType: sendt.type || "application/octet-stream",
+        fileSize: data.fileSize ?? sendt.size,
       });
     } catch (e) {
       // Vis faktisk årsak (tRPC onError-melding / nettverksfeil) — aldri overskriv med generisk tekst.
@@ -8095,7 +8097,9 @@ function UtleggRadDialog({
     setLasterOpp(true);
     try {
       const formData = new FormData();
-      formData.append("file", await komprimerBilde(fil, KVITTERING_KOMPRIMERING));
+      // Navn/type/størrelse følger filen som faktisk sendes (PNG → JPEG etter komprimering).
+      const sendt = await komprimerBilde(fil, KVITTERING_KOMPRIMERING);
+      formData.append("file", sendt);
       const res = await fetch("/api/upload?privat=1", { method: "POST", body: formData });
       const raaTekst = await res.text();
       let data: { fileUrl?: string; fileSize?: number; error?: string } = {};
@@ -8116,9 +8120,9 @@ function UtleggRadDialog({
       await tilfoyVedlegg.mutateAsync({
         sheetUtleggId: rad.id,
         fileUrl: data.fileUrl,
-        fileName: fil.name,
-        mimeType: fil.type || "application/octet-stream",
-        fileSize: data.fileSize ?? fil.size,
+        fileName: sendt.name,
+        mimeType: sendt.type || "application/octet-stream",
+        fileSize: data.fileSize ?? sendt.size,
       });
     } catch (e) {
       setVedleggFeil(e instanceof Error ? e.message : t("timer.vedlegg.opplastingFeilet"));

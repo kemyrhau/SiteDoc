@@ -86,17 +86,25 @@ describe("kallstedene komprimerer før opplasting", () => {
   const les = (rel: string) => readFileSync(resolve(__dirname, "../../", rel), "utf8");
   // Rå `append("file", fil)` som står igjen: bare annoteringen i FeltDokumentasjon, som
   // allerede er komprimert til ≤400 KB i annoterings-html.ts (eksport-løkken).
-  it.each([
-    ["components/rapportobjekter/FeltDokumentasjon.tsx", 1, 1],
-    ["app/dashbord/timer/[id]/page.tsx", 2, 0],
-  ])("%s", (fil, komprimert, raa) => {
-    const kilde = les(fil);
-    expect(kilde.match(/formData\.append\("file", await komprimerBilde\(fil(, KVITTERING_KOMPRIMERING)?\)\)/g)?.length ?? 0).toBe(komprimert);
-    expect(kilde.match(/formData\.append\("file", fil\)/g)?.length ?? 0).toBe(raa);
+  it("FeltDokumentasjon: én komprimert opplasting, én rå (annoteringen)", () => {
+    const kilde = les("components/rapportobjekter/FeltDokumentasjon.tsx");
+    expect(kilde.match(/formData\.append\("file", await komprimerBilde\(fil\)\)/g)?.length ?? 0).toBe(1);
+    expect(kilde.match(/formData\.append\("file", fil\)/g)?.length ?? 0).toBe(1);
+  });
+
+  it("timer-kvitteringer: sender den komprimerte filen og lagrer dens navn/type/størrelse", () => {
+    const kilde = les("app/dashbord/timer/[id]/page.tsx");
+    expect(kilde.match(/const sendt = await komprimerBilde\(fil, KVITTERING_KOMPRIMERING\);/g)?.length ?? 0).toBe(2);
+    expect(kilde.match(/formData\.append\("file", sendt\)/g)?.length ?? 0).toBe(2);
+    expect(kilde.match(/formData\.append\("file", fil\)/g)?.length ?? 0).toBe(0);
+    // PNG → JPEG: vedlegget skal ikke beholde originalens navn/type (sidefunn i kvittering-skanning-vurdering.md).
+    expect(kilde.match(/fileName: sendt\.name,/g)?.length ?? 0).toBe(2);
+    expect(kilde.match(/mimeType: sendt\.type \|\| "application\/octet-stream",/g)?.length ?? 0).toBe(2);
+    expect(kilde.match(/fileSize: data\.fileSize \?\? sendt\.size,/g)?.length ?? 0).toBe(2);
+    expect(kilde).not.toMatch(/fileName: fil\.name,/);
   });
 
   it("kvitteringer (timer) beskjæres ikke, rapportbilder (FeltDokumentasjon) gjør", () => {
-    expect(les("app/dashbord/timer/[id]/page.tsx").match(/komprimerBilde\(fil, KVITTERING_KOMPRIMERING\)/g)?.length).toBe(2);
     expect(les("components/rapportobjekter/FeltDokumentasjon.tsx")).not.toContain("KVITTERING_KOMPRIMERING");
   });
 
