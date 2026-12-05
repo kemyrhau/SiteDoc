@@ -160,8 +160,9 @@ Kenneth 2026-11-27: «Varer under maskinen også i attesteringen. -> trengs ikke
 
 1. Maskintimer knyttes til en timerad. En døgnmaskin (utstyrets `utleieEnhet` = «doegn») kan stå uten timerad.
     ✅ Web: `MaskinRadDialog` sperrer uten timerad, serveren `krevKoblingVedFoering`/`koblMaskinerTilJobb` (`maskinKreverTimerad` i `packages/shared/src/utils/maskinKobling.ts`). ✅ Telefon ved føring: `timeradSperre` (`apps/mobile/src/utils/maskinTimerad.ts`). 🔴 `syncBatch` håndhever ikke koblingen på serveren.
-2. Varer knyttes til en timerad. Det gjelder også en vare på en døgnmaskin uten timerad: timeraden velges i maskinvinduet.
-    ✅ Web «Legg til vare» (`KortVareforbrukModal` uten jobb, vises bare med arbeidsrad, rad forvalgt; runde 12, 🟡 `fix/timer-runde12`: velgeren står alltid, med «Ingen timerad», og dagskortet viser varen under timeraden — `timer.md` § Runde 12). ✅ Merget 2026-11-28: maskinvinduet stopper en vare på en døgnmaskin uten timerad (`timer.maskinVare.timeradForVare`). Dagskortets varevinduer sender `krevTimerad`, og `vareforbruk.opprett` avviser da manglende eller ugyldig `sheetTimerId` (`vareforbruk.timeradPaakrevd`). Uten flagget (telefonen) lagres null som før (`gyldigVareRad`). Telefonens dagskort fører ikke varer (bare visning).
+2. Varer knyttes til en timerad. Det gjelder også en vare på en døgnmaskin uten timerad: timeraden velges i maskinvinduet. Valget «Ingen timerad» for vare finnes ikke.
+    Kenneth 2026-12-06: «2. nei» på «Skal valget «Ingen timerad» for vare finnes?» (`timer-analyse-plan-vedtak-kode.md` § 0). Erstatter runde 12-svaret «ja» (2026-11-28) om «Ingen timerad» for vare; vakttestene for runde 12 (`runde12-timerad-innhold.test.tsx`, `dagskort-vakt.test.tsx`) kan endres med dette svaret.
+    ✅ Merget 2026-11-28: maskinvinduet stopper en vare på en døgnmaskin uten timerad (`timer.maskinVare.timeradForVare`). Dagskortets varevinduer sender `krevTimerad`, og `vareforbruk.opprett` avviser da manglende eller ugyldig `sheetTimerId` (`vareforbruk.timeradPaakrevd`). 🔴 Web: «Legg til vare» har «Ingen timerad» øverst og sender da varen uten timerad og uten `krevTimerad` (`KortVareforbrukModal.tsx`, runde 12); valget skal bort (ordre w5). 🔴 Telefonen sender ikke `krevTimerad`, og serveren lagrer null (`gyldigVareRad`). Telefonens dagskort fører ikke varer (bare visning).
 3. Tillegg og utlegg føres mot et prosjekt, som er påkrevd, og kan knyttes til en timerad (valgfritt), også en reiserad; velgeren viser reiseradene. Uten timerad velges underprosjekt i vinduet. Med timerad arves timeradens underprosjekt. Koblingen brukes til filter og sletting. Kenneth 2026-11-28: «diett og tillegg trenger i utgangspunktet ikke en timerad. men det er viktig at man kan velge prosjekt å føre tillegg og utlegg mot rett prosjet.» På spørsmålet «Skal timerad bli valgfri for tillegg og utlegg, med prosjekt påkrevd?»: «Ja, valgfri». I attesteringen vises de som i dag, som egne linjer (`grupperPaaKort`, G5/G6).
     ✅ Merget 2026-11-28 (migreringen kjøres ved deploy): `sheet_tillegg.sheet_timer_id` og `sheet_utlegg.sheet_timer_id` (migrering `20261127120000_r6_tillegg_utlegg_timerad`); web «Timerad» i tillegg- og utleggsvinduet (`TimeradVelger.tsx`), serveren validerer en oppgitt timerad, nuller koblingen når raden slettes og tar tillegg og utlegg med når raden bytter prosjekt (`timer.md` § Runde 6). Retur 1 (Kenneth: «Ja, arv timeraden»): koblet tillegg og utlegg har alltid timeradens underprosjekt, også når timeraden bytter underprosjekt eller prosjekt (`arvTimeradEcoForTilleggUtlegg` i `apps/api/src/services/timer/arvTimeradEcoTilleggUtlegg.ts`); vinduet viser underprosjektet som tekst. Runde 11 (🟡 `fix/timer-runde11`, ikke merget): «Ingen timerad» står øverst og er forvalgt for ny rad, også når prosjektet har én timerad; redigering viser radens egen (`TimeradVelger.tsx`). Lagre sperres ikke av velgeren, og uten timerad velges underprosjekt i vinduet. «Legg til» under tillegg og utlegg står i alle redigerbare prosjektgrupper, også uten timer. Serveren lagrer NULL uten timerad, også i dagskort, og null ved oppdatering kobler fra (`krevTimeradVedFoering`). 🔴 Telefonen: lokale tabeller og vinduene fører ikke timerad ennå; `syncBatch` beholder lagret kobling når feltet mangler.
 4. Reisetid kan føres uten prosjekt, for eksempel reise til kurs eller møte der prosjekt ikke er opprettet. Starter reisen fra et innlogget prosjekt, foreslår systemet prosjekt og byggeplass, og underprosjekt når timeraden hadde det. Brukeren fyller ut og bestemmer ved lagring.
@@ -211,6 +212,10 @@ Kenneth 2026-11-27: «Varer under maskinen også i attesteringen. -> trengs ikke
     Kenneth 2026-11-28: «5.ja» (forslag 2d: `beskrivelse` i `rettRadFelt` og `LinjeRettVindu`).
     🟡 `fix/timer-reise-prosjekt`, ikke merget. `rettRadFelt` (timer) tar `beskrivelse` (`apps/api/src/routes/timer/dagsseddel.ts`, `planleggRedigering`); `LinjeRettVindu.tsx` feltet «Hva gjorde du». Test: `attestering-tabell.test.tsx` «punkt 7», `w15g-korrigert-av.integration.test.ts` «punkt 7».
 
+8. Prosjektlederen ser hele dagen i attesteringen, også rader på andre prosjekter, når lederen er i samme firma som arbeideren. Lederen attesterer bare sine prosjekters rader.
+    Kenneth 2026-12-06: «dette er ok. prosjektlederen er i samme firma som arbeidstaker og attestering av arbeideresn timer må sess i sin helhet.» Erstatter «Lukkes i L4-C» i `timer-gps-helhetsplan.md` (persondata-gjerdet).
+    ✅ Firma-grensen holder: køen krever aktiv ansettelse eller firma-admin i sedelens firma og filtrerer sedlene på `organizationId` (`attesteringsOmfang`, `hentTilAttesteringFirma`); detaljen krever rett i sedelens firma (`attesteringsFirmaer`, `krevAttesteringsrett`, «Timer attesteres av firmaet den ansatte jobber for»). Navn og nummer vises bare for prosjekter lederen har tilgang til; de andre radene er nedtonet (`prosjekterMedTilgang`). Alt i `apps/api/src/routes/timer/dagsseddel.ts`.
+
 ## Retur av dag
 
 Gjelder web og telefon, begge moduser.
@@ -241,7 +246,7 @@ Gjelder web og telefon, begge moduser.
 
 ## Beskrivelse på timeraden
 
-Gjelder web og telefon, prosjektkort- og dagskort-modus. Kenneth 2026-12-04: «web skal kreve på både i prosjektkort og dagskort modus». 🔴 Web og server krever i dag bare i prosjektkort-modus (`beskrivelsePakrevd = !!kortModus && …` i `apps/web/src/app/dashbord/timer/[id]/page.tsx`; sende-sperren bak `lesTimerModus(…) === "prosjektkort"` i `apps/api/src/routes/timer/dagsseddel.ts`). Web-endring, verifiseres av Kenneth i testpanelet. Telefonen krever i begge moduser (`kreverBeskrivelse`, `apps/mobile/src/utils/beskrivelseRegel.ts`).
+Gjelder web og telefon, prosjektkort- og dagskort-modus. Kenneth 2026-12-04: «web skal kreve på både i prosjektkort og dagskort modus», bekreftet 2026-12-06: «Web og server krever ikke beskrivelse i dagskort-modus, mens telefonen gjør det. -> krev beskrivelse». 🔴 Ordre w5. Web og server krever i dag bare i prosjektkort-modus (`beskrivelsePakrevd = !!kortModus && …` i `apps/web/src/app/dashbord/timer/[id]/page.tsx`; sende-sperren bak `lesTimerModus(…) === "prosjektkort"` i `apps/api/src/routes/timer/dagsseddel.ts`). Web-endring, verifiseres av Kenneth i testpanelet. Telefonen krever i begge moduser (`kreverBeskrivelse`, `apps/mobile/src/utils/beskrivelseRegel.ts`).
 
 1. Beskrivelse kreves på første arbeidsrad i en ny kombinasjon av prosjekt, byggeplass og underprosjekt samme dag. Senere rader og kort i samme kombinasjon arver den første teksten, og den arvede teksten lagres på raden. Arbeideren kan skrive en egen tekst på hver rad. Reise og maskin arver ikke.
     Kenneth 2026-12-03: «hver nye timerad trenger ikke beskrivelse. f.eks vi har normaltid og overtid, men vi jobber med samme ting -> da trenger vi ikke ny beskrivelse / hvis arbeidstakeren registrerer timerader med ulike arbeidsoppgaver, da må han ha mulighet å spesifiserer med beskrivelse. dersom vi er i samme underprosjekt -> første beskrivelse er førende, arbeider fyller ut frivillig ved behov», «Ja, arv», «Ja, web skal lagre teksten», «nei, det skal være rom for å skrive ulik tekst på ulike timerader».
@@ -293,10 +298,10 @@ Svar på avvik mellom [mobil-timeforing-plan.md](mobil-timeforing-plan.md) og we
 
 ## Del opp
 
-1. «Del opp» deler bare tid og maskin. Utlegg og reise flyttes for hånd etterpå.
-    Kenneth 2026-12-02 kl. 17:55: «dette er ok, ingen endring».
-    ✅ Web. Telefonen har ikke «Del opp» ennå (M5 i `mobil-timeforing-plan.md`); den skal følge dette.
-2. Bytter kort B etter «Del opp» prosjekt, følger reisen kortet med de gamle tidene. Kjøretiden regnes ikke om.
+1. «Del opp» deler tid og maskin. Reisen fordeles etter tid: utreisen hører til første del og hjemreisen til siste del; en reise uten retning går til første del når den starter før første del, ellers til siste. Vare, tillegg og utlegg blir i kort A, og arbeideren flytter dem selv (Kenneth 2026-12-01, runde 23 funn 10 i `timer.md`); et utlegg flyttes helt (Dagskort-modus punkt 9).
+    Kenneth 2026-12-06: «3. fordeles etter tid», svar på om reisen ved «Del opp» flyttes for hånd eller følger kort B (`timer-analyse-plan-vedtak-kode.md` § 0). Erstatter «Utlegg og reise flyttes for hånd etterpå» (2026-12-02).
+    ✅ Web og server: `delForReise` i `packages/shared/src/utils/delOppTimerad.ts`, brukt av `fordelVedDelJobb` (`packages/shared/src/utils/delOpp.ts`) og `delJobb` (`apps/api/src/routes/timer/dagsseddel.ts`). Telefonen har ikke «Del opp» ennå (M5 i `mobil-timeforing-plan.md`); den skal følge dette.
+2. Bytter kort B etter «Del opp» prosjekt, følger reisen som er fordelt til kort B, kortet med de gamle tidene. Kjøretiden regnes ikke om.
     Kenneth 2026-12-02 kl. 17:55: «dett er også ok.»
     ✅ Web.
 3. Attestantens «Rediger sedel» står som den er så lenge attestanten kan bruke «Del opp».
@@ -309,9 +314,12 @@ Svar på avvik mellom [mobil-timeforing-plan.md](mobil-timeforing-plan.md) og we
     Kenneth 2026-12-03 kl. 01:00: «Rett testfirmaet» på «Overtid uten art: skal testfirmaet rettes (anbefalt), eller skal Timelønn være forvalgt?».
     ✅ Testfirma AS rettet på lokaltest. 🔴 Prod-firmaet SITEDOC MYRHAUG hadde 2026-11-26 overtidsarter uten `overtidsnivaa`; da viser telefonens timeradvindu verken deling eller tekst (`mobil-timer-status.md` § 2 rad 9, forslag F5).
 
-## Dagen som ikke kan avsluttes (telefon)
+## Sendt dag er låst
 
-1. Trykker arbeideren «Start dag» på en dato som alt er sendt, spør appen: [Gjenåpne sedelen] / [Start likevel] / [Avbryt]. Er dagen sendt, gir «Slutt dag» [Gjenåpne og lagre timene]. Er en linje attestert eller dagen godkjent, kan arbeideren ikke gjenåpne. Da står «kontakt leder» med [Vent på retur] og [Avslutt dag uten timer]. Erstatter A4 fra 2026-11-07 («behold»).
+1. En sendt dag er låst for arbeideren på web og telefon, også i synken. Arbeideren kan gjenåpne den så lenge ingen linje er attestert. Har en linje blitt attestert, må attestanten returnere dagen.
+    Kenneth 2026-12-06: «sperr sendt dag på mobil -> kan gjenåpne dersom timene ikke allerede er attestert -> samme på web.»
+    ✅ Web og server: «Gjenåpne» er sperret når en linje er attestert (`gjenaapneDagsseddel` i `apps/api/src/routes/timer/dagsseddel.ts`, attestert-vakten; knappen i `apps/web/src/app/dashbord/timer/[id]/page.tsx`). Telefonen: punkt 2. 🔴 `syncBatch` godtar sendt → sendt og skriver innhold i ventende linjer på en sendt dag (ordre o13).
+2. Trykker arbeideren «Start dag» på en dato som alt er sendt, spør appen: [Gjenåpne sedelen] / [Start likevel] / [Avbryt]. Er dagen sendt, gir «Slutt dag» [Gjenåpne og lagre timene]. Er en linje attestert eller dagen godkjent, kan arbeideren ikke gjenåpne. Da står «kontakt leder» med [Vent på retur] og [Avslutt dag uten timer]. Erstatter A4 fra 2026-11-07 («behold»).
     Kenneth 2026-12-03: «1, b og a for dagen som ikke kan avsluttes».
     ✅ Merget `27dcc919` (R33-P), OTA test 2026-12-03: `apps/mobile/src/utils/sendtDag.ts` (`timer.sendtDag.*`).
 
