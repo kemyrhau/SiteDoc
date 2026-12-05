@@ -4,12 +4,12 @@ import { useState, useRef, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { Paperclip, Upload, Clipboard, Trash2, Map, Pencil } from "lucide-react";
 import { formaterDatoTidPunkt } from "@sitedoc/pdf";
-import { indeksEtterSletting, type AnnoteringsLag } from "@sitedoc/shared";
+import { indeksEtterSletting, visningsBilde, type AnnoteringsLag } from "@sitedoc/shared";
 import type { Vedlegg } from "./typer";
 import { TegningsModal } from "./TegningsModal";
 import { BildeAnnotering } from "./BildeAnnotering";
 import { annoteringsKilde, erAnnotert, byggAnnoteringsPatch, dataUrlTilBlob } from "./annotering-lag";
-import { SignertBilde } from "@/components/SignertBilde";
+import { AnnotertBilde } from "@/components/AnnotertBilde";
 import { BildeVisning } from "@/components/BildeVisning";
 
 interface FeltDokumentasjonProps {
@@ -223,9 +223,10 @@ export function FeltDokumentasjon({
                 style={{ width: 72, height: 72 }}
               >
                 {v.type === "bilde" ? (
-                  <SignertBilde
-                    url={v.url}
+                  <AnnotertBilde
+                    {...visningsBilde(v)}
                     alt={v.filnavn}
+                    rammeKlasse="block h-full w-full"
                     className="h-full w-full object-cover"
                   />
                 ) : (
@@ -284,7 +285,7 @@ export function FeltDokumentasjon({
         if (!lbBilde || lightboxIdx === null) return null;
         return (
           <BildeVisning
-            url={lbBilde.url}
+            {...visningsBilde(lbBilde)}
             alt={lbBilde.filnavn}
             antall={bildeVedlegg.length}
             indeks={lightboxIdx}
@@ -339,9 +340,10 @@ export function FeltDokumentasjon({
                   <div className="grid grid-cols-2 gap-3">
                     {bildeVedlegg.map((v) => (
                       <div key={v.id}>
-                        <SignertBilde
-                          url={v.url}
+                        <AnnotertBilde
+                          {...visningsBilde(v)}
                           alt={v.filnavn}
+                          rammeKlasse="block w-full"
                           className="w-full rounded border border-gray-200 object-cover"
                           style={{ aspectRatio: "5/4" }}
                         />

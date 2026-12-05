@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { X, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Maximize2 } from "lucide-react";
-import { blaIndeks, kanBla, type BlaRetning } from "@sitedoc/shared";
-import { SignertBilde } from "@/components/SignertBilde";
+import { blaIndeks, kanBla, type AnnoteringsLag, type BlaRetning } from "@sitedoc/shared";
+import { AnnotertBilde } from "@/components/AnnotertBilde";
 import { UZOOMET, ZOOM_STEG, flytt, zoomMot, type ZoomTilstand } from "@/lib/bildeZoom";
 
 /**
@@ -17,6 +17,8 @@ import { UZOOMET, ZOOM_STEG, flytt, zoomMot, type ZoomTilstand } from "@/lib/bil
  */
 export interface BildeVisningProps {
   url: string;
+  /** Annoteringslaget oppå (ny modell, `visningsBilde`). Uten: bildet alene, som før. */
+  lag?: AnnoteringsLag;
   alt: string;
   antall: number;
   indeks: number;
@@ -66,6 +68,7 @@ export const STORRELSE = {
 
 export function BildeVisning({
   url,
+  lag,
   alt,
   antall,
   indeks,
@@ -164,8 +167,9 @@ export function BildeVisning({
                 onPointerUp={() => { draRef.current = null; }}
                 onPointerCancel={() => { draRef.current = null; }}
               >
-                <SignertBilde
+                <AnnotertBilde
                   url={url}
+                  lag={lag}
                   alt={alt}
                   draggable={false}
                   className={`${bildeKl} select-none`}
@@ -174,8 +178,9 @@ export function BildeVisning({
               </div>
             </div>
           ) : (
-            <SignertBilde
+            <AnnotertBilde
               url={url}
+              lag={lag}
               alt={alt}
               className={bildeKl}
               crossOrigin={crossOrigin}

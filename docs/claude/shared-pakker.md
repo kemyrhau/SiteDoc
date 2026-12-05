@@ -189,7 +189,7 @@ Tegnemotoren for bildeannotering bor her som ÉN delt kilde — web og mobil del
 - **`visningsBilde(v)`** (`vedlegg.ts`) avgjør hva som vises:
   - har vedlegget lag og `url` = `originalUrl` (rå sti, signaturen fjernes), er det ny modell og gir `{ url, lag }`. Laget tegnes da oppå originalen;
   - ellers gir den `{ url }`, som før. En gammel utflatet JPEG har pilene brent inn og får aldri lag oppå, så pilene blir ikke doble.
-  - 🟡 Funksjonen brukes ennå ikke av visningsstedene; de kobles inn i A2–A5.
+  - Web bruker den fra A2 (`AnnotertBilde`, [web.md § Bildeannotering](web.md)). 🟡 Telefon, PDF og Bilder-modulen kobles inn i A3–A5.
 - 🔴 **`FABRIC_VERSJON`** lagres MED hvert lag: JSON-en er Fabrics eget serialiseringsformat, og en framtidig oppgradering kan gjøre gamle lag uleselige. Med versjonen lagret kan feilsøking om to år SE hvorfor. Den utflatede JPEG-en består uansett — et ulesbart lag koster redigerbarhet, aldri bildet.
 - **`reskalerLagObjekt(obj, ratio)`** — koordinat-normalisering: et lag laget på én canvas-størrelse (mobil) åpnet på en annen (web) reskaleres mot lagret `bredde`. Type-agnostisk (`left`/`top`/`scaleX`/`scaleY` dekker alle Fabric-typer). 🔴 **Tvilling** inlinet i `ANNOTERINGS_HTML` (HTML-strengen kan ikke importere); denne er den testbare — endres formelen ett sted, endres den begge. Tester: `lag.test.ts`.
 

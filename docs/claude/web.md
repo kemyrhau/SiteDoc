@@ -501,6 +501,17 @@ Web-flaten kan annotere bilder — verktøy pil/sirkel/firkant/frihånd/tekst + 
 
 Lagres via `oppdaterVedlegg` (in-place patch i `useSjekklisteSkjema`/`useOppgaveSkjema`/`RepeaterObjekt` — **aldri** fjern+legg-til, som ville slettet originalfila). Utflatet JPEG lastes opp som en NY fil (`/api/upload?privat=1`); `url` peker på den, `originalUrl` på originalen. Kilde- og patch-reglene bor i `@sitedoc/shared` `annotering/vedlegg.ts` (delt med mobil fra 2026-10-28) og re-eksporteres fra `annotering-lag.ts` (+ `__tests__/annotering-lag.test.ts`, `feltdokumentasjon-annotering.test.tsx`). Koordinat-normalisering (lag laget på én skjermstørrelse åpnet på en annen) i `@sitedoc/shared` `reskalerLagObjekt` (tvilling inlinet i HTML-en).
 
+🟢 **Laget som SVG oppå originalen** (A2 i [annotering-ett-bilde-plan.md](annotering-ett-bilde-plan.md), 2026-12-05). `components/AnnotertBilde.tsx` tegner fotoet med `SignertBilde` og legger laget over som et `<img>`.
+- Overlegget er en SVG-data-URI fra `lagTilSvgDataUri`. Et `<img>` kjører aldri skript i SVG.
+- Det bruker samme `object-fit` som fotoet: `object-cover` gir cover, ellers contain.
+- Laget velges med `visningsBilde(v)` fra shared. Bare ny modell, der `url` = `originalUrl`, får lag. Gamle vedlegg rendres uten ramme, med samme DOM som før.
+- Stedene som bruker det:
+  - `FeltDokumentasjon`: filmrull, fullskjerm (`BildeVisning` tar `lag`) og utskrift;
+  - `RapportObjektVisning`: repeater-vedlegg og attachments (papirkurv og utskriftsside). Her går det via hjelperen `visVedlegg`, som kaster via `unknown`. Med `AnnoteringsLag` i de inline typene bikket papirkurvens tRPC-spørring over TS2589 (målt kaldt).
+- Tester:
+  - `components/__tests__/annotert-bilde.test.tsx`, med en vakt som teller `visningsBilde(` pr. sted;
+  - `tests/e2e/annotering/lag-svg-piksel.spec.ts` (object-fit), som måler at overlegget treffer som det utflatede bildet: bom 1,9 % i miniatyr og 0 % i fullskjerm. Negativkontrollen med `fill` gir over 45 %.
+
 ⚠️ **Bakover:** bilder annotert på mobil før 2026-10-28 (eller før web-runden) har `url` men intet lag → vises som flatt bilde, ikke redigerbart. 🔴 Fra 2026-10-28 åpnes et slikt bilde på `url` (det innbrente) **også når det har en `originalUrl`** — før åpnet web originalen, og markeringene forsvant uten lag å gjenskape dem (`annoteringsKilde`, test 4b). Lag laget på mobil åpnes redigerbart på web, og omvendt (`tests/e2e/annotering/lag-paa-tvers.spec.ts`).
 
 ## Signert filservering — selvfornyelse (S1 Fase 1b)

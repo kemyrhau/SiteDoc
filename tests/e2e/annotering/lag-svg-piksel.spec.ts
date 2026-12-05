@@ -65,6 +65,29 @@ function svgTegn(page: Page, svg: string, bredde: number, hoyde: number) {
   );
 }
 
+/** Andel av de røde pikslene i `a` uten rødt i `b` innen `r` piksler. */
+function bomMed(a: number[], b: number[], w: number, r: number): number {
+  const h = a.length / w;
+  let røde = 0;
+  let bom = 0;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (!a[y * w + x]) continue;
+      røde++;
+      let treff = false;
+      for (let dy = -r; dy <= r && !treff; dy++) {
+        for (let dx = -r; dx <= r && !treff; dx++) {
+          const yy = y + dy;
+          const xx = x + dx;
+          if (yy >= 0 && yy < h && xx >= 0 && xx < w && b[yy * w + xx]) treff = true;
+        }
+      }
+      if (!treff) bom++;
+    }
+  }
+  return røde ? bom / røde : 0;
+}
+
 /** Andel av tegnede piksler (union) der maskene er ulike. */
 function avvik(a: number[], b: number[]): number {
   let ulik = 0;
@@ -133,4 +156,70 @@ test("Ferdig i den ekte tegnemotoren lagrer tekstlinjene (textLines)", async ({ 
   expect(flerlinje.textLines).toEqual(String(flerlinje.text).split("\n"));
   // Ikke-tekst får ikke feltet.
   expect(ferdig.objekter.filter((o) => o.type === "group").every((o) => !("textLines" in o))).toBe(true);
+});
+
+/**
+ * A2: web legger SVG-en som `<img>` over fotoet med samme `object-fit`. Sammenlikner skjermbildet
+ * av «foto + overlegg» med det utflatede bildet (Fabric brenner inn laget) i samme boks: miniatyr
+ * (cover 72×72) og fullskjerm (contain 800×500).
+ */
+test.describe("overlegg med object-fit treffer som det utflatede bildet", () => {
+  for (const [navn, tilpasning, b, h] of [
+    ["miniatyr cover 72×72", "cover", 72, 72],
+    ["fullskjerm contain 800×500", "contain", 800, 500],
+  ] as const) {
+    test(navn, async ({ page }) => {
+      await åpne(page);
+      const lag = PROVER[0]!;
+      const { grå, utflatet } = await page.evaluate(async (l) => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const fabric = (window as any).fabric;
+        const el = document.createElement("canvas");
+        const c = new fabric.StaticCanvas(el, { width: l.bredde, height: l.hoyde, enableRetinaScaling: false, backgroundColor: "#888888" });
+        c.renderAll();
+        const grå = el.toDataURL("image/png");
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const objekter: any[] = await new Promise((res) => fabric.util.enlivenObjects(l.objekter, res));
+        objekter.forEach((o) => c.add(o));
+        c.renderAll();
+        return { grå, utflatet: el.toDataURL("image/png") };
+      }, lag);
+      const svg = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(lagTilSvg(lag))}`;
+      const boks = `position:relative;width:${b}px;height:${h}px;background:#000`;
+      const fyll = `display:block;width:100%;height:100%;object-fit:${tilpasning}`;
+      await page.setContent(
+        `<body style="margin:0;background:#000">
+          <div id="a" style="${boks}"><img src="${utflatet}" style="${fyll}"></div>
+          <div id="b" style="${boks}"><img src="${grå}" style="${fyll}"><img src="${svg}" style="position:absolute;inset:0;${fyll}"></div>
+        </body>`,
+      );
+      await page.waitForFunction(() => Array.from(document.images).every((i) => i.complete && i.naturalWidth > 0));
+      const piksler = async (id: string) => {
+        const png = (await page.locator(`#${id}`).screenshot()).toString("base64");
+        return page.evaluate(async (d) => {
+          const img = new Image();
+          img.src = `data:image/png;base64,${d}`;
+          await img.decode();
+          const k = document.createElement("canvas");
+          k.width = img.width;
+          k.height = img.height;
+          const g = k.getContext("2d")!;
+          g.drawImage(img, 0, 0);
+          const p = g.getImageData(0, 0, k.width, k.height).data;
+          // Maske: rødlig (pilene, også nedskalert og blandet med gråbunnen) — grått/svart teller ikke.
+          const m: number[] = [];
+          for (let i = 0; i < p.length; i += 4) m.push(p[i]! - p[i + 1]! > 40 ? 1 : 0);
+          return { m, w: k.width };
+        }, png);
+      };
+      const a = await piksler("a");
+      const bb = await piksler("b");
+      expect(a.m.some(Boolean)).toBe(true);
+      // Plassering, ikke kantutjevning: en rød piksel i den ene treffer om den andre har rødt
+      // innen 2 px (bitmap nedskalert ≠ vektor tegnet i målstørrelsen).
+      const bom = Math.max(bomMed(a.m, bb.m, a.w, 2), bomMed(bb.m, a.m, a.w, 2));
+      console.log(`${navn}: bom ${(bom * 100).toFixed(1)} %`);
+      expect(bom).toBeLessThan(0.05);
+    });
+  }
 });

@@ -7,8 +7,8 @@ import { normaliserRad } from "./rapportobjekter/typer";
 import type { RapportObjekt } from "./rapportobjekter/typer";
 import { formaterDato, formaterDatoTid } from "@sitedoc/pdf";
 import type { VaerVerdi } from "@sitedoc/pdf";
-import { harTegningsmarkor, normaliserOpsjon, oversettStandardtekst, type ReportObjectType } from "@sitedoc/shared";
-import { SignertBilde } from "@/components/SignertBilde";
+import { harTegningsmarkor, normaliserOpsjon, oversettStandardtekst, visningsBilde, type AnnoterbartVedlegg, type ReportObjectType } from "@sitedoc/shared";
+import { AnnotertBilde } from "@/components/AnnotertBilde";
 
 // Trafikklys-farge → label + CSS-klasse (web bruker Tailwind-klasser, ikke hex)
 const TRAFIKKLYS: Record<string, { label: string; klasse: string }> = {
@@ -127,6 +127,16 @@ export function RapportObjektVisning({
 /*  Vedlegg + kommentar for repeater-barn                               */
 /* ------------------------------------------------------------------ */
 
+/**
+ * `visningsBilde` for rapportvisningens løst typede vedlegg (A2, én fil pr. annotert bilde): ny
+ * modell → laget oppå originalen. `originalUrl`/`annotering` ligger i JSON-en, men holdes UTE av de
+ * inline vedleggstypene her: med `AnnoteringsLag` i dem bikket papirkurvens tRPC-spørring over
+ * TS2589 (målt kaldt 2026-12-05). Derfor cast via `unknown` i én hjelper.
+ */
+function visVedlegg(v: { url?: string }): { url: string | undefined; lag?: AnnoterbartVedlegg["annotering"] } {
+  return v.url ? visningsBilde(v as unknown as AnnoterbartVedlegg) : { url: v.url };
+}
+
 function RepeaterBarnVedlegg({
   vedlegg,
   kommentar,
@@ -151,9 +161,10 @@ function RepeaterBarnVedlegg({
         <div className="mt-1 grid grid-cols-2 gap-3">
           {bilder.map((bilde) => (
             <div key={bilde.id}>
-              <SignertBilde
-                url={bilde.url}
+              <AnnotertBilde
+                {...visVedlegg(bilde)}
                 alt={bilde.filnavn}
+                rammeKlasse="block w-full"
                 className="w-full rounded border border-gray-200 object-cover"
                 style={{ aspectRatio: "5/4" }}
               />
@@ -348,9 +359,10 @@ function ObjektInnhold({
                 {bilder.map((bilde, idx) => {
                   return (
                     <div key={bilde.id ?? idx}>
-                      <SignertBilde
-                        url={bilde.url}
+                      <AnnotertBilde
+                        {...visVedlegg(bilde)}
                         alt={bilde.filnavn ?? "Vedlegg"}
+                        rammeKlasse="block w-full"
                         className="w-full rounded border border-gray-200 object-cover"
                         style={{ aspectRatio: "5/4" }}
                       />
