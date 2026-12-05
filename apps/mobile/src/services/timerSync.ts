@@ -1,5 +1,5 @@
 import { prosjektFeltFraServer, prosjektFeltTilServer } from "../utils/utenProsjektSynk";
-import { eq, and, gt, gte, lte, inArray, isNull, isNotNull, notInArray } from "drizzle-orm";
+import { eq, and, gt, gte, lte, inArray, isNull, isNotNull, notInArray, or } from "drizzle-orm";
 import { finnSedlerÅSlette, radProsjektId } from "@sitedoc/shared";
 import { hentDatabase } from "../db/database";
 import {
@@ -1420,7 +1420,26 @@ async function kjorTimerSync(
             ),
           )
           .all();
-        if (upushet.length > 0) {
+        // o13 (Kenneth 2026-12-05, «… plutselig så ble tillegget borte i kortet»): samme
+        // nett for tillegg og utlegg. De har ingen serverVersjon; «aldri sendt» = paaServer
+        // ikke satt (Plan A). Uten dette sletter radstatningen under dem (sheetTillegg/
+        // sheetUtlegg slettes og settes inn fra serveren).
+        const usendtLinje = [sheetTilleggLocal, sheetUtleggLocal].some(
+          (tabell) =>
+            db
+              .select({ id: tabell.id })
+              .from(tabell)
+              .where(
+                and(
+                  eq(tabell.dagsseddelId, lokal.id),
+                  or(isNull(tabell.paaServer), eq(tabell.paaServer, false)),
+                  gte(tabell.sistEndretLokalt, kjoringStartet),
+                  lte(tabell.sistEndretLokalt, pullNaa),
+                ),
+              )
+              .all().length > 0,
+        );
+        if (upushet.length > 0 || usendtLinje) {
           db.update(dagsseddelLocal)
             .set({ syncStatus: "pending" })
             .where(eq(dagsseddelLocal.id, lokal.id))

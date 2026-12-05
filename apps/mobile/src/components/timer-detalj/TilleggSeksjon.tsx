@@ -288,15 +288,18 @@ function TilleggRadVis({
   }, [rad.tilleggId]);
 
   // Funn #2: antall kvittering-vedlegg på raden (synlighets-indikator).
-  const antallVedlegg = useMemo(() => {
+  // o13 (Kenneth 2026-12-05): leses ved hver tegning, ikke memoisert på rad.id — et vedlegg
+  // lagt til i vinduet endrer ikke rad.id, og 📷 viste 0 til kortet ble åpnet på nytt. Raden
+  // tegnes på nytt når vinduet lukkes.
+  const antallVedlegg = (() => {
     const db = hentDatabase();
     if (!db) return 0;
     return db
-      .select()
+      .select({ id: sheetTilleggVedleggLocal.id })
       .from(sheetTilleggVedleggLocal)
       .where(eq(sheetTilleggVedleggLocal.sheetTilleggId, rad.id))
       .all().length;
-  }, [rad.id]);
+  })();
 
   // M2 / B120 A: i prosjektkort-modus er en attestert linje stengt — ingen blyant, deling eller
   // søppelkasse; et trykk åpner vinduet som lesevindu. S3 (Kenneth 2026-12-02 «ja»): i dagskort-modus

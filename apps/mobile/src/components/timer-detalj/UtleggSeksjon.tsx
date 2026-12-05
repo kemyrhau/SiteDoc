@@ -251,15 +251,18 @@ function UtleggRadVis({
     () => finnUtleggskategoriLokalt(rad.expenseCategoryId),
     [rad.expenseCategoryId],
   );
-  const antallVedlegg = useMemo(() => {
+  // o13 (Kenneth 2026-12-05): leses ved hver tegning, ikke memoisert på rad.id — et vedlegg
+  // lagt til i vinduet endrer ikke rad.id, og 📷 viste 0 til kortet ble åpnet på nytt. Raden
+  // tegnes på nytt når vinduet lukkes.
+  const antallVedlegg = (() => {
     const db = hentDatabase();
     if (!db) return 0;
     return db
-      .select()
+      .select({ id: sheetUtleggVedleggLocal.id })
       .from(sheetUtleggVedleggLocal)
       .where(eq(sheetUtleggVedleggLocal.sheetUtleggId, rad.id))
       .all().length;
-  }, [rad.id]);
+  })();
 
   return (
     <View className="flex-row items-center gap-2 border-b border-gray-100 bg-white px-4 py-3">
