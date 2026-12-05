@@ -133,3 +133,43 @@ describe("FeltDokumentasjon — bildeannotering (tre-artefakt-modellen)", () => 
     expect(screen.queryByTitle(nb["annotering.kanRedigeres"] as string)).toBeNull();
   });
 });
+
+// RE-GATE UPLOAD-SIGNERING vilkår 2: upload-svaret har rå `fileUrl` + signert `visningsUrl` (privat).
+// Lokal visning skal bruke `visningsUrl`, ellers vises nytt/annotert bilde ikke før reload (U4/U5).
+describe("FeltDokumentasjon — visningsUrl fra upload-svaret (vises uten reload)", () => {
+  const SVAR = { fileUrl: "/uploads/privat/ny.jpg", visningsUrl: "/uploads/privat/ny.jpg?exp=1&sig=s", fileName: "ny.jpg" };
+
+  it("annotering: patch.url = visningsUrl", async () => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => SVAR });
+    const { onOppdaterVedlegg } = setup(original);
+    åpneAnnotering();
+    fireEvent.click(screen.getByText("MOCK_FERDIG"));
+    await waitFor(() => expect(onOppdaterVedlegg).toHaveBeenCalledTimes(1));
+    expect(onOppdaterVedlegg.mock.calls[0]![1].url).toBe(SVAR.visningsUrl);
+  });
+
+  it("nytt vedlegg fra fil: url = visningsUrl; uten visningsUrl → fileUrl", async () => {
+    for (const [svar, forventet] of [
+      [SVAR, SVAR.visningsUrl],
+      [{ fileUrl: SVAR.fileUrl, fileName: SVAR.fileName }, SVAR.fileUrl],
+    ] as const) {
+      fetchMock.mockResolvedValue({ ok: true, json: async () => svar });
+      const onLeggTilVedlegg = vi.fn<(v: Vedlegg) => void>();
+      const { container } = render(
+        <FeltDokumentasjon
+          kommentar=""
+          vedlegg={[]}
+          onEndreKommentar={vi.fn()}
+          onLeggTilVedlegg={onLeggTilVedlegg}
+          onFjernVedlegg={vi.fn()}
+        />,
+      );
+      const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+      expect(input).not.toBeNull();
+      fireEvent.change(input, { target: { files: [new File(["x"], "ny.jpg", { type: "image/jpeg" })] } });
+      await waitFor(() => expect(onLeggTilVedlegg).toHaveBeenCalledTimes(1));
+      expect(onLeggTilVedlegg.mock.calls[0]![0].url).toBe(forventet);
+      cleanup();
+    }
+  });
+});
