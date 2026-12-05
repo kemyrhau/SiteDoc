@@ -21,8 +21,9 @@ sist_endret: 2026-08-21
    «Ikke utfylt» (aldri utelatt); nestet repeater → rekursivt radkort med innrykk, tom →
    «Ingen rader».
 4. **Bilder:** egen blokk hos SITT felt. To og to i full bredde (som godkjent mockup):
-   4:3 liggende ~høyde 60 mm, 3:4 stående samme høyde, sideforhold ALLTID bevart, aldri
-   oppskalert, flere bilder bryter til ny rekke. Bildetekst under hvert bilde:
+   hvert bilde står i en fast 5:4-plass (75 × 60 mm) og vises helt (contain): et stående
+   eller høyere bilde «zoomes ut» i plassen, aldri beskåret og aldri oppskalert (Kenneth
+   2026-12-05: «ja, 5:4-plass i PDF-en»), flere bilder bryter til ny rekke. Bildetekst under hvert bilde:
    «Bilde NN — {filnavn} · {dato kl}». Dagens atferd der bilder samles øverst i tabellen
    FJERNES.
 5. **Tegningsposisjon:** koordinattekst (Z-20-01 (60,6 %, 75,2 %)) + LITE detaljutsnitt

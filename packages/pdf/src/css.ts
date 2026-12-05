@@ -161,7 +161,8 @@ export function hentCss(config?: Partial<PdfConfig>): string {
     aspect-ratio: 5 / 4;
     display: block;
     object-fit: contain;
-    max-height: ${maksHoyde}px;
+    /* Makshøyden som bredde (høyde = bredde × 4/5): rammen holder 5:4. */
+    max-width: ${Math.round(maksHoyde * 1.25)}px;
     background: #f9fafb;
   }
 

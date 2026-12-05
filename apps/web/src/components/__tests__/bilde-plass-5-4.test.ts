@@ -43,4 +43,24 @@ describe("5:4 er plassen i rapporten, hele bildet vises", () => {
     expect(regel).toContain("object-fit: contain");
     expect(regel).not.toContain("cover");
   });
+
+  // Kenneth 2026-12-05 «ja, 5:4-plass i PDF-en» (Gate L): arkivmalens rapportbilder får samme plass.
+  describe("arkivmalen (@sitedoc/pdf arkiv-css.ts)", () => {
+    const css = rot("packages/pdf/src/arkivmal/arkiv-css.ts");
+    const regel = (velger: string) => css.match(new RegExp(`(^|\\n)${velger.replace(/[.*]/g, "\\$&")}\\{[^}]*\\}`))?.[0] ?? "";
+
+    it.each([".ark-bilde-img", ".ark-radkort-bilde img", ".bilde-img"])("🔴 %s: 5:4-ramme med contain", (velger) => {
+      const r = regel(velger);
+      expect(r).not.toBe("");
+      expect(r).toContain("aspect-ratio:5/4");
+      expect(r).toContain("object-fit:contain");
+      expect(r).not.toContain("cover");
+      expect(r).not.toMatch(/max-height/); // en makshøyde ville klemt rammen bort fra 5:4
+    });
+
+    it.each([".ark-instruksjon-bilde", ".ark-logo", ".ark-fs-logo"])("%s (ikke rapportbilde) får ingen 5:4-ramme", (velger) => {
+      expect(regel(velger)).not.toBe("");
+      expect(regel(velger)).not.toContain("aspect-ratio");
+    });
+  });
 });
