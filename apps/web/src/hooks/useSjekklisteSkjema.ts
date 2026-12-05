@@ -2,9 +2,10 @@
 
 import { useState, useCallback, useRef, useMemo, useEffect } from "react";
 import { trpc } from "@/lib/trpc";
+import { rehydrerSignerteUrler } from "@/lib/rehydrerSignerteUrler";
 import type { FeltVerdi, Vedlegg, RapportObjekt, Tilfoyelse } from "@/components/rapportobjekter/typer";
 import { TOM_FELTVERDI } from "@/components/rapportobjekter/typer";
-import { utledDokumentRettighet, nesteBildeNr, nummererRepeaterBilder, erObjektSynlig, løsKollisjonsVerdi, raaUploadsSti, raaVedleggIData, vedleggIder, vedleggUrler, byggBaseVedleggUrl } from "@sitedoc/shared";
+import { utledDokumentRettighet, nesteBildeNr, nummererRepeaterBilder, erObjektSynlig, løsKollisjonsVerdi, raaVedleggIData, vedleggIder, vedleggUrler, byggBaseVedleggUrl } from "@sitedoc/shared";
 import type { DokumentRettighet } from "@sitedoc/shared";
 import type { RettighetInput } from "./useOppgaveSkjema";
 
@@ -141,37 +142,17 @@ export function useSjekklisteSkjema(sjekklisteId: string, rettighetInput?: Retti
   // for felt som IKKE er dirty (aldri verdi/kommentar; aldri et felt med usendt redigering).
   // Match på rå sti, så vi kun oppgraderer «samme fil» fra rå→signert, aldri bytter bilde.
   // Persistering forblir rå (raaVedleggIData på skrive-veien), så dette forgifter ikke data.
+  // Rekursivt (`rehydrerSignerteUrler`): også vedlegg i tabellrader (`verdi[].felter[].vedlegg`) —
+  // ellers fikk et utløpt radbilde aldri fersk signatur og Annoter feilet (runde 40 steg 5).
   useEffect(() => {
-    const serverData = (sjekkliste?.data ?? {}) as Record<string, { vedlegg?: Vedlegg[] }>;
+    const serverData = (sjekkliste?.data ?? {}) as Record<string, unknown>;
     settFeltVerdier((prev) => {
       let endret = false;
       const neste: typeof prev = {};
       for (const [id, fv] of Object.entries(prev)) {
-        const serverVedlegg = serverData[id]?.vedlegg;
-        if (endredeRef.current.has(id) || !serverVedlegg?.length || !fv.vedlegg.length) {
-          neste[id] = fv;
-          continue;
-        }
-        const oppdatert = fv.vedlegg.map((v) => {
-          const treff = serverVedlegg.find((s) => raaUploadsSti(s.url) === raaUploadsSti(v.url));
-          if (!treff) return v;
-          // Løft både url og originalUrl fra rå→signert (samme fil, rå-sti-match). originalUrl
-          // bærer redigerbarheten (BildeAnnotering åpner den) og signeres også ved emisjon.
-          const nyUrl = treff.url !== v.url ? treff.url : v.url;
-          const nyOriginalUrl =
-            v.originalUrl && treff.originalUrl &&
-            raaUploadsSti(treff.originalUrl) === raaUploadsSti(v.originalUrl) &&
-            treff.originalUrl !== v.originalUrl
-              ? treff.originalUrl
-              : v.originalUrl;
-          return nyUrl !== v.url || nyOriginalUrl !== v.originalUrl ? { ...v, url: nyUrl, originalUrl: nyOriginalUrl } : v;
-        });
-        if (oppdatert.some((v, i) => v !== fv.vedlegg[i])) {
-          neste[id] = { ...fv, vedlegg: oppdatert };
-          endret = true;
-        } else {
-          neste[id] = fv;
-        }
+        const fersk = endredeRef.current.has(id) ? fv : rehydrerSignerteUrler(fv, serverData[id]);
+        if (fersk !== fv) endret = true;
+        neste[id] = fersk;
       }
       return endret ? neste : prev;
     });
