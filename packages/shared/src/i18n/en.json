@@ -551,6 +551,7 @@
   "timer.vedlegg.ingen": "No attachments",
   "timer.vedlegg.lagreForst": "Save the row first to attach a receipt.",
   "timer.vedlegg.laster": "Uploading …",
+  "timer.vedlegg.behandler": "Processing photo …",
   "timer.vedlegg.opplastingFeilet": "Could not upload receipt. Please try again.",
   "timer.kol.utlegg": "Expenses",
   "timer.ingenUtleggRader": "No expenses recorded",
