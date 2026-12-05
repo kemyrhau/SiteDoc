@@ -12,11 +12,11 @@ import { avvisningsVarsel, klassifiserLagreFeil, type AvvisningsVarsel } from ".
 import { useAuth } from "../providers/AuthProvider";
 import { lokalIsoDato } from "../utils/dato";
 import { lagreDokumentSpeil, hentDokumentSpeil } from "../services/dokumentSpeil";
-import { utledDokumentRettighet, beregnLaasteFelter, nesteBildeNr, nummererRepeaterBilder, sammenstillMedLokaleVedlegg, erObjektSynlig, løsKollisjonsVerdi, velgDokumentVisning, vedleggIder } from "@sitedoc/shared";
+import { utledDokumentRettighet, beregnLaasteFelter, nesteBildeNr, nummererRepeaterBilder, sammenstillMedLokaleVedlegg, erObjektSynlig, løsKollisjonsVerdi, velgDokumentVisning, vedleggIder, vedleggUrler, byggBaseVedleggUrl } from "@sitedoc/shared";
 import { erstattetVedlegg, type AnnoteringsFelter } from "../lib/annoteringLagring";
 import { anvendOpplasting } from "../lib/originalOpplasting";
 import { lagreUtvalg } from "../lib/lagreUtvalg";
-import { velgVedleggBasis, baseVedleggFor, lesVedleggBasis, type VedleggBasis } from "../lib/vedleggBasis";
+import { velgVedleggBasis, baseVedleggFor, lesVedleggBasis, skrivVedleggBasis, type KladdBasis } from "../lib/vedleggBasis";
 import { tilOppgaveVisning } from "../lib/oppgaveVisning";
 import type { DokumentRettighet, DokumentflytRolle } from "@sitedoc/shared";
 import type { Vedlegg, FeltVerdi, Tilfoyelse } from "./useSjekklisteSkjema";
@@ -129,7 +129,7 @@ function lesSQLiteFeltdata(oppgaveId: string): Record<string, FeltVerdi> | null 
 }
 
 /** Kladdens lagrede vedlegg-basis (slett bilde, lib/vedleggBasis.ts); null = ingen/eldre kladd. */
-function lesSQLiteVedleggBasis(oppgaveId: string): VedleggBasis | null {
+function lesSQLiteVedleggBasis(oppgaveId: string): KladdBasis | null {
   try {
     const db = hentDatabase();
     if (!db) return null;
@@ -164,13 +164,13 @@ function skrivTilSQLite(
   oppgaveId: string,
   feltVerdier: Record<string, FeltVerdi>,
   synkronisert: boolean,
-  basisVedlegg: VedleggBasis,
+  basisVedlegg: KladdBasis,
 ) {
   try {
     const db = hentDatabase();
     if (!db) return;
     const json = JSON.stringify(feltVerdier);
-    const basisJson = JSON.stringify(basisVedlegg);
+    const basisJson = skrivVedleggBasis(basisVedlegg);
     const rader = db
       .select({ id: oppgaveFeltdata.id })
       .from(oppgaveFeltdata)
@@ -226,8 +226,9 @@ export function useOppgaveSkjema(oppgaveId: string, rettighetInput?: RettighetIn
   const basisRef = useRef<Record<string, FeltVerdi>>({});
   // Slett bilde: vedlegg-id-ene klienten KJENTE pr. felt → `baseVedlegg`. Egen fra `basisRef`:
   // med usynket kladd er den kladdens lagrede basis, ikke serverens nåværende vedlegg (et bilde en
-  // annen la til mens vi var offline, skal ikke slettes). Lagres i SQLite med kladden.
-  const vedleggBasisRef = useRef<VedleggBasis>({});
+  // annen la til mens vi var offline, skal ikke slettes). Url-ene pr. vedlegg gir `baseVedleggUrl`
+  // (rydd pil-kopi). Lagres i SQLite med kladden.
+  const vedleggBasisRef = useRef<KladdBasis>({ ider: {}, urler: {} });
   const [sisteKollisjoner, settSisteKollisjoner] = useState<{ feltId: string }[]>([]);
   const [avvisningVarsel, settAvvisningVarsel] = useState<AvvisningsVarsel | null>(null);
 
@@ -523,11 +524,14 @@ export function useOppgaveSkjema(oppgaveId: string, rettighetInput?: RettighetIn
           data: utenLokale,
           base,
           // Slett bilde: vedleggene vi kjente pr. felt — serveren sletter bare disse (api.md).
-          baseVedlegg: baseVedleggFor(sendteIder, vedleggBasisRef.current),
+          baseVedlegg: baseVedleggFor(sendteIder, vedleggBasisRef.current.ider),
+          // Rydd pil-kopi: url-en vi kjente pr. vedlegg i de sendte feltene (api.md).
+          baseVedleggUrl: byggBaseVedleggUrl(baseVedleggFor(sendteIder, vedleggBasisRef.current.ider), vedleggBasisRef.current.urler),
         });
         for (const id of sendteIder) {
           basisRef.current[id] = data[id];
-          vedleggBasisRef.current[id] = vedleggIder(data[id]);
+          vedleggBasisRef.current.ider[id] = vedleggIder(data[id]);
+          Object.assign(vedleggBasisRef.current.urler, vedleggUrler(data[id]));
         }
 
         const kollisjoner = (res as { kollisjoner?: { feltId: string }[] })?.kollisjoner ?? [];

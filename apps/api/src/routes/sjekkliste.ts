@@ -6,7 +6,7 @@ import { byggEndringsloggInnslag, skrivEndringslogg } from "../services/endrings
 import { byggeplassFilterDirekte } from "../services/byggeplassFilter";
 import { frysGrenseSnapshots } from "../services/grenseLagring";
 import { kollisjonsmerge, type Kollisjon } from "../services/kollisjonsmerge";
-import { beregnVedleggSletting, slettBilderader, slettVedleggFiler, byggReferansesjekk } from "../services/vedleggSletting";
+import { beregnVedleggSletting, beregnKopiRydding, slettBilderader, slettKopiBilderader, slettVedleggFiler, byggReferansesjekk } from "../services/vedleggSletting";
 import { router, protectedProcedure } from "../trpc/trpc";
 import { documentStatusSchema } from "@sitedoc/shared";
 import { isValidStatusTransition, statusKreverBegrunnelse } from "@sitedoc/shared";
@@ -864,6 +864,8 @@ export const sjekklisteRouter = router({
         // Slett bilde: vedlegg-id-ene klienten kjente pr. sendt felt (også i tabellrader). Bare
         // disse kan slettes; uten feltet (eldre app) slettes ingenting (vedleggSletting.ts).
         baseVedlegg: z.record(z.string(), z.array(z.string().min(1)).max(1000)).optional(),
+        // Rydd pil-kopi: url-en klienten kjente pr. vedlegg (api.md § Sletting av bilde).
+        baseVedleggUrl: z.record(z.string(), z.string().min(1).max(2000)).optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -1035,6 +1037,8 @@ export const sjekklisteRouter = router({
         const sletting = beregnVedleggSletting({ eksisterende, merget, sendteFelt: Object.keys(innData), baseVedlegg: input.baseVedlegg });
         merget = sletting.data;
         await slettBilderader(tx, { checklistId: input.id }, sletting.slettede);
+        const ryddet = beregnKopiRydding({ eksisterende, merget, sendteFelt: Object.keys(innData), baseVedlegg: input.baseVedlegg, baseVedleggUrl: input.baseVedleggUrl });
+        await slettKopiBilderader(tx, { checklistId: input.id }, ryddet);
 
         // Trinn 3 del B: frys kravsnapshot sidestilt med verdi på tallfelt (server-frys ved
         // lagring — endret verdi får nytt krav mot gjeldende mal, uendret bærer frem det frosne).
@@ -1072,7 +1076,7 @@ export const sjekklisteRouter = router({
         // eksisterende konsumenter ignorerer det.
         return {
           svar: Object.assign(signerDataRad(oppdatert) as object, { kollisjoner }),
-          slettede: sletting.slettede,
+          slettede: [...sletting.slettede, ...ryddet],
         };
       });
       // Etter commit: filene, bare når ingen refererer dem lenger.

@@ -1,14 +1,23 @@
-import { vedleggIder } from "@sitedoc/shared";
+import { vedleggIder, vedleggUrler } from "@sitedoc/shared";
 
 /**
- * Vedlegg-basis for «slett bilde» (Kontrollør-RETUR 2 2026-12-05): id-ene telefonen KJENTE pr. felt
- * (også i tabellceller). Serveren sletter bare `baseVedlegg ∖ etter` (api.md § Sletting av bilde).
+ * Vedlegg-basis for «slett bilde» og «rydd pil-kopi» (Kontrollør-RETUR 2 + orkestrator-ordre
+ * 2026-12-05): id-ene telefonen KJENTE pr. felt (også i tabellceller) og url-en den kjente pr.
+ * vedlegg. Serveren sletter bare `baseVedlegg ∖ etter`, og rydder forrige utflatede kopi bare når
+ * url-en står i `baseVedleggUrl` (api.md § Sletting av bilde).
  *
  * Basisen lagres i SQLite sammen med kladden (`basis_vedlegg`). Ved init med en usynket kladd må den
- * lagrede basisen brukes — ALDRI serverens nåværende vedlegg: et bilde en annen la til mens
- * telefonen var offline, står på serveren men ikke i kladden, og ville da blitt slettet.
+ * lagrede basisen brukes — ALDRI serverens nåværende vedlegg: et bilde en annen la til (eller
+ * annoterte) mens telefonen var offline, står på serveren men ikke i kladden, og ville da blitt
+ * slettet/ryddet.
  */
 export type VedleggBasis = Record<string, string[]>;
+export interface KladdBasis {
+  /** Vedlegg-id-er pr. felt. */
+  ider: VedleggBasis;
+  /** Url pr. vedlegg-id. */
+  urler: Record<string, string>;
+}
 
 /** Id-ene pr. felt i en feltdata-map (`{ [feltId]: { vedlegg, verdi … } }`). */
 export function vedleggBasisFra(felt: Record<string, unknown>): VedleggBasis {
@@ -17,18 +26,22 @@ export function vedleggBasisFra(felt: Record<string, unknown>): VedleggBasis {
 
 /**
  * Basisen ved init.
- *  - Usynket kladd brukes: den lagrede basisen; felt den mangler (og kladder fra før kolonnen fantes)
- *    får id-ene i kladden selv — da sletter serveren ingenting den ikke fikk se.
+ *  - Usynket kladd brukes: den lagrede basisen; felt og vedlegg den mangler (og kladder fra før
+ *    kolonnen/url-ene fantes) får kladdens egne id-er og url-er — da sletter eller rydder serveren
+ *    ingenting den ikke fikk se (kladdens url er den som sendes, så den ryddes aldri).
  *  - Ellers: serverens vedlegg (det telefonen nå er synket mot).
  */
 export function velgVedleggBasis(args: {
   server: Record<string, unknown>;
   kladd: Record<string, unknown> | null;
-  lagret: VedleggBasis | null;
-}): VedleggBasis {
+  lagret: KladdBasis | null;
+}): KladdBasis {
   const { server, kladd, lagret } = args;
-  if (!kladd) return vedleggBasisFra(server);
-  return { ...vedleggBasisFra(kladd), ...(lagret ?? {}) };
+  if (!kladd) return { ider: vedleggBasisFra(server), urler: vedleggUrler(server) };
+  return {
+    ider: { ...vedleggBasisFra(kladd), ...(lagret?.ider ?? {}) },
+    urler: { ...vedleggUrler(kladd), ...(lagret?.urler ?? {}) },
+  };
 }
 
 /** `baseVedlegg` for de sendte feltene. */
@@ -36,17 +49,38 @@ export function baseVedleggFor(sendteIder: readonly string[], basis: VedleggBasi
   return Object.fromEntries(sendteIder.map((id) => [id, basis[id] ?? []]));
 }
 
-/** Les lagret basis (JSON-kolonnen); ugyldig/tom → null. */
-export function lesVedleggBasis(json: string | null | undefined): VedleggBasis | null {
+/** Til JSON-kolonnen (format 2: `{ v: 2, ider, urler }`). */
+export function skrivVedleggBasis(basis: KladdBasis): string {
+  return JSON.stringify({ v: 2, ider: basis.ider, urler: basis.urler });
+}
+
+const idListe = (v: unknown): string[] | null =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : null;
+
+/**
+ * Les lagret basis (JSON-kolonnen); ugyldig/tom → null. Tåler format 1 (bare `Record<felt, id[]>`,
+ * skrevet av 3ca7873e) — da uten url-er, så ingenting ryddes for den kladden.
+ */
+export function lesVedleggBasis(json: string | null | undefined): KladdBasis | null {
   if (!json) return null;
   try {
     const v = JSON.parse(json) as unknown;
     if (!v || typeof v !== "object" || Array.isArray(v)) return null;
-    const ut: VedleggBasis = {};
-    for (const [id, ider] of Object.entries(v as Record<string, unknown>)) {
-      if (Array.isArray(ider)) ut[id] = ider.filter((x): x is string => typeof x === "string");
+    const o = v as Record<string, unknown>;
+    const erV2 = o.v === 2 && o.ider && typeof o.ider === "object" && !Array.isArray(o.ider);
+    const iderKilde = (erV2 ? o.ider : o) as Record<string, unknown>;
+    const ider: VedleggBasis = {};
+    for (const [id, liste] of Object.entries(iderKilde)) {
+      const l = idListe(liste);
+      if (l) ider[id] = l;
     }
-    return ut;
+    const urler: Record<string, string> = {};
+    if (erV2 && o.urler && typeof o.urler === "object" && !Array.isArray(o.urler)) {
+      for (const [id, url] of Object.entries(o.urler as Record<string, unknown>)) {
+        if (typeof url === "string") urler[id] = url;
+      }
+    }
+    return { ider, urler };
   } catch {
     return null;
   }

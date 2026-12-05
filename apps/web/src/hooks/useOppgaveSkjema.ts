@@ -4,7 +4,7 @@ import { useState, useCallback, useRef, useMemo, useEffect } from "react";
 import { trpc } from "@/lib/trpc";
 import type { FeltVerdi, Vedlegg, RapportObjekt, Tilfoyelse } from "@/components/rapportobjekter/typer";
 import { TOM_FELTVERDI } from "@/components/rapportobjekter/typer";
-import { utledDokumentRettighet, beregnLaasteFelter, nesteBildeNr, nummererRepeaterBilder, erObjektSynlig, løsKollisjonsVerdi, raaUploadsSti, raaVedleggIData, vedleggIder } from "@sitedoc/shared";
+import { utledDokumentRettighet, beregnLaasteFelter, nesteBildeNr, nummererRepeaterBilder, erObjektSynlig, løsKollisjonsVerdi, raaUploadsSti, raaVedleggIData, vedleggIder, vedleggUrler, byggBaseVedleggUrl } from "@sitedoc/shared";
 import type { DokumentRettighet, DokumentflytRolle } from "@sitedoc/shared";
 
 type LagreStatus = "idle" | "lagrer" | "lagret" | "feil";
@@ -84,6 +84,9 @@ export function useOppgaveSkjema(oppgaveId: string, rettighetInput?: RettighetIn
   // Slett bilde: vedlegg-id-ene pr. felt ved siste synk (`baseVedlegg`) — serveren sletter bare
   // et vedlegg vi kjente og fjernet, aldri et en annen la til (api.md § Sletting av bilde).
   const basisVedleggRef = useRef<Record<string, string[]>>({});
+  // Rydd pil-kopi: url-en pr. vedlegg ved siste synk (`baseVedleggUrl`) — serveren rydder forrige
+  // utflatede kopi bare når vi kjente den (api.md § Sletting av bilde).
+  const basisVedleggUrlRef = useRef<Record<string, string>>({});
   const [sisteKollisjoner, settSisteKollisjoner] = useState<{ feltId: string }[]>([]);
 
   // Append-only (Vedtak B, 2026-08-29): et felt låses for verdi-endring når det har en
@@ -158,6 +161,7 @@ export function useOppgaveSkjema(oppgaveId: string, rettighetInput?: RettighetIn
     basisVedleggRef.current = Object.fromEntries(
       Object.entries(initialisert).map(([id, fv]) => [id, vedleggIder(fv)]),
     );
+    basisVedleggUrlRef.current = vedleggUrler(initialisert);
     endredeRef.current = new Set();
   }, [oppgave, alleObjekter, erInitialisert]);
 
@@ -239,8 +243,12 @@ export function useOppgaveSkjema(oppgaveId: string, rettighetInput?: RettighetIn
 
     try {
       const baseVedlegg = Object.fromEntries(sendt.map((id) => [id, basisVedleggRef.current[id] ?? []]));
-      const res = await oppdaterDataMutasjon.mutateAsync({ id: oppgaveId, data, base, baseVedlegg });
-      for (const id of sendt) basisVedleggRef.current[id] = vedleggIder(data[id]);
+      const baseVedleggUrl = byggBaseVedleggUrl(baseVedlegg, basisVedleggUrlRef.current);
+      const res = await oppdaterDataMutasjon.mutateAsync({ id: oppgaveId, data, base, baseVedlegg, baseVedleggUrl });
+      for (const id of sendt) {
+        basisVedleggRef.current[id] = vedleggIder(data[id]);
+        Object.assign(basisVedleggUrlRef.current, vedleggUrler(data[id]));
+      }
       for (const id of sendt) basisRef.current[id] = sendtVerdier[id];
 
       const kollisjoner = (res as { kollisjoner?: { feltId: string }[] })?.kollisjoner ?? [];
