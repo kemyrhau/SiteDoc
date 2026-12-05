@@ -139,6 +139,8 @@ Det krever ikke noe nytt app-bygg, men det er et ekstra steg utenfor appen.
   bygg som alt er planlagt; legger til en native avhengighet.
 - **Nei:** bare kamera og galleri, med profilen fra spørsmål 1.
 
+**Vedtak, Kenneth 2026-12-05: «Ja»** til spørsmål 3 under. 🔴 Ikke bygget: bestilt hos o13 2026-12-05.
+
 **SPØRSMÅL 3:** Skal kvitteringer kunne legges ved som PDF (web, og telefonen via filvelgeren)?
 - **Ja:** en skannet PDF fra telefonens egen skanner kan brukes; timer-detaljen får PDF-ikon.
 - **Nei:** bare bilder, som i dag.
