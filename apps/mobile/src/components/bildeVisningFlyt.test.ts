@@ -143,3 +143,33 @@ describe("bildevisning (telefon) — kildevakter for flyten", () => {
     }
   });
 });
+
+// RETUR 3 RUNDE 40 steg 2 — FASIT (Kenneth): «vi burde bare lukke anoterinen og gå tilbake til
+// bildevisningen.» Mobil følger web: annotering åpnet FRA visningen → Ferdig/Avbryt åpner
+// visningen igjen på samme bilde. Åpnet fra verktøylinja → ingen visning.
+describe("tilbake til visningen etter annotering", () => {
+  it("🔴 husket bilde → indeksen det står på, og glemmes etterpå", async () => {
+    const m = await import("./bildeVisningFlyt");
+    const husk = { current: "c" as string | null };
+    expect(m.tilbakeTilVisning(husk, BILDER)).toBe(2);
+    expect(husk.current).toBeNull();
+    expect(m.tilbakeTilVisning(husk, BILDER)).toBeNull();
+  });
+
+  it("bildet er borte (slettet) → ingen visning", async () => {
+    const m = await import("./bildeVisningFlyt");
+    expect(m.tilbakeTilVisning({ current: "x" }, BILDER)).toBeNull();
+  });
+
+  it("🔴 feltet kobler det: visningen husker bildet, annoteringsmodalen åpner visningen igjen", () => {
+    const kilde = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "rapportobjekter/FeltDokumentasjon.tsx"), "utf8");
+    // Visningen lukket for å annotere → husk bildet for tilbaketuren.
+    expect(kilde).toMatch(/visningLukket = useCallback\(\(\) => \{[\s\S]{0,400}tilbakeRef\.current = id;/);
+    // Annoteringsmodalen: iOS venter på onDismiss, Android melder straks (som visningen).
+    expect(kilde).toMatch(/onDismiss=\{onDismissFor\(Platform\.OS, annoteringLukket\)\}/);
+    expect(kilde).toMatch(/const lukkAnnotering = useCallback\(\(\) => \{\s*settAnnoteringBilde\(null\);\s*if \(meldLukketStraks\(Platform\.OS\)\) annoteringLukket\(\);/);
+    // Både Ferdig og Avbryt lukker via lukkAnnotering — ingen direkte settAnnoteringBilde(null) igjen.
+    expect(kilde.match(/settAnnoteringBilde\(null\)/g)?.length).toBe(1);
+    expect(kilde).toMatch(/settVisningIndeks\(tilbakeTilVisning\(tilbakeRef, vedleggRef\.current\.filter/);
+  });
+});

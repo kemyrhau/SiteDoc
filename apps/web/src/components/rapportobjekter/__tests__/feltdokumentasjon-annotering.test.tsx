@@ -196,3 +196,42 @@ describe("FeltDokumentasjon — visningsUrl fra upload-svaret (vises uten reload
     }
   });
 });
+
+// RETUR 3 RUNDE 40 steg 2 — FASIT (Kenneth): «vi burde bare lukke anoterinen og gå tilbake til
+// bildevisningen.» Ferdig/Avbryt lukker bare editoren; visningen står på SAMME bilde (her 3 / 3).
+describe("FeltDokumentasjon — Ferdig/Avbryt går tilbake til bildevisningen", () => {
+  const tre: Vedlegg[] = [1, 2, 3].map((n) => ({ id: `v${n}`, type: "bilde", url: `/uploads/privat/b${n}.jpg?sig=s`, filnavn: `b${n}.jpg` }));
+
+  function åpneTredjeOgAnnoter() {
+    render(
+      <FeltDokumentasjon
+        kommentar=""
+        vedlegg={tre}
+        onEndreKommentar={vi.fn()}
+        onLeggTilVedlegg={vi.fn()}
+        onFjernVedlegg={vi.fn()}
+        onOppdaterVedlegg={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getAllByAltText("b1.jpg")[0]!);
+    fireEvent.click(screen.getByLabelText(nb["bildevisning.neste"] as string));
+    fireEvent.click(screen.getByLabelText(nb["bildevisning.neste"] as string));
+    expect(screen.getByText("3 / 3")).toBeTruthy();
+    fireEvent.click(screen.getByText(nb["felt.annoter"] as string));
+  }
+
+  it("🔴 Ferdig: editoren lukkes, visningen viser fortsatt bilde 3 / 3", async () => {
+    åpneTredjeOgAnnoter();
+    fireEvent.click(screen.getByText("MOCK_FERDIG"));
+    await waitFor(() => expect(screen.queryByText("MOCK_FERDIG")).toBeNull());
+    expect(screen.getByText("3 / 3")).toBeTruthy();
+    expect(screen.getByLabelText(nb["bildevisning.lukk"] as string)).toBeTruthy();
+  });
+
+  it("Avbryt: editoren lukkes, visningen viser fortsatt bilde 3 / 3", () => {
+    åpneTredjeOgAnnoter();
+    fireEvent.click(screen.getByText("MOCK_AVBRYT"));
+    expect(screen.queryByText("MOCK_FERDIG")).toBeNull();
+    expect(screen.getByText("3 / 3")).toBeTruthy();
+  });
+});

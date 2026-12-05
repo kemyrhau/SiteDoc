@@ -60,6 +60,17 @@ export function hentAnnoterEtterLukk(husk: { current: string | null }): string |
 }
 
 /**
+ * Annoteringen er lukket (Ferdig/Avbryt). Ble den åpnet fra visningen, åpnes visningen igjen på
+ * samme bilde (runde 40 steg 2, Kenneth 2026-12-05: «gå tilbake til bildevisningen»). Gir indeksen
+ * og glemmer bildet; `null` når annoteringen kom fra verktøylinja eller bildet er borte.
+ */
+export function tilbakeTilVisning(husk: { current: string | null }, bilder: readonly { id: string }[]): number | null {
+  const id = husk.current;
+  husk.current = null;
+  return id ? visningsIndeks(bilder, id) : null;
+}
+
+/**
  * ‹ › på telefonen (runde 39 funn B): neste indeks i retningen, eller `null` i enden. Stopper i
  * endene som sveipet (ingen rundgang).
  */

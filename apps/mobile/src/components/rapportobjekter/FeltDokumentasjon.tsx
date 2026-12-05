@@ -17,7 +17,7 @@ import { useOpplastingsKo } from "../../providers/OpplastingsKoProvider";
 import { BildeAnnotering } from "../BildeAnnotering";
 import { KameraModal } from "../KameraModal";
 import { BildeVisning } from "../BildeVisning";
-import { annoterEtterLukk, hentAnnoterEtterLukk, visningsIndeks } from "../bildeVisningFlyt";
+import { annoterEtterLukk, hentAnnoterEtterLukk, meldLukketStraks, onDismissFor, tilbakeTilVisning, visningsIndeks } from "../bildeVisningFlyt";
 import { TegningsSkjermbilde } from "../TegningsSkjermbilde";
 import { useProsjekt } from "../../kontekst/ProsjektKontekst";
 import { AUTH_CONFIG } from "../../config/auth";
@@ -305,9 +305,22 @@ export function FeltDokumentasjon({
     const v = vedleggRef.current.find((x) => x.id === id);
     if (!v || v.type !== "bilde") return;
     // Samme vei som verktøylinjas Annoter: valgt vedlegg + annoteringsApning.
+    tilbakeRef.current = id;
     settValgtVedleggId(id);
     settAnnoteringBilde(annoteringsApning(v).kilde);
   }, []);
+
+  // Runde 40 steg 2 (Kenneth 2026-12-05, mobil følger web): annotering åpnet fra visningen →
+  // Ferdig/Avbryt åpner visningen igjen på samme bilde, når annoteringsmodalen er helt borte
+  // (iOS: onDismiss; Android melder straks — to modaler oppå hverandre virker ikke på iOS).
+  const tilbakeRef = useRef<string | null>(null);
+  const annoteringLukket = useCallback(() => {
+    settVisningIndeks(tilbakeTilVisning(tilbakeRef, vedleggRef.current.filter((x) => x.type === "bilde")));
+  }, []);
+  const lukkAnnotering = useCallback(() => {
+    settAnnoteringBilde(null);
+    if (meldLukketStraks(Platform.OS)) annoteringLukket();
+  }, [annoteringLukket]);
 
   const håndterSlett = useCallback(() => {
     if (!valgtVedleggId) return;
@@ -622,7 +635,12 @@ export function FeltDokumentasjon({
       />
 
       {/* Bildeannotering modal */}
-      <Modal visible={!!annoteringBilde} animationType="slide" presentationStyle="fullScreen">
+      <Modal
+        visible={!!annoteringBilde}
+        animationType="slide"
+        presentationStyle="fullScreen"
+        onDismiss={onDismissFor(Platform.OS, annoteringLukket)}
+      >
         {annoteringBilde && (
           <BildeAnnotering
             // Levende URL (RETUR svart gjenåpning): rett etter opplasting er vedleggets URL rå
@@ -636,7 +654,7 @@ export function FeltDokumentasjon({
             medJpeg={valgtVedlegg ? trengerMobilJpeg(valgtVedlegg) : false}
             fornyKilde="dokument"
             onFerdig={async (lag, annotert) => {
-              settAnnoteringBilde(null);
+              lukkAnnotering();
               if (!annotert) {
                 // Én fil pr. annotert bilde (A6): ingen ny fil og ingen køoppføring. Originalen
                 // er bildet; laget følger feltet til serveren (en lokal original tas opp av sin
@@ -680,7 +698,7 @@ export function FeltDokumentasjon({
               }
             }}
             onAvbryt={() => {
-              settAnnoteringBilde(null);
+              lukkAnnotering();
               settValgtVedleggId(null);
             }}
           />

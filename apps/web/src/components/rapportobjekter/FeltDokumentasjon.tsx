@@ -91,11 +91,11 @@ export function FeltDokumentasjon({
       } catch (feil) {
         console.error("Annotering: opplasting feilet:", feil);
       } finally {
-        // Funn 2: annoteringen ble åpnet FRA lightboxen, som fortsatt ligger under.
-        // Etter lagring skal brukeren tilbake til utfyllingen, ikke til lightboxen (som
-        // dessuten viste det ferske bildet før re-hydreringen rakk å signere URL-en).
+        // Runde 40 steg 2 (Kenneth 2026-12-05): «bare lukke anoterinen og gå tilbake til
+        // bildevisningen» — visningen under står på samme bilde, nå med laget. Erstatter funn 2
+        // (2026-09-29, lukket også visningen): grunnen der, en rå URL i visningen, finnes ikke
+        // lenger — A6 beholder originalens URL, og JPEG-veien får signert `visningsUrl`.
         settAnnoteringVedleggId(null);
-        setLightboxIdx(null);
       }
     },
     [annoteringVedleggId, vedlegg, onOppdaterVedlegg],
