@@ -11,7 +11,8 @@
 > - `Arbeidsanker:` — bruks-aktiv (pågående arbeid, endres ofte)
 > - Hvis ingen av delene: kort fri beskrivelse (eller tom)
 
-**Sist oppdatert:** 2026-12-05
+**Sist oppdatert:** 2026-12-06
+- 2026-12-06 — **NY fil `timer-analyse-plan-vedtak-kode.md` (+1): analyse av timer — Fabels plan → Kenneths vedtak → koden i dag** (Kenneth «jeg trenger en analyse av timer -> Fabels plan -> Mine beslutninger -> koden i dag»; branch `docs/fabel`, docs-only, Fabel, 🟡 venter på Kenneth): 139 temaer i ti områder målt mot `origin/develop` @ `bba55895` med `fil:linje` i koden, ordrett vedtak med kilde og vurdering (1) står 96 · (2) planlegges om 33 · (3) tilpasses planen 10; de fem viktigste avvikene med konsekvens, to uklare vedtak (vare uten timerad, reisen ved «Del opp»), plan i strid med vedtak, vedtatt uten plan, kodet uten hjemmel og utdaterte statusmarkører. Ingen andre filer rettet. Registrert i DOC-MAP. 🔄 Under arbeid 28 → 29, totalt 65 → 66.
 - 2026-12-05 — **Arkivmalen får 5:4-plass** (Kenneth «ja, 5:4-plass i PDF-en»; branch `feat/kvittering-pdf`, kode + docs, o13): `web.md` § Bildekomprimering (arkivmalens klasser med og uten ramme); designlåsen rettet i `docs/redesign/ordre-arkivmal-repeater-radkort-fabel-2026-08-21.md` og `ordre-arkivmal-f7-objektniva-fabel-2026-08-21.md`. Tellingene er uendret.
 - 2026-12-05 — **Bildevisningen måler sin egen boks** (runde 41; branch `feat/kvittering-pdf`, kode + docs, o13): `web.md` § Fullskjerm-visning: px fra `useBoks`/`bildeMaks` i stedet for `vh`; editoren har `min-h-0` på tegneflaten. Tellingene er uendret.
 - 2026-12-05 — **5:4 er plassen i rapporten, ikke beskjæring** (Kenneth 2026-12-05; branch `feat/kvittering-pdf`, kode + docs, o13): `mobil.md` § Komprimering (kamera vs fil, kallsteder) og `web.md` § Bildekomprimering (web beskjærer aldri; 5:4-ramme med hele bildet på rapport-, PDF- og utskriftsflatene). Tellingene er uendret.
@@ -652,11 +653,11 @@ T7-3a/b1/b2 er deployet til prod (`223afc17` på main, server-route-endringer ak
 |---|---:|
 | ✅ Verifisert mot kode | 7 |
 | ⚠️ Drift identifisert | 4 |
-| 🔄 Under arbeid | 28 |
+| 🔄 Under arbeid | 29 |
 | ❌ Ikke screenet | 21 |
 | ✔️ Ferdig brukt (lukket) | 3 |
 | 📦 Arkivert | 8 |
-| **Totalt** | **65** |
+| **Totalt** | **66** |
 
 ---
 
@@ -710,6 +711,7 @@ T7-3a/b1/b2 er deployet til prod (`223afc17` på main, server-route-endringer ak
 | mobil-timeforing-plan.md | 2026-12-04 | **Arbeidsanker:** timeføring på telefonen likt med web i begge moduser, GPS-dagen og PSI. **🟡 2026-12-04, revisjon 4 — rettet til develop @ `e52add58`, FORSLAG:** § 2 og § 3 til dagens kode (M2 + M1 `580a8e6c`/`75007aa0`, M8 `30025a60`, S0 `c9fdb637`, R33-L: retur åpner hele dagen), § 0 pkt 8 (TV8/TV9: mobilen effektiviseres, web endres ikke; måling av trykk og tastatur), § 6 merget og på vent, § 9.2 og § 11 målt. Status, tapte vedtak, forslag og spørsmål står i `mobil-timer-status.md`. Tidligere: revisjon 3 (B92–B121 besvart, § 6.1 byggeramme, § 11 skisser). Ingenting bestilt |
 | mobil-timer-status.md | 2026-12-04 | **Arbeidsanker:** 🟡 status for Timer på telefonen mot web @ `e52add58` (Fabel, ingen kode): tapte vedtak TV1–TV15 (ført i `vedtak-timer-web.md` `6aae2466`), 37 linjer web · mobil · plan · vedtak med ✅/🔴/🟢/❓, forslag F1–F8 (ingen bestilt), S1–S6 og S8 besvart eller avgjort 2026-12-04, S7 åpen |
 | annotering-ett-bilde-plan.md | 2026-12-05 | **Arbeidsanker:** 🟡 plan for alternativ 2 (Fabel, ingen kode): et annotert bilde lagres som original + lag, pilene tegnes oppå med delt `lagTilSvg`; visningssteder, målt lagringsgevinst, overgang, risiko, A1–A6. Vedtatt «2 ja» (Kenneth 2026-12-05). 🔴 Ikke merget: A1–A5 godkjent i gate, A6 levert på `feat/annotering-ett-bilde` (w1) |
+| timer-analyse-plan-vedtak-kode.md | 2026-12-06 | **Arbeidsanker:** 🟡 analyse (Fabel, ingen kode): timer i ti områder — plan → Kenneths vedtak → kode @ `bba55895`, 139 temaer (96 står · 33 planlegges om · 10 tilpasses planen), fem viktigste avvik, to uklare vedtak til Kenneth |
 | kvittering-skanning-vurdering.md | 2026-12-05 | **Arbeidsanker:** 🟡 vurdering (Fabel, ingen kode): kvitteringer i dag målt fra koden, hva en skanner gir, teknikk for Expo SDK 54 og web, kvitteringsprofil i `komprimer()` uten native modul. Vedtatt (Kenneth 2026-12-05): spm. 1 ja (kvitteringsprofil, o13, venter på ekte kvitteringer), spm. 2 ja (skanner i neste app-bygg, G5); spm. 3 ja (PDF-kvittering, o13) |
 | maskin-vare-kontroll-spec.md | 2026-11-08 | **🟢 VEDTATT 2026-11-08 helt — § 3.9 TILLEGG + B9 = 6 vedtatt «Ja, 6» (§ 3/36d-2 av/på + B1 vedtatt av Kenneth «Ja, i tillegg»; § 2/§ 4/B2–B7 🟢 VEDTATT 2026-11-07; B8 utgår, F-U3 åpent; fabel eier, ingen kode ennå):** Spec 36d — 36d-1 maskin under arbeidstimene + «Ikke knyttet»/byggeplass-overskridelse/«Hele prosjektet» i dagsoversikten (bygger på 36b, merget), 36d-2 firmavalg `benytterUnderprosjekt` av/på — underprosjekt frivillig **i tillegg til** byggeplass for timer/maskin/varer (ny boolsk kolonne `OrganizationSetting`, B1; dagskort uendret B2-a; erstatter 36c-mellomløsningens regel § 3.8; § 3.7 slår fast at underprosjekt finnes og kan føres mot; Proadm senere; **§ 3.9 TILLEGG: valget også i GPS-veien Start dag/Slutt dag — rotårsak `manuell`-vilkåret `bekreft-dag.tsx:289/:380` — og felt + søkbar liste på kode/navn fra 7 (B9 = 6 vedtatt)**), 36d-3 web-oversikt over periode. Rekkefølge 36b → 36c (merget `8ba055ff`) → 36d-1 → 36d-2 → 36d-3. § 1 målt mot `09cfbb4d`, § 1.8/§ 3 mot `480e0420`, Bekreft dag/§ 3.9 mot `bde7f268`, § 7 24 tester, § 8 F-U1–F-U6 |
 | timer-underentreprenor-utredning.md | 2026-11-07 | **🟡 UTKAST 2026-11-07 (Fabel, analyse, ingen kode; B1–B7 til Kenneth):** Utredning — firma B fører timer i firma A sitt prosjekt som UE. § 1 dagens modell målt mot `09ec0060` (skrivevakt eid ∪ deltatt finnes; kobling kun sitedoc_admin; mobilvelger kun eide; attestering/rapport ikke firma-isolert), § 2 fire alternativer rangert (1 kryssorg-deltakelse anbefalt, 2 speilprosjekt, 3 gjesteansatt forkastes, 4 dokumentflyt komplement), § 3 vent med funksjonen men lukk H1–H3 nå + seks 36b/36d-valg, § 4 B1–B7, § 5 hull H1–H9 |
