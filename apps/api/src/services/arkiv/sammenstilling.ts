@@ -11,7 +11,7 @@
 
 import type { PrismaClient } from "@sitedoc/db";
 import { byggObjektTre } from "@sitedoc/shared/types";
-import { standardFeltNavn, nb } from "@sitedoc/shared";
+import { standardFeltNavn, nb, visningsBilde, type AnnoteringsLag } from "@sitedoc/shared";
 import {
   byggInnhold,
   byggArkivLogg,
@@ -42,14 +42,17 @@ import {
 } from "@sitedoc/pdf";
 import { hentSignaturListeData } from "../signaturliste";
 import { resolverPersonnavn } from "./persons-resolver";
-import { inlineBilder } from "./bilde-inliner";
+import { inlineBilder, bildeNokkel, type BildeKilde } from "./bilde-inliner";
 import { lesHendelseslogg, lesEndringslogg } from "./logg-lesere";
 import { samleRepeaterMarkorer, byggUtsnittCrop, malBildeDimensjoner, type RepeaterMarkor } from "./tegningsmarkorer";
 import { injiserGrenseSnapshot } from "./grensesnapshot";
 import { filtrerSynligeArkivObjekter } from "./synlighet";
 import { hentSjekklisteOppgaver, type OppgaveTilgang } from "./oppgave-henvisning";
 
-interface BildeRef { url: string; filnavn?: string; type?: string }
+interface BildeRef { url: string; filnavn?: string; type?: string; originalUrl?: string; annotering?: AnnoteringsLag }
+
+/** Hva PDF-en viser for et vedlegg: ny modell → originalen med laget brent inn (A3). */
+const bildeKilde = (b: BildeRef): BildeKilde => visningsBilde(b);
 
 const ER_BILDE = (v: BildeRef): boolean =>
   typeof v.url === "string" && (v.type === "bilde" || /\.(png|jpe?g|gif|webp)$/i.test(v.filnavn ?? ""));
@@ -169,7 +172,8 @@ function inlinDataBilder(
     if (v && typeof v === "object") {
       if (ER_BILDE(v as BildeRef)) {
         const b = v as BildeRef;
-        const url = dataUrl.has(b.url) ? dataUrl.get(b.url)! : MANGLENDE_BILDE_DATAURL;
+        const nokkel = bildeNokkel(bildeKilde(b));
+        const url = dataUrl.has(nokkel) ? dataUrl.get(nokkel)! : MANGLENDE_BILDE_DATAURL;
         return { ...b, url };
       }
       const ut: Record<string, unknown> = {};
@@ -370,14 +374,16 @@ async function byggArkivHtmlKjerne(
   );
 
   // 3) Samle bilde-url-er (vedlegg + firmalogo) → inline+komprimér.
-  const bildeUrler = new Set<string>();
+  // Ny modell (A3): vedlegget er originalen + lag → laget brennes inn i PDF-kopien. Nøkkelen er
+  // url + lag (`bildeNokkel`), så samme original uten og med lag blir to bilder.
+  const bildeKilder: BildeKilde[] = [];
   for (const felt of Object.values(dataMedNavn)) {
-    for (const v of bilderIFelt(felt)) bildeUrler.add(v.url);
+    for (const v of bilderIFelt(felt)) bildeKilder.push(bildeKilde(v));
   }
-  if (org?.logoUrl) bildeUrler.add(org.logoUrl);
+  if (org?.logoUrl) bildeKilder.push({ url: org.logoUrl });
   // D2: tegningsbilder inlines i SAMME batch → data-URI (aldri signert URL).
-  for (const t of tegninger) bildeUrler.add(t.fileUrl);
-  const { dataUrl, manglende } = await inlineBilder(opts.hentBildeBytes, [...bildeUrler]);
+  for (const t of tegninger) bildeKilder.push({ url: t.fileUrl });
+  const { dataUrl, manglende } = await inlineBilder(opts.hentBildeBytes, bildeKilder);
 
   const dataInlinet = inlinDataBilder(dataMedNavn, dataUrl);
 

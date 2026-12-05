@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import sharp from "sharp";
-import { inlineBilder, komprimerBilde } from "./bilde-inliner";
+import { bildeNokkel, inlineBilder, komprimerBilde } from "./bilde-inliner";
 
 /** Lager et ekte PNG med alfakanal (transparent marg) — simulerer annotert bilde. */
 async function lagAnnotertPng(): Promise<Buffer> {
@@ -75,5 +75,65 @@ describe("inlineBilder", () => {
   it("ugyldig bilde-bytes → manglende (komprimering kaster)", async () => {
     const r = await inlineBilder(async () => Buffer.from("ikke et bilde"), ["/uploads/rar.png"]);
     expect(r.manglende).toEqual(["/uploads/rar.png"]);
+  });
+});
+
+describe("A3: laget brennes inn i PDF-kopien (én fil pr. annotert bilde)", () => {
+  const grå = () =>
+    sharp({ create: { width: 400, height: 300, channels: 3, background: { r: 128, g: 128, b: 128 } } }).jpeg().toBuffer();
+  // Rød firkant midt i et lag tegnet på en mindre flate (200×150) — skaleres til bildet.
+  const LAG = {
+    fabricVersion: "5.3.1",
+    bredde: 200,
+    hoyde: 150,
+    objekter: [{ type: "rect", left: 75, top: 50, width: 50, height: 50, fill: "#ef4444", strokeWidth: 0 }],
+  };
+  const piksel = async (jpg: Buffer, x: number, y: number) => {
+    const { data, info } = await sharp(jpg).raw().toBuffer({ resolveWithObject: true });
+    const i = (y * info.width + x) * info.channels;
+    return [data[i]!, data[i + 1]!, data[i + 2]!];
+  };
+  const erRød = ([r, g, b]: number[]) => r! > 180 && g! < 110 && b! < 110;
+
+  it("med lag: rødt der laget er (skalert til bildet), grått utenfor", async () => {
+    const jpg = await komprimerBilde(await grå(), LAG);
+    expect(erRød(await piksel(jpg, 200, 150))).toBe(true);
+    expect(erRød(await piksel(jpg, 20, 20))).toBe(false);
+    const meta = await sharp(jpg).metadata();
+    expect([meta.format, meta.width, meta.height]).toEqual(["jpeg", 400, 300]);
+  });
+
+  it("negativkontroll: uten lag er midten grå", async () => {
+    expect(erRød(await piksel(await komprimerBilde(await grå()), 200, 150))).toBe(false);
+  });
+
+  it("stort bilde: nedskaleres til 1600 og laget følger (ingen composite-feil på størrelse)", async () => {
+    const stort = await sharp({ create: { width: 3200, height: 2400, channels: 3, background: { r: 128, g: 128, b: 128 } } }).jpeg().toBuffer();
+    const jpg = await komprimerBilde(stort, LAG);
+    const meta = await sharp(jpg).metadata();
+    expect([meta.width, meta.height]).toEqual([1600, 1200]);
+    expect(erRød(await piksel(jpg, 800, 600))).toBe(true);
+  });
+
+  it("nøkkel = url uten lag, url + lag-hash med lag; ulike lag → ulike nøkler", () => {
+    expect(bildeNokkel({ url: "/u/o.jpg" })).toBe("/u/o.jpg");
+    const a = bildeNokkel({ url: "/u/o.jpg", lag: LAG });
+    const b = bildeNokkel({ url: "/u/o.jpg", lag: { ...LAG, objekter: [] } });
+    expect(a).toMatch(/^\/u\/o\.jpg#lag:[0-9a-f]{16}$/);
+    expect(a).not.toBe(b);
+  });
+
+  it("inlineBilder: samme original med og uten lag → to bilder; samme url+lag dedupliseres", async () => {
+    const bytes = await grå();
+    const hent = vi.fn().mockResolvedValue(bytes);
+    const r = await inlineBilder(hent, ["/u/o.jpg", { url: "/u/o.jpg", lag: LAG }, { url: "/u/o.jpg", lag: LAG }]);
+    expect(r.dataUrl.size).toBe(2);
+    expect(hent).toHaveBeenCalledTimes(2);
+    expect(r.dataUrl.get("/u/o.jpg")).not.toBe(r.dataUrl.get(bildeNokkel({ url: "/u/o.jpg", lag: LAG })));
+  });
+
+  it("manglende original med flere lag → url én gang i manglende", async () => {
+    const r = await inlineBilder(async () => null, [{ url: "/u/x.jpg", lag: LAG }, { url: "/u/x.jpg" }]);
+    expect(r.manglende).toEqual(["/u/x.jpg"]);
   });
 });

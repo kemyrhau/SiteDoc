@@ -422,6 +422,25 @@ Rører ikke PDF-laget og kan tas av en mobil-agent når som helst.
 > (`packages/shared/src/utils/bildeNr.ts#nesteBildeNr`, brukt av alle fire skjema-hooks).
 > Nummeret følger opptaksrekkefølge, ikke nødvendigvis render-rekkefølge.
 
+### PDF: annoteringslaget brennes inn i PDF-kopien (A3, 2026-12-05)
+
+Del av [annotering-ett-bilde-plan.md](annotering-ett-bilde-plan.md). Ny modell betyr at vedlegget er originalen pluss et lag (`visningsBilde`).
+
+- **Hvor laget brennes inn:** `komprimerBilde(bytes, lag)` i `apps/api/src/services/arkiv/bilde-inliner.ts` gjør det i PDF-kopien, aldri i fila på disk.
+  - Kjeden er: skaler (maks 1600) → rå piksler → `composite` med `lagTilSvg(lag, {bredde, hoyde})` i nøyaktig den størrelsen → JPEG q88.
+  - Rå piksler trengs fordi sharp kompositterer etter resize uansett kallrekkefølge.
+- **Nøkkel:** dedup og oppslag bruker `bildeNokkel`, som er url uten lag og url + sha1 av laget med lag.
+  - `sammenstilling.ts` samler `visningsBilde(v)` og slår opp med samme nøkkel (`inlinDataBilder`).
+  - Samme original med og uten lag blir derfor to bilder.
+  - Gammel modell (utflatet `url`) får aldri lag oppå.
+- **Malene i `packages/pdf` og Chromium er uendret.**
+- **Målt:**
+  - 40 bilder à 1920×1440 (~0,9 MB), 10 med ekte lag: inline-steget går fra ca. 1,07 s til ca. 1,27 s (median, Mac). Det er rundt 20 ms pr. annotert bilde.
+  - Teksten tegnes av librsvg med serverens font: Arial om den finnes, ellers fontconfig-erstatning.
+- **Tester:**
+  - `bilde-inliner.test.ts` (A3): piksel i laget, negativkontroll, 3200 → 1600, nøkkel, dedup og manglende;
+  - `sammenstilling.test.ts` (A3): ny modell gir rød midte, gammel modell og uten lag gir grå.
+
 ### PDF: tekst før bilder + løpende bildenummer ✅ LEVERT (`feat/pdf-tekst-for-bilder`, 2026-11-04)
 
 Ordre 2026-11-04 (2). Felt-blokka i `packages/pdf/src/felt.ts` er label → verdi → bilder →

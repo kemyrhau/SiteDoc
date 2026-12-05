@@ -11,6 +11,9 @@
  * mangel-merknad + registreres i loggseksjonen av sammenstillingen).
  */
 
+import { createHash } from "node:crypto";
+import sharp from "sharp";
+import { lagTilSvg, type AnnoteringsLag } from "@sitedoc/shared";
 import { aapneBilde } from "./svg-sharp";
 
 /** Trykk-oppløsning: 1600 px lang side ≈ 270 DPI på ~15 cm A4-bilde. Nok for tynne streker. */
@@ -25,16 +28,39 @@ const JPEG_KVALITET = 88;
  * L7: DWG-tegninger inlines her som store SVG-er — `aapneBilde` setter `unlimited`
  * for SVG-input så librsvg ikke kaster på ett mega-path-attributt (> ~10 MB).
  */
-export async function komprimerBilde(bytes: Buffer): Promise<Buffer> {
-  return aapneBilde(bytes)
+export async function komprimerBilde(bytes: Buffer, lag?: AnnoteringsLag): Promise<Buffer> {
+  const skalert = aapneBilde(bytes)
     .flatten({ background: "#ffffff" })
-    .resize({ width: MAKS_KANT, height: MAKS_KANT, fit: "inside", withoutEnlargement: true })
+    .resize({ width: MAKS_KANT, height: MAKS_KANT, fit: "inside", withoutEnlargement: true });
+  if (!lag) return skalert.jpeg({ quality: JPEG_KVALITET }).toBuffer();
+  // Én fil pr. annotert bilde (A3): laget brennes inn i PDF-kopien, aldri i fila på disk. sharp
+  // kompositterer ETTER resize uansett kallrekkefølge, så den skalerte flaten må kjennes først
+  // (rå piksler) — SVG-en tegnes i nøyaktig den størrelsen.
+  const { data, info } = await skalert.raw().toBuffer({ resolveWithObject: true });
+  const svg = Buffer.from(lagTilSvg(lag, { bredde: info.width, hoyde: info.height }));
+  return sharp(data, { raw: { width: info.width, height: info.height, channels: info.channels } })
+    .composite([{ input: svg, top: 0, left: 0 }])
     .jpeg({ quality: JPEG_KVALITET })
     .toBuffer();
 }
 
+/** Ett bilde som skal inlines: url, og laget som tegnes oppå (ny modell, `visningsBilde`). */
+export interface BildeKilde {
+  url: string;
+  lag?: AnnoteringsLag;
+}
+
+/**
+ * Oppslagsnøkkelen for et inlinet bilde. Uten lag: url-en (som før). Med lag: url + hash av laget —
+ * samme original med to ulike lag (to vedlegg) blir to bilder, og bildet uten lag ett tredje.
+ */
+export function bildeNokkel(k: BildeKilde): string {
+  if (!k.lag) return k.url;
+  return `${k.url}#lag:${createHash("sha1").update(JSON.stringify(k.lag)).digest("hex").slice(0, 16)}`;
+}
+
 export interface InlineResultat {
-  /** url → data:image/jpeg;base64,… for bilder som kom med. */
+  /** nøkkel (`bildeNokkel`; url når uten lag) → data:image/jpeg;base64,… for bilder som kom med. */
   dataUrl: Map<string, string>;
   /** url-er (filnavn) som IKKE kom med (henting/komprimering feilet). */
   manglende: string[];
@@ -47,12 +73,17 @@ export interface InlineResultat {
  */
 export async function inlineBilder(
   hentBytes: (url: string) => Promise<Buffer | null>,
-  urls: string[],
+  kilder: Array<string | BildeKilde>,
 ): Promise<InlineResultat> {
   const dataUrl = new Map<string, string>();
   const manglende: string[] = [];
-  // Dedup: samme bilde kan refereres flere steder.
-  for (const url of [...new Set(urls)]) {
+  const unike = new Map<string, BildeKilde>();
+  // Dedup: samme bilde (samme url + samme lag) kan refereres flere steder.
+  for (const k of kilder) {
+    const kilde = typeof k === "string" ? { url: k } : k;
+    unike.set(bildeNokkel(kilde), kilde);
+  }
+  for (const [nokkel, { url, lag }] of unike) {
     let bytes: Buffer | null = null;
     try {
       bytes = await hentBytes(url);
@@ -60,14 +91,14 @@ export async function inlineBilder(
       bytes = null;
     }
     if (!bytes) {
-      manglende.push(url);
+      if (!manglende.includes(url)) manglende.push(url);
       continue;
     }
     try {
-      const jpg = await komprimerBilde(bytes);
-      dataUrl.set(url, `data:image/jpeg;base64,${jpg.toString("base64")}`);
+      const jpg = await komprimerBilde(bytes, lag);
+      dataUrl.set(nokkel, `data:image/jpeg;base64,${jpg.toString("base64")}`);
     } catch {
-      manglende.push(url);
+      if (!manglende.includes(url)) manglende.push(url);
     }
   }
   return { dataUrl, manglende };
