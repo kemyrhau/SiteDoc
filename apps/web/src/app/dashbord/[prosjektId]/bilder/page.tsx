@@ -14,6 +14,8 @@ import { prosjektReferanseForUtskrift } from "@sitedoc/pdf";
 import type { ProsjektForPdf, Utskriftsinnstillinger } from "@sitedoc/pdf";
 import { BildeLightbox, type LightboxBilde } from "@/components/BildeLightbox";
 import { SignertBilde } from "@/components/SignertBilde";
+import { AnnotertBilde } from "@/components/AnnotertBilde";
+import { lagTilSvgDataUri, type AnnoteringsLag } from "@sitedoc/shared";
 import {
   beregnTransformasjon,
   gpsTilTegning,
@@ -71,6 +73,8 @@ interface NormalisertBilde {
   byggeplassName: string | null;
   templateId: string | null;
   templateName: string | null;
+  /** Annoteringslaget som tegnes oppå fila (A5, `lagForBildefil` på serveren). */
+  lag?: AnnoteringsLag;
 }
 
 // ──────────────────────────────────────────────────────────────
@@ -222,6 +226,7 @@ export default function BilderSide() {
         byggeplassName: bygning?.name ?? null,
         templateId: mal?.id ?? null,
         templateName: mal?.name ?? null,
+        lag: b.lag,
       });
     }
 
@@ -252,6 +257,7 @@ export default function BilderSide() {
           (t.drawing as unknown as { byggeplass?: { name: string } | null } | null)?.byggeplass?.name ?? null,
         templateId: tMal?.id ?? null,
         templateName: tMal?.name ?? null,
+        lag: b.lag,
       });
     }
 
@@ -304,6 +310,7 @@ export default function BilderSide() {
         parentId: b.parentId,
         parentLabel: b.parentLabel,
         prosjektId: params.prosjektId,
+        lag: b.lag,
       })),
     );
     setLightboxIndex(index);
@@ -461,10 +468,12 @@ export default function BilderSide() {
                                 onClick={() => åpneLightbox(bilder, idx)}
                                 className="group relative aspect-square overflow-hidden rounded-md border border-gray-100 bg-gray-50"
                               >
-                                <SignertBilde
+                                <AnnotertBilde
                                   url={b.fileUrl}
                                   alt={b.fileName}
-                                  className="h-full w-full object-cover transition-transform group-hover:scale-105"
+                                  lag={b.lag}
+                                  className={`h-full w-full object-cover${b.lag ? "" : " transition-transform group-hover:scale-105"}`}
+                                  rammeKlasse="block h-full w-full transition-transform group-hover:scale-105"
                                   crossOrigin="anonymous"
                                   loading="lazy"
                                 />
@@ -878,10 +887,12 @@ export default function BilderSide() {
                     onClick={() => åpneLightbox(gridBilder, idx)}
                     className="group relative aspect-square overflow-hidden rounded border border-gray-100 bg-gray-50"
                   >
-                    <SignertBilde
+                    <AnnotertBilde
                       url={b.fileUrl}
                       alt={b.fileName}
-                      className="h-full w-full object-cover transition-transform group-hover:scale-105"
+                      lag={b.lag}
+                      className={`h-full w-full object-cover${b.lag ? "" : " transition-transform group-hover:scale-105"}`}
+                      rammeKlasse="block h-full w-full transition-transform group-hover:scale-105"
                       crossOrigin="anonymous"
                       loading="lazy"
                     />
@@ -1009,6 +1020,7 @@ function KartVisningMedValg({
           parentId: b.parentId,
           parentLabel: b.parentLabel,
           prosjektId,
+          lag: b.lag,
         })),
       );
       setLightboxIndex(index);
@@ -1035,6 +1047,8 @@ function KartVisningMedValg({
             .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
             .bilde { page-break-inside: avoid; border: 1px solid #e5e7eb; border-radius: 4px; overflow: hidden; }
             .bilde img { width: 100%; aspect-ratio: 5/4; object-fit: cover; display: block; }
+            .bilde .foto { position: relative; }
+            .bilde .foto img.lag { position: absolute; inset: 0; height: 100%; }
             .meta { padding: 2mm 3mm; font-size: 8px; line-height: 1.4; background: #f9fafb; }
             .meta .nr { font-weight: 600; font-size: 9px; color: #111; }
             .meta .dato { color: #555; }
@@ -1063,7 +1077,9 @@ function KartVisningMedValg({
           <div class="grid">
           ${valgteBilder.map((b, i) => `
             <div class="bilde">
-              <img src="/api${b.fileUrl}" crossorigin="anonymous" />
+              ${b.lag
+                ? `<div class="foto"><img src="/api${b.fileUrl}" crossorigin="anonymous" /><img class="lag" src="${lagTilSvgDataUri(b.lag)}" alt="" /></div>`
+                : `<img src="/api${b.fileUrl}" crossorigin="anonymous" />`}
               <div class="meta">
                 <span class="nr">${i + 1}.</span>
                 <span class="dato">${new Date(b.createdAt).toLocaleString("nb-NO")}</span>
@@ -1180,10 +1196,12 @@ function KartVisningMedValg({
                 key={b.id}
                 className="flex items-center gap-3 border-b border-gray-100 px-3 py-2"
               >
-                <SignertBilde
+                <AnnotertBilde
                   url={b.fileUrl}
                   alt={b.fileName}
+                  lag={b.lag}
                   className="h-12 w-12 shrink-0 rounded object-cover"
+                  rammeKlasse="block h-12 w-12 shrink-0 overflow-hidden rounded"
                   crossOrigin="anonymous"
                 />
                 <div className="min-w-0 flex-1">

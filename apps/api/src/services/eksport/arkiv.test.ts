@@ -12,12 +12,14 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const filer = vi.hoisted(() => ({ samleProsjektFiler: vi.fn() }));
 const dokumenter = vi.hoisted(() => ({ samleProsjektDokumenter: vi.fn() }));
 const render = vi.hoisted(() => ({ rendrArkivPdf: vi.fn(), genererArkivStempel: vi.fn(() => "07.09.2026 10:00") }));
-const fs = vi.hoisted(() => ({ stat: vi.fn() }));
+const fs = vi.hoisted(() => ({ stat: vi.fn(), readFile: vi.fn() }));
+const inliner = vi.hoisted(() => ({ brennInnLag: vi.fn() }));
 
 vi.mock("./filer", () => filer);
 vi.mock("./dokumenter", () => dokumenter);
 vi.mock("../arkiv/render", () => render);
 vi.mock("fs/promises", () => fs);
+vi.mock("../arkiv/bilde-inliner", () => inliner);
 vi.mock("./felles", () => ({ diskSti: (u: string) => "/disk" + u, UPLOADS_DIR: "/disk/uploads" }));
 
 import { byggEksportArkiv } from "./arkiv";
@@ -90,6 +92,41 @@ describe("byggEksportArkiv — orkestrering", () => {
     expect(s.samletStorrelseBytes).toBe(200);
     const manifest = JSON.parse(a.append.mock.calls.find((c) => c[1].name === "manifest.json")![0]);
     expect(manifest.innhold[0].tilknyttet).toEqual({ type: "sjekkliste", id: "c1", navn: "SJA-1" });
+  });
+
+  it("A5: annotert bilde → laget brennes inn i en kopi (append), endelse følger formatet; uten lag strømmes fila", async () => {
+    const LAG = { fabricVersion: "5.3.0", bredde: 10, hoyde: 10, objekter: [] };
+    fs.readFile.mockResolvedValue(Buffer.from("original"));
+    inliner.brennInnLag.mockResolvedValue({ data: Buffer.from("brent-kopi"), format: "jpeg" });
+    filer.samleProsjektFiler.mockResolvedValue([
+      { kategori: "bilde", fileUrl: "/uploads/o.jpeg", mappe: "filer/bilder", visningsnavn: "foto.heic", storrelse: 100, opprettet: "2026-01-02T00:00:00Z", tilknyttet: null, lag: LAG },
+      { kategori: "bilde", fileUrl: "/uploads/b.jpg", mappe: "filer/bilder", visningsnavn: "vanlig.jpg", storrelse: 100, opprettet: "2026-01-02T00:00:00Z", tilknyttet: null },
+    ]);
+    const a = arkivMock();
+    const s = await byggEksportArkiv(fakePrisma(), {} as never, JOBB, a as never);
+
+    expect(fs.readFile).toHaveBeenCalledWith("/disk/uploads/o.jpeg");
+    expect(inliner.brennInnLag).toHaveBeenCalledWith(Buffer.from("original"), LAG);
+    const kopi = a.append.mock.calls.find((c) => c[1].name === "filer/bilder/foto.jpg");
+    expect(kopi?.[0]).toEqual(Buffer.from("brent-kopi"));
+    expect(a.file.mock.calls.map((c) => c[1].name)).toEqual(["filer/bilder/vanlig.jpg"]);
+    expect(s.samletStorrelseBytes).toBe("brent-kopi".length + 100);
+    const manifest = JSON.parse(a.append.mock.calls.find((c) => c[1].name === "manifest.json")![0]);
+    expect(manifest.innhold[0]).toMatchObject({ arkivSti: "filer/bilder/foto.jpg", visningsnavn: "foto.jpg" });
+  });
+
+  it("A5: brenning feiler → originalen pakkes (bildet går aldri tapt)", async () => {
+    fs.readFile.mockResolvedValue(Buffer.from("original"));
+    inliner.brennInnLag.mockRejectedValue(new Error("korrupt"));
+    const advar = vi.spyOn(console, "warn").mockImplementation(() => {});
+    filer.samleProsjektFiler.mockResolvedValue([
+      { kategori: "bilde", fileUrl: "/uploads/o.jpg", mappe: "filer/bilder", visningsnavn: "foto.jpg", storrelse: 100, opprettet: "2026-01-02T00:00:00Z", tilknyttet: null, lag: { fabricVersion: "5.3.0", bredde: 1, hoyde: 1, objekter: [] } },
+    ]);
+    const a = arkivMock();
+    await byggEksportArkiv(fakePrisma(), {} as never, JOBB, a as never);
+    expect(a.file.mock.calls.map((c) => c[1].name)).toEqual(["filer/bilder/foto.jpg"]);
+    expect(advar).toHaveBeenCalled();
+    advar.mockRestore();
   });
 
   it("manglende fil på disk markeres, feller ikke eksporten", async () => {

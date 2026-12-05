@@ -1,3 +1,5 @@
+import { lagForBildefil, type AnnoterbartVedlegg, type AnnoteringsLag } from "@sitedoc/shared";
+
 /**
  * Funn C (bilder i raden): sett `url` på ett vedlegg (matchet på `id`) hvor enn
  * det ligger i et dokuments `data`-JSON — topp-nivå ELLER repeater-/attachments-
@@ -66,4 +68,41 @@ export function finnVedleggFilnavn(node: unknown, vedleggId: string): string | n
     return null;
   }
   return null;
+}
+
+/**
+ * Finn vedlegget med `id === vedleggId` hvor enn det ligger i data-treet (topp-nivå ELLER
+ * repeater-/attachments-nestet). `null` når det ikke finnes. Bilder-modulen og zip-eksporten
+ * slår opp annoteringslaget for en `Image`-rad her (A5, `annotering-ett-bilde-plan.md`).
+ */
+export function finnVedlegg(node: unknown, vedleggId: string): Record<string, unknown> | null {
+  if (Array.isArray(node)) {
+    for (const n of node) {
+      const v = finnVedlegg(n, vedleggId);
+      if (v) return v;
+    }
+    return null;
+  }
+  if (node !== null && typeof node === "object") {
+    const o = node as Record<string, unknown>;
+    if (o.id === vedleggId && typeof o.url === "string") return o;
+    for (const verdi of Object.values(o)) {
+      const v = finnVedlegg(verdi, vedleggId);
+      if (v) return v;
+    }
+  }
+  return null;
+}
+
+/**
+ * Annoteringslaget for en `Image`-rad: vedlegget slås opp i dokumentets `data` via `vedleggId`,
+ * og regelen `lagForBildefil` avgjør om laget hører til rad-fila. Uten `vedleggId` (eldre
+ * klienter) finnes ingen kobling → intet lag.
+ */
+export function lagForImageRad(
+  rad: { fileUrl: string; vedleggId: string | null },
+  data: unknown,
+): AnnoteringsLag | undefined {
+  if (!rad.vedleggId) return undefined;
+  return lagForBildefil(rad.fileUrl, finnVedlegg(data, rad.vedleggId) as AnnoterbartVedlegg | null);
 }

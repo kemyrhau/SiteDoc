@@ -127,7 +127,7 @@ Visningsstedene bygges først. Bryteren som slutter å lage JPEG kommer sist, s�
 | A2 | `AnnotertBilde` på web: filmrull, utskriftsvisning, lightbox, `RapportObjektVisning` | `apps/web` | Nei før A6 (gamle vedlegg har `url` ≠ `originalUrl`) |
 | A3 | PDF: composite i `bilde-inliner` | `apps/api` | Nei før A6 |
 | A4 | Telefonen: SVG-overlegg (`AnnoteringsLagOverlegg`, `parse` + `SvgAst` fordi parseren ikke dekoder entiteter), `miniatyrKilde` snus, `flatUtOriginaler` hopper over ny modell | `apps/mobile` (OTA) | Nei før A6 |
-| A5 | Bilder-modulen og zip: laget via `vedleggId`, Image-raden beholder originalen, composite i eksporten | `apps/api`, `apps/web` | Ja: mobilfoto annotert på web får piler i Bilder-modulen |
+| A5 | Bilder-modulen og zip: laget via `vedleggId` (`lagForBildefil`: laget hører til rad-fila bare når den er `originalUrl`), composite i eksporten. At Image-raden beholder originalen når mobil annoterer, følger av bryteren (A6: ingen ny JPEG å upserte) | `apps/api`, `apps/web` | Ja: mobilfoto annotert på web får piler i Bilder-modulen |
 | A6 | Bryteren: «Ferdig» lager ingen JPEG, patchen setter `url` = `originalUrl`, låsen fanger `annotering`. Vedtaket 2026-09-29 rettes i `lag.ts`, `vedlegg.ts` og `shared-pakker.md` | `packages/shared`, `apps/web`, `apps/mobile`, `apps/api` | Ja: én fil pr. annotert bilde |
 
 ## 6. Anbefaling og spørsmål til Kenneth

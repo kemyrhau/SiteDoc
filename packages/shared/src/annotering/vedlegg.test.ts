@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { annoteringsKilde, byggAnnoteringsPatch, erAnnotert, visningsBilde } from "./vedlegg";
+import { annoteringsKilde, byggAnnoteringsPatch, erAnnotert, lagForBildefil, visningsBilde } from "./vedlegg";
 import type { AnnoteringsLag } from "./lag";
 
 const LAG: AnnoteringsLag = { fabricVersion: "5.3.0", bredde: 390, hoyde: 520, objekter: [{ type: "circle" }] };
@@ -79,5 +79,34 @@ describe("visningsBilde — én fil pr. annotert bilde (A1)", () => {
     expect(visningsBilde({ url: "/uploads/privat/o.jpg", originalUrl: "/uploads/privat/o.jpg" })).toEqual({
       url: "/uploads/privat/o.jpg",
     });
+  });
+});
+
+describe("lagForBildefil — Image-raden peker på én fil (A5, Bilder-modulen og zip)", () => {
+  it("ny modell: raden peker på originalen → laget", () => {
+    const v = { url: "/uploads/privat/o.jpg", originalUrl: "/uploads/privat/o.jpg", annotering: LAG };
+    expect(lagForBildefil("/uploads/privat/o.jpg", v)).toBe(LAG);
+  });
+
+  it("mobilfoto annotert på web (gammel modell): raden beholdt originalen → laget", () => {
+    const v = { url: "/uploads/privat/a.jpg", originalUrl: "/uploads/privat/o.jpg", annotering: LAG };
+    expect(lagForBildefil("/uploads/privat/o.jpg", v)).toBe(LAG);
+  });
+
+  it("signert sti på en av sidene: sammenlikner rå sti", () => {
+    const v = { url: "/uploads/privat/a.jpg", originalUrl: "/uploads/privat/o.jpg?exp=1&sig=x", annotering: LAG };
+    expect(lagForBildefil("/uploads/privat/o.jpg", v)).toBe(LAG);
+    expect(lagForBildefil("/uploads/privat/o.jpg?exp=2&sig=y", { ...v, originalUrl: "/uploads/privat/o.jpg" })).toBe(LAG);
+  });
+
+  it("🔴 raden peker på utflatet JPEG (mobil-annotert, gammel modell): intet lag — ingen dobbel pil", () => {
+    const v = { url: "/uploads/privat/a.jpg", originalUrl: "/uploads/privat/o.jpg", annotering: LAG };
+    expect(lagForBildefil("/uploads/privat/a.jpg", v)).toBeUndefined();
+  });
+
+  it("uten lag, uten original eller uten vedlegg: intet lag", () => {
+    expect(lagForBildefil("/uploads/privat/o.jpg", { url: "/uploads/privat/o.jpg", originalUrl: "/uploads/privat/o.jpg" })).toBeUndefined();
+    expect(lagForBildefil("/uploads/privat/o.jpg", { url: "/uploads/privat/o.jpg", annotering: LAG })).toBeUndefined();
+    expect(lagForBildefil("/uploads/privat/o.jpg", null)).toBeUndefined();
   });
 });

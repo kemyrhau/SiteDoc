@@ -11,7 +11,9 @@
  */
 import type { PrismaClient } from "@sitedoc/db";
 import type { PrismaClient as PrismaTimerClient } from "@sitedoc/db-timer";
+import type { AnnoteringsLag } from "@sitedoc/shared";
 import { medFilendelse } from "./felles";
+import { lagForImageRad } from "../vedleggUrl";
 
 export type FilKategori =
   | "bilde"
@@ -30,6 +32,8 @@ export interface EksportFil {
   storrelse: number | null; // bytes fra DB der satt, ellers måles fra disk
   opprettet: string; // ISO
   tilknyttet: { type: string; id: string; navn: string | null } | null;
+  /** Bilde: annoteringslaget som brennes inn i kopien i arkivet (A5, `lagForBildefil`). */
+  lag?: AnnoteringsLag;
 }
 
 const MAPPE: Record<FilKategori, string> = {
@@ -83,9 +87,28 @@ export async function samleProsjektFiler(
         createdAt: true,
         checklistId: true,
         taskId: true,
+        vedleggId: true,
       },
     });
+    // Annoteringslaget ligger i dokumentets `data` (vedlegget, via `vedleggId`). Bare dokumenter
+    // med koblede bilder hentes — data-JSON-en er stor og trengs ikke ellers.
+    const medKobling = bilder.filter((b) => b.vedleggId);
+    const [sjekklisteData, oppgaveData] = await Promise.all([
+      prisma.checklist.findMany({
+        where: { id: { in: [...new Set(medKobling.flatMap((b) => (b.checklistId ? [b.checklistId] : [])))] } },
+        select: { id: true, data: true },
+      }),
+      prisma.task.findMany({
+        where: { id: { in: [...new Set(medKobling.flatMap((b) => (b.taskId ? [b.taskId] : [])))] } },
+        select: { id: true, data: true },
+      }),
+    ]);
+    const dokumentData = new Map<string, unknown>([
+      ...sjekklisteData.map((c) => [c.id, c.data] as const),
+      ...oppgaveData.map((t) => [t.id, t.data] as const),
+    ]);
     for (const b of bilder) {
+      const lag = lagForImageRad(b, dokumentData.get(b.checklistId ?? b.taskId ?? ""));
       const tilknyttet = b.checklistId
         ? { type: "sjekkliste", id: b.checklistId, navn: sjekklisteNavn.get(b.checklistId) ?? null }
         : b.taskId
@@ -99,6 +122,7 @@ export async function samleProsjektFiler(
         storrelse: b.fileSize,
         opprettet: b.createdAt.toISOString(),
         tilknyttet,
+        ...(lag ? { lag } : {}),
       });
     }
   }

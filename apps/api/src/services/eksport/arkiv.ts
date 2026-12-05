@@ -15,7 +15,7 @@
  * hører til, `avgrensninger[]` sier eksplisitt hva som bevisst mangler, og et
  * dokument som ikke lot seg rendre markeres i stedet for å felle hele eksporten.
  */
-import { stat } from "fs/promises";
+import { readFile, stat } from "fs/promises";
 import type { Archiver } from "archiver";
 import type { PrismaClient } from "@sitedoc/db";
 import type { PrismaClient as PrismaTimerClient } from "@sitedoc/db-timer";
@@ -23,6 +23,7 @@ import { diskSti } from "./felles";
 import { samleProsjektFiler } from "./filer";
 import { samleProsjektDokumenter } from "./dokumenter";
 import { rendrArkivPdf, genererArkivStempel } from "../arkiv/render";
+import { brennInnLag } from "../arkiv/bilde-inliner";
 
 export interface ArkivStatistikk {
   antallFiler: number;
@@ -145,14 +146,26 @@ export async function byggEksportArkiv(
       continue;
     }
 
-    const arkivSti = unikArkivSti(fil.mappe, fil.visningsnavn, brukteStier);
-    archive.file(disk, { name: arkivSti });
+    // Annotert bilde (A5): laget brennes inn i en kopi, fila på disk røres ikke. Feiler brenningen,
+    // pakkes originalen (bildet går aldri tapt) og feilen logges.
+    const brent = fil.lag ? await brennInnLag(await readFile(disk), fil.lag).catch((e: unknown) => {
+      console.warn(`[eksport] annoteringslaget kunne ikke brennes inn (${fil.fileUrl}):`, e);
+      return null;
+    }) : null;
+    const visningsnavn = brent ? medFormat(fil.visningsnavn, brent.format) : fil.visningsnavn;
+    const arkivSti = unikArkivSti(fil.mappe, visningsnavn, brukteStier);
+    if (brent) {
+      archive.append(brent.data, { name: arkivSti });
+      storrelse = brent.data.length;
+    } else {
+      archive.file(disk, { name: arkivSti });
+    }
     statistikk.antallFiler++;
     statistikk.samletStorrelseBytes += storrelse ?? 0;
     innhold.push({
       kategori: fil.kategori,
       arkivSti,
-      visningsnavn: fil.visningsnavn,
+      visningsnavn,
       storrelseBytes: storrelse,
       opprettet: fil.opprettet,
       tilknyttet: fil.tilknyttet,
@@ -283,4 +296,10 @@ function byggLesMeg(prosjektnummer: string, navn: string): string {
     `som bilag til prosjektet.`,
     ``,
   ].join("\n");
+}
+
+/** Filnavnets endelse må passe formatet den innbrente kopien fikk (PNG forblir PNG, ellers JPEG). */
+function medFormat(navn: string, format: "png" | "jpeg"): string {
+  if (format === "png" ? /\.png$/i.test(navn) : /\.jpe?g$/i.test(navn)) return navn;
+  return `${navn.replace(/\.[^./]+$/, "")}.${format === "png" ? "png" : "jpg"}`;
 }

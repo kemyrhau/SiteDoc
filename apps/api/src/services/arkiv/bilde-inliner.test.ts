@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import sharp from "sharp";
-import { bildeNokkel, inlineBilder, komprimerBilde } from "./bilde-inliner";
+import { bildeNokkel, brennInnLag, inlineBilder, komprimerBilde } from "./bilde-inliner";
 
 /** Lager et ekte PNG med alfakanal (transparent marg) — simulerer annotert bilde. */
 async function lagAnnotertPng(): Promise<Buffer> {
@@ -135,5 +135,36 @@ describe("A3: laget brennes inn i PDF-kopien (én fil pr. annotert bilde)", () =
   it("manglende original med flere lag → url én gang i manglende", async () => {
     const r = await inlineBilder(async () => null, [{ url: "/u/x.jpg", lag: LAG }, { url: "/u/x.jpg" }]);
     expect(r.manglende).toEqual(["/u/x.jpg"]);
+  });
+});
+
+describe("A5: brennInnLag — zip-kopien i full oppløsning", () => {
+  const LAG = {
+    fabricVersion: "5.3.1",
+    bredde: 200,
+    hoyde: 150,
+    objekter: [{ type: "rect", left: 75, top: 50, width: 50, height: 50, fill: "#ef4444", strokeWidth: 0 }],
+  };
+  const lagBilde = (format: "jpeg" | "png") =>
+    sharp({ create: { width: 3200, height: 2400, channels: 3, background: { r: 128, g: 128, b: 128 } } })[format]().toBuffer();
+  const piksel = async (b: Buffer, x: number, y: number) => {
+    const { data, info } = await sharp(b).raw().toBuffer({ resolveWithObject: true });
+    const i = (y * info.width + x) * info.channels;
+    return [data[i]!, data[i + 1]!, data[i + 2]!];
+  };
+  const erRød = ([r, g, b]: number[]) => r! > 180 && g! < 110 && b! < 110;
+
+  it("JPEG: full oppløsning beholdes (ingen nedskalering), rødt der laget er, grått utenfor", async () => {
+    const { data, format } = await brennInnLag(await lagBilde("jpeg"), LAG);
+    const meta = await sharp(data).metadata();
+    expect([format, meta.format, meta.width, meta.height]).toEqual(["jpeg", "jpeg", 3200, 2400]);
+    expect(erRød(await piksel(data, 1600, 1200))).toBe(true);
+    expect(erRød(await piksel(data, 100, 100))).toBe(false);
+  });
+
+  it("PNG forblir PNG", async () => {
+    const { data, format } = await brennInnLag(await lagBilde("png"), LAG);
+    expect([format, (await sharp(data).metadata()).format]).toEqual(["png", "png"]);
+    expect(erRød(await piksel(data, 1600, 1200))).toBe(true);
   });
 });

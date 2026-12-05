@@ -3,6 +3,7 @@
 import { MapPin, Calendar, FileText } from "lucide-react";
 import Link from "next/link";
 import { BildeVisning } from "@/components/BildeVisning";
+import type { AnnoteringsLag } from "@sitedoc/shared";
 
 export interface LightboxBilde {
   id: string;
@@ -15,6 +16,8 @@ export interface LightboxBilde {
   parentId: string;
   parentLabel: string;
   prosjektId: string;
+  /** Annoteringslaget oppå fila (A5). */
+  lag?: AnnoteringsLag;
 }
 
 interface BildeLightboxProps {
@@ -38,6 +41,7 @@ export function BildeLightbox({ bilder, aktivIndex, onLukk, onEndreIndex }: Bild
   return (
     <BildeVisning
       url={bilde.fileUrl}
+      lag={bilde.lag}
       alt={bilde.fileName}
       antall={bilder.length}
       indeks={aktivIndex}

@@ -44,6 +44,24 @@ export async function komprimerBilde(bytes: Buffer, lag?: AnnoteringsLag): Promi
     .toBuffer();
 }
 
+/**
+ * Brenner annoteringslaget inn i en KOPI av bildet i full oppløsning (zip-eksporten, A5). Fila på
+ * disk røres aldri — eksporten er en kopi til kunden, ikke lagring. Samme composite som PDF-en
+ * (`komprimerBilde`), men uten nedskalering. PNG forblir PNG; alt annet blir JPEG.
+ */
+export async function brennInnLag(bytes: Buffer, lag: AnnoteringsLag): Promise<{ data: Buffer; format: "png" | "jpeg" }> {
+  const { data, info } = await aapneBilde(bytes).raw().toBuffer({ resolveWithObject: true });
+  const format = (await aapneBilde(bytes).metadata()).format === "png" ? "png" : "jpeg";
+  const svg = Buffer.from(lagTilSvg(lag, { bredde: info.width, hoyde: info.height }));
+  const kjede = sharp(data, { raw: { width: info.width, height: info.height, channels: info.channels } }).composite([
+    { input: svg, top: 0, left: 0 },
+  ]);
+  return {
+    data: await (format === "png" ? kjede.png() : kjede.flatten({ background: "#ffffff" }).jpeg({ quality: 92 })).toBuffer(),
+    format,
+  };
+}
+
 /** Ett bilde som skal inlines: url, og laget som tegnes oppå (ny modell, `visningsBilde`). */
 export interface BildeKilde {
   url: string;

@@ -137,3 +137,59 @@ describe("samleProsjektFiler", () => {
     expect((prisma as unknown as { image: { findMany: ReturnType<typeof vi.fn> } }).image.findMany).not.toHaveBeenCalled();
   });
 });
+
+describe("samleProsjektFiler — A5: annoteringslaget via vedleggId", () => {
+  it("bilde koblet til vedlegg med lag på originalen får laget; utflatet rad og ukoblet rad får ikke", async () => {
+    const LAG = { fabricVersion: "5.3.0", bredde: 10, hoyde: 10, objekter: [{ type: "circle" }] };
+    const data = {
+      f: {
+        vedlegg: [
+          { id: "v1", type: "bilde", url: "/uploads/privat/o.jpg", originalUrl: "/uploads/privat/o.jpg", annotering: LAG },
+          { id: "v2", type: "bilde", url: "/uploads/privat/flat.jpg", originalUrl: "/uploads/privat/o2.jpg", annotering: LAG },
+        ],
+      },
+    };
+    const bilde = (fileUrl: string, vedleggId: string | null) => ({
+      fileUrl,
+      fileName: "f.jpg",
+      fileSize: 1,
+      createdAt: new Date("2026-01-02T00:00:00Z"),
+      checklistId: "c1",
+      taskId: null,
+      vedleggId,
+    });
+    const checklistFindMany = vi
+      .fn()
+      .mockResolvedValueOnce([{ id: "c1", title: "SJA" }])
+      .mockResolvedValueOnce([{ id: "c1", data }]);
+    const prisma = {
+      reportTemplate: { findMany: vi.fn().mockResolvedValue([{ id: "mal1" }]) },
+      checklist: { findMany: checklistFindMany },
+      task: { findMany: vi.fn().mockResolvedValue([]) },
+      image: {
+        findMany: vi.fn().mockResolvedValue([
+          bilde("/uploads/privat/o.jpg", "v1"),
+          bilde("/uploads/privat/flat.jpg", "v2"),
+          bilde("/uploads/privat/gammel.jpg", null),
+        ]),
+      },
+      drawing: { findMany: vi.fn().mockResolvedValue([]) },
+      drawingRevision: { findMany: vi.fn().mockResolvedValue([]) },
+      ftdDocument: { findMany: vi.fn().mockResolvedValue([]) },
+    } as never;
+    const prismaTimer = {
+      sheetUtlegg: { findMany: vi.fn().mockResolvedValue([]) },
+      sheetTillegg: { findMany: vi.fn().mockResolvedValue([]) },
+      sheetUtleggVedlegg: { findMany: vi.fn().mockResolvedValue([]) },
+    } as never;
+
+    const bilder = (await samleProsjektFiler(prisma, prismaTimer, "p1")).filter((f) => f.kategori === "bilde");
+    expect(bilder.map((b) => [b.fileUrl, b.lag ?? null])).toEqual([
+      ["/uploads/privat/o.jpg", LAG],
+      ["/uploads/privat/flat.jpg", null],
+      ["/uploads/privat/gammel.jpg", null],
+    ]);
+    // Data hentes bare for dokumenter med koblede bilder.
+    expect(checklistFindMany.mock.calls[1]![0]).toEqual({ where: { id: { in: ["c1"] } }, select: { id: true, data: true } });
+  });
+});

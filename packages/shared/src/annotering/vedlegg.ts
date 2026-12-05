@@ -62,3 +62,19 @@ export function visningsBilde(vedlegg: AnnoterbartVedlegg): { url: string; lag?:
   }
   return { url: vedlegg.url };
 }
+
+/**
+ * Laget som skal tegnes oppå FILA en `Image`-rad peker på (Bilder-modulen og zip, A5 i
+ * `annotering-ett-bilde-plan.md`). Raden kjenner bare én fil; vedlegget (slått opp via
+ * `Image.vedleggId`) kjenner laget. Laget er tegnet på `originalUrl`, så det hører til fila bare
+ * når raden peker på nettopp originalen: ny modell (url = original), og et mobilfoto annotert på
+ * web i gammel modell (raden beholdt originalen, pilene lå bare i JPEG-en). Peker raden på en
+ * utflatet JPEG (mobil-annotert, gammel modell), er pilene alt brent inn → intet lag.
+ */
+export function lagForBildefil(
+  fileUrl: string,
+  vedlegg: AnnoterbartVedlegg | null | undefined,
+): AnnoteringsLag | undefined {
+  if (!vedlegg?.annotering || !vedlegg.originalUrl) return undefined;
+  return raaUploadsSti(fileUrl) === raaUploadsSti(vedlegg.originalUrl) ? vedlegg.annotering : undefined;
+}

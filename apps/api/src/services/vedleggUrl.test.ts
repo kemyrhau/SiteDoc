@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { settUrlPaaVedlegg, finnVedleggFilnavn } from "./vedleggUrl";
+import { settUrlPaaVedlegg, finnVedleggFilnavn, finnVedlegg, lagForImageRad } from "./vedleggUrl";
 
 // Delt kjerne for `sjekkliste.settVedleggUrl` og `oppgave.settVedleggUrl` (funn C).
 // Samme form for Checklist.data og Task.data — repeater-formen ({ _radId, felter })
@@ -91,5 +91,31 @@ describe("finnVedleggFilnavn", () => {
   it("tom streng når vedlegget finnes uten filnavn", () => {
     const data = { felt1: { vedlegg: [{ id: "v1", url: "/u/a" }] } };
     expect(finnVedleggFilnavn(data, "v1")).toBe("");
+  });
+});
+
+describe("finnVedlegg + lagForImageRad (A5: laget til en Image-rad via vedleggId)", () => {
+  const LAG = { fabricVersion: "5.3.0", bredde: 10, hoyde: 10, objekter: [{ type: "circle" }] };
+  // Vedlegget ligger nestet i en repeater-rad, som i ekte sjekklistedata.
+  const data = {
+    f1: { verdi: null, vedlegg: [{ id: "annet", type: "bilde", url: "/uploads/privat/x.jpg" }] },
+    rep: {
+      verdi: [{ feltverdier: { b: { vedlegg: [{ id: "v1", type: "bilde", url: "/uploads/privat/o.jpg", originalUrl: "/uploads/privat/o.jpg", annotering: LAG }] } } }],
+    },
+  };
+
+  it("finner vedlegget nestet i repeater-rad; null når det mangler", () => {
+    expect(finnVedlegg(data, "v1")?.url).toBe("/uploads/privat/o.jpg");
+    expect(finnVedlegg(data, "finnes-ikke")).toBeNull();
+  });
+
+  it("rad som peker på originalen får laget", () => {
+    expect(lagForImageRad({ fileUrl: "/uploads/privat/o.jpg", vedleggId: "v1" }, data)).toEqual(LAG);
+  });
+
+  it("uten vedleggId (eldre klient), ukjent vedlegg eller uten data: intet lag", () => {
+    expect(lagForImageRad({ fileUrl: "/uploads/privat/o.jpg", vedleggId: null }, data)).toBeUndefined();
+    expect(lagForImageRad({ fileUrl: "/uploads/privat/o.jpg", vedleggId: "finnes-ikke" }, data)).toBeUndefined();
+    expect(lagForImageRad({ fileUrl: "/uploads/privat/o.jpg", vedleggId: "v1" }, undefined)).toBeUndefined();
   });
 });
