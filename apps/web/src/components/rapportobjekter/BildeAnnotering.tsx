@@ -41,6 +41,18 @@ const VERKTOYER: { id: Verktoy; ikon: typeof ArrowUpRight; labelKey: string }[] 
   { id: "text", ikon: Type, labelKey: "annotering.verktoy.tekst" },
 ];
 
+/**
+ * Avbryt og Ferdig er fylte knapper som synes også når Ferdig er deaktivert (runde 41, Kenneth:
+ * «ferdig knappen vises ikke» — grå tekst på mørk topplinje, kontrast ~2,3:1, mens bildet lastet).
+ * Hver tilstand har bakgrunn og tekst fra Tailwind-paletten; testen krever kontrast ≥ 4,5:1.
+ */
+export const ANNOTERING_KNAPP = {
+  avbryt: { bakgrunn: "gray-700", tekst: "white", klasse: "bg-gray-700 text-white hover:bg-gray-600" },
+  ferdig: { bakgrunn: "blue-600", tekst: "white", klasse: "bg-blue-600 text-white hover:bg-blue-700" },
+  /** Mens bildet laster («Laster...») og hvis bildet ikke kunne åpnes. */
+  ferdigAv: { bakgrunn: "gray-700", tekst: "gray-200", klasse: "cursor-not-allowed bg-gray-700 text-gray-200" },
+} as const;
+
 export function BildeAnnotering({ bildeUrl, lag, medJpeg = false, onFerdig, onAvbryt }: BildeAnnoteringProps) {
   const { t } = useTranslation();
   // Åpnes et eksisterende lag: start i Flytt-modus (rediger). Ellers Pil (tegn).
@@ -142,7 +154,7 @@ export function BildeAnnotering({ bildeUrl, lag, medJpeg = false, onFerdig, onAv
         <button
           type="button"
           onClick={onAvbryt}
-          className="min-w-[60px] py-2 text-left text-base text-gray-400 hover:text-gray-200"
+          className={`min-w-[60px] rounded-lg px-4 py-2 text-base font-semibold ${ANNOTERING_KNAPP.avbryt.klasse}`}
         >
           {t("handling.avbryt")}
         </button>
@@ -151,11 +163,11 @@ export function BildeAnnotering({ bildeUrl, lag, medJpeg = false, onFerdig, onAv
           type="button"
           onClick={() => sendMelding({ type: "lagre", medJpeg })}
           disabled={!erKlar}
-          className={`min-w-[60px] py-2 text-right text-base font-semibold ${
-            erKlar ? "text-blue-400 hover:text-blue-300" : "cursor-not-allowed text-gray-600"
+          className={`min-w-[60px] rounded-lg px-4 py-2 text-base font-semibold ${
+            erKlar ? ANNOTERING_KNAPP.ferdig.klasse : ANNOTERING_KNAPP.ferdigAv.klasse
           }`}
         >
-          {t("handling.ferdig")}
+          {erKlar || bildeFeil ? t("handling.ferdig") : t("handling.laster")}
         </button>
       </div>
 
