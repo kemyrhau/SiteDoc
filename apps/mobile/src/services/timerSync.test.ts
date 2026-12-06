@@ -831,7 +831,7 @@ describe("V19-B — overlapp PC ↔ mobil: aarsak-branch (push) + V19.7b-slipp (
     // Linjene som ikke er sendt, står.
     expect(timerRaderFor("sheet-n3").map((r) => r.id)).toEqual(["rn3"]);
     // Gjenåpne er ikke sperret: avvist → kladd + pending.
-    settSedelKladdLokalt(db(), "sheet-n3");
+    settSedelKladdLokalt(db() as unknown as Parameters<typeof settSedelKladdLokalt>[0], "sheet-n3");
     expect([sedelFor("sheet-n3").status, sedelFor("sheet-n3").syncStatus]).toEqual(["draft", "pending"]);
   });
 
