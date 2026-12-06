@@ -21,6 +21,9 @@ import { organisasjonRouter } from "../organisasjon";
  * T5  Bytte To → Ett: «Klar for lønn»-dagene blir «accepted» med attestanten og tiden for den
  *     SIST attesterte linja — aldri den som bytter. Dager med ventende linjer eller uavklart
  *     overlapp røres ikke.
+ * S11 (GATE S) Normtak-sperren (B88) gjelder trinn 2: en «Klar for lønn»-dag i brudd avvises, står «sent».
+ * S12 (GATE S) Lønnsansvarlig kan ikke attestere sin egen «Klar for lønn»-dag.
+ * S9  (GATE S) Eldre app: `attester({id})` fra prosjektleder med to trinn gir «sent», ikke «accepted».
  */
 
 const id = (n: string) => `b1182000-0000-4000-8000-0000000000${n}`;
@@ -33,6 +36,7 @@ const P1 = id("11");
 const P2 = id("12");
 const ORD = id("41");
 const AKT = id("43");
+const EGEN = id("44"); // Egenmelding — fravær med tak (fravaerNormtak default true)
 
 const BRUKERE = [ANSATT, LEDER_A, LEDER_B, FADMIN];
 const PROSJEKTER = [P1, P2];
@@ -60,15 +64,15 @@ const dag = (userId: string) => dagsseddelRouter.createCaller(ctx(userId));
 
 const FORSTE_DATO = Date.UTC(2026, 10, 2);
 let datoTeller = 0;
-async function nySedel() {
+async function nySedel(userId = ANSATT) {
   const sid = randomUUID();
   await prismaTimer.dailySheet.create({
     data: {
       id: sid,
       clientUuid: sid,
       organizationId: ORG,
-      userId: ANSATT,
-      registrertAvUserId: ANSATT,
+      userId,
+      registrertAvUserId: userId,
       aktivitetId: AKT,
       dato: new Date(FORSTE_DATO + datoTeller++ * 86_400_000),
       status: "sent",
@@ -79,6 +83,25 @@ async function nySedel() {
 async function arbeid(sheetId: string, projectId: string, fra: string, til: string) {
   const r = await prismaTimer.sheetTimer.create({
     data: { sheetId, projectId, lonnsartId: ORD, aktivitetId: AKT, fraTid: fra, tilTid: til, timer: 1 },
+  });
+  return r.id;
+}
+/** Linje som alt er attestert i trinn 1 (rå — prosedyren ville stoppet på normtaket i trinn 1). */
+async function attestertLinje(sheetId: string, data: { projectId: string | null; lonnsartId: string; timer: number; fra?: string; til?: string }) {
+  const r = await prismaTimer.sheetTimer.create({
+    data: {
+      sheetId,
+      projectId: data.projectId,
+      utenProsjekt: data.projectId === null,
+      lonnsartId: data.lonnsartId,
+      aktivitetId: AKT,
+      fraTid: data.fra ?? null,
+      tilTid: data.til ?? null,
+      timer: data.timer,
+      attestertStatus: "attestert",
+      attestertAvUserId: LEDER_A,
+      attestertVed: new Date(),
+    },
   });
   return r.id;
 }
@@ -110,7 +133,7 @@ async function ryddOpp() {
     }
     await prismaTimer.dailySheet.deleteMany({ where: { id: { in: sids } } });
   }
-  await prismaTimer.lonnsart.deleteMany({ where: { id: ORD } });
+  await prismaTimer.lonnsart.deleteMany({ where: { id: { in: [ORD, EGEN] } } });
   await prismaTimer.aktivitet.deleteMany({ where: { id: AKT } });
   await prisma.activity.deleteMany({ where: { actorUserId: { in: BRUKERE } } });
   await prisma.projectOrganization.deleteMany({ where: { projectId: { in: PROSJEKTER } } });
@@ -161,8 +184,11 @@ async function seed() {
   await prisma.projectModule.createMany({
     data: PROSJEKTER.map((p) => ({ projectId: p, moduleSlug: "timer", organizationId: ORG, status: "aktiv" })),
   });
-  await prismaTimer.lonnsart.create({
-    data: { id: ORD, organizationId: ORG, type: "ordinaer", navn: "Timelønn", erStandardvalg: true, aktiv: true },
+  await prismaTimer.lonnsart.createMany({
+    data: [
+      { id: ORD, organizationId: ORG, type: "ordinaer", navn: "Timelønn", erStandardvalg: true, aktiv: true },
+      { id: EGEN, organizationId: ORG, type: "fravaer", navn: "Egenmelding", aktiv: true },
+    ],
   });
   await prismaTimer.aktivitet.create({ data: { id: AKT, organizationId: ORG, navn: "Grunnarbeid" } });
 }
@@ -291,5 +317,45 @@ describe("B118 leveranse 2 — rekkefølge for attestering mot ekte Postgres", (
       select: { payload: true },
     });
     expect(logg?.payload).toMatchObject({ fra: "to", til: "ett", antallDager: expect.any(Number) });
+  });
+
+  it("S11 (GATE S): to trinn — en «Klar for lønn»-dag i normtak-brudd avvises for lønnsansvarlig og står «sent»", async () => {
+    await settTrinn("to");
+    const s = await nySedel();
+    // Dagsnorm 7,5 t (default): arbeid 1 t + egenmelding 7,5 t = 8,5 t — brudd. Alle linjer attestert i trinn 1.
+    await attestertLinje(s, { projectId: P1, lonnsartId: ORD, timer: 1, fra: "07:00", til: "08:00" });
+    await attestertLinje(s, { projectId: null, lonnsartId: EGEN, timer: 7.5 });
+    await expect(dag(FADMIN).attesterDager({ sheetIds: [s] })).rejects.toMatchObject({
+      code: "PRECONDITION_FAILED",
+      message: expect.stringMatching(/over dagsnormen 7,5 t/),
+    });
+    const etter = await sedel(s);
+    expect(etter.status).toBe("sent");
+    expect(etter.attestertAvUserId).toBeNull();
+  });
+
+  it("S12 (GATE S): to trinn — lønnsansvarlig kan ikke attestere sin egen «Klar for lønn»-dag", async () => {
+    await settTrinn("to");
+    const s = await nySedel(FADMIN);
+    await attestertLinje(s, { projectId: P1, lonnsartId: ORD, timer: 1, fra: "07:00", til: "08:00" });
+    await expect(dag(FADMIN).attesterDager({ sheetIds: [s] })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    const etter = await sedel(s);
+    expect(etter.status).toBe("sent");
+    expect(etter.attestertAvUserId).toBeNull();
+  });
+
+  it("S9 (GATE S): to trinn — eldre app sin attester({id}) fra prosjektleder gir «sent» (Klar for lønn), ikke «accepted»", async () => {
+    await settTrinn("to");
+    const s = await nySedel();
+    const a = await arbeid(s, P1, "07:00", "08:00");
+    await dag(LEDER_A).attester({ id: s });
+    const etter = await sedel(s);
+    expect(etter.status).toBe("sent");
+    expect(etter.attestertAvUserId).toBeNull();
+    const linje = await prismaTimer.sheetTimer.findUniqueOrThrow({ where: { id: a }, select: { attestertStatus: true, attestertAvUserId: true } });
+    expect(linje).toEqual({ attestertStatus: "attestert", attestertAvUserId: LEDER_A });
+    // Trinn 2 tar den etterpå.
+    await dag(FADMIN).attesterDager({ sheetIds: [s] });
+    expect((await sedel(s)).status).toBe("accepted");
   });
 });

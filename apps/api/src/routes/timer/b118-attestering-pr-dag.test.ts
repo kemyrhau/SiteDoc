@@ -80,3 +80,23 @@ describe("B118 — dagen blir «accepted» når to ledere i rekke har attestert 
     expect(ferdig).not.toMatch(/attestertStatus: \{ not: "attestert" \}/);
   });
 });
+
+describe("B118 leveranse 2 — vaktene i trinn 2 og eldre app (GATE S S9/S11/S12)", () => {
+  // Atferden står i integrasjon S9/S11/S12 (`b118-attestering-trinn.integration.test.ts`); disse
+  // feiler lokalt med de samme mutantene.
+  const KLARE = mellom("async function attesterKlareDager(", "async function utforAttesterRader(");
+  it("🔴 S11/S12: trinn 2 kjører egen-dag- og normtak-vakten på de klare dagene før de skrives", () => {
+    const egen = KLARE.indexOf("await krevIkkeEgenSedelPaaId(ctx.prismaTimer, ctx.userId, ider);");
+    const normtak = KLARE.indexOf("await krevIngenNormtakBrudd(");
+    const skriv = KLARE.indexOf('status: "accepted"');
+    expect(egen).toBeGreaterThan(0);
+    expect(normtak).toBeGreaterThan(0);
+    expect(egen).toBeLessThan(skriv);
+    expect(normtak).toBeLessThan(skriv);
+  });
+  it("🔴 S9: attester({id}) setter dagen «accepted» bare når kalleren kan ta trinn 2", () => {
+    const ATTESTER = mellom("  attester: protectedProcedure", "\n  }),");
+    expect(ATTESTER).toContain("const settAttestert = await kanSetteDagenAttestert(ctx, sheet.organizationId, new Map());");
+    expect(ATTESTER).toMatch(/settAttestert\s*\?\s*ctx\.prismaTimer\.dailySheet\.update\(\{\s*where: \{ id: input\.id \},\s*data: \{\s*status: "accepted"/);
+  });
+});
