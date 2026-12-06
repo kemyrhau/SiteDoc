@@ -158,6 +158,18 @@ describe("VAKTTEST 2026-12-06 — dagskort", () => {
     expect(overskrifter.some((x) => x.startsWith("—"))).toBe(true);
     expect(document.body.textContent).not.toContain("timer.detalj.ukjentProsjekt");
   });
+  it("retur O4-delta 2 (U2): bare firmalista (`rolle: \"navn\"`) laster, arbeiderlista er lastet → prosjekt bare i firmalista gir «—», ikke «Ukjent prosjekt»", () => {
+    const rad = { ...DAG7_SEDEL.timer[0]!, id: "r9", projectId: "p9", kortId: null, beskrivelse: null, fraTid: "16:00", tilTid: "17:00" };
+    const arbeiderliste = dag7Data("dagskort")["prosjekt.hentForTimer"] as unknown[];
+    rendre({
+      sedel: { timer: [...alleMedTekst(), rad] },
+      data: {
+        "prosjekt.hentForTimer": (i: unknown) => ((i as { rolle?: string } | undefined)?.rolle === "navn" ? LASTER : arbeiderliste),
+      },
+    });
+    const lenker = Array.from(document.querySelectorAll('[data-testid="fyll-inn-beskrivelse"]')).map((a) => a.textContent);
+    expect(lenker).toEqual(['timer.sperre.fyllInnBeskrivelse{"prosjekt":"—"}']);
+  });
   it("negativkontroll: navnene er lastet og prosjektet finnes ikke → «Ukjent prosjekt»", () => {
     rendre({ data: { "prosjekt.hentForTimer": [] } });
     const lenker = Array.from(document.querySelectorAll('[data-testid="fyll-inn-beskrivelse"]')).map((a) => a.textContent);
