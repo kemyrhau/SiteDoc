@@ -37,8 +37,8 @@ describe("tillegg krever timerad i dagskortet (telefon)", () => {
     expect(slett).toMatch(/radType: "tillegg"/);
     expect(gruppe).toContain("onFlyttTillegg={setFlyttTilleggId}");
   });
-  it("kost uten prosjekt på kursraden/kursreisen beholder koblingen i telefonens vindu og synk", () => {
-    expect(tillegg).toContain("(!!r.utenProsjekt && r.id === lagretTimerad)");
+  it("losji uten prosjekt på kursreisen beholder koblingen i telefonens vindu og synk", () => {
+    expect(tillegg).toContain("(!!r.utenProsjekt && !!r.erReise && r.id === lagretTimerad)");
     expect(tillegg).toMatch(/const lagretTimerad = eksisterendeRad\?\.sheetTimerId \?\? null;\s*const prosjektTimerader/);
   });
   it("Bekreft dag fører lønnstillegget mot en timerad i prosjektet", () => {

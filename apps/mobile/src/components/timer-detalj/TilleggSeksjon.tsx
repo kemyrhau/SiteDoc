@@ -665,9 +665,9 @@ export function TilleggRadModal({
   // Kenneth 2026-12-06 («Et tillegg som hører til et prosjekt, kan ikke stå uten jobb»): i dagskortet
   // føres tillegget mot en timerad i prosjektet — forvalgt den siste. Et eldre tillegg uten timerad
   // kan rettes uten å kobles så lenge prosjektet står (serveren håndhever det samme).
-  // Kenneth 2026-12-06 («kurs er også en timerad»): et tillegg uten prosjekt (ført på web) står på
-  // kursraden eller kursreisen. Telefonen viser det under sedelens prosjekt; den lagrede timeraden
-  // uten prosjekt står derfor i lista, så koblingen beholdes gjennom synken.
+  // KØ V5: et tillegg uten prosjekt (ført på web) står på kursreisen. Telefonen viser det under
+  // sedelens prosjekt; den lagrede reisen uten prosjekt står derfor i lista, så koblingen beholdes
+  // gjennom synken.
   const lagretTimerad = eksisterendeRad?.sheetTimerId ?? null;
   const prosjektTimerader = useMemo(
     () =>
@@ -676,7 +676,7 @@ export function TilleggRadModal({
           (r) =>
             r.attestertStatus !== "erstattet" &&
             (radProsjektId(r, { projectId: sedelProjectId }) === valgtProjectId ||
-              (!!r.utenProsjekt && r.id === lagretTimerad)),
+              (!!r.utenProsjekt && !!r.erReise && r.id === lagretTimerad)),
         )
         .sort((a, b) => (a.fraTid ?? "").localeCompare(b.fraTid ?? "")),
     [timerader, sedelProjectId, valgtProjectId, lagretTimerad],
