@@ -390,6 +390,7 @@
   "timer.reiseKort.sperre.manglerDagstid": "Vispirms reģistrē darba laiku dienai – braucienu ievieto pirms vai pēc tās",
   "timer.reiseKort.sperre.utenforDognet": "Ceļojums šķērso pusnakti — reģistrējiet to dienā, kurai tas pieder",
   "timer.reiseKort.sperre.manglerRegel": "Uzņēmums nav iestatījis ceļošanas noteikumus — lūdziet tos iestatīt uzņēmuma administratoram",
+  "timer.reiseKort.sperre.fyllStartSlutt": "Aizpildiet Sākt un Beigas",
   "timer.kjoretid.min": "{{min}} min",
   "timer.kjoretid.timer": "{{timer}} st",
   "timer.kjoretid.timerMin": "{{timer}} h {{min}} min",

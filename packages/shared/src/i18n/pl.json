@@ -390,6 +390,7 @@
   "timer.reiseKort.sperre.manglerDagstid": "Najpierw zarejestruj czas pracy dla danego dnia – podróż umieszczana jest przed nim lub po nim",
   "timer.reiseKort.sperre.utenforDognet": "Wycieczka kończy się o północy — zarejestruj ją w dniu, do którego należy",
   "timer.reiseKort.sperre.manglerRegel": "Firma nie określiła zasad podróży — poproś administratora firmy o ich ustawienie",
+  "timer.reiseKort.sperre.fyllStartSlutt": "Wypełnij Początek i Koniec",
   "timer.kjoretid.min": "{{min}} min",
   "timer.kjoretid.timer": "{{timer}} godz",
   "timer.kjoretid.timerMin": "{{timer}} godz. {{min}} min",

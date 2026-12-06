@@ -390,6 +390,7 @@
   "timer.reiseKort.sperre.manglerDagstid": "Regjistroni kohën e punës për ditën e parë - udhëtimi vendoset para ose pas saj",
   "timer.reiseKort.sperre.utenforDognet": "Udhëtimi kalon mesnatën - regjistrojeni në ditën që i përket",
   "timer.reiseKort.sperre.manglerRegel": "Kompania nuk ka vendosur rregulla udhëtimi — kërkoni nga administratori i kompanisë t'i vendosë ato",
+  "timer.reiseKort.sperre.fyllStartSlutt": "Plotësoni Fillimi dhe Fundi",
   "timer.kjoretid.min": "{{min}} min",
   "timer.kjoretid.timer": "{{timer}} h",
   "timer.kjoretid.timerMin": "{{timer}} orë {{min}} min",

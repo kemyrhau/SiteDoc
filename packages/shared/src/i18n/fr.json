@@ -390,6 +390,7 @@
   "timer.reiseKort.sperre.manglerDagstid": "Register working time for the day first — travel is placed before or after it",
   "timer.reiseKort.sperre.utenforDognet": "The trip crosses midnight — register it on the day it belongs to",
   "timer.reiseKort.sperre.manglerRegel": "The company has not set up travel rules — ask the company admin to set them",
+  "timer.reiseKort.sperre.fyllStartSlutt": "Remplissez Début et Fin",
   "timer.kjoretid.min": "{{min}} min",
   "timer.kjoretid.timer": "{{timer}} h",
   "timer.kjoretid.timerMin": "{{timer}} h {{min}} min",

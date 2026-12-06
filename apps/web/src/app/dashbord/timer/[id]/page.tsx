@@ -4293,7 +4293,11 @@ function ReiseLinje({
     { enabled: ecoAvviker && !!rad.externalCostObjectId },
   );
   const fjern = trpc.timer.dagsseddel.fjernTimerRad.useMutation({
-    onSuccess: () => void utils.timer.dagsseddel.hentMedId.invalidate(),
+    // Runde 43 steg 2: «Ja, slett» sletter varen med raden — vare-lista må hentes på nytt.
+    onSuccess: () => {
+      void utils.timer.dagsseddel.hentMedId.invalidate();
+      void utils.vareforbruk.hentMineForDato.invalidate();
+    },
     onError: (e: { message: string }) => alert(e.message),
   });
   const { data: equipmentRaw } = trpc.maskin.equipment.list.useQuery({ organizationId: sedelFirmaId });
@@ -4474,7 +4478,11 @@ function RaderTimer({
   const kontorNavn = useKontorNavn(sedelFirmaId, rader.map((r) => r.reiseRegel));
 
   const fjern = trpc.timer.dagsseddel.fjernTimerRad.useMutation({
-    onSuccess: () => void utils.timer.dagsseddel.hentMedId.invalidate(),
+    // Runde 43 steg 2: «Ja, slett» sletter varen med raden — vare-lista må hentes på nytt.
+    onSuccess: () => {
+      void utils.timer.dagsseddel.hentMedId.invalidate();
+      void utils.vareforbruk.hentMineForDato.invalidate();
+    },
     onError: (e: { message: string }) => alert(e.message),
   });
 

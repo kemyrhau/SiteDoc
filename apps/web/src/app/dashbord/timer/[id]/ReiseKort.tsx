@@ -888,6 +888,9 @@ export function ReiseKort({
             ? t("timer.reiseKort.sperre.utenProsjektMidnatt")
           : kontorKonflikt && kontorSperreTekst
             ? kontorSperreTekst
+            // Runde 43 steg 2: uten kjøretid («Annet sted») regnes ingen tid — si hva som mangler.
+            : !tid.fraTid || !tid.tilTid
+            ? t("timer.reiseKort.sperre.fyllStartSlutt")
             : !aktivitetId
             ? t("timer.feil.aktivitetPaakrevd")
             : beskrivelseMangler

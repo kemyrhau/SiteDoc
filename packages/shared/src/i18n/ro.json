@@ -390,6 +390,7 @@
   "timer.reiseKort.sperre.manglerDagstid": "Înregistrați timpul de lucru pentru prima zi - călătoria este plasată înainte sau după aceasta",
   "timer.reiseKort.sperre.utenforDognet": "Călătoria trece de miezul nopții - înregistrați-o în ziua căreia îi aparține",
   "timer.reiseKort.sperre.manglerRegel": "Compania nu a stabilit reguli de călătorie - cereți administratorului companiei să le stabilească",
+  "timer.reiseKort.sperre.fyllStartSlutt": "Completați Start și End",
   "timer.kjoretid.min": "{{min}} min",
   "timer.kjoretid.timer": "{{timer}} h",
   "timer.kjoretid.timerMin": "{{timer}} h {{min}} min",

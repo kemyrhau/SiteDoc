@@ -390,6 +390,7 @@
   "timer.reiseKort.sperre.manglerDagstid": "Registrera arbetstid för dagen först — resan läggs före eller efter den",
   "timer.reiseKort.sperre.utenforDognet": "Resan passerar midnatt — registrera den den dag den tillhör",
   "timer.reiseKort.sperre.manglerRegel": "Företaget har inte satt upp reseregler – be företagets administratör att ställa in dem",
+  "timer.reiseKort.sperre.fyllStartSlutt": "Fyll i Start och Slut",
   "timer.kjoretid.min": "{{min}} min",
   "timer.kjoretid.timer": "{{timer}} h",
   "timer.kjoretid.timerMin": "{{timer}} h {{min}} min",

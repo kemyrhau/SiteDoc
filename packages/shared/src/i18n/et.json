@@ -390,6 +390,7 @@
   "timer.reiseKort.sperre.manglerDagstid": "Registreeri tööaeg esmalt päevaks – reis paigutatakse enne või pärast seda",
   "timer.reiseKort.sperre.utenforDognet": "Reis ületab südaööd – registreerige see päeval, millesse see kuulub",
   "timer.reiseKort.sperre.manglerRegel": "Ettevõte pole reisireegleid kehtestanud – paluge need määrata ettevõtte administraatoril",
+  "timer.reiseKort.sperre.fyllStartSlutt": "Täida algus ja lõpp",
   "timer.kjoretid.min": "{{min}} min",
   "timer.kjoretid.timer": "{{timer}} h",
   "timer.kjoretid.timerMin": "{{timer}} h {{min}} min",

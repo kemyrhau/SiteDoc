@@ -390,6 +390,7 @@
   "timer.reiseKort.sperre.manglerDagstid": "Сначала регистрируйте рабочее время за день — проезд размещается до или после него",
   "timer.reiseKort.sperre.utenforDognet": "Поездка пересекает полночь — зарегистрируйте ее в тот день, когда она принадлежит",
   "timer.reiseKort.sperre.manglerRegel": "Компания не установила правила поездок — попросите администратора компании их установить.",
+  "timer.reiseKort.sperre.fyllStartSlutt": "Заполните начало и конец",
   "timer.kjoretid.min": "{{min}} мин.",
   "timer.kjoretid.timer": "{{timer}} ч.",
   "timer.kjoretid.timerMin": "{{timer}} ч {{min}} мин",

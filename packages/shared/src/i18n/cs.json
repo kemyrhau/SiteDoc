@@ -390,6 +390,7 @@
   "timer.reiseKort.sperre.manglerDagstid": "Nejprve zaregistrujte pracovní dobu pro daný den – cestování je umístěno před nebo po ní",
   "timer.reiseKort.sperre.utenforDognet": "Cesta překročí půlnoc — zaregistrujte si ji v den, ke kterému patří",
   "timer.reiseKort.sperre.manglerRegel": "Společnost nenastavila cestovní pravidla – požádejte o jejich nastavení správce společnosti",
+  "timer.reiseKort.sperre.fyllStartSlutt": "Vyplňte Začátek a Konec",
   "timer.kjoretid.min": "{{min}} min",
   "timer.kjoretid.timer": "{{timer}} h",
   "timer.kjoretid.timerMin": "{{timer}} h {{min}} min",

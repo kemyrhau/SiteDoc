@@ -390,6 +390,7 @@
   "timer.reiseKort.sperre.manglerDagstid": "Før arbeidstid på dagen først — reisen legges før eller etter den",
   "timer.reiseKort.sperre.utenforDognet": "Reisen går over midnatt — før den på dagen den hører til",
   "timer.reiseKort.sperre.manglerRegel": "Firmaet har ikke satt opp reiseregler — be firmaadmin sette dem",
+  "timer.reiseKort.sperre.fyllStartSlutt": "Fyll inn Start og Slutt",
   "timer.kjoretid.min": "{{min}} min",
   "timer.kjoretid.timer": "{{timer}} t",
   "timer.kjoretid.timerMin": "{{timer}} t {{min}} min",
