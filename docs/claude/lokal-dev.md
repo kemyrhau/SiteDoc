@@ -266,6 +266,27 @@ Kenneth 2026-11-27: «under vinduet til sitedoc lager vi et testvindu … Knappe
 - Avvik + merknad blir retur.
 - Forbedring blir backlog-kandidat, som måles mot koden før noe bestilles.
 
+### 🔴 Fane-regelen — testen kjører i fanen Kenneth ser (Kenneth 2026-12-06)
+
+Kenneth, ordrett: «det opprettes sider som jeg ikke ser, der testen kjører» og «lag tydelige regler som gjentas hver gang som fungerer slik at fanen som benyttes er en aktiv fane som er valgt».
+
+Agenten gjør dette **ved Start steg i hvert steg**, ikke bare én gang pr. runde:
+1. Agenten kjører `tabs_context` i nettleseren der Kenneth har testpanelet.
+2. **Den aktive og valgte fanen** er den eneste fanen agenten bruker: den som står fremst og har lokaltest (`localhost:3100`) med testpanelet åpent.
+3. Agenten skriver fanen i `agentNaa` før første handling, for eksempel «Kjører i aktiv fane <tabId> · <sti>».
+4. Agenten sender denne `tabId` **eksplisitt** med på hvert kall. Den stoler aldri på at verktøyet velger fanen.
+5. Før agenten setter `venter_kenneth`, kjører den `tabs_context` igjen. Er en annen fane blitt aktiv, eller er det åpnet en ny, er steget **ikke kjørt**. Steget går da tilbake til `klar`, og det skrives i `agentNaa`.
+
+Forbud:
+- Agenten åpner aldri en ny fane, et nytt vindu, en ny fanegruppe eller en egen nettleser for et steg.
+- Agenten navigerer aldri i en fane som ikke er aktiv.
+
+**Finnes ingen aktiv fane med testpanelet,** stopper agenten. Den skriver «Finner ikke aktiv fane med testpanelet — velg fanen og trykk Start steg på nytt» i `agentNaa` og setter steget til `klar`.
+
+**Unntak, for eksempel å lese en PDF:** agenten melder det i `agentNaa` før den åpner noe. Den lukker fanen etterpå, og Kenneths fane er aktiv igjen før steget meldes ferdig.
+
+Regelen gjentas i hver ordre og nudge til testagenten (fast linje «Fane-regelen: lokal-dev.md § 7 — kun aktiv, valgt fane»).
+
 ## Historikk
 
 Oppsettet var **udokumentert til 2026-07-15**. Frem til da ble `AccessDenied` lest som et OAuth-problem, og `deploy-detaljer.md`-linjene `postgresql://kemyr:kemyr@localhost:5432/...` (som gjelder den **utgåtte WSL-serveren**, ikke Mac-en) ble feillest som lokal dev. Kartlagt via `lsof -i :5432` → `ps -p <pid> -o comm=` → Homebrew pg16. Lærdom: miljø-påstander verifiseres mot maskinen (`lsof`/`ps`), ikke mot docs eller hukommelse — samme regel som gjelder kode.
