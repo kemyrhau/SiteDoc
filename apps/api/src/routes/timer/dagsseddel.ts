@@ -33,6 +33,20 @@ import {
   prosjektTilhørerFirmaWhere,
 } from "../../trpc/tilgangskontroll";
 import { krevTimerAktivert, hentEffektivArbeidstid } from "../../services/timer";
+
+/**
+ * H1a (B79/B86): dagens norm og om den er kjent. Svaret fra `hentEffektivArbeidstid` bærer
+ * `dagensNorm`; mangler feltet (eldre mock/svar) brukes hverdagsnormen og 0 er ukjent som før.
+ */
+export function dagensNormAv(eff: { dagsnorm: number; dagensNorm?: number; dagtype?: string }): {
+  norm: number;
+  kjent: boolean;
+  dagtype: string;
+} {
+  return eff.dagensNorm === undefined
+    ? { norm: eff.dagsnorm, kjent: false, dagtype: "hverdag" }
+    : { norm: eff.dagensNorm, kjent: true, dagtype: eff.dagtype ?? "hverdag" };
+}
 import {
   JOBBRAD,
   kortIdForSkriving,
@@ -3352,7 +3366,7 @@ function idagOslo(): string {
  * dager som er sendt eller attestert — samme dager attesteringen viser. Ukeregnestykket
  * (`beregnUkeregnestykke`) er det samme skjermen viser og snapshotet fryser.
  */
-async function lastUkeOvertid(
+export async function lastUkeOvertid(
   prismaTimer: PrismaTimerKlient,
   organizationId: string,
   userId: string,
@@ -3366,8 +3380,9 @@ async function lastUkeOvertid(
   const ukestart = mandagIso(dato);
   const ukeslutt = leggTilDagerIso(ukestart, 6); // søndag
 
-  // Effektiv (sommertid-bevisst) dagsnorm for ukens sju dager. Helg/helligdag leses
-  // ikke her (H1a); ukenormen er fortsatt firmaets man–fre (B52 A).
+  // H1a (B79/B86): dagens norm for ukens sju dager — lørdag/søndag 0 uten firmaets norm,
+  // helligdag og firma-fri 0, halvdag timene sine. Ukenormen summerer bare man–fre
+  // (Kenneth 2026-12-06: «en uke kan ikke øke»); helgenormen virker bare på dagen.
   const dagsnormMap = new Map<string, number>();
   await Promise.all(
     [0, 1, 2, 3, 4, 5, 6].map(async (i) => {
@@ -3376,7 +3391,7 @@ async function lastUkeOvertid(
         organizationId,
         new Date(`${iso}T00:00:00.000Z`),
       );
-      dagsnormMap.set(iso, eff.dagsnorm);
+      dagsnormMap.set(iso, dagensNormAv(eff).norm);
     }),
   );
   const uke = beregnUkenorm(ukestart, (iso) => dagsnormMap.get(iso) ?? 0);
@@ -4422,7 +4437,11 @@ async function regnJobbTidPaaSedel<L extends JobbLonnsart>(
         erReise: r.erReise,
         overtidsnivaa: artFor(r.lonnsartId)?.overtidsnivaa ?? null,
       })),
-    norm: eff.dagsnorm > 0 ? eff.dagsnorm : null,
+    // H1a (HO9): dagens norm; kjent 0 (helg/helligdag) gir hele jobben som overtid.
+    ...(() => {
+      const d = dagensNormAv(eff);
+      return d.kjent ? { norm: d.norm, normKjent: true } : { norm: d.norm > 0 ? d.norm : null };
+    })(),
     lonnsarter: [...a.lonnsarter],
     pauseEtterTimer: eff.pauseEtterTimer,
     fastPauseFra: fastPauseFraFor(eff),
@@ -10414,9 +10433,13 @@ export const dagsseddelRouter = router({
       const datoBehov = new Set<string>();
       for (const s of sedler) datoBehov.add(s.dato.toISOString().slice(0, 10));
       for (const uke of unikeUker) {
-        for (let i = 0; i < 5; i++) datoBehov.add(leggTilDagerIso(uke, i));
+        // H1a: ukens sju dager (man–søn) med dagens norm; ukenormen summerer man–fre.
+        for (let i = 0; i < 7; i++) datoBehov.add(leggTilDagerIso(uke, i));
       }
+      // `effektivDagsnormMap` = hverdagsnormen (fraværstaket/normtaket, uendret);
+      // `dagensNormMap` = dagens norm (normmerket, overtidsgrunnlaget, ukenormen — H1a).
       const effektivDagsnormMap = new Map<string, number>();
+      const dagensNormMap = new Map<string, { norm: number; kjent: boolean; dagtype: string }>();
       await Promise.all(
         Array.from(datoBehov).map(async (iso) => {
           const eff = await hentEffektivArbeidstid(
@@ -10424,13 +10447,14 @@ export const dagsseddelRouter = router({
             new Date(`${iso}T00:00:00.000Z`),
           );
           effektivDagsnormMap.set(iso, eff.dagsnorm);
+          dagensNormMap.set(iso, dagensNormAv(eff));
         }),
       );
       const ukenormMap = new Map<string, number>();
       for (const uke of unikeUker) {
         ukenormMap.set(
           uke,
-          beregnUkenorm(uke, (iso) => effektivDagsnormMap.get(iso) ?? 0).norm,
+          beregnUkenorm(uke, (iso) => dagensNormMap.get(iso)?.norm ?? 0).norm,
         );
       }
 
@@ -10480,6 +10504,7 @@ export const dagsseddelRouter = router({
         // Første rad MED prosjekt (fravær uten prosjekt bærer ikke sedelens prosjekt).
         const projectId = s.timer.find((r) => r.projectId)?.projectId ?? null;
         const isoDato = s.dato.toISOString().slice(0, 10);
+        const dagens = dagensNormMap.get(isoDato);
         const overtidsgrunnlag: Overtidsgrunnlag = beregnOvertidsgrunnlag(
           s.timer.map((r) => ({
             timer: Number(r.timer),
@@ -10489,7 +10514,8 @@ export const dagsseddelRouter = router({
             // F-F1: fravær holdes utenfor arbeidstimer og overtid.
             erFravaer: erFravaerArt(r.lonnsart),
           })),
-          effektivDagsnormMap.get(isoDato) ?? 0,
+          dagens?.norm ?? 0,
+          { normKjent: dagens?.kjent ?? false },
         );
         // B10 (§ 11.10.4): taket pr. dato — attestanten ser bruddet, attester sperres.
         const normtak = vurderSedelNormtak(
@@ -10556,6 +10582,10 @@ export const dagsseddelRouter = router({
           // B6 v3 (H22): sedelens norm fra servicen pr. dato (sommertid +
           // normKilde), ikke den flate kolonnen. Flat `dagsnorm` er kun fallback.
           dagsnorm: effektivDagsnormMap.get(isoDato) ?? dagsnorm,
+          // H1a: normmerket måles mot dagens norm; merket «Helg»/«Helligdag» leser dagtypen.
+          // null = ukjent (eldre svar uten feltet) → klienten faller tilbake til `dagsnorm`.
+          dagensNorm: dagens?.kjent ? dagens.norm : null,
+          dagtype: dagens?.dagtype ?? "hverdag",
           redigerTillatt,
           // w10b: firmaets tidsrunding og prosjektene brukeren attesterer (null = alle).
           tidsrundingMinutter,
@@ -10882,7 +10912,10 @@ export const dagsseddelRouter = router({
       );
       // Ordre d2b-3 (c): dagsnormen fra firmaets innstillinger — samme kilde som listene
       // (`hentEffektivArbeidstid` pr. dato i `hentTilAttesteringFirma`).
-      const { dagsnorm } = await hentEffektivArbeidstid(sheet.organizationId, sheet.dato);
+      const effDag = await hentEffektivArbeidstid(sheet.organizationId, sheet.dato);
+      const { dagsnorm } = effDag;
+      // H1a: normmerket mot dagens norm, merket «Helg»/«Helligdag» fra dagtypen.
+      const dagensDag = dagensNormAv(effDag);
 
       const ansatt = brukerData
         ? { ...brukerData, ansattnummer: ansattMedlem?.ansattnummer ?? null }
@@ -10954,6 +10987,9 @@ export const dagsseddelRouter = router({
         prosjekt: prosjekt && navnSynlig(prosjekt.id) ? prosjekt : null,
         // Ordre d2b-3 (c): effektiv dagsnorm for datoen; 0 = ukjent (klienten viser ingen norm).
         dagsnorm,
+        // H1a: dagens norm (null = ukjent → klienten bruker `dagsnorm`) og dagtypen.
+        dagensNorm: dagensDag.kjent ? dagensDag.norm : null,
+        dagtype: dagensDag.dagtype,
         tilleggHarKrav: tillegg.length > 0,
         ansatt,
         redigerTillatt,

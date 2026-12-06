@@ -90,7 +90,7 @@ export function foreslaOvertidSplitt<
   rader: readonly OvertidForslagRad[],
   norm: number | null,
   lonnsarter: readonly L[],
-  opts: { pauseFra: string | ((rad: OvertidForslagRad) => string) },
+  opts: { pauseFra: string | ((rad: OvertidForslagRad) => string); normKjent?: boolean },
 ): OvertidForslag<L>[] {
   return vurderOvertidSplitt(rader, norm, lonnsarter, opts).forslag;
 }
@@ -105,10 +105,16 @@ export function vurderOvertidSplitt<
   rader: readonly OvertidForslagRad[],
   norm: number | null,
   lonnsarter: readonly L[],
-  opts: { pauseFra: string | ((rad: OvertidForslagRad) => string) },
+  opts: {
+    pauseFra: string | ((rad: OvertidForslagRad) => string);
+    /** H1a (HO9): `norm` 0 er dagens kjente norm (helg/helligdag) → alt arbeid er over normen. */
+    normKjent?: boolean;
+  },
 ): OvertidVurdering<L> {
   const ingen: OvertidVurdering<L> = { forslag: [], manglerArt: null };
-  if (norm == null || norm <= 0) return ingen;
+  if (norm == null) return ingen;
+  const kjentNull = opts.normKjent === true && norm <= 0;
+  if (norm <= 0 && !kjentNull) return ingen;
   const pauseFraFor = (rad: OvertidForslagRad): string =>
     typeof opts.pauseFra === "string" ? opts.pauseFra : opts.pauseFra(rad);
 
@@ -140,11 +146,12 @@ export function vurderOvertidSplitt<
   const nivaa = klassifiserArbeidstid({
     arbeidstimer: normalMin / 60,
     dagsnorm: norm,
+    normKjent: kjentNull,
   }).find((s) => s.overtidsnivaa != null)?.overtidsnivaa;
   if (nivaa == null) return ingen;
   const lonnsart = velgOvertidLonnsart([...lonnsarter], nivaa);
 
-  const normMin = Math.round(norm * 60);
+  const normMin = Math.max(0, Math.round(norm * 60));
   const forslag: OvertidForslag<L>[] = [];
   // R3: uten art regnes delingen likevel, så det er kjent hvilke rader som går over normen.
   const overRader: string[] = [];

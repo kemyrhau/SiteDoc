@@ -42,6 +42,8 @@ import {
   byggJobbUtvalg,
   byggUtvalg,
   dagensTimer,
+  normForMerke,
+  dagtypeMerkeNokkel,
   erBareReiseKort,
   filterAlternativer,
   filtrerModell,
@@ -667,7 +669,8 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
    * (`dagensTimer`). En vanlig dag har ikke merke.
    */
   function normMerke(s: AttSedel): AvvikMerke | null {
-    const d = dagensTimer(s.timer, s.dagsnorm, lonnsart);
+    // H1a: måles mot dagens norm (0 på helg/helligdag uten firmaets norm).
+    const d = dagensTimer(s.timer, normForMerke(s), lonnsart);
     if (d.norm == null || d.avvik == null || d.avvik === 0) return null;
     const deler = [
       t("timer.attestering.tabell.normHover.arbeid", { arbeid: formaterTimer(d.arbeid), norm: formaterTimer(d.norm) }),
@@ -681,6 +684,17 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
       forklaring: deler.join(" · "),
       // A4b: kortet på hover viser én opplysning pr. linje.
       linjer: deler,
+    };
+  }
+
+  /** H1a (flyttet fra A5): «Helg» eller «Helligdag» på dagen, normen på hover. */
+  function dagtypeMerke(s: AttSedel): AvvikMerke | null {
+    const nokkel = dagtypeMerkeNokkel(s.dagtype);
+    if (!nokkel) return null;
+    const norm = normForMerke(s);
+    return {
+      tekst: t(nokkel === "helg" ? "timer.attestering.tabell.dagtype.helg" : "timer.attestering.tabell.dagtype.helligdag"),
+      forklaring: t("timer.attestering.tabell.dagtype.forklaring", { norm: formaterTimer(norm ?? 0) }),
     };
   }
 
@@ -990,9 +1004,10 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
           const sum = sumLinjer(kort.linjer);
           const overtid = overtidFor(kort.linjer);
           const norm = normMerke(s);
+          const dt = dagtypeMerke(s);
           const trekkes = kort.linjer.some((l) => linjeSlag(l) === "overtid") ? kanTrekkesMerke(s, dag.dato) : null;
           const nf = navnefelt(navnInnhold(kort));
-          const kortAvvik = () => avvikCelle([...(norm ? [norm] : []), ...(trekkes ? [trekkes] : []), ...unikeMerker(kort.linjer.flatMap((l) => l.avvikMerker))]);
+          const kortAvvik = () => avvikCelle([...(dt ? [dt] : []), ...(norm ? [norm] : []), ...(trekkes ? [trekkes] : []), ...unikeMerker(kort.linjer.flatMap((l) => l.avvikMerker))]);
           ut.push({
             kind: "sum",
             nokkel: `o:${kort.nokkel}`,
@@ -1030,8 +1045,10 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
       const alle = dag.kort.flatMap((k) => k.linjer);
       const dagSum = sumLinjer(alle);
       const norm = normMerke(s);
+      const dt = dagtypeMerke(s);
       const trekkes = kanTrekkesMerke(s, dag.dato);
       const dagMerker = [
+        ...(dt ? [dt] : []),
         ...(norm ? [norm] : []),
         ...(trekkes ? [trekkes] : []),
         ...(enKort ? unikeMerker(enKort.linjer.flatMap((l) => l.avvikMerker)) : []),

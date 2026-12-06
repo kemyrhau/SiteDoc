@@ -73,7 +73,7 @@ function NyDagsseddelSkjema() {
   const [feil, setFeil] = useState<string | null>(null);
   // Prefyll Fra/Til/pause fra firmaets KALENDER-EFFEKTIVE arbeidstid (paritet
   // med mobil, som speiler samme kilde via hentEffektivArbeidstidLokal —
-  // respekterer sommertid/halvdag). R33-K (Kenneth 2026-12-03, valg a): Fra og Til
+  // tidene følger sommertid; halvdag endrer bare normen, ikke Fra/Til). R33-K (Kenneth 2026-12-03, valg a): Fra og Til
   // kan ikke redigeres — de følger alltid kalenderen/firmaet (også ved dato-endring).
   // `pauseManueltEndret` gjelder bare pausen, som fortsatt kan redigeres.
   const [pauseManueltEndret, setPauseManueltEndret] = useState(false);

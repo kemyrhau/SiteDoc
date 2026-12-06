@@ -398,6 +398,10 @@ Avkrysning i lønnsart-skjemaet når typen er Fravær (`apps/web/src/app/dashbor
 - **Bruddlinje** (amber) i seddelkortet, attesteringsdetaljen og attesteringslista (fra w10b også prosjektlederens): «Egenmelding 7,5 t + arbeid 2,0 t = 9,5 t — over dagsnormen 7,5 t» (`timer.normtak.leddArt`/`leddArbeid`/`leddAnnet`/`brudd`, tallene fra serverens `fravaerNormtakBrudd`).
 - **✓ er sperret** med tooltip «Datoen kan ikke attesteres før fraværet er rettet. Returner sedelen, eller rett timene.» (`timer.normtak.attesterSperret`). Serveren avviser uansett (`krevIngenNormtakBrudd`).
 
+## Firmainnstillinger → «Helg som arbeidsdag» (H1a, B79, 🟡 `feat/h1a-norm-pr-dagtype`, ikke merget)
+
+`HelgNormSeksjon` (`apps/web/src/app/dashbord/firma/innstillinger/page.tsx`): beskrivelse `firma.innstillinger.helgNorm.beskrivelse` (uten avkrysning er lørdag/søndag ikke arbeidsdag, norm 0, alt foreslås som overtid) og ?-ikonet `firma.innstillinger.helgNorm.hjelpIkon` (normen styrer forslaget og normmerket; helligdag, halvdag og firma-fri i kalenderen går foran). Attesteringens hjelp får avsnittet `timer.attestering.tabell.hjelp.dagtype` om merkene «Helg»/«Helligdag».
+
 ## Firmainnstillinger → Timeføring: «Prosjektleder kan attestere fravær» (kort-id-spec § 11.9 F1, ordre (30) b2, 🟡 ikke merget)
 
 Avkrysning under Timeføring-hjelpeteksten (`apps/web/src/app/dashbord/firma/innstillinger/page.tsx`, kolonnen `Organization.fravaerAttesteresAvProsjektleder`):

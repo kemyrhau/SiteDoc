@@ -6366,5 +6366,19 @@
   "timer.attestering.returnerDag": "Vraťte den",
   "timer.attestering.returnerDagBeskrivelse": "Celý den se vrací k zaměstnanci, včetně linek, které jsou schváleny. Jejich schválení je resetováno. Napište, co je potřeba opravit — zaměstnanec vidí komentář a odešle den znovu.",
   "timer.attestering.tabell.hjelp.retur": "↩ vždy pošle zaměstnanci zpět celý den včetně schválených řádků — jejich schválení se vynuluje a zaměstnanec může celodenní kartu opravit. Vrátit se můžete v den, kdy na vás čeká alespoň jedna řada.",
-  "timer.feil.returHeleDagen": "Zpět lze poslat pouze celé dny. Vyberte všechny řádky nebo aktualizujte aplikaci."
+  "timer.feil.returHeleDagen": "Zpět lze poslat pouze celé dny. Vyberte všechny řádky nebo aktualizujte aplikaci.",
+  "firma.innstillinger.helgNorm.tittel": "Víkend jako pracovní den",
+  "firma.innstillinger.helgNorm.beskrivelse": "Pokud není zaškrtnuto, sobota a neděle nejsou pracovní dny: norma je 0 a veškerá práce je navržena jako přesčas. Zaškrtněte den, abyste mu dali vlastní normu.",
+  "firma.innstillinger.helgNorm.hjelpIkon": "Denní norma rozhoduje o tom, co je navrženo jako běžná doba a jako přesčas, a odznak normy v atestaci. Ve firemním kalendáři mají přednost státní svátky, půldny a firemní dny volna.",
+  "firma.innstillinger.helgNorm.lordag": "Sobota je pracovní den",
+  "firma.innstillinger.helgNorm.sondag": "Neděle je pracovní den",
+  "firma.innstillinger.helgNorm.norm": "Norma",
+  "firma.innstillinger.helgNorm.timer": "h",
+  "firma.innstillinger.helgNorm.lagre": "Ušetřete víkendové normy",
+  "firma.innstillinger.helgNorm.ugyldig": "Norma musí být mezi 0,25 a 24 hodinami",
+  "firma.innstillinger.helgNorm.feil": "Nelze uložit: {{melding}}",
+  "timer.attestering.tabell.dagtype.helg": "Víkend",
+  "timer.attestering.tabell.dagtype.helligdag": "Svátek",
+  "timer.attestering.tabell.dagtype.forklaring": "Denní norma je {{norm}} h",
+  "timer.attestering.tabell.hjelp.dagtype": "„Víkend“ a „Svátek“: v kalendáři společnosti je dnem sobota, neděle nebo státní svátek. Odznak normy se měří podle denní normy – 0, pokud společnost neučinila ze dne pracovní den – takže odznak ukazují běžné hodiny v takový den. Umístěním ukazatele myši na odznak zobrazíte denní normu."
 }

@@ -6366,5 +6366,19 @@
   "timer.attestering.returnerDag": "Palauta päivä",
   "timer.attestering.returnerDagBeskrivelse": "Koko päivä menee takaisin työntekijälle, mukaan lukien hyväksytyt rivit. Heidän hyväksyntänsä nollataan. Kirjoita, mitä pitää korjata - työntekijä näkee kommentin ja lähettää päivän uudelleen.",
   "timer.attestering.tabell.hjelp.retur": "↩ lähettää aina työntekijälle takaisin koko päivän, mukaan lukien hyväksytyt rivit – heidän hyväksyntänsä nollataan ja työntekijä voi korjata koko päivän kortin. Voit palauttaa päivän, jolloin vähintään yksi rivi odottaa sinua.",
-  "timer.feil.returHeleDagen": "Vain kokonaisia ​​päiviä voidaan lähettää takaisin. Valitse kaikki rivit tai päivitä sovellus."
+  "timer.feil.returHeleDagen": "Vain kokonaisia ​​päiviä voidaan lähettää takaisin. Valitse kaikki rivit tai päivitä sovellus.",
+  "firma.innstillinger.helgNorm.tittel": "Viikonloppu työpäivänä",
+  "firma.innstillinger.helgNorm.beskrivelse": "Ellei rastita, lauantai ja sunnuntai eivät ole työpäiviä: normi on 0 ja kaikki työt ehdotetaan ylitöiksi. Rastita päivä antaaksesi sille oman norminsa.",
+  "firma.innstillinger.helgNorm.hjelpIkon": "Päivänormi päättää mitä ehdotetaan normaaliajaksi ja ylityöksi sekä normimerkki todistuksessa. Yrityskalenterissa yleiset vapaapäivät, puolipäivät ja yritysvapaat ovat etusijalla.",
+  "firma.innstillinger.helgNorm.lordag": "Lauantai on työpäivä",
+  "firma.innstillinger.helgNorm.sondag": "Sunnuntai on työpäivä",
+  "firma.innstillinger.helgNorm.norm": "Normi",
+  "firma.innstillinger.helgNorm.timer": "h",
+  "firma.innstillinger.helgNorm.lagre": "Säästä viikonlopun normit",
+  "firma.innstillinger.helgNorm.ugyldig": "Normin tulee olla 0,25–24 tuntia",
+  "firma.innstillinger.helgNorm.feil": "Ei voitu tallentaa: {{melding}}",
+  "timer.attestering.tabell.dagtype.helg": "Viikonloppu",
+  "timer.attestering.tabell.dagtype.helligdag": "Yleinen vapaapäivä",
+  "timer.attestering.tabell.dagtype.forklaring": "Päivän normi on {{norm}} h",
+  "timer.attestering.tabell.hjelp.dagtype": "\"Viikonloppu\" ja \"Yleinen vapaapäivä\": päivä on lauantai, sunnuntai tai yleinen vapaapäivä yrityksen kalenterissa. Normimerkki mitataan päivän normiin - 0, kun yritys ei ole tehnyt päivästä työpäivää - joten normaalit tunnit sellaisina päivänä näyttävät tunnuksen. Vie hiiri merkin päälle nähdäksesi päivän normin."
 }

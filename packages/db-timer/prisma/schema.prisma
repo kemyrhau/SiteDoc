@@ -48,7 +48,8 @@ model Lonnsart {
   createdAt        DateTime @default(now()) @map("created_at")
   updatedAt        DateTime @updatedAt @map("updated_at")
 
-  sheetTimer SheetTimer[]
+  sheetTimer     SheetTimer[]
+  overtidTidsrom OvertidTidsrom[]
 
   @@unique([organizationId, kode], name: "uq_lonnsart_kode_per_org", map: "uq_lonnsart_kode_per_org")
   @@index([organizationId, aktiv])
@@ -730,5 +731,45 @@ model EksportOppsett {
   @@index([organizationId])
   @@index([basertPaId])
   @@map("eksport_oppsett")
+  @@schema("timer")
+}
+
+// ==========================================================================
+//  H1a (B79/B80, Kenneth 2026-11-24, bestilt 2026-12-06): norm og tidsrom pr. dagtype
+//  Spec: docs/claude/web-timeforing/4-17-attestering-del-i-l.md del L. Ingen backfill:
+//  en tom tabell er standarden (norm 0 lørdag/søndag; forslaget som i dag).
+// ==========================================================================
+
+/// Norm for lørdag og søndag pr. firma. Ingen rad = ikke arbeidsdag, norm 0. Haken
+/// «arbeidsdag» fjernet sletter raden (orkestrator 2026-12-06).
+model DagtypeNorm {
+  id             String   @id @default(uuid())
+  organizationId String   @map("organization_id") // svak FK → organizations.id
+  dagtype        String // "lordag" | "sondag" — Zod, ikke enum
+  norm           Decimal  @db.Decimal(4, 2) // timer, > 0
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@unique([organizationId, dagtype], map: "uq_dagtype_norm_org_dagtype")
+  @@map("dagtype_normer")
+  @@schema("timer")
+}
+
+/// Tidsrom pr. dagtype med lønnsarten som foreslås (B80). Leses fra H1b. Ingen rad = forslaget
+/// som i dag. Lønnsarter slettes aldri hardt (`deaktiver` setter aktiv=false), så FK-en holder.
+model OvertidTidsrom {
+  id             String   @id @default(uuid())
+  organizationId String   @map("organization_id") // svak FK → organizations.id
+  dagtype        String // "hverdag" | "lordag" | "sondag" | "helligdag"
+  fraTid         String   @map("fra_tid") @db.VarChar(5) // TT:MM
+  tilTid         String   @map("til_tid") @db.VarChar(5) // TT:MM, > fraTid (ingen midnatt)
+  lonnsartId     String   @map("lonnsart_id")
+  lonnsart       Lonnsart @relation(fields: [lonnsartId], references: [id], onDelete: Restrict)
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@unique([organizationId, dagtype, fraTid], map: "uq_overtid_tidsrom_org_dagtype_fra")
+  @@index([lonnsartId])
+  @@map("overtid_tidsrom")
   @@schema("timer")
 }

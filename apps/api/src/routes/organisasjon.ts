@@ -1342,7 +1342,8 @@ export const organisasjonRouter = router({
 
   // Kalender-effektiv arbeidstid for en gitt dato (medlems-tilgjengelig).
   // Wrapper service-funksjonen som a2-prefyllet + mobil (via lokal cache)
-  // bruker — respekterer sommertid/halvdag-overstyringer i ArbeidstidsKalender.
+  // bruker. Tidene (start/slutt/pause) følger sommertid i ArbeidstidsKalender;
+  // halvdag og firma-fri endrer bare `dagensNorm` (H1a), ikke tidene.
   // Web-dagsseddel prefyller Fra/Til fra denne (paritet med mobil).
   hentEffektivArbeidstid: protectedProcedure
     .input(

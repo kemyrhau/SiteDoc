@@ -485,6 +485,7 @@ export default function AttesteringSide() {
             <p className="mt-2">{t("timer.attestering.tabell.hjelp.dato")} {t("timer.attestering.tabell.hjelp.aar")}</p>
             <p className="mt-2">{t("timer.attestering.tabell.hjelp.handlinger")}</p>
             <p className="mt-2">{t("timer.attestering.tabell.hjelp.merker")}</p>
+            <p className="mt-2">{t("timer.attestering.tabell.hjelp.dagtype")}</p>
             <p className="mt-2">{t("timer.attestering.tabell.hjelp.retting")}</p>
             <p className="mt-2">{t("timer.attestering.tabell.hjelp.retur")}</p>
             <p className="mt-2">{t("timer.attestering.tabell.hjelp.reise")}</p>
