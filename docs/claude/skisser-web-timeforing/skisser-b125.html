@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<title>Skisser — B125 ukelinja</title>
+<!--
+  FORSLAG (Fabel 2026-12-06, web-timeforing/8-apne-sporsmal.md § 8.31, B125), ikke bygget. Kilde for b125-ukelinja.png.
+  Tegnet med Chrome uten vindu: --headless --screenshot --window-size=1440,<høyde> --force-device-scale-factor=2.
+  «I dag» er tegnet etter koden (AttesteringTabell.tsx:711-739 ukelinja, 1046-1074 dagsraden; «Bare oversiktsrader» på
+  som standard, useBareOversikt.ts:15), ikke et skjermbilde. Uke 49 = man. 30.11.–søn. 06.12.2026.
+  Navn, prosjekter og timer er EKSEMPLER. Per har bare lørdag ført (runde 43): da lister ukelinja alle fem hverdagene.
+-->
+<style>
+  :root { --kant:#e5e7eb; --tekst:#111827; --demp:#6b7280; --primar:#1e40af; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#e5e7eb; color:var(--tekst); font:14px/20px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing:antialiased; width:1440px; }
+  .ark { width:1440px; padding:18px 20px 22px; }
+  .rad { display:flex; gap:20px; align-items:flex-start; }
+  .panel { width:690px; flex:none; background:#f9fafb; border:1px solid #d1d5db; border-radius:10px; padding:12px 14px 14px; }
+  .hode { display:flex; align-items:center; gap:12px; margin-bottom:10px; }
+  .nr { background:#4b5563; color:#fff; font-weight:800; font-size:14px; padding:5px 12px; border-radius:999px; }
+  .nr.ja { background:#047857; }
+  .tittel { font-size:19px; font-weight:700; }
+  .valg { font-size:12.5px; color:#374151; margin-bottom:8px; display:flex; align-items:center; gap:6px; }
+  .cb { display:inline-block; width:13px; height:13px; border:1.5px solid #9ca3af; border-radius:3px; background:#fff; flex:none; }
+  .cb.pa { background:var(--primar); border-color:var(--primar); position:relative; }
+  .cb.pa::after { content:"✓"; color:#fff; font-size:10px; position:absolute; left:1px; top:-4px; }
+  .t { background:#fff; border:1px solid var(--kant); border-radius:8px; overflow:hidden; }
+  .uke { background:#1e3a8a; color:#fff; font-weight:600; padding:7px 10px; display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; border-top:1px solid #1e3a8a; }
+  .uke .lys { color:#bfdbfe; font-weight:400; }
+  .uke .borte { color:#fca5a5; font-weight:400; text-decoration:line-through; text-decoration-color:#fca5a5; }
+  .uke .cb { border-color:#93c5fd; background:transparent; }
+  .kap { display:inline-flex; border-radius:999px; font-size:11.5px; font-weight:600; padding:1px 8px; }
+  .kap.gul { background:#fef3c7; border:1px solid #fcd34d; color:#92400e; }
+  .kap.gra { background:#f3f4f6; border:1px solid #d1d5db; color:#4b5563; }
+  .d { display:grid; grid-template-columns:28px 120px 1fr 60px 150px 84px; align-items:center; border-bottom:1px solid var(--kant); min-height:34px; font-size:13.5px; }
+  .d > div { padding:5px 6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .d .n { text-align:right; font-variant-numeric:tabular-nums; }
+  .knapp { display:inline-flex; align-items:center; height:24px; border-radius:5px; background:var(--primar); color:#fff; font-size:12px; font-weight:600; padding:0 9px; }
+  .ring { outline:2px solid #f87171; outline-offset:1px; border-radius:3px; }
+  .note { margin-top:10px; font-size:13px; color:#374151; line-height:19px; }
+  .note b { font-weight:700; }
+</style>
+</head>
+<body>
+<div class="ark">
+  <div class="rad">
+    <!-- I DAG -->
+    <div class="panel">
+      <div class="hode"><span class="nr">I DAG</span><span class="tittel">Ukelinja sier hvilke dager som mangler</span></div>
+      <div class="valg"><span class="cb pa"></span>Bare oversiktsrader (standard) · «Etter ansatt» · «Venter»</div>
+      <div class="t">
+        <div class="uke"><span class="cb"></span><span>Per Hansen (1003)</span><span class="lys">Uke 49</span><span>7,5 av 37,5 t</span><span class="lys">Overtid 7,5 t</span><span class="lys ring">Uka så langt · man. 30.11., tir. 01.12., ons. 02.12., tor. 03.12., fre. 04.12. mangler</span><span class="kap gra">Under ukenorm 30,0 t</span><span class="kap gra">7,5 t av 7,5 t overtid kan trekkes</span></div>
+        <div class="d"><div><span class="cb"></span></div><div>lø. 05.12.</div><div>2301 Skolen</div><div class="n">7,5</div><div><span class="kap gra">7,5 t kan trekkes</span></div><div><span class="knapp">Attester</span></div></div>
+        <div class="uke"><span class="cb"></span><span>Ola Nordmann (1001)</span><span class="lys">Uke 49</span><span>30,0 av 37,5 t</span><span class="lys">Ordinært 30,0 t · Reise 2,0 t</span><span class="lys ring">Uka så langt · fre. 04.12. mangler</span><span class="kap gra">Under ukenorm 7,5 t</span></div>
+        <div class="d"><div><span class="cb"></span></div><div>ma. 30.11.</div><div>2301 Skolen</div><div class="n">7,5</div><div></div><div><span class="knapp">Attester</span></div></div>
+        <div class="d"><div><span class="cb"></span></div><div>ti. 01.12.</div><div>2301 Skolen</div><div class="n">7,5</div><div></div><div><span class="knapp">Attester</span></div></div>
+        <div class="d"><div><span class="cb"></span></div><div>on. 02.12.</div><div>2301 Skolen</div><div class="n">7,5</div><div></div><div><span class="knapp">Attester</span></div></div>
+        <div class="d"><div><span class="cb"></span></div><div>to. 03.12.</div><div>2301 Skolen</div><div class="n">7,5</div><div></div><div><span class="knapp">Attester</span></div></div>
+        <div class="uke"><span class="cb"></span><span>Kari Nordmann (1002)</span><span class="lys">Uke 49</span><span>39,5 av 37,5 t</span><span class="lys">Ordinært 37,5 t · Overtid 2,0 t</span><span class="kap gul">+2,0 t over ukenorm</span></div>
+        <div class="d"><div><span class="cb"></span></div><div>ma. 30.11.</div><div>1050 Hallen</div><div class="n">9,5</div><div><span class="kap gul">+2,0 t</span></div><div><span class="knapp">Attester</span></div></div>
+        <div class="d"><div><span class="cb"></span></div><div>ti. 01.12.</div><div>1050 Hallen</div><div class="n">7,5</div><div></div><div><span class="knapp">Attester</span></div></div>
+        <div class="d"><div><span class="cb"></span></div><div>on. 02.12.</div><div>1050 Hallen</div><div class="n">7,5</div><div></div><div><span class="knapp">Attester</span></div></div>
+        <div class="d"><div><span class="cb"></span></div><div>to. 03.12.</div><div>1050 Hallen</div><div class="n">7,5</div><div></div><div><span class="knapp">Attester</span></div></div>
+        <div class="d"><div><span class="cb"></span></div><div>fr. 04.12.</div><div>1050 Hallen</div><div class="n">7,5</div><div></div><div><span class="knapp">Attester</span></div></div>
+      </div>
+      <div class="note">Rødt omriss: teksten Kenneth kaller «tullete». Hos Per blir ukelinja tre linjer høy.</div>
+    </div>
+    <!-- SVARER DU JA -->
+    <div class="panel">
+      <div class="hode"><span class="nr ja">SVARER DU JA</span><span class="tittel">Bare teksten «Uka så langt · … mangler» tas ut</span></div>
+      <div class="valg"><span class="cb pa"></span>Bare oversiktsrader (standard) · «Etter ansatt» · «Venter»</div>
+      <div class="t">
+        <div class="uke"><span class="cb"></span><span>Per Hansen (1003)</span><span class="lys">Uke 49</span><span>7,5 av 37,5 t</span><span class="lys">Overtid 7,5 t</span><span class="kap gra">Under ukenorm 30,0 t</span><span class="kap gra">7,5 t av 7,5 t overtid kan trekkes</span></div>
+        <div class="d"><div><span class="cb"></span></div><div>lø. 05.12.</div><div>2301 Skolen</div><div class="n">7,5</div><div><span class="kap gra">7,5 t kan trekkes</span></div><div><span class="knapp">Attester</span></div></div>
+        <div class="uke"><span class="cb"></span><span>Ola Nordmann (1001)</span><span class="lys">Uke 49</span><span>30,0 av 37,5 t</span><span class="lys">Ordinært 30,0 t · Reise 2,0 t</span><span class="kap gra">Under ukenorm 7,5 t</span></div>
+        <div class="d"><div><span class="cb"></span></div><div>ma. 30.11.</div><div>2301 Skolen</div><div class="n">7,5</div><div></div><div><span class="knapp">Attester</span></div></div>
+        <div class="d"><div><span class="cb"></span></div><div>ti. 01.12.</div><div>2301 Skolen</div><div class="n">7,5</div><div></div><div><span class="knapp">Attester</span></div></div>
+        <div class="d"><div><span class="cb"></span></div><div>on. 02.12.</div><div>2301 Skolen</div><div class="n">7,5</div><div></div><div><span class="knapp">Attester</span></div></div>
+        <div class="d"><div><span class="cb"></span></div><div>to. 03.12.</div><div>2301 Skolen</div><div class="n">7,5</div><div></div><div><span class="knapp">Attester</span></div></div>
+        <div class="uke"><span class="cb"></span><span>Kari Nordmann (1002)</span><span class="lys">Uke 49</span><span>39,5 av 37,5 t</span><span class="lys">Ordinært 37,5 t · Overtid 2,0 t</span><span class="kap gul">+2,0 t over ukenorm</span></div>
+        <div class="d"><div><span class="cb"></span></div><div>ma. 30.11.</div><div>1050 Hallen</div><div class="n">9,5</div><div><span class="kap gul">+2,0 t</span></div><div><span class="knapp">Attester</span></div></div>
+        <div class="d"><div><span class="cb"></span></div><div>ti. 01.12.</div><div>1050 Hallen</div><div class="n">7,5</div><div></div><div><span class="knapp">Attester</span></div></div>
+        <div class="d"><div><span class="cb"></span></div><div>on. 02.12.</div><div>1050 Hallen</div><div class="n">7,5</div><div></div><div><span class="knapp">Attester</span></div></div>
+        <div class="d"><div><span class="cb"></span></div><div>to. 03.12.</div><div>1050 Hallen</div><div class="n">7,5</div><div></div><div><span class="knapp">Attester</span></div></div>
+        <div class="d"><div><span class="cb"></span></div><div>fr. 04.12.</div><div>1050 Hallen</div><div class="n">7,5</div><div></div><div><span class="knapp">Attester</span></div></div>
+      </div>
+      <div class="note">At uka ikke er ferdig, står fortsatt i ukesummen («30,0 av 37,5 t») og i det grå merket (gult først når uka er komplett). Dagene som er sendt, står med dato. Alt annet er som i dag.</div>
+    </div>
+  </div>
+</div>
+<script>document.title = "h=" + document.documentElement.scrollHeight;</script>
+</body>
+</html>
