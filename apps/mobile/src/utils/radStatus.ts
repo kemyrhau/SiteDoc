@@ -45,12 +45,16 @@ export function erLinjeStengt(status: string | null | undefined): boolean {
 
 /**
  * M1: status dagen settes til lokalt når serveren avviste en SENDING. `undefined` serverStatus =
- * eldre server → null (status urørt). Ny dag (null) → kladd. Serveren har «sendt» → urørt.
+ * eldre server → null (status urørt). Ny dag (null) → kladd. Lokal sendt + server sendt → urørt;
+ * lokal kladd/retur + server sendt → sendt (RETUR c61e07d7).
  */
 export function statusEtterAvvistSending(
   lokalStatus: string | null | undefined,
   serverStatus: string | null | undefined,
-): "draft" | "returned" | null {
+): "draft" | "returned" | "sent" | null {
+  // RETUR c61e07d7: dagen ble sendt fra web mens telefonen hadde kladd (avvist sendtDagLaast) →
+  // telefonen viser den sendt, så Gjenåpne finnes (bare uten attestering, serverens vakt).
+  if ((lokalStatus === "draft" || lokalStatus === "returned") && serverStatus === "sent") return "sent";
   if (lokalStatus !== "sent" || serverStatus === undefined) return null;
   if (serverStatus === null || serverStatus === "draft") return "draft";
   if (serverStatus === "returned") return "returned";

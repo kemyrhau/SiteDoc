@@ -151,6 +151,10 @@ describe("M1 — avvist sending står ikke som «sendt»", () => {
     ["sent", undefined, null],
     ["draft", "draft", null],
     ["returned", "returned", null],
+    // RETUR c61e07d7: dagen ble sendt fra web mens telefonen hadde kladd → telefonen viser den sendt,
+    // så «Gjenåpne for redigering» finnes (bare uten attestering).
+    ["draft", "sent", "sent"],
+    ["returned", "sent", "sent"],
   ] as const)("lokal %s, server %s → %s", (lokal, server, forventet) => {
     expect(statusEtterAvvistSending(lokal, server)).toBe(forventet);
   });

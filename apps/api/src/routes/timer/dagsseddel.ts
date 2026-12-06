@@ -14132,31 +14132,14 @@ export const dagsseddelRouter = router({
               });
               continue;
             }
-            // Server-wins: hvis server-status er sent og klient prøver å redigere innhold,
-            // er det konflikt (kun "send"-overgang draft→sent eller returned→sent er OK)
-            if (
-              eksisterende.status === "sent" &&
-              lokal.status !== "sent"
-            ) {
-              resultater.push({
-                clientUuid: lokal.clientUuid,
-                resultat: "conflict",
-                serverData: {
-                  id: eksisterende.id,
-                  status: eksisterende.status as DagsseddelStatus,
-                  lederKommentar: eksisterende.lederKommentar,
-                  attestertVed: eksisterende.attestertVed?.toISOString() ?? null,
-                  updatedAt: eksisterende.updatedAt.toISOString(),
-                },
-                feilmelding: "Sedlen er sendt til attestering og venter på leder",
-              });
-              continue;
-            }
             // Sendt dag sperret (Kenneth 2026-12-06: «Den kan også skrive på en sendt dag. -> sperr
             // sendt dag på mobil»): som web (`erRedigerbar`) skriver synken ingenting på en sendt dag.
             // Lik sending (svaret gikk tapt) → `ok`. Ny, endret eller slettet linje → `avvist` med
             // serverens status; telefonen beholder linja til arbeideren gjenåpner (bare uten
             // attestering, `gjenaapneDagsseddel`). Rader bare serveren har (c2b) røres ikke.
+            // RETUR c61e07d7: gjelder uansett telefonens status. Ble dagen sendt fra web mens
+            // telefonen hadde kladd, var dette før en versjonskonflikt («conflict») som grånet
+            // Gjenåpne; nå er det samme sperre som en sendt dag, og telefonen får serverens status.
             if (eksisterende.status === "sent") {
               const endring = sendtDagEndring(lokal, await lesSendtDagRader(ctx.prismaTimer, eksisterende.id));
               if (endring) {

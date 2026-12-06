@@ -181,6 +181,32 @@ describe("sendt dag er sperret ved synk", () => {
     expect(t!.updatedAt.toISOString()).toBe(d.t.updatedAt.toISOString());
   });
 
+  it("SD2c (RETUR c61e07d7): telefonen tror dagen er kladd (sendt fra web) → avvist sendtDagLaast, ikke conflict", async () => {
+    const d = await sendtDag();
+    const ny = randomUUID();
+    const [r] = await synk(
+      sedel(d, "draft", {
+        timer: [timerRad(d.t.id, { kortId: d.kortId })],
+        tillegg: [
+          { id: d.tl.id, tilleggId: TILLEGG, projectId: P, antall: 1, kortId: d.kortId },
+          { id: ny, tilleggId: TILLEGG, projectId: P, antall: 1, kortId: d.kortId },
+        ],
+      }),
+    );
+    const a = r as Avvist;
+    expect([a.resultat, a.grunn, a.feilNokkel, a.serverStatus]).toEqual(["avvist", "sendtDagLaast", "timer.feil.sendtDagLaast", "sent"]);
+    expect(await prismaTimer.sheetTillegg.findUnique({ where: { id: ny } })).toBeNull();
+    const s = await prismaTimer.dailySheet.findUnique({ where: { id: d.sheetId } });
+    expect(s!.status).toBe("sent");
+  });
+
+  it("SD1b (RETUR c61e07d7): kladd på telefonen, lik sendt dag på serveren → ok med serverens status", async () => {
+    const d = await sendtDag();
+    const [r] = await synk(sedel(d, "draft", { timer: [timerRad(d.t.id, { kortId: d.kortId })], tillegg: [{ id: d.tl.id, tilleggId: TILLEGG, projectId: P, antall: 1, kortId: d.kortId }] }));
+    expect(r!.resultat).toBe("ok");
+    expect((r as { serverData?: { status?: string } }).serverData?.status).toBe("sent");
+  });
+
   it("SD2b: endret timetall gir avvist og raden står med serverens verdi", async () => {
     const d = await sendtDag();
     const [r] = await synk(likSending(d, { timer: [timerRad(d.t.id, { kortId: d.kortId, timer: 9, tilTid: "16:00" })] }));

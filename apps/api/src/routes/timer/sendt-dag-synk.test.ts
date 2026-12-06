@@ -95,6 +95,13 @@ describe("syncBatch håndhever det web håndhever (kildevakt)", () => {
     expect(SYNK).toContain('grunn: "sendtDagLaast"');
     expect(SYNK).toContain('"timer.feil.sendtDagLaast"');
   });
+  it("RETUR c61e07d7: en sendt dag er sendtDagLaast også når telefonen tror dagen er kladd — aldri versjonskonflikt", () => {
+    // Testagenten 2026-12-06: web sendte dagen mens telefonen hadde kladd → «conflict», grå Gjenåpne.
+    expect(SYNK).not.toContain("Sedlen er sendt til attestering og venter på leder");
+    expect(SYNK).not.toMatch(/eksisterende\.status === "sent" &&\s*lokal\.status !== "sent"/);
+    // Konflikt står bare for attestert dag (accepted).
+    expect(SYNK).toContain("Sedlen er attestert og kan ikke endres");
+  });
   it("punkt 3 maskin: samme kobling som web (koblMaskinerTilJobb) før maskinvakten", () => {
     const i = SYNK.indexOf("await koblMaskinerTilJobb(tx, ctx.prismaMaskin, sedel.id,");
     expect(i).toBeGreaterThan(0);

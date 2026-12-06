@@ -3056,7 +3056,7 @@ Feltarbeider må kunne registrere maskinbruk på dagsseddel offline. Mobilen ved
 | Ny dagsseddel fra klient | Upsert via `clientUuid` |
 | Klient redigerer usynkronisert seddel | Oppdater lokalt, sync ved neste batch |
 | Klient redigerer godkjent seddel | `conflict` — godkjente sedler kan ikke endres |
-| Klient sender ny, endret eller slettet linje på en **sendt** dag (begge sendt) | `avvist` `sendtDagLaast` (`timer.feil.sendtDagLaast`), serveren skriver ingenting; linja blir liggende på telefonen til dagen gjenåpnes. Lik sending gir `ok` uten skriving; rader bare serveren har (attestantens) røres ikke. `sendtDagEndring` i `apps/api/src/services/timer/sendtDagSynk.ts` (🟡 `fix/sendt-dag-sperret-synk`, Kenneth 2026-12-06) |
+| Klient sender ny, endret eller slettet linje på en **sendt** dag — uansett telefonens status (også kladd når dagen ble sendt fra web) | `avvist` `sendtDagLaast` (`timer.feil.sendtDagLaast`) med `serverStatus: "sent"`, serveren skriver ingenting; telefonen setter dagen til sendt (`statusEtterAvvistSending`, `apps/mobile/src/utils/radStatus.ts`) og linja blir liggende til dagen gjenåpnes. Før RETUR c61e07d7 ga kladd mot sendt dag `conflict` med grå Gjenåpne. Lik sending gir `ok` med serverens status uten skriving; rader bare serveren har (attestantens) røres ikke. `sendtDagEndring` i `apps/api/src/services/timer/sendtDagSynk.ts` (🟡 `fix/sendt-dag-sperret-synk`, Kenneth 2026-12-06) |
 | Server har nyere versjon | `conflict` — bruker informeres |
 | Ny seddel for dato som allerede har en seddel (annen `clientUuid`) | `conflict`-**merge** — se Synk-identitet under |
 
