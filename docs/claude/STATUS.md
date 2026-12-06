@@ -12,6 +12,7 @@
 > - Hvis ingen av delene: kort fri beskrivelse (eller tom)
 
 **Sist oppdatert:** 2026-12-06
+- 2026-12-06 — **NY fil `vedtak-bilder.md` (+1) + Kenneths vedtak 05.–06.12 ført** (Kenneth «husk å dokumentere mine vedtak»; branch `docs/fabel`, docs-only, Fabel): `vedtak-bilder.md` — 5:4 er plassen i PDF, ikke beskjæringen (Kenneth 2026-12-05 ordrett + «ja, 5:4-plass i PDF-en» 06.12), bildearkiv/fil hele, kamera i appen direkte 5:4, kvitteringer beskjæres ikke; `vedtak-timer-web.md` Dagskort-modus pkt 2 — sletting av timerad med vare = kontrollspørsmål «Ja, slett / Nei / Flytt varen først»; H1a bestilt («Ja, bestill H1a», skjema: haken fjernet sletter raden) i `web-timeforing/4-17-attestering-del-i-l.md`, `9-rekkefolge.md` og analysen; `lokal-dev.md` § 7 PDF-motoren lokalt («ja, installer pdf motoren lokalt»).
 - 2026-12-06 — **B118 S1–S4 vedtatt, ført inn** (Kenneth «Som anbefalt»: S1 ja, S2 B, S3 «Attestert», S4 ja; rettet, ikke tilføyd; branch `docs/fabel`, docs-only, Fabel): `timer-attestering-pr-dag-spec.md` status 🟢 og § 8 Vedtak; `vedtak-timer-web.md` ny § Attestering pr. dag (pkt 1–4); BACKLOG B118 peker til specen (🟢 bestilt, o13); analysen og `mobil-timeforing-plan.md` B118-rad rettet; `mobil-timer-status.md` S7 lukket (avgjort 2026-12-04, merget `7622293e`).
 - 2026-12-06 — **NY fil `timer-attestering-pr-dag-spec.md` (+1): B118 attestering pr. dag og attesteringsrekkefølge** (Kenneth «vi må attestere pr dag … 1. prosjektleder attesterer 2. Lønnsansvarlig attesterer -> bør vi ha dette som en firmainstilling?»; branch `docs/fabel`, docs-only, Fabel, 🟡 venter på S1–S4): målt @ `af2d8a2a` — prosjektlederen attesterer allerede bare egne linjer og ser hele dagen, men web har «Attester kort»/utvalg pr. jobb og telefonen avkrysning pr. linje; ingen rekkefølge finnes. Alternativ A (pr. dag, ingen migrering), B (firmainnstilling ett/to trinn, anbefalt, én additiv kolonne), C (alltid to trinn); skisser `skisser-b118.html` + `b118-*.png`.
 - 2026-12-06 — **Kenneths svar på timer-analysen ført inn** (Kenneth «2. nei» · «3. fordeles etter tid» · «krev beskrivelse» · «dette er ok. prosjektlederen er i samme firma …» · «sperr sendt dag på mobil -> kan gjenåpne dersom timene ikke allerede er attestert -> samme på web.»; ordre fra orkestrator; rettet, ikke tilføyd; branch `docs/fabel`, docs-only, Fabel): `vedtak-timer-web.md` Dagskort-modus pkt 2 («Ingen timerad» for vare utgår), § Beskrivelse (bekreftet), § Del opp pkt 1–2 (reisen fordeles etter tid, `delForReise`), § Dagsvisningen ny pkt 8 (hele dagen innen firmaet; firma-grensen målt), § «Dagen som ikke kan avsluttes» → § Sendt dag er låst (ny pkt 1; `syncBatch` 🔴); `timer-analyse-plan-vedtak-kode.md` § 0 og radene (97 · 33 · 9); `timer-gps-helhetsplan.md` og `timer-gps-lag3-4-spec.md` (persondata-gjerdet utgår fra L4-C); `timer.md` runde 12 (markør). Tellingene er uendret.
@@ -656,11 +657,11 @@ T7-3a/b1/b2 er deployet til prod (`223afc17` på main, server-route-endringer ak
 |---|---:|
 | ✅ Verifisert mot kode | 7 |
 | ⚠️ Drift identifisert | 4 |
-| 🔄 Under arbeid | 30 |
+| 🔄 Under arbeid | 31 |
 | ❌ Ikke screenet | 21 |
 | ✔️ Ferdig brukt (lukket) | 3 |
 | 📦 Arkivert | 8 |
-| **Totalt** | **67** |
+| **Totalt** | **68** |
 
 ---
 
@@ -680,6 +681,7 @@ T7-3a/b1/b2 er deployet til prod (`223afc17` på main, server-route-endringer ak
 | dev-login-agent.md | 2026-07-06 | **Meta-fil:** Dev-only test-innlogging for agent-/simulator-testing (test-miljø) — endepunkt, header, testbrukere, sikkerhetsgrense. Indeksert i DOC-MAP. Rad tilføyd 2026-07-06 |
 | lokal-dev.md | 2026-11-26 | **Meta-fil:** Lokal dev-flate på Mac — koble til, feilsøke (`AccessDenied` = tom lokal DB, ikke OAuth), oppdatere test-data, teste nye funksjoner, hva localhost ikke dekker. **Empirisk verifisert mot maskinen** 2026-07-15 (`lsof -i :5432` → Homebrew pg16; restore kjørt → 31 brukere; login bekreftet på localhost:3100). Indeksert i DOC-MAP (4 rader) — CLAUDE.md >40k. Rad tilføyd 2026-07-15. § 7 Lokal testflate (tre `SiteDoc-lokaltest`, DB `sitedoc_lokaltest`, rutine pr. runde, melding til Kenneth, kopi-DB) tilføyd 2026-11-26 — målt mot maskinen: Postgres 17.9, PATH-binærer 16 |
 | simulator-ipv6-nordvpn.md | 2026-06-07 | **Feilsøkings-referanse:** iOS-simulator henger mot api-test — AAAA-DNS/IPv6-rotårsak (NordVPN trenger ikke kjøre). Sjekk FØR koden. Indeksert i CLAUDE.md. Rad tilføyd 2026-07-06 |
+| vedtak-bilder.md | 2026-12-06 | **Sannhetskilde:** Kenneths vedtak om bilder i rapporter og PDF på tvers av moduler: 5:4 er plassen (bildet vises helt, aldri beskåret), bildearkiv/fil hele, kamera i appen direkte 5:4, kvitteringer ubeskåret. Status 🟡 `feat/kvittering-pdf` (o13), ikke merget |
 | vedtak-timer-web.md | 2026-12-04 | **Sannhetskilde:** Kenneths vedtak for timeføringen på web, vindu for vindu, med hans ord og status pr. punkt (✅ 🟡 🔴 ❓ med fil og kodeord). Ført: retur av dag, beskrivelse på timeraden, arbeidstid i dag, Fra/Til i Bekreft dag og dagen som ikke kan avsluttes (2026-12-03); dagskort-modusens tilknytning til timeraden (2026-11-27), reisevinduet (15 punkter, målt mot develop `1e65db91`; punkt 14 og 15 er ❓). Bare orkestrator skriver vedtak; koderen endrer bare status. Indeksert i DOC-MAP. Rad tilføyd 2026-11-22 |
 
 ## ⚠️ Drift identifisert (Bunke 3A.1, 2026-04-28)

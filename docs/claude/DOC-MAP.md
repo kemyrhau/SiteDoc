@@ -35,6 +35,7 @@ sist_verifisert_mot_kode: 2026-05-16
 | Kundeønske-status endres | `STATUS-AKTUELT.md` § Kundeønsker |
 | Timer-modul spec endres | `timer.md` |
 | Timeradens livsløp (lagring, visning, sletting, synk, overtid, reise) målt — rotårsaker R1–R7 og hva som er rettet | `maaling-timerad-livslop.md` (statusseksjonen øverst føres når en R rettes) |
+| Kenneth vedtar eller snur noe om bilder i rapporter og PDF (5:4-plass, beskjæring, kamera vs fil/bildearkiv) | `vedtak-bilder.md` — bare orkestrator skriver vedtak, med Kenneths ord; teknikken står i `web.md` § Bildekomprimering og `mobil.md` § Komprimering |
 | Kenneth vedtar eller snur noe brukeren ser i timeføringen på web (ført: reisevinduet) | `vedtak-timer-web.md` — bare orkestrator skriver vedtak, med Kenneths ord; koderen endrer bare status. Punktet byttes ut, ikke stables |
 | Timeføring på web — planen endres (§ 3–10) | Fila for seksjonen i `web-timeforing/` — tabellen nederst i `web-timeforing-plan.md` sier hvilken. Indeksen (§ 0–2 og tabellen) i `web-timeforing-plan.md`. Ny seksjon = ny fil + ny rad i tabellen; ingen fil over ~80 000 tegn |
 | Timeføring på telefonen — planen for likhet med web og GPS-veien som lager kort endres | `mobil-timeforing-plan.md` (skisser i `skisser-mobil-timeforing/`; registreringsvinduene § 9). Spørsmål til Kenneth fortsetter B-serien fra `web-timeforing/8-apne-sporsmal.md` |

@@ -446,7 +446,7 @@ migrering.
 - **Før bestilling:** Kenneth leverer avtaleteksten. Fabel fyller ut tabellen over (verdi 1–10) med henvisning
   til teksten, og Kenneth godkjenner tabellen. Da kan T1 bestilles.
 
-**Migreringen** (én, i H1a; Kenneth kjører den på test og så i prod):
+**Migreringen** (én, i H1a; Kenneth kjører den på test og så i prod). **Bestilt:** Kenneth 2026-12-06 «Ja, bestill H1a»; skjemaet godkjent av orkestrator 2026-12-06 som w1 la det fram (to tabeller, ingen backfill, ekte Restrict-FK til lønnsart):
 
 - **Pakke:** `packages/db-timer`. Lønnsartene står der (HO15), og tidsrommene peker på en lønnsart. Tabeller for
   en firmamodul skal ikke inn i `packages/db`.
@@ -492,7 +492,7 @@ migrering.
   og bunnlinja bruker dagens norm. En lørdag med 10,0 t foreslås som overtid i sin helhet, med firmaets
   overtidsart. Koderen leverer skjermbilde av en dag med norm 0 før kode.
 - **Innstillingssiden** (ny del etter arbeidstiden, `:949`): «Lørdag er arbeidsdag» og «Søndag er arbeidsdag»,
-  hver med avkrysning og norm i timer. Ny rute for å lese og lagre, bare for firmaadministrator, med firmaet fra
+  hver med avkrysning og norm i timer. Fjernes haken, slettes raden for dagtypen (tom = norm 0); ingen ekstra kolonne (skjemasvar 2026-12-06). Ny rute for å lese og lagre, bare for firmaadministrator, med firmaet fra
   økta.
 - **Attesteringen** (`MT`, `AT`): normmerket mot dagens norm, og merket «Helg» eller «Helligdag» (flyttet fra
   A5).
