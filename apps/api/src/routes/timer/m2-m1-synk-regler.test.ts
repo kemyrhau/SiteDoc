@@ -45,8 +45,25 @@ describe("M1 — de fem reglene i syncBatch", () => {
     expect(SYNK).toContain('if (statusFoerITx === "returned") await nullstillReturnerte(tx, sedel.id)');
     expect(SEND).toContain("nullstillReturnerte(tx, sheet.id)");
   });
+  // Hjemmel for 2 → 3: ORDRE mobil synk (a), orkestrator 2026-12-06 (FASIT Kenneth «dersom vi har
+  // begrensede valg på et timekort, da må vi forklare hva som mangler») — prosjektavvisningen bærer også status.
   it("avvist bærer serverens status, så telefonen ikke står med «sendt»", () => {
-    expect(SYNK.match(/serverStatus: serverStatusFoer/g)?.length).toBe(2);
+    expect(SYNK.match(/serverStatus: serverStatusFoer/g)?.length).toBe(3);
+  });
+  // VAKTTEST ORDRE mobil synk (a): testagenten (Kari 06.12) — avvisningen «En rad mangler prosjekt»
+  // kom uten status, så telefonen sto med «Sendt» mens serveren hadde kladd.
+  const PROSJEKT_AVVIST =
+    /"En rad mangler prosjekt — velg prosjekt på hver rad før innsending",\s*serverStatus: serverStatusFoer,/;
+  it("prosjektavvisningen bærer serverens status, og statusen er satt før den", () => {
+    expect(SYNK).toMatch(PROSJEKT_AVVIST);
+    const satt = SYNK.indexOf("serverStatusFoer = eksisterende.status as DagsseddelStatus;");
+    expect(satt).toBeGreaterThan(-1);
+    expect(satt).toBeLessThan(SYNK.search(PROSJEKT_AVVIST));
+  });
+  it("negativkontroll: uten status i prosjektavvisningen → vakta feiler", () => {
+    const uten = SYNK.replace(/(velg prosjekt på hver rad før innsending",)\s*serverStatus: serverStatusFoer,/, "$1");
+    expect(uten).not.toBe(SYNK);
+    expect(uten).not.toMatch(PROSJEKT_AVVIST);
   });
   it("reglene kaster nokkelFeil med i18n-nøkkel", () => {
     for (const n of ["timer.feil.eldreEnnGrense", "timer.feil.manglerBeskrivelseSend", "timer.feil.fravaerOverNorm", "timer.feil.minstEnTimerRad"]) {
@@ -99,5 +116,18 @@ describe("M2 SVAR RETUR 3 — delvis attestering bumper sedelen (kilde; atferd: 
   it("sedelens updatedAt settes i samme transaksjon som linjene, uansett om dagen blir ferdig", () => {
     const ops = ATTESTER.slice(ATTESTER.indexOf("const operations = ["), ATTESTER.indexOf("await ctx.prismaTimer.$transaction(operations);"));
     expect(ops).toMatch(/ctx\.prismaTimer\.dailySheet\.updateMany\(\{\s+where: \{ id: \{ in: uniqueSheetIds \} \},\s+data: \{ updatedAt: naa \},\s+\}\)/);
+  });
+});
+
+describe("Synk (b) — pull-svaret bærer «uten prosjekt» på timerraden (målt 2026-12-06)", () => {
+  // Uten feltet lagrer telefonen raden med sedelens prosjekt (`""`) og uten_prosjekt=0
+  // (`prosjektFeltFraServer`) — en web-ført reise uten prosjekt ble en prosjektrad på telefonen.
+  const TIMER_RAD = PULL.slice(PULL.indexOf("timer: s.timer.map((t) => ({"), PULL.indexOf("tillegg: s.tillegg.map("));
+  it("timerraden i hentEndringerSiden har utenProsjekt fra databasen", () => {
+    expect(TIMER_RAD.length).toBeGreaterThan(0);
+    expect(TIMER_RAD).toContain("utenProsjekt: t.utenProsjekt,");
+  });
+  it("negativkontroll: vakten finner ikke feltet i en mapping uten det", () => {
+    expect(TIMER_RAD.replace("utenProsjekt: t.utenProsjekt,", "")).not.toContain("utenProsjekt: t.utenProsjekt,");
   });
 });

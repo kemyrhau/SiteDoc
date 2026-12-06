@@ -113,6 +113,7 @@ import {
 import { useReLesVedSynk } from "../../src/hooks/useReLesVedSynk";
 import { useFirma } from "../../src/kontekst/FirmaKontekst";
 import { formaterTimer } from "../../src/lib/tallformat";
+import { toppboksDagskort } from "../../src/utils/toppboksDagskort";
 
 /** Felt-settet `forsonDagskort` tar for en rad (uten id = ny rad). */
 type ForsonRad = {
@@ -657,6 +658,9 @@ export default function DagsseddelDetalj() {
   //    → navn via id. Mismatch = byggeplassens prosjekt ≠ sedelens prosjekt
   //    (GPS plasserte arbeider på en byggeplass under et annet prosjekt enn valgt).
   // 2) Ellers: entydig byggeplass for sedelens prosjekt (nøyaktig én i cache).
+  // Toppboksen: uten prosjekt ingen byggeplass-linje (Kenneth 2026-12-06).
+  const toppboks = toppboksDagskort(sedel?.projectId);
+
   const byggeplassInfo = useMemo(() => {
     const db = hentDatabase();
     if (!db || !sedel) return { navn: null as string | null, mismatch: null as
@@ -1033,7 +1037,7 @@ export default function DagsseddelDetalj() {
             Pil-til-høyre åpner byggeplass-velger (kun redigerbar). Byggeplass er
             sedel-nivå (én/dag); per-rad/«splitt dagen» er Beslutning 6-oppfølger. */}
         <Pressable
-          disabled={!erRedigerbar}
+          disabled={!erRedigerbar || !toppboks.visByggeplassLinje}
           onPress={() => setVisByggeplassVelger(true)}
           className="mx-4 mt-4 flex-row items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3"
         >
@@ -1042,11 +1046,14 @@ export default function DagsseddelDetalj() {
             <Text className="text-sm font-semibold text-sitedoc-primary">
               {sedelProsjektNavn}
             </Text>
-            <Text className="text-xs text-gray-600">
-              {byggeplassInfo.navn ?? t("timer.byggeplass.velg")}
-            </Text>
+            {/* Kenneth 2026-12-06 «Ja, fjern den»: uten prosjekt ingen byggeplass-linje. */}
+            {toppboks.visByggeplassLinje && (
+              <Text className="text-xs text-gray-600">
+                {byggeplassInfo.navn ?? t("timer.byggeplass.velg")}
+              </Text>
+            )}
           </View>
-          {erRedigerbar && <ChevronRight size={18} color="#1e40af" />}
+          {erRedigerbar && toppboks.visByggeplassLinje && <ChevronRight size={18} color="#1e40af" />}
         </Pressable>
 
         {/* Del 3: myk, ikke-blokkerende advisory — GPS-byggeplassen tilhører et

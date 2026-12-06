@@ -153,6 +153,56 @@ const STORAGE_KEY_SIST_SYNK = "timer_sist_synk";
  * ved hver pull, men vi lagrer ikke en separat global state — bruk
  * dagsseddel-rader som kilde).
  */
+/**
+ * Synk-retur 3 (2026-12-06): status for en lokal dag som står «sendt» + avvist, gitt serverens status.
+ * `undefined` = vet ikke (nettfeil) → urørt. `null` = serveren har ikke dagen → kladd.
+ */
+export function statusForFastlaastSending(
+  lokal: { status: string | null; syncStatus: string | null },
+  serverStatus: string | null | undefined,
+): "draft" | "returned" | null {
+  if (lokal.syncStatus !== "avvist") return null;
+  return statusEtterAvvistSending(lokal.status, serverStatus);
+}
+
+async function rettFastlaasteSendinger(klient: TrpcKlient, userId: string, tidsavbruddMs: number): Promise<void> {
+  const db = hentDatabase();
+  if (!db) return;
+  const fastlaast = db
+    .select({ id: dagsseddelLocal.id, status: dagsseddelLocal.status, syncStatus: dagsseddelLocal.syncStatus })
+    .from(dagsseddelLocal)
+    .where(
+      and(
+        eq(dagsseddelLocal.userId, userId),
+        eq(dagsseddelLocal.status, "sent"),
+        eq(dagsseddelLocal.syncStatus, "avvist"),
+      ),
+    )
+    .all();
+  for (const sedel of fastlaast) {
+    let serverStatus: string | null | undefined;
+    try {
+      const svar = await medTimeout(klient.timer.dagsseddel.hentMedId.query({ id: sedel.id }), tidsavbruddMs);
+      serverStatus = (svar as unknown as { status?: string | null }).status;
+    } catch (e) {
+      const code = (e as { data?: { code?: string } } | null)?.data?.code;
+      serverStatus = code === "NOT_FOUND" ? null : undefined;
+    }
+    const tilbake = statusForFastlaastSending(sedel, serverStatus);
+    if (!tilbake) continue;
+    db.update(dagsseddelLocal)
+      .set({ status: tilbake })
+      .where(
+        and(
+          eq(dagsseddelLocal.id, sedel.id),
+          eq(dagsseddelLocal.status, "sent"),
+          eq(dagsseddelLocal.syncStatus, "avvist"),
+        ),
+      )
+      .run();
+  }
+}
+
 function hentSistSynkronisert(userId: string): string | null {
   const db = hentDatabase();
   if (!db) return null;
@@ -1304,6 +1354,14 @@ async function kjorTimerSync(
       .all()
       .map((t) => t.radId),
   );
+
+  /* ------- Fastlåst «sendt + avvist» (synk-retur 3, 2026-12-06) ------- */
+  // En dag avvist FØR serveren sendte `serverStatus` står lokalt som «sendt» + avvist, mens
+  // serveren har kladd. Delta-pullen henter den aldri (serveren har ikke endret den), og den brede
+  // vakten under hopper over avvist. Spør serveren om disse dagene: bare HODETS status rettes
+  // (`statusEtterAvvistSending`); radene, «avvist» og feilmeldingen står, så lokalt arbeid som ikke
+  // er synket røres ikke. Selvavsluttende: etter rettingen er dagen ikke «sendt» lenger.
+  await rettFastlaasteSendinger(klient, userId, tidsavbruddMs);
 
   /* ---------------- PULL: server-endringer → lokal ---------------- */
   // Avslått sletting: sedelen kan være uendret siden forrige pull → hent alt
