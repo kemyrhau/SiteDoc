@@ -1801,8 +1801,32 @@ export function TimerRadModal({
     pauseMin: radPauseMinFor(fraTid || null, tilTid || null),
   });
 
+  // Runde 43 steg 5 (orkestrator 2026-12-06, «Mobil skal følge web»): kravet vises før «Lagre» —
+  // stjerne, rød ramme og melding — og «Lagre» er sperret til teksten er skrevet.
+  const beskrivelseKravFor = (tekst: string) =>
+    kreverBeskrivelse({
+      tekst,
+      erReise: erReiseFlagg,
+      forende,
+      nyRad: !eksisterendeRad || kreverTekst,
+      kombinasjonEndret:
+        !!eksisterendeRad &&
+        kombinasjonEndret(
+          {
+            projectId: eksisterendeRad.projectId,
+            byggeplassId: eksisterendeRad.byggeplassId ?? null,
+            ecoId: eksisterendeRad.externalCostObjectId ?? null,
+          },
+          { projectId: valgtProjectId, byggeplassId: valgtByggeplassId, ecoId: valgtEcoId },
+          sedelByggeplass,
+        ),
+    });
+  const beskrivelsePakrevd = beskrivelseKravFor("");
+  const beskrivelseMangler = beskrivelseKravFor(beskrivelse);
+
   const kanLagre =
     !dagLaast &&
+    !beskrivelseMangler &&
     !!valgtProjectId &&
     !!valgtLonnsartId &&
     !!valgtAktivitetId &&
@@ -2309,6 +2333,7 @@ export function TimerRadModal({
           <View>
             <Text className="mb-1 text-sm font-medium text-gray-700">
               {t("timer.felt.radBeskrivelse")}
+              {beskrivelsePakrevd ? " *" : ""}
             </Text>
             <TastaturTekstInput
               ref={beskrivelseRef}
@@ -2323,9 +2348,10 @@ export function TimerRadModal({
               multiline
               numberOfLines={3}
               textAlignVertical="top"
-              className={`min-h-[72px] rounded-lg border bg-white px-3 py-3 text-base text-gray-900 ${beskrivelseFeil ? "border-red-500" : "border-gray-300"}`}
+              className={`min-h-[72px] rounded-lg border bg-white px-3 py-3 text-base text-gray-900 ${beskrivelseFeil || beskrivelseMangler ? "border-red-500" : "border-gray-300"}`}
+              testID="rad-beskrivelse"
             />
-            {beskrivelseFeil && (
+            {(beskrivelseFeil || beskrivelseMangler) && (
               <Text className="mt-1 text-sm text-red-600">
                 {t("timer.feil.beskrivelsePaakrevd")}
               </Text>
@@ -2485,7 +2511,7 @@ export function TimerRadModal({
           {feil && <Text className="text-sm text-red-600">{feil}</Text>}
 
           {!lesemodus && (
-          <KnappMedForklaring sperret={!kanLagre} forklaring={t("sperret.timerRad")}>
+          <KnappMedForklaring sperret={!kanLagre} forklaring={beskrivelseMangler ? t("sperret.beskrivelse") : t("sperret.timerRad")}>
             <Pressable
               onPress={() => lagre(autoOvertidForslag ?? undefined)}
               disabled={!kanLagre}
