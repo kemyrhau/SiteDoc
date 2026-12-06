@@ -328,3 +328,40 @@ describe("VAKTTEST 2026-11-30 (Kenneth: «b») — KØ V5: «Valgfritt»-tillegg
     expect(kall("oppdaterTilleggRad")).not.toHaveProperty("projectId");
   });
 });
+
+describe("VAKTTEST 2026-12-06 (Kenneth: «På en kursdag står kost og losji på kursraden eller på kursreisen, begge uten prosjekt») — «Legg til» på «Uten prosjekt»", () => {
+  // Gruppen «Uten prosjekt» åpner velgeren med prosjekt null. Før: tom tilleggsliste (RETUR 4 R9),
+  // bare utlegg — kost og losji kunne ikke føres på kursreisen. Nå: tillegg med prosjektkrav «ingen».
+  const leggTilUten = () => {
+    const knapper = screen.queryAllByRole("button", { name: /timer.detalj.leggTil/ });
+    fireEvent.click(knapper[knapper.length - 1]!);
+  };
+  function rendreMedReiseOgTyper() {
+    rendre({ medProsjektType: true });
+    cleanup();
+    h.data = {
+      ...h.data,
+      "timer.dagsseddel.hentMedId": { ...(h.data["timer.dagsseddel.hentMedId"] as Rad), timer: [...DAG7_SEDEL.timer, RU, FR] },
+    };
+    return render(<Side />);
+  }
+
+  it("menyen viser «Ingen»-tillegget, ikke «Prosjekt»-typen, og det lagres på kursreisen uten prosjekt", () => {
+    rendreMedReiseOgTyper();
+    leggTilUten();
+    expect(within(dialog()).queryByText("Smusstillegg")).not.toBeNull();
+    expect(within(dialog()).queryByText("Diett")).toBeNull();
+    fireEvent.click(within(dialog()).getByText("Smusstillegg"));
+    expect(prosjekt()!.value).toBe("");
+    expect(velger()!.value).toBe("ru1");
+    fireEvent.click(lagre());
+    expect(kall("tilfoyTilleggRad")).toMatchObject({ projectId: null, utenProsjekt: true, sheetTimerId: "ru1" });
+  });
+
+  it("negativkontroll: «Legg til» på prosjektgruppen viser fortsatt begge typene", () => {
+    rendreMedReiseOgTyper();
+    fireEvent.click(screen.queryAllByRole("button", { name: /timer.detalj.leggTil/ })[0]!);
+    expect(within(dialog()).queryByText("Smusstillegg")).not.toBeNull();
+    expect(within(dialog()).queryByText("Diett")).not.toBeNull();
+  });
+});

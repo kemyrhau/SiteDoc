@@ -8003,8 +8003,9 @@ function LeggTilVelger({
     projectId: projectId ?? undefined,
     organizationId: sedelFirmaId,
   });
-  // RETUR 4 R9: uten prosjekt føres bare utlegg (på reisen) her. Et «Valgfritt»-tillegg føres uten
-  // prosjekt fra dagskortets tilleggsvindu, der det også kan kobles til reisen (KØ V5).
+  // Uten prosjekt (gruppen «Uten prosjekt», kursreisen): utlegg og tillegg med prosjektkrav «ingen».
+  // Kenneth 2026-12-06: «På en kursdag står kost og losji på kursraden eller på kursreisen, begge uten
+  // prosjekt.» Erstatter RETUR 4 R9 (bare utlegg). Tilleggsvinduet kobler tillegget til reisen (KØ V5).
   const utenProsjekt = projectId === null;
 
   // Flat sekvens av valgbare rader (markøren indekserer disse; deaktiverte
@@ -8020,8 +8021,8 @@ function LeggTilVelger({
   };
   type Valg = TilleggValg | UtleggValg;
 
-  const tilleggRader: TilleggValg[] = (utenProsjekt || gruppe === "utlegg" ? [] : (tilleggKatalog ?? []))
-    .filter((x) => x.aktiv)
+  const tilleggRader: TilleggValg[] = (gruppe === "utlegg" ? [] : (tilleggKatalog ?? []))
+    .filter((x) => x.aktiv && (!utenProsjekt || tilleggKanStaaUtenProsjekt(x.prosjektkrav)))
     .map((x) => ({
       kind: "tillegg" as const,
       id: x.id,
