@@ -112,17 +112,17 @@ const UTEN = { ...DAG7_SEDEL.tillegg[0]!, projectId: null, utenProsjekt: true, b
 afterEach(cleanup);
 
 describe("VAKTTEST 2026-11-29 (Kenneth: «direkte valg, som for reise») — typen «Ingen» i dagskortets vindu", () => {
-  it("nytt tillegg: står uten prosjekt, uten byggeplass og timerad; sendes uten prosjekt", () => {
+  // Omskrevet med hjemmel 2026-12-06 (Kenneth: «kurs er også en timerad» · «ja»: «Hvert tillegg står
+  // på en timerad»): uten timerad uten prosjekt på dagen sier vinduet hva som mangler, og Lagre sperres.
+  it("nytt tillegg: står uten prosjekt, uten byggeplass; uten kurs/reise uten prosjekt sperres Lagre (2026-12-06)", () => {
     rendre();
     nyttTillegg();
     expect(prosjekt()!.value).toBe("");
     expect(within(dialog()).getByTestId("tillegg-uten-prosjekt").textContent).toBe("timer.tillegg.utenProsjektTekst");
-    expect(within(dialog()).queryByTestId("timerad-velger")).toBeNull();
-    expect(lagre().disabled).toBe(false);
+    expect(within(dialog()).getByTestId("timerad-pakrevd-ingen").textContent).toBe("timer.tillegg.timeradPaakrevdUtenProsjekt");
+    expect(lagre().disabled).toBe(true);
     fireEvent.click(lagre());
-    expect(kall("tilfoyTilleggRad")).toMatchObject({ projectId: null, utenProsjekt: true, tilleggId: "ti1", fraDagskort: true });
-    expect(kall("tilfoyTilleggRad")).not.toHaveProperty("byggeplassId");
-    expect(kall("tilfoyTilleggRad")).not.toHaveProperty("sheetTimerId");
+    expect(kall("tilfoyTilleggRad")).toBeUndefined();
   });
 
   it("nytt tillegg: velges et prosjekt, kommer byggeplass og timerad tilbake og prosjektet sendes", () => {
@@ -136,22 +136,28 @@ describe("VAKTTEST 2026-11-29 (Kenneth: «direkte valg, som for reise») — typ
     expect(kall("tilfoyTilleggRad")).not.toHaveProperty("utenProsjekt");
   });
 
-  it("redigering: et tillegg med prosjekt settes uten prosjekt", () => {
-    rendre();
+  // Omskrevet med hjemmel 2026-12-06: uten prosjekt velges kursraden eller kursreisen.
+  it("redigering: et tillegg med prosjekt settes uten prosjekt, på kursraden (2026-12-06)", () => {
+    rendreMedReise();
     redigerTillegg();
     expect(prosjekt()!.value).toBe("p1");
     fireEvent.change(prosjekt()!, { target: { value: "" } });
+    fireEvent.change(velger()!, { target: { value: "fr1" } });
     fireEvent.click(lagre());
-    expect(kall("oppdaterTilleggRad")).toMatchObject({ id: "t1", projectId: null, fraDagskort: true });
+    expect(kall("oppdaterTilleggRad")).toMatchObject({ id: "t1", projectId: null, fraDagskort: true, sheetTimerId: "fr1" });
   });
 
-  it("redigering: et tillegg uten prosjekt får et prosjekt", () => {
+  // Kenneth 2026-12-06: et tillegg som får prosjekt, føres mot en timerad i prosjektet.
+  it("redigering: et tillegg uten prosjekt får et prosjekt og en timerad (2026-12-06)", () => {
     rendre({ tillegg: [UTEN] });
     redigerTillegg();
     expect(prosjekt()!.value).toBe("");
     fireEvent.change(prosjekt()!, { target: { value: "p1" } });
+    expect(lagre().disabled).toBe(true);
+    const v = within(dialog()).getByTestId("timerad-velger") as HTMLSelectElement;
+    fireEvent.change(v, { target: { value: v.options[1]!.value } });
     fireEvent.click(lagre());
-    expect(kall("oppdaterTilleggRad")).toMatchObject({ id: "t1", projectId: "p1", byggeplassId: "b1", fraDagskort: true });
+    expect(kall("oppdaterTilleggRad")).toMatchObject({ id: "t1", projectId: "p1", fraDagskort: true, sheetTimerId: v.options[1]!.value });
   });
 
   it("redigering uten prosjektbytte sender ikke prosjektet", () => {
@@ -220,6 +226,9 @@ describe("VAKTTEST 2026-11-29 — negativkontroll: «Prosjekt»-typen og prosjek
     expect(lagre().disabled).toBe(false); // står som lagret — ingen endring av prosjektet
     expect(Array.from(prosjekt()!.options).map((o) => o.value)).toContain("");
     fireEvent.change(prosjekt()!, { target: { value: "p1" } });
+    // Kenneth 2026-12-06: med prosjekt kreves også en timerad.
+    const v = within(dialog()).getByTestId("timerad-velger") as HTMLSelectElement;
+    fireEvent.change(v, { target: { value: v.options[1]!.value } });
     fireEvent.click(lagre());
     expect(kall("oppdaterTilleggRad")).toMatchObject({ projectId: "p1" });
   });
@@ -278,14 +287,34 @@ const velger = () => within(dialog()).queryByTestId("timerad-velger") as HTMLSel
 const valg = () => Array.from(velger()!.querySelectorAll("option")).map((o) => o.value);
 
 describe("VAKTTEST 2026-11-30 (Kenneth: «b») — KØ V5: «Valgfritt»-tillegg uten prosjekt kobles til reisen", () => {
-  it("nytt tillegg uten prosjekt: velgeren viser bare reisen uten prosjekt (ikke fravær), «Ingen timerad» er forvalgt", () => {
+  // Omskrevet med hjemmel 2026-12-06 (Kenneth: «kurs er også en timerad» · «ja»): velgeren viser
+  // reisen og kursraden uten prosjekt; «Ingen timerad» finnes ikke lenger, en timerad er forvalgt.
+  it("nytt tillegg uten prosjekt: velgeren viser kursreisen og kursraden, og en timerad er forvalgt (2026-12-06)", () => {
     rendreMedReise();
     nyttTillegg();
     expect(prosjekt()!.value).toBe("");
-    expect(valg()).toEqual(["", "ru1"]);
-    expect(velger()!.value).toBe("");
+    expect([...valg()].sort()).toEqual(["", "fr1", "ru1"]);
+    expect(velger()!.options[0]!.textContent).toBe("timer.vare.velgTimerad");
+    expect(["ru1", "fr1"]).toContain(velger()!.value);
     fireEvent.click(lagre());
-    expect(kall("tilfoyTilleggRad")).toMatchObject({ projectId: null, utenProsjekt: true, sheetTimerId: null });
+    expect(kall("tilfoyTilleggRad")).toMatchObject({ projectId: null, utenProsjekt: true, sheetTimerId: velger()!.value });
+  });
+
+  it("VAKTTEST 2026-12-06: kost uten prosjekt på kursraden sendes med kursraden", () => {
+    rendreMedReise();
+    nyttTillegg();
+    fireEvent.change(velger()!, { target: { value: "fr1" } });
+    fireEvent.click(lagre());
+    expect(kall("tilfoyTilleggRad")).toMatchObject({ projectId: null, utenProsjekt: true, sheetTimerId: "fr1" });
+  });
+
+  it("VAKTTEST 2026-12-06: kost uten rad — «Velg timerad» sperrer Lagre", () => {
+    rendreMedReise();
+    nyttTillegg();
+    fireEvent.change(velger()!, { target: { value: "" } });
+    expect(lagre().disabled).toBe(true);
+    fireEvent.click(lagre());
+    expect(kall("tilfoyTilleggRad")).toBeUndefined();
   });
 
   it("valgt reise sendes som timerad", () => {

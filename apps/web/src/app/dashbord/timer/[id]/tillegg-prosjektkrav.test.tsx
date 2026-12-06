@@ -148,15 +148,19 @@ describe("VAKTTEST 2026-11-28 (Kenneth: «Andre trenger prosjekt og timerad») �
     expect(lagre().disabled).toBe(true);
   });
 
-  it("«Prosjekt» (forvalg): som runde 11 — Lagre åpent uten timerad, ingen merking", () => {
+  // Kenneth 2026-12-06 («Et tillegg som hører til et prosjekt, kan ikke stå uten jobb») opphever
+  // runde 11 for «Prosjekt»-typen i dagskortet: timeraden er påkrevd også her.
+  it("«Prosjekt» (2026-12-06): siste timerad forvalgt og merket påkrevd; uten timerad er Lagre sperret", () => {
     rendre();
     nyttTillegg();
-    expect(velger().value).toBe("");
-    expect(within(dialog()).queryByTestId("timerad-pakrevd")).toBeNull();
-    expect(stjerne()).toBeNull();
+    expect(velger().value).not.toBe("");
+    expect(stjerne()).not.toBeNull();
     expect(lagre().disabled).toBe(false);
+    fireEvent.change(velger(), { target: { value: "" } });
+    expect(within(dialog()).getByTestId("timerad-pakrevd")).toBeTruthy();
+    expect(lagre().disabled).toBe(true);
     fireEvent.click(lagre());
-    expect(tilfoy()).toMatchObject({ projectId: "p1", tilleggId: "ti1", sheetTimerId: null, fraDagskort: true });
+    expect(tilfoy()).toBeUndefined();
   });
 });
 

@@ -57,6 +57,13 @@ import {
 } from "../../services/timer/kortId";
 import { krevIngenVarePaaTimerad } from "../../services/timer/vareTimerad";
 import {
+  krevIngenTilleggPaaTimerad,
+  krevTimeradForTillegg,
+  koblingUgyldig,
+  krevTimeradVedTilleggOppdatering,
+  tilleggPaaTimerader,
+} from "../../services/timer/tilleggTimerad";
+import {
   byggHistorikkPost,
   byggSlettePost,
   lesVarerForSpor,
@@ -4056,6 +4063,9 @@ async function tilfoyTilleggUtenProsjekt(
     sheetTimerId: input.sheetTimerId,
     sheetId: input.sheetId,
   });
+  // Kenneth 2026-12-06 («kurs er også en timerad» · «ja»): også uten prosjekt står tillegget på en
+  // timerad — kursraden eller kursreisen (validert over). Ingen timerad avvises i dagskort-firma.
+  await krevTimeradForTillegg(sheet.organizationId, input);
   const kortKontekst = await lastSedelKortKontekst(ctx.prismaTimer, input.sheetId);
   const [rad] = await ctx.prismaTimer.$transaction([
     ctx.prismaTimer.sheetTillegg.create({
@@ -4066,7 +4076,7 @@ async function tilfoyTilleggUtenProsjekt(
         tilleggId: input.tilleggId,
         antall: input.antall,
         kommentar: input.kommentar ?? null,
-        // KØ V5: koblet til en reise uten prosjekt (validert over), ellers ingen timerad.
+        // KØ V5 + 2026-12-06: koblet til en timerad uten prosjekt (validert over).
         sheetTimerId: input.sheetTimerId ?? null,
       },
     }),
@@ -4198,19 +4208,20 @@ async function sikreTimeradKoblingEtterSync(
   });
   const timerFor = new Map(timer.map((t) => [t.id, t]));
   // RETUR 4 R9: et utlegg uten prosjekt er gyldig bare på en reise uten prosjekt (ikke fravær).
-  const ugyldig = (r: { sheetTimerId: string | null; projectId: string | null }) => {
-    const t = r.sheetTimerId ? timerFor.get(r.sheetTimerId) : undefined;
-    if (!t || t.projectId !== r.projectId) return true;
-    return r.projectId === null && !(t.erReise && t.utenProsjekt);
-  };
+  // Kenneth 2026-12-06 («kurs er også en timerad»): et tillegg uten prosjekt står på enhver timerad
+  // uten prosjekt — kursraden eller kursreisen — og beholder koblingen gjennom telefonens synk.
+  const ugyldigTillegg = (r: { sheetTimerId: string | null; projectId: string | null }) =>
+    koblingUgyldig(r, r.sheetTimerId ? timerFor.get(r.sheetTimerId) : undefined, "tillegg");
+  const ugyldig = (r: { sheetTimerId: string | null; projectId: string | null }) =>
+    koblingUgyldig(r, r.sheetTimerId ? timerFor.get(r.sheetTimerId) : undefined, "utlegg");
   const oppgitt = new Set(oppgitte);
-  if ([...tillegg, ...utlegg].some((r) => oppgitt.has(r.id) && ugyldig(r))) {
+  if (tillegg.some((r) => oppgitt.has(r.id) && ugyldigTillegg(r)) || utlegg.some((r) => oppgitt.has(r.id) && ugyldig(r))) {
     throw new TRPCError({
       code: "BAD_REQUEST",
       message: "Tillegg og utlegg kan bare stå på en timerad i samme prosjekt på denne dagsseddelen.",
     });
   }
-  const nullTillegg = tillegg.filter(ugyldig).map((r) => r.id);
+  const nullTillegg = tillegg.filter(ugyldigTillegg).map((r) => r.id);
   const nullUtlegg = utlegg.filter(ugyldig).map((r) => r.id);
   if (nullTillegg.length > 0) {
     await tx.sheetTillegg.updateMany({ where: { id: { in: nullTillegg } }, data: { sheetTimerId: null } });
@@ -6129,6 +6140,15 @@ async function utforRedigerSedelRader(
   const slettedeTimerIder = plan.timer.slett.map((r) => r.id);
   // Svar 3 (2026-12-06): timerad med vare slettes ikke i dagskort-modus — «Flytt varen først».
   await krevIngenVarePaaTimerad(sheet.organizationId, sheet.id, slettedeTimerIder);
+  // Kenneth 2026-12-06: tillegg med prosjekt på en timerad som slettes — med mindre tillegget
+  // slettes i samme plan.
+  await krevIngenTilleggPaaTimerad(
+    ctx.prismaTimer,
+    sheet.organizationId,
+    sheet.id,
+    slettedeTimerIder,
+    plan.tillegg.slett.map((r) => r.id),
+  );
   await ctx.prismaTimer.$transaction(async (tx) => {
     const maskinFoer = await lesMaskinJobbTilstand(tx, ctx.prismaMaskin, sheet.id);
     // F4-1d: oppdater sedelen ALLTID (ikke bare ved pause-endring) — ellers
@@ -8275,6 +8295,9 @@ export const dagsseddelRouter = router({
         // Kenneth 2026-12-06 («nå slettes varen som er registrert -> ja/nei -> flytt varen først»):
         // arbeideren har svart «Ja, slett» på kontrollspørsmålet som lister varene på raden.
         slettVarer: z.boolean().optional(),
+        // Kenneth 2026-12-06 («ja»: «Sletter du jobben, spør modalen om tillegget skal slettes eller
+        // flyttes, som for vare»): arbeideren har svart «Ja, slett» på spørsmålet som lister tilleggene.
+        slettTillegg: z.boolean().optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -8309,6 +8332,12 @@ export const dagsseddelRouter = router({
       }
       if (!input.slettVarer) await krevIngenVarePaaTimerad(sheet.organizationId, rad.sheetId, [rad.id]);
       const vareIder = varerSomSlettes.map((v) => v.id);
+      // Kenneth 2026-12-06: tillegg med prosjekt på raden slettes bare med bekreftelse (`slettTillegg`);
+      // uten avvises slettingen i dagskort-firma. Attestert tillegg slettes aldri (W-B93).
+      const tilleggSomSlettes = input.slettTillegg ? await tilleggPaaTimerader(ctx.prismaTimer, rad.sheetId, [rad.id]) : [];
+      krevIkkeLaast(tilleggSomSlettes);
+      if (!input.slettTillegg) await krevIngenTilleggPaaTimerad(ctx.prismaTimer, sheet.organizationId, rad.sheetId, [rad.id]);
+      const tilleggIder = tilleggSomSlettes.map((x) => x.id);
 
       // Ordre d2c-1 (R24): maskiner som krever raden, slettes bare etter bekreftelse
       // som navngir dem. Døgn-maskiner og varer blir stående uten kobling.
@@ -8336,6 +8365,7 @@ export const dagsseddelRouter = router({
             data: [
               byggSlettePost("timer", rad, ctx.userId, ved),
               ...slettesMaskin.map((m) => byggSlettePost("maskin", m, ctx.userId, ved)),
+              ...tilleggSomSlettes.map((x) => byggSlettePost("tillegg", x, ctx.userId, ved)),
             ],
           });
         }
@@ -8355,7 +8385,12 @@ export const dagsseddelRouter = router({
           }
           await tx.$executeRaw`DELETE FROM "varelager"."vareforbruk" WHERE "id" = ANY(${vareIder})`;
         }
-        // Runde 6: tillegg og utlegg på raden står, uten kobling.
+        // Bekreftede tillegg slettes med raden (vedlegg først, som `fjernTilleggRad`).
+        if (tilleggIder.length > 0) {
+          await tx.sheetTilleggVedlegg.deleteMany({ where: { sheetTilleggId: { in: tilleggIder } } });
+          await tx.sheetTillegg.deleteMany({ where: { id: { in: tilleggIder } } });
+        }
+        // Runde 6: tillegg og utlegg på raden står, uten kobling (prosjektkort-modus, tillegg uten prosjekt).
         await nullTilleggUtleggKobling(tx, rad.sheetId, [input.id]);
         const s = await tx.sheetTimer.delete({ where: { id: input.id } });
         await synkroniserHodePause(tx, rad.sheetId);
@@ -9108,6 +9143,7 @@ export const dagsseddelRouter = router({
           }
           // Svar 3 (2026-12-06): timerad med vare slettes ikke i dagskort-modus — «Flytt varen først».
           await krevIngenVarePaaTimerad(sheet.organizationId, input.sheetId, input.slettinger);
+          await krevIngenTilleggPaaTimerad(tx, sheet.organizationId, input.sheetId, input.slettinger);
           await nullTilleggUtleggKobling(tx, input.sheetId, input.slettinger);
           await tx.sheetTimer.deleteMany({
             where: { sheetId: input.sheetId, id: { in: input.slettinger } },
@@ -9424,6 +9460,9 @@ export const dagsseddelRouter = router({
       await krevByggeplasserIProsjekt([input]);
       await krevEcoerIProsjekt([input], sheet.organizationId);
       await krevTimeradVedFoering(ctx.prismaTimer, input, "Tillegget");
+      // Kenneth 2026-12-06 («kost -> ingen timerad -> skal ikke være lov» · «kurs er også en
+      // timerad» · «ja»): i dagskort-firma står hvert tillegg på en timerad.
+      await krevTimeradForTillegg(sheet.organizationId, input);
       // V2 (vedtak punkt 10): «Prosjekt og timerad» står på timeradens byggeplass, ikke klientens.
       // Timeraden er validert i samme prosjekt over, så byggeplassen hører til prosjektet.
       const arvetBp = await byggeplassForTimeradTillegg(ctx.prismaTimer, input.tilleggId, input.sheetTimerId);
@@ -9602,6 +9641,13 @@ export const dagsseddelRouter = router({
         tilleggId: nyTypeId,
         sheetTimerId: input.sheetTimerId !== undefined ? input.sheetTimerId : rad.sheetTimerId,
         fraDagskort: input.fraDagskort,
+      });
+      // Kenneth 2026-12-06: et tillegg (med eller uten prosjekt) kobles ikke fra timeraden og bytter
+      // ikke prosjekt uten ny timerad i dagskort-firma. Et eldre tillegg uten timerad kan fortsatt rettes.
+      await krevTimeradVedTilleggOppdatering(sheet.organizationId, {
+        sheetTimerId: input.sheetTimerId !== undefined ? input.sheetTimerId : rad.sheetTimerId,
+        varKoblet: rad.sheetTimerId != null,
+        prosjektEndres,
       });
       // V2 (vedtak punkt 10): «Prosjekt og timerad» står på timeradens byggeplass, ikke klientens.
       const arvetBp = await byggeplassForTimeradTillegg(
@@ -15234,6 +15280,8 @@ export const dagsseddelRouter = router({
               if (slettTimer.length > 0) {
                 // Svar 3 (2026-12-06): timerad med vare slettes ikke i dagskort-modus — «Flytt varen først».
                 await krevIngenVarePaaTimerad(orgId, sedel.id, slettTimer);
+                // Kenneth 2026-12-06: telefonen sletter tillegget i samme batch, ellers avvises det.
+                await krevIngenTilleggPaaTimerad(tx, orgId, sedel.id, slettTimer, slettTillegg);
                 await nullTilleggUtleggKobling(tx, sedel.id, slettTimer);
                 await tx.sheetTimer.deleteMany({
                   where: { sheetId: sedel.id, id: { in: slettTimer } },

@@ -95,12 +95,19 @@ export function TimeradVelger({
   valg,
   pakrevd = false,
   pakrevdTekst,
+  ingenTekst,
 }: {
   valg: ReturnType<typeof useTimeradValg>;
   /** Vedtak punkt 10: tilleggstypen føres mot en timerad — feltet merkes og forklares. */
   pakrevd?: boolean;
   /** RETUR 4 R9: utlegg uten prosjekt forklarer kravet selv (reise uten prosjekt), ikke tilleggets tekst. */
   pakrevdTekst?: string;
+  /**
+   * Kenneth 2026-12-06 («Forsvinner: tillegg under «Ingen timerad»»): tillegg med prosjekt i
+   * dagskortet har ikke «Ingen timerad» som valg — den tomme linja heter «Velg timerad» (ny rad)
+   * eller «Mangler timerad» (eldre rad uten timerad). Utelatt = som før.
+   */
+  ingenTekst?: string;
 }) {
   const { t } = useTranslation();
   if (!valg.aktiv) {
@@ -124,7 +131,7 @@ export function TimeradVelger({
         className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
         data-testid="timerad-velger"
       >
-        <option value="">{t("timer.timeradValg.ingen")}</option>
+        <option value="">{ingenTekst ?? t("timer.timeradValg.ingen")}</option>
         {valg.rader.map((r) => {
           const v = { fra: r.fraTid ?? "", til: r.tilTid ?? "", timer: tilTall(r.timer) };
           return (

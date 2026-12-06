@@ -35,14 +35,16 @@ export type TilleggUtenProsjektGrunn = "tilleggUtenProsjektKreverIngen" | "tille
 export const TILLEGG_UTEN_PROSJEKT_MELDING: Record<TilleggUtenProsjektGrunn, string> = {
   tilleggUtenProsjektKreverIngen: "Dette tillegget føres mot et prosjekt. Velg prosjektet det hører til.",
   tilleggUtenProsjektMedKnytning:
-    "Et tillegg uten prosjekt kan ikke ha byggeplass eller underprosjekt, og kan bare kobles til en reise uten prosjekt.",
+    "Et tillegg uten prosjekt kan ikke ha byggeplass eller underprosjekt, og kan bare stå på en timerad uten prosjekt (kurs eller reise).",
 };
 
 /**
  * Leveranse B: et tillegg uten prosjekt er gyldig bare for typen «Valgfritt» (`ingen`), og uten
  * byggeplass og underprosjekt (CHECK `sheet_tillegg_uten_prosjekt_chk`). KØ V5 (Kenneth 2026-11-30:
  * «b»): en timerad er tillatt bare når den er en reise uten prosjekt (`timerad`, slått opp av
- * kalleren; utelatt = ukjent → avvises). Et tillegg med prosjekt er alltid gyldig her.
+ * kalleren; utelatt = ukjent → avvises). Kenneth 2026-12-06 («kurs er også en timerad» · «ja»): også
+ * en kursrad — enhver timerad uten prosjekt (reise eller fravær-art). Et tillegg med prosjekt er
+ * alltid gyldig her.
  * Returnerer grunnen, eller null.
  */
 export function validerTilleggUtenProsjekt(
@@ -58,7 +60,7 @@ export function validerTilleggUtenProsjekt(
   if (!rad.utenProsjekt) return null;
   if (!tilleggKanStaaUtenProsjekt(prosjektkrav)) return "tilleggUtenProsjektKreverIngen";
   if (rad.byggeplassId || rad.externalCostObjectId) return "tilleggUtenProsjektMedKnytning";
-  if (rad.sheetTimerId && !(timerad?.erReise && timerad.utenProsjekt)) return "tilleggUtenProsjektMedKnytning";
+  if (rad.sheetTimerId && !timerad?.utenProsjekt) return "tilleggUtenProsjektMedKnytning";
   return null;
 }
 

@@ -53,9 +53,11 @@ describe("VAKTTEST 2026-11-30 (Kenneth: «ja», «b») — KØ V5: «Valgfritt»
   it("uten prosjekt kan tillegget kobles til en reise uten prosjekt", () => {
     expect(validerTilleggUtenProsjekt({ utenProsjekt: true, sheetTimerId: "r" }, "ingen", reiseUten)).toBeNull();
   });
-  it("timerad som ikke er en reise uten prosjekt avvises fortsatt (fravær, arbeid, ukjent)", () => {
+  // Omskrevet med hjemmel 2026-12-06 (Kenneth: «kurs er også en timerad» · «ja»): kursraden (fravær-art
+  // uten prosjekt) er nå gyldig — se VAKTTEST 2026-12-06 under. Timerad med prosjekt og ukjent avvises fortsatt.
+  it("timerad som ikke er uten prosjekt avvises fortsatt (arbeid, reise med prosjekt, ukjent)", () => {
     const k = { utenProsjekt: true, sheetTimerId: "t" };
-    expect(validerTilleggUtenProsjekt(k, "ingen", { erReise: false, utenProsjekt: true })).toBe("tilleggUtenProsjektMedKnytning");
+    expect(validerTilleggUtenProsjekt(k, "ingen", { erReise: false, utenProsjekt: false })).toBe("tilleggUtenProsjektMedKnytning");
     expect(validerTilleggUtenProsjekt(k, "ingen", { erReise: true, utenProsjekt: false })).toBe("tilleggUtenProsjektMedKnytning");
     expect(validerTilleggUtenProsjekt(k, "ingen", null)).toBe("tilleggUtenProsjektMedKnytning");
   });
@@ -70,5 +72,18 @@ describe("VAKTTEST 2026-11-30 (Kenneth: «ja», «b») — KØ V5: «Valgfritt»
       { prosjektkrav: "prosjekt" },
     ]);
     expect(tilleggSomSperrerUtenProsjekt([{ prosjektkrav: "prosjekt_og_timerad" }, { prosjektkrav: null }])).toHaveLength(2);
+  });
+});
+
+describe("VAKTTEST 2026-12-06 (Kenneth: «kurs er også en timerad» · «ja»: «På en kursdag står kost og losji på kursraden eller på kursreisen, begge uten prosjekt»)", () => {
+  it("kost uten prosjekt på kursraden (timerad uten prosjekt, fravær-art) er gyldig", () => {
+    expect(
+      validerTilleggUtenProsjekt({ utenProsjekt: true, sheetTimerId: "kurs" }, "ingen", { erReise: false, utenProsjekt: true }),
+    ).toBeNull();
+  });
+  it("losji uten prosjekt på kursreisen er gyldig (KØ V5 står)", () => {
+    expect(
+      validerTilleggUtenProsjekt({ utenProsjekt: true, sheetTimerId: "reise" }, "ingen", { erReise: true, utenProsjekt: true }),
+    ).toBeNull();
   });
 });
