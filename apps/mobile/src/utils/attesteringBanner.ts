@@ -19,6 +19,10 @@ export function attesteringBanner(
   if (sedelStatus === "returned") {
     return { nokkel: "timer.attestering.container.tilRetting", verdier: {}, tone: "graa" };
   }
+  // B118 leveranse 2 (to trinn): sendt dag med alle linjer attestert venter på lønnsansvarlig.
+  if (sedelStatus === "sent" && tall.pending === 0 && tall.returnert === 0 && tall.attestert > 0) {
+    return { nokkel: "timer.attestering.container.klarForLonn", verdier: {}, tone: "gronn" };
+  }
   if (tall.pending === 0) {
     return {
       nokkel: "timer.attestering.container.alleBehandlet",
@@ -34,4 +38,19 @@ export function attesteringBanner(
     };
   }
   return { nokkel: "timer.attestering.container.pending", verdier: { total: tall.total }, tone: "graa" };
+}
+
+/**
+ * «Attester dagen» (B118): dagen ligger hos attestanten og har ventende linjer — eller den står
+ * «Klar for lønn» og brukeren er lønnsansvarlig (leveranse 2, to trinn). Serveren avgjør retten
+ * (`attesterDager`); `lonnsansvarlig` kommer fra `hentForAttestering`.
+ */
+export function kanAttestereDagen(
+  sedelStatus: string | null | undefined,
+  tall: { pending: number; attestert: number; returnert: number; total: number },
+  bruker: { egneTimer: boolean; lonnsansvarlig: boolean },
+): boolean {
+  if (sedelStatus !== "sent" || bruker.egneTimer) return false;
+  if (tall.pending > 0) return true;
+  return bruker.lonnsansvarlig && tall.returnert === 0 && tall.attestert > 0;
 }

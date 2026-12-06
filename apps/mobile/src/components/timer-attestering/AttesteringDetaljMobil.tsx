@@ -9,7 +9,7 @@ import { AttesteringRad } from "./AttesteringRad";
 import { ReturnerModal } from "./ReturnerModal";
 import { isoTidspunktTilHHMM, formatNorskDato } from "../../utils/dato";
 import { prosjektVisningsnavn } from "../../utils/prosjektNavn";
-import { attesteringBanner } from "../../utils/attesteringBanner";
+import { attesteringBanner, kanAttestereDagen } from "../../utils/attesteringBanner";
 import { attestertMerke } from "../../utils/attestertMerke";
 
 type RadBase = {
@@ -100,7 +100,8 @@ export function AttesteringDetaljMobil({
     return { total, attestert, returnert, pending: total - attestert - returnert };
   }, [timerRader, tilleggRader, maskinRader]);
 
-  const kanHandle = sheet?.status === "sent" && !egneTimer && counters.pending > 0;
+  // B118 leveranse 2: lønnsansvarlig attesterer også en «Klar for lønn»-dag (to trinn).
+  const kanHandle = kanAttestereDagen(sheet?.status, counters, { egneTimer, lonnsansvarlig: sheet?.lonnsansvarlig === true });
   // R33-L del B: retur gjelder hele dagen og avhenger ikke av avkryssingen — serveren krever
   // minst én ventende linje (og attestrett på minst én av dem).
   const kanReturnere = sheet?.status === "sent" && counters.pending > 0;
