@@ -106,9 +106,33 @@ describe("VAKTTEST 2026-12-06 — dagskort", () => {
     rendre({ sedel: { timer: [] } });
     expect(grunn("send-sperre")).toBe("sperret.minstEnRad");
   });
+  // TILLEGG runde 45 steg 2: dag #7 r2 mangler «Hva gjorde du?» og gir nå lenke — negativkontrollen
+  // bruker en dag der alle rader har tekst.
+  const alleMedTekst = () => DAG7_SEDEL.timer.map((r) => ({ ...r, beskrivelse: r.beskrivelse ?? "Graving" }));
   it("negativkontroll: dagen har timerader → ingen grunn ved «Send»", () => {
-    rendre();
+    rendre({ sedel: { timer: alleMedTekst() } });
     expect(grunn("send-sperre")).toBeNull();
+  });
+
+  it("runde 45 steg 2: rad uten «Hva gjorde du?» → «Send til leder» dempet før trykk, lenke pr. rad med prosjektnavn, lenken gir fokus i feltet", () => {
+    rendre();
+    const send = knappMedTekst("timer.detalj.sendTilLeder")!;
+    expect(send.className).toMatch(/(^|\s)opacity-50(\s|$)/);
+    const lenker = Array.from(document.querySelectorAll('[data-testid="send-sperre"] [data-testid="fyll-inn-beskrivelse"]'));
+    expect(lenker).toHaveLength(1);
+    expect(lenker[0]!.textContent).toBe('timer.sperre.fyllInnBeskrivelse{"prosjekt":"2041 — Skole"}');
+    fireEvent.click(lenker[0]!);
+    const felt = within(dialog()).getByPlaceholderText("timer.radBeskrivelsePlaceholder");
+    expect(document.activeElement).toBe(felt);
+  });
+  it("runde 45 steg 2: to rader uten tekst → to lenker", () => {
+    rendre({ sedel: { timer: DAG7_SEDEL.timer.map((r) => ({ ...r, beskrivelse: null })) } });
+    expect(document.querySelectorAll('[data-testid="send-sperre"] [data-testid="fyll-inn-beskrivelse"]')).toHaveLength(2);
+  });
+  it("negativkontroll: alle rader har tekst → knappen er ikke dempet og ingen lenke", () => {
+    rendre({ sedel: { timer: alleMedTekst() } });
+    expect(knappMedTekst("timer.detalj.sendTilLeder")!.className).not.toMatch(/(^|\s)opacity-50(\s|$)/);
+    expect(document.querySelector('[data-testid="fyll-inn-beskrivelse"]')).toBeNull();
   });
 
   it("«Legg til» tilbys ikke i «Uten prosjekt» uten reise → grunnen står i gruppen", () => {
@@ -202,6 +226,47 @@ describe("VAKTTEST 2026-12-06 — prosjektkort", () => {
     expect(aktiv?.getAttribute("aria-label")).toBe("timer.jobbSkjema.hvaGjorde");
     expect(aktiv?.value).toBe("");
     expect(kortKnapp("TILL-001").getAttribute("aria-expanded")).toBe("true");
+  });
+  // Runde 45 (målt på lokaltest: «Internt arbeid» med bare en «Annet sted»-reise): kortet har ikke
+  // kortets felt — lenken åpner reisens vindu med markøren i «Hva gjorde du?», merket påkrevd.
+  const bareReise = (beskrivelse: string | null) => ({
+    ...DAG7_SEDEL.timer[0]!,
+    id: "rr1",
+    kortId: "k3",
+    erReise: true,
+    reiseKilde: "manuell",
+    reiseRetning: "ut",
+    reiseRegel: { kategori: "reisetid", annetSted: { sted: "Bergen" } },
+    fraTid: "16:00",
+    tilTid: "17:00",
+    timer: "1",
+    pauseMin: 0,
+    beskrivelse,
+  });
+  const medTekstK2 = () => DAG7_SEDEL.timer.map((r) => (r.kortId === "k2" ? { ...r, beskrivelse: "Graving" } : r));
+  it("kort med bare reise: lenken åpner reisens vindu, markøren i «Hva gjorde du?», feltet er påkrevd", async () => {
+    rendre({ modus: "prosjektkort", sedel: { timer: [...medTekstK2(), bareReise(null)] } });
+    const lenker = screen.getAllByTestId("fyll-inn-beskrivelse");
+    expect(lenker).toHaveLength(1);
+    fireEvent.click(lenker[0]!);
+    await new Promise((r) => setTimeout(r, 0));
+    const aktiv = document.activeElement as HTMLTextAreaElement | null;
+    expect(aktiv?.id).toBe("reise-beskrivelse");
+    expect(aktiv?.required).toBe(true);
+    const etikett = document.querySelector('label[for="reise-beskrivelse"]')!.textContent ?? "";
+    expect(etikett).toContain("*");
+    expect(etikett).not.toContain("label.valgfritt");
+  });
+  it("negativkontroll: reisen har tekst → ingen lenke", () => {
+    rendre({ modus: "prosjektkort", sedel: { timer: [...medTekstK2(), bareReise("Kjørte til verkstedet")] } });
+    expect(screen.queryAllByTestId("fyll-inn-beskrivelse")).toHaveLength(0);
+  });
+  it("negativkontroll: kort med arbeid → lenken går til kortets felt, ikke til reisen", async () => {
+    rendre({ modus: "prosjektkort", sedel: { timer: [...DAG7_SEDEL.timer, { ...bareReise(null), kortId: "k2" }] } });
+    fireEvent.click(screen.getAllByTestId("fyll-inn-beskrivelse")[0]!);
+    await new Promise((r) => setTimeout(r, 0));
+    expect((document.activeElement as HTMLElement | null)?.getAttribute("aria-label")).toBe("timer.jobbSkjema.hvaGjorde");
+    expect(document.getElementById("reise-beskrivelse")).toBeNull();
   });
   it("negativkontroll: alle jobber har «Hva gjorde du?» → ingen lenke", () => {
     const timer = DAG7_SEDEL.timer.map((r) => (r.kortId === "k2" ? { ...r, beskrivelse: "Graving" } : r));

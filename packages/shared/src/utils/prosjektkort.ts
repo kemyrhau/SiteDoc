@@ -255,6 +255,19 @@ export function jobbManglerBeskrivelse(
 }
 
 /**
+ * Runde 45 (Kenneth 2026-12-06 «dersom vi har begrensede valg på et timekort, da må vi forklare hva
+ * som mangler»): raden «Hva gjorde du?» skrives på når kortet ikke har arbeid — kortets første
+ * reise (`fraTid`), samme regel som `jobbManglerBeskrivelse` (O14 pkt 4). `null` når kortet har
+ * arbeid (kortets eget felt) eller ingen reise.
+ */
+export function reiseSomBaererBeskrivelse<T extends Omit<BeskrivelseRad, "kortId">>(
+  rader: readonly T[],
+): T | null {
+  if (rader.some(erArbeid)) return null;
+  return [...rader.filter(erReiseRad)].sort(fraTidSort)[0] ?? null;
+}
+
+/**
  * Sedelens jobber som mangler beskrivelse, i radenes rekkefølge. Jobben er kort-id-en; en rad
  * uten kort-id (eldre data) er sin egen jobb med nøkkelen `rad:<id>`. Delt mellom kortets merke,
  * klientens sperre i «Send dagen» og serverens sperre i `send`.

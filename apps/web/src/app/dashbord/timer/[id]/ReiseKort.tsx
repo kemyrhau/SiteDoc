@@ -226,6 +226,7 @@ export function ReiseKort({
   tillatUtenProsjekt = false,
   rad,
   onAapneSted,
+  fokuserBeskrivelse = false,
   onLukk,
 }: {
   sheetId: string;
@@ -281,6 +282,8 @@ export function ReiseKort({
   rad?: ReiseKortRedigerRad;
   /** O19 pkt 25: åpner «Sted og aktivitet» for kortet vinduet ble åpnet fra. Utelatt = ingen lenke. */
   onAapneSted?: () => void;
+  /** Runde 45: åpnet av «Fyll inn «Hva gjorde du?»» — markøren i feltet. */
+  fokuserBeskrivelse?: boolean;
   onLukk: () => void;
 }) {
   const { t } = useTranslation();
@@ -782,8 +785,10 @@ export function ReiseKort({
     attestertStatus: r.attestertStatus ?? null,
     beskrivelse: r.beskrivelse ?? null,
   }));
+  // Runde 45: en lagret reise står i sitt kort også når den er fra «Annet sted» (`iKort` gjelder ny
+  // reise) — kravet følger kortet, som merket og `send`.
   const beskrivelsePakrevd =
-    iKort &&
+    (iKort || (kortModus && !!redigering)) &&
     reiseAlene &&
     jobbManglerBeskrivelse([...kortRaderBeskrivelse, somRad("")]) &&
     !jobbManglerBeskrivelse([...kortRaderBeskrivelse, somRad("x")]);
@@ -1982,6 +1987,8 @@ export function ReiseKort({
             onChange={(e) => setBeskrivelse(e.target.value)}
             placeholder={t("timer.radBeskrivelsePlaceholder")}
             rows={2}
+            autoFocus={fokuserBeskrivelse}
+            required={beskrivelsePakrevd}
             aria-invalid={beskrivelseMangler || undefined}
             className={`w-full rounded border px-3 py-2 text-sm ${beskrivelseMangler ? "border-red-400" : "border-gray-300"}`}
           />

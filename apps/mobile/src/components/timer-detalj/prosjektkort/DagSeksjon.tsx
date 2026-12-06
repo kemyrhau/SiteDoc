@@ -1,8 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { View, Text, Pressable } from "react-native";
 import { useTranslation } from "react-i18next";
 import { AlertTriangle } from "lucide-react-native";
-import { finnOverlappVarsel } from "@sitedoc/shared";
+import { finnOverlappVarsel, radProsjektId } from "@sitedoc/shared";
 import { hentDatabase } from "../../../db/database";
 import { hentReiseKnappLokalt } from "../../../services/timerKatalog";
 import { bruddTekst } from "../../../services/maskinJobbLokalt";
@@ -10,6 +10,7 @@ import { trpc } from "../../../lib/trpc";
 import { hentWebUrl } from "../../../config/auth";
 import { apnLenke } from "../../../lib/apnLenke";
 import { erReiseRadVisning } from "../../../utils/reiseRad";
+import { reiserUtenBeskrivelse } from "../../../utils/beskrivelseRegel";
 import { formaterTimer } from "../../../lib/tallformat";
 import { TimerRadModal } from "../TimerSeksjon";
 import { SplittRadModal } from "../SplittRadModal";
@@ -35,6 +36,7 @@ export function DagSeksjon({
   harEquipmentCache,
   redigerbar,
   onEndret,
+  aapneReise = null,
 }: {
   sheetId: string;
   sedel: Sedel;
@@ -44,11 +46,13 @@ export function DagSeksjon({
   harEquipmentCache: boolean;
   redigerbar: boolean;
   onEndret: () => void;
+  /** Runde 45: «Fyll inn «Hva gjorde du?»» på et kort med bare reise — åpner reisen med markøren i feltet. */
+  aapneReise?: { radId: string; n: number } | null;
 }) {
   const { t } = useTranslation();
   const enhet = t("timer.timerEnhet");
   const k: RadKontekst = { sheetId, organizationId: sedel.organizationId };
-  const [reiseModal, setReiseModal] = useState<{ rad: TimerRad | null } | null>(null);
+  const [reiseModal, setReiseModal] = useState<{ rad: TimerRad | null; fokus?: boolean } | null>(null);
   const [splitt, setSplitt] = useState<TimerRad | null>(null);
 
   // Ordre (6): «+ Reise» følger den delte resolveren — skjult ved 0 eller ≥2
@@ -76,6 +80,17 @@ export function DagSeksjon({
 
   const erReise = (r: TimerRad) => erReiseRadVisning(r.erReise, r.lonnsartId, reiseLonnsartId);
   const reiseRader = timerRader.filter(erReise);
+  // Runde 45: reisene som bærer et korts «Hva gjorde du?» (kortet har bare reise) — påkrevd felt.
+  const reiserUtenTekst = redigerbar
+    ? reiserUtenBeskrivelse(timerRader.map((r) => ({ ...r, projectId: radProsjektId(r, sedel) })))
+    : [];
+  useEffect(() => {
+    if (!aapneReise || !redigerbar) return;
+    const rad = timerRader.find((r) => r.id === aapneReise.radId);
+    if (rad) setReiseModal({ rad, fokus: true });
+    // Hvert trykk (`n`) åpner på nytt; radlista endres ikke av å åpne.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aapneReise]);
 
   const forslagProsjekt = useMemo(() => {
     const sum = new Map<string, number>();
@@ -225,6 +240,8 @@ export function DagSeksjon({
           tvungetValg={null}
           sedelByggeplassId={sedel.byggeplassId ?? null}
           reise={{ lonnsartId: reiseLonnsartId }}
+          fokusBeskrivelse={reiseModal.fokus === true}
+          reiseKreverTekst={reiserUtenTekst.some((r) => r.id === reiseModal.rad!.id)}
           handlinger={{
             onDelOpp: () => {
               setSplitt(reiseModal.rad);

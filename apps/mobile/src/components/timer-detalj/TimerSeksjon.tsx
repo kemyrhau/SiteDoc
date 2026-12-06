@@ -1107,6 +1107,7 @@ export function TimerRadModal({
   handlinger,
   fokusBeskrivelse = false,
   kreverTekst = false,
+  reiseKreverTekst = false,
   reise,
   dagsnormTimer,
   normtakDagsnorm = null,
@@ -1147,6 +1148,8 @@ export function TimerRadModal({
   fokusBeskrivelse?: boolean;
   /** Dagskort (2026-12-06): åpnet av send-sperren — teksten kreves også når bare tiden endres. */
   kreverTekst?: boolean;
+  /** Runde 45: reisen står alene i et kort uten tekst — «Hva gjorde du?» kreves her (som serverens `send`). */
+  reiseKreverTekst?: boolean;
   /** ORDRE 36b: reise fra dag-seksjonen. Ny rad starter på reise-lønnsarten;
    *  byggeplass/underprosjekt vises kun når valgt prosjekt har flere
    *  byggeplasser / underprosjekter (K3), ellers lagres null.
@@ -1820,6 +1823,9 @@ export function TimerRadModal({
 
   // Runde 43 steg 5 (orkestrator 2026-12-06, «Mobil skal følge web»): kravet vises før «Lagre» —
   // stjerne, rød ramme og melding — og «Lagre» er sperret til teksten er skrevet.
+  // Runde 45 (Kenneth 2026-12-06 «beskrivelse skal fylles ut»): et kort med bare reise får teksten
+  // på reisen — samme regel som web og serverens sperre (shared `jobberSomManglerBeskrivelse`).
+  const reiseKravFor = (tekst: string) => reiseKreverTekst && erReiseFlagg && tekst.trim() === "";
   const beskrivelseKravFor = (tekst: string) =>
     kreverBeskrivelse({
       tekst,
@@ -1837,7 +1843,7 @@ export function TimerRadModal({
           { projectId: valgtProjectId, byggeplassId: valgtByggeplassId, ecoId: valgtEcoId },
           sedelByggeplass,
         ),
-    });
+    }) || reiseKravFor(tekst);
   const beskrivelsePakrevd = beskrivelseKravFor("");
   const beskrivelseMangler = beskrivelseKravFor(beskrivelse);
 
@@ -1869,6 +1875,11 @@ export function TimerRadModal({
     // R33-T (Kenneth 2026-12-03, mobil-timeforing-plan § 3.3): beskrivelse kreves bare på
     // første arbeidsrad i en ny kombinasjon uten tekst den dagen — ikke når bare tiden
     // endres, aldri for reise. Feltmelding under beskrivelsesfeltet; ingenting lagres.
+    // Runde 45: reise som alene bærer kortets «Hva gjorde du?» — samme feltmelding.
+    if (reiseKravFor(beskrivelse)) {
+      setBeskrivelseFeil(true);
+      return;
+    }
     if (
       kreverBeskrivelse({
         tekst: beskrivelse,

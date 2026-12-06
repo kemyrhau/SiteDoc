@@ -90,6 +90,7 @@ import {
   type OvertidForslag,
   finnOverlappVarsel,
   jobberSomManglerBeskrivelse,
+  reiseSomBaererBeskrivelse,
   dagskortRaderSomManglerBeskrivelse,
   radGirJobbBeskrivelse,
   forendeBeskrivelse,
@@ -533,7 +534,8 @@ export default function DagsseddelDetaljSide() {
         jobb?: JobbKontekst;
       }
     // O14 pkt 2 (R2): pennen på en reise i prosjektkort-visning åpner «Reise»-vinduet.
-    | { type: "reiseRediger"; rad: TimerRad; jobb?: JobbKontekst }
+    // Runde 45: åpnet av «Fyll inn «Hva gjorde du?»» på et kort med bare reise — markøren i feltet.
+    | { type: "reiseRediger"; rad: TimerRad; jobb?: JobbKontekst; fokusBeskrivelse?: boolean }
     // U3: unified velger — «Legg til på dagsseddelen» (8a). Ruter til
     // tillegg-dialog (laastTilleggId) eller utlegg-dialog etter valg.
     | { type: "leggTil"; projectId: string; jobb?: JobbKontekst; gruppe?: LeggTilGruppe }
@@ -742,14 +744,22 @@ export default function DagsseddelDetaljSide() {
   };
   // Dagskort (Kenneth 2026-12-06 «krev beskrivelse», svar 1): sperren gjelder alle arbeidsrader ved
   // sending — samme shared regel som serveren. Første rad uten tekst åpnes direkte.
+  // Runde 45 steg 2 (Kenneth 2026-12-06 «dersom vi har begrensede valg på et timekort, da må vi
+  // forklare hva som mangler»): radene regnes før trykk, så «Send til leder» er dempet og hver rad
+  // uten tekst står som lenke under knappen — som «Send dagen» i prosjektkort.
+  const dagskortMangler = (() => {
+    if (prosjektkortModus || !erRedigerbar) return [];
+    const sedelBpId = (sheet as { byggeplassId?: string | null }).byggeplassId ?? null;
+    const bp = sedelBpId ? byggeplasser?.find((x) => x.id === sedelBpId) : null;
+    return dagskortRaderSomManglerBeskrivelse(timerRader, bp ? { id: bp.id, projectId: bp.projectId } : null);
+  })();
+  const aapneManglendeBeskrivelse = (rad: TimerRad) => {
+    if (rad.projectId == null) return;
+    setAktivModal({ type: "timer", projectId: rad.projectId, rad, kreverBeskrivelse: true });
+  };
   const sendMedPauseSporsmaal = () => {
     if (!prosjektkortModus) {
-      const sedelBpId = (sheet as { byggeplassId?: string | null }).byggeplassId ?? null;
-      const bp = sedelBpId ? byggeplasser?.find((x) => x.id === sedelBpId) : null;
-      const mangler = dagskortRaderSomManglerBeskrivelse(
-        timerRader,
-        bp ? { id: bp.id, projectId: bp.projectId } : null,
-      );
+      const mangler = dagskortMangler;
       const forste = mangler[0];
       if (forste !== undefined && forste.projectId != null) {
         setFeil(t("timer.feil.manglerBeskrivelseSend", { antall: mangler.length }));
@@ -2179,6 +2189,9 @@ export default function DagsseddelDetaljSide() {
             setSlettKortId(kortId);
           }}
           onSend={sendMedPauseSporsmaal}
+          onSkrivReiseBeskrivelse={(r) =>
+            setAktivModal({ type: "reiseRediger", rad: r, jobb: jobbFor(r.kortId), fokusBeskrivelse: true })
+          }
           delOpp={delOppOppsett}
           laastParRolle={laastParRolle}
         />
@@ -2286,6 +2299,7 @@ export default function DagsseddelDetaljSide() {
             <Button
               onClick={sendMedPauseSporsmaal}
               disabled={send.isPending || timerRader.length === 0}
+              className={dagskortMangler.length > 0 ? "opacity-50" : undefined}
             >
               <Send className="mr-1 h-4 w-4" />
               {sheet.status === "returned"
@@ -2293,10 +2307,33 @@ export default function DagsseddelDetaljSide() {
                 : t("timer.detalj.sendTilLeder")}
             </Button>
           </KnappMedForklaring>
-          <SperreGrunn
-            testId="send-sperre"
-            grunn={timerRader.length === 0 && !send.isPending ? t("sperret.minstEnRad") : null}
-          />
+          {/* Runde 45 steg 2: én lenke pr. rad uten «Hva gjorde du?» — klikk åpner raden med
+              markøren i feltet (samme tekst og testid som prosjektkortets «Send dagen»). */}
+          {timerRader.length > 0 && !send.isPending && dagskortMangler.length > 0 ? (
+            <div data-sperre-grunn="" data-testid="send-sperre" className="w-full text-right text-xs text-gray-600">
+              {dagskortMangler.map((rad) => (
+                <a
+                  key={rad.id}
+                  href="#"
+                  data-testid="fyll-inn-beskrivelse"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    aapneManglendeBeskrivelse(rad);
+                  }}
+                  className="block w-full text-right underline hover:text-gray-900"
+                >
+                  {t("timer.sperre.fyllInnBeskrivelse", {
+                    prosjekt: rad.projectId ? kortNavn(rad.projectId) : t("timer.detalj.utenProsjekt"),
+                  })}
+                </a>
+              ))}
+            </div>
+          ) : (
+            <SperreGrunn
+              testId="send-sperre"
+              grunn={timerRader.length === 0 && !send.isPending ? t("sperret.minstEnRad") : null}
+            />
+          )}
         </div>
       )}
 
@@ -2374,6 +2411,8 @@ export default function DagsseddelDetaljSide() {
                 }
               : undefined
           }
+          // Runde 45: åpnet av lenken under «Send dagen» — markøren i «Hva gjorde du?».
+          fokuserBeskrivelse={aktivModal.type === "reiseRediger" && aktivModal.fokusBeskrivelse === true}
           // O19 pkt 25: «Sted og aktivitet» for kortet vinduet ble åpnet fra (som kortets egen lenke).
           onAapneSted={(() => {
             if (aktivModal.type !== "timer" || !aktivModal.jobb) return undefined;
@@ -2858,6 +2897,7 @@ function ProsjektkortSamleside({
   onSlett,
   onSlettKort,
   onSend,
+  onSkrivReiseBeskrivelse,
   delOpp,
   laastParRolle,
 }: {
@@ -2923,6 +2963,8 @@ function ProsjektkortSamleside({
   /** Retur O8 tillegg 2 (b): «Slett jobben» nederst i det åpne kortet. */
   onSlettKort: (kortId: string) => void;
   onSend: () => void;
+  /** Runde 45: kortet har bare reise — «Hva gjorde du?» skrives i reisens vindu. */
+  onSkrivReiseBeskrivelse: (rad: TimerRad) => void;
 }) {
   const { t } = useTranslation();
   // Kortet der «Del opp»-vinduet står åpent.
@@ -2978,6 +3020,16 @@ function ProsjektkortSamleside({
   });
   const gaaTilBeskrivelse = (nokkel: string) => {
     onVelgKort(nokkel.startsWith("rad:") ? UTEN_JOBB : nokkel);
+    // Runde 45 (Kenneth 2026-12-06 «dersom vi har begrensede valg på et timekort, da må vi forklare
+    // hva som mangler»): et kort med bare reise har ikke kortets felt — reisens vindu åpnes med
+    // markøren i «Hva gjorde du?» (samme rad som fyller kravet, `reiseSomBaererBeskrivelse`).
+    const reise = reiseSomBaererBeskrivelse(
+      timerRader.filter((r) => (nokkel.startsWith("rad:") ? `rad:${r.id}` === nokkel : r.kortId === nokkel)),
+    );
+    if (reise) {
+      onSkrivReiseBeskrivelse(reise);
+      return;
+    }
     setTimeout(() => {
       const etikett = t("timer.jobbSkjema.hvaGjorde");
       const felt = Array.from(document.querySelectorAll<HTMLTextAreaElement>("textarea")).find(
@@ -6981,7 +7033,8 @@ function TimerRadDialog({
             max={24}
             value={timer}
             onChange={(e) => endreTimer(lesTallFelt(e))}
-            autoFocus
+            // Runde 45 steg 2: åpnet av «Fyll inn «Hva gjorde du?»» → markøren i beskrivelsen.
+            autoFocus={!kreverBeskrivelse}
             required
           />
         </div>
@@ -7136,6 +7189,7 @@ function TimerRadDialog({
             onChange={(e) => setBeskrivelse(e.target.value)}
             placeholder={t("timer.radBeskrivelsePlaceholder")}
             rows={3}
+            autoFocus={kreverBeskrivelse}
             required={beskrivelsePakrevd}
             aria-invalid={beskrivelseMangler || undefined}
             className={`w-full rounded border px-3 py-2 text-sm ${

@@ -51,6 +51,8 @@ export default function ProsjektkortSkjerm() {
 
   const [visByggeplassVelger, setVisByggeplassVelger] = useState(false);
   const [visRammeModal, setVisRammeModal] = useState(false);
+  // Runde 45: lenken i dagsoversikten åpner en reise i «Dagen» (kort med bare reise).
+  const [aapneReise, setAapneReise] = useState<{ radId: string; n: number } | null>(null);
   const [visAapnetNotis, setVisAapnetNotis] = useState(
     params.aapnetEksisterende === "1",
   );
@@ -356,8 +358,10 @@ export default function ProsjektkortSkjerm() {
               harEquipmentCache={s.harEquipmentCache}
               redigerbar={s.erRedigerbar}
               onEndret={s.markerEndretOgLes}
+              aapneReise={aapneReise}
             />
           }
+          onSkrivReiseBeskrivelse={(radId) => setAapneReise({ radId, n: Date.now() })}
           timerRader={s.timerRader}
           tilleggRader={s.tilleggRader}
           utleggRader={s.utleggRader}
