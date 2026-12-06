@@ -51,6 +51,15 @@ describe("B118 — dagsvakten i attesterRader (SVAR punkt 1)", () => {
     expect(vakt).toContain("await ventendeMedRett(ctx.prismaTimer, ctx.userId,");
     expect(vakt).toContain('nokkelFeil("PRECONDITION_FAILED", "Attester hele dagen.", "timer.feil.attesterHeleDagen")');
   });
+  it("🔴 GATE R (R4/R7): alle tre artene — utvalget tar tillegg og maskin, og vakten sammenligner alle", () => {
+    // Integrasjon D7a/D7b måler atferden; denne vakten feiler lokalt med de samme mutantene.
+    expect(VENTENDE).toContain("ut.get(r.sheetId)!.timerIder.push(r.id)");
+    expect(VENTENDE).toContain("ut.get(r.sheetId)!.tilleggIder.push(r.id)");
+    expect(VENTENDE).toContain("ut.get(r.sheetId)!.maskinIder.push(r.id)");
+    const vakt = UTFOR.slice(UTFOR.indexOf("if (dagsvakt)"), UTFOR.indexOf("const naa = new Date();"));
+    expect(vakt).toContain("new Set([...timerIder, ...tilleggIder, ...maskinIder])");
+    expect(vakt).toContain("[...d.timerIder, ...d.tilleggIder, ...d.maskinIder]");
+  });
   it("🔴 dagsvakten kommer etter rettighets-, egen-sedel- og dag-hos-attestant-vaktene", () => {
     const rett = UTFOR.indexOf("await krevAttesteringsrettForRader(ctx.prismaTimer, ctx.userId, alle);");
     const egen = UTFOR.indexOf("await krevIkkeEgenSedelPaaId(");

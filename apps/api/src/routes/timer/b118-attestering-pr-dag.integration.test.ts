@@ -19,6 +19,9 @@ import { dagsseddelRouter } from "./dagsseddel";
  * D4  En erstattet linje holder ikke dagen åpen — dagen blir «accepted».
  * D5  Firma-admin via attesterDager: alle linjer, også fravær uten prosjekt → «accepted».
  * D6  Dag uten lederens linjer hoppes over (hoppetOver); bare slike dager → nøkkelfeil.
+ * D7  GATE R vilkår 1 (R4/R7): dag med timer, tillegg og maskinlinje.
+ *     (a) attesterDager attesterer alle tre artene → «accepted» (R4: tillegg-løkka i ventendeMedRett).
+ *     (b) attesterRader med bare timerne → «Attester hele dagen.» (R7: dagsvakten ser alle artene).
  */
 
 const id = (n: string) => `b1180000-0000-4000-8000-0000000000${n}`;
@@ -32,6 +35,8 @@ const P2 = id("12");
 const ORD = id("41");
 const FRAV = id("42");
 const AKT = id("43");
+const TILLEGG = id("44");
+const MASKIN = id("51"); // svak FK til maskin.equipment
 
 const BRUKERE = [ANSATT, LEDER_A, LEDER_B, FADMIN];
 const PROSJEKTER = [P1, P2];
@@ -87,6 +92,20 @@ async function fravaer(sheetId: string) {
   });
   return r.id;
 }
+async function tillegg(sheetId: string, projectId: string) {
+  return (await prismaTimer.sheetTillegg.create({ data: { sheetId, tilleggId: TILLEGG, projectId, antall: 1 } })).id;
+}
+async function maskin(sheetId: string, projectId: string) {
+  return (
+    await prismaTimer.sheetMachine.create({
+      data: { sheetId, vehicleId: MASKIN, projectId, timer: 2, fraTid: "10:00", tilTid: "12:00" },
+    })
+  ).id;
+}
+const artStatus = async (tilleggId: string, maskinId: string) => [
+  (await prismaTimer.sheetTillegg.findUniqueOrThrow({ where: { id: tilleggId }, select: { attestertStatus: true } })).attestertStatus,
+  (await prismaTimer.sheetMachine.findUniqueOrThrow({ where: { id: maskinId }, select: { attestertStatus: true } })).attestertStatus,
+];
 const status = async (sheetId: string) =>
   (await prismaTimer.dailySheet.findUniqueOrThrow({ where: { id: sheetId }, select: { status: true } })).status;
 const radStatus = async (ider: string[]) =>
@@ -103,6 +122,7 @@ async function ryddOpp() {
     }
     await prismaTimer.dailySheet.deleteMany({ where: { id: { in: sids } } });
   }
+  await prismaTimer.tillegg.deleteMany({ where: { id: TILLEGG } });
   await prismaTimer.lonnsart.deleteMany({ where: { id: { in: [ORD, FRAV] } } });
   await prismaTimer.aktivitet.deleteMany({ where: { id: AKT } });
   await prisma.activity.deleteMany({ where: { actorUserId: { in: BRUKERE } } });
@@ -162,6 +182,7 @@ async function seed() {
     ],
   });
   await prismaTimer.aktivitet.create({ data: { id: AKT, organizationId: ORG, navn: "Grunnarbeid" } });
+  await prismaTimer.tillegg.create({ data: { id: TILLEGG, organizationId: ORG, navn: "Smuss", type: "avhuking" } });
 }
 
 beforeAll(async () => {
@@ -236,5 +257,34 @@ describe("B118 — attestering pr. dag mot ekte Postgres", () => {
       message: "Ingen linjer å attestere på dagen.",
       cause: expect.objectContaining({ feilNokkel: "timer.feil.ingenLinjerAaAttestere" }),
     });
+  });
+
+  it("D7a (GATE R, R4): attesterDager attesterer timer, tillegg og maskinlinje — dagen blir «accepted»", async () => {
+    const s = await nySedel();
+    const t = await arbeid(s, P1, "07:00", "08:00");
+    const ti = await tillegg(s, P1);
+    const m = await maskin(s, P1);
+    const svar = await dag(LEDER_A).attesterDager({ sheetIds: [s] });
+    expect(svar.antallAttestert).toBe(3);
+    expect(await radStatus([t])).toEqual(["attestert"]);
+    expect(await artStatus(ti, m)).toEqual(["attestert", "attestert"]);
+    expect(await status(s)).toBe("accepted");
+  });
+
+  it("D7b (GATE R, R7): attesterRader med bare timerne, mens dagen har egne tillegg og maskinlinje, avvises", async () => {
+    const s = await nySedel();
+    const t = await arbeid(s, P1, "07:00", "08:00");
+    const ti = await tillegg(s, P1);
+    const m = await maskin(s, P1);
+    await expect(
+      dag(LEDER_A).attesterRader({ radIder: { timerIder: [t], tilleggIder: [], maskinIder: [] } }),
+    ).rejects.toMatchObject({
+      code: "PRECONDITION_FAILED",
+      message: "Attester hele dagen.",
+      cause: expect.objectContaining({ feilNokkel: "timer.feil.attesterHeleDagen" }),
+    });
+    expect(await radStatus([t])).toEqual(["pending"]);
+    expect(await artStatus(ti, m)).toEqual(["pending", "pending"]);
+    expect(await status(s)).toBe("sent");
   });
 });
