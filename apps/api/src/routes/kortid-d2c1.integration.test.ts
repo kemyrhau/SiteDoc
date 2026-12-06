@@ -448,11 +448,12 @@ describe("oppdaterTimerRad — rad med maskin kan ikke bli reise eller 0 timer",
 });
 
 // ════════════════════════════════════════════════════════════════════════════
-//  Vakt — syncBatch er uendret
+//  Vakt — syncBatch kobler maskinen som web (2026-12-06)
 // ════════════════════════════════════════════════════════════════════════════
-describe("Vakt — syncBatch er uendret av sperren ved føring", () => {
-  it("eldre app: time-maskin uten sheetTimerId lagres", async () => {
+describe("Vakt — syncBatch kobler som føringen på web", () => {
+  it("eldre app: time-maskin uten sheetTimerId lagres og kobles til timeraden, som på web (grunnregel 5, 2026-12-06)", async () => {
     const clientUuid = randomUUID();
+    const tid = randomUUID();
     const svar = await dag(USER2).syncBatch({
       sedler: [
         {
@@ -462,7 +463,7 @@ describe("Vakt — syncBatch er uendret av sperren ved føring", () => {
           dato: nyDato(),
           status: "draft",
           pauseMin: 0,
-          timer: [{ id: randomUUID(), projectId: P1, lonnsartId: ORD, aktivitetId: AKT, timer: 4, fraTid: "07:00", tilTid: "11:00", pauseMin: 0 }],
+          timer: [{ id: tid, projectId: P1, lonnsartId: ORD, aktivitetId: AKT, timer: 4, fraTid: "07:00", tilTid: "11:00", pauseMin: 0 }],
           tillegg: [],
           maskiner: [{ id: randomUUID(), projectId: P1, vehicleId: M_TIME, timer: 2 }],
           utlegg: [],
@@ -473,6 +474,8 @@ describe("Vakt — syncBatch er uendret av sperren ved føring", () => {
     expect(svar.resultater[0]!.resultat).toBe("ok");
     const m = await prismaTimer.sheetMachine.findMany({ where: { sheetId: clientUuid } });
     expect(m).toHaveLength(1);
-    expect(m[0]!.sheetTimerId).toBeNull();
+    // Før 2026-12-06 sto maskinen ukoblet etter synk. Nå kobler syncBatch den med
+    // `koblMaskinerTilJobb`, samme kobling som webens føring (vedtak-timer-web.md § Maskin).
+    expect(m[0]!.sheetTimerId).toBe(tid);
   });
 });

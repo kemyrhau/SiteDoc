@@ -19,6 +19,10 @@ import { dagsseddelRouter } from "./dagsseddel";
  *  SD5  Kladd, maskin uten timerad men med arbeid i kortet → kobles til timeraden (`koblMaskinerTilJobb`).
  *  SD6  Kladd, maskin uten noe arbeid → `avvist` med `timer.maskin.utenArbeidAvvist`.
  *  SD7  Gjenåpning av sendt dag med attestert linje → PRECONDITION_FAILED; uten attestering → kladd.
+ *  SD8  (GATE N2 vilkår 2) Sendt dag, endret hode (beskrivelse, pauseMin) → `avvist sendtDagLaast`, hodet urørt.
+ *  SD9  (GATE N2 vilkår 3, N11) Kladd, tillegg uten prosjekt der typen krever prosjekt → `avvist
+ *       tilleggUtenProsjektKreverIngen`, ingenting skrevet.
+ *  X1/X1b/X2/X2b  Kontrollørens prober fra GATE N2, tatt inn som vakter.
  *
  * Egne id-er, prefiks 0a7d0000.
  */
@@ -280,5 +284,89 @@ describe("gjenåpning bare uten attestering", () => {
     const aapen = await sendtDag();
     await dag().gjenaapneDagsseddel({ id: aapen.sheetId });
     expect((await prismaTimer.dailySheet.findUnique({ where: { id: aapen.sheetId } }))!.status).toBe("draft");
+  });
+});
+
+describe("GATE N2: hodet på en sendt dag og tillegg uten prosjekt", () => {
+  it.each([
+    ["beskrivelse", { beskrivelse: "Endret på telefonen" }],
+    ["pauseMin", { pauseMin: 45 }],
+  ])("SD8: endret %s på en sendt dag gir avvist sendtDagLaast; hodet står urørt", async (_felt, endring) => {
+    const d = await sendtDag();
+    const foer = await prismaTimer.dailySheet.findUniqueOrThrow({ where: { id: d.sheetId } });
+    const [r] = await synk(likSending(d, endring));
+    const a = r as Avvist;
+    expect([a.resultat, a.grunn, a.feilNokkel, a.serverStatus]).toEqual(["avvist", "sendtDagLaast", "timer.feil.sendtDagLaast", "sent"]);
+    const etter = await prismaTimer.dailySheet.findUniqueOrThrow({ where: { id: d.sheetId } });
+    expect([etter.beskrivelse, etter.pauseMin, etter.updatedAt.toISOString()]).toEqual([
+      foer.beskrivelse, foer.pauseMin, foer.updatedAt.toISOString(),
+    ]);
+  });
+
+  it("SD9 (N11): tillegg uten prosjekt der typen krever prosjekt avvises; ingenting skrives", async () => {
+    const s = await nySedel("draft");
+    const tl = await prismaTimer.sheetTillegg.create({
+      data: { sheetId: s.sheetId, tilleggId: TILLEGG, projectId: null, utenProsjekt: true, antall: 1 },
+    });
+    const [r] = await synk(sedel(s, "draft", { tillegg: [{ id: tl.id, tilleggId: TILLEGG, antall: 3 }] }));
+    const a = r as Avvist;
+    expect([a.resultat, a.grunn, a.feilNokkel]).toEqual(["avvist", "tilleggUtenProsjektKreverIngen", "timer.tillegg.tilleggUtenProsjektKreverIngen"]);
+    expect(Number((await prismaTimer.sheetTillegg.findUniqueOrThrow({ where: { id: tl.id } })).antall)).toBe(1);
+  });
+});
+
+describe("Kontrollørens prober (GATE N2) som vakter", () => {
+  /** Attestantens linje (c2b): bare på serveren, finnes ikke på telefonen. */
+  async function medAttestantLinje(d: SendtDag) {
+    return prismaTimer.sheetTillegg.create({
+      data: { sheetId: d.sheetId, tilleggId: TILLEGG, projectId: P, antall: 2, kortId: d.kortId },
+    });
+  }
+
+  it.each(["draft", "sent"] as const)("X1/X1b: attestert dag (accepted) gir conflict når telefonen sender %s; ingenting skrives", async (telefon) => {
+    const d = await sendtDag();
+    await prismaTimer.dailySheet.update({ where: { id: d.sheetId }, data: { status: "accepted" } });
+    const foer = await prismaTimer.dailySheet.findUniqueOrThrow({ where: { id: d.sheetId } });
+    const ny = randomUUID();
+    const [r] = await synk(
+      sedel(d, telefon, {
+        timer: [timerRad(d.t.id, { kortId: d.kortId, timer: 9, tilTid: "16:00" })],
+        tillegg: [{ id: ny, tilleggId: TILLEGG, projectId: P, antall: 1, kortId: d.kortId }],
+      }),
+    );
+    expect(r!.resultat).toBe("conflict");
+    expect(await prismaTimer.sheetTillegg.findUnique({ where: { id: ny } })).toBeNull();
+    const t = await prismaTimer.sheetTimer.findUniqueOrThrow({ where: { id: d.t.id } });
+    expect([Number(t.timer), t.tilTid]).toEqual([8, "15:00"]);
+    const etter = await prismaTimer.dailySheet.findUniqueOrThrow({ where: { id: d.sheetId } });
+    expect([etter.status, etter.updatedAt.toISOString()]).toEqual(["accepted", foer.updatedAt.toISOString()]);
+  });
+
+  it("X2: lik kladd mot sendt dag gir ok; dagen står sendt og attestantens linje står", async () => {
+    const d = await sendtDag();
+    const c2b = await medAttestantLinje(d);
+    const [r] = await synk(sedel(d, "draft", { timer: [timerRad(d.t.id, { kortId: d.kortId })], tillegg: [{ id: d.tl.id, tilleggId: TILLEGG, projectId: P, antall: 1, kortId: d.kortId }] }));
+    expect(r!.resultat).toBe("ok");
+    expect((await prismaTimer.dailySheet.findUniqueOrThrow({ where: { id: d.sheetId } })).status).toBe("sent");
+    expect(await prismaTimer.sheetTillegg.findUnique({ where: { id: c2b.id } })).not.toBeNull();
+  });
+
+  it("X2b: kladd med ny linje mot sendt dag gir avvist sendtDagLaast; linja skrives ikke og attestantens linje står", async () => {
+    const d = await sendtDag();
+    const c2b = await medAttestantLinje(d);
+    const ny = randomUUID();
+    const [r] = await synk(
+      sedel(d, "draft", {
+        timer: [timerRad(d.t.id, { kortId: d.kortId })],
+        tillegg: [
+          { id: d.tl.id, tilleggId: TILLEGG, projectId: P, antall: 1, kortId: d.kortId },
+          { id: ny, tilleggId: TILLEGG, projectId: P, antall: 1, kortId: d.kortId },
+        ],
+      }),
+    );
+    const a = r as Avvist;
+    expect([a.resultat, a.grunn]).toEqual(["avvist", "sendtDagLaast"]);
+    expect(await prismaTimer.sheetTillegg.findUnique({ where: { id: ny } })).toBeNull();
+    expect(await prismaTimer.sheetTillegg.findUnique({ where: { id: c2b.id } })).not.toBeNull();
   });
 });

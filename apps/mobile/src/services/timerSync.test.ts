@@ -765,6 +765,28 @@ describe("V19-B — overlapp PC ↔ mobil: aarsak-branch (push) + V19.7b-slipp (
     expect(s.syncStatus).toBe("conflict");
     expect(s.konfliktAarsak).toBe("laast");
   });
+
+  it("GATE N2 punkt 4: en gammel konflikt mot en dag serveren har som sendt, går over til sendt dag (pending); linjene står og Gjenåpne er ikke sperret", async () => {
+    // Telefoner fra den gamle greina kan ha en dag i `conflict` («laast») fordi web sendte dagen
+    // mens telefonen hadde kladd. Serveren svarer nå `avvist sendtDagLaast` på slike, men en
+    // conflict-dag pushes aldri (bare `pending`), så den sto fast med grå Gjenåpne.
+    seedSedel({ id: "sheet-n2", dato: "2026-12-05", status: "draft", syncStatus: "conflict", konfliktAarsak: "laast" });
+    seedTimerRad("rn2", "sheet-n2", 7.5);
+
+    const klient = lagKlient({
+      serverTid: "2026-12-06T00:00:00.000Z",
+      sedler: [serverSedel({ id: "sheet-n2", dato: "2026-12-05", status: "sent", timer: [] })],
+      levendeSedler: [{ id: "sheet-n2", clientUuid: "sheet-n2" }],
+      slettevindu: { fraDato: "2026-01-01", tilDato: null },
+    });
+
+    await syncTimer(klient, "u1");
+
+    const s = sedelFor("sheet-n2");
+    // Neste push lar serveren avgjøre: lik dag → ok, endret dag → avvist sendtDagLaast.
+    expect([s.status, s.syncStatus, s.konfliktAarsak]).toEqual(["sent", "pending", null]);
+    expect(timerRaderFor("sheet-n2").map((r) => r.id)).toEqual(["rn2"]);
+  });
 });
 
 describe("V19.9-B — versjonssjekk pr. rad (§ 9.6 test 10 + 11)", () => {

@@ -17,7 +17,7 @@ import {
   type MaskinJobbTilstand,
 } from "../../services/timer/maskinJobbVakt";
 import { arvTimeradEcoForDeler, arvTimeradEcoForMaskiner } from "../../services/timer/arvTimeradEco";
-import { lesSendtDagRader, sendtDagEndring } from "../../services/timer/sendtDagSynk";
+import { lesSendtDagRader, sendtDagEndring, sendtDagHodeEndring } from "../../services/timer/sendtDagSynk";
 import {
   verifiserProsjektmedlem,
   verifiserArbeiderProsjekter,
@@ -14141,7 +14141,10 @@ export const dagsseddelRouter = router({
             // telefonen hadde kladd, var dette før en versjonskonflikt («conflict») som grånet
             // Gjenåpne; nå er det samme sperre som en sendt dag, og telefonen får serverens status.
             if (eksisterende.status === "sent") {
-              const endring = sendtDagEndring(lokal, await lesSendtDagRader(ctx.prismaTimer, eksisterende.id));
+              // GATE N2 vilkår 2: et endret hode avvises som en endret linje (før: stille tapt).
+              const endring =
+                sendtDagHodeEndring(lokal, eksisterende) ??
+                sendtDagEndring(lokal, await lesSendtDagRader(ctx.prismaTimer, eksisterende.id));
               if (endring) {
                 resultater.push({
                   clientUuid: lokal.clientUuid,

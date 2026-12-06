@@ -39,7 +39,8 @@ export type SendtDagLokal = {
 };
 
 export type SendtDagEndring = {
-  type: "timer" | "tillegg" | "maskin" | "utlegg";
+  /** «hode»: `id` er feltnavnet (GATE N2 vilkår 2). */
+  type: "timer" | "tillegg" | "maskin" | "utlegg" | "hode";
   id: string;
   slag: "ny" | "endret" | "slettet";
 };
@@ -129,4 +130,45 @@ export async function lesSendtDagRader(prismaTimer: LeseKlient, sheetId: string)
     prismaTimer.sheetUtlegg.findMany({ where: { sheetId }, select: { id: true, expenseCategoryId: true, belop: true } }),
   ]);
   return { timer, tillegg, maskiner, utlegg };
+}
+
+/** Dagens hode slik serveren har det (`DailySheet`). */
+export type SendtDagServerHode = {
+  aktivitetId: string | null;
+  avdelingId: string | null;
+  beskrivelse: string | null;
+  startAt: Date | null;
+  endAt: Date | null;
+  pauseMin: number;
+};
+
+/** Hodet telefonen sender (`syncBatch`-input). */
+export type SendtDagLokaltHode = {
+  aktivitetId: string;
+  avdelingId?: string | null;
+  beskrivelse?: string | null;
+  startAt?: string | null;
+  endAt?: string | null;
+  pauseMin: number;
+};
+
+const tidspunkt = (v: string | Date | null | undefined): number | null =>
+  v === null || v === undefined || v === "" ? null : new Date(v).getTime();
+const tekstEllerNull = (v: string | null | undefined) => (v === undefined || v === "" ? null : v);
+
+/**
+ * GATE N2 vilkår 2: hodet på en sendt dag. Før ble et endret hode (beskrivelse, pause, tider,
+ * aktivitet, avdeling) stille forkastet: synken svarte `ok` og skrev ingenting. Nå er et endret hode
+ * en endring som en linje, og avvises med `sendtDagLaast`. Byggeplass er ikke med: serveren
+ * normaliserer den (se toppen av fila). Tom tekst og manglende verdi er det samme.
+ */
+export function sendtDagHodeEndring(lokal: SendtDagLokaltHode, server: SendtDagServerHode): SendtDagEndring | null {
+  const endret = (felt: string): SendtDagEndring => ({ type: "hode", id: felt, slag: "endret" });
+  if (lokal.aktivitetId !== server.aktivitetId) return endret("aktivitetId");
+  if (tekstEllerNull(lokal.avdelingId) !== tekstEllerNull(server.avdelingId)) return endret("avdelingId");
+  if (tekstEllerNull(lokal.beskrivelse) !== tekstEllerNull(server.beskrivelse)) return endret("beskrivelse");
+  if (tidspunkt(lokal.startAt) !== tidspunkt(server.startAt)) return endret("startAt");
+  if (tidspunkt(lokal.endAt) !== tidspunkt(server.endAt)) return endret("endAt");
+  if (lokal.pauseMin !== server.pauseMin) return endret("pauseMin");
+  return null;
 }

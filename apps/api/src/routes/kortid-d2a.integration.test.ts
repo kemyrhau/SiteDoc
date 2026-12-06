@@ -931,8 +931,8 @@ describe("T68 — splitt beholder koblingene", () => {
   });
 });
 
-describe("Vakt — syncBatch lagrer sedel med maskin uten kobling", () => {
-  it("eldre app: time-maskin uten sheetTimerId lagres", async () => {
+describe("Vakt — syncBatch kobler maskin uten kobling til timeraden", () => {
+  it("eldre app: time-maskin uten sheetTimerId lagres og kobles til timeraden, som på web (grunnregel 5, 2026-12-06)", async () => {
     const clientUuid = randomUUID();
     const tid = randomUUID();
     const mid = randomUUID();
@@ -956,6 +956,8 @@ describe("Vakt — syncBatch lagrer sedel med maskin uten kobling", () => {
     expect(svar.resultater[0]!.resultat).toBe("ok");
     const m = await prismaTimer.sheetMachine.findMany({ where: { sheetId: clientUuid } });
     expect(m).toHaveLength(1);
-    expect(m[0]!.sheetTimerId).toBeNull();
+    // Før 2026-12-06 sto maskinen ukoblet etter synk. Nå kobler syncBatch den med
+    // `koblMaskinerTilJobb`, samme kobling som webens føring (vedtak-timer-web.md § Maskin).
+    expect(m[0]!.sheetTimerId).toBe(tid);
   });
 });

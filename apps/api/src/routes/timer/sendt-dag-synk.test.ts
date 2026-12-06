@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { sendtDagEndring, type SendtDagServerRader } from "../../services/timer/sendtDagSynk";
+import { sendtDagEndring, sendtDagHodeEndring, type SendtDagServerRader } from "../../services/timer/sendtDagSynk";
 import { finnKortFeltUtenforProsjekt } from "./byggeplass-rad";
 
 /**
@@ -35,6 +35,10 @@ describe("sendtDagEndring — hva telefonen prøver å skrive på en sendt dag",
     ["ny tillegg-linje", { ...LIK, tillegg: [...LIK.tillegg, { id: "tl2", tilleggId: "d1", antall: 1 }] }, { type: "tillegg", id: "tl2", slag: "ny" }],
     ["endret timetall", { ...LIK, timer: [{ ...LIK.timer[0]!, timer: 8 }] }, { type: "timer", id: "t1", slag: "endret" }],
     ["endret til-tid", { ...LIK, timer: [{ ...LIK.timer[0]!, tilTid: "16:00" }] }, { type: "timer", id: "t1", slag: "endret" }],
+    // GATE N2 vilkår 3, mutant N6: fra-tid sammenlignes.
+    ["endret fra-tid", { ...LIK, timer: [{ ...LIK.timer[0]!, fraTid: "06:00" }] }, { type: "timer", id: "t1", slag: "endret" }],
+    // GATE N2 vilkår 3, mutant N7: tilleggets antall sammenlignes.
+    ["endret antall på tillegg", { ...LIK, tillegg: [{ ...LIK.tillegg[0]!, antall: 2 }] }, { type: "tillegg", id: "tl1", slag: "endret" }],
     ["ny maskin", { ...LIK, maskiner: [...LIK.maskiner, { id: "m2", vehicleId: "v2", timer: 1 }] }, { type: "maskin", id: "m2", slag: "ny" }],
     ["endret utleggsbeløp", { ...LIK, utlegg: [{ ...LIK.utlegg[0]!, belop: 300 }] }, { type: "utlegg", id: "u1", slag: "endret" }],
     ["slettet linje", { ...LIK, slettedeIder: { timer: [], tillegg: ["tl1"], maskiner: [], utlegg: [] } }, { type: "tillegg", id: "tl1", slag: "slettet" }],
@@ -50,6 +54,46 @@ describe("sendtDagEndring — hva telefonen prøver å skrive på en sendt dag",
   });
   it("tall sammenlignes som tall (Decimal «7.50» = 7.5)", () => {
     expect(sendtDagEndring(LIK, { ...SERVER, timer: [{ ...SERVER.timer[0]!, timer: Number("7.50") }] })).toBeNull();
+  });
+});
+
+/**
+ * GATE N2 vilkår 2: hodefeltene på en sendt dag tapes ikke uten beskjed. Et endret hode avvises
+ * med `sendtDagLaast`, akkurat som en endret linje. Byggeplass er ikke med (serveren normaliserer den).
+ */
+describe("sendtDagHodeEndring — hodet på en sendt dag", () => {
+  const SERVER_HODE = {
+    aktivitetId: "a1",
+    avdelingId: null,
+    beskrivelse: "Graving",
+    startAt: new Date("2026-12-04T06:00:00.000Z"),
+    endAt: new Date("2026-12-04T14:00:00.000Z"),
+    pauseMin: 30,
+  };
+  const LIKT_HODE = {
+    aktivitetId: "a1",
+    avdelingId: null,
+    beskrivelse: "Graving",
+    startAt: "2026-12-04T06:00:00.000Z",
+    endAt: "2026-12-04T14:00:00.000Z",
+    pauseMin: 30,
+  };
+  it("likt hode er ingen endring (også når telefonen utelater tomme felt)", () => {
+    expect(sendtDagHodeEndring(LIKT_HODE, SERVER_HODE)).toBeNull();
+    expect(sendtDagHodeEndring({ ...LIKT_HODE, avdelingId: undefined }, SERVER_HODE)).toBeNull();
+  });
+  it("tom beskrivelse og ingen beskrivelse er det samme", () => {
+    expect(sendtDagHodeEndring({ ...LIKT_HODE, beskrivelse: "" }, { ...SERVER_HODE, beskrivelse: null })).toBeNull();
+  });
+  it.each([
+    ["beskrivelse", { beskrivelse: "Graving og fylling" }],
+    ["pauseMin", { pauseMin: 45 }],
+    ["aktivitetId", { aktivitetId: "a2" }],
+    ["avdelingId", { avdelingId: "d1" }],
+    ["startAt", { startAt: "2026-12-04T05:00:00.000Z" }],
+    ["endAt", { endAt: null }],
+  ])("endret %s gir avvisning", (felt, endring) => {
+    expect(sendtDagHodeEndring({ ...LIKT_HODE, ...endring }, SERVER_HODE)).toEqual({ type: "hode", id: felt, slag: "endret" });
   });
 });
 
@@ -92,6 +136,8 @@ const GJEN = blokk("  gjenaapneDagsseddel: protectedProcedure", "\n    }),\n");
 describe("syncBatch håndhever det web håndhever (kildevakt)", () => {
   it("punkt 1: sendt → sendt skriver ingenting; ny/endret linje avvises med sendtDagLaast og serverens status", () => {
     expect(SYNK).toContain("sendtDagEndring(lokal, await lesSendtDagRader(ctx.prismaTimer, eksisterende.id))");
+    // GATE N2 vilkår 2: hodet sammenlignes først, med samme avvisning.
+    expect(SYNK).toContain("sendtDagHodeEndring(lokal, eksisterende) ??");
     expect(SYNK).toContain('grunn: "sendtDagLaast"');
     expect(SYNK).toContain('"timer.feil.sendtDagLaast"');
   });

@@ -1505,6 +1505,29 @@ async function kjorTimerSync(
           // Plan A: les telefonens linjer FØR raderstatningen sletter dem.
           webLostBilde = taLokaltOyeblikksbilde(db, maalId);
         }
+        // GATE N2 punkt 4 (sendt dag sperret, Kenneth 2026-12-06): en konflikt fra den gamle greina
+        // («laast»/«nyere» — web sendte dagen mens telefonen hadde kladd) mot en dag serveren har som
+        // sendt. Serveren gir nå `avvist sendtDagLaast` på slike, men en conflict-dag pushes aldri
+        // (bare `pending`), så dagen sto fast med grå Gjenåpne. Den blir sendt dag og `pending`;
+        // linjene står (pending er vernet mot raderstatning). Neste push lar serveren avgjøre:
+        // lik dag → `ok`, endret dag → `avvist sendtDagLaast` med aktiv Gjenåpne. En overlapp-
+        // konflikt og en attestert dag (`accepted`) står som før.
+        if (!overlappLostPaaPc && lokal.konfliktAarsak !== "overlapp" && serverSedel.status === "sent") {
+          db.update(dagsseddelLocal)
+            .set({
+              status: "sent",
+              syncStatus: "pending",
+              konfliktAarsak: null,
+              feilmelding: null,
+              lederKommentar: serverSedel.lederKommentar,
+              attestertVed: serverSedel.attestertVed,
+              // sistSynkronisert røres ikke: linjene som aldri nådde serveren, skal telle som
+              // endret lokalt i neste push (Telefontest A funn 1).
+            })
+            .where(eq(dagsseddelLocal.id, maalId))
+            .run();
+          continue;
+        }
         if (!overlappLostPaaPc) {
           // Minimalt hode: KUN status/lederKommentar/attestertVed/sistSynkronisert.
           db.update(dagsseddelLocal)
