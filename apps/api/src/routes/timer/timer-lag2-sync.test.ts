@@ -276,18 +276,14 @@ describe("syncBatch — lagrer reise-sporet (C1) + utleder flagget (presisering 
  * byggeplassen lagret ukontrollert.
  */
 describe("syncBatch — byggeplass utenfor radens prosjekt (ordre 12)", () => {
-  it("🔴 (b) fremmed byggeplass på raden → batchen fullfører, raden lagres med byggeplass null", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  // Kenneth 2026-12-06 «Synk fra telefonen håndhever ikke de kravene web har»: egen verdi utenfor prosjektet avvises med beskjed (erstatter vasking til null, ordre 12/POST 14).
+  it("🔴 (b) fremmed byggeplass på raden → dagen avvises med beskjed, raden skrives ikke", async () => {
     const { ctx } = lagCtx();
     const res = await dagsseddelRouter.createCaller(ctx).syncBatch({
       sedler: [sedelMed({ projectId: PROSJEKT, byggeplassId: BYGGEPLASS_FREMMED })],
     });
-    expect(res.resultater[0]!.resultat).toBe("ok");
-    expect(sisteCreateMany).toHaveLength(1);
-    expect(sisteCreateMany[0]!.byggeplassId).toBeNull();
-    expect(sisteCreateMany[0]!.projectId).toBe(PROSJEKT);
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining("timer_byggeplass_grense"));
-    warn.mockRestore();
+    expect(res.resultater[0]).toMatchObject({ resultat: "avvist", grunn: "byggeplassUtenforProsjekt", feilNokkel: "timer.feil.byggeplassUtenforProsjekt" });
+    expect(sisteCreateMany).toHaveLength(0);
   });
 
   it("🔴 fremmed byggeplass på sedelhodet arves ikke av raden; hodet lagres med null", async () => {
@@ -303,23 +299,16 @@ describe("syncBatch — byggeplass utenfor radens prosjekt (ordre 12)", () => {
     warn.mockRestore();
   });
 
-  it("🔴 M1: gyldig byggeplass på hodet, fremmed på raden → raden lagres med null, arver IKKE hodets", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  it("🔴 M1: gyldig byggeplass på hodet, fremmed på raden → avvist, raden arver IKKE hodets i stillhet", async () => {
     const { ctx, txMock } = lagCtx();
     const sedel = {
       ...sedelMed({ projectId: PROSJEKT, byggeplassId: BYGGEPLASS_FREMMED }),
       byggeplassId: BYGGEPLASS_EGEN,
     };
     const res = await dagsseddelRouter.createCaller(ctx).syncBatch({ sedler: [sedel] });
-    expect(res.resultater[0]!.resultat).toBe("ok");
-    expect(sisteCreateMany[0]!.byggeplassId).toBeNull();
-    expect(sisteCreateMany[0]!.projectId).toBe(PROSJEKT);
-    // Hodet er gyldig og står.
-    expect(txMock.dailySheet.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ byggeplassId: BYGGEPLASS_EGEN }) }),
-    );
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining("timer_byggeplass_grense"));
-    warn.mockRestore();
+    expect(res.resultater[0]).toMatchObject({ resultat: "avvist", grunn: "byggeplassUtenforProsjekt" });
+    expect(sisteCreateMany).toHaveLength(0);
+    expect(txMock.dailySheet.create).not.toHaveBeenCalled();
   });
 
   it("🔴 M2: maskin-rad under prosjektet arver fremmed byggeplass fra hodet → lagres med null og logges", async () => {
@@ -407,16 +396,13 @@ describe("syncBatch — maskin bærer egen byggeplass (ORDRE 36b)", () => {
     expect(m.byggeplassId).toBe(BYGGEPLASS_EGEN_2);
   });
 
-  it("🔴 (b) byggeplassId fra et annet prosjekt → null (prosjektet beholdes)", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const m = await pushOgHentMaskin({
-      ...sedelMed({ projectId: PROSJEKT }),
-      byggeplassId: BYGGEPLASS_EGEN,
-      maskiner: [maskinRad({ byggeplassId: BYGGEPLASS_FREMMED })],
-    });
-    expect(m.byggeplassId).toBeNull();
-    expect(m.projectId).toBe(PROSJEKT);
-    warn.mockRestore();
+  it("🔴 (b) egen byggeplassId fra et annet prosjekt → avvist med beskjed (2026-12-06)", async () => {
+    const { ctx, txMock } = lagCtx();
+    const sedel = { ...sedelMed({ projectId: PROSJEKT }), byggeplassId: BYGGEPLASS_EGEN, maskiner: [maskinRad({ byggeplassId: BYGGEPLASS_FREMMED })] };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const res = await dagsseddelRouter.createCaller(ctx).syncBatch({ sedler: [sedel as any] });
+    expect(res.resultater[0]).toMatchObject({ resultat: "avvist", grunn: "byggeplassUtenforProsjekt" });
+    expect(txMock.sheetMachine.createMany).not.toHaveBeenCalled();
   });
 
   it("🔴 RETUR 4: eksplisitt null = arv — maskinen får sedelens byggeplass (som timer-radene)", async () => {

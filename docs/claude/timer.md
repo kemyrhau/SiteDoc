@@ -2263,7 +2263,7 @@ Timer- og maskinrader i web-dagsseddelen (`apps/web/src/app/dashbord/timer/[id]/
 `sheet_tillegg` og `sheet_utlegg` bærer `byggeplassId` og `externalCostObjectId` (underprosjekt). NULL betyr arv: byggeplass fra sedelen (A.30), underprosjekt ingen.
 
 - **Interaktive skriveveier** (`tilfoyTilleggRad`, `oppdaterTilleggRad`, `tilfoyUtleggRad`, `oppdaterUtleggRad`, `redigerSedelRader`, `splittRad`/`splittRadEier` i `apps/api/src/routes/timer/dagsseddel.ts`) avviser byggeplass utenfor radens prosjekt (`krevByggeplasserIProsjekt`) og underprosjekt utenfor radens prosjekt eller firma (`krevEcoerIProsjekt` i `apps/api/src/routes/timer/byggeplass-rad.ts`) med BAD_REQUEST. Et utelatt felt i `oppdater*` lar verdien stå.
-- **`syncBatch`** avviser aldri: et fremmed felt vaskes til `null` (`kortFeltVedSync` + `lagEcoVasker`), et utelatt felt blir `null`. En gammel klient som ikke kjenner feltene, gir dermed arv. `hentEndringerSiden` returnerer feltene.
+- **`syncBatch`** (🟡 `fix/sendt-dag-sperret-synk`, ikke merget; Kenneth 2026-12-06 «Synk fra telefonen håndhever ikke de kravene web har»): en rad med **egen** byggeplass eller eget underprosjekt utenfor radens prosjekt avvises for den dagen (`avvist`, `byggeplassUtenforProsjekt`/`underprosjektUtenforProsjekt`, `finnKortFeltUtenforProsjekt` i `byggeplass-rad.ts`); resten av batchen går gjennom. En byggeplass arvet fra sedelhodet nulles fortsatt uten beskjed, og et utelatt felt blir `null` (arv for gammel klient). `hentEndringerSiden` returnerer feltene.
 - **Splitt:** delene arver originalens felt når de står på samme prosjekt og ikke oppgir egne (`arvTilleggKort`); bytter delen prosjekt, nulles feltene.
 - **`redigerSedelRader`** skriver `?? null` for tillegg — webklienten må sende feltene, ellers nulles de ved redigering.
 - **B7 flytt:** `flyttTimerRadEco` tar `radType: "timer" | "tillegg"` (standard `"timer"`). Tillegg logges som `tillegg.eco-flyttet` på `sheet_tillegg`. Samme ECO-krav som timer (aktiv, åpen for timeregistrering, samme prosjekt).
@@ -3056,6 +3056,7 @@ Feltarbeider må kunne registrere maskinbruk på dagsseddel offline. Mobilen ved
 | Ny dagsseddel fra klient | Upsert via `clientUuid` |
 | Klient redigerer usynkronisert seddel | Oppdater lokalt, sync ved neste batch |
 | Klient redigerer godkjent seddel | `conflict` — godkjente sedler kan ikke endres |
+| Klient sender ny, endret eller slettet linje på en **sendt** dag (begge sendt) | `avvist` `sendtDagLaast` (`timer.feil.sendtDagLaast`), serveren skriver ingenting; linja blir liggende på telefonen til dagen gjenåpnes. Lik sending gir `ok` uten skriving; rader bare serveren har (attestantens) røres ikke. `sendtDagEndring` i `apps/api/src/services/timer/sendtDagSynk.ts` (🟡 `fix/sendt-dag-sperret-synk`, Kenneth 2026-12-06) |
 | Server har nyere versjon | `conflict` — bruker informeres |
 | Ny seddel for dato som allerede har en seddel (annen `clientUuid`) | `conflict`-**merge** — se Synk-identitet under |
 

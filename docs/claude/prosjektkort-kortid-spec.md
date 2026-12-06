@@ -1575,7 +1575,7 @@ arbeid og samme ordre: d2c.** Attestantens veier bygges i d2a, fordi d2a uansett
 | **Attestanten:** retting i cellen (`rettRadFelt`, ny) | Finnes ikke. | Raden oppdateres der den står, så koblingen består (R21). Bytte til en maskin som krever timerad, på en linje uten kobling, avvises. | d2a |
 | **Attestanten:** vinduet bak pennen (`redigerSedelRader`) | Alle ventende rader byttes ut, og koblingene går tapt (HM50). Ny maskinrad kan ikke lages der (HM69). | Koblingene består (T58). Slettes en timerad som har en maskin som krever timerad, avvises lagringen til maskinen også er slettet. En maskinrad uten `originalId` som krever timerad, avvises. | d2a |
 | **Attestantens og eierens splitt** (`splittRad`, `splittRadEier`) | En delt timerad mister maskiner og varer. En delt maskinrad gir deler uten kobling (HM70). | Deles en timerad, følger maskinene og varene **første del**. Deles en maskinrad, arver delene koblingen. | d2a |
-| **`syncBatch`** | Lagrer det telefonen sender, med eller uten kobling (HM71). | **Uendret: synken avviser aldri en sedel fordi en maskin mangler kobling.** Se «Eldre app» under. | — |
+| **`syncBatch`** | Lagrer det telefonen sender, med eller uten kobling (HM71). | **Uendret: synken avviser aldri en sedel fordi en maskin mangler kobling.** Se «Eldre app» under. Erstattet 2026-12-06 (🟡 `fix/sendt-dag-sperret-synk`): synken kobler med `koblMaskinerTilJobb` som web; maskin uten arbeid avvises (`timer.maskin.utenArbeidAvvist`), døgnmaskin unntatt. | — |
 
 **Eldre app og nettleser.**
 

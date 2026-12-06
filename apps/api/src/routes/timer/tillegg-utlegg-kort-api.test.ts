@@ -350,7 +350,8 @@ describe("T3 — syncBatch bærer kortfeltene", () => {
     }
   });
 
-  it("🔴 fremmed byggeplass/underprosjekt → null (vasket), sedelen avvises IKKE", async () => {
+  // Kenneth 2026-12-06 «Synk fra telefonen håndhever ikke de kravene web har»: egen verdi utenfor prosjektet avvises med beskjed (erstatter vasking til null, ordre 12/POST 14).
+  it("🔴 fremmed byggeplass/underprosjekt → dagen avvises med beskjed, ingenting skrives", async () => {
     const { ctx, tilleggCreateMany, utleggCreateMany } = lagSyncCtx();
     const res = await caller(ctx).syncBatch({
       sedler: [sedel({
@@ -358,10 +359,9 @@ describe("T3 — syncBatch bærer kortfeltene", () => {
         utlegg: { byggeplassId: BYGGEPLASS_A, externalCostObjectId: ECO_ANNET_FIRMA },
       })],
     });
-    expect(res.resultater[0]!.resultat).toBe("ok");
-    expect(tilleggCreateMany.mock.calls[0]![0].data[0]).toMatchObject({ byggeplassId: null, externalCostObjectId: null });
-    // Byggeplassen er gyldig og beholdes; bare underprosjektet fra annet firma vaskes.
-    expect(utleggCreateMany.mock.calls[0]![0].data[0]).toMatchObject({ byggeplassId: BYGGEPLASS_A, externalCostObjectId: null });
+    expect(res.resultater[0]).toMatchObject({ resultat: "avvist", grunn: "byggeplassUtenforProsjekt", feilNokkel: "timer.feil.byggeplassUtenforProsjekt" });
+    expect(tilleggCreateMany).not.toHaveBeenCalled();
+    expect(utleggCreateMany).not.toHaveBeenCalled();
   });
 });
 

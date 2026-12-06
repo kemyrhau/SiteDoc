@@ -9,10 +9,12 @@ import { resolve } from "node:path";
 const les = (fil: string) => readFileSync(resolve(__dirname, "../..", fil), "utf8");
 
 describe("Gjenåpne skriver aldri «synced» over «pending»", () => {
-  it("settSedelKladdLokalt setter ikke syncStatus", () => {
+  it("settSedelKladdLokalt skriver aldri «synced»; bare «avvist» løftes til «pending» (sendt dag sperret 2026-12-06)", () => {
     const kilde = les("src/utils/sendtDag.ts");
     const kropp = kilde.slice(kilde.indexOf("export function settSedelKladdLokalt"));
-    expect(kropp.slice(0, kropp.indexOf("\n}\n"))).not.toContain("syncStatus");
+    const f = kropp.slice(0, kropp.indexOf("\n}\n"));
+    expect(f).not.toContain('"synced"');
+    expect(f).toContain('syncStatus: "pending"');
   });
 
   for (const fil of [

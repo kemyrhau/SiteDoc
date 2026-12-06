@@ -279,12 +279,13 @@ describe("(v) underprosjekt — syncBatch timer-/maskinrader", () => {
     expect(timerCreateMany.mock.calls[0]![0].data[0]).toMatchObject({ externalCostObjectId: ECO_A });
     expect(maskinCreateMany.mock.calls[0]![0].data[0]).toMatchObject({ externalCostObjectId: ECO_A });
   });
-  it("🔴 underprosjekt fra annet firma/prosjekt → null (vasket), sedelen avvises IKKE", async () => {
+  // Kenneth 2026-12-06 «Synk fra telefonen håndhever ikke de kravene web har»: egen verdi utenfor prosjektet avvises med beskjed (erstatter vasking til null, ordre 12/POST 14).
+  it("🔴 underprosjekt fra annet firma/prosjekt → dagen avvises med beskjed, ingenting skrives", async () => {
     const { ctx, timerCreateMany, maskinCreateMany } = lagSyncCtx();
     const res = await caller(ctx).syncBatch({ sedler: [sedelMedRader(ECO_ANNET_FIRMA, ECO_B)] });
-    expect(res.resultater[0]!.resultat).toBe("ok");
-    expect(timerCreateMany.mock.calls[0]![0].data[0]).toMatchObject({ externalCostObjectId: null });
-    expect(maskinCreateMany.mock.calls[0]![0].data[0]).toMatchObject({ externalCostObjectId: null });
+    expect(res.resultater[0]).toMatchObject({ resultat: "avvist", grunn: "underprosjektUtenforProsjekt", feilNokkel: "timer.feil.underprosjektUtenforProsjekt" });
+    expect(timerCreateMany).not.toHaveBeenCalled();
+    expect(maskinCreateMany).not.toHaveBeenCalled();
   });
 });
 

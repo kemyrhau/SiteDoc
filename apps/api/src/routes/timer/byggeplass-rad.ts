@@ -13,8 +13,9 @@ const FEIL_UTENFOR_PROSJEKT = "Byggeplassen hører ikke til radens prosjekt";
  *
  * Gjelder de interaktive rad-mutasjonene (tilfoyTimerRad, oppdaterTimerRad,
  * maskin.tilfoy, maskin.oppdater) og — ordre (12) — forsonDagskort og
- * redigerSedelRader (via `krevByggeplasserIProsjekt`). Mobil-synk (syncBatch)
- * avviser ikke, men vasker med `lagByggeplassVasker`.
+ * redigerSedelRader (via `krevByggeplasserIProsjekt`). Mobil-synk (syncBatch) avviser dagen når
+ * radens egen byggeplass eller underprosjekt er utenfor radens prosjekt (`finnKortFeltUtenforProsjekt`,
+ * Kenneth 2026-12-06); arvet byggeplass vaskes med `lagByggeplassVasker`.
  */
 export async function krevByggeplassIProsjekt(
   byggeplassId: string | null | undefined,
@@ -41,8 +42,8 @@ type ByggeplassVasker = (
 /**
  * Ordre (12): slår opp alle byggeplassene i ÉN spørring og gir en vasker som
  * returnerer byggeplassen hvis den hører til prosjektet, ellers `null`.
- * syncBatch bruker den direkte: en avvist rad ville stoppet mobilens offline-kø
- * for alltid, så raden lagres med byggeplass `null` (prosjektet beholdes).
+ * syncBatch bruker den til arvet byggeplass (sedelens byggeplass på en rad i et annet
+ * prosjekt): den lagres som `null`. Radens egen verdi avvises (`finnKortFeltUtenforProsjekt`).
  */
 export async function lagByggeplassVasker(
   byggeplassIder: (string | null | undefined)[],
@@ -156,4 +157,32 @@ export function kortFeltVedSync(
     byggeplassId: vaskByggeplass(r.byggeplassId, projectId),
     externalCostObjectId: vaskEco(r.externalCostObjectId, projectId),
   };
+}
+
+/**
+ * Sendt dag sperret ved synk (Kenneth 2026-12-06: «Synk fra telefonen håndhever ikke de kravene web
+ * har»): syncBatch avviser dagen med beskjed i stedet for å nulle stille, som web gjør
+ * (`krevByggeplasserIProsjekt`, `krevEcoerIProsjekt`). Bare radens EGNE verdier sjekkes — en byggeplass
+ * arvet fra sedelhodet er ikke arbeiderens valg for den raden og vaskes som før. Gir første funn.
+ */
+export function finnKortFeltUtenforProsjekt(
+  rader: readonly {
+    type: "timer" | "maskin" | "tillegg" | "utlegg";
+    id: string;
+    projectId: string | null;
+    byggeplassId?: string | null;
+    externalCostObjectId?: string | null;
+  }[],
+  vaskByggeplass: ByggeplassVasker,
+  vaskEco: EcoVasker,
+): { felt: "byggeplass" | "underprosjekt"; type: "timer" | "maskin" | "tillegg" | "utlegg"; id: string } | null {
+  for (const r of rader) {
+    if (r.byggeplassId && vaskByggeplass(r.byggeplassId, r.projectId) === null) {
+      return { felt: "byggeplass", type: r.type, id: r.id };
+    }
+    if (r.externalCostObjectId && vaskEco(r.externalCostObjectId, r.projectId) === null) {
+      return { felt: "underprosjekt", type: r.type, id: r.id };
+    }
+  }
+  return null;
 }

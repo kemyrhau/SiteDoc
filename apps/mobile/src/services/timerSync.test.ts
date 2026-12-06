@@ -1581,6 +1581,12 @@ describe("ORDRE 36e — skriving under push tapes ikke", () => {
     expect(sedelFor("s-gs")).toMatchObject({ status: "draft", syncStatus: "synced" });
   });
 
+  it("sendt dag sperret (Kenneth 2026-12-06): en avvist sendt dag blir pending ved Gjenåpne, så linja sendes til kladden", () => {
+    seedSedel({ id: "s-av", dato: "2026-11-09", status: "sent", syncStatus: "avvist" });
+    settSedelKladdLokalt(db() as unknown as Parameters<typeof settSedelKladdLokalt>[0], "s-av");
+    expect(sedelFor("s-av")).toMatchObject({ status: "draft", syncStatus: "pending" });
+  });
+
   it("vakt (o13): det andre nettet alene (04b26063) holder tillegg/utlegg om sedelen likevel står synced", async () => {
     seedSedel({ id: "s-n2", dato: "2026-11-09", status: "draft", syncStatus: "synced" });
     seedTilleggOgUtlegg("s-n2", 5000);

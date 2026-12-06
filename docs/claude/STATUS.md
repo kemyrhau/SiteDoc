@@ -11,7 +11,8 @@
 > - `Arbeidsanker:` — bruks-aktiv (pågående arbeid, endres ofte)
 > - Hvis ingen av delene: kort fri beskrivelse (eller tom)
 
-**Sist oppdatert:** 2026-12-05
+**Sist oppdatert:** 2026-12-06
+- 2026-12-06 — **Sendt dag er sperret ved synk; synken håndhever webens regler** (Kenneth 2026-12-06; branch `fix/sendt-dag-sperret-synk`, kode + docs, o13): `timer.md` § Sync-strategi (sendt dag → `avvist sendtDagLaast`) og § byggeplass/underprosjekt (`syncBatch` avviser egen verdi utenfor prosjekt), `vedtak-timer-web.md` § Dagskort-modus punkt 1, 6, 10 (maskinkobling i synken, 🔴 timeradkravet åpent til D1), `prosjektkort-kortid-spec.md` (HM71-raden), `mobil.md` (avvist → pending ved Gjenåpne).
 - 2026-12-05 — **Arkivmalen får 5:4-plass** (Kenneth «ja, 5:4-plass i PDF-en»; branch `feat/kvittering-pdf`, kode + docs, o13): `web.md` § Bildekomprimering (arkivmalens klasser med og uten ramme); designlåsen rettet i `docs/redesign/ordre-arkivmal-repeater-radkort-fabel-2026-08-21.md` og `ordre-arkivmal-f7-objektniva-fabel-2026-08-21.md`. Tellingene er uendret.
 - 2026-12-05 — **Bildevisningen måler sin egen boks** (runde 41; branch `feat/kvittering-pdf`, kode + docs, o13): `web.md` § Fullskjerm-visning: px fra `useBoks`/`bildeMaks` i stedet for `vh`; editoren har `min-h-0` på tegneflaten. Tellingene er uendret.
 - 2026-12-05 — **5:4 er plassen i rapporten, ikke beskjæring** (Kenneth 2026-12-05; branch `feat/kvittering-pdf`, kode + docs, o13): `mobil.md` § Komprimering (kamera vs fil, kallsteder) og `web.md` § Bildekomprimering (web beskjærer aldri; 5:4-ramme med hele bildet på rapport-, PDF- og utskriftsflatene). Tellingene er uendret.

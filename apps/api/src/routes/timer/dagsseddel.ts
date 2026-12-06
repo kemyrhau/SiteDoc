@@ -17,6 +17,7 @@ import {
   type MaskinJobbTilstand,
 } from "../../services/timer/maskinJobbVakt";
 import { arvTimeradEcoForDeler, arvTimeradEcoForMaskiner } from "../../services/timer/arvTimeradEco";
+import { lesSendtDagRader, sendtDagEndring } from "../../services/timer/sendtDagSynk";
 import {
   verifiserProsjektmedlem,
   verifiserArbeiderProsjekter,
@@ -100,6 +101,7 @@ import {
   krevByggeplassIProsjekt,
   krevByggeplasserIProsjekt,
   krevEcoerIProsjekt,
+  finnKortFeltUtenforProsjekt,
   kortFeltVedSync,
   lagByggeplassVasker,
   lagEcoVasker,
@@ -3711,7 +3713,7 @@ function planleggRedigering<
  * Ordre d2c-1 (R24 ved føring på PC, spec § 12.6 «Sperren ved føring»): en oppgitt
  * kobling må alltid være gyldig (også for døgn-maskin). Mangler den, kobles maskinen
  * automatisk i transaksjonen (w9-tillegget, `koblMaskinerTilJobb`). Gir timeradens kort-id (K6) når maskinen er koblet,
- * ellers null. Bare web kaller veiene som bruker den — syncBatch er uendret.
+ * ellers null. syncBatch kobler med `koblMaskinerTilJobb` (2026-12-06).
  */
 async function krevKoblingVedFoering(
   prismaTimer: PrismaTimerKlient,
@@ -14073,7 +14075,14 @@ export const dagsseddelRouter = router({
         serverStatus?: DagsseddelStatus | null;
         // Kort-id-spec § 11.3: maskinlesbar grunn på avvisning. Valgfritt → eldre
         // klient ignorerer feltet.
-        grunn?: "utenProsjektKreverFravaer";
+        // Sendt dag sperret (Kenneth 2026-12-06): sendtDagLaast, byggeplass/underprosjekt utenfor
+        // radens prosjekt og tillegg uten prosjekt der typen krever prosjekt.
+        grunn?:
+          | "utenProsjektKreverFravaer"
+          | "sendtDagLaast"
+          | "byggeplassUtenforProsjekt"
+          | "underprosjektUtenforProsjekt"
+          | "tilleggUtenProsjektKreverIngen";
         // B10 (§ 11.10.4, F9 = A): synken lagrer alltid; ligger dagen over taket etter
         // skrivingen, returneres bruddlinja. Valgfritt → eldre klient ignorerer feltet.
         fravaerNormtakBrudd?: NormtakBrudd;
@@ -14143,6 +14152,39 @@ export const dagsseddelRouter = router({
               });
               continue;
             }
+            // Sendt dag sperret (Kenneth 2026-12-06: «Den kan også skrive på en sendt dag. -> sperr
+            // sendt dag på mobil»): som web (`erRedigerbar`) skriver synken ingenting på en sendt dag.
+            // Lik sending (svaret gikk tapt) → `ok`. Ny, endret eller slettet linje → `avvist` med
+            // serverens status; telefonen beholder linja til arbeideren gjenåpner (bare uten
+            // attestering, `gjenaapneDagsseddel`). Rader bare serveren har (c2b) røres ikke.
+            if (eksisterende.status === "sent") {
+              const endring = sendtDagEndring(lokal, await lesSendtDagRader(ctx.prismaTimer, eksisterende.id));
+              if (endring) {
+                resultater.push({
+                  clientUuid: lokal.clientUuid,
+                  resultat: "avvist",
+                  grunn: "sendtDagLaast",
+                  feilmelding: "Dagen er sendt. Gjenåpne den for å endre.",
+                  feilNokkel: "timer.feil.sendtDagLaast",
+                  serverStatus: "sent",
+                });
+                continue;
+              }
+              resultater.push({
+                clientUuid: lokal.clientUuid,
+                resultat: "ok",
+                serverData: {
+                  id: eksisterende.id,
+                  status: eksisterende.status as DagsseddelStatus,
+                  lederKommentar: eksisterende.lederKommentar,
+                  attestertVed: eksisterende.attestertVed?.toISOString() ?? null,
+                  updatedAt: eksisterende.updatedAt.toISOString(),
+                  rader: [],
+                  hoppetOver: [],
+                },
+              });
+              continue;
+            }
           } else if (lokal.projectId) {
             // Ny seddel — verifiser prosjekttilgang. F4-4: sedel-nivå projectId
             // kan nå være null (tom/plassholder-sedel). Rad-nivå-medlemskap
@@ -14194,7 +14236,8 @@ export const dagsseddelRouter = router({
               ? Promise.resolve([])
               : ctx.prismaTimer.tillegg.findMany({
                   where: { id: { in: tilleggIder }, organizationId: orgId },
-                  select: { id: true },
+                  // Sendt dag sperret (2026-12-06): typens prosjektkrav for tillegg uten prosjekt.
+                  select: { id: true, prosjektkrav: true },
                 }),
           ]);
           if (lonnsartTreff.length !== lonnsartIder.length) {
@@ -14417,6 +14460,26 @@ export const dagsseddelRouter = router({
             const kobling = tilleggLagretKobling.get(tl.id) ?? null;
             if (tl.sheetTimerId !== undefined && tl.sheetTimerId !== kobling) tl.sheetTimerId = null;
           }
+          // Sendt dag sperret (Kenneth 2026-12-06: «Synk fra telefonen håndhever ikke de kravene web
+          // har»): et tillegg uten prosjekt er gyldig bare når typen er «Valgfritt» — samme delte regel
+          // som web. Byggeplass, underprosjekt og kobling er alt vasket over. Timeradkravet («Prosjekt
+          // og timerad») følger webens prosjektkort og slås på i D1 med telefonens velger.
+          const tilleggKrav = new Map(tilleggTreff.map((t) => [t.id, t.prosjektkrav]));
+          const tilleggKravFeil = lokal.tillegg.find(
+            (tl) =>
+              tilleggUtenProsjektIder.has(tl.id) &&
+              validerTilleggUtenProsjekt({ utenProsjekt: true }, tilleggKrav.get(tl.tilleggId)) !== null,
+          );
+          if (tilleggKravFeil) {
+            resultater.push({
+              clientUuid: lokal.clientUuid,
+              resultat: "avvist",
+              grunn: "tilleggUtenProsjektKreverIngen",
+              feilmelding: TILLEGG_UTEN_PROSJEKT_MELDING.tilleggUtenProsjektKreverIngen,
+              feilNokkel: "timer.tillegg.tilleggUtenProsjektKreverIngen",
+            });
+            continue;
+          }
 
           // T7-3b1: verifiser medlemskap på alle unike per-rad-projectId.
           // Sedel-nivå er allerede sjekket (linje 1970); rad-nivå-IDer som
@@ -14481,11 +14544,11 @@ export const dagsseddelRouter = router({
             orgId,
           );
 
-          // Ordre (12): byggeplassen må høre til radens prosjekt. Synken avviser ALDRI
-          // på dette — en avvist sedel blokkerer mobilens offline-kø. Byggeplass utenfor
-          // radens prosjekt lagres som null (prosjektet beholdes) og logges. Kartene
-          // bygges fra payloaden FØR vaskingen under, så en rad med fremmed byggeplass
-          // blir null og ikke arver sedelens byggeplass.
+          // Ordre (12) + sendt dag sperret (Kenneth 2026-12-06: «Synk fra telefonen håndhever ikke
+          // de kravene web har»): radens EGEN byggeplass eller underprosjekt utenfor radens prosjekt
+          // avviser dagen med beskjed (som web, `krevByggeplasserIProsjekt`/`krevEcoerIProsjekt`).
+          // Bare den dagen stopper; resten av batchen går. Sedelens byggeplass arvet til en rad i et
+          // annet prosjekt er ikke et valg for raden — den lagres som null, som før.
           const vaskByggeplass = await lagByggeplassVasker([
             lokal.byggeplassId,
             ...lokal.timer.map((t) => t.byggeplassId),
@@ -14505,6 +14568,38 @@ export const dagsseddelRouter = router({
             ],
             orgId,
           );
+          const kortFeltFeil = finnKortFeltUtenforProsjekt(
+            [
+              ...lokal.timer
+                .filter((t) => !utenProsjektIder.has(t.id))
+                .map((t) => ({ type: "timer" as const, id: t.id, projectId: radProsjekt(t.projectId), byggeplassId: t.byggeplassId, externalCostObjectId: t.externalCostObjectId })),
+              ...lokal.maskiner.map((m) => ({ type: "maskin" as const, id: m.id, projectId: radProsjekt(m.projectId), byggeplassId: m.byggeplassId, externalCostObjectId: m.externalCostObjectId })),
+              ...lokal.tillegg
+                .filter((tl) => !tilleggUtenProsjektIder.has(tl.id))
+                .map((tl) => ({ type: "tillegg" as const, id: tl.id, projectId: radProsjekt(tl.projectId), byggeplassId: tl.byggeplassId, externalCostObjectId: tl.externalCostObjectId })),
+              ...lokal.utlegg
+                .filter((u) => !utleggUtenProsjektIder.has(u.id))
+                .map((u) => ({ type: "utlegg" as const, id: u.id, projectId: radProsjekt(u.projectId), byggeplassId: u.byggeplassId, externalCostObjectId: u.externalCostObjectId })),
+            ],
+            vaskByggeplass,
+            vaskEco,
+          );
+          if (kortFeltFeil) {
+            const byggeplass = kortFeltFeil.felt === "byggeplass";
+            resultater.push({
+              clientUuid: lokal.clientUuid,
+              resultat: "avvist",
+              grunn: byggeplass ? "byggeplassUtenforProsjekt" : "underprosjektUtenforProsjekt",
+              feilmelding: byggeplass
+                ? "Byggeplassen hører ikke til prosjektet på linja. Velg en byggeplass i prosjektet."
+                : "Underprosjektet hører ikke til prosjektet på linja. Velg et underprosjekt i prosjektet.",
+              feilNokkel: byggeplass ? "timer.feil.byggeplassUtenforProsjekt" : "timer.feil.underprosjektUtenforProsjekt",
+              serverStatus: eksisterende ? (eksisterende.status as DagsseddelStatus) : null,
+            });
+            continue;
+          }
+          // Egen verdi utenfor prosjektet er avvist over; det som vaskes her er byggeplass ARVET fra
+          // sedelhodet (gyldig arv på hodets prosjekt, ikke på radens) — nulles og logges (ordre 12).
           let byggeplassVasket = 0;
           const vaskTell = (b: string | null | undefined, p: string | null): string | null => {
             const v = vaskByggeplass(b, p);
@@ -14546,27 +14641,12 @@ export const dagsseddelRouter = router({
           }
           if (byggeplassVasket > 0) {
             console.warn(
-              `[timer_byggeplass_grense] sedel=${lokal.clientUuid} felt=${byggeplassVasket}: byggeplass utenfor radens prosjekt lagret som null (ordre 12)`,
+              `[timer_byggeplass_grense] sedel=${lokal.clientUuid} felt=${byggeplassVasket}: arvet byggeplass utenfor radens prosjekt lagret som null (ordre 12)`,
             );
           }
 
-          // POST (14): underprosjekt på timer-/maskinrader vaskes mot radens
-          // prosjekt og sedelens firma FØR maskinvakten og skrivingen — fremmed
-          // → null, aldri avvisning (offline-køen), som tillegg/utlegg.
-          let ecoVasket = 0;
-          for (const r of [...lokal.timer, ...lokal.maskiner]) {
-            if (!r.externalCostObjectId) continue;
-            const v = vaskEco(r.externalCostObjectId, radProsjekt(r.projectId));
-            if (!v) {
-              r.externalCostObjectId = null;
-              ecoVasket++;
-            }
-          }
-          if (ecoVasket > 0) {
-            console.warn(
-              `[timer_eco_grense] sedel=${lokal.clientUuid} rader=${ecoVasket}: underprosjekt utenfor radens prosjekt/firma lagret som null (POST 14)`,
-            );
-          }
+          // POST (14): underprosjekt på timer-/maskinrader utenfor radens prosjekt avvises over
+          // (`finnKortFeltUtenforProsjekt`, 2026-12-06) — her står bare gyldige verdier.
 
           // §2.D: valider alle rad-vehicleId (maskin-kostnadsbærer) mot firmaets
           // maskinregister — timer-rad (nullable) + maskin-rad (påkrevd). Samlet
@@ -15364,6 +15444,10 @@ export const dagsseddelRouter = router({
             // K1–K4 over hele sedelens post-tilstand (skrevne + hoppede rader). Brudd →
             // TRPCError `kortUlikeRader` → tx rulles tilbake → `avvist` (SYNC-1, catch under).
             await sikreKortId(tx, sedel.id, { kast: true, oppgitteKortIder, kontekst: kortKontekst });
+            // Sendt dag sperret (Kenneth 2026-12-06: «Synk fra telefonen håndhever ikke de kravene
+            // web har»): R24 som web — en maskin uten gyldig timerad kobles til jobbens arbeid i
+            // transaksjonen; uten arbeid på prosjektet → nokkelFeil → `avvist`. Døgnmaskin er unntatt.
+            await koblMaskinerTilJobb(tx, ctx.prismaMaskin, sedel.id, skrivMaskiner.map((m) => m.id));
             // w9 (B22 A): ny regel fra første dag også ved synk.
             await krevIngenNyeMaskinBrudd(tx, ctx.prismaMaskin, sedel.id, maskinFoer);
 

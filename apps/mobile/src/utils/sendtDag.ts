@@ -82,10 +82,23 @@ export async function gjenaapneSendtSedel(p: {
  * Før skrev Gjenåpne «synced» over «pending». En sendt dag med linjer som ikke var sendt ennå
  * (tillegg, utlegg, timer), ble da en synket dag, og neste pull erstattet linjene med serverens
  * (uten dem). Står sedelen pending, blir den pending; neste push sender linjene til kladden.
+ *
+ * Sendt dag sperret (Kenneth 2026-12-06): serveren avviser en ny eller endret linje på en sendt
+ * dag (`sendtDagLaast`), og dagen står «avvist» med linja lokalt. Gjenåpning løfter «avvist» til
+ * «pending» (og fjerner meldingen), så linja sendes til kladden. «synced» skrives aldri her.
  */
 export function settSedelKladdLokalt(db: Db, id: string): void {
+  const syncStatus = db
+    .select({ syncStatus: dagsseddelLocal.syncStatus })
+    .from(dagsseddelLocal)
+    .where(eq(dagsseddelLocal.id, id))
+    .all()[0]?.syncStatus;
   db.update(dagsseddelLocal)
-    .set({ status: "draft", sistEndretLokalt: Date.now() })
+    .set({
+      status: "draft",
+      sistEndretLokalt: Date.now(),
+      ...(syncStatus === "avvist" ? { syncStatus: "pending", feilmelding: null } : {}),
+    })
     .where(eq(dagsseddelLocal.id, id))
     .run();
 }
