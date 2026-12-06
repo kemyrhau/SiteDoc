@@ -38,7 +38,7 @@ import { krevTimerAktivert, hentEffektivArbeidstid } from "../../services/timer"
  * H1a (B79/B86): dagens norm og om den er kjent. Svaret fra `hentEffektivArbeidstid` bærer
  * `dagensNorm`; mangler feltet (eldre mock/svar) brukes hverdagsnormen og 0 er ukjent som før.
  */
-function dagensNormAv(eff: { dagsnorm: number; dagensNorm?: number; dagtype?: string }): {
+export function dagensNormAv(eff: { dagsnorm: number; dagensNorm?: number; dagtype?: string }): {
   norm: number;
   kjent: boolean;
   dagtype: string;
@@ -3366,7 +3366,7 @@ function idagOslo(): string {
  * dager som er sendt eller attestert — samme dager attesteringen viser. Ukeregnestykket
  * (`beregnUkeregnestykke`) er det samme skjermen viser og snapshotet fryser.
  */
-async function lastUkeOvertid(
+export async function lastUkeOvertid(
   prismaTimer: PrismaTimerKlient,
   organizationId: string,
   userId: string,
