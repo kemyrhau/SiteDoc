@@ -136,15 +136,16 @@ describe("VAKTTEST 2026-11-29 (Kenneth: «direkte valg, som for reise») — typ
     expect(kall("tilfoyTilleggRad")).not.toHaveProperty("utenProsjekt");
   });
 
-  // Omskrevet med hjemmel 2026-12-06: uten prosjekt velges kursraden eller kursreisen.
-  it("redigering: et tillegg med prosjekt settes uten prosjekt, på kursraden (2026-12-06)", () => {
+  // Omskrevet med hjemmel 2026-12-06: uten prosjekt velges kursreisen (KØ V5). 🟡 Kursraden venter
+  // på svar (GATE O3 punkt 2): dataene skiller ikke kurs fra ferie og sykdom.
+  it("redigering: et tillegg med prosjekt settes uten prosjekt, på kursreisen (2026-12-06)", () => {
     rendreMedReise();
     redigerTillegg();
     expect(prosjekt()!.value).toBe("p1");
     fireEvent.change(prosjekt()!, { target: { value: "" } });
-    fireEvent.change(velger()!, { target: { value: "fr1" } });
+    fireEvent.change(velger()!, { target: { value: "ru1" } });
     fireEvent.click(lagre());
-    expect(kall("oppdaterTilleggRad")).toMatchObject({ id: "t1", projectId: null, fraDagskort: true, sheetTimerId: "fr1" });
+    expect(kall("oppdaterTilleggRad")).toMatchObject({ id: "t1", projectId: null, fraDagskort: true, sheetTimerId: "ru1" });
   });
 
   // Kenneth 2026-12-06: et tillegg som får prosjekt, føres mot en timerad i prosjektet.
@@ -287,25 +288,18 @@ const velger = () => within(dialog()).queryByTestId("timerad-velger") as HTMLSel
 const valg = () => Array.from(velger()!.querySelectorAll("option")).map((o) => o.value);
 
 describe("VAKTTEST 2026-11-30 (Kenneth: «b») — KØ V5: «Valgfritt»-tillegg uten prosjekt kobles til reisen", () => {
-  // Omskrevet med hjemmel 2026-12-06 (Kenneth: «kurs er også en timerad» · «ja»): velgeren viser
-  // reisen og kursraden uten prosjekt; «Ingen timerad» finnes ikke lenger, en timerad er forvalgt.
-  it("nytt tillegg uten prosjekt: velgeren viser kursreisen og kursraden, og en timerad er forvalgt (2026-12-06)", () => {
+  // Omskrevet med hjemmel 2026-12-06 (Kenneth: «kost -> ingen timerad -> skal ikke være lov» · «ja»):
+  // velgeren viser kursreisen; «Ingen timerad» finnes ikke lenger, kursreisen er forvalgt. Fraværet
+  // (fr1) vises ikke — 🟡 kursraden venter på svar (GATE O3 punkt 2).
+  it("nytt tillegg uten prosjekt: velgeren viser kursreisen, ikke fraværet, og den er forvalgt (2026-12-06)", () => {
     rendreMedReise();
     nyttTillegg();
     expect(prosjekt()!.value).toBe("");
-    expect([...valg()].sort()).toEqual(["", "fr1", "ru1"]);
+    expect(valg()).toEqual(["", "ru1"]);
     expect(velger()!.options[0]!.textContent).toBe("timer.vare.velgTimerad");
-    expect(["ru1", "fr1"]).toContain(velger()!.value);
+    expect(velger()!.value).toBe("ru1");
     fireEvent.click(lagre());
     expect(kall("tilfoyTilleggRad")).toMatchObject({ projectId: null, utenProsjekt: true, sheetTimerId: velger()!.value });
-  });
-
-  it("VAKTTEST 2026-12-06: kost uten prosjekt på kursraden sendes med kursraden", () => {
-    rendreMedReise();
-    nyttTillegg();
-    fireEvent.change(velger()!, { target: { value: "fr1" } });
-    fireEvent.click(lagre());
-    expect(kall("tilfoyTilleggRad")).toMatchObject({ projectId: null, utenProsjekt: true, sheetTimerId: "fr1" });
   });
 
   it("VAKTTEST 2026-12-06: kost uten rad — «Velg timerad» sperrer Lagre", () => {

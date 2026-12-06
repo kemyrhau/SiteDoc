@@ -96,10 +96,34 @@ const dialog = () => screen.getByRole("dialog");
 const timerRad = (tid: string) => screen.getByText(tid).closest("li") as HTMLElement;
 const fjernKall = () => h.kall.find((k) => k.sti === "timer.dagsseddel.fjernTimerRad")?.input;
 const PAA_R1 = { tillegg: [{ ...DAG7_SEDEL.tillegg[0]!, sheetTimerId: "r1" }] };
+const lagre = () => within(dialog()).getByRole("button", { name: "handling.lagre" }) as HTMLButtonElement;
+const velger = () => within(dialog()).getByTestId("timerad-velger") as HTMLSelectElement;
+const nyttKall = () => h.kall.find((k) => k.sti === "timer.dagsseddel.tilfoyTilleggRad")?.input;
+function nyttTillegg() {
+  fireEvent.click(screen.queryAllByRole("button", { name: /timer.detalj.leggTil/ })[0]!);
+  fireEvent.click(within(dialog()).getByText("Smusstillegg"));
+}
 
 afterEach(cleanup);
 
 describe("VAKTTEST 2026-12-06 — tillegg krever timerad i dagskortet (web)", () => {
+  it("W1 GATE O3: nytt tillegg med prosjekt og «Velg timerad» — Lagre er sperret, ingenting sendes", () => {
+    rendre();
+    nyttTillegg();
+    const p = within(dialog()).queryByTestId("tillegg-prosjekt") as HTMLSelectElement | null;
+    if (p && p.value !== "p1") fireEvent.change(p, { target: { value: "p1" } });
+    fireEvent.change(velger(), { target: { value: "" } });
+    expect(velger().options[0]!.textContent).toBe("timer.vare.velgTimerad");
+    expect(lagre().disabled).toBe(true);
+    fireEvent.click(lagre());
+    expect(nyttKall()).toBeUndefined();
+    // Negativkontroll: med timeraden valgt går det, og raden sendes med.
+    fireEvent.change(velger(), { target: { value: "r1" } });
+    expect(lagre().disabled).toBe(false);
+    fireEvent.click(lagre());
+    expect(nyttKall()).toMatchObject({ projectId: "p1", sheetTimerId: "r1", fraDagskort: true });
+  });
+
   it("sletter du jobben, navngir modalen tillegget og spør: Ja, slett sletter det med raden", () => {
     rendre({ sedel: PAA_R1 });
     fireEvent.click(within(timerRad("07:00–15:00")).getByTitle("handling.slett"));

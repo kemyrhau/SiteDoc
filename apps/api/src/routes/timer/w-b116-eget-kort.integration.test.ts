@@ -18,7 +18,8 @@ import { vareforbrukRouter } from "../vareforbruk";
  *  2  Lagret rad som får ny nøkkel med oppgitt kort-id (dagskortet) havner i det kortet, ikke i
  *     eldste kort med den nye nøkkelen; tillegget koblet til raden følger med.
  *  N1 Oppgitt kort-id med UENDRET nøkkel: raden står i sitt kort.
- *  N2 Tillegg uten timerad og uten kort-id: regel 3 (eldste kort) som før.
+ *  N2 Utlegg uten timerad og uten kort-id: regel 3 (eldste kort) som før. Tillegg uten timerad avvises
+ *     fra 2026-12-06 (Kenneth: «kost -> ingen timerad -> skal ikke være lov»).
  *  N3 Oppgitt kort-id som står på en annen sedel avvises (K1).
  *  H5 Utlegg koblet til rad 2, men med en annen byggeplass (annen nøkkel): regel 3, ikke rad 2s kort.
  *  H2 Oppgitt kort-id på en arbeidsrad som blir reise ignoreres: kortet velges som før (regel 3).
@@ -185,10 +186,15 @@ describe("W-B116 — ny rad i dagskort-modus får eget kort", () => {
     expect(o.kortId).toBe(d.k2);
   });
 
-  it("N2: tillegg uten timerad og uten kort-id får eldste kort (regel 3) som før", async () => {
+  // Omskrevet med hjemmel (Kenneth 2026-12-06: «kost -> ingen timerad -> skal ikke være lov»): et tillegg
+  // uten timerad finnes ikke lenger i dagskortet; regel 3 vaktes videre med utlegget.
+  it("N2 (2026-12-06): tillegg uten timerad avvises; utlegg uten timerad og uten kort-id får eldste kort (regel 3) som før", async () => {
     const d = await nyDag();
-    const tl = await dag().tilfoyTilleggRad({ sheetId: d.sheetId, projectId: P, tilleggId: TILLEGG, antall: 1 });
-    expect(await kortTillegg(tl.id)).toBe(d.k1);
+    await expect(dag().tilfoyTilleggRad({ sheetId: d.sheetId, projectId: P, tilleggId: TILLEGG, antall: 1 })).rejects.toMatchObject({
+      code: "BAD_REQUEST", cause: { feilNokkel: "timer.tillegg.timeradPaakrevd" },
+    });
+    const ut = await dag().tilfoyUtleggRad({ sheetId: d.sheetId, projectId: P, expenseCategoryId: KATEGORI, belop: 50 });
+    expect((await prismaTimer.sheetUtlegg.findUniqueOrThrow({ where: { id: ut.id } })).kortId).toBe(d.k1);
   });
 
   it("N3: oppgitt kort-id fra en annen sedel avvises", async () => {

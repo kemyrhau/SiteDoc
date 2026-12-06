@@ -10,8 +10,8 @@ import { erDagskortFirma } from "./vareTimerad";
  *  tillegget, slik den gjør for vare. Telefonen får samme regel.»
  *
  *  - Hvert tillegg føres mot en timerad (ny rad, eller når en rad kobles fra / bytter prosjekt):
- *    med prosjekt en timerad i samme prosjekt, uten prosjekt en timerad uten prosjekt (kursrad
- *    eller kursreise, `validerTilleggUtenProsjekt`). Erstatter runde 11-valget «Ingen timerad».
+ *    med prosjekt en timerad i samme prosjekt, uten prosjekt en reise uten prosjekt (kursreisen,
+ *    KØ V5, `validerTilleggUtenProsjekt`). 🟡 Kursraden venter på svar (GATE O3 punkt 2). Erstatter runde 11-valget «Ingen timerad».
  *  - Eldre tillegg uten timerad blir stående (ingen migrering, ingen sletting) og kan redigeres
  *    uten å kobles.
  *  - Prosjektkort-modus er unntatt og uendret.
@@ -51,18 +51,32 @@ export async function krevTimeradVedTilleggOppdatering(
 }
 
 /**
+ * Telefonens kø (`syncBatch`), GATE O3 vilkår 6: et NYTT tillegg (ikke lagret på sedelen før)
+ * uten timerad avvises i et dagskort-firma — permanent avvisning, som vare uten timerad
+ * (`vareforbruk.ts`, Kenneth 2026-12-06 «nei»). Lagrede tillegg (også eldre uten timerad) står.
+ */
+export async function krevTimeradForNyeSynkTillegg(
+  organizationId: string,
+  rader: ReadonlyArray<{ id: string; sheetTimerId?: string | null }>,
+  lagret: ReadonlyMap<string, string | null>,
+): Promise<void> {
+  if (!rader.some((r) => !lagret.has(r.id) && !r.sheetTimerId)) return;
+  if (await erDagskortFirma(organizationId)) throw tilleggTimeradPaakrevdFeil();
+}
+
+/**
  * Synk (`sikreTimeradKoblingEtterSync`): koblingen er gyldig når timeraden finnes i samme prosjekt.
- * Uten prosjekt: et utlegg bare på en reise uten prosjekt (RETUR 4 R9); et tillegg på enhver timerad
- * uten prosjekt — kursraden eller kursreisen (Kenneth 2026-12-06: «kurs er også en timerad»).
+ * Uten prosjekt: tillegg og utlegg bare på en reise uten prosjekt (KØ V5, RETUR 4 R9) — ferie og
+ * sykdom bærer ikke tillegg. 🟡 Kursraden («kurs er også en timerad», Kenneth 2026-12-06) venter på
+ * svar: dataene skiller ikke kurs fra ferie og sykdom (GATE O3 punkt 2).
  */
 export function koblingUgyldig(
   rad: { projectId: string | null },
   timerad: { projectId: string | null; erReise: boolean; utenProsjekt: boolean } | undefined,
-  art: "tillegg" | "utlegg",
 ): boolean {
   if (!timerad || timerad.projectId !== rad.projectId) return true;
   if (rad.projectId !== null) return false;
-  return !(timerad.utenProsjekt && (art === "tillegg" || timerad.erReise));
+  return !(timerad.utenProsjekt && timerad.erReise);
 }
 
 /** Tillegg som står på timeradene (utenom `unntatt`, som slettes i samme kall). */

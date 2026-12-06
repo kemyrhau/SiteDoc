@@ -55,9 +55,10 @@ import {
   sikreKortId,
   validerOppgittKortId,
 } from "../../services/timer/kortId";
-import { krevIngenVarePaaTimerad } from "../../services/timer/vareTimerad";
+import { erDagskortFirma, krevIngenVarePaaTimerad } from "../../services/timer/vareTimerad";
 import {
   krevIngenTilleggPaaTimerad,
+  krevTimeradForNyeSynkTillegg,
   krevTimeradForTillegg,
   koblingUgyldig,
   krevTimeradVedTilleggOppdatering,
@@ -1516,6 +1517,12 @@ async function flyttJobbTilSted(
     ) {
       throw new TRPCError({ code: "BAD_REQUEST", message: FLYTT_JOBB_FEIL.reiseOverlapp });
     }
+  }
+  // GATE O3 vilkår 5 (Kenneth 2026-12-06 «kost -> ingen timerad -> skal ikke være lov»): reisen som
+  // slettes, tar ikke koblingen fra et tillegg stille — «Flytt tillegget først». Attestantens
+  // «Flytt jobb» gjelder også i dagskort-firma.
+  if (reiseValg?.valg === "slett") {
+    await krevIngenTilleggPaaTimerad(pt, sheet.organizationId, sheet.id, reise.map((r) => r.id));
   }
   if (nyttProsjekt) {
     await krevLikUtleggOrdning(ctx, utlegg, { organizationId: sheet.organizationId, projectId: til.projectId });
@@ -4063,8 +4070,8 @@ async function tilfoyTilleggUtenProsjekt(
     sheetTimerId: input.sheetTimerId,
     sheetId: input.sheetId,
   });
-  // Kenneth 2026-12-06 («kurs er også en timerad» · «ja»): også uten prosjekt står tillegget på en
-  // timerad — kursraden eller kursreisen (validert over). Ingen timerad avvises i dagskort-firma.
+  // Kenneth 2026-12-06 («Hvert tillegg står på en timerad» · «ja»): også uten prosjekt står tillegget
+  // på en timerad — kursreisen (validert over). Ingen timerad avvises i dagskort-firma.
   await krevTimeradForTillegg(sheet.organizationId, input);
   const kortKontekst = await lastSedelKortKontekst(ctx.prismaTimer, input.sheetId);
   const [rad] = await ctx.prismaTimer.$transaction([
@@ -4207,21 +4214,17 @@ async function sikreTimeradKoblingEtterSync(
     select: { id: true, projectId: true, erReise: true, utenProsjekt: true },
   });
   const timerFor = new Map(timer.map((t) => [t.id, t]));
-  // RETUR 4 R9: et utlegg uten prosjekt er gyldig bare på en reise uten prosjekt (ikke fravær).
-  // Kenneth 2026-12-06 («kurs er også en timerad»): et tillegg uten prosjekt står på enhver timerad
-  // uten prosjekt — kursraden eller kursreisen — og beholder koblingen gjennom telefonens synk.
-  const ugyldigTillegg = (r: { sheetTimerId: string | null; projectId: string | null }) =>
-    koblingUgyldig(r, r.sheetTimerId ? timerFor.get(r.sheetTimerId) : undefined, "tillegg");
+  // RETUR 4 R9 / KØ V5: uten prosjekt er tillegg og utlegg gyldige bare på en reise uten prosjekt.
   const ugyldig = (r: { sheetTimerId: string | null; projectId: string | null }) =>
-    koblingUgyldig(r, r.sheetTimerId ? timerFor.get(r.sheetTimerId) : undefined, "utlegg");
+    koblingUgyldig(r, r.sheetTimerId ? timerFor.get(r.sheetTimerId) : undefined);
   const oppgitt = new Set(oppgitte);
-  if (tillegg.some((r) => oppgitt.has(r.id) && ugyldigTillegg(r)) || utlegg.some((r) => oppgitt.has(r.id) && ugyldig(r))) {
+  if ([...tillegg, ...utlegg].some((r) => oppgitt.has(r.id) && ugyldig(r))) {
     throw new TRPCError({
       code: "BAD_REQUEST",
       message: "Tillegg og utlegg kan bare stå på en timerad i samme prosjekt på denne dagsseddelen.",
     });
   }
-  const nullTillegg = tillegg.filter(ugyldigTillegg).map((r) => r.id);
+  const nullTillegg = tillegg.filter(ugyldig).map((r) => r.id);
   const nullUtlegg = utlegg.filter(ugyldig).map((r) => r.id);
   if (nullTillegg.length > 0) {
     await tx.sheetTillegg.updateMany({ where: { id: { in: nullTillegg } }, data: { sheetTimerId: null } });
@@ -6140,7 +6143,7 @@ async function utforRedigerSedelRader(
   const slettedeTimerIder = plan.timer.slett.map((r) => r.id);
   // Svar 3 (2026-12-06): timerad med vare slettes ikke i dagskort-modus — «Flytt varen først».
   await krevIngenVarePaaTimerad(sheet.organizationId, sheet.id, slettedeTimerIder);
-  // Kenneth 2026-12-06: tillegg med prosjekt på en timerad som slettes — med mindre tillegget
+  // Kenneth 2026-12-06: tillegg på en timerad som slettes — med mindre tillegget
   // slettes i samme plan.
   await krevIngenTilleggPaaTimerad(
     ctx.prismaTimer,
@@ -7801,6 +7804,10 @@ export const dagsseddelRouter = router({
           { dato: kort },
         );
       }
+      // GATE O3 vilkår 5 (Kenneth 2026-12-06 «kost -> ingen timerad -> skal ikke være lov»): en del
+      // med tillegg (f.eks. losji på kursreisen over midnatt) slettes ikke stille — «Flytt tillegget først».
+      await krevIngenTilleggPaaTimerad(ctx.prismaTimer, sheet.organizationId, rad.sheetId, [rad.id]);
+      await krevIngenTilleggPaaTimerad(ctx.prismaTimer, sheet.organizationId, partner.sheetId, [partner.id]);
       await ctx.prismaTimer.$transaction(async (tx) => {
         for (const r of [
           { id: rad.id, sheetId: rad.sheetId, status: sheet.status },
@@ -11866,6 +11873,10 @@ export const dagsseddelRouter = router({
       const etterPrRad: Record<string, Record<string, string | number | null>> = {};
       const slettet: { radType: string; snapshot: unknown }[] = [];
       const ikkeErstattet = { attestertStatus: { not: "erstattet" } } as const;
+      // GATE O3 vilkår 5 (Kenneth 2026-12-06 «kost -> ingen timerad -> skal ikke være lov»): et
+      // tillegg på B-delen mister ikke timeraden når delen slås sammen igjen — det følger A-raden,
+      // som maskin og vare (`radIA`). Ingenting slettes, så modalen har ingenting å spørre om.
+      let tilleggPaaB: string[] = [];
       await pt.$transaction(async (tx) => {
         const maskinFoer = await lesMaskinJobbTilstand(tx, ctx.prismaMaskin, sheet.id);
         const hist = (type: "timer" | "maskin" | "tillegg", rad: { id: string; sheetId: string; parentRadId?: string | null }) =>
@@ -11898,6 +11909,7 @@ export const dagsseddelRouter = router({
         if (v.plan.bDeler.length > 0) {
           const bRader = await tx.sheetTimer.findMany({ where: { id: { in: v.plan.bDeler } } });
           slettet.push(...bRader.map((r) => ({ radType: "timer", snapshot: JSON.parse(JSON.stringify(r)) as unknown })));
+          tilleggPaaB = (await tilleggPaaTimerader(tx, sheet.id, v.plan.bDeler)).map((t) => t.id);
           await nullTilleggUtleggKobling(tx, sheet.id, v.plan.bDeler);
           await tx.sheetTimer.deleteMany({ where: { id: { in: v.plan.bDeler } } });
         }
@@ -12007,6 +12019,22 @@ export const dagsseddelRouter = router({
         for (const l of o.utleggOmkoblet) {
           if (!l.fraSheetTimerId || !aIder.has(l.fraSheetTimerId)) continue;
           await tx.sheetUtlegg.updateMany({ where: { id: l.id, sheetId: sheet.id, kortId: o.kortIdA }, data: { sheetTimerId: l.fraSheetTimerId } });
+        }
+        // Prosjektkort-modus: uendret (koblingen nulles som før).
+        if (tilleggPaaB.length > 0 && (await erDagskortFirma(sheet.organizationId))) {
+          const aRad = radIA({});
+          if (!aRad) {
+            throw nokkelFeil(
+              "PRECONDITION_FAILED",
+              `Timeraden har ${tilleggPaaB.length} tillegg — flytt tillegget til en annen timerad først`,
+              "timer.feil.timeradHarTillegg",
+              { antall: tilleggPaaB.length },
+            );
+          }
+          await tx.sheetTillegg.updateMany({
+            where: { id: { in: tilleggPaaB }, sheetId: sheet.id, sheetTimerId: null },
+            data: { ...aMal, sheetTimerId: aRad },
+          });
         }
         await synkroniserHodePause(tx, sheet.id);
         await sikreKortId(tx, sheet.id);
@@ -15210,6 +15238,9 @@ export const dagsseddelRouter = router({
             // Runde 6: telefonen sender ikke timerad-koblingen ennå (runde C). Utelatt felt =
             // behold koblingen web satte — les den før payload-replace sletter radene.
             const lagretTimerad = await lesLagretTimerad(tx, sedel.id, tilleggIder, utleggIderPayload);
+            // GATE O3 vilkår 6 (Kenneth 2026-12-06 «kost -> ingen timerad -> skal ikke være lov»):
+            // nytt tillegg fra køen uten timerad avvises i dagskort-firma, som vare.
+            await krevTimeradForNyeSynkTillegg(orgId, skrivTillegg, lagretTimerad);
             const oppgitteKortIder = [
               ...skrivTimerListe.filter((t) => !reiseFelterMap.get(t.id)?.erReise),
               ...skrivTillegg,

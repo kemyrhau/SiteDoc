@@ -504,12 +504,14 @@ describe("T5 — server-skriveveier fyller kort_id (reise i jobbens kort, w12)",
   it("syncBatch: timer, tillegg, maskin og utlegg uten kort-id får kort-id; reise jobbens (w12)", async () => {
     const clientUuid = randomUUID();
     const reiseId = randomUUID();
+    const jobbId = randomUUID();
     const svar = await sync(
       syncSedel(clientUuid, nyDato(), [
         syncTimer(reiseId, "06:00", "07:00", 1, { lonnsartId: REISE }),
-        syncTimer(randomUUID(), "07:00", "11:00", 4),
+        syncTimer(jobbId, "07:00", "11:00", 4),
       ], {
-        tillegg: [{ id: randomUUID(), projectId: P1, tilleggId: TILLEGG, antall: 1 }],
+        // Kenneth 2026-12-06 («kost -> ingen timerad -> skal ikke være lov»): nytt tillegg fra køen står på en timerad.
+        tillegg: [{ id: randomUUID(), projectId: P1, tilleggId: TILLEGG, antall: 1, sheetTimerId: jobbId }],
         maskiner: [{ id: randomUUID(), projectId: P1, vehicleId: MASKIN, timer: 2 }],
         utlegg: [
           {
@@ -1155,7 +1157,9 @@ describe("§ 8.22 — reisen flyttes bare når prosjekt, byggeplass eller underp
     const uten = await arbeid(sid, "07:00", "09:00"); // gammel regel: reisen til «Uten»
     expect(uten.kortId).not.toBe(jobbE.kortId);
     expect(await kort(ut)).toBe(jobbE.kortId);
-    await dag().tilfoyTilleggRad({ sheetId: sid, projectId: P1, tilleggId: TILLEGG, antall: 1, sheetTimerId: jobbE.id });
+    // Tillegget står på en timerad som blir stående (Kenneth 2026-12-06: «kost -> ingen timerad -> skal
+    // ikke være lov» — jobben med tillegg slettes ikke uten svar), som varen under.
+    await dag().tilfoyTilleggRad({ sheetId: sid, projectId: P1, tilleggId: TILLEGG, antall: 1, sheetTimerId: uten.id });
     expect(await kort(ut)).toBe(jobbE.kortId);
     // Varen står på en timerad (Kenneth 2026-12-06 «nei»), ikke på jobben som slettes under.
     await vare().opprett({ projectId: P1, dato: "2026-10-01", vareId: VARE, antall: 1, dagsseddelId: sid, sheetTimerId: uten.id });

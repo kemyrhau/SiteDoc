@@ -7389,10 +7389,10 @@ function TilleggRadDialog({
   const manglerProsjekt = utenProsjekt && !erIngen && !(rad?.utenProsjekt && !prosjektEndret);
   const sted = useRadSted({ byggeplasser, projectId: effektivtProsjekt ?? "", rad, jobb });
   const timeradPaakrevd = fraDagskort && tilleggKreverTimerad(valgt?.prosjektkrav);
-  // Kenneth 2026-12-06 («kurs er også en timerad» · «ja»: «Hvert tillegg står på en timerad»): i
-  // dagskortet føres hvert tillegg mot en timerad, uansett type — med prosjekt på en jobb i
-  // prosjektet, uten prosjekt på en rad uten prosjekt (kursrad eller kursreise). Et eldre tillegg
-  // uten timerad kan rettes uten å kobles, så lenge prosjektet står (serveren håndhever det samme).
+  // Kenneth 2026-12-06 («ja»: «Hvert tillegg står på en timerad»): i dagskortet føres hvert tillegg
+  // mot en timerad, uansett type — med prosjekt på en jobb i prosjektet, uten prosjekt på kursreisen
+  // (KØ V5; kursraden venter på svar, GATE O3 punkt 2). Et eldre tillegg uten timerad kan rettes uten
+  // å kobles, så lenge prosjektet står (serveren håndhever det samme).
   const timeradKreves = fraDagskort;
   const gammelUtenTimerad = !!rad && !rad.sheetTimerId && !prosjektEndret;
   const timeradKravAktivt = timeradPaakrevd || (timeradKreves && !gammelUtenTimerad);
@@ -7400,10 +7400,10 @@ function TilleggRadDialog({
   // sedelens. Bare et forslag for «Prosjekt»: feltet står og kan rettes. Uten timerad gjelder
   // dagens forvalg. V1 (Kenneth 2026-11-29: «det bør foreslå sist førte timerad»): ny rad av
   // typen «Prosjekt og timerad» forvelger siste timerad.
-  // KØ V5 + Kenneth 2026-12-06 («kurs er også en timerad»): uten prosjekt står tillegget på en
-  // timerad uten prosjekt — kursreisen eller kursraden. Prosjekt-id null gir sedelens rader uten prosjekt.
+  // KØ V5 (Kenneth 2026-11-30: «b»): uten prosjekt står tillegget på en reise uten prosjekt — fravær
+  // (ferie, sykdom) er aldri et valg. Prosjekt-id null gir sedelens rader uten prosjekt.
   const timerad = useTimeradValg(
-    jobb ? undefined : timerader,
+    jobb ? undefined : utenProsjekt ? timerader?.filter((r) => r.erReise) : timerader,
     effektivtProsjekt as string,
     rad?.sheetTimerId,
     sted.setEcoId,

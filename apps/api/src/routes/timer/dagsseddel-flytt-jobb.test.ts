@@ -99,6 +99,7 @@ type Where = {
   OR?: Array<{ erReise?: boolean; arbeidReiseRetning?: { not: null } }>;
   projectId?: { not: null };
   attestertStatus?: { not: string };
+  sheetTimerId?: { in: string[] };
 };
 
 function treff(r: Rad, w: Where): boolean {
@@ -106,6 +107,8 @@ function treff(r: Rad, w: Where): boolean {
   if (w.sheetId !== undefined && r.sheetId !== w.sheetId) return false;
   if (w.dagsseddelId !== undefined && r.sheetId !== w.dagsseddelId) return false;
   if (w.kortId !== undefined && r.kortId !== w.kortId) return false;
+  // GATE O3 vilkår 5: tillegg på en reise som slettes (`krevIngenTilleggPaaTimerad`).
+  if (w.sheetTimerId && !w.sheetTimerId.in.includes((r as { sheetTimerId?: string | null }).sheetTimerId ?? "")) return false;
   if (w.erReise !== undefined && (r.erReise ?? false) !== w.erReise) return false;
   if (w.arbeidReiseRetning === null && (r.arbeidReiseRetning ?? null) !== null) return false;
   if (

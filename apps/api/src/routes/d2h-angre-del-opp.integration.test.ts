@@ -618,3 +618,23 @@ describe("runde 22 (c1) — paret følger kort B ved prosjektbytte", () => {
   });
 });
 
+describe("VAKTTEST 2026-12-06 GATE O3 vilkår 5 (Kenneth 2026-12-06: «kost -> ingen timerad -> skal ikke være lov» og «ja» til «Hvert tillegg står på en timerad … Sletter du raden, spør modalen hva som skal skje med tillegget») — angre del opp", () => {
+  it("tillegg på B-delen av den delte raden følger A-raden når B slås sammen igjen — ikke uten timerad", async () => {
+    await prisma.organizationSetting.update({ where: { organizationId: ORG }, data: { timerRegistreringsmodus: "dagskort" } });
+    try {
+      const d = await delMedToRader();
+      const bDel = await prismaTimer.sheetTimer.findFirstOrThrow({ where: { sheetId: d.sheetId, kortId: d.kortB, fraTid: "10:00" } });
+      await flytt(d.sheetId, "tillegg", d.tillegg, d.kortB);
+      await prismaTimer.sheetTillegg.update({ where: { id: d.tillegg }, data: { sheetTimerId: bDel.id } });
+      await angre(d.sheetId, d.kortB);
+      expect(await prismaTimer.sheetTimer.count({ where: { id: bDel.id } })).toBe(0);
+      const tl = await prismaTimer.sheetTillegg.findUniqueOrThrow({ where: { id: d.tillegg } });
+      expect(tl.kortId).toBe(d.kortId);
+      expect(tl.sheetTimerId).not.toBeNull();
+      const rad = await prismaTimer.sheetTimer.findUniqueOrThrow({ where: { id: tl.sheetTimerId! } });
+      expect(rad.kortId).toBe(d.kortId);
+    } finally {
+      await prisma.organizationSetting.update({ where: { organizationId: ORG }, data: { timerRegistreringsmodus: "prosjektkort" } });
+    }
+  });
+});

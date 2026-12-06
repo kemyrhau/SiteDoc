@@ -38,7 +38,7 @@ describe("føring: hvert tillegg krever timerad i dagskort-firma", () => {
     expect(await nokkel(krevTimeradForTillegg("o", {}))).toBe("timer.tillegg.timeradPaakrevd");
     expect(await nokkel(krevTimeradForTillegg("o", { sheetTimerId: null }))).toBe("timer.tillegg.timeradPaakrevd");
   });
-  it("med timerad → ok (jobb, kursrad eller kursreise)", async () => {
+  it("med timerad → ok (jobb eller kursreise)", async () => {
     expect(await nokkel(krevTimeradForTillegg("o", { sheetTimerId: "r1" }))).toBeNull();
   });
   it("prosjektkort-firma er uendret", async () => {
@@ -47,23 +47,21 @@ describe("føring: hvert tillegg krever timerad i dagskort-firma", () => {
   });
 });
 
-describe("synk: kursrad og kursreise beholder koblingen (telefonens synk)", () => {
-  const kursrad = { projectId: null, erReise: false, utenProsjekt: true };
+describe("synk: tillegg uten prosjekt beholder koblingen bare på kursreisen (KØ V5)", () => {
+  const fravaer = { projectId: null, erReise: false, utenProsjekt: true };
   const kursreise = { projectId: null, erReise: true, utenProsjekt: true };
   const jobb = { projectId: "p1", erReise: false, utenProsjekt: false };
-  it("kost uten prosjekt på kursraden og losji på kursreisen er gyldige", () => {
-    expect(koblingUgyldig({ projectId: null }, kursrad, "tillegg")).toBe(false);
-    expect(koblingUgyldig({ projectId: null }, kursreise, "tillegg")).toBe(false);
+  it("losji uten prosjekt på kursreisen er gyldig", () => {
+    expect(koblingUgyldig({ projectId: null }, kursreise)).toBe(false);
+  });
+  it("🟡 fravær uten prosjekt (ferie, sykdom — og kurs til GATE O3 punkt 2 er besvart) bærer ikke tillegg", () => {
+    expect(koblingUgyldig({ projectId: null }, fravaer)).toBe(true);
   });
   it("tillegg med prosjekt står på en jobb i samme prosjekt", () => {
-    expect(koblingUgyldig({ projectId: "p1" }, jobb, "tillegg")).toBe(false);
-    expect(koblingUgyldig({ projectId: null }, jobb, "tillegg")).toBe(true);
-    expect(koblingUgyldig({ projectId: "p1" }, kursrad, "tillegg")).toBe(true);
-    expect(koblingUgyldig({ projectId: "p1" }, undefined, "tillegg")).toBe(true);
-  });
-  it("negativkontroll R9: utlegg uten prosjekt bare på reisen, ikke på kursraden", () => {
-    expect(koblingUgyldig({ projectId: null }, kursreise, "utlegg")).toBe(false);
-    expect(koblingUgyldig({ projectId: null }, kursrad, "utlegg")).toBe(true);
+    expect(koblingUgyldig({ projectId: "p1" }, jobb)).toBe(false);
+    expect(koblingUgyldig({ projectId: null }, jobb)).toBe(true);
+    expect(koblingUgyldig({ projectId: "p1" }, fravaer)).toBe(true);
+    expect(koblingUgyldig({ projectId: "p1" }, undefined)).toBe(true);
   });
 });
 
@@ -129,9 +127,7 @@ describe("dagsseddel-ruteren bruker kravet i alle skriveveier", () => {
   });
   it("synk bruker koblingUgyldig for tillegg og utlegg", () => {
     const i = src.indexOf("async function sikreTimeradKoblingEtterSync(");
-    const b = src.slice(i, i + 3000);
-    expect(b).toContain('"tillegg")');
-    expect(b).toContain('"utlegg")');
+    expect(src.slice(i, i + 3000)).toContain("koblingUgyldig(");
   });
   it("redigerSedelRader, forsonDagskort og syncBatch sperrer", () => {
     expect(src.match(/krevIngenTilleggPaaTimerad\(/g)?.length).toBeGreaterThanOrEqual(4);

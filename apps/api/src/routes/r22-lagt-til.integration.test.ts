@@ -97,8 +97,12 @@ async function tilstand(sheetId: string) {
   return { timer, maskiner, tillegg, utlegg, varer, poster };
 }
 
-const leggTilTillegg = (userId: string, sheetId: string, projectId = P1, tilleggId = TL) =>
-  dag(userId).tilfoyTilleggRad({ sheetId, projectId, tilleggId, antall: 2 });
+// Kenneth 2026-12-06 («kost -> ingen timerad -> skal ikke være lov»): tillegget føres på dagens timerad i
+// prosjektet (finnes ingen, avvises det som før).
+const leggTilTillegg = async (userId: string, sheetId: string, projectId = P1, tilleggId = TL) => {
+  const rad = await prismaTimer.sheetTimer.findFirst({ where: { sheetId, projectId, attestertStatus: { not: "erstattet" } }, select: { id: true } });
+  return dag(userId).tilfoyTilleggRad({ sheetId, projectId, tilleggId, antall: 2, ...(rad ? { sheetTimerId: rad.id } : {}) });
+};
 const leggTilVare = (userId: string, d: { sheetId: string; rad: string; dato: string }, projectId = P1) =>
   vare(userId).opprett({ projectId, dato: d.dato, vareId: VARE, antall: 3, dagsseddelId: d.sheetId, sheetTimerId: d.rad });
 
