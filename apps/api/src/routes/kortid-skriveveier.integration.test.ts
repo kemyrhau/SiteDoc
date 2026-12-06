@@ -13,39 +13,6 @@ import {
 import { dagsseddelRouter } from "./timer/dagsseddel";
 import { vareforbrukRouter } from "./vareforbruk";
 
-// Kenneth 2026-12-06 («-> krev beskrivelse» · vare uten timerad: «nei» · «ja/nei -> flytt varen
-// først»): i dagskort-firma avvises det som før gikk; vakter ment for prosjektkort måles der.
-async function iProsjektkortFirma<T>(org: string, fn: () => Promise<T>): Promise<T> {
-  const foer = await prisma.organizationSetting.findUnique({ where: { organizationId: org } });
-  await prisma.organizationSetting.upsert({
-    where: { organizationId: org },
-    create: { organizationId: org, timerRegistreringsmodus: "prosjektkort" },
-    update: { timerRegistreringsmodus: "prosjektkort" },
-  });
-  try {
-    return await fn();
-  } finally {
-    if (foer) {
-      await prisma.organizationSetting.update({
-        where: { organizationId: org },
-        data: { timerRegistreringsmodus: foer.timerRegistreringsmodus },
-      });
-    } else {
-      await prisma.organizationSetting.deleteMany({ where: { organizationId: org } });
-    }
-  }
-}
-/** i18n-nøkkelen en avvisning bærer (`nokkelFeil`), eller null når kallet gikk. */
-async function feilNokkelAv(p: Promise<unknown>): Promise<string | null> {
-  try {
-    await p;
-    return null;
-  } catch (e) {
-    return (e as { cause?: { feilNokkel?: string } }).cause?.feilNokkel ?? "ukjent";
-  }
-}
-
-
 /**
  * Kort-id, ordre b — T5–T9 (prosjektkort-kortid-spec.md § 9) gjennom prosedyrene
  * (`createCaller`) mot EKTE Postgres (lokal sandkasse `sitedoc_kortid_b`, aldri test/prod).
@@ -562,10 +529,8 @@ describe("T5 — server-skriveveier fyller kort_id (reise i jobbens kort, w12)",
   it("vareforbruk.opprett med sedel: varen får kort-id", async () => {
     const sid = await nySedel();
     const t = await raTimer(sid);
-    // Dagskort-firma: vare uten timerad avvises (Kenneth 2026-12-06 «nei»); på timeraden får den kort-id.
-    expect(
-      await feilNokkelAv(vare().opprett({ projectId: P1, dato: "2026-10-01", vareId: VARE, antall: 3, dagsseddelId: sid })),
-    ).toBe("vareforbruk.timeradPaakrevd");
+    // Vare står på en timerad (Kenneth 2026-12-06 «nei»; avvisningen uten timerad måles i
+    // `dagskort-beskrivelse-vare.integration.test.ts` — fila her ligger nær rate-grensen 100/min).
     const v = await vare().opprett({ projectId: P1, dato: "2026-10-01", vareId: VARE, antall: 3, dagsseddelId: sid, sheetTimerId: t });
     const lagret = await prismaVarelager.vareforbruk.findUniqueOrThrow({ where: { id: v.id } });
     expect(lagret.kortId).not.toBeNull();
