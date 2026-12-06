@@ -86,7 +86,7 @@ import {
   harOvertidLonnsartLokalt,
   finnLonnsartLokalt,
 } from "../../src/services/timerKatalog";
-import { dagskortStandardProsjekt, delDagskortRader } from "../../src/utils/dagskortFravaer";
+import { dagskortStandardProsjekt, delDagskortRader, utenProsjektTittelNokkel } from "../../src/utils/dagskortFravaer";
 import { harMaskinforerbevisLokalt } from "../../src/services/maskinKatalog";
 import { formatNorskDato, formatTidspunkt, isoTidspunktTilHHMM } from "../../src/utils/dato";
 import { feilmeldingTekst } from "../../src/utils/synkFeil";
@@ -641,10 +641,16 @@ export default function DagsseddelDetalj() {
   const lokaleVarer = useMemo(() => (sedel ? hentLokaleVarelinjer(sedel.id) : []), [sedel]);
 
   // L1 / B6: aktivt prosjekt-navn (sedelens primærprosjekt) for blå topp-oversikt.
+  // Runde 45 mobil (som web `utenProsjektNavn`): gruppen uten prosjekt heter «Uten prosjekt» når den
+  // har en reise eller et tillegg uten prosjekt, ellers «Fravær».
+  const utenProsjektTittel = t(utenProsjektTittelNokkel(timerRader, tilleggRader));
   const sedelProsjektNavn = useMemo(() => {
     if (!sedel) return "";
+    // Sedel uten prosjekt (serveren gir første rads prosjekt — her en rad uten): samme navn som
+    // gruppen, aldri «Ukjent prosjekt».
+    if (!sedel.projectId) return utenProsjektTittel;
     return prosjektVisningsnavn(finnProsjektLokalt(sedel.projectId), t("timer.detalj.ukjentProsjekt"));
-  }, [sedel, t]);
+  }, [sedel, t, utenProsjektTittel]);
 
   // L1 / B6 sedel-nivå byggeplass: navn til topp-oversikten + mismatch-deteksjon.
   // 1) Eksplisitt sedel-byggeplass (GPS ved «Start dag», eller valgt i velgeren)
@@ -1334,7 +1340,7 @@ export default function DagsseddelDetalj() {
         {/* F6 (TILLEGG (33) pkt 4.2): fravær uten prosjekt vises, oppretting kommer senere. */}
         {fravaerTimerRader.length > 0 && (
           <View className="mx-4 mt-4 rounded-lg border border-gray-200 bg-white px-4 py-3">
-            <Text className="text-base font-semibold text-gray-900">{t("timer.fravaerKort.tittel")}</Text>
+            <Text className="text-base font-semibold text-gray-900">{utenProsjektTittel}</Text>
             {fravaerTimerRader.map((r) => (
               <Text key={r.id} className="py-1 text-sm text-gray-700" style={{ fontVariant: ["tabular-nums"] }}>
                 {t("timer.fravaerKort.linje", {
