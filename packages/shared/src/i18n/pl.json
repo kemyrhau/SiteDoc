@@ -6366,5 +6366,19 @@
   "timer.attestering.returnerDag": "Zwróć dzień",
   "timer.attestering.returnerDagBeskrivelse": "Cały dzień wraca do pracownika, łącznie z zatwierdzonymi liniami. Ich zatwierdzenie zostało zresetowane. Napisz, co należy poprawić — pracownik widzi komentarz i wysyła dzień ponownie.",
   "timer.attestering.tabell.hjelp.retur": "↩ zawsze odsyła pracownikowi cały dzień, łącznie z zatwierdzonymi liniami – ich zatwierdzenie zostaje zresetowane, a pracownik może poprawić kartę całodobową. Możesz zwrócić dzień, w którym czeka na Ciebie przynajmniej jedna linia.",
-  "timer.feil.returHeleDagen": "Zwrotowi można odesłać tylko całe dni. Wybierz wszystkie linie lub zaktualizuj aplikację."
+  "timer.feil.returHeleDagen": "Zwrotowi można odesłać tylko całe dni. Wybierz wszystkie linie lub zaktualizuj aplikację.",
+  "firma.innstillinger.helgNorm.tittel": "Weekend jako dzień roboczy",
+  "firma.innstillinger.helgNorm.beskrivelse": "Jeśli nie jest zaznaczone, sobota i niedziela nie są dniami roboczymi: normą jest 0, a cała praca jest sugerowana jako praca w godzinach nadliczbowych. Zaznacz dzień, aby nadać mu własną normę.",
+  "firma.innstillinger.helgNorm.hjelpIkon": "Norma dnia decyduje o tym, co jest sugerowane jako czas zwykły i nadgodziny oraz odznaka normalna jako potwierdzenie. Święta państwowe, półdniówki i dni wolne od pracy w kalendarzu firmowym mają pierwszeństwo.",
+  "firma.innstillinger.helgNorm.lordag": "Sobota jest dniem roboczym",
+  "firma.innstillinger.helgNorm.sondag": "Niedziela jest dniem roboczym",
+  "firma.innstillinger.helgNorm.norm": "Norma",
+  "firma.innstillinger.helgNorm.timer": "H",
+  "firma.innstillinger.helgNorm.lagre": "Zapisz weekendowe normy",
+  "firma.innstillinger.helgNorm.ugyldig": "Norma musi wynosić od 0,25 do 24 godzin",
+  "firma.innstillinger.helgNorm.feil": "Nie można zapisać: {{melding}}",
+  "timer.attestering.tabell.dagtype.helg": "Weekend",
+  "timer.attestering.tabell.dagtype.helligdag": "Święto państwowe",
+  "timer.attestering.tabell.dagtype.forklaring": "Norma dnia to {{norm}} godz",
+  "timer.attestering.tabell.hjelp.dagtype": "„Weekend” i „Święto państwowe”: dniem jest sobota, niedziela lub święto państwowe w kalendarzu zakładowym. Odznakę za normę mierzy się w stosunku do normy dnia — 0, jeśli firma nie uznała tego dnia za dzień roboczy — zatem odznaka jest widoczna w zwykłych godzinach w takim dniu. Najedź kursorem na plakietkę, aby zobaczyć normę dnia."
 }

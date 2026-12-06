@@ -95,7 +95,7 @@ Tre-kolonne layout (skjules på mobil < 768px, hamburger-meny i Toppbar):
 /dashbord/firma/brukere                       -> Firmaets brukere (rolleskifte user↔company_admin)
 /dashbord/firma/ansatte                       -> Ansatte (registreringsmodellen). `DeaktiverModal` viser `DeaktiverOppsummering` fra `organisasjon.forhandsvisDeaktivering` (L3, 2026-11-05): prosjekter som avsluttes, flytledd og ledd der personen er alene, og prosjekter som hoppes over med grunn, og hvor mange dokumenter som går tilbake til innsender (M3, `firma.ansatte.deaktiver.tilInnsender`)
 /dashbord/firma/fakturering                   -> Fakturering (placeholder)
-/dashbord/firma/innstillinger                 -> Innstillinger (redigerbar firmainformasjon + ?-hjelp)
+/dashbord/firma/innstillinger                 -> Innstillinger (redigerbar firmainformasjon + ?-hjelp). 🟡 H1a (`feat/h1a-norm-pr-dagtype`): seksjonen «Helg som arbeidsdag» (`HelgNormSeksjon`, etter arbeidstiden) — «Lørdag/Søndag er arbeidsdag» med avkrysning og norm; avkrysning av sletter raden (`timer.dagtypeNorm`). Dagssiden i prosjektkort-modus regner forslaget og bunnlinja mot `dagensNorm` (`kortNormTimer`/`kortNormKjent` i `timer/[id]/page.tsx`, `JobbSkjema` `normKjent`); dagskortet er urørt. Attesteringstabellen måler normmerket mot dagens norm (`normForMerke`) og viser «Helg»/«Helligdag» (`dagtypeMerke`)
 ```
 
 ### Tilbake-knappene utenfor timeføringen (🟡 w14 leveranse 2, `feat/web-timer-w14b`, web-timeforing-plan.md § 4.14 TK6–TK26)

@@ -6366,5 +6366,19 @@
   "timer.attestering.returnerDag": "Grąžinkite dieną",
   "timer.attestering.returnerDagBeskrivelse": "Visa diena grįžta darbuotojui, įskaitant patvirtintas eilutes. Jų patvirtinimas nustatomas iš naujo. Parašyk, ką reikia taisyti — darbuotojas pamato komentarą ir vėl siunčia dieną.",
   "timer.attestering.tabell.hjelp.retur": "↩ darbuotojui visada siunčia atgal visą dieną, įskaitant patvirtintas eilutes – jų patvirtinimas iš naujo nustatomas, o darbuotojas gali pataisyti visos dienos kortelę. Galite grąžinti tą dieną, kai jūsų laukia bent viena eilutė.",
-  "timer.feil.returHeleDagen": "Grąžinti galima tik visas dienas. Pasirinkite visas eilutes arba atnaujinkite programą."
+  "timer.feil.returHeleDagen": "Grąžinti galima tik visas dienas. Pasirinkite visas eilutes arba atnaujinkite programą.",
+  "firma.innstillinger.helgNorm.tittel": "Savaitgalis kaip darbo diena",
+  "firma.innstillinger.helgNorm.beskrivelse": "Jei nepažymėta, šeštadienis ir sekmadienis nėra darbo dienos: norma yra 0, o visi darbai siūlomi kaip viršvalandžiai. Pažymėkite dieną, kad suteiktumėte jai savo normą.",
+  "firma.innstillinger.helgNorm.hjelpIkon": "Dienos norma apsprendžia, kas siūlomas kaip eilinis laikas ir kaip viršvalandžiai, o atestacijos normos ženklas. Įmonės kalendoriuje pirmenybė teikiama valstybinėms šventėms, pusdieniams ir įmonės poilsio dienoms.",
+  "firma.innstillinger.helgNorm.lordag": "Šeštadienis yra darbo diena",
+  "firma.innstillinger.helgNorm.sondag": "Sekmadienis yra darbo diena",
+  "firma.innstillinger.helgNorm.norm": "Norm",
+  "firma.innstillinger.helgNorm.timer": "h",
+  "firma.innstillinger.helgNorm.lagre": "Išsaugokite savaitgalio normas",
+  "firma.innstillinger.helgNorm.ugyldig": "Norma turi būti nuo 0,25 iki 24 valandų",
+  "firma.innstillinger.helgNorm.feil": "Nepavyko išsaugoti: {{melding}}",
+  "timer.attestering.tabell.dagtype.helg": "Savaitgalis",
+  "timer.attestering.tabell.dagtype.helligdag": "Valstybinė šventė",
+  "timer.attestering.tabell.dagtype.forklaring": "Dienos norma yra {{norm}} val",
+  "timer.attestering.tabell.hjelp.dagtype": "„Savaitgalis“ ir „Šventinė diena“: diena yra šeštadienis, sekmadienis arba valstybinė šventė įmonės kalendoriuje. Normos ženklelis matuojamas pagal dienos normą – 0, kai įmonė tos dienos nenustatė darbo diena – taigi įprastos tokios dienos valandos rodo ženklelį. Užveskite pelės žymeklį virš ženklelio, kad pamatytumėte dienos normą."
 }

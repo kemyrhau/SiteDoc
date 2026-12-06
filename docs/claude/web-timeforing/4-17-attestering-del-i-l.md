@@ -467,7 +467,7 @@ migrering.
 - Vurdert og forkastet: to kolonner i `OrganizationSetting` for normen. Det gir en migrering i `packages/db` i
   tillegg til den i `packages/db-timer`.
 
-**Leveranse H1a — norm pr. dagtype (B79).** Server, delt regel og web. Har migreringen.
+**Leveranse H1a — norm pr. dagtype (B79).** Server, delt regel og web. Har migreringen. 🟡 Levert på `feat/h1a-norm-pr-dagtype` (2026-12-06), venter gate; migreringen ikke kjørt.
 
 - **Ny delt regel** i `packages/shared` (ny fil): dato og firmaets helligdager gir dagtypen; dagtypen, firmaets
   dagsnorm, firmaets normer for lørdag og søndag og kalenderdagen (halvdag med timer, firma-fri) gir dagens

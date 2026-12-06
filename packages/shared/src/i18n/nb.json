@@ -6366,5 +6366,19 @@
   "timer.attestering.returnerDag": "Returner dagen",
   "timer.attestering.returnerDagBeskrivelse": "Hele dagen går tilbake til den ansatte, også linjer som er attestert. Attesteringen på dem nullstilles. Skriv hva som må rettes — den ansatte ser kommentaren og sender dagen på nytt.",
   "timer.attestering.tabell.hjelp.retur": "↩ sender alltid hele dagen tilbake til den ansatte, også linjer som er attestert — attesteringen på dem nullstilles, og den ansatte kan rette hele dagskortet. Du kan returnere dagen når du har minst én linje som venter på deg.",
-  "timer.feil.returHeleDagen": "Bare hele dager kan sendes tilbake. Velg alle linjene, eller oppdater appen."
+  "timer.feil.returHeleDagen": "Bare hele dager kan sendes tilbake. Velg alle linjene, eller oppdater appen.",
+  "firma.innstillinger.helgNorm.tittel": "Helg som arbeidsdag",
+  "firma.innstillinger.helgNorm.beskrivelse": "Uten avkrysning er lørdag og søndag ikke arbeidsdager: normen er 0, og alt arbeid foreslås som overtid. Kryss av for en dag for å gi den en egen norm.",
+  "firma.innstillinger.helgNorm.hjelpIkon": "Normen for dagen styrer hva som foreslås som ordinær tid og som overtid, og normmerket i attesteringen. Helligdager, halvdager og firma-fri dager i firmakalenderen går foran.",
+  "firma.innstillinger.helgNorm.lordag": "Lørdag er arbeidsdag",
+  "firma.innstillinger.helgNorm.sondag": "Søndag er arbeidsdag",
+  "firma.innstillinger.helgNorm.norm": "Norm",
+  "firma.innstillinger.helgNorm.timer": "t",
+  "firma.innstillinger.helgNorm.lagre": "Lagre helgenormer",
+  "firma.innstillinger.helgNorm.ugyldig": "Normen må være mellom 0,25 og 24 timer",
+  "firma.innstillinger.helgNorm.feil": "Kunne ikke lagre: {{melding}}",
+  "timer.attestering.tabell.dagtype.helg": "Helg",
+  "timer.attestering.tabell.dagtype.helligdag": "Helligdag",
+  "timer.attestering.tabell.dagtype.forklaring": "Dagens norm er {{norm}} t",
+  "timer.attestering.tabell.hjelp.dagtype": "«Helg» og «Helligdag»: dagen er lørdag, søndag eller en helligdag i firmakalenderen. Normmerket måles mot dagens norm — 0 når firmaet ikke har gjort dagen til arbeidsdag — så ordinære timer på en slik dag gir merket. Hold pekeren over merket for å se dagens norm."
 }

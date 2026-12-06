@@ -6366,5 +6366,19 @@
   "timer.attestering.returnerDag": "Return the day",
   "timer.attestering.returnerDagBeskrivelse": "The whole day goes back to the employee, including lines that are approved. Their approval is reset. Write what needs to be corrected — the employee sees the comment and sends the day again.",
   "timer.attestering.tabell.hjelp.retur": "↩ always sends the whole day back to the employee, including approved lines — their approval is reset, and the employee can correct the whole day card. You can return the day when at least one line is waiting for you.",
-  "timer.feil.returHeleDagen": "Only whole days can be sent back. Select all the lines, or update the app."
+  "timer.feil.returHeleDagen": "Only whole days can be sent back. Select all the lines, or update the app.",
+  "firma.innstillinger.helgNorm.tittel": "Weekend as a working day",
+  "firma.innstillinger.helgNorm.beskrivelse": "Unless ticked, Saturday and Sunday are not working days: the norm is 0, and all work is suggested as overtime. Tick a day to give it its own norm.",
+  "firma.innstillinger.helgNorm.hjelpIkon": "The day's norm decides what is suggested as ordinary time and as overtime, and the norm badge in attestation. Public holidays, half days and company days off in the company calendar take precedence.",
+  "firma.innstillinger.helgNorm.lordag": "Saturday is a working day",
+  "firma.innstillinger.helgNorm.sondag": "Sunday is a working day",
+  "firma.innstillinger.helgNorm.norm": "Norm",
+  "firma.innstillinger.helgNorm.timer": "h",
+  "firma.innstillinger.helgNorm.lagre": "Save weekend norms",
+  "firma.innstillinger.helgNorm.ugyldig": "The norm must be between 0.25 and 24 hours",
+  "firma.innstillinger.helgNorm.feil": "Could not save: {{melding}}",
+  "timer.attestering.tabell.dagtype.helg": "Weekend",
+  "timer.attestering.tabell.dagtype.helligdag": "Public holiday",
+  "timer.attestering.tabell.dagtype.forklaring": "The day's norm is {{norm}} h",
+  "timer.attestering.tabell.hjelp.dagtype": "“Weekend” and “Public holiday”: the day is a Saturday, a Sunday or a public holiday in the company calendar. The norm badge is measured against the day's norm — 0 when the company has not made the day a working day — so ordinary hours on such a day show the badge. Hover over the badge to see the day's norm."
 }

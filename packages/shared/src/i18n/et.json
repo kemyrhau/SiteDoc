@@ -6366,5 +6366,19 @@
   "timer.attestering.returnerDag": "Päev tagasi",
   "timer.attestering.returnerDagBeskrivelse": "Terve päev läheb töötajale tagasi, sealhulgas read, mis on kinnitatud. Nende heakskiit lähtestatakse. Kirjutage, mis vajab parandamist — töötaja näeb kommentaari ja saadab päeva uuesti.",
   "timer.attestering.tabell.hjelp.retur": "↩ saadab alati töötajale tagasi terve päeva, sh kinnitatud read – nende kinnitus lähtestatakse ning töötaja saab parandada terve päeva kaarti. Saate tagastada päeval, mil teid ootab vähemalt üks rida.",
-  "timer.feil.returHeleDagen": "Tagasi saab saata ainult terveid päevi. Valige kõik read või värskendage rakendust."
+  "timer.feil.returHeleDagen": "Tagasi saab saata ainult terveid päevi. Valige kõik read või värskendage rakendust.",
+  "firma.innstillinger.helgNorm.tittel": "Nädalavahetus kui tööpäev",
+  "firma.innstillinger.helgNorm.beskrivelse": "Kui linnuke pole märgitud, ei ole laupäev ja pühapäev tööpäevad: norm on 0 ja kõik tööd on soovitatud ületundidena. Märkige päev, et anda sellele oma norm.",
+  "firma.innstillinger.helgNorm.hjelpIkon": "Päevanorm määrab, mida soovitatakse tava- ja ületundidena ning normimärki atesteerimisel. Ettevõtete kalendris on ülimuslikud riigipühad, pooled päevad ja ettevõtte vabad päevad.",
+  "firma.innstillinger.helgNorm.lordag": "Laupäev on tööpäev",
+  "firma.innstillinger.helgNorm.sondag": "Pühapäev on tööpäev",
+  "firma.innstillinger.helgNorm.norm": "Norm",
+  "firma.innstillinger.helgNorm.timer": "h",
+  "firma.innstillinger.helgNorm.lagre": "Säästke nädalavahetuse normid",
+  "firma.innstillinger.helgNorm.ugyldig": "Norm peab jääma vahemikku 0,25–24 tundi",
+  "firma.innstillinger.helgNorm.feil": "Ei saanud salvestada: {{melding}}",
+  "timer.attestering.tabell.dagtype.helg": "Nädalavahetus",
+  "timer.attestering.tabell.dagtype.helligdag": "Riigipüha",
+  "timer.attestering.tabell.dagtype.forklaring": "Päeva norm on {{norm}} h",
+  "timer.attestering.tabell.hjelp.dagtype": "“Nädalalõpp” ja “Riiklik püha”: päevaks on ettevõtte kalendris laupäev, pühapäev või riigipüha. Normimärki mõõdetakse päevanormiga — 0, kui ettevõte ei ole päeva tööpäevaks muutnud —, seega näitavad märki sellisel päeval tavalised tunnid. Päeva normi nägemiseks hõljutage kursorit märgi kohal."
 }

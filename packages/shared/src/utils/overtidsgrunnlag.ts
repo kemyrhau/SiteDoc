@@ -62,6 +62,8 @@ export interface Overtidsgrunnlag {
   beregnetOvertid: number;
   /** true når beregnet og valgt overtid spriker (utover 0,01 t). */
   avvik: boolean;
+  /** H1a (HO9): `norm` er dagens kjente norm — 0 betyr helg/helligdag, ikke ukjent. */
+  normKjent?: boolean;
   /**
    * A4 (B85): ukeregnestykket, bare på uke-grunnlaget serveren fryser i attestert-snapshotet.
    * Lesesiden bruker `lesUkeregnestykkeFraSnapshot`.
@@ -82,6 +84,7 @@ const round2 = (n: number): number => Math.round(n * 100) / 100;
 export function beregnOvertidsgrunnlag(
   rader: OvertidRad[],
   norm: number,
+  opts: { normKjent?: boolean } = {},
 ): Overtidsgrunnlag {
   // V1: reise-rader holdes HELT utenfor overtidsgrunnlaget. De teller i reisetimer
   // (for visning), men aldri i arbeidstimer, sumOvertid eller klassifiseringen.
@@ -101,12 +104,14 @@ export function beregnOvertidsgrunnlag(
       .reduce((s, r) => s + r.timer, 0),
   );
   const sumOrdinaert = round2(arbeidstimer - sumOvertid);
-  const segmenter = klassifiserArbeidstid({ arbeidstimer, dagsnorm: norm });
+  const normKjent = opts.normKjent === true;
+  const segmenter = klassifiserArbeidstid({ arbeidstimer, dagsnorm: norm, normKjent });
   const beregnetOvertid = round2(
     segmenter.filter((s) => s.overtidsnivaa !== null).reduce((s, x) => s + x.timer, 0),
   );
   const avvik = Math.abs(beregnetOvertid - sumOvertid) > 0.01;
   return {
+    ...(normKjent ? { normKjent } : {}),
     norm,
     totaltimer,
     arbeidstimer,
@@ -284,13 +289,15 @@ export function beregnUkeAvvik(sedler: UkeSedelInput[]): UkeAvvik {
  * Retningen på et avvik — én kilde delt av badge (web+mobil) og banner.
  * `null` = intet varsel (norm ukjent, eller ført == beregnet innen 0,01 t).
  * Godtar både `UkeAvvik` og `Overtidsgrunnlag` (begge bærer de tre feltene).
+ * H1a (HO9): `normKjent` gjør norm 0 til en kjent norm (helg/helligdag) — da regnes avviket.
  */
 export function avvikRetning(g: {
   norm: number;
   beregnetOvertid: number;
   sumOvertid: number;
+  normKjent?: boolean;
 }): "over" | "under" | null {
-  if (g.norm <= 0) return null;
+  if (g.norm <= 0 && !g.normKjent) return null;
   const d = round2(g.beregnetOvertid - g.sumOvertid);
   if (d > 0.01) return "over";
   if (d < -0.01) return "under";

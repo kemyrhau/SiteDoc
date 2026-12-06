@@ -6366,5 +6366,19 @@
   "timer.attestering.returnerDag": "Kthejeni ditën",
   "timer.attestering.returnerDagBeskrivelse": "E gjithë dita i kthehet punonjësit, duke përfshirë linjat që miratohen. Miratimi i tyre rivendoset. Shkruani atë që duhet korrigjuar - punonjësi e sheh komentin dhe e dërgon përsëri ditën.",
   "timer.attestering.tabell.hjelp.retur": "↩ ia dërgon gjithmonë punonjësit gjithë ditën, duke përfshirë linjat e miratuara - miratimi i tyre rivendoset dhe punonjësi mund të korrigjojë kartën e gjithë ditës. Ju mund të ktheheni ditën kur të paktën një linjë ju pret.",
-  "timer.feil.returHeleDagen": "Mund të kthehen vetëm ditë të tëra. Zgjidhni të gjitha linjat ose përditësoni aplikacionin."
+  "timer.feil.returHeleDagen": "Mund të kthehen vetëm ditë të tëra. Zgjidhni të gjitha linjat ose përditësoni aplikacionin.",
+  "firma.innstillinger.helgNorm.tittel": "Fundjava si ditë pune",
+  "firma.innstillinger.helgNorm.beskrivelse": "Nëse nuk shënohet, e shtuna dhe e diela nuk janë ditë pune: norma është 0 dhe e gjithë puna sugjerohet si jashtë orarit. Shënoni një ditë për t'i dhënë normën e vet.",
+  "firma.innstillinger.helgNorm.hjelpIkon": "Norma e ditës vendos se çfarë sugjerohet si kohë e zakonshme dhe jashtë orarit, dhe distinktivi i normës në vërtetim. Pushimet publike, gjysmë ditët dhe ditët e pushimit të kompanisë në kalendarin e kompanisë kanë përparësi.",
+  "firma.innstillinger.helgNorm.lordag": "E shtuna është ditë pune",
+  "firma.innstillinger.helgNorm.sondag": "E diela është ditë pune",
+  "firma.innstillinger.helgNorm.norm": "Norma",
+  "firma.innstillinger.helgNorm.timer": "h",
+  "firma.innstillinger.helgNorm.lagre": "Ruani normat e fundjavës",
+  "firma.innstillinger.helgNorm.ugyldig": "Norma duhet të jetë ndërmjet 0.25 dhe 24 orë",
+  "firma.innstillinger.helgNorm.feil": "Nuk mundi të ruhej: {{melding}}",
+  "timer.attestering.tabell.dagtype.helg": "Fundjavë",
+  "timer.attestering.tabell.dagtype.helligdag": "Festë publike",
+  "timer.attestering.tabell.dagtype.forklaring": "Norma e ditës është {{norm}} orë",
+  "timer.attestering.tabell.hjelp.dagtype": "\"Fundjavë\" dhe \"Pushe publike\": dita është një e shtunë, e dielë ose një festë publike në kalendarin e kompanisë. Distinktivi i normës matet kundrejt normës së ditës - 0 kur kompania nuk e ka bërë ditën ditë pune - kështu që orët e zakonshme në një ditë të tillë tregojnë distinktivin. Lëviz mbi distinktiv për të parë normën e ditës."
 }

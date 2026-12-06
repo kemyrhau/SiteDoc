@@ -6366,5 +6366,19 @@
   "timer.attestering.returnerDag": "Atgriezt dienu",
   "timer.attestering.returnerDagBeskrivelse": "Visa diena tiek atgriezta darbiniekam, ieskaitot apstiprinātās rindas. Viņu apstiprinājums tiek atiestatīts. Uzrakstiet, kas jālabo — darbinieks redz komentāru un nosūta dienu vēlreiz.",
   "timer.attestering.tabell.hjelp.retur": "↩ vienmēr nosūta darbiniekam atpakaļ visu dienu, ieskaitot apstiprinātās rindas — to apstiprinājums tiek atiestatīts, un darbinieks var labot visas dienas karti. Jūs varat atgriezties dienā, kad jūs gaida vismaz viena rinda.",
-  "timer.feil.returHeleDagen": "Atpakaļ var nosūtīt tikai veselas dienas. Atlasiet visas līnijas vai atjauniniet lietotni."
+  "timer.feil.returHeleDagen": "Atpakaļ var nosūtīt tikai veselas dienas. Atlasiet visas līnijas vai atjauniniet lietotni.",
+  "firma.innstillinger.helgNorm.tittel": "Nedēļas nogale kā darba diena",
+  "firma.innstillinger.helgNorm.beskrivelse": "Ja nav atzīmēts, sestdiena un svētdiena nav darba dienas: norma ir 0, un viss darbs tiek ieteikts kā virsstundas. Atzīmējiet dienu, lai dotu tai savu normu.",
+  "firma.innstillinger.helgNorm.hjelpIkon": "Dienas norma nosaka, kas tiek ieteikts kā parastais laiks un kā virsstundas, un normas zīme atestācijā. Uzņēmuma kalendārā priekšroka ir svētku dienām, pusdienām un uzņēmuma brīvdienām.",
+  "firma.innstillinger.helgNorm.lordag": "Sestdiena ir darba diena",
+  "firma.innstillinger.helgNorm.sondag": "Svētdiena ir darba diena",
+  "firma.innstillinger.helgNorm.norm": "Norm",
+  "firma.innstillinger.helgNorm.timer": "h",
+  "firma.innstillinger.helgNorm.lagre": "Ietaupiet nedēļas nogales normas",
+  "firma.innstillinger.helgNorm.ugyldig": "Normai jābūt no 0,25 līdz 24 stundām",
+  "firma.innstillinger.helgNorm.feil": "Nevarēja saglabāt: {{melding}}",
+  "timer.attestering.tabell.dagtype.helg": "Nedēļas nogale",
+  "timer.attestering.tabell.dagtype.helligdag": "Valsts svētki",
+  "timer.attestering.tabell.dagtype.forklaring": "Dienas norma ir {{norm}} h",
+  "timer.attestering.tabell.hjelp.dagtype": "“Nedēļas nogale” un “Brīvdiena”: diena ir sestdiena, svētdiena vai valsts svētku diena uzņēmuma kalendārā. Normas žetons tiek mērīts pret dienas normu — 0, ja uzņēmums dienu nav padarījis par darba dienu —, tātad parastās stundas šādā dienā parāda žetonu. Virziet kursoru virs emblēmas, lai redzētu dienas normu."
 }

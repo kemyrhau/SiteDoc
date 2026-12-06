@@ -78,6 +78,8 @@ export function regnJobbTid<L extends OvertidLonnsartKandidat & { id: string }>(
   /** Dagens andre timerader — uten jobbens egne arbeidslinjer. Reise tas med (teller ikke). */
   andreRader: readonly OvertidForslagRad[];
   norm: number | null;
+  /** H1a (HO9): `norm` er dagens kjente norm — 0 (helg/helligdag) gir hele jobben som overtid. */
+  normKjent?: boolean;
   lonnsarter: readonly L[];
   pauseEtterTimer: number;
   /** `fastPauseFraFor(...)`: fast pausepunkt for `fastStart`-firma, ellers null. */
@@ -120,6 +122,7 @@ export function regnJobbTid<L extends OvertidLonnsartKandidat & { id: string }>(
     overtidsnivaa: null,
   };
   const vurdering = vurderOvertidSplitt([...a.andreRader, jobbRad], a.norm, a.lonnsarter, {
+    normKjent: a.normKjent,
     pauseFra: (r) =>
       r.id === jobbId
         ? jobbPauseFra

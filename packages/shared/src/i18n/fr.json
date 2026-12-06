@@ -6366,5 +6366,19 @@
   "timer.attestering.returnerDag": "Retourne le jour",
   "timer.attestering.returnerDagBeskrivelse": "La journée entière revient au salarié, y compris les lignes approuvées. Leur approbation est réinitialisée. Écrivez ce qui doit être corrigé — l'employé voit le commentaire et renvoie le jour.",
   "timer.attestering.tabell.hjelp.retur": "↩ renvoie toujours la journée entière à l'employé, y compris les lignes approuvées : son approbation est réinitialisée et l'employé peut corriger la carte de la journée entière. Vous pouvez revenir le jour où au moins une ligne vous attend.",
-  "timer.feil.returHeleDagen": "Seules des journées entières peuvent être renvoyées. Sélectionnez toutes les lignes ou mettez à jour l'application."
+  "timer.feil.returHeleDagen": "Seules des journées entières peuvent être renvoyées. Sélectionnez toutes les lignes ou mettez à jour l'application.",
+  "firma.innstillinger.helgNorm.tittel": "Week-end comme jour de travail",
+  "firma.innstillinger.helgNorm.beskrivelse": "Sauf si cochés, le samedi et le dimanche ne sont pas des jours ouvrables : la norme est 0, et tout travail est proposé en heures supplémentaires. Cochez un jour pour lui donner sa propre norme.",
+  "firma.innstillinger.helgNorm.hjelpIkon": "La norme du jour détermine ce qui est proposé comme temps ordinaire et comme heures supplémentaires, ainsi que l'insigne de norme en attestation. Les jours fériés, les demi-journées et les jours fériés du calendrier de l'entreprise sont prioritaires.",
+  "firma.innstillinger.helgNorm.lordag": "Le samedi est un jour ouvrable",
+  "firma.innstillinger.helgNorm.sondag": "Le dimanche est un jour ouvrable",
+  "firma.innstillinger.helgNorm.norm": "Norme",
+  "firma.innstillinger.helgNorm.timer": "h",
+  "firma.innstillinger.helgNorm.lagre": "Sauvegarder les normes du week-end",
+  "firma.innstillinger.helgNorm.ugyldig": "La norme doit être comprise entre 0,25 et 24 heures",
+  "firma.innstillinger.helgNorm.feil": "Impossible d'enregistrer : {{melding}}",
+  "timer.attestering.tabell.dagtype.helg": "Fin de semaine",
+  "timer.attestering.tabell.dagtype.helligdag": "Jour férié",
+  "timer.attestering.tabell.dagtype.forklaring": "La norme du jour est {{norm}} h",
+  "timer.attestering.tabell.hjelp.dagtype": "« Week-end » et « Jour férié » : le jour est un samedi, un dimanche ou un jour férié dans le calendrier de l'entreprise. Le badge de norme est mesuré par rapport à la norme du jour – 0 lorsque l'entreprise n'a pas fait de ce jour un jour ouvrable – donc les heures ordinaires d'un tel jour montrent le badge. Passez la souris sur le badge pour voir la norme du jour."
 }

@@ -971,6 +971,13 @@ export default function DagsseddelDetaljSide() {
   // (`hentEffektivArbeidstid`) — ikke lenger flat kolonne. null til lastet (grå).
   const normTimer =
     effektivNorm != null ? tilTall(effektivNorm.dagsnorm) : null;
+  // H1a (B79/B86): i prosjektkort-modus regnes forslaget og bunnlinja mot DAGENS norm —
+  // 0 lørdag/søndag uten firmaets norm, helligdag og firma-fri; halvdagens timer. Kjent 0 gir
+  // hele arbeidet som overtid. Dagskortet leser `normTimer` (hverdagsnormen) som før.
+  const dagensNormTimer =
+    effektivNorm?.dagensNorm != null ? tilTall(effektivNorm.dagensNorm) : null;
+  const kortNormKjent = prosjektkortModus && dagensNormTimer !== null;
+  const kortNormTimer = kortNormKjent ? dagensNormTimer : normTimer;
 
   // Filtrer prosjekter som ikke er aktive ennå (tilgjengelige for «+ Legg til prosjekt»)
   const ledigeProsjekter = prosjekterForVelger.filter(
@@ -1009,7 +1016,8 @@ export default function DagsseddelDetaljSide() {
     sheetId: sheet.id,
     lonnsarter: skjemaLonnsarter,
     velgbareLonnsarter,
-    norm: normTimer,
+    norm: kortNormTimer,
+    normKjent: kortNormKjent,
     pauseEtterTimer: skjemaPauseEtterTimer,
     fastPauseFra: fastPauseFraFor({
       startTid: effektivStart,
@@ -1404,6 +1412,7 @@ export default function DagsseddelDetaljSide() {
         { id: "__reise__", fraTid: a.reiseFra, tilTid: a.reiseTil, pauseMin: 0, erReise: true, overtidsnivaa: null },
       ],
       norm: sk.norm,
+      normKjent: sk.normKjent,
       lonnsarter: sk.lonnsarter,
       pauseEtterTimer: sk.pauseEtterTimer,
       fastPauseFra: sk.fastPauseFra,
@@ -2091,7 +2100,7 @@ export default function DagsseddelDetaljSide() {
             aktivitet: sheet.aktivitet?.navn ?? null,
             beskrivelse: sheet.beskrivelse ?? null,
           }}
-          normTimer={normTimer}
+          normTimer={kortNormTimer}
           erReturnert={sheet.status === "returned"}
           kanSlette={sheet.status === "draft"}
           sender={send.isPending}
@@ -2377,8 +2386,9 @@ export default function DagsseddelDetaljSide() {
           // V20/PK5: pausereferanse fra kalender-effektiv norm (samme kilde som
           // serveren). Default «ankomst» (firma-standard) til normen er lastet.
           pauseReferanse={effektivNorm?.pauseReferanse ?? "ankomst"}
-          // V21: dagsnorm for overtidsforslaget i dialogen.
-          normTimer={normTimer}
+          // V21: dagsnorm for overtidsforslaget i dialogen. H1a: dagens norm bak kortModus.
+          normTimer={kortNormTimer}
+          normKjent={kortNormKjent}
           onLukk={() => setAktivModal(null)}
         />
       )}
@@ -5258,6 +5268,7 @@ function TimerRadDialog({
   standardPauseEtterTimer,
   pauseReferanse,
   normTimer,
+  normKjent = false,
   kortId,
   jobb,
   kortModus,
@@ -5308,6 +5319,8 @@ function TimerRadDialog({
   // V21: firmaets dagsnorm for datoen (null = ikke lastet → ingen forslag). Reise er aldri
   // overtid; O25: reise leses av radens flagg.
   normTimer: number | null;
+  /** H1a (HO9): `normTimer` er dagens kjente norm (kortModus) — 0 gir hele raden som overtid. */
+  normKjent?: boolean;
   /** w2 (B1, WM59): «+ Registrer timer» — ny jobb = nytt kort. Sendes på alle nye
    *  rader dialogen lager (også overtid-delen), så jobben står samlet på ett kort. */
   kortId?: string;
@@ -6116,6 +6129,7 @@ function TimerRadDialog({
       },
     ];
     const v = vurderOvertidSplitt(rader, normTimer, lonnsarter, {
+        normKjent,
         pauseFra: (r) =>
           r.id === egenId
             ? pauseFra
@@ -6144,6 +6158,7 @@ function TimerRadDialog({
     radPauseMin,
     rad?.erReise,
     normTimer,
+    normKjent,
     pauseFra,
     standardPauseEtterTimer,
     fastPauseFra,

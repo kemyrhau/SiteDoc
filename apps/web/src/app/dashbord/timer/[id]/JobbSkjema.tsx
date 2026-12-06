@@ -81,6 +81,7 @@ export function JobbSkjema({
   velgbareLonnsarter,
   andreRader,
   norm,
+  normKjent = false,
   pauseEtterTimer,
   fastPauseFra,
   datoTekst,
@@ -122,6 +123,8 @@ export function JobbSkjema({
   /** Dagens andre timerader (uten jobbens arbeidslinjer). */
   andreRader: readonly OvertidForslagRad[];
   norm: number | null;
+  /** H1a (HO9): `norm` er dagens kjente norm — 0 (helg/helligdag) gir hele jobben som overtid. */
+  normKjent?: boolean;
   pauseEtterTimer: number;
   fastPauseFra: string | null;
   datoTekst: string;
@@ -285,6 +288,7 @@ export function JobbSkjema({
         linje1Overtidsnivaa: artFor(art1)?.overtidsnivaa ?? null,
         andreRader,
         norm,
+        normKjent,
         lonnsarter,
         pauseEtterTimer,
         fastPauseFra,

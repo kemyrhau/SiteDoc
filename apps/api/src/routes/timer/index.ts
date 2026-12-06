@@ -7,6 +7,7 @@ import { expenseCategoryRouter } from "./expenseCategory";
 import { dagsseddelRouter } from "./dagsseddel";
 import { rapportRouter } from "./rapport";
 import { eksportOppsettRouter } from "./eksportOppsett";
+import { dagtypeNormRouter } from "./dagtypeNorm";
 
 export const timerRouter = router({
   onboarding: onboardingRouter,
@@ -17,4 +18,6 @@ export const timerRouter = router({
   dagsseddel: dagsseddelRouter,
   rapport: rapportRouter,
   eksportOppsett: eksportOppsettRouter,
+  // H1a (B79): firmaets norm for lørdag og søndag.
+  dagtypeNorm: dagtypeNormRouter,
 });

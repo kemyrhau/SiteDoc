@@ -6366,5 +6366,19 @@
   "timer.attestering.returnerDag": "Повернути день",
   "timer.attestering.returnerDagBeskrivelse": "Весь день повертається до працівника, включаючи затверджені рядки. Їх схвалення скинуто. Напишіть, що потрібно виправити — співробітник бачить коментар і надсилає день повторно.",
   "timer.attestering.tabell.hjelp.retur": "↩ завжди повертає працівнику цілий день, включаючи схвалені рядки — їх схвалення скидається, і працівник може виправити картку цілого дня. Ви можете повернути день, коли на вас чекає хоча б одна черга.",
-  "timer.feil.returHeleDagen": "Повернути можна лише цілі дні. Виберіть усі рядки або оновіть додаток."
+  "timer.feil.returHeleDagen": "Повернути можна лише цілі дні. Виберіть усі рядки або оновіть додаток.",
+  "firma.innstillinger.helgNorm.tittel": "Вихідний як робочий день",
+  "firma.innstillinger.helgNorm.beskrivelse": "Якщо не позначено галочкою, субота та неділя не є робочими днями: норма 0, і вся робота пропонується як понаднормова. Позначте день, щоб надати йому власну норму.",
+  "firma.innstillinger.helgNorm.hjelpIkon": "Денна норма вирішує, що пропонується як звичайний час і як понаднормовий, а в атестації - бейдж норми. Державні свята, півдня та вихідні дні компанії в календарі компанії мають пріоритет.",
+  "firma.innstillinger.helgNorm.lordag": "Субота - робочий день",
+  "firma.innstillinger.helgNorm.sondag": "Неділя - робочий день",
+  "firma.innstillinger.helgNorm.norm": "норма",
+  "firma.innstillinger.helgNorm.timer": "ч",
+  "firma.innstillinger.helgNorm.lagre": "Зберегти норми вихідних",
+  "firma.innstillinger.helgNorm.ugyldig": "Норма повинна бути від 0,25 до 24 годин",
+  "firma.innstillinger.helgNorm.feil": "Не вдалося зберегти: {{melding}}",
+  "timer.attestering.tabell.dagtype.helg": "Вихідні",
+  "timer.attestering.tabell.dagtype.helligdag": "Державне свято",
+  "timer.attestering.tabell.dagtype.forklaring": "Норма дня {{norm}} год",
+  "timer.attestering.tabell.hjelp.dagtype": "«Вихідний» і «Святковий день»: день є суботою, неділею або святковим днем ​​у календарі компанії. Бейдж норми вимірюється проти норми дня — 0, коли компанія не зробила день робочим — тому звичайні години такого дня показують бейдж. Наведіть курсор на значок, щоб побачити норму дня."
 }

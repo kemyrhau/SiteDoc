@@ -14,13 +14,23 @@
  *      er satt.
  *   3) Beregn dagsnorm = (sluttTid - startTid) - pauseMin, i timer.
  *
- * Halvdag håndteres ikke her. Halvdag er per-rad-overstyring av lengden på
- * arbeidsdagen via `ArbeidstidsKalender.timerOverstyr` og påvirker dagsnorm
- * direkte ved registrering — ikke via firma-default-stien.
+ *   4) H1a (B79/B86, 2026-12-06): dagtypen og dagens norm (`bestemDagtype`/`beregnDagensNorm`
+ *      i @sitedoc/shared `dagNorm.ts`). Kalenderraden for datoen (helligdag, halvdag med
+ *      `timerOverstyr`, firma-fri) og firmaets normer for lørdag/søndag (`timer.dagtype_normer`)
+ *      gir `dagensNorm`. `dagsnorm` står uendret som hverdagsnormen: fraværstaket, normtaket og
+ *      appen leser den som før.
  */
 
 import { prisma } from "@sitedoc/db";
-import { STANDARD_ARBEIDSTID_FALLBACK } from "@sitedoc/shared";
+import { prismaTimer } from "@sitedoc/db-timer";
+import {
+  STANDARD_ARBEIDSTID_FALLBACK,
+  KALENDERTYPER_FOR_NORM,
+  bestemDagtype,
+  beregnDagensNorm,
+  type Dagtype,
+  type HelgNormer,
+} from "@sitedoc/shared";
 
 export type EffektivArbeidstid = {
   startTid: string; // HH:MM
@@ -33,6 +43,11 @@ export type EffektivArbeidstid = {
   normKilde: "fast" | "kalender";
   pauseEtterTimer: number;
   pauseReferanse: "fastStart" | "ankomst";
+  /** H1a: hverdag | lordag | sondag | helligdag (helligdag i firmakalenderen går foran ukedagen). */
+  dagtype: Dagtype;
+  /** H1a: normen for nettopp denne datoen — 0 lørdag/søndag uten firmaets norm, helligdag og
+   *  firma-fri; halvdagens timer. Normmerket, ukenormen og overtidsforslaget leser denne. */
+  dagensNorm: number;
 };
 
 // Sikkerhetsnett ved manglende OrganizationSetting (skal ikke skje i prod —
@@ -124,6 +139,7 @@ export async function hentEffektivArbeidstid(
     normKilde === "fast"
       ? Number(setting?.dagsnorm ?? 7.5)
       : beregnDagsnorm(startTid, sluttTid, pauseMin);
+  const { dagtype, dagensNorm } = await hentDagensNorm(organizationId, dato, dagsnorm);
   return {
     startTid,
     sluttTid,
@@ -132,7 +148,43 @@ export async function hentEffektivArbeidstid(
     normKilde,
     pauseEtterTimer,
     pauseReferanse,
+    dagtype,
+    dagensNorm,
   };
+}
+
+/** H1a: kalenderraden for datoen og firmaets helgenormer → dagtype og dagens norm. */
+async function hentDagensNorm(
+  organizationId: string,
+  dato: Date,
+  dagsnorm: number,
+): Promise<{ dagtype: Dagtype; dagensNorm: number }> {
+  const iso = dato.toISOString().slice(0, 10);
+  const [kalenderRader, normRader] = await Promise.all([
+    prisma.arbeidstidsKalender.findMany({
+      where: {
+        organizationId,
+        dato: new Date(`${iso}T00:00:00.000Z`),
+        type: { in: [...KALENDERTYPER_FOR_NORM] },
+        aktiv: true,
+      },
+      select: { type: true, timerOverstyr: true },
+    }),
+    prismaTimer.dagtypeNorm.findMany({
+      where: { organizationId },
+      select: { dagtype: true, norm: true },
+    }),
+  ]);
+  const kalender = (kalenderRader ?? []).map((k) => ({
+    type: k.type,
+    timerOverstyr: k.timerOverstyr === null ? null : Number(k.timerOverstyr),
+  }));
+  const helgNormer: HelgNormer = {};
+  for (const r of normRader ?? []) {
+    if (r.dagtype === "lordag" || r.dagtype === "sondag") helgNormer[r.dagtype] = Number(r.norm);
+  }
+  const dagtype = bestemDagtype(iso, kalender);
+  return { dagtype, dagensNorm: beregnDagensNorm({ dagtype, dagsnorm, helgNormer, kalender }) };
 }
 
 function beregnDagsnorm(

@@ -325,6 +325,14 @@ export { carveArbeidstider } from "./carveArbeidstid";
 export type { CarveSegment, CarvetVindu } from "./carveArbeidstid";
 export { beregnUkenorm, mandagIso } from "./ukenorm";
 export {
+  DAGTYPER,
+  HELG_DAGTYPER,
+  KALENDERTYPER_FOR_NORM,
+  bestemDagtype,
+  beregnDagensNorm,
+} from "./dagNorm";
+export type { Dagtype, HelgDagtype, HelgNormer, KalenderNormRad } from "./dagNorm";
+export {
   harNormtak,
   erFravaerArt,
   restForFravaerMedTak,

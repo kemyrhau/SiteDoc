@@ -45,14 +45,21 @@ export type ArbeidstidSegment = {
  * får normaltid opp til resten av normen, deretter overtid. Rest 0 → alt
  * overtid; ukjent norm (`dagsnorm ≤ 0`) → alt normaltid uansett brukt — to
  * ulike grener. Utelatt/0 → nøyaktig som før (alle kallere uten feltet).
+ *
+ * H1a (B79, HO9): `normKjent: true` sier at `dagsnorm` er dagens norm fra serveren, så
+ * 0 er en KJENT norm (lørdag/søndag uten firmaets norm, helligdag, firma-fri) → alt
+ * arbeid er overtid. Uten flagget er norm ≤ 0 ukjent, som før.
  */
 export function klassifiserArbeidstid(input: {
   arbeidstimer: number;
   dagsnorm: number;
   bruktAvNorm?: number;
+  normKjent?: boolean;
 }): ArbeidstidSegment[] {
   const { arbeidstimer } = input;
   if (arbeidstimer <= 0) return [];
+  if (input.normKjent && input.dagsnorm <= 0)
+    return [{ overtidsnivaa: OVERTID_NIVAA_50, timer: arbeidstimer }];
   const brukt = input.dagsnorm > 0 ? Math.max(0, input.bruktAvNorm || 0) : 0;
   const dagsnorm =
     brukt > 0 ? Math.round((input.dagsnorm - brukt) * 100) / 100 : input.dagsnorm;
