@@ -8,11 +8,11 @@ bygget, står i del A2 under, målt mot develop @ `0305eeb4`. Hva som er deploye
 Bestilt av Kenneth 2026-11-22: «nå føler jeg at vi
 har kontroll på timeregistrering -> la fabel planlegge attestering.» Kenneth har svart på B50–B62 (§ 8.27)
 og på B53 og B79–B85 (2026-11-24, § 8.28) og B65–B67, B86 og B87 (2026-11-24, § 8.29) og B88 (2026-11-24, § 8.30). Svarene er ført inn under
-og merket med spørsmålets nummer. B125 (attesteringslista, under) er åpen.
+og merket med spørsmålets nummer. B125 er besvart med ja 2026-12-06 (under). B126 («én rad pr. dag») er åpen.
 Del A–K er bare web og rører ikke dagssiden. Unntakene står i del L: H1a, H1b og H1d rører dagssiden, og H1m og
 H1d rører appen. Dagskort-modus endres bare i H1d (B87 ja).
 
-🔴 **Åpent punkt — attesteringslista (Kenneth 2026-12-06, ordrett, B125):**
+🟡 **Attesteringslista (Kenneth 2026-12-06, ordrett, B125 og B126):**
 - «Uka så langt · man. 30.11., tir. 01.12., ons. 02.12., tor. 03.12., fre. 04.12. mangler -> dette er tullete å
   legge inn i en overskriftsrad»
 - «jeg skal attestere 50 ansatte en uke -> hvor lang blir en slik liste?»
@@ -20,8 +20,13 @@ H1d rører appen. Dagskort-modus endres bare i H1d (B87 ja).
 - «jeg skal ikke ha en total endring -> for så å få endret noe jeg ikke kommenterer her. Alt skal sees på i
   sammenheng.»
 
-Ingen løsning er vedtatt. Fabels forslag, med radtall for 50 ansatte målt i koden, står i
-[8-apne-sporsmal.md § 8.31](8-apne-sporsmal.md) (B125). Det endrer bare ukelinja. Ingen kode er bestilt.
+- B125 besvart: «spørsmål 1 ja, men jeg vil ha attesteringen til å gjenspeile det bildet du viser meg. en rad pr dag. I dag er det mange linjer under en dag som ikke kolapser ->med en hover over ulike deler av linja som sier noe mer utfyllende om dagen. ->mulig å åpne opp dagen for å se/redigere dagen»
+
+**B125 = ja:** teksten «Uka så langt · … mangler» tas ut av ukelinja. Ingenting annet i ukelinja endres
+([8-apne-sporsmal.md § 8.31](8-apne-sporsmal.md)). 🟡 Vedtatt, ikke bestilt, ikke bygget.
+**B126 (åpen):** én rad pr. dag, lukket som standard, hover på delene av raden og dagen kan åpnes for å se og
+redigere. Spesifikasjonen med radtall og bilder står i [8-apne-sporsmal.md § 8.32](8-apne-sporsmal.md). Ingen kode
+er bestilt.
 
 ![Uka — to måter å ordne attesteringen på](../skisser-web-timeforing/v22-uke.png)
 
