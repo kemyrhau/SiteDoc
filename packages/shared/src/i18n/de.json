@@ -5215,6 +5215,7 @@
   "timer.attestering.tabell.attesterDagen": "Genehmigen Sie den Tag",
   "timer.attestering.tabell.attesterKort": "Genehmigen Sie das Projektblatt",
   "timer.attestering.tabell.attesterUtvalget": "Auswahl genehmigen ({{antall}})",
+  "timer.attestering.tabell.attesterValgteDager": "An diesem Tag sind keine Zeilen zu genehmigen.",
   "timer.attestering.tabell.bareOversikt": "Nur Zusammenfassungszeilen",
   "timer.attestering.tabell.antallJobber_one": "{{count}} Job",
   "timer.attestering.tabell.antallJobber_other": "{{count}} Jobs",
@@ -5253,6 +5254,9 @@
   "timer.attestering.status.attestertAvAnnen": "Genehmigt von {{navn}}",
   "timer.attestering.status.attestertAvAnnenVed": "Genehmigt von {{navn}} {{dato}} um {{tid}}",
   "timer.attestering.status.attestertAvUkjent": "Von jemand anderem genehmigt",
+  "timer.attestering.status.merke": "An diesem Tag sind keine Zeilen zu genehmigen.",
+  "timer.attestering.status.merkeUtenDato": "An diesem Tag sind keine Zeilen zu genehmigen.",
+  "timer.attestering.status.merkeUtenNavn": "An diesem Tag sind keine Zeilen zu genehmigen.",
   "timer.attestering.status.attesteresAvProsjektleder": "Wird vom Projektleiter für {{prosjekt}} genehmigt",
   "timer.attestering.status.attesteresAvProsjektlederUtenNavn": "Wird vom Projektleiter genehmigt",
   "timer.attestering.status.ikkeAttestert": "Nicht genehmigt",
@@ -6056,6 +6060,7 @@
   "timer.attestering.merkeMaskinOverArbeid": "Über Arbeit",
   "timer.attestering.forklaringMaskinOverArbeid": "Maschine {{maskin}} h, Arbeit {{arbeid}} h",
   "timer.attestering.tabell.hjelp.merker": "Abweichungen werden als kurze Tags angezeigt. Bewegen Sie den Mauszeiger über ein Tag oder tippen Sie auf einem Touchscreen darauf, um die vollständige Erklärung anzuzeigen. „Kein Zeiteintrag“: Die Maschine ist nicht mit einem Zeiteintrag verknüpft und wird als separate Zeile angezeigt. „Kein Zertifikat“: Maschinenarbeiten ohne registriertes Bedienerzertifikat, zur Sichtbarkeit gekennzeichnet. Beide Linien können genehmigt werden. „Überarbeit“: Eine Maschine mit einem Bediener hat mehr Stunden als die Arbeit am Arbeitsplatz. Die Linie kann genehmigt werden.",
+  "timer.attestering.tabell.hjelp.attestertMerke": "Ein genehmigter Job hat das Tag „ ✓ Genehmigt · Name dd.mm“: Wer hat ihn wann genehmigt? Wenn ein anderer Genehmiger seine Projekte zuerst angenommen hat, sind diese Jobs bereits markiert; Sie genehmigen den Tag für Ihre Projekte. Der Tag ist vorbei, wenn jeder seinen Teil genehmigt hat.",
   "timer.attestering.tabell.hjelp.dato": "Das Datum wird als dd.mm angezeigt. Wenn die Tabelle Tage aus mehr als einem Jahr enthält, wird das Jahr einbezogen. Beim Export wird immer das vollständige Datum mit Jahresangabe angezeigt.",
   "timer.attestering.tabell.hjelp.aar": "Das Jahr befindet sich neben der Wochenauswahl. Wählen Sie ein anderes Jahr, um zur gleichen Woche in diesem Jahr zu gelangen.",
   "timer.attestering.uke.aar": "Jahr",
@@ -6484,5 +6489,7 @@
   "firma.timer.rapport.eksport.sperre.ikkeAttestert": "Keine Datei: Für den Zeitraum gibt es keine genehmigten Stunden. Genehmigen Sie die Stundenzettel oder kreuzen Sie in der Filterzeile „{{valg}}“ an.",
   "firma.timer.rapport.eksport.sperre.radtyper": "Keine Datei: Die Vorlage enthält nur {{radtyper}} und der Punkt enthält keine solchen Zeilen. Wählen Sie unter Bearbeiten weitere Zeilentypen aus.",
   "firma.timer.rapport.eksport.sperre.ingenTimer": "Keine Datei: Keine Stunden im Zeitraum mit dieser Auswahl.",
-  "firma.timer.rapport.eksport.sperre.laster": "Keine Datei: Der Bericht wird noch geladen. Versuchen Sie es gleich noch einmal."
+  "firma.timer.rapport.eksport.sperre.laster": "Keine Datei: Der Bericht wird noch geladen. Versuchen Sie es gleich noch einmal.",
+  "timer.feil.attesterHeleDagen": "An diesem Tag sind keine Zeilen zu genehmigen.",
+  "timer.feil.ingenLinjerAaAttestere": "An diesem Tag sind keine Zeilen zu genehmigen."
 }

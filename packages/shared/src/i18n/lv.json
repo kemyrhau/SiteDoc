@@ -5215,6 +5215,7 @@
   "timer.attestering.tabell.attesterDagen": "Apstipriniet dienu",
   "timer.attestering.tabell.attesterKort": "Apstiprināt projekta lapu",
   "timer.attestering.tabell.attesterUtvalget": "Apstiprināt atlasi ({{antall}})",
+  "timer.attestering.tabell.attesterValgteDager": "Dienā nav rindu, kas jāapstiprina.",
   "timer.attestering.tabell.bareOversikt": "Tikai kopsavilkuma rindas",
   "timer.attestering.tabell.antallJobber_one": "{{count}} darbs",
   "timer.attestering.tabell.antallJobber_other": "{{count}} darbi",
@@ -5253,6 +5254,9 @@
   "timer.attestering.status.attestertAvAnnen": "Apstiprināja {{navn}}",
   "timer.attestering.status.attestertAvAnnenVed": "Apstiprināja {{navn}} {{dato}} plkst. {{tid}}",
   "timer.attestering.status.attestertAvUkjent": "Apstiprinājis kāds cits",
+  "timer.attestering.status.merke": "Dienā nav rindu, kas jāapstiprina.",
+  "timer.attestering.status.merkeUtenDato": "Dienā nav rindu, kas jāapstiprina.",
+  "timer.attestering.status.merkeUtenNavn": "Dienā nav rindu, kas jāapstiprina.",
   "timer.attestering.status.attesteresAvProsjektleder": "Apstiprinās projekta {{prosjekt}} vadītājs",
   "timer.attestering.status.attesteresAvProsjektlederUtenNavn": "Apstiprinās projekta vadītājs",
   "timer.attestering.status.ikkeAttestert": "Nav apstiprināts",
@@ -6056,6 +6060,7 @@
   "timer.attestering.merkeMaskinOverArbeid": "Pāri darbam",
   "timer.attestering.forklaringMaskinOverArbeid": "Mašīna {{maskin}} h, darbs {{arbeid}} h",
   "timer.attestering.tabell.hjelp.merker": "Novirzes tiek parādītas kā īsas atzīmes. Virziet kursoru virs atzīmes vai pieskarieties tai skārienekrānā, lai skatītu pilnu skaidrojumu. “Nav laika ievades”: iekārta nav saistīta ar laika ierakstu un tiek parādīta kā atsevišķa rinda. “Bez sertifikāta”: mašīnas darbs bez reģistrēta operatora sertifikāta, atzīmēts redzamības dēļ. Abas līnijas var apstiprināt. “Pārstrādāt”: mašīnai ar operatoru ir vairāk stundu nekā darbam pie darba. Līniju var apstiprināt.",
+  "timer.attestering.tabell.hjelp.attestertMerke": "Apstiprinātam darbam ir atzīme \"✓ Apstiprināts · nosaukums dd.mm\": kurš to apstiprināja un kad. Ja cits apstiprinātājs ir izvēlējies savus projektus pirmais, šie darbi jau ir atzīmēti; jūs apstiprināt dienu saviem projektiem. Diena ir pabeigta, kad katrs ir apstiprinājis savu daļu.",
   "timer.attestering.tabell.hjelp.dato": "Datums tiek parādīts kā dd.mm. Ja tabulā ir dienas no vairāk nekā viena gada, tiek iekļauts gads. Eksports vienmēr parāda pilnu datumu ar gadu.",
   "timer.attestering.tabell.hjelp.aar": "Gads ir blakus nedēļas atlasītājam. Izvēlieties citu gadu, lai pārietu uz to pašu nedēļu tajā gadā.",
   "timer.attestering.uke.aar": "gads",
@@ -6484,5 +6489,7 @@
   "firma.timer.rapport.eksport.sperre.ikkeAttestert": "Nav faila: periodam nav apstiprinātu stundu. Apstipriniet laika uzskaites uzskaiti vai filtra rindā atzīmējiet \"{{valg}}\".",
   "firma.timer.rapport.eksport.sperre.radtyper": "Nav faila: veidnē ir iekļauts tikai {{radtyper}}, un periodam šādu rindu nav. Izvēlieties citus rindu veidus sadaļā Rediģēt.",
   "firma.timer.rapport.eksport.sperre.ingenTimer": "Nav faila: nav stundu šajā periodā.",
-  "firma.timer.rapport.eksport.sperre.laster": "Nav faila: pārskats joprojām tiek ielādēts. Pēc brīža mēģiniet vēlreiz."
+  "firma.timer.rapport.eksport.sperre.laster": "Nav faila: pārskats joprojām tiek ielādēts. Pēc brīža mēģiniet vēlreiz.",
+  "timer.feil.attesterHeleDagen": "Dienā nav rindu, kas jāapstiprina.",
+  "timer.feil.ingenLinjerAaAttestere": "Dienā nav rindu, kas jāapstiprina."
 }

@@ -192,7 +192,7 @@ describe("A4 — ukelinja i «Etter ansatt»", () => {
     const ukeKryss = container.querySelector('[data-ukelinje] input[type="checkbox"]') as HTMLInputElement;
     expect(ukeKryss.getAttribute("aria-label")).toBe("timer.attestering.tabell.uke.velgUka");
     fireEvent.click(ukeKryss);
-    const dagKryss = getAllByLabelText("timer.attestering.tabell.velgJobb") as HTMLInputElement[];
+    const dagKryss = getAllByLabelText("timer.attestering.tabell.velgDagen") as HTMLInputElement[];
     expect(dagKryss).toHaveLength(5);
     expect(dagKryss.every((k) => k.checked)).toBe(true);
     expect(ukeKryss.checked).toBe(true);
@@ -206,7 +206,7 @@ describe("A4 — ukelinja i «Etter ansatt»", () => {
     expect(getAllByLabelText("timer.attestering.tabell.attesterDagen")).toHaveLength(4);
     expect(getAllByLabelText("timer.attestering.tabell.gjenaapneDagen")).toHaveLength(1);
     // Den attesterte dagen kan ikke krysses av.
-    expect(getAllByLabelText("timer.attestering.tabell.velgJobb")).toHaveLength(4);
+    expect(getAllByLabelText("timer.attestering.tabell.velgDagen")).toHaveLength(4);
   });
 
   it("attesterteMedUkevarsel: bare dager med overtid som kan trekkes, i komplett uke med varsel", () => {

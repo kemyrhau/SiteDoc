@@ -5215,6 +5215,7 @@
   "timer.attestering.tabell.attesterDagen": "Godkänn dagen",
   "timer.attestering.tabell.attesterKort": "Godkänn projektbladet",
   "timer.attestering.tabell.attesterUtvalget": "Godkänn val ({{antall}})",
+  "timer.attestering.tabell.attesterValgteDager": "Inga rader att godkänna på dagen.",
   "timer.attestering.tabell.bareOversikt": "Endast sammanfattningsrader",
   "timer.attestering.tabell.antallJobber_one": "{{count}} jobb",
   "timer.attestering.tabell.antallJobber_other": "{{count}} jobb",
@@ -5253,6 +5254,9 @@
   "timer.attestering.status.attestertAvAnnen": "Godkänd av {{navn}}",
   "timer.attestering.status.attestertAvAnnenVed": "Godkänd av {{navn}} {{dato}} kl. {{tid}}",
   "timer.attestering.status.attestertAvUkjent": "Godkänd av någon annan",
+  "timer.attestering.status.merke": "Inga rader att godkänna på dagen.",
+  "timer.attestering.status.merkeUtenDato": "Inga rader att godkänna på dagen.",
+  "timer.attestering.status.merkeUtenNavn": "Inga rader att godkänna på dagen.",
   "timer.attestering.status.attesteresAvProsjektleder": "Attesteras av projektledaren för {{prosjekt}}",
   "timer.attestering.status.attesteresAvProsjektlederUtenNavn": "Attesteras av projektledaren",
   "timer.attestering.status.ikkeAttestert": "Ej godkänd",
@@ -6056,6 +6060,7 @@
   "timer.attestering.merkeMaskinOverArbeid": "Över arbete",
   "timer.attestering.forklaringMaskinOverArbeid": "Maskin {{maskin}} h, arbete {{arbeid}} h",
   "timer.attestering.tabell.hjelp.merker": "Avvikelser visas som korta taggar. Håll muspekaren över en tagg eller tryck på den på en pekskärm för att se hela förklaringen. \"Ingen tidsinmatning\": maskinen är inte kopplad till en tidsinmatning och visas som en separat rad. \"Inget certifikat\": maskinarbete utan registrerat operatörscertifikat, flaggad för synlighet. Båda linjerna kan godkännas. \"Överarbete\": en maskin med en operatör har fler timmar än arbetet på jobbet. Linjen kan godkännas.",
+  "timer.attestering.tabell.hjelp.attestertMerke": "Ett godkänt jobb har taggen \"✓ Godkänt · namn dd.mm\": vem godkände det och när. Om en annan godkännare har tagit deras projekt först, är dessa jobb redan taggade; du godkänner dagen för dina projekt. Dagen är gjord när alla har godkänt sin del.",
   "timer.attestering.tabell.hjelp.dato": "Datumet visas som dd.mm. Om tabellen har dagar från mer än ett år ingår året. Exporten visar alltid hela datumet med året.",
   "timer.attestering.tabell.hjelp.aar": "Årtalet står bredvid veckoväljaren. Välj ett annat år att gå till samma vecka det året.",
   "timer.attestering.uke.aar": "År",
@@ -6484,5 +6489,7 @@
   "firma.timer.rapport.eksport.sperre.ikkeAttestert": "Ingen fil: perioden har inga godkända timmar. Godkänn tidrapporterna, eller markera «{{valg}}» i filterraden.",
   "firma.timer.rapport.eksport.sperre.radtyper": "Ingen fil: mallen innehåller bara {{radtyper}}, och perioden har inga sådana rader. Välj fler radtyper under Redigera.",
   "firma.timer.rapport.eksport.sperre.ingenTimer": "Ingen fil: inga timmar under perioden med detta val.",
-  "firma.timer.rapport.eksport.sperre.laster": "Ingen fil: rapporten laddas fortfarande. Försök igen om ett ögonblick."
+  "firma.timer.rapport.eksport.sperre.laster": "Ingen fil: rapporten laddas fortfarande. Försök igen om ett ögonblick.",
+  "timer.feil.attesterHeleDagen": "Inga rader att godkänna på dagen.",
+  "timer.feil.ingenLinjerAaAttestere": "Inga rader att godkänna på dagen."
 }

@@ -5215,6 +5215,7 @@
   "timer.attestering.tabell.attesterDagen": "Mirato ditën",
   "timer.attestering.tabell.attesterKort": "Mirato fletën e projektit",
   "timer.attestering.tabell.attesterUtvalget": "Mirato përzgjedhjen ({{antall}})",
+  "timer.attestering.tabell.attesterValgteDager": "Nuk ka rreshta për të miratuar atë ditë.",
   "timer.attestering.tabell.bareOversikt": "Vetëm rreshtat përmbledhës",
   "timer.attestering.tabell.antallJobber_one": "{{count}} punë",
   "timer.attestering.tabell.antallJobber_other": "{{count}} punë",
@@ -5253,6 +5254,9 @@
   "timer.attestering.status.attestertAvAnnen": "Miratuar nga {{navn}}",
   "timer.attestering.status.attestertAvAnnenVed": "Miratuar nga {{navn}} {{dato}} në {{tid}}",
   "timer.attestering.status.attestertAvUkjent": "I miratuar nga dikush tjetër",
+  "timer.attestering.status.merke": "Nuk ka rreshta për të miratuar atë ditë.",
+  "timer.attestering.status.merkeUtenDato": "Nuk ka rreshta për të miratuar atë ditë.",
+  "timer.attestering.status.merkeUtenNavn": "Nuk ka rreshta për të miratuar atë ditë.",
   "timer.attestering.status.attesteresAvProsjektleder": "Do të miratohet nga menaxheri i projektit për {{prosjekt}}",
   "timer.attestering.status.attesteresAvProsjektlederUtenNavn": "Do të miratohet nga menaxheri i projektit",
   "timer.attestering.status.ikkeAttestert": "Nuk është miratuar",
@@ -6056,6 +6060,7 @@
   "timer.attestering.merkeMaskinOverArbeid": "Mbi punë",
   "timer.attestering.forklaringMaskinOverArbeid": "Makina {{maskin}} h, puna {{arbeid}} h",
   "timer.attestering.tabell.hjelp.merker": "Devijimet shfaqen si etiketa të shkurtra. Zhvendosni pezull mbi një etiketë ose prekni atë në një ekran me prekje, për të parë shpjegimin e plotë. \"Nuk ka hyrje në kohë\": makina nuk është e lidhur me një hyrje kohore dhe shfaqet si një rresht i veçantë. “Pa certifikatë”: puna e makinerisë pa certifikatë operatori të regjistruar, e shënuar për dukshmëri. Të dy linjat mund të miratohen. \"Mbi punë\": një makinë me një operator ka më shumë orë se puna në punë. Linja mund të miratohet.",
+  "timer.attestering.tabell.hjelp.attestertMerke": "Një punë e miratuar ka etiketën \"✓ Miratuar · emri dd.mm\": kush e miratoi dhe kur. Nëse një miratues tjetër i ka marrë fillimisht projektet e tyre, ato punë tashmë janë etiketuar; ju miratoni ditën për projektet tuaja. Bëhet dita kur të gjithë kanë miratuar pjesën e tyre.",
   "timer.attestering.tabell.hjelp.dato": "Data tregohet si dd.mm. Nëse tabela ka ditë nga më shumë se një vit, përfshihet viti. Eksporti tregon gjithmonë datën e plotë me vitin.",
   "timer.attestering.tabell.hjelp.aar": "Viti është ngjitur me përzgjedhësin e javës. Zgjidhni një vit tjetër për të shkuar në të njëjtën javë të atij viti.",
   "timer.attestering.uke.aar": "viti",
@@ -6484,5 +6489,7 @@
   "firma.timer.rapport.eksport.sperre.ikkeAttestert": "Nuk ka dosje: periudha nuk ka orë të miratuara. Miratoni fletët kohore ose shënoni «{{valg}}» në rreshtin e filtrit.",
   "firma.timer.rapport.eksport.sperre.radtyper": "Asnjë skedar: shablloni përfshin vetëm {{radtyper}} dhe pika nuk ka rreshta të tillë. Zgjidhni më shumë lloje rreshtash nën Redakto.",
   "firma.timer.rapport.eksport.sperre.ingenTimer": "Pa skedar: nuk ka orë në periudhën me këtë përzgjedhje.",
-  "firma.timer.rapport.eksport.sperre.laster": "Nuk ka skedar: raporti është ende duke u ngarkuar. Provo sërish pas një momenti."
+  "firma.timer.rapport.eksport.sperre.laster": "Nuk ka skedar: raporti është ende duke u ngarkuar. Provo sërish pas një momenti.",
+  "timer.feil.attesterHeleDagen": "Nuk ka rreshta për të miratuar atë ditë.",
+  "timer.feil.ingenLinjerAaAttestere": "Nuk ka rreshta për të miratuar atë ditë."
 }

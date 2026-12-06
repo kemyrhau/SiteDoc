@@ -5215,6 +5215,7 @@
   "timer.attestering.tabell.attesterDagen": "Schválit den",
   "timer.attestering.tabell.attesterKort": "Schválit projektový list",
   "timer.attestering.tabell.attesterUtvalget": "Schválit výběr ({{antall}})",
+  "timer.attestering.tabell.attesterValgteDager": "V daný den nejsou žádné řádky ke schválení.",
   "timer.attestering.tabell.bareOversikt": "Pouze souhrnné řádky",
   "timer.attestering.tabell.antallJobber_one": "{{count}} práce",
   "timer.attestering.tabell.antallJobber_other": "{{count}} pracovních míst",
@@ -5253,6 +5254,9 @@
   "timer.attestering.status.attestertAvAnnen": "Schváleno uživatelem {{navn}}",
   "timer.attestering.status.attestertAvAnnenVed": "Schváleno uživatelem {{navn}} {{dato}} v {{tid}}",
   "timer.attestering.status.attestertAvUkjent": "Schváleno někým jiným",
+  "timer.attestering.status.merke": "V daný den nejsou žádné řádky ke schválení.",
+  "timer.attestering.status.merkeUtenDato": "V daný den nejsou žádné řádky ke schválení.",
+  "timer.attestering.status.merkeUtenNavn": "V daný den nejsou žádné řádky ke schválení.",
   "timer.attestering.status.attesteresAvProsjektleder": "Schválí projektový manažer pro {{prosjekt}}",
   "timer.attestering.status.attesteresAvProsjektlederUtenNavn": "Schválí projektový manažer",
   "timer.attestering.status.ikkeAttestert": "Neschváleno",
@@ -6056,6 +6060,7 @@
   "timer.attestering.merkeMaskinOverArbeid": "Přes práci",
   "timer.attestering.forklaringMaskinOverArbeid": "Stroj {{maskin}} h, práce {{arbeid}} h",
   "timer.attestering.tabell.hjelp.merker": "Odchylky jsou zobrazeny jako krátké značky. Chcete-li zobrazit úplné vysvětlení, umístěte ukazatel myši na značku nebo na ni klepněte na dotykové obrazovce. „Žádný časový údaj“: stroj není propojen se záznamem času a je zobrazen jako samostatný řádek. „Žádný certifikát“: práce se strojem bez registrovaného certifikátu obsluhy, označeno pro viditelnost. Obě linky lze schválit. „Přepracování“: stroj s obsluhou má více hodin než práce na zakázce. Linka může být schválena.",
+  "timer.attestering.tabell.hjelp.attestertMerke": "Schválená úloha má štítek \"✓ Schváleno · jméno dd.mm\": kdo a kdy ji schválil. Pokud jiný schvalovatel vzal své projekty jako první, tyto úlohy jsou již označeny; schvalujete den pro své projekty. Den je hotový, když každý schválí svou část.",
   "timer.attestering.tabell.hjelp.dato": "Datum je zobrazeno jako dd.mm. Pokud tabulka obsahuje dny z více než jednoho roku, je zahrnut rok. Export zobrazuje vždy celé datum s rokem.",
   "timer.attestering.tabell.hjelp.aar": "Rok je vedle voliče týdne. Vyberte si jiný rok a přejděte na stejný týden toho roku.",
   "timer.attestering.uke.aar": "Rok",
@@ -6484,5 +6489,7 @@
   "firma.timer.rapport.eksport.sperre.ikkeAttestert": "Žádný soubor: období nemá žádné schválené hodiny. Schvalte časové výkazy nebo zaškrtněte «{{valg}}» v řádku filtru.",
   "firma.timer.rapport.eksport.sperre.radtyper": "Žádný soubor: šablona obsahuje pouze {{radtyper}} a období nemá žádné takové řádky. V části Upravit vyberte více typů řádků.",
   "firma.timer.rapport.eksport.sperre.ingenTimer": "Žádný soubor: žádné hodiny v období s tímto výběrem.",
-  "firma.timer.rapport.eksport.sperre.laster": "Žádný soubor: sestava se stále načítá. Zkuste to znovu za chvíli."
+  "firma.timer.rapport.eksport.sperre.laster": "Žádný soubor: sestava se stále načítá. Zkuste to znovu za chvíli.",
+  "timer.feil.attesterHeleDagen": "V daný den nejsou žádné řádky ke schválení.",
+  "timer.feil.ingenLinjerAaAttestere": "V daný den nejsou žádné řádky ke schválení."
 }

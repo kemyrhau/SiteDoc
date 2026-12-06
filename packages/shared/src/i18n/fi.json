@@ -5215,6 +5215,7 @@
   "timer.attestering.tabell.attesterDagen": "Hyväksy päivä",
   "timer.attestering.tabell.attesterKort": "Hyväksy hankelomake",
   "timer.attestering.tabell.attesterUtvalget": "Hyväksy valinta ({{antall}})",
+  "timer.attestering.tabell.attesterValgteDager": "Ei hyväksyttäviä rivejä päivänä.",
   "timer.attestering.tabell.bareOversikt": "Vain yhteenvetarivit",
   "timer.attestering.tabell.antallJobber_one": "{{count}} työtä",
   "timer.attestering.tabell.antallJobber_other": "{{count}} työpaikkaa",
@@ -5253,6 +5254,9 @@
   "timer.attestering.status.attestertAvAnnen": "Hyväksyjä: {{navn}}",
   "timer.attestering.status.attestertAvAnnenVed": "Hyväksytty: {{navn}} {{dato}} klo {{tid}}",
   "timer.attestering.status.attestertAvUkjent": "Jonkun muun hyväksymä",
+  "timer.attestering.status.merke": "Ei hyväksyttäviä rivejä päivänä.",
+  "timer.attestering.status.merkeUtenDato": "Ei hyväksyttäviä rivejä päivänä.",
+  "timer.attestering.status.merkeUtenNavn": "Ei hyväksyttäviä rivejä päivänä.",
   "timer.attestering.status.attesteresAvProsjektleder": "Hyväksyjä: projektin {{prosjekt}} projektipäällikkö",
   "timer.attestering.status.attesteresAvProsjektlederUtenNavn": "Hyväksyjä: projektipäällikkö",
   "timer.attestering.status.ikkeAttestert": "Ei hyväksytty",
@@ -6056,6 +6060,7 @@
   "timer.attestering.merkeMaskinOverArbeid": "Työn yli",
   "timer.attestering.forklaringMaskinOverArbeid": "Kone {{maskin}} h, työ {{arbeid}} h",
   "timer.attestering.tabell.hjelp.merker": "Poikkeamat näytetään lyhyinä tunnisteina. Vie hiiri tunnisteen päälle tai napauta sitä kosketusnäytöllä nähdäksesi täydellisen selityksen. \"Ei ajan syöttöä\": konetta ei ole linkitetty aikamerkintään ja se näkyy erillisenä rivinä. \"Ei sertifikaattia\": konetyö ilman rekisteröityä käyttäjätodistusta, merkitty näkyvyyden vuoksi. Molemmat rivit voidaan hyväksyä. \"Ylityö\": koneella, jossa on kuljettaja, on enemmän tunteja kuin työssä. Linja voidaan hyväksyä.",
+  "timer.attestering.tabell.hjelp.attestertMerke": "Hyväksytyssä työssä on tunniste \"✓ Hyväksytty · nimi dd.mm\": kuka sen on hyväksynyt ja milloin. Jos toinen hyväksyjä on ottanut heidän projektinsa ensin, kyseiset työt on jo merkitty; hyväksyt päivän projekteillesi. Päivä on valmis, kun jokainen on hyväksynyt oman osansa.",
   "timer.attestering.tabell.hjelp.dato": "Päivämäärä näytetään muodossa pp.mm. Jos taulukossa on päiviä useammalta kuin yhdeltä vuodelta, vuosi otetaan mukaan. Viennissä näkyy aina koko päivämäärä ja vuosi.",
   "timer.attestering.tabell.hjelp.aar": "Vuosi on viikonvalitsimen vieressä. Valitse toinen vuosi mennäksesi samalle viikolle samana vuonna.",
   "timer.attestering.uke.aar": "vuosi",
@@ -6484,5 +6489,7 @@
   "firma.timer.rapport.eksport.sperre.ikkeAttestert": "Ei tiedostoa: ajanjaksolla ei ole hyväksyttyjä tunteja. Hyväksy työaikalomakkeet tai rastita «{{valg}}» suodatinriville.",
   "firma.timer.rapport.eksport.sperre.radtyper": "Ei tiedostoa: malli sisältää vain {{radtyper}}, eikä pisteessä ole tällaisia ​​rivejä. Valitse lisää rivityyppejä Muokkaa-kohdasta.",
   "firma.timer.rapport.eksport.sperre.ingenTimer": "Ei tiedostoa: tällä valinnalla ei ole tunteja ajanjaksolla.",
-  "firma.timer.rapport.eksport.sperre.laster": "Ei tiedostoa: raporttia ladataan edelleen. Yritä hetken kuluttua uudelleen."
+  "firma.timer.rapport.eksport.sperre.laster": "Ei tiedostoa: raporttia ladataan edelleen. Yritä hetken kuluttua uudelleen.",
+  "timer.feil.attesterHeleDagen": "Ei hyväksyttäviä rivejä päivänä.",
+  "timer.feil.ingenLinjerAaAttestere": "Ei hyväksyttäviä rivejä päivänä."
 }
