@@ -11,6 +11,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DAG7_SEDEL, dag7Data } from "./testdata-dag7";
 
+const LASTER = "__laster__";
 const h = vi.hoisted(() => ({
   data: {} as Record<string, unknown>,
 }));
@@ -49,12 +50,22 @@ vi.mock("@/lib/trpc", () => {
       get: (_m, navn: string) => {
         const key = sti.join(".");
         if (navn === "useQuery") {
-          return (_i: unknown, opt?: { enabled?: boolean }) => ({
-            data: opt?.enabled === false ? undefined : h.data[key],
+          return (_i: unknown, opt?: { enabled?: boolean }) => {
+            // En funksjon som verdi svarer pr. input (to oppslag på samme prosedyre, f.eks. `rolle: "navn"`).
+            const v = opt?.enabled === false
+              ? undefined
+              : typeof h.data[key] === "function"
+                ? (h.data[key] as (i: unknown) => unknown)(_i)
+                : h.data[key];
+            // `LASTER`: spørringen er i gang (data mangler, isLoading).
+            const laster = v === LASTER;
+            return {
+            data: laster ? undefined : v,
             error: null,
-            isLoading: false,
+            isLoading: laster,
             refetch: () => {},
-          });
+            };
+          };
         }
         if (navn === "useMutation") {
           return () => ({ mutate: () => {}, mutateAsync: async () => ({}), isPending: false });
@@ -124,6 +135,33 @@ describe("VAKTTEST 2026-12-06 — dagskort", () => {
     fireEvent.click(lenker[0]!);
     const felt = within(dialog()).getByPlaceholderText("timer.radBeskrivelsePlaceholder");
     expect(document.activeElement).toBe(felt);
+  });
+  it("retur «Ukjent prosjekt»: prosjekt som bare står i firmalista (`rolle: \"navn\"`), ikke i arbeiderlista → lenken viser prosjektnavnet", () => {
+    const p9 = { id: "p9", name: "Agent-testprosjekt", internalProjectNumber: null };
+    const rad = { ...DAG7_SEDEL.timer[0]!, id: "r9", projectId: "p9", kortId: null, beskrivelse: null, fraTid: "16:00", tilTid: "17:00" };
+    const arbeiderliste = dag7Data("dagskort")["prosjekt.hentForTimer"] as unknown[];
+    rendre({
+      sedel: { timer: [...alleMedTekst(), rad] },
+      data: {
+        "prosjekt.hentForTimer": (i: unknown) =>
+          (i as { rolle?: string } | undefined)?.rolle === "navn" ? [...arbeiderliste, p9] : arbeiderliste,
+      },
+    });
+    const lenker = Array.from(document.querySelectorAll('[data-testid="fyll-inn-beskrivelse"]')).map((a) => a.textContent);
+    expect(lenker).toEqual(['timer.sperre.fyllInnBeskrivelse{"prosjekt":"Agent-testprosjekt"}']);
+  });
+  it("retur «Ukjent prosjekt»: mens navnene lastes står en nøytral strek i lenken og overskriften, ikke «Ukjent prosjekt»", () => {
+    rendre({ data: { "prosjekt.hentForTimer": LASTER } });
+    const lenker = Array.from(document.querySelectorAll('[data-testid="fyll-inn-beskrivelse"]')).map((a) => a.textContent);
+    expect(lenker).toEqual(['timer.sperre.fyllInnBeskrivelse{"prosjekt":"—"}']);
+    const overskrifter = Array.from(document.querySelectorAll("h2")).map((e) => e.textContent ?? "");
+    expect(overskrifter.some((x) => x.startsWith("—"))).toBe(true);
+    expect(document.body.textContent).not.toContain("timer.detalj.ukjentProsjekt");
+  });
+  it("negativkontroll: navnene er lastet og prosjektet finnes ikke → «Ukjent prosjekt»", () => {
+    rendre({ data: { "prosjekt.hentForTimer": [] } });
+    const lenker = Array.from(document.querySelectorAll('[data-testid="fyll-inn-beskrivelse"]')).map((a) => a.textContent);
+    expect(lenker).toEqual(['timer.sperre.fyllInnBeskrivelse{"prosjekt":"timer.detalj.ukjentProsjekt"}']);
   });
   it("runde 45 steg 2: to rader uten tekst → to lenker", () => {
     rendre({ sedel: { timer: DAG7_SEDEL.timer.map((r) => ({ ...r, beskrivelse: null })) } });

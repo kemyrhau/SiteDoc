@@ -317,6 +317,8 @@ type PauseVisning = {
 // underkomponentene (lønnsart, aktivitet, tillegg, utleggskategori, maskin,
 // underprosjekt). Uten provider (undefined) faller endepunktet tilbake til
 // brukerens eget firma — samme som før.
+// Retur runde 45: nøytral strek for et prosjektnavn som ennå ikke er lastet (ikke oversatt tekst).
+const NAVN_LASTER = "—";
 const SedelFirmaKontekst = createContext<string | undefined>(undefined);
 function useSedelFirma(): string | undefined {
   return useContext(SedelFirmaKontekst);
@@ -346,17 +348,21 @@ export default function DagsseddelDetaljSide() {
   // Kenneth-vedtak 2026-10-09: prosjektvelgeren følger SEDELENS firma (en eksisterende
   // sedel tilhører ett bestemt firma — radene føres mot det firmaets prosjekter), ikke
   // det valgte toppbar-firmaet. Før sedelen er lastet → egen org (server-fallback).
-  const { data: prosjekterRaw } = trpc.prosjekt.hentForTimer.useQuery(
+  const { data: prosjekterRaw, isLoading: prosjekterLaster } = trpc.prosjekt.hentForTimer.useQuery(
     { organizationId: sheet?.organizationId ?? undefined },
     { enabled: !!sheet?.organizationId },
   );
   // Runde 24 steg 8 (Kenneth 2026-12-01 «Anbefaling (A)»): velgerne over får arbeiderregelen (medlem
   // eller internt prosjekt i firmaet); navnene på rader som allerede står, slås opp i firmalista
   // (`rolle: "navn"`), så en rad på et prosjekt arbeideren ikke er medlem av beholder navnet.
-  const { data: prosjektNavnRaw } = trpc.prosjekt.hentForTimer.useQuery(
+  const { data: prosjektNavnRaw, isLoading: prosjektNavnLaster } = trpc.prosjekt.hentForTimer.useQuery(
     { organizationId: sheet?.organizationId ?? undefined, rolle: "navn" },
     { enabled: !!sheet?.organizationId },
   );
+  // Retur runde 45 (testagenten målte som Ola: ca. 2 sek. med «Ukjent prosjekt» før navnene kom):
+  // mens navneoppslagene lastes, står en nøytral strek — «Ukjent prosjekt» bare når de er ferdige.
+  const navnLaster = prosjekterLaster === true || prosjektNavnLaster === true;
+  const ukjentNavn = navnLaster ? NAVN_LASTER : t("timer.detalj.ukjentProsjekt");
   // Ordre (10): byggeplass per rad. hentForFirma (som mobil) er tilgjengelig for
   // arbeidere; dialogene filtrerer på radens prosjekt.
   const { data: byggeplasser } = trpc.bygning.hentForFirma.useQuery(
@@ -1186,7 +1192,7 @@ export default function DagsseddelDetaljSide() {
     prosjektNavn:
       projectId === null
         ? utenProsjektNavn
-        : (prosjektNavnMap.get(projectId)?.name ?? t("timer.detalj.ukjentProsjekt")),
+        : (prosjektNavnMap.get(projectId)?.name ?? ukjentNavn),
     projectId,
     sedelByggeplassId:
       (sheet as { byggeplassId?: string | null }).byggeplassId ?? null,
@@ -1228,6 +1234,7 @@ export default function DagsseddelDetaljSide() {
     return {
       projectId,
       prosjektNavn: prosjektNavnMap.get(projectId),
+      navnLaster,
       tillegg: tilleggPerProsjekt.get(projectId) ?? [],
       utlegg: utleggPerProsjekt.get(projectId) ?? [],
       ecoBuckets,
@@ -1329,7 +1336,7 @@ export default function DagsseddelDetaljSide() {
     // Kort-id-spec § 11.6: gruppen uten prosjekt heter «Fravær» (med reise eller tillegg: «Uten prosjekt»).
     if (projectId === null) return utenProsjektNavn;
     const p = prosjektNavnMap.get(projectId);
-    if (!p) return t("timer.detalj.ukjentProsjekt");
+    if (!p) return ukjentNavn;
     return p.internalProjectNumber
       ? `${p.internalProjectNumber} — ${p.name}`
       : p.name;
@@ -3861,6 +3868,7 @@ function ProsjektGruppe({
   iKort,
   projectId,
   prosjektNavn,
+  navnLaster = false,
   tillegg,
   utlegg,
   ecoBuckets,
@@ -3895,6 +3903,8 @@ function ProsjektGruppe({
   iKort?: boolean;
   projectId: string;
   prosjektNavn: ProsjektRef | undefined;
+  // Retur runde 45: navneoppslagene lastes → nøytral strek i stedet for «Ukjent prosjekt».
+  navnLaster?: boolean;
   tillegg: TilleggRad[];
   utlegg: UtleggRad[];
   ecoBuckets: EcoBucket[];
@@ -4023,7 +4033,7 @@ function ProsjektGruppe({
           {projectId === null
             ? // Dagskort-modus punkt 4: «Fravær», eller «Uten prosjekt» når gruppen har en reise (radLinjeFor).
               radLinje.prosjektNavn
-            : (prosjektNavn?.name ?? t("timer.detalj.ukjentProsjekt"))}
+            : (prosjektNavn?.name ?? (navnLaster ? NAVN_LASTER : t("timer.detalj.ukjentProsjekt")))}
           {prosjektNavn?.internalProjectNumber && (
             <span className="ml-2 text-sm font-normal text-gray-500">
               ({prosjektNavn.internalProjectNumber})

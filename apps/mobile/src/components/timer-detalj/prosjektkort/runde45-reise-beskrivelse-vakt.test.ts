@@ -49,6 +49,23 @@ describe("koblingen: lenke → «Dagen» → reisens vindu med påkrevd felt", (
     expect(oversikt).toContain("onPress={() => onSkrivReiseBeskrivelse?.(rad.id)}");
     expect(oversikt).toContain("? onSkrivReiseBeskrivelse?.(reiseUtenTekst.id)");
   });
+  // Kontrollør O4-delta vilkår (M3): lista kunne tømmes (`reiserUtenTekst.map` → `[].map`) uten rødt.
+  const LENKELISTE =
+    /\{redigerbar &&\s*reiserUtenTekst\.map\(\(rad\) => \(\s*<Pressable\s+key=\{rad\.id\}\s+testID="fyll-inn-beskrivelse-reise"\s+onPress=\{\(\) => onSkrivReiseBeskrivelse\?\.\(rad\.id\)\}/;
+  const KILDE =
+    /const reiserUtenTekst = redigerbar\s*\?\s*reiserUtenBeskrivelse\(timerRader\.map\(/;
+  it("reiselenkene bygges av reisene uten tekst (én lenke pr. reise), regnet av den delte regelen", () => {
+    expect(oversikt).toMatch(LENKELISTE);
+    expect(oversikt).toMatch(KILDE);
+  });
+  it("negativkontroll: tom lenkeliste eller tom kilde → vakta feiler", () => {
+    const tomListe = oversikt.replace("reiserUtenTekst.map((rad) => (", "[].map((rad) => (");
+    expect(tomListe).not.toBe(oversikt);
+    expect(tomListe).not.toMatch(LENKELISTE);
+    const tomKilde = oversikt.replace(/const reiserUtenTekst = redigerbar\s*\?\s*reiserUtenBeskrivelse\(/, "const reiserUtenTekst = redigerbar ? [] && (");
+    expect(tomKilde).not.toBe(oversikt);
+    expect(tomKilde).not.toMatch(KILDE);
+  });
   it("skjermen sender lenken videre til «Dagen»", () => {
     expect(skjerm).toContain("aapneReise={aapneReise}");
     expect(skjerm).toContain("onSkrivReiseBeskrivelse={(radId) => setAapneReise({ radId, n: Date.now() })}");
