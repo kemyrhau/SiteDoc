@@ -8,6 +8,7 @@ import {
   FlatList,
   ActivityIndicator,
   Platform,
+  Alert,
 } from "react-native";
 import { TastaturScrollView } from "./TastaturScrollView";
 import { RadHandlinger, type RadHandlingerProps } from "./prosjektkort/RadHandlinger";
@@ -80,6 +81,7 @@ import {
   grupperLinjeLonnsarter,
 } from "../../utils/linjeLonnsart";
 import type {
+  TilleggRad,
   TimerRad,
   Lonnsart,
   Aktivitet,
@@ -102,6 +104,7 @@ import {
 import { ProsjektFelt } from "./ProsjektVelger";
 import { autoOvertidVedLagring, radensOvertid } from "./autoOvertidVedLagring";
 import { FraTilTidFelt } from "./FraTilTidFelt";
+import { sporSlettTimeradMedTillegg } from "./slettTimeradMedTillegg";
 import { VelgerFelt } from "./VelgerFelt";
 import { TastaturTekstInput, type TastaturLagre } from "./TastaturFerdig";
 import { EquipmentVelgerModal, EnhetVelgerModal } from "./MaskinSeksjon";
@@ -174,12 +177,23 @@ interface TimerSeksjonProps {
   onPauseToggle: (radId: string, vilHa: boolean) => void;
   /** V21: dagsnorm for overtidsforslaget i rad-dialogen. Udefinert = ingen linje. */
   dagsnormTimer?: number | null;
+  /** Dagskort (Kenneth 2026-12-06 «krev beskrivelse»): send-sperren åpner raden med påkrevd
+   *  «Hva gjorde du?» (også når bare tiden endres). `n` teller opp ved hvert forsøk. */
+  aapneRad?: { id: string; n: number } | null;
+  /** Dagskort (svar 3, 2026-12-06): antall varer på raden — > 0 sperrer slettingen. Prosjektkortet
+   *  sender den ikke (uendret). */
+  radHarVare?: (radId: string) => number;
+  /** Kenneth 2026-12-06 («Sletter du jobben, spør modalen om tillegget skal slettes eller flyttes,
+   *  som for vare»): tilleggene på raden (dagskortet). Prosjektkortet sender den ikke (uendret). */
+  radHarTillegg?: (radId: string) => TilleggRad[];
+  /** «Flytt tillegget først»: åpner tillegget i tilleggsvinduet. */
+  onFlyttTillegg?: (tilleggRadId: string) => void;
   onEndret: () => void;
 }
 
 // ORDRE 18: dagskortets byggeplass (navn + prosjekt) til arv-visningen i
-// rad-dialogen og byggeplass-velgeren.
-function hentSedelByggeplass(
+// rad-dialogen og byggeplass-velgeren. Dagskortets send-sperre bruker den også.
+export function hentSedelByggeplass(
   id: string | null | undefined,
 ): { navn: string; projectId: string } | null {
   if (!id) return null;
@@ -209,6 +223,10 @@ export function TimerSeksjon({
   redigerbar,
   onPauseToggle,
   dagsnormTimer = null,
+  aapneRad = null,
+  radHarVare,
+  radHarTillegg,
+  onFlyttTillegg,
   onEndret,
 }: TimerSeksjonProps) {
   const { t } = useTranslation();
@@ -225,6 +243,19 @@ export function TimerSeksjon({
   );
   const [visModal, setVisModal] = useState(false);
   const [redigerRadId, setRedigerRadId] = useState<string | null>(null);
+  // Dagskort: raden send-sperren åpnet — teksten er påkrevd til vinduet lukkes.
+  const [kreverTekstRadId, setKreverTekstRadId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!aapneRad || !rader.some((r) => r.id === aapneRad.id)) return;
+    setRedigerRadId(aapneRad.id);
+    setKreverTekstRadId(aapneRad.id);
+    setVisModal(true);
+    // Bare et nytt forsøk (n) åpner raden; radendringer gjør det ikke.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aapneRad?.n]);
+  useEffect(() => {
+    if (!visModal) setKreverTekstRadId(null);
+  }, [visModal]);
   // F3: kombinert prosjekt+byggeplass-velger åpnet fra rad-sekundærlinja
   // (hurtigsti). radId = raden som redigeres; separat fra full rad-modal.
   const [hurtigRadId, setHurtigRadId] = useState<string | null>(null);
@@ -422,6 +453,21 @@ export function TimerSeksjon({
 
   const fjern = useCallback(
     (radId: string) => {
+      // Svar 3 (2026-12-06): timerad med vare slettes ikke i dagskort-modus — «Flytt varen først».
+      // Samme sperre som serveren (`krevIngenVarePaaTimerad`); ingen stille flytting.
+      const antallVarer = radHarVare?.(radId) ?? 0;
+      if (antallVarer > 0) {
+        Alert.alert(t("timer.feil.timeradHarVare", { antall: antallVarer }));
+        return;
+      }
+      // Kenneth 2026-12-06 («Sletter du jobben, spør modalen om tillegget skal slettes eller
+      // flyttes, som for vare»): tilleggene på raden navngis — «Ja, slett» / «Nei» / «Flytt
+      // tillegget først». Ingen stille frakobling. Skrivingen bor i `slettTimeradMedTillegg.ts`.
+      const tillegg = radHarTillegg?.(radId) ?? [];
+      if (tillegg.length > 0) {
+        sporSlettTimeradMedTillegg({ t, sheetId, radId, tillegg, onFlyttTillegg, onEndret });
+        return;
+      }
       const db = hentDatabase();
       if (!db) return;
       // V19.9.1 (B'-3): kopier radens server_versjon inn i tombstonen FØR slettingen
@@ -451,7 +497,7 @@ export function TimerSeksjon({
       });
       onEndret();
     },
-    [onEndret, sheetId],
+    [onEndret, sheetId, radHarVare, radHarTillegg, onFlyttTillegg, t],
   );
 
   return (
@@ -565,6 +611,7 @@ export function TimerSeksjon({
           tvungetValg={tvungetValg}
           sedelByggeplassId={sedelByggeplassId}
           dagsnormTimer={dagsnormTimer}
+          kreverTekst={redigerRadId != null && kreverTekstRadId === redigerRadId}
           // O5 B (Kenneth 2026-11-28 «A, del automatisk»): kun dagskortet deler ved «Lagre».
           // Prosjektkortet sender ikke denne — der står V21-boksen («Ikke rør prosjektkort
           // registreringen»).
@@ -1059,6 +1106,8 @@ export function TimerRadModal({
   opprettelse,
   handlinger,
   fokusBeskrivelse = false,
+  kreverTekst = false,
+  reiseKreverTekst = false,
   reise,
   dagsnormTimer,
   normtakDagsnorm = null,
@@ -1097,6 +1146,10 @@ export function TimerRadModal({
   /** ORDRE 36b: dagsoversiktens «Beskrivelse»/«Mangler» åpner med fokus i
    *  beskrivelsesfeltet. Standard false = som før. */
   fokusBeskrivelse?: boolean;
+  /** Dagskort (2026-12-06): åpnet av send-sperren — teksten kreves også når bare tiden endres. */
+  kreverTekst?: boolean;
+  /** Runde 45: reisen står alene i et kort uten tekst — «Hva gjorde du?» kreves her (som serverens `send`). */
+  reiseKreverTekst?: boolean;
   /** ORDRE 36b: reise fra dag-seksjonen. Ny rad starter på reise-lønnsarten;
    *  byggeplass/underprosjekt vises kun når valgt prosjekt har flere
    *  byggeplasser / underprosjekter (K3), ellers lagres null.
@@ -1768,8 +1821,35 @@ export function TimerRadModal({
     pauseMin: radPauseMinFor(fraTid || null, tilTid || null),
   });
 
+  // Runde 43 steg 5 (orkestrator 2026-12-06, «Mobil skal følge web»): kravet vises før «Lagre» —
+  // stjerne, rød ramme og melding — og «Lagre» er sperret til teksten er skrevet.
+  // Runde 45 (Kenneth 2026-12-06 «beskrivelse skal fylles ut»): et kort med bare reise får teksten
+  // på reisen — samme regel som web og serverens sperre (shared `jobberSomManglerBeskrivelse`).
+  const reiseKravFor = (tekst: string) => reiseKreverTekst && erReiseFlagg && tekst.trim() === "";
+  const beskrivelseKravFor = (tekst: string) =>
+    kreverBeskrivelse({
+      tekst,
+      erReise: erReiseFlagg,
+      forende,
+      nyRad: !eksisterendeRad || kreverTekst,
+      kombinasjonEndret:
+        !!eksisterendeRad &&
+        kombinasjonEndret(
+          {
+            projectId: eksisterendeRad.projectId,
+            byggeplassId: eksisterendeRad.byggeplassId ?? null,
+            ecoId: eksisterendeRad.externalCostObjectId ?? null,
+          },
+          { projectId: valgtProjectId, byggeplassId: valgtByggeplassId, ecoId: valgtEcoId },
+          sedelByggeplass,
+        ),
+    }) || reiseKravFor(tekst);
+  const beskrivelsePakrevd = beskrivelseKravFor("");
+  const beskrivelseMangler = beskrivelseKravFor(beskrivelse);
+
   const kanLagre =
     !dagLaast &&
+    !beskrivelseMangler &&
     !!valgtProjectId &&
     !!valgtLonnsartId &&
     !!valgtAktivitetId &&
@@ -1795,12 +1875,17 @@ export function TimerRadModal({
     // R33-T (Kenneth 2026-12-03, mobil-timeforing-plan § 3.3): beskrivelse kreves bare på
     // første arbeidsrad i en ny kombinasjon uten tekst den dagen — ikke når bare tiden
     // endres, aldri for reise. Feltmelding under beskrivelsesfeltet; ingenting lagres.
+    // Runde 45: reise som alene bærer kortets «Hva gjorde du?» — samme feltmelding.
+    if (reiseKravFor(beskrivelse)) {
+      setBeskrivelseFeil(true);
+      return;
+    }
     if (
       kreverBeskrivelse({
         tekst: beskrivelse,
         erReise: erReiseFlagg,
         forende,
-        nyRad: !eksisterendeRad,
+        nyRad: !eksisterendeRad || kreverTekst,
         kombinasjonEndret:
           !!eksisterendeRad &&
           kombinasjonEndret(
@@ -2276,6 +2361,7 @@ export function TimerRadModal({
           <View>
             <Text className="mb-1 text-sm font-medium text-gray-700">
               {t("timer.felt.radBeskrivelse")}
+              {beskrivelsePakrevd ? " *" : ""}
             </Text>
             <TastaturTekstInput
               ref={beskrivelseRef}
@@ -2290,9 +2376,10 @@ export function TimerRadModal({
               multiline
               numberOfLines={3}
               textAlignVertical="top"
-              className={`min-h-[72px] rounded-lg border bg-white px-3 py-3 text-base text-gray-900 ${beskrivelseFeil ? "border-red-500" : "border-gray-300"}`}
+              className={`min-h-[72px] rounded-lg border bg-white px-3 py-3 text-base text-gray-900 ${beskrivelseFeil || beskrivelseMangler ? "border-red-500" : "border-gray-300"}`}
+              testID="rad-beskrivelse"
             />
-            {beskrivelseFeil && (
+            {(beskrivelseFeil || beskrivelseMangler) && (
               <Text className="mt-1 text-sm text-red-600">
                 {t("timer.feil.beskrivelsePaakrevd")}
               </Text>
@@ -2452,7 +2539,7 @@ export function TimerRadModal({
           {feil && <Text className="text-sm text-red-600">{feil}</Text>}
 
           {!lesemodus && (
-          <KnappMedForklaring sperret={!kanLagre} forklaring={t("sperret.timerRad")}>
+          <KnappMedForklaring sperret={!kanLagre} forklaring={beskrivelseMangler ? t("sperret.beskrivelse") : t("sperret.timerRad")}>
             <Pressable
               onPress={() => lagre(autoOvertidForslag ?? undefined)}
               disabled={!kanLagre}

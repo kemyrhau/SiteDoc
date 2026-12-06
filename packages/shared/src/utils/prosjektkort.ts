@@ -255,6 +255,19 @@ export function jobbManglerBeskrivelse(
 }
 
 /**
+ * Runde 45 (Kenneth 2026-12-06 «dersom vi har begrensede valg på et timekort, da må vi forklare hva
+ * som mangler»): raden «Hva gjorde du?» skrives på når kortet ikke har arbeid — kortets første
+ * reise (`fraTid`), samme regel som `jobbManglerBeskrivelse` (O14 pkt 4). `null` når kortet har
+ * arbeid (kortets eget felt) eller ingen reise.
+ */
+export function reiseSomBaererBeskrivelse<T extends Omit<BeskrivelseRad, "kortId">>(
+  rader: readonly T[],
+): T | null {
+  if (rader.some(erArbeid)) return null;
+  return [...rader.filter(erReiseRad)].sort(fraTidSort)[0] ?? null;
+}
+
+/**
  * Sedelens jobber som mangler beskrivelse, i radenes rekkefølge. Jobben er kort-id-en; en rad
  * uten kort-id (eldre data) er sin egen jobb med nøkkelen `rad:<id>`. Delt mellom kortets merke,
  * klientens sperre i «Send dagen» og serverens sperre i `send`.
@@ -281,6 +294,30 @@ export function jobberSomManglerBeskrivelse(
   return [...jobber]
     .filter(([, liste]) => jobbManglerBeskrivelse(liste) && !arver(liste))
     .map(([nokkel]) => nokkel);
+}
+
+/**
+ * Dagskort-modus (Kenneth 2026-12-06 «Web og server krever ikke beskrivelse i dagskort-modus, mens
+ * telefonen gjør det. -> krev beskrivelse»): telefonens regel (mobil-timeforing-plan § 3.3) for hele
+ * dagen. Én tekst pr. kombinasjon (prosjekt + effektiv byggeplass + underprosjekt) holder — de andre
+ * radene arver. Gir én rad pr. kombinasjon uten tekst: den tidligste arbeidsraden (`fraTid`), som
+ * sperren åpner. Reise, erstattede rader og fravær (uten prosjekt) krever aldri tekst.
+ * Prosjektkort-modus bruker `jobberSomManglerBeskrivelse` (pr. kort, også reise alene).
+ */
+export function dagskortRaderSomManglerBeskrivelse<T extends BeskrivelseRad>(
+  rader: readonly T[],
+  sedelByggeplass?: BeskrivelseSedelByggeplass,
+): T[] {
+  const medTekst = new Set(
+    rader.filter(radGirJobbBeskrivelse).map((r) => beskrivelseKombinasjon(r, sedelByggeplass)),
+  );
+  const forste = new Map<string, T>();
+  for (const r of [...rader].filter(erArbeid).sort(fraTidSort)) {
+    const k = beskrivelseKombinasjon(r, sedelByggeplass);
+    if (k == null || medTekst.has(k) || forste.has(k)) continue;
+    forste.set(k, r);
+  }
+  return [...forste.values()];
 }
 
 /**

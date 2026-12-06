@@ -244,6 +244,10 @@ function rendre({
 }
 
 const knapp = (d: HTMLElement, navn: string) => within(d).getByRole("button", { name: navn });
+// Runde 45 retur (2) (Kenneth 2026-12-06 «beskrivelse skal fylles ut»): en ny «Annet sted»-reise i
+// prosjektkort-visning står alene på serveren og bærer kravet — testene som lagrer den, skriver teksten.
+const skrivTekst = (d: HTMLElement) =>
+  fireEvent.change(d.querySelector("#reise-beskrivelse")!, { target: { value: "Kurs" } });
 const start = (d: HTMLElement) => within(d).getByLabelText("timer.reiseKort.startKl") as HTMLInputElement;
 const slutt = (d: HTMLElement) => within(d).getByLabelText("timer.reiseKort.sluttKl") as HTMLInputElement;
 /** O18 (pkt 20): under terskel er primærknappen «Før som reisetid likevel», ellers «Lagre». */
@@ -1340,6 +1344,31 @@ describe("VAKTTEST 2026-11-26 (Kenneth: «alt fungerer såvidt jeg kan se», run
     expect(slutt(d).value).toBe("");
   });
 
+  // VAKTTEST runde 45 retur (2) (Kenneth 2026-12-06 «beskrivelse skal fylles ut» / «dersom vi har
+  // begrensede valg på et timekort, da må vi forklare hva som mangler»): en NY «Annet sted»-reise står
+  // alene på serveren (ingen kort-id) og bærer kravet — feltet står ikke som «(Valgfritt)».
+  it("ny «Annet sted»-reise: «Hva gjorde du?» er påkrevd, ikke «(Valgfritt)», og Lagre venter på teksten", () => {
+    const d = annet(rendre({ internt: true }));
+    const felt = d.querySelector("#reise-beskrivelse") as HTMLTextAreaElement;
+    const etikett = d.querySelector('label[for="reise-beskrivelse"]') as HTMLLabelElement;
+    expect(felt.required).toBe(true);
+    expect(etikett.textContent).not.toContain("label.valgfritt");
+    expect(etikett.textContent).toContain("*");
+    fireEvent.change(sted(d), { target: { value: "Bergen" } });
+    fireEvent.change(start(d), { target: { value: "13:00" } });
+    fireEvent.change(slutt(d), { target: { value: "16:30" } });
+    expect(lagreKnapp(d).disabled).toBe(true);
+    skrivTekst(d);
+    expect(lagreKnapp(d).disabled).toBe(false);
+  });
+
+  it("negativkontroll: i dagskort-visning er feltet fortsatt «(Valgfritt)»", () => {
+    const d = annet(rendre({ internt: true, modus: "dagskort" }));
+    const felt = d.querySelector("#reise-beskrivelse") as HTMLTextAreaElement;
+    expect(felt.required).toBe(false);
+    expect(d.querySelector('label[for="reise-beskrivelse"]')!.textContent).toContain("label.valgfritt");
+  });
+
   it("Lagre er sperret til stedet er skrevet", () => {
     const d = annet(rendre({ internt: true }));
     fireEvent.change(start(d), { target: { value: "13:00" } });
@@ -1350,11 +1379,13 @@ describe("VAKTTEST 2026-11-26 (Kenneth: «alt fungerer såvidt jeg kan se», run
     fireEvent.focus(lagreKnapp(d));
     expect(document.body.textContent).toContain("timer.reiseKort.sperre.manglerSted");
     fireEvent.change(sted(d), { target: { value: "Bergen" } });
+    skrivTekst(d);
     expect(lagreKnapp(d).disabled).toBe(false);
   });
 
   it("lagres på «Internt arbeid» med stedet i sporet, uten byggeplass, kort eller oppmøtested-periode", async () => {
     const d = annet(rendre({ internt: true }));
+    skrivTekst(d);
     fireEvent.change(sted(d), { target: { value: "Bergen" } });
     fireEvent.change(start(d), { target: { value: "13:00" } });
     fireEvent.change(slutt(d), { target: { value: "16:30" } });
@@ -1381,6 +1412,7 @@ describe("VAKTTEST 2026-11-26 (Kenneth: «alt fungerer såvidt jeg kan se», run
 
   it("Fra og prosjekt kan byttes (Narvik, Prosjekt 1050)", async () => {
     const d = annet(rendre({ internt: true }));
+    skrivTekst(d);
     fireEvent.change(within(d).getByLabelText("timer.reiseKort.oppmotested"), { target: { value: "narvik" } });
     fireEvent.change(prosjekt(d), { target: { value: "p2" } });
     fireEvent.change(sted(d), { target: { value: "Bergen" } });
@@ -1401,6 +1433,7 @@ describe("VAKTTEST 2026-11-26 (Kenneth: «alt fungerer såvidt jeg kan se», run
 
   it("O19: over midnatt deles som i dag, med stedet i begge deler", async () => {
     const d = annet(rendre({ internt: true }));
+    skrivTekst(d);
     fireEvent.change(sted(d), { target: { value: "Bergen" } });
     fireEvent.change(start(d), { target: { value: "22:00" } });
     fireEvent.change(slutt(d), { target: { value: "02:00" } });
@@ -1636,6 +1669,9 @@ describe("VAKTTEST 2026-11-26 (Kenneth: «alt fungerer såvidt jeg kan se», run
     const felt = antallTimer(d);
     expect(felt).toBeTruthy();
     expect(felt.checkValidity()).toBe(true);
+    // Kenneth 2026-12-06 («-> krev beskrivelse»): ny dagskort-rad uten førende tekst krever
+    // «Hva gjorde du?». Vakten gjelder timefeltet; teksten fylles så skjemaet kan lagres.
+    fireEvent.change(d.querySelector("textarea")!, { target: { value: "Graving" } });
     expect(d.querySelector("form")!.checkValidity()).toBe(true);
   });
 
@@ -1690,6 +1726,7 @@ describe("VAKTTEST 2026-11-27 (Kenneth: Godkjent steg 2–6 i testpanelet, runde
   it("lagres som retur med stedet i sporet og oppmøtestedet som Til", async () => {
     const d = rendre({ internt: true, apenUtreise: UTREISE });
     fireEvent.click(hjemKnapp(d)!);
+    skrivTekst(d);
     fireEvent.change(start(d), { target: { value: "15:00" } });
     fireEvent.change(slutt(d), { target: { value: "18:30" } });
     const input = (await lagre(d))!;
@@ -1707,6 +1744,7 @@ describe("VAKTTEST 2026-11-27 (Kenneth: Godkjent steg 2–6 i testpanelet, runde
     fireEvent.click(knapp(d, "timer.reiseKort.annetSted"));
     expect(sted(d).value).toBe("");
     fireEvent.change(sted(d), { target: { value: "Oslo" } });
+    skrivTekst(d);
     fireEvent.change(start(d), { target: { value: "13:00" } });
     fireEvent.change(slutt(d), { target: { value: "15:00" } });
     expect((await lagre(d))!.reiseRetning).toBe("ut");
@@ -1874,5 +1912,45 @@ describe("Dagskort-modus punkt 4 — dagssiden: gruppen heter «Uten prosjekt»,
     const side = sideTekst();
     expect(side).toContain("timer.detalj.fravaerUtenProsjekt");
     expect(side).not.toContain("timer.detalj.utenProsjekt");
+  });
+});
+
+// RETUR runde 44 steg 4 (Kenneth 2026-12-06: «kost og losji på kursraden eller på kursreisen»; grå
+// knapp uten forklaring er et hull, runde 43): kursreisen føres via «Annet sted» uten prosjekt.
+describe("VAKTTEST 2026-12-06 (Kenneth: «kost og losji på kursraden eller på kursreisen») — kursreise «Annet sted» uten prosjekt", () => {
+  afterEach(cleanup);
+  const kursreise = (feilNokler: string[] = []) => {
+    const d = rendre({ internt: true, modus: "dagskort", feilNokler });
+    fireEvent.click(knapp(d, "timer.reiseKort.annetSted"));
+    fireEvent.change(within(d).getByLabelText("timer.reiseKort.oppmotested"), { target: { value: "narvik" } });
+    fireEvent.change(within(d).getByLabelText("timer.reiseKort.annetStedFelt"), { target: { value: "Oslo kurs" } });
+    fireEvent.change(within(d).getByLabelText("timer.felt.prosjekt"), { target: { value: "" } });
+    return d;
+  };
+
+  it("uten tider: Lagre er grå, og grunnen står i vinduet (ikke bare i tooltip)", () => {
+    const d = kursreise();
+    expect(lagreKnapp(d).disabled).toBe(true);
+    expect(within(d).getByTestId("reise-lagre-sperre").textContent).toBe("timer.reiseKort.sperre.fyllStartSlutt");
+  });
+
+  it("utfylt vindu gir aktiv Lagre, og reisen lagres uten prosjekt", async () => {
+    const d = kursreise();
+    fireEvent.change(start(d), { target: { value: "05:00" } });
+    fireEvent.change(slutt(d), { target: { value: "07:00" } });
+    expect(within(d).queryByTestId("reise-lagre-sperre")?.textContent ?? null).toBeNull();
+    expect(lagreKnapp(d).disabled).toBe(false);
+    expect(within(d).queryByTestId("reise-lagre-sperre")).toBeNull();
+    const input = (await lagre(d))!;
+    expect(input).toMatchObject({ erReise: true, projectId: null, byggeplassId: null, fraTid: "05:00", tilTid: "07:00", reiseOppmotestedId: "narvik" });
+    expect((input.reiseRegel as { annetSted?: unknown }).annetSted).toEqual({ sted: "Oslo kurs" });
+  });
+
+  it("reiseregelen har feilet: Start og Slutt står likevel, og grunnen står i vinduet", () => {
+    const d = kursreise(["oppmotested.hentMatriseForFirma"]);
+    expect(start(d)).toBeTruthy();
+    expect(slutt(d)).toBeTruthy();
+    expect(lagreKnapp(d).disabled).toBe(true);
+    expect(within(d).getByTestId("reise-lagre-sperre").textContent).toBe("sperret.reiseRegelFeilet");
   });
 });

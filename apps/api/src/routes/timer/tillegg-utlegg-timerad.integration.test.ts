@@ -103,6 +103,12 @@ async function settModus(modus: "dagskort" | "prosjektkort") {
 const tillegg = (rid: string) => prismaTimer.sheetTillegg.findUniqueOrThrow({ where: { id: rid } });
 const utlegg = (rid: string) => prismaTimer.sheetUtlegg.findUniqueOrThrow({ where: { id: rid } });
 
+/** Eldre tillegg uten timerad (før 2026-12-06): skrevet rett i databasen, som eksisterende data. */
+const eldreTillegg = async (sheetId: string, tilleggId = TILLEGG) =>
+  prismaTimer.sheetTillegg.create({ data: { sheetId, projectId: P1, tilleggId, antall: 1 } });
+const avvistUtenTimerad = { code: "BAD_REQUEST", cause: { feilNokkel: "timer.tillegg.timeradPaakrevd" } };
+const avvistHarTillegg = { code: "PRECONDITION_FAILED", cause: { feilNokkel: "timer.feil.timeradHarTillegg" } };
+
 const nyttTillegg = (sheetId: string, sheetTimerId?: string | null, projectId = P1) =>
   dag().tilfoyTilleggRad({ sheetId, projectId, tilleggId: TILLEGG, antall: 1, ...(sheetTimerId !== undefined ? { sheetTimerId } : {}) });
 const nyttUtlegg = (sheetId: string, sheetTimerId?: string | null) =>
@@ -206,23 +212,24 @@ describe("VAKTTEST 2026-11-28 (Kenneth: Godkjent steg 4–6 i testpanelet, runde
     expect((await utlegg(ut.id)).sheetTimerId).toBe(t);
   });
 
-  // Runde 11 (Kenneth 2026-11-28: «diett og tillegg trenger i utgangspunktet ikke en timerad»,
-  // «Ja, valgfri»): erstatter «uten timerad avvises begge».
-  it("runde 11: uten timerad lagres begge med NULL i dagskort, også når prosjektet har timerad", async () => {
+  // Omskrevet med hjemmel (Kenneth 2026-12-06: «kost -> ingen timerad -> skal ikke være lov» og «ja» til «Hvert tillegg står på en timerad … Sletter du raden, spør modalen hva som skal skje med tillegget, slik den gjør for vare. Telefonen får samme regel.») — erstatter runde 11 («Ja, valgfri») for tillegg. Utlegg er
+  // uendret: uten timerad lagres det med NULL.
+  it("2026-12-06: tillegg uten timerad avvises i dagskort, også når prosjektet har timerad; utlegg lagres med NULL som før", async () => {
     const sid = await nySedel();
     await raArbeid(sid);
-    const tl = await nyttTillegg(sid);
+    await expect(nyttTillegg(sid)).rejects.toMatchObject(avvistUtenTimerad);
+    await expect(nyttTillegg(sid, null)).rejects.toMatchObject(avvistUtenTimerad);
+    expect(await prismaTimer.sheetTillegg.count({ where: { sheetId: sid } })).toBe(0);
     const ut = await nyttUtlegg(sid, null);
-    expect((await tillegg(tl.id)).sheetTimerId).toBeNull();
     expect((await utlegg(ut.id)).sheetTimerId).toBeNull();
   });
 
-  it("runde 11: prosjekt uten timerad — tillegg med eget underprosjekt lagres med det, uten kobling", async () => {
+  it("2026-12-06: prosjekt uten timerad — tillegg med eget underprosjekt avvises, ingenting lagres", async () => {
     const sid = await nySedel();
-    const tl = await dag().tilfoyTilleggRad({ sheetId: sid, projectId: P1, tilleggId: TILLEGG, antall: 1, sheetTimerId: null, externalCostObjectId: ECO1 });
-    const rad = await tillegg(tl.id);
-    expect(rad.sheetTimerId).toBeNull();
-    expect(rad.externalCostObjectId).toBe(ECO1);
+    await expect(
+      dag().tilfoyTilleggRad({ sheetId: sid, projectId: P1, tilleggId: TILLEGG, antall: 1, sheetTimerId: null, externalCostObjectId: ECO1 }),
+    ).rejects.toMatchObject(avvistUtenTimerad);
+    expect(await prismaTimer.sheetTillegg.count({ where: { sheetId: sid } })).toBe(0);
   });
 });
 
@@ -247,7 +254,9 @@ describe("VAKTTEST 2026-11-28 (Kenneth: Godkjent steg 4–6 i testpanelet, runde
 });
 
 describe("VAKTTEST 2026-11-28 (Kenneth: Godkjent steg 4–6 i testpanelet, runde 6+7) — runde 6 — T3 oppdatering", () => {
-  it("bytte rad virker, utelatt er urørt, null kobler fra (runde 11)", async () => {
+  // Omskrevet med hjemmel (Kenneth 2026-12-06: «kost -> ingen timerad -> skal ikke være lov»):
+  // null kobler utlegget fra som før, men tillegget avvises og står på raden.
+  it("bytte rad virker, utelatt er urørt; null kobler utlegg fra, tillegg avvises (2026-12-06)", async () => {
     const sid = await nySedel();
     const a = await raArbeid(sid);
     const b = await raArbeid(sid, { fra: "11:00", til: "15:00" });
@@ -264,9 +273,9 @@ describe("VAKTTEST 2026-11-28 (Kenneth: Godkjent steg 4–6 i testpanelet, runde
     expect((await tillegg(tl.id)).sheetTimerId).toBe(b);
     expect((await utlegg(ut.id)).sheetTimerId).toBe(b);
 
-    await dag().oppdaterTilleggRad({ id: tl.id, sheetTimerId: null });
+    await expect(dag().oppdaterTilleggRad({ id: tl.id, sheetTimerId: null })).rejects.toMatchObject(avvistUtenTimerad);
     await dag().oppdaterUtleggRad({ id: ut.id, sheetTimerId: null });
-    expect((await tillegg(tl.id)).sheetTimerId).toBeNull();
+    expect((await tillegg(tl.id)).sheetTimerId).toBe(b);
     expect((await utlegg(ut.id)).sheetTimerId).toBeNull();
   });
 });
@@ -288,31 +297,65 @@ describe("VAKTTEST 2026-11-28 (Kenneth: Godkjent steg 4–6 i testpanelet, runde
 });
 
 describe("VAKTTEST 2026-11-28 (Kenneth: Godkjent steg 4–6 i testpanelet, runde 6+7) — runde 6 — T5 sletting nuller koblingen", () => {
-  it("fjernTimerRad: tillegg og utlegg står, uten kobling", async () => {
+  // Omskrevet med hjemmel (Kenneth 2026-12-06: «kost -> ingen timerad -> skal ikke være lov» og «ja» til «Hvert tillegg står på en timerad … Sletter du raden, spør modalen hva som skal skje med tillegget, slik den gjør for vare. Telefonen får samme regel.»): uten svar avvises slettingen og alt står; utlegg uten tillegg
+  // mister koblingen som før.
+  it("fjernTimerRad (2026-12-06): rad med tillegg avvises uten svar — raden, tillegget og utlegget står koblet", async () => {
     const sid = await nySedel();
     const t = await raArbeid(sid);
     const tl = await nyttTillegg(sid, t);
     const ut = await nyttUtlegg(sid, t);
+    await expect(dag().fjernTimerRad({ id: t })).rejects.toMatchObject(avvistHarTillegg);
+    expect(await prismaTimer.sheetTimer.count({ where: { id: t } })).toBe(1);
+    expect((await tillegg(tl.id)).sheetTimerId).toBe(t);
+    expect((await utlegg(ut.id)).sheetTimerId).toBe(t);
+  });
+
+  it("fjernTimerRad: utlegg står uten kobling (uendret)", async () => {
+    const sid = await nySedel();
+    const t = await raArbeid(sid);
+    const ut = await nyttUtlegg(sid, t);
     await dag().fjernTimerRad({ id: t });
-    expect((await tillegg(tl.id)).sheetTimerId).toBeNull();
     expect((await utlegg(ut.id)).sheetTimerId).toBeNull();
   });
 
-  it("attestantens sletting av timeraden: tillegget står, uten kobling", async () => {
+  it("T7 GATE O3 (2026-12-06): «Ja, slett» (slettTillegg: true) sletter tillegget med raden; utlegget står uten kobling", async () => {
+    const sid = await nySedel();
+    const t = await raArbeid(sid);
+    const tl = await nyttTillegg(sid, t);
+    const ut = await nyttUtlegg(sid, t);
+    await dag().fjernTimerRad({ id: t, slettTillegg: true });
+    expect(await prismaTimer.sheetTimer.count({ where: { id: t } })).toBe(0);
+    expect(await prismaTimer.sheetTillegg.count({ where: { id: tl.id } })).toBe(0);
+    expect((await utlegg(ut.id)).sheetTimerId).toBeNull();
+  });
+
+  // Omskrevet med hjemmel (Kenneth 2026-12-06: «kost -> ingen timerad -> skal ikke være lov» og «ja» til «Hvert tillegg står på en timerad … Sletter du raden, spør modalen hva som skal skje med tillegget, slik den gjør for vare. Telefonen får samme regel.»): attestantens sletting tar ikke koblingen stille — avvist med
+  // «flytt tillegget først»; sletter attestanten tillegget i samme retting, går det.
+  it("attestantens sletting av timeraden (2026-12-06): med tillegget igjen avvist; med tillegget fjernet går det", async () => {
     const sid = await nySedel();
     const a = await raArbeid(sid);
     const b = await raArbeid(sid, { fra: "11:00", til: "15:00" });
     const tl = await nyttTillegg(sid, a);
     await prismaTimer.dailySheet.update({ where: { id: sid }, data: { status: "sent" } });
-    await dag(ATT).redigerSedelRader({
+    const avvisning = await dag(ATT).redigerSedelRader({
       sheetId: sid,
       nyeRader: {
         timer: [{ originalId: b, projectId: P1, lonnsartId: ORD, aktivitetId: AKT, fraTid: "11:00", tilTid: "15:00", timer: 4, pauseMin: 0 }],
         tillegg: [{ originalId: tl.id, projectId: P1, tilleggId: TILLEGG, antall: 1 }],
         maskin: [],
       },
+    }).catch((e: unknown) => e);
+    expect(avvisning).toMatchObject(avvistHarTillegg);
+    expect((await tillegg(tl.id)).sheetTimerId).toBe(a);
+    expect(await prismaTimer.sheetTimer.count({ where: { id: a } })).toBe(1);
+    await dag(ATT).redigerSedelRader({
+      sheetId: sid,
+      nyeRader: {
+        timer: [{ originalId: b, projectId: P1, lonnsartId: ORD, aktivitetId: AKT, fraTid: "11:00", tilTid: "15:00", timer: 4, pauseMin: 0 }],
+        tillegg: [],
+        maskin: [],
+      },
     });
-    expect((await tillegg(tl.id)).sheetTimerId).toBeNull();
     expect(await prismaTimer.sheetTimer.count({ where: { id: a } })).toBe(0);
   });
 });
@@ -370,6 +413,56 @@ describe("VAKTTEST 2026-11-28 (Kenneth: Godkjent steg 4–6 i testpanelet, runde
     const svar = await sync(cu, dato, { timer: [timer[0]], tillegg: [syncTillegg(tl, { sheetTimerId: randomUUID() })], utlegg: [] });
     expect(svar.resultat).not.toBe("ok");
     expect((await tillegg(tl)).sheetTimerId).toBe(a);
+  });
+});
+
+describe("VAKTTEST 2026-12-06 GATE O3 vilkår 6 (Kenneth: «kost -> ingen timerad -> skal ikke være lov» · «Telefonen får samme regel») — syncBatch", () => {
+  async function sync(clientUuid: string, dato: string, del: Record<string, unknown>) {
+    const sedel = {
+      clientUuid, projectId: P1, aktivitetId: AKT, dato, status: "draft", pauseMin: 0,
+      timer: [], tillegg: [], maskiner: [], utlegg: [], ...del,
+    };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return (await dag().syncBatch({ sedler: [sedel as any] })).resultater[0]!;
+  }
+  const t = (rid: string) => ({ id: rid, projectId: P1, lonnsartId: ORD, aktivitetId: AKT, timer: 4, fraTid: "07:00", tilTid: "11:00", pauseMin: 0 });
+
+  it("nytt tillegg fra køen uten timerad avvises i dagskort-firma; ingenting lagres", async () => {
+    const cu = randomUUID();
+    const dato = nyDato().toISOString().slice(0, 10);
+    const tl = randomUUID();
+    const svar = await sync(cu, dato, { timer: [t(randomUUID())], tillegg: [{ id: tl, projectId: P1, tilleggId: TILLEGG, antall: 1 }] });
+    expect(svar.resultat).not.toBe("ok");
+    expect(await prismaTimer.sheetTillegg.count({ where: { id: tl } })).toBe(0);
+  });
+
+  it("negativkontroll: med timerad lagres det; lagret tillegg uten timerad (eldre) står ved ny synk", async () => {
+    const cu = randomUUID();
+    const dato = nyDato().toISOString().slice(0, 10);
+    const a = randomUUID();
+    const tl = randomUUID();
+    expect((await sync(cu, dato, { timer: [t(a)], tillegg: [{ id: tl, projectId: P1, tilleggId: TILLEGG, antall: 1, sheetTimerId: a }] })).resultat).toBe("ok");
+    const sid = (await tillegg(tl)).sheetId;
+    const eldre = await eldreTillegg(sid);
+    const svar = await sync(cu, dato, {
+      timer: [t(a)],
+      tillegg: [{ id: tl, projectId: P1, tilleggId: TILLEGG, antall: 1, sheetTimerId: a }, { id: eldre.id, projectId: P1, tilleggId: TILLEGG, antall: 2 }],
+    });
+    expect(svar.resultat).toBe("ok");
+    expect((await tillegg(eldre.id)).sheetTimerId).toBeNull();
+    expect(Number((await tillegg(eldre.id)).antall)).toBe(2);
+  });
+
+  it("prosjektkort-firma: nytt tillegg uten timerad fra køen lagres som før", async () => {
+    await settModus("prosjektkort");
+    try {
+      const tl = randomUUID();
+      const svar = await sync(randomUUID(), nyDato().toISOString().slice(0, 10), { timer: [t(randomUUID())], tillegg: [{ id: tl, projectId: P1, tilleggId: TILLEGG, antall: 1 }] });
+      expect(svar.resultat).toBe("ok");
+      expect((await tillegg(tl)).sheetTimerId).toBeNull();
+    } finally {
+      await settModus("dagskort");
+    }
   });
 });
 
@@ -690,12 +783,17 @@ describe("VAKTTEST 2026-11-28 (Kenneth: «Andre trenger prosjekt og timerad») �
   const krev = (sheetId: string, f: { sheetTimerId?: string | null; fraDagskort?: boolean } = {}) =>
     dag().tilfoyTilleggRad({ sheetId, projectId: P1, tilleggId: TILLEGG_KREV, antall: 2, ...f });
 
-  it("forvalget er «prosjekt»: en type uten valg får dagens oppførsel", async () => {
+  // Omskrevet med hjemmel (Kenneth 2026-12-06: «kost -> ingen timerad -> skal ikke være lov»,
+  // «Hvert tillegg står på en timerad»): typen uten valg krever også timerad i dagskortet.
+  it("forvalget er «prosjekt»: en type uten valg krever også timerad i dagskortet (2026-12-06)", async () => {
     expect((await prismaTimer.tillegg.findUniqueOrThrow({ where: { id: TILLEGG } })).prosjektkrav).toBe("prosjekt");
     const sid = await nySedel();
-    await raArbeid(sid);
-    const tl = await dag().tilfoyTilleggRad({ sheetId: sid, projectId: P1, tilleggId: TILLEGG, antall: 1, fraDagskort: true });
-    expect((await tillegg(tl.id)).sheetTimerId).toBeNull();
+    const t = await raArbeid(sid);
+    await expect(
+      dag().tilfoyTilleggRad({ sheetId: sid, projectId: P1, tilleggId: TILLEGG, antall: 1, fraDagskort: true }),
+    ).rejects.toMatchObject(avvistUtenTimerad);
+    const tl = await dag().tilfoyTilleggRad({ sheetId: sid, projectId: P1, tilleggId: TILLEGG, antall: 1, fraDagskort: true, sheetTimerId: t });
+    expect((await tillegg(tl.id)).sheetTimerId).toBe(t);
   });
 
   it("«Prosjekt og timerad» fra dagskortets vindu: uten timerad avvises, med timerad lagres", async () => {
@@ -707,11 +805,19 @@ describe("VAKTTEST 2026-11-28 (Kenneth: «Andre trenger prosjekt og timerad») �
     expect((await tillegg(tl.id)).sheetTimerId).toBe(t);
   });
 
-  it("uten flagget (prosjektkort, eldre klient) lagres typen uten timerad som før", async () => {
+  // Omskrevet med hjemmel (Kenneth 2026-12-06: «Hvert tillegg står på en timerad»): i dagskort-firma
+  // avvises tillegget også uten flagget (eldre klient); prosjektkort-firma lagrer som før.
+  it("uten flagget: dagskort-firma avviser uten timerad (2026-12-06); prosjektkort-firma lagrer som før", async () => {
     const sid = await nySedel();
     await raArbeid(sid);
-    const tl = await krev(sid);
-    expect((await tillegg(tl.id)).sheetTimerId).toBeNull();
+    await expect(krev(sid)).rejects.toMatchObject(avvistUtenTimerad);
+    await settModus("prosjektkort");
+    try {
+      const tl = await krev(sid);
+      expect((await tillegg(tl.id)).sheetTimerId).toBeNull();
+    } finally {
+      await settModus("dagskort");
+    }
   });
 
   it("oppdater fra dagskortets vindu: koble fra eller bytte til typen uten timerad avvises; raden står", async () => {
@@ -723,8 +829,8 @@ describe("VAKTTEST 2026-11-28 (Kenneth: «Andre trenger prosjekt og timerad») �
     // Antall alene: lagret kobling oppfyller kravet.
     await dag().oppdaterTilleggRad({ id: tl.id, antall: 3, fraDagskort: true });
     expect(Number((await tillegg(tl.id)).antall)).toBe(3);
-    // Vanlig tillegg uten timerad byttes til typen som krever timerad → avvist.
-    const vanlig = await nyttTillegg(sid);
+    // Eldre tillegg uten timerad (før 2026-12-06) byttes til typen som krever timerad → avvist.
+    const vanlig = await eldreTillegg(sid);
     await expect(
       dag().oppdaterTilleggRad({ id: vanlig.id, tilleggId: TILLEGG_KREV, fraDagskort: true }),
     ).rejects.toMatchObject(avvist);

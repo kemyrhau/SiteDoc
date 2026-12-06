@@ -365,3 +365,50 @@ describe("Steg 8 A — negativkontroller", () => {
     await expect(verifiserArbeiderProsjekter(USER, USER, [P2], ORG)).rejects.toThrow(AVVIST);
   });
 });
+
+describe("VAKTTEST 2026-12-06 (Kenneth: «Internt arbeid kan være så mye … Vaskemidler som utlegg kan være nødvendig å godtgjøre») — utlegg på en timerad på «Internt arbeid»", () => {
+  const VASKEMIDLER = id("47");
+  const settModus = (m: "dagskort" | "prosjektkort") =>
+    prisma.organizationSetting.update({ where: { organizationId: ORG }, data: { timerRegistreringsmodus: m } });
+  beforeAll(async () => {
+    await prismaTimer.expenseCategory.create({ data: { id: VASKEMIDLER, organizationId: ORG, navn: "Vaskemidler" } });
+  });
+  afterAll(async () => {
+    await prismaTimer.sheetUtlegg.deleteMany({ where: { expenseCategoryId: VASKEMIDLER } });
+    await prismaTimer.expenseCategory.deleteMany({ where: { id: VASKEMIDLER } });
+    await settModus("prosjektkort");
+  });
+
+  for (const modus of ["dagskort", "prosjektkort"] as const) {
+    it(`web (${modus}): Ola, ikke medlem, fører vaskemidler på sin interne timerad`, async () => {
+      await settModus(modus);
+      const sid = await nySedel();
+      const rad = await dag().tilfoyTimerRad({ sheetId: sid, projectId: PI, lonnsartId: ORD, aktivitetId: AKT, timer: 2, fraTid: "07:00", tilTid: "09:00" });
+      const u = await dag().tilfoyUtleggRad({ sheetId: sid, projectId: PI, expenseCategoryId: VASKEMIDLER, belop: 89, sheetTimerId: rad.id });
+      const lagret = await prismaTimer.sheetUtlegg.findUniqueOrThrow({ where: { id: u.id } });
+      expect(lagret).toMatchObject({ projectId: PI, sheetTimerId: rad.id, expenseCategoryId: VASKEMIDLER });
+    });
+  }
+
+  it("telefonen (syncBatch, dagskort): timerad og utlegg på «Internt arbeid» lagres koblet", async () => {
+    await settModus("dagskort");
+    const a = randomUUID();
+    const ut = randomUUID();
+    const svar = await dag().syncBatch({
+      sedler: [{
+        clientUuid: randomUUID(), projectId: PI, aktivitetId: AKT, dato: nyDato(), status: "draft", pauseMin: 0,
+        timer: [{ id: a, projectId: PI, lonnsartId: ORD, aktivitetId: AKT, timer: 2, fraTid: "07:00", tilTid: "09:00", pauseMin: 0 }],
+        tillegg: [], maskiner: [],
+        utlegg: [{ id: ut, projectId: PI, expenseCategoryId: VASKEMIDLER, belop: 89, sheetTimerId: a, ordningVedFoering: "utlegg", foertVed: new Date().toISOString() }],
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      } as any],
+    });
+    expect(svar.resultater[0]!.resultat).toBe("ok");
+    expect(await prismaTimer.sheetUtlegg.findUniqueOrThrow({ where: { id: ut } })).toMatchObject({ projectId: PI, sheetTimerId: a });
+  });
+
+  it("negativkontroll: samme utlegg på P2 (ikke medlem, ikke internt) avvises", async () => {
+    const sid = await nySedel();
+    await expect(dag().tilfoyUtleggRad({ sheetId: sid, projectId: P2, expenseCategoryId: VASKEMIDLER, belop: 89 })).rejects.toThrow(AVVIST);
+  });
+});

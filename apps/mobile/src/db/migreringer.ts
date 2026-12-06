@@ -1607,7 +1607,9 @@ export function kjorMigreringer() {
   // NULL betyr kladd fra før kolonnen, og da brukes kladdens egne id-er (lib/vedleggBasis.ts).
   // Kladdene (`felt_verdier`) røres ikke. Idempotent via PRAGMA.
   // Rydd pil-kopi (2026-12-05): `opplastings_ko.forrige_url` på samme måte — ventende køer røres ikke.
-  for (const [tabell, kol] of [...KLADD_BASIS_KOLONNER, ...KO_FORRIGE_URL_KOLONNER]) {
+  // Hjem offline (Kenneth 2026-12-06): `prosjekt_local.type` skiller «Internt arbeid» (timerkatalogen)
+  // fra prosjektene Hjem viser. Additiv, nullable, ingen backfill — neste katalog-refresh skriver typen.
+  for (const [tabell, kol] of [...KLADD_BASIS_KOLONNER, ...KO_FORRIGE_URL_KOLONNER, ...PROSJEKT_TYPE_KOLONNER]) {
     try {
       const kolonner = db.getAllSync(`PRAGMA table_info(${tabell})`) as Array<{ name: string }>;
       if (!kolonner.find((k) => k.name === kol)) {
@@ -1628,6 +1630,9 @@ export const KLADD_BASIS_KOLONNER = [
 /** Rydd pil-kopi på telefonen: køraden husker forrige utflatede kopi (tabell, kolonne). NULL = rad fra
  *  før kolonnen eller ingen forrige kopi — da ryddes ingenting. */
 export const KO_FORRIGE_URL_KOLONNER = [["opplastings_ko", "forrige_url"]] as const;
+
+/** Hjem offline: prosjekttypen i katalog-cachen (tabell, kolonne). NULL = vanlig prosjekt. */
+export const PROSJEKT_TYPE_KOLONNER = [["prosjekt_local", "type"]] as const;
 
 /** POST (13) del B: periode-cachens kilde-kolonne (tabell, kolonne). */
 export const OPPMOTE_KILDE_KOLONNER = [["oppmote_periode_local", "kilde"]] as const;

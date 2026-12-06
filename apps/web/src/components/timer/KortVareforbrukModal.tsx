@@ -13,6 +13,7 @@ import {
 import type { TimerByggeplassValg as ByggeplassValg } from "@sitedoc/shared";
 import { SokbarNedtrekk } from "@/components/timer/SokbarNedtrekk";
 import { lesTallFelt } from "@/lib/tallFelt";
+import { SperreGrunn, manglerTekst } from "@/components/timer/SperreGrunn";
 
 /** Det vinduet trenger fra en timerad for å tilby den som kobling. */
 export type VareTimeradKandidat = {
@@ -42,6 +43,11 @@ export type VareTimeradKandidat = {
  *
  * w3a (S2 A): åpnet fra en jobb (`jobb`) vises verken prosjekt, timerad eller byggeplass.
  * Varen kobles til jobbens første arbeidsrad og sendes med jobbens sted og kort-id.
+ *
+ * Dagskort-modus (Kenneth 2026-12-06, «Kan vare føres uten timerad?» → «nei»): «Ingen timerad»
+ * finnes ikke; varen må stå på en arbeidsrad i prosjektet (serveren avviser ellers). Uten
+ * arbeidsrad kan varen ikke lagres. En eldre linje uten timerad vises med «Mangler timerad» og
+ * en velger i rette-vinduet; dataene endres bare når brukeren kobler den (`oppdater`).
  */
 export function KortVareforbrukModal({
   projectId,
@@ -53,6 +59,7 @@ export function KortVareforbrukModal({
   byggeplasser,
   rad,
   jobb,
+  dagskortModus = false,
   onClose,
 }: {
   projectId: string;
@@ -64,7 +71,12 @@ export function KortVareforbrukModal({
   varer: VareValg[];
   byggeplasser: readonly ByggeplassValg[] | undefined;
   /** w3a: ført varelinje som rettes (blyanten i kortet). */
-  rad?: { id: string; antall: number; vare: { id: string; navn: string; enhet: string } };
+  rad?: {
+    id: string;
+    antall: number;
+    vare: { id: string; navn: string; enhet: string };
+    sheetTimerId?: string | null;
+  };
   /** w3a: jobben vinduet er åpnet fra — stedet og timeraden arves. */
   jobb?: {
     kortId: string;
@@ -72,6 +84,8 @@ export function KortVareforbrukModal({
     ecoId: string | null;
     sheetTimerId: string | null;
   };
+  /** Dagskort-modus: varen krever timerad (ingen «Ingen timerad»). */
+  dagskortModus?: boolean;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -85,6 +99,11 @@ export function KortVareforbrukModal({
   const [sheetTimerId, setSheetTimerId] = useState<string>(
     () => (jobb ? jobb.sheetTimerId : arbeidsrader[0]?.id) ?? "",
   );
+  // Dagskort: ny vare krever en arbeidsrad; en eldre linje uten timerad får velgeren i rette-vinduet.
+  const kreverTimerad = dagskortModus && !jobb;
+  const manglerArbeidsrad = kreverTimerad && !rad && arbeidsrader.length === 0;
+  const kobleEldre = kreverTimerad && !!rad && !rad.sheetTimerId;
+  const [kobleTil, setKobleTil] = useState("");
 
   const opprett = trpc.vareforbruk.opprett.useMutation({
     onSuccess: () => {
@@ -108,9 +127,10 @@ export function KortVareforbrukModal({
     const n = Number(antall);
     if (!vareId || !Number.isFinite(n) || n <= 0) return;
     if (rad) {
-      oppdater.mutate({ id: rad.id, antall: n });
+      oppdater.mutate({ id: rad.id, antall: n, ...(kobleEldre && kobleTil ? { sheetTimerId: kobleTil } : {}) });
       return;
     }
+    if (manglerArbeidsrad || (kreverTimerad && !sheetTimerId)) return;
     opprett.mutate({
       ...kortVareforbrukInput({
         kortProsjektId: projectId,
@@ -146,9 +166,41 @@ export function KortVareforbrukModal({
             <p className="text-sm text-gray-900">{prosjektNavn}</p>
           </div>
         )}
-        {/* Runde 12 (Kenneth 2026-11-28: «ja»): velgeren står alltid, med «Ingen timerad»;
-            første arbeidsrad er forvalgt. */}
-        {!rad && !jobb && (
+        {/* Runde 12 (Kenneth 2026-11-28: «ja»): velgeren står alltid; første arbeidsrad er forvalgt.
+            «Ingen timerad» bare utenfor dagskort-modus (Kenneth 2026-12-06 «nei»). */}
+        {manglerArbeidsrad && (
+          <p className="text-sm text-amber-700" data-testid="vare-mangler-arbeidsrad">
+            {t("timer.vare.forTimerForst")}
+          </p>
+        )}
+        {kobleEldre && (
+          <div>
+            <label className="mb-1 block text-sm font-medium text-gray-700">
+              {t("timer.felt.timerad")}{" "}
+              <span className="ml-1 inline-flex items-center rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                {t("timer.vare.manglerTimerad")}
+              </span>
+            </label>
+            <SokbarNedtrekk
+              value={kobleTil}
+              onChange={(e) => setKobleTil(e.target.value)}
+              className="w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm"
+              data-testid="vare-koble-timerad"
+            >
+              <option value="">{t("timer.vare.velgTimerad")}</option>
+              {arbeidsrader.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {t("timer.maskinTimerad.valg", {
+                    fra: r.fraTid ?? "",
+                    til: r.tilTid ?? "",
+                    timer: Number(r.timer),
+                  })}
+                </option>
+              ))}
+            </SokbarNedtrekk>
+          </div>
+        )}
+        {!rad && !jobb && !manglerArbeidsrad && (
           <div>
             <label className="mb-1 block text-sm font-medium text-gray-700">
               {t("timer.felt.timerad")}
@@ -159,7 +211,7 @@ export function KortVareforbrukModal({
               className="w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm"
               data-testid="vare-timerad-velger"
             >
-              <option value="">{t("timer.timeradValg.ingen")}</option>
+              {!kreverTimerad && <option value="">{t("timer.timeradValg.ingen")}</option>}
               {arbeidsrader.map((r) => (
                 <option key={r.id} value={r.id}>
                   {t("timer.maskinTimerad.valg", {
@@ -203,6 +255,15 @@ export function KortVareforbrukModal({
           />
         </div>
         {feil && <p className="text-sm text-red-600">{feil}</p>}
+        {/* Kenneth 2026-12-06: grunnen til grå Lagre står synlig. Manglende arbeidsrad står alt over. */}
+        <SperreGrunn
+          testId="vare-lagre-sperre"
+          grunn={
+            lagrer || manglerArbeidsrad
+              ? null
+              : manglerTekst(t, [!vareId && t("timer.sperre.felt.vare"), !antall && t("timer.sperre.felt.antall")])
+          }
+        />
         <div className="flex justify-end gap-2 pt-2">
           <button
             type="button"
@@ -214,7 +275,7 @@ export function KortVareforbrukModal({
           <button
             type="button"
             onClick={lagre}
-            disabled={lagrer || !vareId || !antall}
+            disabled={lagrer || !vareId || !antall || manglerArbeidsrad}
             className="rounded-md bg-sitedoc-primary px-4 py-1.5 text-sm font-medium text-white hover:bg-sitedoc-primary/90 disabled:opacity-50"
           >
             {lagrer

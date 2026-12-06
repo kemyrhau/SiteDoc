@@ -7,13 +7,17 @@
  *   - Første tekst i kombinasjonen den dagen er førende; nye rader arver den, og
  *     feltet er da valgfritt. En rad kan ha egen tekst.
  *   - Kravet gjelder første timerad i en ny kombinasjon uten tekst den dagen.
- *   - Ikke krav når bare tiden endres, og aldri for reise eller maskin.
+ *   - Ikke krav når bare tiden endres, og aldri for reise eller maskin — unntatt reise som
+ *     står alene i et kort (runde 45, `reiserUtenBeskrivelse`, samme regel som serveren).
  * ============================================================================ */
 
 import {
   beskrivelseKombinasjon,
   forendeBeskrivelse as delForende,
+  dagskortRaderSomManglerBeskrivelse,
   jobberSomManglerBeskrivelse,
+  radProsjektId,
+  reiseSomBaererBeskrivelse,
   type BeskrivelseSedelByggeplass,
 } from "@sitedoc/shared";
 
@@ -157,6 +161,44 @@ export function jobberUtenBeskrivelse<T extends SperreRad>(
   return ut;
 }
 
+/** Lokal timerad slik serveren grupperer den: kort-id-en, ellers raden alene (`rad:<id>`). */
+type ReiseSperreRad = {
+  id: string;
+  kortId?: string | null;
+  /** Radens prosjekt (`radProsjektId`); `null` = uten prosjekt. */
+  projectId: string | null;
+  erReise: boolean | null;
+  attestertStatus?: string | null;
+  beskrivelse: string | null;
+  fraTid?: string | null;
+};
+
+/**
+ * Runde 45 (Kenneth 2026-12-06 «beskrivelse skal fylles ut» / «dersom vi har begrensede valg på et
+ * timekort, da må vi forklare hva som mangler»): reisene som må få «Hva gjorde du?» før dagen
+ * sendes — én pr. kort med bare reise uten tekst (O14 pkt 4), kortets første reise. Samme regel
+ * som web og serverens sperre (`kontrollerSending` → shared `jobberSomManglerBeskrivelse`, gruppert
+ * på kort-id): før sa telefonen ingenting, og synken avviste dagen. Reise i et kort med arbeid
+ * krever aldri tekst (`jobberUtenBeskrivelse` dekker arbeidet).
+ */
+export function reiserUtenBeskrivelse<T extends ReiseSperreRad>(rader: readonly T[]): T[] {
+  const delte = rader.map((r) => ({
+    id: r.id,
+    kortId: r.kortId ?? null,
+    projectId: r.projectId,
+    erReise: r.erReise === true,
+    attestertStatus: r.attestertStatus ?? null,
+    beskrivelse: r.beskrivelse,
+    fraTid: r.fraTid ?? null,
+  }));
+  return jobberSomManglerBeskrivelse(delte).flatMap((nokkel) => {
+    const kort = delte.filter((d) => (d.kortId ?? `rad:${d.id}`) === nokkel);
+    const baerer = reiseSomBaererBeskrivelse(kort);
+    const rad = baerer ? rader.find((r) => r.id === baerer.id) : undefined;
+    return rad ? [rad] : [];
+  });
+}
+
 /** Første kort som mangler tekst (`jobberUtenBeskrivelse`), eller `null`. */
 export function forsteJobbUtenBeskrivelse<T extends SperreRad>(
   rader: readonly T[],
@@ -242,4 +284,42 @@ export function arvIForslag(
     if (arv) ut[k.nokkel] = arv;
   }
   return ut;
+}
+
+type DagskortSperreRad = {
+  id: string;
+  projectId: string | null;
+  utenProsjekt?: boolean | null;
+  byggeplassId?: string | null;
+  externalCostObjectId?: string | null;
+  fraTid?: string | null;
+  beskrivelse: string | null;
+  erReise?: boolean | null;
+  attestertStatus?: string | null;
+};
+
+/**
+ * Send-sperren i dagskort-modus (Kenneth 2026-12-06: «Web og server krever ikke beskrivelse i
+ * dagskort-modus, mens telefonen gjør det. -> krev beskrivelse»; svar 1: «Sperren gjelder alle
+ * arbeidsrader ved sending og åpner raden direkte»). Shared `dagskortRaderSomManglerBeskrivelse` —
+ * samme regel som serverens `send`: første arbeidsrad pr. kombinasjon uten tekst. Rader uten eget
+ * prosjekt hører til sedelens (eldre data); fravær (`utenProsjekt`) og reise teller ikke.
+ */
+export function dagskortRaderUtenTekst<T extends DagskortSperreRad>(
+  rader: readonly T[],
+  sedelProjectId: string | null,
+  sedelByggeplass?: BeskrivelseSedelByggeplass,
+): T[] {
+  const delte = rader.map((r) => ({
+    id: r.id,
+    projectId: radProsjektId(r, { projectId: sedelProjectId }) || null,
+    byggeplassId: r.byggeplassId ?? null,
+    externalCostObjectId: r.externalCostObjectId ?? null,
+    fraTid: r.fraTid ?? null,
+    beskrivelse: r.beskrivelse,
+    erReise: r.erReise === true,
+    attestertStatus: r.attestertStatus ?? null,
+  }));
+  const ider = new Set(dagskortRaderSomManglerBeskrivelse(delte, sedelByggeplass).map((r) => r.id));
+  return rader.filter((r) => ider.has(r.id));
 }

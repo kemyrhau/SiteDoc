@@ -24,7 +24,7 @@ import {
 } from "../../db/schema";
 import { finnProsjektLokalt } from "../../services/prosjektKatalog";
 import { taBilde, velgBilde } from "../../services/bilde";
-import { KVITTERING_KOMPRIMERING, KVITTERING_PDF_MAKS_MB, KVITTERING_PDF_MIME, erKvitteringPdf } from "@sitedoc/shared";
+import { KVITTERING_KOMPRIMERING, KVITTERING_PDF_MAKS_MB, KVITTERING_PDF_MIME, erKvitteringPdf, radProsjektId } from "@sitedoc/shared";
 import { velgKvitteringPdf } from "../../services/kvitteringPdf";
 import { KvitteringPdfIkon } from "./KvitteringPdfIkon";
 import { lagreLokaltBilde, slettLokaltBilde } from "../../services/lokalBilde";
@@ -34,7 +34,7 @@ import { AUTH_CONFIG } from "../../config/auth";
 import { trpc } from "../../lib/trpc";
 import { AutentisertBilde } from "../AutentisertBilde";
 import { BildeFallback } from "../BildeFallback";
-import type { TilleggRad, Tillegg } from "../../types/timer-detalj";
+import type { TilleggRad, Tillegg, TimerRad } from "../../types/timer-detalj";
 import { ProsjektVelgerModal, ProsjektFelt } from "./ProsjektVelger";
 import { VelgerFelt } from "./VelgerFelt";
 import { TastaturTekstInput, type TastaturLagre } from "./TastaturFerdig";
@@ -70,6 +70,17 @@ interface TilleggSeksjonProps {
    * prosjekt/byggeplass/underprosjekt. Utelatt = regel 3 (eldste kort med samme nøkkel), som før.
    */
   kortFelt?: { byggeplassId: string | null; externalCostObjectId: string | null; kortId?: string | null };
+  /**
+   * Kenneth 2026-12-06 («Et tillegg som hører til et prosjekt, kan ikke stå uten jobb … Telefonen
+   * får samme regel»): sedelens timerader (dagskortet). Gitt = vinduet krever en timerad i
+   * tilleggets prosjekt. Utelatt (prosjektkortet) = som før.
+   */
+  timerader?: TimerRad[];
+  /** Sedelens prosjekt — timerader uten eget prosjekt hører til det. */
+  sedelProjectId?: string | null;
+  /** «Flytt tillegget først» fra slett-spørsmålet: åpner dette tillegget. */
+  aapneRadId?: string | null;
+  onAapnet?: () => void;
 }
 
 export function TilleggSeksjon({
@@ -82,6 +93,10 @@ export function TilleggSeksjon({
   onEndret,
   hjelpIkon,
   kortFelt,
+  timerader,
+  sedelProjectId = null,
+  aapneRadId = null,
+  onAapnet,
 }: TilleggSeksjonProps) {
   const { t } = useTranslation();
   const kortModus = useProsjektkortModus();
@@ -89,6 +104,12 @@ export function TilleggSeksjon({
   const [redigerRadId, setRedigerRadId] = useState<string | null>(null);
   // P2 (arbeider-splitt): raden som splittes (kun draft/returned via redigerbar).
   const [splittRadId, setSplittRadId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!aapneRadId) return;
+    setRedigerRadId(aapneRadId);
+    setVisModal(true);
+    onAapnet?.();
+  }, [aapneRadId, onAapnet]);
 
   const leggTil = useCallback(
     (
@@ -96,6 +117,7 @@ export function TilleggSeksjon({
       tilleggId: string,
       antall: number,
       kommentar: string | null,
+      sheetTimerId?: string | null,
     ) => {
       const db = hentDatabase();
       if (!db) return;
@@ -112,6 +134,7 @@ export function TilleggSeksjon({
           externalCostObjectId: kortFelt?.externalCostObjectId ?? null,
           // M8: kortets id når linja føres på kortets eget prosjekt.
           ...(kortFelt?.kortId && radProjectId === projectId ? { kortId: kortFelt.kortId } : {}),
+          ...(sheetTimerId ? { sheetTimerId } : {}),
         },
         Date.now(),
       );
@@ -127,6 +150,7 @@ export function TilleggSeksjon({
       tilleggId: string,
       antall: number,
       kommentar: string | null,
+      sheetTimerId?: string | null,
     ) => {
       const db = hentDatabase();
       if (!db) return;
@@ -140,6 +164,7 @@ export function TilleggSeksjon({
           antall,
           kommentar,
           ...(prosjektByttet ? { byggeplassId: null, externalCostObjectId: null } : {}),
+          ...(sheetTimerId !== undefined ? { sheetTimerId } : {}),
           sistEndretLokalt: Date.now(),
         })
         .where(eq(sheetTilleggLocal.id, radId))
@@ -228,11 +253,13 @@ export function TilleggSeksjon({
           organizationId={organizationId}
           defaultProjectId={projectId}
           lesemodus={erLinjeStengt(rader.find((r) => r.id === redigerRadId)?.attestertStatus)}
-          onLagre={(radProjectId, tilleggId, antall, kommentar) => {
+          timerader={timerader}
+          sedelProjectId={sedelProjectId}
+          onLagre={(radProjectId, tilleggId, antall, kommentar, sheetTimerId) => {
             if (redigerRadId) {
-              oppdater(redigerRadId, radProjectId, tilleggId, antall, kommentar);
+              oppdater(redigerRadId, radProjectId, tilleggId, antall, kommentar, sheetTimerId);
             } else {
-              leggTil(radProjectId, tilleggId, antall, kommentar);
+              leggTil(radProjectId, tilleggId, antall, kommentar, sheetTimerId);
             }
             setVisModal(false);
             setRedigerRadId(null);
@@ -591,6 +618,8 @@ export function TilleggRadModal({
   defaultProjectId,
   onLagre,
   onLukk,
+  timerader,
+  sedelProjectId = null,
 }: {
   eksisterendeRad: TilleggRad | null;
   organizationId: string;
@@ -600,7 +629,12 @@ export function TilleggRadModal({
     tilleggId: string,
     antall: number,
     kommentar: string | null,
+    /** Valgt timerad (dagskortet); `undefined` = ingen velger (prosjektkortet, Bekreft dag). */
+    sheetTimerId?: string | null,
   ) => void;
+  /** Kenneth 2026-12-06: sedelens timerader — gitt = timerad påkrevd (se TilleggSeksjon). */
+  timerader?: TimerRad[];
+  sedelProjectId?: string | null;
   /** M2 / B120 A: attestert linje — samme vindu med grå felt, uten «Lagre», «Slett» og radhandlinger,
    *  og serverens melding øverst. Standard false = som før (dagskortet sender den aldri). */
   lesemodus?: boolean;
@@ -628,6 +662,35 @@ export function TilleggRadModal({
   const valgtProsjekt = useMemo(() => {
     return valgtProjectId ? finnProsjektLokalt(valgtProjectId) : null;
   }, [valgtProjectId]);
+  // Kenneth 2026-12-06 («Et tillegg som hører til et prosjekt, kan ikke stå uten jobb»): i dagskortet
+  // føres tillegget mot en timerad i prosjektet — forvalgt den siste. Et eldre tillegg uten timerad
+  // kan rettes uten å kobles så lenge prosjektet står (serveren håndhever det samme).
+  // KØ V5: et tillegg uten prosjekt (ført på web) står på kursreisen. Telefonen viser det under
+  // sedelens prosjekt; den lagrede reisen uten prosjekt står derfor i lista, så koblingen beholdes
+  // gjennom synken.
+  const lagretTimerad = eksisterendeRad?.sheetTimerId ?? null;
+  const prosjektTimerader = useMemo(
+    () =>
+      (timerader ?? [])
+        .filter(
+          (r) =>
+            r.attestertStatus !== "erstattet" &&
+            (radProsjektId(r, { projectId: sedelProjectId }) === valgtProjectId ||
+              (!!r.utenProsjekt && !!r.erReise && r.id === lagretTimerad)),
+        )
+        .sort((a, b) => (a.fraTid ?? "").localeCompare(b.fraTid ?? "")),
+    [timerader, sedelProjectId, valgtProjectId, lagretTimerad],
+  );
+  const [egenTimerad, setEgenTimerad] = useState<string | null | undefined>(undefined);
+  const valgtTimeradId: string =
+    egenTimerad !== undefined
+      ? (egenTimerad ?? "")
+      : eksisterendeRad
+        ? (lagretTimerad && prosjektTimerader.some((r) => r.id === lagretTimerad) ? lagretTimerad : "")
+        : (prosjektTimerader[prosjektTimerader.length - 1]?.id ?? "");
+  const gammelUtenTimerad =
+    !!eksisterendeRad && !eksisterendeRad.sheetTimerId && (eksisterendeRad.projectId ?? defaultProjectId) === valgtProjectId;
+  const manglerTimerad = !!timerader && !!valgtProjectId && !valgtTimeradId && !gammelUtenTimerad;
   const tilleggKnapper = useMemo(() => {
     const liste = hentAktiveTillegg();
     return liste.length > 0 && liste.length <= TILLEGG_KNAPPER_MAKS ? liste : null;
@@ -661,7 +724,17 @@ export function TilleggRadModal({
       setFeil(t("timer.feil.ugyldigAntall"));
       return;
     }
-    onLagre(valgtProjectId, valgtTilleggId, tall, kommentar.trim() || null);
+    if (manglerTimerad) {
+      setFeil(prosjektTimerader.length > 0 ? t("timer.tillegg.timeradPaakrevd") : t("timer.tillegg.timeradPaakrevdIngen"));
+      return;
+    }
+    onLagre(
+      valgtProjectId,
+      valgtTilleggId,
+      tall,
+      kommentar.trim() || null,
+      timerader ? (valgtTimeradId || null) : undefined,
+    );
   }
 
   // R33-T: skjemaets Lagre i linja over hvert tekstfelts tastatur (TastaturTekstInput).
@@ -775,6 +848,41 @@ export function TilleggRadModal({
               <Text className="text-xs text-gray-400">
                 {t("timer.vedlegg.lagreForst")}
               </Text>
+            </View>
+          )}
+
+          {timerader && (
+            <View testID="tillegg-timerad-felt">
+              <Text className="mb-1 text-sm font-medium text-gray-700">
+                {t("timer.felt.timerad")}{gammelUtenTimerad ? "" : " *"}
+              </Text>
+              {prosjektTimerader.length === 0 ? (
+                <Text className="text-sm text-amber-700">{t("timer.tillegg.timeradPaakrevdIngen")}</Text>
+              ) : (
+                <View className="gap-2">
+                  {gammelUtenTimerad && !valgtTimeradId && (
+                    <Text testID="tillegg-mangler-timerad" className="text-xs font-semibold text-amber-800">
+                      {t("timer.vare.manglerTimerad")}
+                    </Text>
+                  )}
+                  {prosjektTimerader.map((r) => {
+                    const v = { fra: r.fraTid ?? "", til: r.tilTid ?? "", timer: Number(r.timer) };
+                    const valgt = r.id === valgtTimeradId;
+                    return (
+                      <Pressable
+                        key={r.id}
+                        testID={`tillegg-timerad-${r.id}`}
+                        onPress={() => setEgenTimerad(r.id)}
+                        className={`rounded-lg border px-3 py-2 ${valgt ? "border-blue-600 bg-blue-50" : "border-gray-300 bg-white"}`}
+                      >
+                        <Text className={`text-sm ${valgt ? "font-semibold text-blue-700" : "text-gray-900"}`}>
+                          {r.erReise ? t("timer.timeradValg.reise", v) : t("timer.maskinTimerad.valg", v)}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              )}
             </View>
           )}
 

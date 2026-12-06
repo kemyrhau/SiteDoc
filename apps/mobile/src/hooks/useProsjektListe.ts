@@ -3,6 +3,7 @@ import { trpc } from "../lib/trpc";
 import { useFirma } from "../kontekst/FirmaKontekst";
 import { useNettverk } from "../providers/NettverkProvider";
 import { hentProsjekterLokalt, hentGjesteprosjekterLokalt } from "../services/prosjektKatalog";
+import { utenInterneProsjekter } from "../utils/interneProsjekter";
 import {
   mineAnsattFirmaIder,
   serverGjesteprosjekter,
@@ -72,7 +73,8 @@ export function useProsjektListe(): ProsjektListeResultat {
 
   // Lokal cache for valgt firma. Re-les når firma endres eller server-svaret settler.
   const lokale = useMemo(
-    () => (valgtFirmaId ? hentProsjekterLokalt(valgtFirmaId) : []),
+    // Hjem offline = Hjem på nett (Kenneth 2026-12-06): uten «Internt arbeid» fra timerkatalogen.
+    () => (valgtFirmaId ? utenInterneProsjekter(hentProsjekterLokalt(valgtFirmaId)) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [valgtFirmaId, query.status],
   );

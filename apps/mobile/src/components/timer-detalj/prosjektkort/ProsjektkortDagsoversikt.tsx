@@ -36,7 +36,7 @@ import {
   type ProsjektLinjer,
 } from "../../../utils/dagsoversikt";
 import { dagPaaKort } from "./dagPaaKort";
-import { jobberUtenBeskrivelse } from "../../../utils/beskrivelseRegel";
+import { jobberUtenBeskrivelse, reiserUtenBeskrivelse } from "../../../utils/beskrivelseRegel";
 import {
   kortNokkel,
   kortNokkelFor,
@@ -160,6 +160,7 @@ export function ProsjektkortDagsoversikt({
   redigerbar,
   enkeltProsjekt = false,
   onAapneKort,
+  onSkrivReiseBeskrivelse,
   onNyttKort,
   onEndreRamme,
   onEndreByggeplass,
@@ -200,6 +201,8 @@ export function ProsjektkortDagsoversikt({
   /** Kortskjermen: ett kort, uten sum-kort, Send og «+ Nytt prosjektkort». */
   enkeltProsjekt?: boolean;
   onAapneKort?: (kort: KortValg) => void;
+  /** Runde 45: kortet har bare reise — reisen åpnes i «Dagen» med markøren i «Hva gjorde du?». */
+  onSkrivReiseBeskrivelse?: (radId: string) => void;
   onNyttKort?: () => void;
   onEndreRamme?: () => void;
   onEndreByggeplass?: () => void;
@@ -419,6 +422,12 @@ export function ProsjektkortDagsoversikt({
     },
   );
   const manglerBeskrivelse = redigerbar ? ([...kortUtenTekst.values()][0] ?? null) : null;
+  // Runde 45 (Kenneth 2026-12-06 «beskrivelse skal fylles ut»): et kort med bare reise uten tekst —
+  // serverens synk avviser dagen (`kontrollerSending`), så telefonen sier fra og åpner reisen.
+  const reiserUtenTekst = redigerbar
+    ? reiserUtenBeskrivelse(timerRader.map((r) => ({ ...r, projectId: radProsjektId(r, sedel) })))
+    : [];
+  const reiseUtenTekst = reiserUtenTekst[0] ?? null;
   // ORDRE (33) c2 (U11/F4, TF9): fraværskortet teller i beskrivelses-sperren — ett felt pr. kort.
   const fravaerRader = timerRader.filter((r) => r.utenProsjekt);
   const fravaerManglerBeskrivelse =
@@ -1066,16 +1075,34 @@ export function ProsjektkortDagsoversikt({
                 dato: sedel.attestertVed ? formatNorskDato(sedel.attestertVed) : "",
               })}
             </Text>
-            {manglerBeskrivelse && (
-              <Pressable
-                onPress={() => aapneTimer(kortFor.timer.get(manglerBeskrivelse.id)!, manglerBeskrivelse.id, true)}
-                className="min-h-[44px] justify-center active:bg-gray-50"
-              >
-                <Text className="text-sm text-amber-700">
-                  {t("timer.dagsoversikt.sendSperret", { rad: tidTekst(manglerBeskrivelse) })}
-                </Text>
-              </Pressable>
-            )}
+            {/* Kenneth 2026-12-06 (som web): én linje pr. jobb uten tekst, med prosjektet —
+                «Fyll inn «Hva gjorde du?» på {prosjekt}». Trykk åpner raden med påkrevd felt. */}
+            {redigerbar &&
+              [...kortUtenTekst.values()].map((rad) => (
+                <Pressable
+                  key={rad.id}
+                  testID="fyll-inn-beskrivelse"
+                  onPress={() => aapneTimer(kortFor.timer.get(rad.id)!, rad.id, true)}
+                  className="min-h-[44px] justify-center active:bg-gray-50"
+                >
+                  <Text className="text-sm text-amber-700">
+                    {t("timer.sperre.fyllInnBeskrivelse", { prosjekt: prosjektNavn(kortFor.timer.get(rad.id)!.projectId) })}
+                  </Text>
+                </Pressable>
+              ))}
+            {redigerbar &&
+              reiserUtenTekst.map((rad) => (
+                <Pressable
+                  key={rad.id}
+                  testID="fyll-inn-beskrivelse-reise"
+                  onPress={() => onSkrivReiseBeskrivelse?.(rad.id)}
+                  className="min-h-[44px] justify-center active:bg-gray-50"
+                >
+                  <Text className="text-sm text-amber-700">
+                    {t("timer.sperre.fyllInnBeskrivelse", { prosjekt: prosjektNavn(rad.projectId ?? sedel.projectId) })}
+                  </Text>
+                </Pressable>
+              ))}
             {!manglerBeskrivelse && fravaerManglerBeskrivelse && (
               <Pressable
                 onPress={() => setFravaerKort({ nyLinje: false })}
@@ -1107,7 +1134,10 @@ export function ProsjektkortDagsoversikt({
             {redigerbar && (
               <Pressable
                 onPress={() =>
-                  manglerBeskrivelse
+                  // Runde 45: kort med bare reise uten tekst → reisens vindu, etter kortene som mangler tekst.
+                  reiseUtenTekst && !manglerBeskrivelse
+                    ? onSkrivReiseBeskrivelse?.(reiseUtenTekst.id)
+                    : manglerBeskrivelse
                     ? aapneTimer(kortFor.timer.get(manglerBeskrivelse.id)!, manglerBeskrivelse.id, true)
                     : fravaerManglerBeskrivelse
                       ? setFravaerKort({ nyLinje: false })

@@ -66,6 +66,8 @@ import { ProsjektVelgerModal } from "../../src/components/timer-detalj/ProsjektV
 import { ByggeplassVelgerModal } from "../../src/components/timer-detalj/ByggeplassVelger";
 import { BekreftSendUtenPauseModal } from "../../src/components/timer-detalj/BekreftSendUtenPauseModal";
 import { ProsjektGruppe } from "../../src/components/timer-detalj/ProsjektGruppe";
+import { hentSedelByggeplass } from "../../src/components/timer-detalj/TimerSeksjon";
+import { dagskortRaderUtenTekst } from "../../src/utils/beskrivelseRegel";
 import type { VisVarelinje } from "../../src/components/timer-detalj/VareforbrukLesListe";
 import { finnProsjektLokalt } from "../../src/services/prosjektKatalog";
 import { prosjektVisningsnavn } from "../../src/utils/prosjektNavn";
@@ -84,7 +86,7 @@ import {
   harOvertidLonnsartLokalt,
   finnLonnsartLokalt,
 } from "../../src/services/timerKatalog";
-import { dagskortStandardProsjekt, delDagskortRader } from "../../src/utils/dagskortFravaer";
+import { dagskortStandardProsjekt, delDagskortRader, utenProsjektTittelNokkel } from "../../src/utils/dagskortFravaer";
 import { harMaskinforerbevisLokalt } from "../../src/services/maskinKatalog";
 import { formatNorskDato, formatTidspunkt, isoTidspunktTilHHMM } from "../../src/utils/dato";
 import { feilmeldingTekst } from "../../src/utils/synkFeil";
@@ -218,6 +220,8 @@ export default function DagsseddelDetalj() {
   // T.11: default true så arbeider ikke får falsk-flagg før status er synket.
   const [harMaskinforerbevis, setHarMaskinforerbevis] = useState(true);
   const [feil, setFeil] = useState<string | null>(null);
+  // Dagskort (Kenneth 2026-12-06 «krev beskrivelse»): send-sperren åpner raden uten tekst.
+  const [aapneRad, setAapneRad] = useState<{ id: string; n: number } | null>(null);
   // Tomme prosjekt-grupper som brukeren har lagt til via «+ Legg til prosjekt».
   // Gruppen blir varig så snart første rad er lagt til i den.
   const [ekstraProsjektIder, setEkstraProsjektIder] = useState<string[]>([]);
@@ -637,10 +641,16 @@ export default function DagsseddelDetalj() {
   const lokaleVarer = useMemo(() => (sedel ? hentLokaleVarelinjer(sedel.id) : []), [sedel]);
 
   // L1 / B6: aktivt prosjekt-navn (sedelens primærprosjekt) for blå topp-oversikt.
+  // Runde 45 mobil (som web `utenProsjektNavn`): gruppen uten prosjekt heter «Uten prosjekt» når den
+  // har en reise eller et tillegg uten prosjekt, ellers «Fravær».
+  const utenProsjektTittel = t(utenProsjektTittelNokkel(timerRader, tilleggRader));
   const sedelProsjektNavn = useMemo(() => {
     if (!sedel) return "";
+    // Sedel uten prosjekt (serveren gir første rads prosjekt — her en rad uten): samme navn som
+    // gruppen, aldri «Ukjent prosjekt».
+    if (!sedel.projectId) return utenProsjektTittel;
     return prosjektVisningsnavn(finnProsjektLokalt(sedel.projectId), t("timer.detalj.ukjentProsjekt"));
-  }, [sedel, t]);
+  }, [sedel, t, utenProsjektTittel]);
 
   // L1 / B6 sedel-nivå byggeplass: navn til topp-oversikten + mismatch-deteksjon.
   // 1) Eksplisitt sedel-byggeplass (GPS ved «Start dag», eller valgt i velgeren)
@@ -773,6 +783,22 @@ export default function DagsseddelDetalj() {
     if (timerRader.length === 0) {
       setFeil(t("timer.feil.minstEnTimerRad"));
       return;
+    }
+    // Dagskort (Kenneth 2026-12-06 «krev beskrivelse», svar 1): alle arbeidsrader — samme regel
+    // som serverens sperre. Første rad uten tekst åpnes med påkrevd felt.
+    if (!kortModus) {
+      const bp = hentSedelByggeplass(sedel.byggeplassId);
+      const mangler = dagskortRaderUtenTekst(
+        timerRader,
+        sedel.projectId,
+        bp && sedel.byggeplassId ? { id: sedel.byggeplassId, projectId: bp.projectId } : null,
+      );
+      const forste = mangler[0];
+      if (forste) {
+        setFeil(t("timer.feil.manglerBeskrivelseSend", { antall: mangler.length }));
+        setAapneRad((a) => ({ id: forste.id, n: (a?.n ?? 0) + 1 }));
+        return;
+      }
     }
     forsokInnsending(timerRader, {
       send: utforSendTilAttestering,
@@ -1306,6 +1332,7 @@ export default function DagsseddelDetalj() {
             maskinRader={maskinRader.filter((r) => (r.projectId ?? sedel.projectId) === pid)}
             utleggRader={utleggRader.filter((r) => (r.projectId ?? sedel.projectId) === pid)}
             varer={varerForProsjekt<VisVarelinje>(serverVarer, lokaleVarer, pid)}
+            aapneRad={aapneRad}
             onEndret={markerEndretOgLes}
           />
         ))}
@@ -1313,7 +1340,7 @@ export default function DagsseddelDetalj() {
         {/* F6 (TILLEGG (33) pkt 4.2): fravær uten prosjekt vises, oppretting kommer senere. */}
         {fravaerTimerRader.length > 0 && (
           <View className="mx-4 mt-4 rounded-lg border border-gray-200 bg-white px-4 py-3">
-            <Text className="text-base font-semibold text-gray-900">{t("timer.fravaerKort.tittel")}</Text>
+            <Text className="text-base font-semibold text-gray-900">{utenProsjektTittel}</Text>
             {fravaerTimerRader.map((r) => (
               <Text key={r.id} className="py-1 text-sm text-gray-700" style={{ fontVariant: ["tabular-nums"] }}>
                 {t("timer.fravaerKort.linje", {

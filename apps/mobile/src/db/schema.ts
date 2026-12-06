@@ -611,6 +611,9 @@ export const prosjektLocal = sqliteTable("prosjekt_local", {
   lng: real("lng"),
   aktiv: integer("aktiv", { mode: "boolean" }).notNull().default(true),
   sistOppdatert: integer("sist_oppdatert").notNull(),
+  // Kenneth 2026-12-06 (Hjem offline = Hjem på nett): prosjekttypen, så «Internt arbeid» kan stå i
+  // timerkatalogen uten å komme i Hjem-lista. ALTER ADD COLUMN, nullable; NULL = vanlig prosjekt.
+  type: text("type"),
 });
 
 /**

@@ -146,6 +146,11 @@ describe("VAKTTEST 2026-11-28 (Kenneth: Godkjent steg 1–5 i testpanelet, runde
 
   it("vakt: timerad med maskin har dagens modal og sletter maskinene med", () => {
     rendre();
+    // Dag #7 har også en vare på r2; varen gir kontrollspørsmålet fra 2026-12-06 (egen test i
+    // `dagskort-beskrivelse-send.test.tsx`). Her vaktes maskin-modalen alene.
+    h.data = { ...h.data, "vareforbruk.hentMineForDato": [] };
+    cleanup();
+    render(<Side />);
     aapneAlle();
     fireEvent.click(slettKnapp("15:00–16:00"));
     const d = screen.getByRole("dialog", { name: "timer.fjernTimerRad.tittel" });

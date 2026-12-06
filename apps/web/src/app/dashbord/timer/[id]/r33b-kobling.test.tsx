@@ -49,9 +49,10 @@ describe("R33-B — siden kobler kombinasjonsregelen inn", () => {
         String.raw`const dialogKombinasjon = beskrivelseKombinasjon\( \{ projectId: valgtProsjektEllerNull, byggeplassId: bp.byggeplassId \?\? null, externalCostObjectId: ecoId \}, dialogSedelBp, \)`,
       ),
     );
-    // Kravet står fortsatt bak prosjektkort-modus (dagskort urørt).
+    // Prosjektkort-kravet står; dagskort har fra 2026-12-06 egen regel (`dagskortPakrevd`,
+    // Kenneth «-> krev beskrivelse»), testet i `dagskort-beskrivelse-send.test.tsx`.
     expect(side).toMatch(
-      ws(String.raw`const beskrivelsePakrevd = !!kortModus && !erReiseValgt && rad\?.erReise !== true && !annenRadHarBeskrivelse;`),
+      ws(String.raw`const beskrivelsePakrevd = \(!!kortModus && !erReiseValgt && rad\?.erReise !== true && !annenRadHarBeskrivelse\) \|\| dagskortPakrevd;`),
     );
   });
 });

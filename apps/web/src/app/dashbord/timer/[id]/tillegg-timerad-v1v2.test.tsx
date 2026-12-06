@@ -144,10 +144,11 @@ describe("V1 — sist opprettede timerad forvalgt for «Prosjekt og timerad»", 
     expect(lagre().disabled).toBe(true);
   });
 
-  it("«Prosjekt»: uendret — «Ingen timerad» forvalgt (runde 11)", () => {
+  // Kenneth 2026-12-06 opphever runde 11 for tillegg med prosjekt i dagskortet: samme forvalg.
+  it("«Prosjekt» (2026-12-06): siste timerad forvalgt, som «Prosjekt og timerad»", () => {
     rendre();
     nyttTillegg();
-    expect(velger().value).toBe("");
+    expect(velger().value).not.toBe("");
   });
 
   it("redigering: radens egen timerad (her ingen), ikke forvalget", () => {
