@@ -95,7 +95,8 @@ describe("M2 + M1 RETUR 3 — ny vare fra telefonens kø på stengt kort (kilde;
 });
 
 describe("M2 SVAR RETUR 3 — delvis attestering bumper sedelen (kilde; atferd: m2-synk.integration A1)", () => {
-  const ATTESTER = KILDE.slice(KILDE.indexOf("  attesterRader: protectedProcedure"), KILDE.indexOf("  returnerRader: protectedProcedure"));
+  // B118: kroppen bor i `utforAttesterRader` (felles for attesterRader og attesterDager).
+  const ATTESTER = KILDE.slice(KILDE.indexOf("async function utforAttesterRader("), KILDE.indexOf("export const dagsseddelRouter"));
   it("sedelens updatedAt settes i samme transaksjon som linjene, uansett om dagen blir ferdig", () => {
     const ops = ATTESTER.slice(ATTESTER.indexOf("const operations = ["), ATTESTER.indexOf("await ctx.prismaTimer.$transaction(operations);"));
     expect(ops).toMatch(/ctx\.prismaTimer\.dailySheet\.updateMany\(\{\s+where: \{ id: \{ in: uniqueSheetIds \} \},\s+data: \{ updatedAt: naa \},\s+\}\)/);

@@ -5147,6 +5147,7 @@
   "timer.attestering.tabell.attesterDagen": "Kinnitage päev",
   "timer.attestering.tabell.attesterKort": "Kinnitada projektileht",
   "timer.attestering.tabell.attesterUtvalget": "Kinnita valik ({{antall}})",
+  "timer.attestering.tabell.attesterValgteDager": "Sellel päeval pole ridu, mida kinnitada.",
   "timer.attestering.tabell.bareOversikt": "Ainult kokkuvõtte read",
   "timer.attestering.tabell.antallJobber_one": "{{count}} töö",
   "timer.attestering.tabell.antallJobber_other": "{{count}} töökohta",
@@ -5185,6 +5186,9 @@
   "timer.attestering.status.attestertAvAnnen": "Kinnitanud {{navn}}",
   "timer.attestering.status.attestertAvAnnenVed": "Kinnitas {{navn}} {{dato}} kell {{tid}}",
   "timer.attestering.status.attestertAvUkjent": "Kellegi teise poolt heaks kiidetud",
+  "timer.attestering.status.merke": "Sellel päeval pole ridu, mida kinnitada.",
+  "timer.attestering.status.merkeUtenDato": "Sellel päeval pole ridu, mida kinnitada.",
+  "timer.attestering.status.merkeUtenNavn": "Sellel päeval pole ridu, mida kinnitada.",
   "timer.attestering.status.attesteresAvProsjektleder": "Kinnitab projekti {{prosjekt}} projektijuht",
   "timer.attestering.status.attesteresAvProsjektlederUtenNavn": "Kinnitab projektijuht",
   "timer.attestering.status.ikkeAttestert": "Pole heaks kiidetud",
@@ -5987,6 +5991,7 @@
   "timer.attestering.merkeMaskinOverArbeid": "Üle töö",
   "timer.attestering.forklaringMaskinOverArbeid": "Masin {{maskin}} h, töö {{arbeid}} h",
   "timer.attestering.tabell.hjelp.merker": "Kõrvalekalded kuvatakse lühikeste siltidena. Täieliku selgituse nägemiseks hõljutage kursorit sildi kohal või puudutage seda puuteekraanil. “Aja sisestus puudub”: masin ei ole ajakirjega seotud ja kuvatakse eraldi reana. “Sertifikaat puudub”: masinatöö ilma registreeritud operaatoritunnistuseta, nähtavuse huvides märgistatud. Mõlemat rida saab kinnitada. \"Ületöö\": operaatoriga masinal on rohkem tunde kui tööl. Liin saab heaks kiita.",
+  "timer.attestering.tabell.hjelp.attestertMerke": "Kinnitatud tööl on silt \"✓ Kinnitatud · nimi dd.mm\": kes selle kinnitas ja millal. Kui mõni teine ​​kinnitaja on nende projektid esimesena võtnud, on need tööd juba märgistatud; kinnitate oma projektide päeva. Päev on läbi, kui kõik on oma osa heaks kiitnud.",
   "timer.attestering.tabell.hjelp.dato": "Kuupäeva näidatakse pp.mm. Kui tabelis on päevi rohkem kui ühest aastast, kaasatakse aasta. Ekspordis kuvatakse alati täiskuupäev koos aastaga.",
   "timer.attestering.tabell.hjelp.aar": "Aasta on nädala valija kõrval. Valige teine ​​aasta, et minna samal nädalal samal aastal.",
   "timer.attestering.uke.aar": "aasta",
@@ -6355,5 +6360,7 @@
   "timer.attestering.returnerDag": "Päev tagasi",
   "timer.attestering.returnerDagBeskrivelse": "Terve päev läheb töötajale tagasi, sealhulgas read, mis on kinnitatud. Nende heakskiit lähtestatakse. Kirjutage, mis vajab parandamist — töötaja näeb kommentaari ja saadab päeva uuesti.",
   "timer.attestering.tabell.hjelp.retur": "↩ saadab alati töötajale tagasi terve päeva, sh kinnitatud read – nende kinnitus lähtestatakse ning töötaja saab parandada terve päeva kaarti. Saate tagastada päeval, mil teid ootab vähemalt üks rida.",
-  "timer.feil.returHeleDagen": "Tagasi saab saata ainult terveid päevi. Valige kõik read või värskendage rakendust."
+  "timer.feil.returHeleDagen": "Tagasi saab saata ainult terveid päevi. Valige kõik read või värskendage rakendust.",
+  "timer.feil.attesterHeleDagen": "Sellel päeval pole ridu, mida kinnitada.",
+  "timer.feil.ingenLinjerAaAttestere": "Sellel päeval pole ridu, mida kinnitada."
 }

@@ -146,44 +146,45 @@ vi.stubGlobal("localStorage", {
 beforeEach(() => { h.kall.length = 0; h.velger.props = null; h.data["timer.lonnsart.list"] = [{ id: "l1", navn: "Ordinær", satsEnhet: null }]; lager.clear(); localStorage.setItem(VIS_LINJER, "false"); h.bruker.id = "u-leder"; });
 afterEach(cleanup);
 
-describe("T43 — «Attester utvalget»", () => {
-  it("sender de synlige ventende linjene i ett kall; linjer med sperre står og meldingen teller dem", () => {
-    const { getByRole, getByText } = vis([
+describe("T43 / B118 — «Attester valgte dager»", () => {
+  it("🔴 sender de valgbare dagene i ett kall (attesterDager); en dag med sperre kan ikke velges", () => {
+    const { getByRole } = vis([
       sedel({ id: "s1", timer: [timer("t1"), timer("t2", { attestertStatus: "attestert" })] }),
       sedel({ id: "sperret", dato: "2026-11-17", timer: [timer("t3")] }),
     ]);
-    fireEvent.click(getByRole("button", { name: /attesterUtvalget/ }));
-    const k = kallTil("attesterRader");
-    expect(k).toHaveLength(1);
-    expect(k[0]!.input).toEqual({ radIder: { timerIder: ["t1"], maskinIder: [], tilleggIder: [] } });
-    expect(getByText(/timer\.attestering\.tabell\.stoende\{"count":1\}/)).toBeTruthy();
-  });
-
-  it("w10a (B30 A): avkryssede jobber er utvalget; knappen teller jobber", () => {
-    const { container, getByRole } = vis([toProsjekter()]);
-    expect(getByRole("button", { name: /attesterUtvalget/ }).textContent).toContain('{"antall":2}');
-    const jobb = Array.from(container.querySelectorAll('[data-rad="jobb"]')) as HTMLElement[];
-    fireEvent.click(within(jobb[1]!).getByRole("checkbox", { name: "timer.attestering.tabell.velgJobb" }));
-    const knapp = getByRole("button", { name: /attesterUtvalget/ });
+    const knapp = getByRole("button", { name: /attesterValgteDager/ });
     expect(knapp.textContent).toContain('{"antall":1}');
     fireEvent.click(knapp);
-    expect(kallTil("attesterRader")[0]!.input).toEqual({ radIder: { timerIder: ["t2"], maskinIder: [], tilleggIder: [] } });
+    const k = kallTil("attesterDager");
+    expect(k).toHaveLength(1);
+    expect(k[0]!.input).toEqual({ sheetIds: ["s1"] });
+    expect(kallTil("attesterRader")).toHaveLength(0);
   });
 
-  it("w10a: kryss på dagsraden velger alle jobbene på dagen", () => {
+  it("🔴 kryss på én dag: bare den dagen sendes; knappen teller dager", () => {
     const { container, getByRole } = vis([toProsjekter(), sedel({ id: "s2", dato: "2026-11-17", timer: [timer("t9")] })]);
-    fireEvent.click(within(dagsrad(container, 0)).getByRole("checkbox", { name: "timer.attestering.tabell.velgDagen" }));
-    const jobb = Array.from(container.querySelectorAll('[data-rad="jobb"]')) as HTMLElement[];
-    for (const j of jobb) expect((within(j).getByRole("checkbox") as HTMLInputElement).checked).toBe(true);
-    fireEvent.click(getByRole("button", { name: /attesterUtvalget/ }));
-    expect(kallTil("attesterRader")[0]!.input).toEqual({ radIder: { timerIder: ["t1", "t2"], maskinIder: [], tilleggIder: [] } });
+    expect(getByRole("button", { name: /attesterValgteDager/ }).textContent).toContain('{"antall":2}');
+    fireEvent.click(within(dagsrad(container, 1)).getByRole("checkbox", { name: "timer.attestering.tabell.velgDagen" }));
+    const knapp = getByRole("button", { name: /attesterValgteDager/ });
+    expect(knapp.textContent).toContain('{"antall":1}');
+    fireEvent.click(knapp);
+    expect(kallTil("attesterDager")[0]!.input).toEqual({ sheetIds: ["s2"] });
   });
 
-  it("i attestert-fanen finnes ingen ✓ og ingen «Attester utvalget»", () => {
+  it("🔴 jobbradene har verken kryss eller ✓ — dagen attesteres samlet", () => {
+    const { container } = vis([toProsjekter()]);
+    for (const j of Array.from(container.querySelectorAll('[data-rad="jobb"]')) as HTMLElement[]) {
+      expect(within(j).queryByRole("checkbox")).toBeNull();
+      expect(within(j).queryByRole("button", { name: "timer.attestering.tabell.attesterKort" })).toBeNull();
+    }
+    expect(within(dagsrad(container)).getByRole("checkbox", { name: "timer.attestering.tabell.velgDagen" })).toBeTruthy();
+  });
+
+  it("i attestert-fanen finnes ingen ✓ og ingen «Attester valgte dager»", () => {
     const { queryAllByRole, queryByRole } = vis([sedel({ timer: [timer("t1", { attestertStatus: "attestert" })] })], true);
     expect(queryAllByRole("button", { name: "timer.attestering.attester" })).toHaveLength(0);
     expect(queryAllByRole("button", { name: "timer.attestering.tabell.attesterKort" })).toHaveLength(0);
-    expect(queryByRole("button", { name: /attesterUtvalget|attesterDagen/ })).toBeNull();
+    expect(queryByRole("button", { name: /attesterValgteDager|attesterUtvalget|attesterDagen/ })).toBeNull();
   });
 });
 
@@ -353,7 +354,7 @@ describe("T60/T73 (w10a) — faste kanter; avkrysning og knapper på de blå rad
     expect(hoyre.style.right).toBe("0px");
     expect(within(hoyre).queryAllByRole("button")).toHaveLength(0);
     const d = dagsrad(container);
-    expect(within(d).getByRole("checkbox", { name: "timer.attestering.tabell.velgJobb" })).toBeTruthy();
+    expect(within(d).getByRole("checkbox", { name: "timer.attestering.tabell.velgDagen" })).toBeTruthy();
     // Avkrysningen åpner ikke kortet.
     fireEvent.click(within(d).getByRole("checkbox"));
     expect(container.querySelector("[data-registrering]")).toBeNull();
@@ -459,7 +460,7 @@ describe("R10 — rader uten prosjekt attesteres av lønnsansvarlig", () => {
     const { container, getByRole, getByText } = visMed([medUtenProsjekt("lonnsansvarlig")], { prosjektKontekst: new Set(["pA"]) });
     expect(container.querySelector('[data-testid="attesteres-av-lonnsansvarlig"]')).not.toBeNull();
     fireEvent.click(getByRole("button", { name: /attesterDineProsjekter/ }));
-    expect(kallTil("attesterRader")[0]!.input).toEqual({ radIder: { timerIder: ["t1"], maskinIder: [], tilleggIder: [] } });
+    expect(kallTil("attesterDager")[0]!.input).toEqual({ sheetIds: ["s1"] });
     expect(getByText(/staarIgjenLonnsansvarlig/)).toBeTruthy();
   });
 
@@ -477,7 +478,7 @@ describe("R10 — rader uten prosjekt attesteres av lønnsansvarlig", () => {
 });
 
 describe("T30/R13 — prosjektlederen er låst til sine prosjekter", () => {
-  it("🔴 mengde: linjene på pA og pB kan velges, pC står nedtonet; dagens Attester tar pA og pB", () => {
+  it("🔴 mengde: pA og pB er hans, pC står nedtonet; dagens Attester sender dagen (serveren tar pA og pB)", () => {
     const { container, getByRole } = visMed([treProsjekter()], { prosjektKontekst: new Set(["pA", "pB"]) });
     expect(linje(container, "s1:timer:t2").className).not.toMatch(/opacity-50/);
     const annen = linje(container, "s1:timer:t3");
@@ -485,34 +486,32 @@ describe("T30/R13 — prosjektlederen er låst til sine prosjekter", () => {
     expect(within(annen).queryByRole("checkbox")).toBeNull();
     fireEvent.click(getByRole("button", { name: /attesterDineProsjekter/ }));
     expect(kallTil("attester")).toHaveLength(0);
-    expect(kallTil("attesterRader")[0]!.input).toEqual({ radIder: { timerIder: ["t1", "t2"], maskinIder: [], tilleggIder: [] } });
+    expect(kallTil("attesterDager")[0]!.input).toEqual({ sheetIds: ["s1"] });
   });
 
-  it("linja på et annet prosjekt står nedtonet uten avkrysning og handlinger; utvalget tar bare prosjektets linjer", () => {
+  it("linja på et annet prosjekt står nedtonet uten avkrysning og handlinger; dagen kan velges", () => {
     const { container, getByRole } = visMed([toProsjekter()], { prosjektKontekst: new Set(["pA"]) });
     const annen = linje(container, "s1:timer:t2");
     expect(annen.className).toMatch(/opacity-50/);
     expect(within(annen).queryByRole("checkbox")).toBeNull();
     expect(within(annen).queryAllByRole("button")).toHaveLength(0);
-    const jobb = Array.from(container.querySelectorAll('[data-rad="jobb"]')) as HTMLElement[];
-    expect(within(jobb[0]!).getByRole("checkbox")).toBeTruthy();
-    expect(within(jobb[1]!).queryByRole("checkbox")).toBeNull();
-    fireEvent.click(getByRole("button", { name: /attesterUtvalget/ }));
-    expect(kallTil("attesterRader")[0]!.input).toEqual({ radIder: { timerIder: ["t1"], maskinIder: [], tilleggIder: [] } });
+    expect(within(dagsrad(container)).getByRole("checkbox", { name: "timer.attestering.tabell.velgDagen" })).toBeTruthy();
+    fireEvent.click(getByRole("button", { name: /attesterValgteDager/ }));
+    expect(kallTil("attesterDager")[0]!.input).toEqual({ sheetIds: ["s1"] });
   });
 
-  it("dagsumraden attesterer prosjektets del — aldri hele sedelen", () => {
+  it("dagsumraden attesterer prosjektets del via attesterDager — aldri hele-sedel-kallet", () => {
     const { getByRole, queryByRole } = visMed([toProsjekter()], { prosjektKontekst: new Set(["pA"]) });
     expect(queryByRole("button", { name: /attesterDagen/ })).toBeNull();
     fireEvent.click(getByRole("button", { name: /attesterDineProsjekter/ }));
     expect(kallTil("attester")).toHaveLength(0);
-    expect(kallTil("attesterRader")[0]!.input).toEqual({ radIder: { timerIder: ["t1"], maskinIder: [], tilleggIder: [] } });
+    expect(kallTil("attesterDager")[0]!.input).toEqual({ sheetIds: ["s1"] });
   });
 
-  it("negativkontroll: uten kontekst (firmaet) kan begge linjene velges", () => {
+  it("negativkontroll: uten kontekst (firmaet) er ingen linje nedtonet, og dagen kan velges", () => {
     const { container } = visMed([toProsjekter()]);
     expect(linje(container, "s1:timer:t2").className).not.toMatch(/opacity-50/);
-    for (const j of Array.from(container.querySelectorAll('[data-rad="jobb"]')) as HTMLElement[]) expect(within(j).getByRole("checkbox")).toBeTruthy();
+    expect(within(dagsrad(container)).getByRole("checkbox", { name: "timer.attestering.tabell.velgDagen" })).toBeTruthy();
   });
 });
 
@@ -922,7 +921,7 @@ describe("w5b — dagsvisningen, alternativ A", () => {
     expect(l.textContent).toContain("7,50");
   });
 
-  it("to jobber: én dagsrad, så hver jobb med egen jobbrad, egen kantfarge og egne knapper", () => {
+  it("to jobber: én dagsrad, så hver jobb med egen jobbrad og egen kantfarge; ✓ bare på dagen (B118)", () => {
     const { container } = vis([toProsjekter()]);
     const [dag] = dagsrader(container);
     const jobb = jobbrader(container);
@@ -937,10 +936,11 @@ describe("w5b — dagsvisningen, alternativ A", () => {
     expect(jobb[1]!.textContent).toContain("Prosjekt B");
     expect(jobb[1]!.textContent).not.toContain("SD-2");
     for (const j of jobb) {
-      expect(within(j).getByRole("button", { name: "timer.attestering.tabell.attesterKort" })).toBeTruthy();
+      expect(within(j).queryByRole("button", { name: "timer.attestering.tabell.attesterKort" })).toBeNull();
       // R33-L del B: retur gjelder hele dagen — ↩ står på dagsraden, ikke på jobbraden.
       expect(within(j).queryByRole("button", { name: "timer.attestering.returnerDag" })).toBeNull();
     }
+    expect(within(dag!).getByRole("button", { name: "timer.attestering.tabell.attesterDagen" })).toBeTruthy();
     // Rekkefølgen: dagsrad, jobb A, linja på A, jobb B, linja på B.
     const rekke = Array.from(container.querySelectorAll("[data-rad], [data-linje]")).map((e) => e.getAttribute("data-rad") ?? e.getAttribute("data-linje"));
     expect(rekke).toEqual(["dag", "jobb", "s1:timer:t1", "jobb", "s1:timer:t2"]);
@@ -1010,7 +1010,9 @@ describe("w5b — dagsvisningen, alternativ A", () => {
       expect(b.textContent).toContain("16.11.");
       expect(b.textContent).toContain("Kari Nordmann");
       expect(b.textContent).not.toMatch(/antallJobber/);
-      expect(within(b).getByRole("button", { name: "timer.attestering.tabell.attesterKort" })).toBeTruthy();
+      // B118: blokken har ingen ✓ pr. jobb; krysset velger dagen blokken hører til.
+      expect(within(b).queryByRole("button", { name: "timer.attestering.tabell.attesterKort" })).toBeNull();
+      expect(within(b).getByRole("checkbox", { name: "timer.attestering.tabell.velgDagen" })).toBeTruthy();
     }
     expect(container.querySelectorAll("[data-blokk-slutt]")).toHaveLength(2);
   });
@@ -1053,10 +1055,10 @@ describe("w7 (B15) — egne timer: synlige, merket, uten handlinger", () => {
     expect(getAllByRole("button", { name: "timer.attestering.tabell.attesterDagen" })).toHaveLength(1);
   });
 
-  it("«Attester utvalget» hopper over egen sedel", () => {
+  it("«Attester valgte dager» hopper over egen sedel", () => {
     const { getByRole } = visMed([egen(), andres()]);
-    fireEvent.click(getByRole("button", { name: /attesterUtvalget/ }));
-    expect(kallTil("attesterRader")[0]!.input).toEqual({ radIder: { timerIder: ["a1"], maskinIder: [], tilleggIder: [] } });
+    fireEvent.click(getByRole("button", { name: /attesterValgteDager/ }));
+    expect((kallTil("attesterDager")[0]!.input as { sheetIds: string[] }).sheetIds).toEqual([andres().id]);
   });
 
   it("attestert-fanen: ingen «Gjenåpne dagen» og ingen ↺ på egen sedel", () => {
@@ -1244,14 +1246,14 @@ describe("w10a (A8) — kvitteringen står også i kortet under «Utlegg»", () 
   });
 });
 
-describe("w10a (A10) — reiseblokken får avkrysning og ✓ ↩ som en jobbrad", () => {
-  it("reisen og jobben har hver sin rad med kryss, ✓ og ↩; reisekortet viser «—» i del 3", () => {
+describe("w10a (A10) — reiseblokken er en egen jobbrad", () => {
+  it("reisen og jobben har hver sin rad, uten kryss og ✓ (B118: dagen attesteres samlet); reisekortet viser «—» i del 3", () => {
     const { container } = vis([sedel({ timer: [timer("r1", { erReise: true, kortId: null, fraTid: "06:30", tilTid: "07:00", timer: "0.5", pauseMin: 0 }), timer("t1")] })]);
     const jobb = Array.from(container.querySelectorAll('[data-rad="jobb"]')) as HTMLElement[];
     expect(jobb).toHaveLength(2);
     for (const j of jobb) {
-      expect(within(j).getByRole("checkbox", { name: "timer.attestering.tabell.velgJobb" })).toBeTruthy();
-      expect(within(j).getByRole("button", { name: "timer.attestering.tabell.attesterKort" })).toBeTruthy();
+      expect(within(j).queryByRole("checkbox")).toBeNull();
+      expect(within(j).queryByRole("button", { name: "timer.attestering.tabell.attesterKort" })).toBeNull();
       // R33-L del B: retur gjelder hele dagen — ↩ står på dagsraden, ikke på jobbraden.
       expect(within(j).queryByRole("button", { name: "timer.attestering.returnerDag" })).toBeNull();
     }
@@ -1294,7 +1296,7 @@ describe("w12 (§ 4.11 C) — reiselinja i jobben, del 8 «Reise» og «Føres p
     expect(l.textContent).toContain("timer.attestering.tabell.type.reise");
   });
 
-  it("✓ på jobbraden sender reisens id sammen med jobbens; jobbraden viser arbeidstimer og reisen i Reise (O13)", () => {
+  it("jobbraden viser arbeidstimer og reisen i Reise (O13); dagens ✓ sender dagen (B118)", () => {
     const { container } = vis([sedel({ timer: [reise(), timer("t1"), timer("t2", { kortId: "kB", fraTid: "15:00", tilTid: "16:00", timer: "1", pauseMin: 0 })] })]);
     const [jobbA] = Array.from(container.querySelectorAll('[data-rad="jobb"]')) as HTMLElement[];
     // O13 (pkt 3): den grå «reise X t» er gått ut; reisen står i Reise-kolonnen.
@@ -1302,9 +1304,8 @@ describe("w12 (§ 4.11 C) — reiselinja i jobben, del 8 «Reise» og «Føres p
     expect(jobbA!.querySelector('[data-tall="reise"]')!.textContent).toBe("1,00");
     expect(jobbA!.textContent).toContain("7,50");
     expect(jobbA!.textContent).not.toContain("8,50");
-    fireEvent.click(within(jobbA!).getByRole("button", { name: "timer.attestering.tabell.attesterKort" }));
-    const ider = (kallTil("attesterRader")[0]!.input as { radIder: { timerIder: string[] } }).radIder.timerIder;
-    expect([...ider].sort()).toEqual(["r1", "t1"]);
+    fireEvent.click(within(dagsrad(container)).getByRole("button", { name: "timer.attestering.tabell.attesterDagen" }));
+    expect(kallTil("attesterDager")[0]!.input).toEqual({ sheetIds: ["s1"] });
   });
 
   it("del 1–7 er uendret av reisen; del 8 viser reisen", () => {
@@ -2743,6 +2744,24 @@ describe("K3 (Kenneth 2026-11-30, alternativ B) — statusikon pr. jobb, prikker
   });
   it("returnert linje er «ikke attestert» med returnert-teksten", () => {
     expect(status(sedel({ timer: [timer("t1", { attestertStatus: "returnert" })] }), "kA")).toEqual({ type: "ikkeAttestert", returnert: true });
+  });
+
+  it("🔴 B118 (S3): attestert jobb viser merket «✓ Attestert · navn dd.mm»; ventende jobb har intet merke", () => {
+    const s = sedel({
+      timer: [
+        timer("t1"),
+        timer("t2", { projectId: "pB", project: Q, kortId: "kB", attestertStatus: "attestert", attestertAvNavn: "Kari A.", attestertAvDeg: false, attestertVed: "2026-11-30T13:02:00.000Z" } as Partial<AttTimer>),
+      ],
+    });
+    const { container } = visMed([s], { prosjektKontekst: kontekst });
+    const merker = container.querySelectorAll('[data-testid="attestert-merke"]');
+    expect(merker).toHaveLength(1);
+    expect(merker[0]!.textContent).toBe('timer.attestering.status.merke{"navn":"Kari A.","dato":"30.11"}');
+  });
+  it("🔴 B118 (S3): egen attestering står med eget navn (sesjonen)", () => {
+    const s = sedel({ id: "laast", attestertVisning: true, timer: [timer("t1", { attestertStatus: "attestert", attestertAvDeg: true, attestertVed: "2026-12-04T09:00:00.000Z" } as Partial<AttTimer>)] } as Partial<AttSedel>);
+    const { container } = visMed([s]);
+    expect(container.querySelector('[data-testid="attestert-merke"]')!.textContent).toBe('timer.attestering.status.merke{"navn":"Kari Leder","dato":"04.12"}');
   });
 
   it("🔴 jobbraden: ikonet bærer hvem/når i hoveren, og trykk viser samme tekst", () => {

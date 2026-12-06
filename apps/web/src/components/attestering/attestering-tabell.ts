@@ -1091,35 +1091,6 @@ export function byggUtvalg(
   return { radIder: slaaSammen(sendes), antallLinjer: sendes.length, stoende: kandidater.length - sendes.length };
 }
 
-/**
- * «Attester utvalget» tar hele jobber (w10a, B30 A): de avkryssede blant `synligeKort`, eller
- * alle når ingen er krysset av. Hver jobb slås opp i den UFILTRERTE modellen (`dager`), så
- * linjer som filteret skjuler, sendes med. Linjene går så gjennom `byggUtvalg` som før:
- * ventende, i kontekst, uten sperre. `antallJobber` teller jobber med minst én linje som sendes.
- */
-export function byggJobbUtvalg(
-  dager: readonly AttDag[],
-  synligeKort: readonly string[],
-  valgte: ReadonlySet<string>,
-  sedelFor: (sheetId: string) => AttSedel | undefined,
-  prosjektKontekst?: ReadonlySet<string>,
-): { radIder: RadIder; antallJobber: number; stoende: number } {
-  const kortFor = new Map<string, AttKort>();
-  for (const d of dager) for (const k of d.kort) kortFor.set(k.nokkel, k);
-  const krysset = synligeKort.filter((n) => valgte.has(n));
-  const grunnlag = krysset.length > 0 ? krysset : synligeKort;
-  const linjer: AttLinje[] = [];
-  let antallJobber = 0;
-  for (const n of grunnlag) {
-    const kort = kortFor.get(n);
-    if (!kort) continue;
-    if (byggUtvalg(kort.linjer, sedelFor, prosjektKontekst).antallLinjer > 0) antallJobber++;
-    linjer.push(...kort.linjer);
-  }
-  const u = byggUtvalg(linjer, sedelFor, prosjektKontekst);
-  return { radIder: u.radIder, antallJobber, stoende: u.stoende };
-}
-
 /* ------------------------------------------------------------------ */
 /*  Grupperinger (R12, d2b-2): dag · prosjekt · ansatt                   */
 /* ------------------------------------------------------------------ */

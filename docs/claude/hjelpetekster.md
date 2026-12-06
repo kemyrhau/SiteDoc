@@ -458,6 +458,13 @@ Fra w10a i web-timeføring (🟡 ikke merget, `feat/web-timer-w10a`, plan § 4.5
 - Ny mikrotekst: «Åpne dagsseddelen» (`timer.attestering.tabell.aapneDagsseddel`, ↗), «Velg jobben» / «Velg alle jobbene denne dagen» (`…tabell.velgJobb` / `…velgDagen`, avkrysningens etikett), «Velg alle synlige jobber» (`…tabell.velgAlle`, endret), og i kortet «Rediger jobben», «Fra», «Til», «Pause (min)», «Ikke utfylt», «Kommentar til dagen», «Skriv fra og til som tt:mm, med til etter fra.», «Pausen er like lang som tiden mellom fra og til.» (`timer.attestering.registrering.redigerJobben`/`fra`/`til`/`pauseFelt`/`ikkeUtfylt`/`kommentarTilDagen`/`ugyldigTid`/`pauseForLang`).
 - Fjernet i alle 15 språk: `timer.attestering.tabell.rettCelle`, `…ugyldigTall`, `…velgLinje`, `…gjenaapneLinje`.
 
+Fra B118 attestering pr. dag (🟡 `feat/attestering-pr-dag`, ikke merget; Kenneth 2026-12-06 «vi må attestere pr dag»), attesteringssiden:
+
+- **Handlinger** (`…hjelp.handlinger`, endret): «Du attesterer hele dagen: «Attester» på dagsraden tar alle linjene du skal attestere den dagen. Kryss av flere dager og trykk «Attester valgte dager» for å ta dem samtidig. Jobbene og linjene under har ingen ✓.»
+- **Merket** (`…hjelp.attestertMerke`, nytt, SVAR B118): «En attestert jobb har merket «✓ Attestert · navn dd.mm»: hvem som attesterte, og når. Har en annen attestant tatt sine prosjekter først, står de jobbene ferdig merket; du attesterer dagen for dine prosjekter. Dagen er ferdig når alle har attestert sin del.»
+- **Verktøy** (`…hjelp.verktoy`, endret): kryss av dagene på de blå dagsradene (ukelinja velger uka); «Attester valgte dager» tar alle dine linjer på de avkryssede dagene, ellers alle synlige dager.
+- Mikrotekst: «Attester valgte dager (n)» (`…tabell.attesterValgteDager`), «Velg dagen» (`…tabell.velgDagen`, endret), merket «Attestert · {navn} {dato}» / «Attestert · {navn}» / «Attestert» (`timer.attestering.status.merke`/`merkeUtenDato`/`merkeUtenNavn`), feilteksten «Attester hele dagen.» (`timer.feil.attesterHeleDagen`) og «Ingen linjer å attestere på dagen.» (`timer.feil.ingenLinjerAaAttestere`). Detaljsiden: «Attester og returner hele dagen i tabellen; gjenåpne pr. jobb eller hele dagen.» (`timer.attestering.detalj.tabellHint`, endret). Telefonen: «Attester dagen» (`timer.attestering.tabell.attesterDagen`). «Attester utvalget», «✓ Attester kort» og «Velg jobben» vises ikke lenger (nøklene står).
+
 Fra w12 i web-timeføring (🟡 ikke merget, `feat/web-timer-w12`, plan § 4.11 del C), begge sidene:
 
 - Reisen står sist i jobben den hører til, med Type «Reise». Jobbraden viser arbeidstimene og «reise X t» i grått ved siden av (`timer.attestering.tabell.reiseTimer`); dagsraden viser hele dagen.

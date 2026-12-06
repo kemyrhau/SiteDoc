@@ -5147,6 +5147,7 @@
   "timer.attestering.tabell.attesterDagen": "Zatwierdź dzień",
   "timer.attestering.tabell.attesterKort": "Zatwierdź kartę projektu",
   "timer.attestering.tabell.attesterUtvalget": "Zatwierdź wybór ({{antall}})",
+  "timer.attestering.tabell.attesterValgteDager": "Brak linii do zatwierdzenia w danym dniu.",
   "timer.attestering.tabell.bareOversikt": "Tylko wiersze podsumowania",
   "timer.attestering.tabell.antallJobber_one": "{{count}} praca",
   "timer.attestering.tabell.antallJobber_other": "Miejsca pracy: {{count}}",
@@ -5185,6 +5186,9 @@
   "timer.attestering.status.attestertAvAnnen": "Zatwierdzone przez {{navn}}",
   "timer.attestering.status.attestertAvAnnenVed": "Zatwierdzone przez {{navn}} {{dato}} o {{tid}}",
   "timer.attestering.status.attestertAvUkjent": "Zatwierdzone przez kogoś innego",
+  "timer.attestering.status.merke": "Brak linii do zatwierdzenia w danym dniu.",
+  "timer.attestering.status.merkeUtenDato": "Brak linii do zatwierdzenia w danym dniu.",
+  "timer.attestering.status.merkeUtenNavn": "Brak linii do zatwierdzenia w danym dniu.",
   "timer.attestering.status.attesteresAvProsjektleder": "Do zatwierdzenia przez kierownika projektu {{prosjekt}}",
   "timer.attestering.status.attesteresAvProsjektlederUtenNavn": "Do zatwierdzenia przez kierownika projektu",
   "timer.attestering.status.ikkeAttestert": "Niezatwierdzone",
@@ -5987,6 +5991,7 @@
   "timer.attestering.merkeMaskinOverArbeid": "Nad pracą",
   "timer.attestering.forklaringMaskinOverArbeid": "Maszyna {{maskin}} godz., praca {{arbeid}} godz",
   "timer.attestering.tabell.hjelp.merker": "Odchylenia są pokazane jako krótkie znaczniki. Najedź kursorem na tag lub dotknij go na ekranie dotykowym, aby zobaczyć pełne wyjaśnienie. „Brak wpisu czasu”: urządzenie nie jest powiązane z wpisem czasu i jest wyświetlane w osobnej linii. „Brak certyfikatu”: praca maszyny bez certyfikatu zarejestrowanego operatora, oznaczona dla widoczności. Obie linie mogą zostać zatwierdzone. „Nadpraca”: maszyna z operatorem ma więcej godzin pracy niż praca na stanowisku pracy. Linia może zostać zatwierdzona.",
+  "timer.attestering.tabell.hjelp.attestertMerke": "Zatwierdzona praca ma znacznik „✓ Zatwierdzona · nazwa dd.mm”: kto ją zatwierdził i kiedy. Jeśli inna osoba zatwierdzająca jako pierwsza przyjęła swoje projekty, te zadania są już oznaczone; zatwierdzasz dzień dla swoich projektów. Dzień dobiega końca, gdy wszyscy zatwierdzili swoją część.",
   "timer.attestering.tabell.hjelp.dato": "Data jest wyświetlana jako dd.mm. Jeśli tabela zawiera dni z więcej niż jednego roku, uwzględniany jest rok. Eksport zawsze pokazuje pełną datę wraz z rokiem.",
   "timer.attestering.tabell.hjelp.aar": "Rok znajduje się obok selektora tygodnia. Wybierz inny rok, aby przejść do tego samego tygodnia w tym roku.",
   "timer.attestering.uke.aar": "Rok",
@@ -6355,5 +6360,7 @@
   "timer.attestering.returnerDag": "Zwróć dzień",
   "timer.attestering.returnerDagBeskrivelse": "Cały dzień wraca do pracownika, łącznie z zatwierdzonymi liniami. Ich zatwierdzenie zostało zresetowane. Napisz, co należy poprawić — pracownik widzi komentarz i wysyła dzień ponownie.",
   "timer.attestering.tabell.hjelp.retur": "↩ zawsze odsyła pracownikowi cały dzień, łącznie z zatwierdzonymi liniami – ich zatwierdzenie zostaje zresetowane, a pracownik może poprawić kartę całodobową. Możesz zwrócić dzień, w którym czeka na Ciebie przynajmniej jedna linia.",
-  "timer.feil.returHeleDagen": "Zwrotowi można odesłać tylko całe dni. Wybierz wszystkie linie lub zaktualizuj aplikację."
+  "timer.feil.returHeleDagen": "Zwrotowi można odesłać tylko całe dni. Wybierz wszystkie linie lub zaktualizuj aplikację.",
+  "timer.feil.attesterHeleDagen": "Brak linii do zatwierdzenia w danym dniu.",
+  "timer.feil.ingenLinjerAaAttestere": "Brak linii do zatwierdzenia w danym dniu."
 }

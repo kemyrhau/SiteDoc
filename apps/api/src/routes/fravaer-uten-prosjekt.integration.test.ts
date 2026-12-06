@@ -603,7 +603,7 @@ describe("TF5 — attesteringsrett F1", () => {
   it("firmavalget på: leder med rett på et prosjekt sedelen har rad på, kan; leder uten slikt prosjekt kan ikke", async () => {
     await settFirmavalg(ORG, true);
     const sid = await nySedel({ status: "sent" });
-    await arbeid(sid, P1);
+    const a = await arbeid(sid, P1);
     const f = await fravaer(sid);
 
     // Firmalista med prosjektleder-omfang (w10b) viser sedelen med riktig flagg.
@@ -615,7 +615,8 @@ describe("TF5 — attesteringsrett F1", () => {
     await expect(
       dag(LEDER_P2).attesterRader({ radIder: { timerIder: [f] } }),
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
-    await dag(LEDER).attesterRader({ radIder: { timerIder: [f] } });
+    // B118: dagsvakten krever hele dagen — lederen har også rett til arbeidsraden på P1.
+    await dag(LEDER).attesterRader({ radIder: { timerIder: [a, f] } });
     expect((await rad(f))!.attestertStatus).toBe("attestert");
     await settFirmavalg(ORG, false);
   });
@@ -730,9 +731,10 @@ describe("TF7 — firma-isolasjon", () => {
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
 
     const sidOrg = await nySedel({ status: "sent" });
-    await arbeid(sidOrg, P1);
+    const aOrg = await arbeid(sidOrg, P1);
     const fOrg = await fravaer(sidOrg);
-    await dag(LEDER).attesterRader({ radIder: { timerIder: [fOrg] } });
+    // B118: dagsvakten krever hele dagen — lederen har også rett til arbeidsraden på P1.
+    await dag(LEDER).attesterRader({ radIder: { timerIder: [aOrg, fOrg] } });
     expect((await rad(fOrg))!.attestertStatus).toBe("attestert");
     await settFirmavalg(ORG, false);
   });
