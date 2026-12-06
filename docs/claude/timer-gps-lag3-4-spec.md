@@ -132,9 +132,9 @@ Avvist står: automatisk besøk uten trykk (`mannskap.md:197`).
   kontrolltiltak aml. kap. 9) er åpent — B1 i geofence-specen § 10, Kenneths avgjørelse.
 - **PSI-innsjekk brukes ikke som kilde for besøk** (ennå). *«Foreslår aldri timer» er opphevet* — **Kenneth-vedtak 2026-11-15 (ordre 17) — erstatter «tilstedeværelse ≠ arbeidstid / innsjekk foreslår aldri arbeidstid»:** målte tidspunkter (GPS-geofence, PSI-innsjekk/utsjekk) KAN foreslås for arbeideren, også for reisens slutt og arbeidstid. Arbeideren bestemmer alltid: forslaget vises med kilde, settes aldri stille og kan rettes. Overlapp mellom kort samme dag gir varsel. PSI som tidskilde
   er egen ordre (⏳); i (17) er målt ankomst kun `arbeidsdag_besok_local`.
-- Kjent gjerde som lag 4 gjør mer synlig: `hentTilAttestering` viser timer-linjer på tvers av prosjekt for
-  prosjektadmin når én sedel spenner flere prosjekter (minne «persondata-gjerder», meldt, ikke fikset). Lag 4 lager
-  flere slike sedler → må lukkes **før** L4-C (§ 6).
+- ~~Kjent gjerde: `hentTilAttestering` viser timer-linjer på tvers av prosjekt for prosjektadmin~~ — ikke et gjerde.
+  Kenneth 2026-12-06: «dette er ok. prosjektlederen er i samme firma som arbeidstaker og attestering av arbeideresn timer må sess i sin helhet.» Gjelder innen
+  arbeiderens firma (`vedtak-timer-web.md` § Dagsvisningen pkt 8).
 
 ---
 
@@ -467,7 +467,7 @@ arbeidstid». Brudd?
 | **L3-D** | Maskin/redskap og varer i bekreft-skjermen (§ 3.5): seksjon «Maskin og varer» pr. prosjekt (antall timer, ikke fra/til), `EquipmentVelgerModal` m/ «Sist brukt», `KortVareforbrukModal` m/ låst prosjekt, lokal `beregnMaskinBrudd`-vakt, `anvendDagsforslag` skriver maskin- (`sheetTimerId = null`) og vareforbruk-rader bak Bekreft, vakter Maskin/Varelager, offline-buffer, lesevisning av varer i `ProsjektGruppe` (K20), tester § 8 nr. 15–21 | 3 | mobil (+ shared-import, i18n; `ProsjektGruppe`) | ingen | L3-A merget + ORDRE 29 Leveranse A (`sistBrukteMaskiner`) merget; K19–K21 ✅ vedtatt 2026-11-06. 🟢 Levert `feat/timer-bekreft-dag-maskin` (⚠️ venter gate) uten `ProsjektGruppe`-lesevisningen (§ 3.5 Status L3-D) |
 | **L4-A** 🟢 levert `feat/timer-l4a-besok` (merget `4ac2cb4a`); L4-A2 `fix/timer-l4a2-s1-montering` (⚠️ venter gate): S1 også ved montering, én vakt pr. app-prosess | `arbeidsdag_besok_local` + mobil-migrering, besøk 1 fra Start dag, S1-banner (montering + AppState, 10-min-vakt) og S2-knapp, rydding av `arbeidsdag_local`+besøk > 14 d | 4 | mobil | mobil (SQLite) | L3-A (ellers havner nye besøk i en skjerm som ikke finnes) |
 | **L4-B** | `beregnDagsforslag` m/ `besok[]`: rad pr. besøk, V9 mellom-rad, V4 pr. dag, V5/V6 på tvers, V7 fra siste, V8 stempel; `dagsseddel_local.project_id` nullable (H14); skjermen viser flere kort + «Dro fra» + «+ Legg til stopp»; fasit Dag C som test | 4 | mobil + shared | mobil | L4-A, K11/K13 |
-| **L4-C** | Server: `reiseRetning='mellom'` i Zod/invarianter, `arvReiseSpor`/`beregnReiseAvvik` hopper mellom-rader, attestering/eksport viser byggeplass pr. rad; **persondata-gjerdet `hentTilAttestering` lukkes her** | 4 | api + db-timer | evt. CHECK på `reiseRetning` (Kontrollør måler) | kan gå parallelt med L4-B; må merges FØR L4-B (mobil sender ellers rader serveren avviser) |
+| **L4-C** | Server: `reiseRetning='mellom'` i Zod/invarianter, `arvReiseSpor`/`beregnReiseAvvik` hopper mellom-rader, attestering/eksport viser byggeplass pr. rad (persondata-gjerdet utgår, Kenneth 2026-12-06, `vedtak-timer-web.md` § Dagsvisningen pkt 8) | 4 | api + db-timer | evt. CHECK på `reiseRetning` (Kontrollør måler) | kan gå parallelt med L4-B; må merges FØR L4-B (mobil sender ellers rader serveren avviser) |
 | **L3-B** | Manuell inngang gjennom samme skjerm (PREMISS), `dato` uten `arbeidsdagId` | 3 | mobil | ingen | V21 + V22 levert |
 | L3-C | U-BEKREFT-R (forespørsel til leder på attestert dag) | 3 | api + mobil | **ja** (db-timer) | L3-A; egen ordre senere |
 
@@ -522,7 +522,7 @@ i egen branch hvis kapasitet finnes (ulike filer: L3-D = skjermen + `dagsforslag
 11. Server avviser `erReise=true ∧ reiseRetning='mellom'` (L4-C).
 12. S1: `AppState active` to ganger innen 10 min → én måling (vakt).
 13. Rydding: `arbeidsdag_local` + besøk eldre enn 14 d slettes, nyere ikke.
-14. `hentTilAttestering` viser ikke andre prosjekters rader for prosjektadmin (L4-C, gjerde-test som feiler i dag).
+14. ~~`hentTilAttestering` viser ikke andre prosjekters rader for prosjektadmin~~ — utgår: prosjektlederen ser hele dagen innen firmaet (Kenneth 2026-12-06, `vedtak-timer-web.md` § Dagsvisningen pkt 8).
 15. L3-D: Bekreft med én maskin på prosjektet, antall 3,0 → rad i `sheet_machine_local` med `projectId` = prosjektet,
     **`sheetTimerId = null`**, `fraTid/tilTid = null`, `timer = 3.0` (**rød først**: `anvend` skriver ingen maskin i dag).
 16. L3-D: Bekreft med én vare → rad i `vareforbrukLocal` med `syncStatus='pending'`, `sheetId` = sedelen, `projectId` =

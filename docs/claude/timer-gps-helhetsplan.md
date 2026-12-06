@@ -378,8 +378,10 @@ bekreftelsessteget finnes, brytes G1.
   `userId, dato`, aldri hatt projectId) → **Varelager og Maskin ikke berørt** (modul-sjekk i spec § 6).
 - ⚠️ **Overlapp-regelen består:** to prosjekter må ha adskilte klokkevinduer. Samme byggeplass to ganger på rad
   slås sammen. **«To steder samtidig» er ikke uttrykkbart, og det er trolig riktig.**
-- 🔴 **Persondata-gjerde som lag 4 gjør synligere:** `hentTilAttestering` viser rader på tvers av prosjekt for
-  prosjektadmin når én sedel spenner flere prosjekter (meldt, ikke fikset). Lukkes i **L4-C**, før L4-B.
+- ✅ **Hele dagen i attesteringen er riktig, ikke et gjerde:** prosjektlederen ser alle radene på sedelen, også andre
+  prosjekters, innen arbeiderens firma. Kenneth 2026-12-06: «dette er ok. prosjektlederen er i samme firma som arbeidstaker og attestering av arbeideresn timer må sess i sin helhet.» Firma-grensen
+  holder (`attesteringsOmfang`, `attesteringsFirmaer` i `apps/api/src/routes/timer/dagsseddel.ts`). Ingenting lukkes i
+  L4-C (`vedtak-timer-web.md` § Dagsvisningen pkt 8).
 
 ### LAG 5 — Sjåføren
 

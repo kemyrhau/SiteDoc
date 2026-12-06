@@ -192,6 +192,19 @@ Kenneth: «kan du nå finne en måte å jobbe på slik at jeg slipper dødtid me
 
 **Dekker ikke:** mobil (telefonen peker mot test), prod-oppsett, opplastede filer.
 
+### PDF-motoren lokalt (Kenneth 2026-12-06)
+
+Kenneth 2026-12-06: «ja, installer pdf motoren lokalt». Uten den gir «Last ned PDF» 500 (`getaddrinfo ENOTFOUND pdf-render`),
+fordi `PDF_URL` ellers er `http://pdf-render:3304` (`apps/api/src/services/pdf-render-klient.ts`). Oppsettet under er målt av
+testagenten 2026-12-06 (runde 42), uten endring i repo-filer eller `.env`:
+
+| Ting | Verdi |
+|------|-------|
+| **Tjenesten** | `docker/pdf-render` i lokaltest-treet: `npm install --no-package-lock` + `playwright install chromium` (playwright 1.49), start med `npm start` (`node server.mjs`). Lytter på port 3304; `/health` svarer |
+| **Web og API** | Begge prosessene startes med `PDF_URL=http://localhost:3304`. Arkiv-PDF-en rendres i web-prosessen (`/api/trpc/arkiv.rendr` på 3100) |
+| **Bilder i PDF-en** | Web-prosessen startes også med `UPLOADS_DIR=<lokaltest>/apps/api/uploads`. Uten den mangler alle vedlegg («MANGLENDE VEDLEGG»), fordi web ellers leser `apps/web/uploads`, som ikke finnes |
+| **Varighet** | Pakkene ligger i treet. Tjenesten og de to env-verdiene må settes på nytt når web/API eller maskinen startes på nytt; de står ikke i `.claude/launch.json` |
+
 ### Testpanel — strukturert testrunde nederst i lokal SiteDoc (Kenneth 2026-11-27)
 
 Kenneth 2026-11-27: «under vinduet til sitedoc lager vi et testvindu … Knappen neste er et signal på at jeg er klar å vurdere neste steg.» Merget 2026-11-27 (`d0edc410`).

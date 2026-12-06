@@ -879,7 +879,7 @@ M5 (`apps/api/src/routes/timer/dagsseddel.ts:12394, 12701`). M5 gjelder begge mo
 | **B117** | Telefonen følger desimalregelen | **Ja** | S0 |
 | **B120** | Trykk på attestert linje på telefonen | **A:** lesevindu med serverens melding (Kenneth 2026-12-02: «A og A») | M2 (§ 11) |
 | **B121** | Dagens hode på telefonen | **A:** én sumlinje som web; hvert kort sin sum | AK1, M4, D1 (§ 11) |
-| **B118** | Gjenåpning samlet eller pr. rad | **Pr. dag.** Attestering skjer pr. dag, ikke kort for kort | Vakten i `gjenaapneDagsseddel` står. At koden attesterer pr. rad og kort, er rettingen i BACKLOG |
+| **B118** | Gjenåpning samlet eller pr. rad | **Pr. dag.** Attestering skjer pr. dag, ikke kort for kort | Vakten i `gjenaapneDagsseddel` står. Attestering pr. dag og rekkefølge er vedtatt 2026-12-06 ([timer-attestering-pr-dag-spec.md](timer-attestering-pr-dag-spec.md), ordre o13) |
 
 ### Geofence-specen B1–B10 — kreves før G5 (åpne)
 

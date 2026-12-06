@@ -322,6 +322,36 @@ tilpasses ulike tariffer?»
 **Kenneth 2026-11-24:** «b79 ja», «b80 ja» og «b81ja · b82ja, anleggsgartner» (§ 8.28), og «B86 ja, B87 ja»
 (§ 8.29).
 
+**Kenneth 2026-12-06, om ukenormen i H1a** (runde 43, lørdag satt som arbeidsdag med 7,5 t ga «16,00 av 45,00 t»):
+«nei. en uke kan ikke øke. men lørdag og søndag kan regnes som vanlig dag dersom en eller to hverdag ikke er arbeidet. normalt er dette en form for skiftordning, med et fast helligdag tillegg eller lignende. men dette er noe firma selv setter i sitt oppsett. Hvordan er det mulig å endre dette til noe som norsk lov ikke tillater. dette er grundig dokumentert. Denne endringen er også av en slik art som jeg ikke har bestilt.»
+
+- **Ukenormen stiger aldri over firmaets ukenorm.** Den er summen av dagens norm mandag–fredag. Helligdag,
+  halvdag og firma-fri senker den (B86 ja). Lørdag og søndag tas aldri med i ukenormen, heller ikke når firmaet
+  har satt dem som arbeidsdag.
+- **Lørdags- og søndagsnormen virker bare på dagen:** normmerket og forslaget den dagen.
+- **Arbeid på lørdag og søndag teller i ukesummen.** Er en eller to hverdager ikke arbeidet, dekker helgearbeidet
+  dem. Det gir B85-regnestykket allerede: uka mangler timer, og overtiden som kan trekkes, vises på ukelinja.
+- **Skiftordning og fast helligdagstillegg** setter firmaet i sitt oppsett. Det er ikke en regel i ukenormen.
+- Linja «ukenormen er summen av normen for de sju dagene» var Fabels plantekst, ikke Kenneths vedtak. Den er
+  byttet ut her og i § 4.17 del E (H1a). Hjemmelen for ukenormen står under «Dokumentasjonen ukenormen hviler på».
+
+**Dokumentasjonen ukenormen hviler på** (Kenneth: «dette er grundig dokumentert»):
+
+| Kilde | Hva den sier |
+|---|---|
+| [timer-gps-lag1-spec.md:192–196](../timer-gps-lag1-spec.md) og [timer-gps-helhetsplan.md:154](../timer-gps-helhetsplan.md) (V16) | Normkilde «fast» er lovnormen 7,5 t pr. dag og er standard. Kenneth 2026-10-02: «norsk lov med 7,5 timer arbeidsdag. Dersom kalender med vinter/sommertid velges, gjelder ikke lenger 7,5.» |
+| [na-rapport-attestering-2026-08-20.md:89–96](../na-rapport-attestering-2026-08-20.md) § 3c | Ukenormen 37,5 / 40 t er dagsnormen × fem arbeidsdager, ikke et lagret tall. |
+| [designnotat-attestering-fabel-2026-08-20.md:7–15](../../redesign/designnotat-attestering-fabel-2026-08-20.md) § D1 | `beregnUkenorm` summerer arbeidsdagene mandag–fredag. Helligdag, halvdag og firma-fri senker normen for sin dag. `ukenorm.ts:2` viser hit. |
+| [til-fabel-amarkussen-2026-08-20.md:60–70](../../redesign/til-fabel-amarkussen-2026-08-20.md) § 1.3 | Kunden: «Standard arbeidstid er 40 timer. Det kan ikke føres overtid dersom det er færre timer.» Grensen er firmaets. |
+| [8-besvart-arkiv-2.md](8-besvart-arkiv-2.md) B52 A | Firmaets ukenorm gjelder for alle. |
+
+⚠️ **Funn:**
+- Arbeidsmiljøloven er ikke nevnt ved ukenormen noe sted i docs. Det samme gjelder gjennomsnittsberegning av
+  arbeidstid (skift og turnus). Docs nevner loven bare for pausen (§ 10-9, `pauseBeregning.ts:25`), lønnsartene
+  for overtid (§ 10-6, `timer.md:191–192`) og kontrolltiltak (kap. 9).
+- Kommentaren i `ukenorm.ts:2–7` viser til designnotat § D1 og sier mandag–fredag, men har ingen henvisning til
+  lovnormen eller V16. Koderen legger inn henvisningen i H1a. Fabel endrer ikke kode.
+
 - **B79 ja:** normen er 0 lørdag, søndag og helligdag som standard. Firmaet kan sette lørdag eller søndag som
   arbeidsdag med egen norm. En helligdag er en dag firmakalenderen har som helligdag.
 - **B80 ja:** firmaet setter tidsrom pr. dagtype med lønnsarten som foreslås. Dagssiden foreslår delingen etter
@@ -382,9 +412,10 @@ Ingen regel endrer en ført linje, og ingen regel hindrer lagring eller attester
   og til kan ikke deles ved klokkeslett og får forslaget som i dag.
 - **I attesteringen:** normmerket måles mot dagens norm. Lørdag, søndag og helligdag får merket «Helg» eller
   «Helligdag» (B58 A). Gult merke når den førte lønnsarten avviker fra forslaget, med forslaget i klartekst.
-- **I uka:** ukenormen er summen av normen for de sju dagene. En uke med én helligdag mandag–fredag får ukenorm
-  30 t (retter HO3). En uke med én halvdag på 4 t får 34 t, og en uke med én firma-fri dag 30 t (B86 ja). Arbeid
-  på lørdag og søndag teller i ukesummen.
+- **I uka** (Kenneth 2026-12-06, over): ukenormen er summen av dagens norm mandag–fredag og stiger aldri over
+  firmaets ukenorm. En uke med én helligdag mandag–fredag får ukenorm 30 t (retter HO3). En uke med én halvdag
+  på 4 t får 34 t, og en uke med én firma-fri dag 30 t (B86 ja). Lørdag og søndag er aldri med i ukenormen,
+  heller ikke når firmaet har satt dem som arbeidsdag. Arbeid på lørdag og søndag teller i ukesummen.
 - **Fravær:** taket for fravær leser hverdagsnormen, som i dag, så «Bevegelig helligdag» kan føres som før.
   Fravær på en dag med norm 0 teller 0 i ukesummen, fordi fravær bare fyller opp til dagens norm (`OG`,
   `fravaerINorm`).
@@ -446,7 +477,7 @@ migrering.
 - **Før bestilling:** Kenneth leverer avtaleteksten. Fabel fyller ut tabellen over (verdi 1–10) med henvisning
   til teksten, og Kenneth godkjenner tabellen. Da kan T1 bestilles.
 
-**Migreringen** (én, i H1a; Kenneth kjører den på test og så i prod):
+**Migreringen** (én, i H1a; Kenneth kjører den på test og så i prod). **Bestilt:** Kenneth 2026-12-06 «Ja, bestill H1a»; skjemaet godkjent av orkestrator 2026-12-06 som w1 la det fram (to tabeller, ingen backfill, ekte Restrict-FK til lønnsart):
 
 - **Pakke:** `packages/db-timer`. Lønnsartene står der (HO15), og tidsrommene peker på en lønnsart. Tabeller for
   en firmamodul skal ikke inn i `packages/db`.
@@ -477,8 +508,9 @@ migrering.
   rettes, så de sier det koden gjør. Svaret får to
   nye felt: dagtypen og dagens norm. **Feltet `dagsnorm` står uendret** og er fortsatt hverdagsnormen, så appen og
   dagskortet får det samme som i dag (HO14).
-- **`ukenorm.ts`** (`:71–84`): summerer sju dager med dagens norm. Kommentaren om helligdag (`:13–14`, `:67–68`)
-  blir sann. Halvdag og firma-fri følger med, fordi dagens norm tar dem (B86 ja).
+- **`ukenorm.ts`** (`:71–84`): summerer mandag–fredag med dagens norm, som i dag fem dager. Lørdag og søndag
+  tas aldri med (Kenneth 2026-12-06). Kommentaren om helligdag (`:13–14`, `:67–68`) blir sann. Kommentaren øverst
+  får henvisning til lovnormen (V16) og til del L. Halvdag og firma-fri følger med, fordi dagens norm tar dem (B86 ja).
 - **B86 i H1a, ikke egen leveranse** (målt mot develop @ `3feb05ba`): halvdag og firma-fri er to grener til i
   samme oppslag og samme regel som helligdagen. Ukenormen, normmerket og forslaget får dem uten egen kode. Egen
   leveranse etter H1a ville gått gjennom `AR`, `ukenorm.ts`, `D` og testene en gang til, og gitt en deploy til.
@@ -492,7 +524,7 @@ migrering.
   og bunnlinja bruker dagens norm. En lørdag med 10,0 t foreslås som overtid i sin helhet, med firmaets
   overtidsart. Koderen leverer skjermbilde av en dag med norm 0 før kode.
 - **Innstillingssiden** (ny del etter arbeidstiden, `:949`): «Lørdag er arbeidsdag» og «Søndag er arbeidsdag»,
-  hver med avkrysning og norm i timer. Ny rute for å lese og lagre, bare for firmaadministrator, med firmaet fra
+  hver med avkrysning og norm i timer. Fjernes haken, slettes raden for dagtypen (tom = norm 0); ingen ekstra kolonne (skjemasvar 2026-12-06). Ny rute for å lese og lagre, bare for firmaadministrator, med firmaet fra
   økta.
 - **Attesteringen** (`MT`, `AT`): normmerket mot dagens norm, og merket «Helg» eller «Helligdag» (flyttet fra
   A5).
@@ -583,6 +615,7 @@ merget og tabellen fra avtaleteksten er godkjent. H1d på web bestilles etter H1
 | H1a | Lørdag med 10,0 t: forslaget er 10,0 t overtid, og attesteringen viser «+10,0 t» og «Helg». |
 | H1a | Lørdag satt som arbeidsdag med norm 5,0 t: 5,0 t ordinært og resten overtid. |
 | H1a | En uke med helligdag på en torsdag har ukenorm 30,0 t. En uke uten helligdag har 37,5 t. |
+| H1a | Lørdag satt som arbeidsdag med norm 7,5 t og 7,5 t arbeid: ukenormen er 37,5 t, ikke 45,0 t (runde 43). En uke der fredag ikke er arbeidet og lørdag har 7,5 t, har ukesum 37,5 t mot ukenorm 37,5 t. |
 | H1a | Ukjent norm gir fortsatt ingen forslag og ikke noe normmerke. Kjent norm 0 gir forslag. |
 | H1a | Feltet `dagsnorm` i svaret er likt før og etter, også på en lørdag. Dagskort-modus får samme forslag som før (vakt-test). |
 | H1a | Fravær kan føres på en helligdag som før. Fravær på en dag med norm 0 teller 0 i ukesummen. |

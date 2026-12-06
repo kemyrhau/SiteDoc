@@ -8,9 +8,20 @@ bygget, står i del A2 under, målt mot develop @ `0305eeb4`. Hva som er deploye
 Bestilt av Kenneth 2026-11-22: «nå føler jeg at vi
 har kontroll på timeregistrering -> la fabel planlegge attestering.» Kenneth har svart på B50–B62 (§ 8.27)
 og på B53 og B79–B85 (2026-11-24, § 8.28) og B65–B67, B86 og B87 (2026-11-24, § 8.29) og B88 (2026-11-24, § 8.30). Svarene er ført inn under
-og merket med spørsmålets nummer. Ingen spørsmål er åpne.
+og merket med spørsmålets nummer. B125 (attesteringslista, under) er åpen.
 Del A–K er bare web og rører ikke dagssiden. Unntakene står i del L: H1a, H1b og H1d rører dagssiden, og H1m og
 H1d rører appen. Dagskort-modus endres bare i H1d (B87 ja).
+
+🔴 **Åpent punkt — attesteringslista (Kenneth 2026-12-06, ordrett, B125):**
+- «Uka så langt · man. 30.11., tir. 01.12., ons. 02.12., tor. 03.12., fre. 04.12. mangler -> dette er tullete å
+  legge inn i en overskriftsrad»
+- «jeg skal attestere 50 ansatte en uke -> hvor lang blir en slik liste?»
+- «hva er viktig ved attestering? -> det er å avdekke avvik»
+- «jeg skal ikke ha en total endring -> for så å få endret noe jeg ikke kommenterer her. Alt skal sees på i
+  sammenheng.»
+
+Ingen løsning er vedtatt. Fabels forslag, med radtall for 50 ansatte målt i koden, står i
+[8-apne-sporsmal.md § 8.31](8-apne-sporsmal.md) (B125). Det endrer bare ukelinja. Ingen kode er bestilt.
 
 ![Uka — to måter å ordne attesteringen på](../skisser-web-timeforing/v22-uke.png)
 
@@ -323,7 +334,7 @@ Målt mot develop @ `9533908f` (lest, ikke kjørt):
 | ~~**D1**~~ | ⚠️ **Utgått 2026-11-23 (B70 ja).** Vinduet «Del opp» med kort A og kort B bygges ikke. «Del opp» med begge kortene åpne går i D2a–D2f (§ 4.16 del G). | — | Konflikten mellom kort (del I: varselet, sperren i attesteringen og vakten på serveren) er leveranse KF1 (B65–B67 A). |
 | **KF1** | **Konflikt varsles og godtas ved attestantens retting** (B65 A, B66 A, B67 A, B88 ja, del I). Attestantens rettinger av klokkeslett (✎, «Rett reisen», «✎ Rediger jobben», «Del opp») lagres med overlapp mot et kort han ikke kan rette, og viser konflikten; arbeiderens føring beholder sperren. Overlapp mot et kort han kan rette, også kort A og kort B i paret og etter at paret er lukket, avvises; serveren avgjør det av attesteringsretten (`attesteringsOmfang`, `dagsseddel.ts:318` @ `ec303c15`). Sperre og merket «Konflikt» i attesteringen, tredje vakt på serveren. Ingen varsling til den andre attestanten. | `D` (`rettRadFelt`, `redigerSedelRader`, `delJobb`, attesteringslista, `attesterRader`, `attester`), `TV`, `ATL`, `AT`, `MT`, de tre rettevinduene, i18n, hjelpeteksten. Ingen migrering. Ikke `apps/mobile`. | Etter D2a. Før bestilling: tallet på dager med overlapp som venter på attestering i test og prod (OV6). Regel 10 i gaten. |
 | **U1** | **Timer etter underprosjekt** (del K): filter, gruppering og eksport i rapporten. Rapporten åpnes også for prosjektlederen, avgrenset til prosjektene hans (B84 ja). | `rapport.ts` (vakten og utvalget i fem ruter), `timerDetaljRader.ts`, rapportsiden og plassen dens i menyen, `timer-rapport-eksport.ts`, i18n, hjelpeteksten. Ingen migrering. | **Kan bestilles.** Egen sak, uavhengig av A1–A5. Koderen leverer løsning før kode. Regel 10 i gaten: tilgang på tvers av prosjekter og grunnlag for lønn og faktura. |
-| **H1a** | **Norm pr. dagtype** (B79 ja, del L): norm 0 lørdag, søndag og helligdag som standard, egen norm for lørdag og søndag som firmaet setter, halvdag med kalenderens timer og firma-fri med norm 0 (B86 ja), ukenorm mandag–søndag, og merket «Helg» / «Helligdag». | `packages/db-timer` (**én migrering, Kenneth**), `packages/shared`, `AR`, `D`, `OG`, innstillingssiden, `AT`, `MT`, i18n, hjelpeteksten | **Kan bestilles** (A4 er merget). Migreringen venter på Kenneths ja til skjemaet. Regel 10 i gaten. |
+| **H1a** | **Norm pr. dagtype** (B79 ja, del L): norm 0 lørdag, søndag og helligdag som standard, egen norm for lørdag og søndag som firmaet setter, halvdag med kalenderens timer og firma-fri med norm 0 (B86 ja), ukenorm som summen av dagens norm mandag–fredag som aldri stiger over firmaets ukenorm (lørdags- og søndagsnormen virker bare på dagen, Kenneth 2026-12-06, del L), og merket «Helg» / «Helligdag». | `packages/db-timer` (**én migrering, Kenneth**), `packages/shared`, `AR`, `D`, `OG`, innstillingssiden, `AT`, `MT`, i18n, hjelpeteksten | **Kan bestilles** (A4 er merget). Migreringen venter på Kenneths ja til skjemaet. Regel 10 i gaten. |
 | **H1b** | **Tidsrom og forslag** (B80 ja, del L): firmaet setter tidsrom pr. dagtype med lønnsart, og dagssiden i prosjektkort-modus foreslår delingen etter klokkeslett. | `packages/shared`, `D` (`lagreJobbTid`), ny rute for reglene, innstillingssiden, dagssiden, i18n, hjelpeteksten | Etter H1a. Regel 10 i gaten. |
 | **H1c** | **Gult ved avvik fra forslaget** (B80 ja, del L) i attesteringen. | `packages/shared`, `D`, `MT`, `AT`, i18n, hjelpeteksten | Etter H1b og A1. |
 | **H1m** | **Appen regner likt** (del L). | `apps/mobile` | ⏸ Venter på web (§ 8.13). Krever OTA. |
