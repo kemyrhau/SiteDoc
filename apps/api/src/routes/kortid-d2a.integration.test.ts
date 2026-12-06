@@ -8,6 +8,39 @@ import { dagsseddelRouter } from "./timer/dagsseddel";
 import { vareforbrukRouter } from "./vareforbruk";
 import { rapportRouter } from "./timer/rapport";
 
+// Kenneth 2026-12-06 («-> krev beskrivelse» · vare uten timerad: «nei» · «ja/nei -> flytt varen
+// først»): i dagskort-firma avvises det som før gikk; vakter ment for prosjektkort måles der.
+async function iProsjektkortFirma<T>(org: string, fn: () => Promise<T>): Promise<T> {
+  const foer = await prisma.organizationSetting.findUnique({ where: { organizationId: org } });
+  await prisma.organizationSetting.upsert({
+    where: { organizationId: org },
+    create: { organizationId: org, timerRegistreringsmodus: "prosjektkort" },
+    update: { timerRegistreringsmodus: "prosjektkort" },
+  });
+  try {
+    return await fn();
+  } finally {
+    if (foer) {
+      await prisma.organizationSetting.update({
+        where: { organizationId: org },
+        data: { timerRegistreringsmodus: foer.timerRegistreringsmodus },
+      });
+    } else {
+      await prisma.organizationSetting.deleteMany({ where: { organizationId: org } });
+    }
+  }
+}
+/** i18n-nøkkelen en avvisning bærer (`nokkelFeil`), eller null når kallet gikk. */
+async function feilNokkelAv(p: Promise<unknown>): Promise<string | null> {
+  try {
+    await p;
+    return null;
+  } catch (e) {
+    return (e as { cause?: { feilNokkel?: string } }).cause?.feilNokkel ?? "ukjent";
+  }
+}
+
+
 /**
  * Ordre d2a (prosjektkort-kortid-spec.md § 12.6.1) — attesteringens grunnlag mot EKTE
  * Postgres (lokal sandkasse, aldri test/prod).
@@ -765,7 +798,32 @@ describe("T58 — redigerSedelRader beholder koblingene", () => {
     expect((await historikkFor(sid)).map((h) => h.originalRadId)).toEqual([t1]);
   });
 
-  it("slettet timerad med døgn-maskin og vare: koblingene nulles, peker aldri på en rad som ikke finnes", async () => {
+  it("dagskort-firma: slettet timerad med vare avvises (`timer.feil.timeradHarVare`); raden og koblingen står", async () => {
+    const sid = await nySedel();
+    const t1 = await timerRad(sid, { fra: "07:00", til: "11:00", timer: 4 });
+    const t2 = await timerRad(sid, { fra: "12:00", til: "15:00", timer: 3 });
+    const v = await vareRad(sid, { sheetTimerId: t2 });
+    const r1 = await prismaTimer.sheetTimer.findUniqueOrThrow({ where: { id: t1 } });
+    const svar = dag().redigerSedelRader({
+      sheetId: sid,
+      nyeRader: {
+        timer: [
+          {
+            originalId: t1, projectId: r1.projectId, lonnsartId: r1.lonnsartId!, aktivitetId: r1.aktivitetId!,
+            fraTid: r1.fraTid, tilTid: r1.tilTid, timer: Number(r1.timer), pauseMin: r1.pauseMin,
+          },
+        ],
+        tillegg: [],
+        maskin: [],
+      },
+    });
+    expect(await feilNokkelAv(svar)).toBe("timer.feil.timeradHarVare");
+    expect(await prismaTimer.sheetTimer.count({ where: { id: t2 } })).toBe(1);
+    expect((await prismaVarelager.vareforbruk.findUniqueOrThrow({ where: { id: v } })).sheetTimerId).toBe(t2);
+  });
+
+  it("prosjektkort-firma: slettet timerad med døgn-maskin og vare: koblingene nulles, peker aldri på en rad som ikke finnes", async () => {
+   await iProsjektkortFirma(ORG, async () => {
     const sid = await nySedel();
     const t1 = await timerRad(sid, { fra: "07:00", til: "11:00", timer: 4 });
     const t2 = await timerRad(sid, { fra: "12:00", til: "15:00", timer: 3 });
@@ -795,6 +853,7 @@ describe("T58 — redigerSedelRader beholder koblingene", () => {
     expect(await prismaTimer.sheetTimer.findUnique({ where: { id: t2 } })).toBeNull();
     expect((await prismaTimer.sheetMachine.findUniqueOrThrow({ where: { id: m } })).sheetTimerId).toBeNull();
     expect((await prismaVarelager.vareforbruk.findUniqueOrThrow({ where: { id: v } })).sheetTimerId).toBeNull();
+   });
   });
 });
 

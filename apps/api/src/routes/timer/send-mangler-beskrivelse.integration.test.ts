@@ -192,9 +192,14 @@ describe("§ 8.22 L2 — «Send dagen» sperres når en jobb mangler beskrivelse
     expect(await status(sheetId)).toBe("sent");
   });
 
-  it("vakt dagskort-firma: jobb uten beskrivelse → sendt som før", async () => {
+  // Kenneth 2026-12-06: «Web og server krever ikke beskrivelse i dagskort-modus, mens telefonen
+  // gjør det. -> krev beskrivelse». Den gamle vakten («sendt som før») er snudd.
+  it("dagskort-firma: jobb uten beskrivelse → avvist med `timer.feil.manglerBeskrivelseSend`, dagen står", async () => {
     const sheetId = await sedelMedJobb(ORG_DK, P_DK, ORD_DK, AKT_DK, "2026-11-05");
-    await dag().send({ id: sheetId });
-    expect(await status(sheetId)).toBe("sent");
+    const nokkel = await dag()
+      .send({ id: sheetId })
+      .then(() => null, (e: { cause?: { feilNokkel?: string } }) => e.cause?.feilNokkel ?? "ukjent");
+    expect(nokkel).toBe("timer.feil.manglerBeskrivelseSend");
+    expect(await status(sheetId)).not.toBe("sent");
   });
 });

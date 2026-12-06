@@ -6,6 +6,39 @@ import { prismaMaskin } from "@sitedoc/db-maskin";
 import { prismaVarelager } from "@sitedoc/db-varelager";
 import { dagsseddelRouter } from "./timer/dagsseddel";
 
+// Kenneth 2026-12-06 («-> krev beskrivelse» · vare uten timerad: «nei» · «ja/nei -> flytt varen
+// først»): i dagskort-firma avvises det som før gikk; vakter ment for prosjektkort måles der.
+async function iProsjektkortFirma<T>(org: string, fn: () => Promise<T>): Promise<T> {
+  const foer = await prisma.organizationSetting.findUnique({ where: { organizationId: org } });
+  await prisma.organizationSetting.upsert({
+    where: { organizationId: org },
+    create: { organizationId: org, timerRegistreringsmodus: "prosjektkort" },
+    update: { timerRegistreringsmodus: "prosjektkort" },
+  });
+  try {
+    return await fn();
+  } finally {
+    if (foer) {
+      await prisma.organizationSetting.update({
+        where: { organizationId: org },
+        data: { timerRegistreringsmodus: foer.timerRegistreringsmodus },
+      });
+    } else {
+      await prisma.organizationSetting.deleteMany({ where: { organizationId: org } });
+    }
+  }
+}
+/** i18n-nøkkelen en avvisning bærer (`nokkelFeil`), eller null når kallet gikk. */
+async function feilNokkelAv(p: Promise<unknown>): Promise<string | null> {
+  try {
+    await p;
+    return null;
+  } catch (e) {
+    return (e as { cause?: { feilNokkel?: string } }).cause?.feilNokkel ?? "ukjent";
+  }
+}
+
+
 /**
  * Ordre d2c-1 (prosjektkort-kortid-spec.md § 12.6, «Sperren ved føring») — kobling
  * og sperre når arbeideren fører på PC, mot EKTE Postgres (lokal sandkasse).
@@ -380,20 +413,36 @@ describe("fjernTimerRad — bekreftelse når maskiner står på raden", () => {
     expect(await prismaTimer.sheetMachine.count({ where: { id: m } })).toBe(1);
   });
 
-  it("med bekreftelse: raden og time-maskinen slettes; døgn-maskin og vare blir stående uten kobling", async () => {
+  it("prosjektkort-firma, med bekreftelse: raden og time-maskinen slettes; døgn-maskin og vare blir stående uten kobling", async () => {
+   await iProsjektkortFirma(ORG, async () => {
     const sid = await nySedel();
     const t = await timerRad(sid);
     const mTime = await maskinRad(sid, { sheetTimerId: t });
     const mDoegn = await maskinRad(sid, { vehicleId: M_DOEGN, sheetTimerId: t });
     const v = await vareRad(sid, t);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await dag().fjernTimerRad({ id: t, slettMaskiner: true } as any);
+    await dag().fjernTimerRad({ id: t, slettMaskiner: true });
     expect(await prismaTimer.sheetTimer.count({ where: { id: t } })).toBe(0);
     expect(await prismaTimer.sheetMachine.count({ where: { id: mTime } })).toBe(0);
     const doegn = await prismaTimer.sheetMachine.findUniqueOrThrow({ where: { id: mDoegn } });
     expect(doegn.sheetTimerId).toBeNull();
     const vare = await prismaVarelager.vareforbruk.findUniqueOrThrow({ where: { id: v } });
     expect(vare.sheetTimerId).toBeNull();
+   });
+  });
+
+  it("dagskort-firma: uten `slettVarer` avvises (`timer.feil.timeradHarVare`); med «Ja, slett» går vare med raden, døgn-maskin står uten kobling", async () => {
+    const sid = await nySedel();
+    const t = await timerRad(sid);
+    const mTime = await maskinRad(sid, { sheetTimerId: t });
+    const mDoegn = await maskinRad(sid, { vehicleId: M_DOEGN, sheetTimerId: t });
+    const v = await vareRad(sid, t);
+    expect(await feilNokkelAv(dag().fjernTimerRad({ id: t, slettMaskiner: true }))).toBe("timer.feil.timeradHarVare");
+    expect(await prismaTimer.sheetTimer.count({ where: { id: t } })).toBe(1);
+    await dag().fjernTimerRad({ id: t, slettMaskiner: true, slettVarer: true });
+    expect(await prismaTimer.sheetTimer.count({ where: { id: t } })).toBe(0);
+    expect(await prismaTimer.sheetMachine.count({ where: { id: mTime } })).toBe(0);
+    expect((await prismaTimer.sheetMachine.findUniqueOrThrow({ where: { id: mDoegn } })).sheetTimerId).toBeNull();
+    expect(await prismaVarelager.vareforbruk.count({ where: { id: v } })).toBe(0);
   });
 
   it("bare døgn-maskin på raden: slettes uten bekreftelse, maskinen står uten kobling", async () => {

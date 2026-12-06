@@ -8,6 +8,39 @@ import { dagsseddelRouter } from "./timer/dagsseddel";
 import { vareforbrukRouter } from "./vareforbruk";
 import { sikreKortId } from "../services/timer/kortId";
 
+// Kenneth 2026-12-06 («-> krev beskrivelse» · vare uten timerad: «nei» · «ja/nei -> flytt varen
+// først»): i dagskort-firma avvises det som før gikk; vakter ment for prosjektkort måles der.
+async function iProsjektkortFirma<T>(org: string, fn: () => Promise<T>): Promise<T> {
+  const foer = await prisma.organizationSetting.findUnique({ where: { organizationId: org } });
+  await prisma.organizationSetting.upsert({
+    where: { organizationId: org },
+    create: { organizationId: org, timerRegistreringsmodus: "prosjektkort" },
+    update: { timerRegistreringsmodus: "prosjektkort" },
+  });
+  try {
+    return await fn();
+  } finally {
+    if (foer) {
+      await prisma.organizationSetting.update({
+        where: { organizationId: org },
+        data: { timerRegistreringsmodus: foer.timerRegistreringsmodus },
+      });
+    } else {
+      await prisma.organizationSetting.deleteMany({ where: { organizationId: org } });
+    }
+  }
+}
+/** i18n-nøkkelen en avvisning bærer (`nokkelFeil`), eller null når kallet gikk. */
+async function feilNokkelAv(p: Promise<unknown>): Promise<string | null> {
+  try {
+    await p;
+    return null;
+  } catch (e) {
+    return (e as { cause?: { feilNokkel?: string } }).cause?.feilNokkel ?? "ukjent";
+  }
+}
+
+
 /**
  * Runde 7 timer. Kenneth 2026-11-27: «Ja, arv timeraden» + «vi må kunne dele opp et
  * underprosjekt til det opprinnelige og til et annet underprosjekt …» («2 ja»: deling på
@@ -290,12 +323,19 @@ describe("VAKTTEST 2026-11-28 (Kenneth: Godkjent steg 1–3 i testpanelet, runde
     await expect(nyVare(o, { sheetTimerId: o.rP2, krevTimerad: true })).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 
-  it("uten krevTimerad (telefonens kø) → lagres uten timerad med eget underprosjekt, som før", async () => {
+  it("dagskort-firma: uten timerad (telefonens kø) → avvist med `vareforbruk.timeradPaakrevd`", async () => {
+    const o = await oppsett();
+    expect(await feilNokkelAv(nyVare(o, { sheetTimerId: null }))).toBe("vareforbruk.timeradPaakrevd");
+  });
+
+  it("prosjektkort-firma: uten krevTimerad (telefonens kø) → lagres uten timerad med eget underprosjekt, som før", async () => {
+   await iProsjektkortFirma(ORG, async () => {
     const o = await oppsett();
     const v = await nyVare(o, { sheetTimerId: null });
     const lagret = await vareRad(v.id);
     expect(lagret.sheetTimerId).toBeNull();
     expect(lagret.externalCostObjectId).toBe(ECO_2);
+   });
   });
 });
 
