@@ -1879,3 +1879,43 @@ describe("Dagskort-modus punkt 4 — dagssiden: gruppen heter «Uten prosjekt»,
     expect(side).not.toContain("timer.detalj.utenProsjekt");
   });
 });
+
+// RETUR runde 44 steg 4 (Kenneth 2026-12-06: «kost og losji på kursraden eller på kursreisen»; grå
+// knapp uten forklaring er et hull, runde 43): kursreisen føres via «Annet sted» uten prosjekt.
+describe("VAKTTEST 2026-12-06 (Kenneth: «kost og losji på kursraden eller på kursreisen») — kursreise «Annet sted» uten prosjekt", () => {
+  afterEach(cleanup);
+  const kursreise = (feilNokler: string[] = []) => {
+    const d = rendre({ internt: true, modus: "dagskort", feilNokler });
+    fireEvent.click(knapp(d, "timer.reiseKort.annetSted"));
+    fireEvent.change(within(d).getByLabelText("timer.reiseKort.oppmotested"), { target: { value: "narvik" } });
+    fireEvent.change(within(d).getByLabelText("timer.reiseKort.annetStedFelt"), { target: { value: "Oslo kurs" } });
+    fireEvent.change(within(d).getByLabelText("timer.felt.prosjekt"), { target: { value: "" } });
+    return d;
+  };
+
+  it("uten tider: Lagre er grå, og grunnen står i vinduet (ikke bare i tooltip)", () => {
+    const d = kursreise();
+    expect(lagreKnapp(d).disabled).toBe(true);
+    expect(within(d).getByTestId("reise-lagre-sperre").textContent).toBe("timer.reiseKort.sperre.fyllStartSlutt");
+  });
+
+  it("utfylt vindu gir aktiv Lagre, og reisen lagres uten prosjekt", async () => {
+    const d = kursreise();
+    fireEvent.change(start(d), { target: { value: "05:00" } });
+    fireEvent.change(slutt(d), { target: { value: "07:00" } });
+    expect(within(d).queryByTestId("reise-lagre-sperre")?.textContent ?? null).toBeNull();
+    expect(lagreKnapp(d).disabled).toBe(false);
+    expect(within(d).queryByTestId("reise-lagre-sperre")).toBeNull();
+    const input = (await lagre(d))!;
+    expect(input).toMatchObject({ erReise: true, projectId: null, byggeplassId: null, fraTid: "05:00", tilTid: "07:00", reiseOppmotestedId: "narvik" });
+    expect((input.reiseRegel as { annetSted?: unknown }).annetSted).toEqual({ sted: "Oslo kurs" });
+  });
+
+  it("reiseregelen har feilet: Start og Slutt står likevel, og grunnen står i vinduet", () => {
+    const d = kursreise(["oppmotested.hentMatriseForFirma"]);
+    expect(start(d)).toBeTruthy();
+    expect(slutt(d)).toBeTruthy();
+    expect(lagreKnapp(d).disabled).toBe(true);
+    expect(within(d).getByTestId("reise-lagre-sperre").textContent).toBe("sperret.reiseRegelFeilet");
+  });
+});

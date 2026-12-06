@@ -897,6 +897,9 @@ export function ReiseKort({
             ? t("sperret.beskrivelse")
             : "";
 
+  // RETUR runde 44 steg 4: primærknappen («Lagre» eller «Før som reisetid likevel») er sperret.
+  const primaerSperret = underTerskel ? !kanForeLikevel && !lagrerNy : !kanLagre && !lagrerNy && !oppdater.isPending;
+
   // O19: felt som gjelder hele reisen — endres de på en delt rad, spør «Lagre» om den andre delen.
   const beskrivelseEndret = !!redigering && (beskrivelse.trim() || null) !== (redigering.beskrivelse?.trim() || null);
   const ecoEndret = !!redigering && ecoId !== redigering.externalCostObjectId;
@@ -1602,7 +1605,10 @@ export function ReiseKort({
             {t(resultat.utenKjoretid === "utenByggeplass" ? "timer.reiseKort.utenByggeplass" : "timer.reiseKort.utenKjoretid")}
           </p>
         )}
+        {/* RETUR runde 44 steg 4: «Annet sted» har ingen kjøretid å vente på — arbeideren skriver
+            tiden selv, så feltene står også mens reiseregelen laster eller har feilet (sperren sier hvorfor). */}
         {(redigering ||
+          erAnnetSted ||
           (regelStatus === "klar" &&
             sperre !== "byggeplassPeriode" &&
             sperre !== "manglerKjoretid")) && (
@@ -1970,6 +1976,14 @@ export function ReiseKort({
         )}
 
         {feil && <p className="text-sm text-red-600">{feil}</p>}
+        {/* RETUR runde 44 steg 4 (Kenneth: grå knapp uten forklaring er et hull): grunnen står i
+            vinduet, ikke bare i knappens tooltip. Grå, ikke rød: O22 krever at «oppmøtested ikke valgt»
+            aldri gir rød sperre. */}
+        {primaerSperret && forklaring && (
+          <p data-testid="reise-lagre-sperre" className="text-right text-xs text-gray-600">
+            {forklaring}
+          </p>
+        )}
         <div className="flex justify-end gap-3 pt-2">
           <Button type="button" variant="secondary" onClick={onLukk}>
             {t("handling.avbryt")}
