@@ -841,3 +841,22 @@ describe("RETUR (c2) — én mal og dynamisk bredde i prosjektkortet og dagskort
     }
   });
 });
+
+describe("VAKTTEST 2026-12-06 (Kenneth: «dersom vi har begrensede valg på et timekort, da må vi forklare hva som mangler») — kort i paret", () => {
+  afterEach(cleanup);
+  it("kort B med bare reise: «+ Maskin»/«+ Vare» forklares der lenkene ville stått", () => {
+    rendre("dagskort", "draft", [], true);
+    cleanup();
+    const s = h.data["timer.dagsseddel.hentMedId"] as { timer: Array<Record<string, unknown>> };
+    s.timer = s.timer.map((r) => (r.kortId === "k3" ? { ...r, erReise: true, reiseKilde: "manuell" } : r));
+    render(<Side />);
+    const boksB = document.querySelector('[data-dagskort-par-kort="k3"]') as HTMLElement;
+    expect(within(boksB).getByTestId("par-maskin-sperre").textContent).toBe("timer.sperre.maskinVareKreverTimer");
+    expect(within(boksB).queryByTestId("maskin")).toBeNull();
+  });
+  it("negativkontroll: kortene i paret har timerad → lenkene tilbys, ingen grunn", () => {
+    rendre("dagskort", "draft", [], true);
+    expect(document.querySelector('[data-testid="par-maskin-sperre"]')).toBeNull();
+    expect(document.querySelector('[data-testid="par-vare-sperre"]')).toBeNull();
+  });
+});

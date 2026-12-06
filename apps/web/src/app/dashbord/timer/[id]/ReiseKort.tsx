@@ -1,5 +1,6 @@
 "use client";
 
+import { SperreGrunn } from "@/components/timer/SperreGrunn";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
@@ -899,6 +900,22 @@ export function ReiseKort({
 
   // RETUR runde 44 steg 4: primærknappen («Lagre» eller «Før som reisetid likevel») er sperret.
   const primaerSperret = underTerskel ? !kanForeLikevel && !lagrerNy : !kanLagre && !lagrerNy && !oppdater.isPending;
+  // Kenneth 2026-12-06 (grunnregel 7: «forklare hva som mangler i utfyllingen»): sperrene uten egen
+  // tekst over (ingen tid, reisen ikke regnet ut, delt reise uten spor) får likevel en grunn.
+  const restGrunn = t(
+    reiseRestGrunnNokkel({ fraTid: tid.fraTid, tilTid: tid.tilTid, timer: tid.timer, utenProsjektMidnatt, regelStatus }),
+  );
+  const forklaringVist = vistSperreGrunn(forklaring, primaerSperret && !overforingMut.isPending, restGrunn);
+  const flyttGrunnVist = flyttGrunn ?? restGrunn;
+  // «Lagre oppmøtested» grå: grunnen står ved knappen.
+  const oppmoteGrunn = oppmoteSperreGrunn({
+    kontorKall: !!kontorKall,
+    kanLagre: kanLagreOppmotested,
+    lagrer: overforingMut.isPending,
+    sperret: !!(sperre || tidSperre),
+    velgKontor: manglerKontor ? t("timer.reiseKort.sperre.velgKontor") : null,
+    kontorSperreTekst: kontorSperreTekst ?? null,
+  });
 
   // O19: felt som gjelder hele reisen — endres de på en delt rad, spør «Lagre» om den andre delen.
   const beskrivelseEndret = !!redigering && (beskrivelse.trim() || null) !== (redigering.beskrivelse?.trim() || null);
@@ -1916,9 +1933,9 @@ export function ReiseKort({
           </div>
         )}
         {/* RETUR 1 R2-1: flytt-knappen er grå — årsaken står under den. */}
-        {!redigering && !sperre && tidSperre && kantFlytt && !kanFlytt && flyttGrunn && (
+        {!redigering && !sperre && tidSperre && kantFlytt && !kanFlytt && (
           <p data-testid="reise-flytt-sperre" className="text-xs font-medium text-red-700">
-            {flyttGrunn}
+            {flyttGrunnVist}
           </p>
         )}
         {!redigering && !sperre && !tidSperre && (kontorSperreTekst || manglerKontor) && (
@@ -1979,11 +1996,12 @@ export function ReiseKort({
         {/* RETUR runde 44 steg 4 (Kenneth: grå knapp uten forklaring er et hull): grunnen står i
             vinduet, ikke bare i knappens tooltip. Grå, ikke rød: O22 krever at «oppmøtested ikke valgt»
             aldri gir rød sperre. */}
-        {primaerSperret && forklaring && (
+        {primaerSperret && forklaringVist && (
           <p data-testid="reise-lagre-sperre" className="text-right text-xs text-gray-600">
-            {forklaring}
+            {forklaringVist}
           </p>
         )}
+        <SperreGrunn testId="oppmote-lagre-sperre" grunn={oppmoteGrunn} />
         <div className="flex justify-end gap-3 pt-2">
           <Button type="button" variant="secondary" onClick={onLukk}>
             {t("handling.avbryt")}
@@ -1996,14 +2014,14 @@ export function ReiseKort({
                   {t("timer.reiseKort.lagreOppmotested")}
                 </Button>
               )}
-              <KnappMedForklaring sperret={!kanForeLikevel && !lagrerNy} forklaring={forklaring}>
+              <KnappMedForklaring sperret={!kanForeLikevel && !lagrerNy} forklaring={forklaringVist}>
                 <Button type="button" onClick={trykkForeLikevel} disabled={!kanForeLikevel || tilfoy.isPending}>
                   {lagrerNy || overforingMut.isPending ? t("handling.lagrer") : t("timer.reiseKort.forSomReisetidLikevel")}
                 </Button>
               </KnappMedForklaring>
             </>
           ) : (
-            <KnappMedForklaring sperret={!kanLagre && !lagrerNy && !oppdater.isPending} forklaring={forklaring}>
+            <KnappMedForklaring sperret={!kanLagre && !lagrerNy && !oppdater.isPending} forklaring={forklaringVist}>
               <Button type="button" onClick={trykkLagre} disabled={!kanLagre || lagrerNy || oppdater.isPending}>
                 {lagrerNy || overforingMut.isPending || oppdater.isPending ? t("handling.lagrer") : t("handling.lagre")}
               </Button>
@@ -2062,4 +2080,40 @@ export function ReiseKort({
       )}
     </Modal>
   );
+}
+
+/**
+ * Kenneth 2026-12-06 (grunnregel 7: «forklare hva som mangler i utfyllingen»): sperrene i
+ * reisevinduet uten egen tekst (ingen tid, reisen ikke regnet ut) får likevel en grunn.
+ */
+export function reiseRestGrunnNokkel(o: {
+  fraTid: string | null | undefined;
+  tilTid: string | null | undefined;
+  timer: number;
+  utenProsjektMidnatt: boolean;
+  regelStatus: string;
+}): string {
+  if (o.fraTid && o.tilTid && o.timer <= 0) return "timer.sperre.reiseNullTimer";
+  if (o.utenProsjektMidnatt) return "timer.reiseKort.sperre.utenProsjektMidnatt";
+  if (o.regelStatus === "feilet") return "sperret.reiseRegelFeilet";
+  if (o.regelStatus === "laster") return "sperret.reiseRegelLaster";
+  return "timer.sperre.reiseIkkeBeregnet";
+}
+
+/** En grå knapp viser alltid en grunn: den spesifikke, ellers restgrunnen. Aktiv knapp: ingen. */
+export function vistSperreGrunn(forklaring: string, sperret: boolean, restGrunn: string): string {
+  return forklaring || (sperret ? restGrunn : "");
+}
+
+/** «Lagre oppmøtested» grå → grunnen ved knappen (velg kontor, ellers kontorets sperretekst). */
+export function oppmoteSperreGrunn(o: {
+  kontorKall: boolean;
+  kanLagre: boolean;
+  lagrer: boolean;
+  sperret: boolean;
+  velgKontor: string | null;
+  kontorSperreTekst: string | null;
+}): string | null {
+  if (!o.kontorKall || o.kanLagre || o.lagrer || !o.sperret) return null;
+  return o.velgKontor ?? o.kontorSperreTekst;
 }

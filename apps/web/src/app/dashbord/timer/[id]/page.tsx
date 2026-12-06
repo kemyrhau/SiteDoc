@@ -2201,7 +2201,8 @@ export default function DagsseddelDetaljSide() {
       )}
 
       {/* + Legg til prosjekt */}
-      {!prosjektkortModus && erRedigerbar && ledigeProsjekter.length > 0 && (
+      {/* Kenneth 2026-12-06 (grunnregel 7): knappen som ikke tilbys, forklares — samme JSX-plass. */}
+      {!prosjektkortModus && erRedigerbar && (ledigeProsjekter.length > 0 ? (
         <div className="mb-6">
           <Button
             variant="secondary"
@@ -2211,7 +2212,14 @@ export default function DagsseddelDetaljSide() {
             {t("timer.leggTilProsjekt")}
           </Button>
         </div>
-      )}
+      ) : (
+        <SperreGrunn
+          venstre
+          klasse="mb-6"
+          testId="legg-til-prosjekt-sperre"
+          grunn={prosjekterForVelger.length > 0 ? t("timer.sperre.alleProsjekterPaaDagen") : t("timer.sperre.ingenProsjekter")}
+        />
+      ))}
 
       {/* Topp-sum — tre-veis trafikklys relativt til dagsnorm (paritet m/ mobil
           SummeringsBanner). Rund KUN for farge (nærmeste 15 min, T.5-konsistent);
@@ -3139,6 +3147,10 @@ function ProsjektkortSamleside({
                   <button type="button" onClick={() => onLeggTil(jobb)} className={lenke}>
                     {t("timer.prosjektkort.leggTil")}
                   </button>
+                  {/* Kenneth 2026-12-06 (grunnregel 7): «+ Maskin»/«+ Vare» som ikke tilbys, forklares. */}
+                  {!harArbeid && (
+                    <SperreGrunn venstre testId="maskin-vare-sperre" grunn={t("timer.sperre.maskinVareKreverTimer")} />
+                  )}
                 </div>
               )}
               {erRedigerbar && !skjema && varelagerLenkeFirmaId && (
@@ -5290,6 +5302,11 @@ function DagskortParKort({
     tillegg.some((r) => r.attestertStatus === "attestert");
   const lenke = (tekst: string, onKlikk: ((j: JobbKontekst) => void) | null | undefined, testId: string) =>
     jobb && onKlikk && !laast ? <KortLeggTil tekst={tekst} onKlikk={() => onKlikk(jobb)} testId={testId} /> : null;
+  // Der lenken ellers ville stått, men kortet ikke har timer: grunnen i stedet (grunnregel 7).
+  const utenArbeidGrunn = (onKlikk: ((j: JobbKontekst) => void) | null | undefined, testId: string) =>
+    jobb && onKlikk && !laast ? (
+      <SperreGrunn venstre testId={`par-${testId}-sperre`} grunn={t("timer.sperre.maskinVareKreverTimer")} />
+    ) : null;
   const hodeBotte: EcoBucket = {
     ecoId: jobb?.ecoId ?? timer[0]?.externalCostObjectId ?? null,
     kortB: rolle === "b" ? kortId : null,
@@ -5338,11 +5355,12 @@ function DagskortParKort({
       </KortRad>
       <KortRad nr={KORT_RADER.maskiner} navn={etikett("maskiner")}>
         {maskin.length > 0 ? lister({ maskin }) : <KortTom />}
-        {harArbeid && lenke(t("timer.prosjektkort.nyMaskin"), leggTil?.maskin, "maskin")}
+        {/* Kenneth 2026-12-06 (grunnregel 7): lenken som ikke tilbys, forklares — samme JSX-plass. */}
+        {harArbeid ? lenke(t("timer.prosjektkort.nyMaskin"), leggTil?.maskin, "maskin") : utenArbeidGrunn(leggTil?.maskin, "maskin")}
       </KortRad>
       <KortRad nr={KORT_RADER.varer} navn={etikett("varer")}>
         {varer.length > 0 ? lister({ varer }) : <KortTom />}
-        {harArbeid && lenke(t("timer.prosjektkort.nyVareKort"), leggTil?.vare, "vare")}
+        {harArbeid ? lenke(t("timer.prosjektkort.nyVareKort"), leggTil?.vare, "vare") : utenArbeidGrunn(leggTil?.vare, "vare")}
       </KortRad>
       <KortRad nr={KORT_RADER.tillegg} navn={etikett("tillegg")}>
         {tillegg.length > 0 ? lister({ tillegg }) : <KortTom />}
@@ -6855,6 +6873,19 @@ function TimerRadDialog({
               </option>
             ))}
           </SokbarNedtrekk>
+          {/* Kenneth 2026-12-06 (grunnregel 7): et låst prosjektfelt sier hvorfor (sist i blokka). */}
+          <SperreGrunn
+            venstre
+            klasse="mt-1"
+            testId="prosjekt-laast"
+            grunn={
+              prosjektApent || (!rad && !laastProsjekt)
+                ? null
+                : rad && rad.projectId === null && !rad.erReise
+                  ? t("timer.sperre.prosjektFravaer")
+                  : t("timer.sperre.prosjektKort")
+            }
+          />
         </div>)}
         {!(jobb && !rad) && (
           <RadByggeplassFelt
@@ -6958,7 +6989,7 @@ function TimerRadDialog({
             Vises når dag > 5,5 t OG raden krysser lunsjvinduet. Huket = raden
             bærer dagens pause (timetallet er trukket). Deaktivert når en annen
             rad alt bærer (kun-én-pr.-dag; flytt ved å fjerne krysset der først). */}
-        {visPauseRad && (
+        {visPauseRad && (<>
           <button
             type="button"
             onClick={toggleMatpause}
@@ -6983,7 +7014,15 @@ function TimerRadDialog({
                 : t("timer.matpause.trukketUmerket")}
             </span>
           </button>
-        )}
+          {/* Kenneth 2026-12-06 (grunnregel 7): grå matpause-knapp forklares synlig, ikke bare i title.
+              Samme JSX-plass som knappen, så id-ene under står. */}
+          <SperreGrunn
+            venstre
+            klasse="mt-1"
+            testId="matpause-sperre"
+            grunn={radPauseMin === 0 && annenRadBaerer ? t("timer.sperre.matpauseAnnenRad") : null}
+          />
+        </>)}
         {/* O5 B: ingen knapp — en opplysning om hvordan raden lagres (begge modi, 2026-11-28). */}
         {autoOvertid && (
           <p className="text-sm text-gray-600" data-testid="overtid-ved-lagring">
@@ -9105,6 +9144,9 @@ function MaskinRadDialog({
             )}
           </div>
         </div>)}
+        {/* Kenneth 2026-12-06 (grunnregel 7): låste maskinfelt og varelinjer med hake forklares
+            (sist i fieldset, så id-ene under står). */}
+        <SperreGrunn venstre testId="maskin-lagret-sperre" grunn={maskinLagret ? t("timer.sperre.maskinLagret") : null} />
         </fieldset>
         {vare && !rad && !jobb && (
           <div className="space-y-2">

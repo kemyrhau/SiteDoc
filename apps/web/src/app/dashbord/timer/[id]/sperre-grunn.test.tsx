@@ -272,3 +272,45 @@ describe("VAKTTEST 2026-12-06 — prosjektkort", () => {
     for (const p of alleGrunner()) expect((p.textContent ?? "").length).toBeGreaterThan(0);
   });
 });
+
+describe("VAKTTEST 2026-12-06 — resten av sperrene (ORDRE «ta resten av sperrene»)", () => {
+  it("«+ Legg til prosjekt» skjult: alle prosjektene står alt på dagen → grunnen står der knappen ville stått", () => {
+    rendre();
+    expect(grunn("legg-til-prosjekt-sperre")).toBe("timer.sperre.alleProsjekterPaaDagen");
+    expect(knappMedTekst("timer.leggTilProsjekt")).toBeUndefined();
+  });
+  it("negativkontroll: et ledig prosjekt finnes → knappen tilbys, ingen grunn", () => {
+    rendre({ data: { "prosjekt.hentForTimer": [{ id: "p1", name: "Skole", internalProjectNumber: "2041" }, { id: "p2", name: "Hall", internalProjectNumber: "2050" }] } });
+    expect(grunn("legg-til-prosjekt-sperre")).toBeNull();
+  });
+
+  it("prosjektkort: kort med bare reise → «+ Maskin»/«+ Vare» forklares", () => {
+    const timer = DAG7_SEDEL.timer.map((r) => (r.kortId === "k2" ? { ...r, erReise: true, reiseKilde: "manuell" } : r));
+    rendre({ modus: "prosjektkort", sedel: { timer } });
+    fireEvent.click(kortKnapp("TILL-001"));
+    expect(grunn("maskin-vare-sperre")).toBe("timer.sperre.maskinVareKreverTimer");
+  });
+  it("negativkontroll: kortet har timerad → «+ Maskin» tilbys, ingen grunn", () => {
+    rendre({ modus: "prosjektkort" });
+    fireEvent.click(kortKnapp("TILL-001"));
+    expect(grunn("maskin-vare-sperre")).toBeNull();
+    expect(knappMedTekst("timer.prosjektkort.nyMaskin")).toBeDefined();
+  });
+
+  it("timeradvinduet: en annen rad bærer matpausen → grunnen står synlig ved den grå avkrysningen", () => {
+    rendre();
+    fireEvent.click(Array.from(document.querySelectorAll("button")).find((b) => b.textContent?.includes("timer.detalj.tilfoyTimer"))!);
+    const [fra, til] = Array.from(dialog().querySelectorAll('input[type="time"]'));
+    fireEvent.change(fra!, { target: { value: "11:00" } });
+    fireEvent.change(til!, { target: { value: "13:00" } });
+    expect(grunn("matpause-sperre")).toBe("timer.sperre.matpauseAnnenRad");
+  });
+  it("negativkontroll: ingen annen rad bærer pausen → ingen matpause-grunn", () => {
+    rendre({ sedel: { timer: DAG7_SEDEL.timer.map((r) => ({ ...r, pauseMin: 0 })) } });
+    fireEvent.click(Array.from(document.querySelectorAll("button")).find((b) => b.textContent?.includes("timer.detalj.tilfoyTimer"))!);
+    const [fra, til] = Array.from(dialog().querySelectorAll('input[type="time"]'));
+    fireEvent.change(fra!, { target: { value: "11:00" } });
+    fireEvent.change(til!, { target: { value: "13:00" } });
+    expect(grunn("matpause-sperre")).toBeNull();
+  });
+});
