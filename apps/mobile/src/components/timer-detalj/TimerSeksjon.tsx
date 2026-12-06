@@ -81,6 +81,7 @@ import {
   grupperLinjeLonnsarter,
 } from "../../utils/linjeLonnsart";
 import type {
+  TilleggRad,
   TimerRad,
   Lonnsart,
   Aktivitet,
@@ -103,6 +104,7 @@ import {
 import { ProsjektFelt } from "./ProsjektVelger";
 import { autoOvertidVedLagring, radensOvertid } from "./autoOvertidVedLagring";
 import { FraTilTidFelt } from "./FraTilTidFelt";
+import { sporSlettTimeradMedTillegg } from "./slettTimeradMedTillegg";
 import { VelgerFelt } from "./VelgerFelt";
 import { TastaturTekstInput, type TastaturLagre } from "./TastaturFerdig";
 import { EquipmentVelgerModal, EnhetVelgerModal } from "./MaskinSeksjon";
@@ -181,6 +183,11 @@ interface TimerSeksjonProps {
   /** Dagskort (svar 3, 2026-12-06): antall varer på raden — > 0 sperrer slettingen. Prosjektkortet
    *  sender den ikke (uendret). */
   radHarVare?: (radId: string) => number;
+  /** Kenneth 2026-12-06 («Sletter du jobben, spør modalen om tillegget skal slettes eller flyttes,
+   *  som for vare»): tilleggene på raden (dagskortet). Prosjektkortet sender den ikke (uendret). */
+  radHarTillegg?: (radId: string) => TilleggRad[];
+  /** «Flytt tillegget først»: åpner tillegget i tilleggsvinduet. */
+  onFlyttTillegg?: (tilleggRadId: string) => void;
   onEndret: () => void;
 }
 
@@ -218,6 +225,8 @@ export function TimerSeksjon({
   dagsnormTimer = null,
   aapneRad = null,
   radHarVare,
+  radHarTillegg,
+  onFlyttTillegg,
   onEndret,
 }: TimerSeksjonProps) {
   const { t } = useTranslation();
@@ -451,6 +460,14 @@ export function TimerSeksjon({
         Alert.alert(t("timer.feil.timeradHarVare", { antall: antallVarer }));
         return;
       }
+      // Kenneth 2026-12-06 («Sletter du jobben, spør modalen om tillegget skal slettes eller
+      // flyttes, som for vare»): tilleggene på raden navngis — «Ja, slett» / «Nei» / «Flytt
+      // tillegget først». Ingen stille frakobling. Skrivingen bor i `slettTimeradMedTillegg.ts`.
+      const tillegg = radHarTillegg?.(radId) ?? [];
+      if (tillegg.length > 0) {
+        sporSlettTimeradMedTillegg({ t, sheetId, radId, tillegg, onFlyttTillegg, onEndret });
+        return;
+      }
       const db = hentDatabase();
       if (!db) return;
       // V19.9.1 (B'-3): kopier radens server_versjon inn i tombstonen FØR slettingen
@@ -480,7 +497,7 @@ export function TimerSeksjon({
       });
       onEndret();
     },
-    [onEndret, sheetId, radHarVare, t],
+    [onEndret, sheetId, radHarVare, radHarTillegg, onFlyttTillegg, t],
   );
 
   return (

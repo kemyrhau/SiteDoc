@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { View, Text, Pressable } from "react-native";
 import Animated, {
   FadeIn,
@@ -99,6 +99,14 @@ export function ProsjektGruppe({
     () => (varer ? (radId: string) => varer.filter((v) => v.sheetTimerId === radId).length : undefined),
     [varer],
   );
+  // Kenneth 2026-12-06 («Sletter du jobben, spør modalen om tillegget skal slettes eller flyttes,
+  // som for vare»): tilleggene på hver timerad, og «Flytt tillegget først» åpner tillegget.
+  const radHarTillegg = useCallback(
+    (radId: string) => tilleggRader.filter((x) => x.sheetTimerId === radId),
+    [tilleggRader],
+  );
+  const [flyttTilleggId, setFlyttTilleggId] = useState<string | null>(null);
+  const nullstillFlytt = useCallback(() => setFlyttTilleggId(null), []);
   const prosjekt = useMemo(() => finnProsjektLokalt(projectId), [projectId]);
   // U1: v2 gruppe-header kan kollapses (skjuler ECO-bukets, beholder sum).
   const [kollapset, setKollapset] = useState(false);
@@ -215,6 +223,8 @@ export function ProsjektGruppe({
               maskinRader={bucket.maskin}
               aapneRad={aapneRad}
               radHarVare={radHarVare}
+              radHarTillegg={radHarTillegg}
+              onFlyttTillegg={setFlyttTilleggId}
               onEndret={onEndret}
             />
           ))}
@@ -229,6 +239,10 @@ export function ProsjektGruppe({
         rader={tilleggRader}
         redigerbar={redigerbar}
         onEndret={onEndret}
+        timerader={alleTimerRader}
+        sedelProjectId={sedelProjectId}
+        aapneRadId={flyttTilleggId}
+        onAapnet={nullstillFlytt}
       />
       {/* U4: Utlegg per-prosjekt — egen bærer (SheetUtlegg), ordning utledet
           per prosjekt+kategori. Ligger etter Tillegg (to kataloger, to bærere). */}
@@ -273,6 +287,8 @@ function EcoBucket({
   maskinRader,
   aapneRad,
   radHarVare,
+  radHarTillegg,
+  onFlyttTillegg,
   onEndret,
 }: {
   sheetId: string;
@@ -296,6 +312,8 @@ function EcoBucket({
   maskinRader: MaskinRad[];
   aapneRad: { id: string; n: number } | null;
   radHarVare: ((radId: string) => number) | undefined;
+  radHarTillegg: (radId: string) => TilleggRad[];
+  onFlyttTillegg: (tilleggRadId: string) => void;
   onEndret: () => void;
 }) {
   const { t } = useTranslation();
@@ -395,6 +413,8 @@ function EcoBucket({
         dagsnormTimer={dagsnormTimer}
         aapneRad={aapneRad}
         radHarVare={radHarVare}
+        radHarTillegg={radHarTillegg}
+        onFlyttTillegg={onFlyttTillegg}
         onEndret={onEndret}
       />
 

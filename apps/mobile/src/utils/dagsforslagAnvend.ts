@@ -371,9 +371,23 @@ export function anvendDagsforslag(
         },
       };
     };
+    // Kenneth 2026-12-06 («Et tillegg som hører til et prosjekt, kan ikke stå uten jobb»): lønns-
+    // tillegget føres mot en timerad i prosjektet på dagen — kortets, arbeid før reise, den siste.
+    // Uten timerad på prosjektet (bare tillegg den dagen) lagres det som før, uten kobling.
+    const timeradFor = (sheetId: string, projectId: string, kortId: string | undefined): string | null => {
+      const rader = db
+        .select({ id: sheetTimerLocal.id, projectId: sheetTimerLocal.projectId, kortId: sheetTimerLocal.kortId, erReise: sheetTimerLocal.erReise, fraTid: sheetTimerLocal.fraTid })
+        .from(sheetTimerLocal)
+        .where(eq(sheetTimerLocal.dagsseddelId, sheetId))
+        .all()
+        .filter((r) => r.projectId === projectId)
+        .sort((a, b) => Number(!!a.erReise) - Number(!!b.erReise) || (b.fraTid ?? "").localeCompare(a.fraTid ?? ""));
+      return (kortId ? rader.find((r) => r.kortId === kortId) : undefined)?.id ?? rader[0]?.id ?? null;
+    };
     for (const l of lonnUtlegg.tillegg) {
       const { sheetId, felt } = plassering(l);
-      skrivLonnstillegg(db, sheetId, { ...l, ...felt }, ctx.naa());
+      const sheetTimerId = timeradFor(sheetId, l.projectId, "kortId" in felt ? felt.kortId : undefined);
+      skrivLonnstillegg(db, sheetId, { ...l, ...felt, ...(sheetTimerId ? { sheetTimerId } : {}) }, ctx.naa());
     }
     for (const u of lonnUtlegg.utlegg) {
       const { sheetId, felt } = plassering(u);
