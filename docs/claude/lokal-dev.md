@@ -288,6 +288,8 @@ Forbud:
 
 **Unntak, for eksempel å lese en PDF:** agenten melder det i `agentNaa` før den åpner noe. Den lukker fanen etterpå, og Kenneths fane er aktiv igjen før steget meldes ferdig.
 
+**Vakt (Kenneth 2026-12-06, «hvorfor går ikke trykk i testpanel til testagenten?»):** Start steg skriver bare `venter_agent` i runde-fila, og en inaktiv agentsesjon ser det ikke. Hver gang agenten setter `venter_kenneth`, starter den derfor en vakt i bakgrunnen (Bash `run_in_background`, løkke på runde-fila) som avslutter seg selv og vekker agenten når et steg står `venter_agent`. Det går alltid én vakt mens runden er aktiv, og `agentNaa` sier «Venter på Start steg (vakt kjører)».
+
 Regelen gjentas i hver ordre og nudge til testagenten (fast linje «Fane-regelen: lokal-dev.md § 7 — kun aktiv, valgt fane»).
 
 ## Historikk
