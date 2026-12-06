@@ -13823,6 +13823,9 @@ export const dagsseddelRouter = router({
           timer: s.timer.map((t) => ({
             id: t.id,
             projectId: t.projectId,
+            // Fraværskortet (spec § 11.3): uten feltet faller telefonen tilbake til sedelens
+            // prosjekt (`""`) og lagrer en rad uten prosjekt som prosjektrad (målt 2026-12-06).
+            utenProsjekt: t.utenProsjekt,
             // V19.9.1 (A'-6): radversjonen (ISO-ms) så mobilen lagrer server_versjon
             // og sender den tilbake i syncBatch. Forslagsrader tas ALDRI med (M15).
             updatedAt: t.updatedAt.toISOString(),
@@ -14257,6 +14260,10 @@ export const dagsseddelRouter = router({
               });
               continue;
             }
+            // ORDRE mobil synk (a) (Kenneth 2026-12-06 «dersom vi har begrensede valg på et timekort, da
+            // må vi forklare hva som mangler»): serverens status er kjent fra her — også avvisningene
+            // før statusovergangen (prosjekt) bærer den, så telefonen ikke står med «Sendt».
+            serverStatusFoer = eksisterende.status as DagsseddelStatus;
             // Server-wins: hvis server har accepted, klient kan ikke endre
             if (eksisterende.status === "accepted") {
               resultater.push({
@@ -14614,6 +14621,7 @@ export const dagsseddelRouter = router({
               resultat: "avvist",
               feilmelding:
                 "En rad mangler prosjekt — velg prosjekt på hver rad før innsending",
+              serverStatus: serverStatusFoer,
             });
             continue;
           }

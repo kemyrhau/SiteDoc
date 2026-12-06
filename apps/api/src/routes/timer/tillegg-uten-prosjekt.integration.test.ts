@@ -397,6 +397,29 @@ describe("VAKTTEST 2026-11-29 (vedtak punkt 10: attesteres av sedelens attestant
 });
 
 describe("VAKTTEST 2026-11-29 (Kenneth: «direkte valg, som for reise») — andre veier beholder raden uten prosjekt", () => {
+  // VAKTTEST ORDRE mobil synk (a) (Kenneth 2026-12-06 «dersom vi har begrensede valg på et timekort, da
+  // må vi forklare hva som mangler»): testagenten (Kari 06.12) — en sending med en rad uten prosjekt
+  // (og uten `utenProsjekt`) ble avvist uten serverens status, så telefonen sto med «Sendt» mens
+  // serveren hadde kladd. Avvisningen bærer nå `serverStatus`, som de andre avvisningene (M1).
+  it("syncBatch: sending med rad uten prosjekt avvises med serverens status (kladd), ikke uten", async () => {
+    const sid = await nySedel();
+    const sedel = await prismaTimer.dailySheet.findUniqueOrThrow({ where: { id: sid } });
+    const svar = await dag().syncBatch({
+      sedler: [{
+        clientUuid: sedel.clientUuid, aktivitetId: AKT, dato: sedel.dato.toISOString().slice(0, 10),
+        status: "sent", pauseMin: 0,
+        timer: [{ id: randomUUID(), lonnsartId: ORD, aktivitetId: AKT, timer: 1, fraTid: "08:00", tilTid: "09:00", pauseMin: 0 }],
+        tillegg: [], maskiner: [], utlegg: [],
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      } as any],
+    });
+    const r = svar.resultater[0] as { resultat: string; feilmelding?: string; serverStatus?: string | null };
+    expect(r.resultat).toBe("avvist");
+    expect(r.feilmelding).toContain("mangler prosjekt");
+    expect(r.serverStatus).toBe("draft");
+    expect((await prismaTimer.dailySheet.findUniqueOrThrow({ where: { id: sid } })).status).toBe("draft");
+  });
+
   it("syncBatch: telefonen sender tillegget tilbake med sedelens prosjekt → står uten prosjekt", async () => {
     const sid = await nySedel();
     const tl = { id: await raUten(sid) }; // 2026-12-06: lagret tillegg (eldre, uten timerad) står ved synk
