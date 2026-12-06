@@ -3,7 +3,7 @@ name: mobil-timer-status
 description: Status for timeføringen på telefonen mot web 2026-12-04 — tapte vedtak (Kenneths ord som ikke står i vedtaksfila), vindu for vindu web · mobil · plan · vedtak, forslag fra den nye koden og spørsmål til Kenneth. Bare Timer-modulen.
 sist_verifisert_mot_kode: 2026-12-04 (develop @ `e52add58`; lest, ikke kjørt; svar og vedtak rettet etter develop @ `28a27c12`)
 eier: fabel — orkestrator fører vedtakene i vedtak-timer-web.md
-status: 🟡 2026-12-04 — leveranse på Kenneths ordre 2026-12-03 («Be fabel ta en statusoppdatering. hvor står koden nå -> be fabel oppdatere sin plan»), avgrenset til Timer-modulen («be fabel fokusere på timer modulen»). Rettet samme dag etter Kenneths svar 2026-12-04 (S1–S5 besvart, grunnregel 5; S8 besvart samme dag). Ingenting er bestilt.
+status: 🟡 2026-12-04 — leveranse på Kenneths ordre 2026-12-03 («Be fabel ta en statusoppdatering. hvor står koden nå -> be fabel oppdatere sin plan»), avgrenset til Timer-modulen («be fabel fokusere på timer modulen»). Rettet samme dag etter Kenneths svar 2026-12-04 (S1–S5 besvart, grunnregel 5; S8 besvart samme dag). S7 lukket 2026-12-06 (avgjort 2026-12-04 etter grunnregel 2, merget `7622293e`). Ingenting er bestilt.
 ---
 
 # Timeføring på telefonen — status mot web (2026-12-04)
@@ -113,8 +113,8 @@ Kilder: orkestrators transkript `20399ade-…jsonl`, også meldinger lagt i kø 
 | 22 | Pause | Fritt tall ≥ 0; serveren har ingen øvre grense (`pauseMin` `min(0)`) | Steg 15 min, høyst 120 (`PAUSE_STEG`, `PAUSE_MAKS` i `BD`) | F1 (§ 6) | § Fra og Til pkt 4: tallfelt som web, 30 min fra 4 t etter start (S2) | 🔴 |
 | 23 | ±15/±60 og datobytte | Datobytte beholder en pause brukeren har endret (`pauseManueltEndret`, `timer/ny/page.tsx`) | Nullstiller alle rettinger for alle datoer: Fra/Til, pause, overtid, lønnsart pr. linje, fjerninger (`perDato: undefined` i `BD`) | — | Grunnregel 2 | 🔴 |
 | 24 | Overtid og lønnsart pr. linje | Auto-deling i timeradvinduet | Lønnsart pr. linje, «Overtid fra» ±, nivåknapper; linje uten lønnsart sperrer Bekreft (`manglerLonnsart`) | — | — | 🟢 mer kontroll for arbeideren |
-| 25 | GPS-reise | — | Kan rettes og angres, men ikke fjernes; søppelkassa bare på overføring | G2 | K12(a) i `timer-gps-lag3-4-spec.md` mot Kenneth 2026-11-21 | ❓ → **S7** |
-| 26 | «+ Reise» | — | Bare manuell modus; en GPS-dag uten foreslått reise må føre den etter lagring | — | — | ❓ (følger S7) |
+| 25 | GPS-reise | — | Kan rettes og angres, men ikke fjernes; søppelkassa bare på overføring | G2 | K12(a) i `timer-gps-lag3-4-spec.md` mot Kenneth 2026-11-21 | ✅ S7 besvart (vedtak § Telefonplanen pkt 6), merget `7622293e` |
+| 26 | «+ Reise» | — | Bare manuell modus; en GPS-dag uten foreslått reise må føre den etter lagring | — | — | ✅ S7 besvart: «+ Reise» står også på GPS-dagen, merget `7622293e` |
 | 27 | Sendt dag (R33-P) | — | [Gjenåpne sedelen] / [Start likevel] / [Avbryt]; [Gjenåpne og lagre timene]; [Vent på retur] / [Avslutt dag uten timer] (`sendtDag.ts`) | MS1, MS8 | § Dagen som ikke kan avsluttes ✅ | ✅ |
 | 28 | «Fortsett senere» | — | Lagrer utkast lokalt (`prosjektkort_utkast_local`) | MS7, F1 | § Fra og Til pkt 2: meldingen og knappen ut, utkastet beholdes (S1, S1b) | 🔴 knappen står · ✅ utkastet |
 
@@ -167,15 +167,6 @@ og stilles ikke.
 | S4 | Beskrivelse i dagskort-modus | **Besvart 2026-12-04:** kreves i begge moduser på web og telefon. Vedtak § Beskrivelse på timeraden. Leveranse W-BESK |
 | S5 | Tomt kort 1 når et senere kort har tekst | **Besvart 2026-12-04:** «følg web». Vedtak § Beskrivelse pkt 2. Leveranse M4 |
 | S6 | Forklaringslinje på stengt kort også på web | **Avgjort:** web endres ikke (grunnregel 5: web skjuler knappene). Telefonens linje står som vedtatt (§ Retur av dag pkt 6); den gir samme resultat som web, bare med forklaring |
+| S7 | Bekreft dag: reise foreslått av GPS-dagen | **Avgjort 2026-12-04 etter grunnregel 2** («Bruker bestemmer registrering -> programmet bestemmer ingen ting -> vi kun foreslår»): en GPS-reise kan fjernes (med angre), og «+ Reise» står også på GPS-dagen. K12(a) utgår. Vedtak § Telefonplanen pkt 6. ✅ Merget `7622293e` (F1–F6) |
 | S8 | «+ Fravær» i Bekreft dag i firma med dagskort-modus | **Besvart 2026-12-04 (nei til å skjule):** «Fravær kan føres i Bekreft dag i begge moduser, og dagskortet bør da få det samme.» Vedtak § Dagskort-modus pkt 6. Leveranse D1-F (telefonen; web fører ikke fravær) |
 
-Web har ikke Bekreft dag, GPS-forslag eller fravær. S7 har derfor ikke noe svar fra web og står åpen.
-
-**S7 — Bekreft dag: reise foreslått av GPS-dagen**
-- Vedtak: ingen av Kenneth. K12(a) i `timer-gps-lag3-4-spec.md` («reise er regel, ikke valg») er tatt ved gate (grunnregel 1: ikke hjemmel). Nærmeste ord: Kenneth 2026-11-21, «hvem vet best hva som er reise? er det programmet eller bruker?» (vedtak § Reisevinduet, om reisetid eller arbeidstid under terskel).
-- Kode i dag: `BD` (søppelkasse bare på overføring, `KjedeLinje`); «+ Reise» bare i manuell modus.
-- I dag: arbeideren kan rette tidene på en GPS-reise, men ikke fjerne den eller legge til en reise før dagen er lagret.
-- Svarer du ja: en GPS-reise kan fjernes (med angre), og «+ Reise» står også på GPS-dagen.
-- Forsvinner: K12(a).
-- Svarer du nei: som i dag; reisen fjernes på dagen etter lagring.
-- Anbefaling: ja. Det følger grunnregel 2.

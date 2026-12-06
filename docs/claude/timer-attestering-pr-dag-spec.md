@@ -3,7 +3,7 @@ name: timer-attestering-pr-dag-spec
 description: Spesifikasjon for B118 — attestering pr. dag i stedet for pr. kort og utvalg, og attesteringsrekkefølge (prosjektleder → lønnsansvarlig) som firmainnstilling. Måler dagens kode (web, API, telefon, eksport), beskriver modellen Kenneth satte 2026-12-06, gir tre alternativer med skisser og rangert anbefaling, og spørsmål til Kenneth.
 sist_verifisert_mot_kode: 2026-12-06
 eier: fabel (plan-eier) — orkestrator gater, Kenneth vedtar
-status: 🟡 spec, ikke bestilt. Venter på Kenneths svar på S1–S4 nederst
+status: 🟢 vedtatt 2026-12-06 (Kenneth «Som anbefalt» på S1–S4 = S1 ja, S2 B, S3 «Attestert», S4 ja). Ordre gitt til o13: leveranse 1 (A), så leveranse 2 (B). Ikke bygget
 ---
 
 # B118 — attestering pr. dag og attesteringsrekkefølge
@@ -11,6 +11,7 @@ status: 🟡 spec, ikke bestilt. Venter på Kenneths svar på S1–S4 nederst
 > **Hjemmel:**
 > - Kenneth 2026-12-02 (B118, `BACKLOG.md:43-68`): «Vi skal attestere en dag, ikke kort for kort. vi kan ikke redigere et kort uten at vi risikerer å måtte røre et attestert kort».
 > - Kenneth 2026-12-06 (via orkestrator, `relay/inbox-fabel.md`): «vi må attestere pr dag-> en prosjektleder som attesterer sine prosjekter, får sine rader merket med godkjent. han ser også hele dagen samlet. Neste attestator får attesterte rader ferdig merket som godkjent -> men må attestere dagen sin også for egne prosjeter. Har vi en attesteringsrekkefølge? -> bør vi ha det? 1. prosjektleder attesterer 2. Lønnsansvarlig attesterer -> bør vi ha dette som en firmainstilling?»
+> - Kenneth 2026-12-06: «Som anbefalt» på S1–S4 (§ 8), via orkestrator (`relay/inbox-fabel.md`, «VEDTAK — B118 S1–S4»).
 > - Kenneth 2026-12-06: «prosjektlederen er i samme firma som arbeidstaker og attestering av arbeideresn timer må sess i sin helhet» (`vedtak-timer-web.md` § Dagsvisningen pkt 8).
 >
 > **Målt:** `origin/develop` @ `af2d8a2a`, 2026-12-06, bare lesing. «Koden gjør» er lest i koden.
@@ -27,7 +28,7 @@ status: 🟡 spec, ikke bestilt. Venter på Kenneths svar på S1–S4 nederst
   - På web kan man attestere ett kort («✓ Attester kort») og et utvalg av kort på tvers av dager («Attester utvalget»).
   - Telefonen krysser av pr. linje.
 - **Det som mangler:** en rekkefølge. I dag kan firma-admin attestere før prosjektlederen, og den som tar siste linje, gjør dagen attestert.
-- **Anbefaling:**
+- **Vedtatt (Kenneth 2026-12-06, «Som anbefalt»):**
   1. **Leveranse 1:** attestering pr. dag på web, server og telefon (alternativ A). Ingen migrering.
   2. **Leveranse 2:** firmainnstillingen «Rekkefølge for attestering» med «Ett trinn» som standard og «To trinn» som valg (alternativ B). Én additiv kolonne.
 
@@ -135,7 +136,7 @@ status: 🟡 spec, ikke bestilt. Venter på Kenneths svar på S1–S4 nederst
 | Hva er låst for arbeideren? | Hele den sendte dagen. Gjenåpning bare så lenge ingen linje er attestert | ✅ web og server. 🔴 `syncBatch` (ordre o13) |
 | Hva er låst for prosjektlederen etter attesteringen? | Lederen kan trekke tilbake sin egen attestering (↺) til dagen er attestert. Etter det kan bare lønnsansvarlig gjenåpne | 🟡 `gjenaapneRader` lar lederen også gjenåpne på en attestert dag (`:12640`). Dette rettes i leveranse 2 når firmaet har to trinn |
 
-**Ordet på merket:** Kenneth skrev «merket med godkjent». CLAUDE.md låser at attestering og godkjenning er to forskjellige ting: attestering gjelder lønn, godkjenning gjelder byggherrens kostnad (2026-04-26). Merket heter derfor «Attestert» i skissene. Se S3.
+**Ordet på merket:** Kenneth skrev «merket med godkjent». CLAUDE.md låser at attestering og godkjenning er to forskjellige ting: attestering gjelder lønn, godkjenning gjelder byggherrens kostnad (2026-04-26). Merket heter «Attestert» (S3, vedtatt 2026-12-06).
 
 ## 4. Alternativer
 
@@ -207,7 +208,7 @@ Skissene står side om side under, i bildeformat 1440 px.
 
 | # | Alternativ | Hvorfor |
 |---|---|---|
-| 1 | **B** (A som standard, to trinn som valg) | Gir Kenneths rekkefølge der firmaet har prosjektledere, uten å gi små firma et ekstra klikk. Én additiv kolonne. Kan bygges i to leveranser, A først |
+| 1 | **B** (A som standard, to trinn som valg) — **vedtatt 2026-12-06** | Gir Kenneths rekkefølge der firmaet har prosjektledere, uten å gi små firma et ekstra klikk. Én additiv kolonne. Kan bygges i to leveranser, A først |
 | 2 | A alene | Løser «pr. dag» uten migrering, men gir ingen rekkefølge. Firma-admin kan fortsatt attestere før prosjektlederen |
 | 3 | C | Samme rekkefølge for alle, men dobbelt klikk for små firma |
 
@@ -228,32 +229,18 @@ Skissene står side om side under, i bildeformat 1440 px.
   - I to trinn kan lønnsansvarlig rette alle kortene, så **en overlapp prosjektlederne godtok med varsel, blir en sperre i trinn 2**.
   - Det er riktig etter B88: den som kan rette, må rette. Men det betyr at lønnsansvarlig kan måtte returnere en dag begge prosjektlederne har attestert.
 
-## 7. Bestilling (når Kenneth har svart)
+## 7. Bestilling (ordre gitt til o13 2026-12-06: leveranse 1, så 2)
 
 | Leveranse | Innhold | Migrering | Gate |
 |---|---|---|---|
 | 1 | Pr. dag: kort-knappen ut, avkrysning pr. dag på web, «Attester dagen» på telefonen, test for «alle linjer → `accepted`» | Ingen | Kontrollør + testpanel (web) + simulator (telefon) |
 | 2 | Firmainnstilling «Rekkefølge for attestering», trinn 2, eksport og gjenåpning i to trinn, bytte av innstilling | `attesteringTrinn` (additiv) | Kontrollør + testpanel, og migrerings-gate |
 
-## 8. Spørsmål til Kenneth
+## 8. Vedtak (Kenneth 2026-12-06: «Som anbefalt»)
 
-**SPØRSMÅL S1 — Skal «✓ Attester kort» og «Attester utvalget» pr. jobb utgå, så det bare attesteres pr. dag på web og telefon?** Det gjelder skjermen «Attestering», fanen «Venter».
-- *Ja:* web har én knapp pr. dag og avkrysning pr. dag («Attester valgte dager»). Telefonen får «Attester dagen». Ingen kan attestere halve dagen.
-- *Nei:* knappene står. Dagen kan fortsatt stå delvis attestert pr. kort, slik B118 sier at den ikke skal.
-- **Anbefaling:** ja. Det er B118.
-
-**SPØRSMÅL S2 — Skal rekkefølgen «1. prosjektleder, 2. lønnsansvarlig» være en firmainnstilling med «Ett trinn» som standard (B), gjelde alle firma (C), eller ikke finnes (A)?**
-- *B:* firma med prosjektledere slår på «To trinn». Lønn ser timene først når lønnsansvarlig har attestert dagen. Små firma merker ingenting.
-- *C:* alle firma får to klikk pr. dag, også der samme person gjør begge deler.
-- *A:* ingen rekkefølge. Firma-admin kan attestere før prosjektlederen, som i dag.
-- **Anbefaling:** B.
-
-**SPØRSMÅL S3 — Skal merket hete «Attestert» (ikke «Godkjent»)?** Det gjelder merket på attesterte jobber i attesteringen, for prosjektleder og lønnsansvarlig.
-- *Ja:* «Attestert · Per 04.12», og «Godkjent» brukes bare for byggherrens godkjenning i dokumentflyt.
-- *Nei, «Godkjent»:* da står samme ord for to forskjellige ting, i strid med vedtaket 2026-04-26.
-- **Anbefaling:** «Attestert».
-
-**SPØRSMÅL S4 — Ved «To trinn»: skal lønnsansvarlig kunne attestere linjer prosjektlederen ikke har attestert ennå?** Det gjelder for eksempel når prosjektlederen er syk eller på ferie.
-- *Ja:* lønnsansvarlig kan ta hele dagen i ett klikk. Linjene merkes «Attestert · Lise», ikke «Prosjektleder». Lønn blir aldri stående og vente på én person.
-- *Nei:* «Attester dagen for lønn» er sperret til alle prosjektlederne har attestert. Rekkefølgen er sikker, men lønn kan stoppe opp.
-- **Anbefaling:** ja, fordi lønn må kunne kjøres.
+| # | Spørsmålet var | Svar | Hva det betyr |
+|---|---|---|---|
+| S1 | Skal «✓ Attester kort» og «Attester utvalget» pr. jobb utgå, så det bare attesteres pr. dag på web og telefon? | **Ja** | Web har én knapp pr. dag og avkrysning pr. dag («Attester valgte dager»). Telefonen får «Attester dagen». Ingen kan attestere halve dagen |
+| S2 | Rekkefølge som firmainnstilling (B), for alle firma (C) eller ingen (A)? | **B** | «Rekkefølge for attestering» i firmaoppsettet: «Ett trinn» (standard, som A) eller «To trinn» (prosjektleder, så lønnsansvarlig). Ved to trinn går timene til lønn først etter trinn 2 |
+| S3 | Skal merket hete «Attestert», ikke «Godkjent»? | **«Attestert»** | «Attestert · Per 04.12». «Godkjent» brukes bare om byggherrens godkjenning i dokumentflyt |
+| S4 | Ved to trinn: kan lønnsansvarlig attestere linjer prosjektlederen ikke har attestert ennå? | **Ja** | Lønnsansvarlig kan ta hele dagen i ett klikk. Linjene merkes med lønnsansvarliges navn, ikke «Prosjektleder». Lønn venter aldri på én person |

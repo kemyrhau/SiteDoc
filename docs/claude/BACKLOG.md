@@ -40,30 +40,18 @@ allerede har.**
 
 **Åpne spørsmål til drøfting:** (1) Oppmøtested ved begge trykk — er de trykkede tidene riktige (A), eller bekrefter posisjonen at normal dag er riktig og ekstratid er skift/kaffe (B)? (2) Overtid foreslås ikke lenger av seg selv — arbeideren må velge faktisk sluttid. (3) Gjelder for alle firma, eller firmainnstilling? (4) Motstrid med V5 i `timer-gps-helhetsplan.md` («normen følger ankomsten») må rettes ved vedtak.
 
-## 🟡 TIMER — ATTESTERING SKJER PR. DAG, KODEN ATTESTERER PR. RAD OG KORT (Kenneth 2026-12-02, B118, ikke bestilt)
+## 🟢 TIMER — ATTESTERING PR. DAG OG REKKEFØLGE (Kenneth 2026-12-02, B118; vedtatt 2026-12-06, bestilt)
 
 > **Kenneth 2026-12-02, ordrett:** *«arbeideren ser ale dager i en oversikt. en dag velges for å se detaljer. I Vi skal
 > attestere en dag, ikke kort for kort. vi kan ikke redigere et kort uten at vi risikerer å måtte røre et attestert
 > kort. mulig dette bryter med gjeldende kode. vi må da legge en retting til backlogg.»*
 
-**Målt @ `2fe0f717` (lest, ikke kjørt):** koden attesterer pr. rad. En dag kan derfor stå delvis attestert.
-- Server: `attesterRader` er hovedveien (T7-2b1, 2026-05-14), og dagen blir «accepted» først når alle rader er
-  attestert (`apps/api/src/routes/timer/dagsseddel.ts:11620-11632`). `returnerRader` (`:11832`) og `gjenaapneRader`
-  (`:12282`) virker også pr. rad. `attester` (`:12973`) og `returner` (`:13154`) er tynne innpakninger for dagen.
-- Web, attesteringen (`apps/web/src/components/attestering/AttesteringTabell.tsx`): «Attester kort» (`:445`),
-  «Gjenåpne kort» (`:473`, `:513`), «Attester dine prosjekter» (`:505`, attesterer bare radene på attestantens
-  prosjekter), «Attester utvalget» (hele jobber, `:323`, `:1170`) og «Attester dagen» (`:527`).
-- Telefon, attestantens visning: `attesterRader` (`apps/mobile/src/components/timer-attestering/AttesteringDetaljMobil.tsx:77, 141`)
-  og `returner` for hele dagen (`ReturnerModal.tsx`, R33-L del B).
-- Arbeideren: «Gjenåpne» gjelder hele dagen og avvises når én rad er attestert (`dagsseddel.ts:9740-9755`). Det står
-  (B118).
-
-**Rettingen:** én attestering pr. dag. Det rører kort- og radknappene på web og telefon og prosedyrene over.
-**Må avklares før bestilling:**
-- En dag med prosjekter der attestanten bare har rett på noen: i dag attesterer hen «sine prosjekter» og lar resten stå
-  til en annen.
-- Lønnsansvarlig: meldingen «står igjen for lønnsansvarlig» (`:505`).
-- Retur av én linje: `returnerRader`.
+**Spec:** [timer-attestering-pr-dag-spec.md](timer-attestering-pr-dag-spec.md) (målt @ `af2d8a2a`, skisser A/B/C).
+**Vedtak:** [vedtak-timer-web.md § Attestering pr. dag](vedtak-timer-web.md). Kenneth 2026-12-06 «Som anbefalt» på S1–S4:
+attestering pr. dag på web og telefon («Attester kort» og utvalg pr. jobb utgår), firmainnstilling «Ett trinn» (standard) /
+«To trinn» (prosjektleder → lønnsansvarlig), merket heter «Attestert», og lønnsansvarlig kan ta linjer prosjektlederen
+ikke har tatt.
+**Bestilt:** ordre o13, leveranse 1 (pr. dag, ingen migrering), så leveranse 2 (to trinn, `attesteringTrinn`).
 
 Se [mobil-timeforing-plan.md](mobil-timeforing-plan.md) § 10 (B118).
 

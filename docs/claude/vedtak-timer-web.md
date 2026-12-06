@@ -7,7 +7,7 @@ avhenger_av:
 
 # Vedtak — timer på web
 
-Hva timeføringen på web **skal** gjøre, vindu for vindu, med Kenneths ord. Reisevinduet, dagskort-modusens tilknytning og dagsvisningen i attesteringen er ført og står bare her. Tilknytningen gjelder også telefonen.
+Hva timeføringen på web **skal** gjøre, vindu for vindu, med Kenneths ord. Reisevinduet, dagskort-modusens tilknytning, dagsvisningen i attesteringen og attestering pr. dag er ført og står bare her. Tilknytningen gjelder også telefonen.
 De andre vinduene står i [web-timeforing-plan.md](web-timeforing-plan.md) til de føres hit på samme måte.
 
 ## Grunnregler
@@ -215,6 +215,23 @@ Kenneth 2026-11-27: «Varer under maskinen også i attesteringen. -> trengs ikke
 8. Prosjektlederen ser hele dagen i attesteringen, også rader på andre prosjekter, når lederen er i samme firma som arbeideren. Lederen attesterer bare sine prosjekters rader.
     Kenneth 2026-12-06: «dette er ok. prosjektlederen er i samme firma som arbeidstaker og attestering av arbeideresn timer må sess i sin helhet.» Erstatter «Lukkes i L4-C» i `timer-gps-helhetsplan.md` (persondata-gjerdet).
     ✅ Firma-grensen holder: køen krever aktiv ansettelse eller firma-admin i sedelens firma og filtrerer sedlene på `organizationId` (`attesteringsOmfang`, `hentTilAttesteringFirma`); detaljen krever rett i sedelens firma (`attesteringsFirmaer`, `krevAttesteringsrett`, «Timer attesteres av firmaet den ansatte jobber for»). Navn og nummer vises bare for prosjekter lederen har tilgang til; de andre radene er nedtonet (`prosjekterMedTilgang`). Alt i `apps/api/src/routes/timer/dagsseddel.ts`.
+
+## Attestering pr. dag
+
+Grunnlag og skisser: [timer-attestering-pr-dag-spec.md](timer-attestering-pr-dag-spec.md) (B118). Kenneth 2026-12-02: «Vi skal attestere en dag, ikke kort for kort.» Kenneth 2026-12-06: «vi må attestere pr dag-> en prosjektleder som attesterer sine prosjekter, får sine rader merket med godkjent. han ser også hele dagen samlet. Neste attestator får attesterte rader ferdig merket som godkjent -> men må attestere dagen sin også for egne prosjeter.» Svarene på S1–S4 i specen, samme dag: «Som anbefalt».
+
+1. Attesteringen skjer pr. dag på web og telefon. Én knapp pr. dag attesterer alle ventende linjer på dagen som attestanten har rett til; prosjektlederen tar bare linjene på sine prosjekter. «✓ Attester kort» finnes ikke, og avkrysningen står pr. dag («Attester valgte dager»), ikke pr. jobb eller linje. Retur gjelder hele dagen (§ Retur av dag pkt 1).
+    Kenneth 2026-12-06: S1 «ja».
+    🔴 Web har «✓ Attester kort» og «Attester utvalget» pr. jobb (`AttesteringTabell.tsx`, `byggJobbUtvalg`); telefonen krysser av pr. linje (`AttesteringDetaljMobil.tsx`). 🟡 Ordre o13, leveranse 1.
+2. Firmaet velger «Rekkefølge for attestering» i firmaoppsettet: «Ett trinn» (standard) eller «To trinn». Ett trinn: dagen er attestert når siste linje er attestert, uansett hvem som tok den. To trinn: prosjektlederne attesterer sine prosjekter, og dagen står deretter som «Klar for lønn» til lønnsansvarlig attesterer den; først da er dagen attestert og går til lønn (også i eksporten). Etter at dagen er attestert, kan bare lønnsansvarlig gjenåpne den.
+    Kenneth 2026-12-06: S2 «B».
+    🟡 Ordre o13, leveranse 2 (`OrganizationSetting.attesteringTrinn`, additiv). I dag finnes ingen rekkefølge: firma-admin kan attestere før prosjektlederen.
+3. Attesterte linjer står merket «Attestert» med navn og dato for alle attestanter, aldri «Godkjent». Med to trinn heter prosjektlederens merke «Prosjektleder» med navn og dato.
+    Kenneth 2026-12-06: S3 «Attestert».
+    ✅ Merket med navn og tid finnes (K3, `StatusIkon.tsx`, `attestantStatus.ts`). 🟡 «Prosjektleder»-merket kommer med leveranse 2.
+4. Med to trinn kan lønnsansvarlig attestere linjer prosjektlederen ikke har attestert ennå, i samme klikk som dagen. De linjene merkes med lønnsansvarliges navn.
+    Kenneth 2026-12-06: S4 «ja».
+    🟡 Ordre o13, leveranse 2.
 
 ## Retur av dag
 
