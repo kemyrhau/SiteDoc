@@ -92,7 +92,8 @@ describe("kallstedene (kildevakter)", () => {
   it("utlegg: PDF-knapp på lagret og ny rad, mime fra kvitteringen, PDF-ikon begge steder", () => {
     expect(utlegg).toContain('onPress={() => leggVed("pdf")}');
     expect(utlegg).toContain('onPress={() => taKvittering("pdf")}');
-    expect(utlegg.match(/mimeType: res\.mimeType,/g)?.length ?? 0).toBe(3);
+    // o13 vedtak A: + utkastbildet i nytt utlegg (lagreUtkastbilde) bærer mime-typen → 4.
+    expect(utlegg.match(/mimeType: res\.mimeType,/g)?.length ?? 0).toBe(4);
     expect(utlegg).not.toContain('mimeType: "image/jpeg",');
     expect(utlegg.match(/<KvitteringPdfIkon/g)?.length ?? 0).toBe(2);
     expect(les("services/hentKvittering.ts")).toContain('t("timer.vedlegg.pdfForStor", { maks: KVITTERING_PDF_MAKS_MB })');

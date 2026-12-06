@@ -1424,20 +1424,37 @@ async function kjorTimerSync(
         // nett for tillegg og utlegg. De har ingen serverVersjon; «aldri sendt» = paaServer
         // ikke satt (Plan A). Uten dette sletter radstatningen under dem (sheetTillegg/
         // sheetUtlegg slettes og settes inn fra serveren).
-        const usendtLinje = [sheetTilleggLocal, sheetUtleggLocal].some(
-          (tabell) =>
-            db
-              .select({ id: tabell.id })
-              .from(tabell)
-              .where(
-                and(
-                  eq(tabell.dagsseddelId, lokal.id),
-                  or(isNull(tabell.paaServer), eq(tabell.paaServer, false)),
-                  gte(tabell.sistEndretLokalt, kjoringStartet),
-                  lte(tabell.sistEndretLokalt, pullNaa),
+        // o13 pkt. 1 (Kenneth 2026-12-05, «bildet til diett forsvant»): nettet har ikke
+        // lenger bare kjøringsvinduet. En linje skrevet ETTER sedelens siste synk
+        // (sistEndretLokalt > sistSynkronisert) er heller ikke sendt — uansett om den kom
+        // før kjøringen startet. Den evige-pending-vakten: en linje serveren avviste for
+        // godt (B118) ble sendt i en push som lyktes, og push-ok stempler sistSynkronisert
+        // = nå > linjas stempel → nettet slipper den. En linje serveren alt har (id i
+        // pullen) holder heller ikke sedelen.
+        const serverLinjeIder = new Set<string>([
+          ...serverSedel.tillegg.map((r) => r.id),
+          ...(((serverSedel as { utlegg?: Array<{ id: string }> }).utlegg ?? []).map((r) => r.id)),
+        ]);
+        const sistSynk = lokal.sistSynkronisert ?? 0;
+        const usendtLinje = [sheetTilleggLocal, sheetUtleggLocal].some((tabell) =>
+          db
+            .select({ id: tabell.id })
+            .from(tabell)
+            .where(
+              and(
+                eq(tabell.dagsseddelId, lokal.id),
+                or(isNull(tabell.paaServer), eq(tabell.paaServer, false)),
+                or(
+                  and(
+                    gte(tabell.sistEndretLokalt, kjoringStartet),
+                    lte(tabell.sistEndretLokalt, pullNaa),
+                  ),
+                  gt(tabell.sistEndretLokalt, sistSynk),
                 ),
-              )
-              .all().length > 0,
+              ),
+            )
+            .all()
+            .some((r) => !serverLinjeIder.has(r.id)),
         );
         if (upushet.length > 0 || usendtLinje) {
           db.update(dagsseddelLocal)

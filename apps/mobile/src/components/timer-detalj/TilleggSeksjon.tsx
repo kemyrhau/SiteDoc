@@ -45,6 +45,8 @@ import { KortLaasFelt } from "./KortLaasFelt";
 import { vedleggKilde } from "../../lib/vedleggKilde";
 import { LESEMODUS_STIL, LesemodusMelding, LinjeMerke } from "./prosjektkort/LinjeStatus";
 import { erLinjeStengt } from "../../utils/radStatus";
+import { useBildeLaas } from "./bildeLaas";
+import { BehandlerBilde } from "./BehandlerBilde";
 import { formaterMengde } from "../../lib/tallformat";
 
 interface TilleggSeksjonProps {
@@ -442,7 +444,8 @@ function VedleggSeksjon({
   const { t } = useTranslation();
   const { leggIKo, registrerTilleggVedleggCallback } = useOpplastingsKo();
   const [refreshKey, setRefreshKey] = useState(0);
-  const [arbeider, setArbeider] = useState(false);
+  // o13 pkt. 4: synkron lås + «Behandler bildet …» fra trykk til miniatyren ligger i lista.
+  const { behandler: arbeider, kjor } = useBildeLaas();
 
   const vedlegg = useMemo<LokaltTilleggVedlegg[]>(() => {
     const db = hentDatabase();
@@ -463,9 +466,8 @@ function VedleggSeksjon({
   );
 
   const leggVed = useCallback(
-    async (kilde: "kamera" | "galleri" | "pdf") => {
-      setArbeider(true);
-      try {
+    (kilde: "kamera" | "galleri" | "pdf") =>
+      kjor(async () => {
         // PDF (Kenneth 2026-12-05 «Ja»): urørt, under grensen; bilder komprimeres.
         let res: { uri: string; filstorrelse: number; gpsLat?: number; gpsLng?: number } | null;
         if (kilde === "pdf") {
@@ -510,11 +512,8 @@ function VedleggSeksjon({
           gpsAktivert: kilde !== "pdf",
         });
         setRefreshKey((k) => k + 1);
-      } finally {
-        setArbeider(false);
-      }
-    },
-    [sheetTilleggId, leggIKo, t],
+      }),
+    [sheetTilleggId, leggIKo, t, kjor],
   );
 
   const fjern = useCallback(async (v: LokaltTilleggVedlegg) => {
@@ -533,10 +532,13 @@ function VedleggSeksjon({
       <Text className="mb-1 text-sm font-medium text-gray-700">
         {t("timer.vedlegg.tittel")}
       </Text>
+      {arbeider && <BehandlerBilde />}
       {vedlegg.length === 0 ? (
-        <Text className="mb-2 text-xs text-gray-400">
-          {t("timer.vedlegg.ingen")}
-        </Text>
+        !arbeider && (
+          <Text className="mb-2 text-xs text-gray-400">
+            {t("timer.vedlegg.ingen")}
+          </Text>
+        )
       ) : (
         <View className="mb-2 flex-row flex-wrap gap-2">
           {vedlegg.map((v) => (

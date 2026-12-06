@@ -74,10 +74,18 @@ export async function gjenaapneSendtSedel(p: {
   return { ok: true };
 }
 
-/** Lokal kopi → kladd etter vellykket gjenåpning (som `useGjenaapneDagsseddel`). */
+/**
+ * Lokal kopi → kladd etter vellykket gjenåpning. ÉN vei for alle Gjenåpne-stedene: dagskortet
+ * (`app/timer/[id].tsx`), prosjektkortet (`useGjenaapneDagsseddel`), Bekreft dag og start av dag.
+ *
+ * o13 (Kenneth 2026-12-05, «Hele utlegget og tillegget ble borte»): `syncStatus` røres ikke.
+ * Før skrev Gjenåpne «synced» over «pending». En sendt dag med linjer som ikke var sendt ennå
+ * (tillegg, utlegg, timer), ble da en synket dag, og neste pull erstattet linjene med serverens
+ * (uten dem). Står sedelen pending, blir den pending; neste push sender linjene til kladden.
+ */
 export function settSedelKladdLokalt(db: Db, id: string): void {
   db.update(dagsseddelLocal)
-    .set({ status: "draft", syncStatus: "synced", sistEndretLokalt: Date.now() })
+    .set({ status: "draft", sistEndretLokalt: Date.now() })
     .where(eq(dagsseddelLocal.id, id))
     .run();
 }

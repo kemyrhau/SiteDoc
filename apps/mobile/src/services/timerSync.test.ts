@@ -53,6 +53,7 @@ import { eq } from "drizzle-orm";
 import * as schema from "../db/schema";
 import { kjorMigreringer } from "../db/migreringer";
 import { syncTimer, bekreftConflict, pushEnSedel } from "./timerSync";
+import { settSedelKladdLokalt } from "../utils/sendtDag";
 import { planleggVaresending } from "./vareforbrukSync";
 import {
   anvendForsonetLokalt,
@@ -1491,6 +1492,144 @@ describe("ORDRE 36e — skriving under push tapes ikke", () => {
     expect(sedelFor("s3").syncStatus).toBe("synced");
     expect(tilleggFor("s3")).toEqual([]);
     expect(utleggFor("s3")).toEqual([]);
+  });
+
+  // o13 punkt 1 (Kenneth 2026-12-05, «bildet til diett forsvant»): nettet gjelder også en usendt
+  // linje skrevet FØR kjøringen — etter sedelens siste godtatte synk (`sistSynkronisert`), som
+  // `harUsendteLinjer` (forsoningSpeil.ts). Én test pr. tabell.
+  const synketSedelMedLinje = (id: string, tabell: "tillegg" | "utlegg") => {
+    seedSedel({ id, dato: "2026-11-09", status: "draft", syncStatus: "synced" }); // sistSynkronisert 1000
+    seedTilleggOgUtlegg(id, 5000); // usendt, skrevet etter siste synk, før kjøringen
+    if (tabell === "tillegg") db().delete(schema.sheetUtleggLocal).run();
+    else db().delete(schema.sheetTilleggLocal).run();
+  };
+
+  it("🔴 pull-nett (o13 p1): usendt TILLEGG skrevet etter siste synk, før kjøringen, erstattes ikke", async () => {
+    synketSedelMedLinje("s-tl", "tillegg");
+    await syncTimer(lagKlient(pullUtenRader("s-tl")), "u1");
+    expect(tilleggFor("s-tl")).toEqual(["tl-s-tl"]);
+    expect(sedelFor("s-tl").syncStatus).toBe("pending");
+  });
+
+  it("🔴 pull-nett (o13 p1): usendt UTLEGG skrevet etter siste synk, før kjøringen, erstattes ikke", async () => {
+    synketSedelMedLinje("s-ut", "utlegg");
+    await syncTimer(lagKlient(pullUtenRader("s-ut")), "u1");
+    expect(utleggFor("s-ut")).toEqual(["ut-s-ut"]);
+    expect(sedelFor("s-ut").syncStatus).toBe("pending");
+  });
+
+  it("vakt (o13 p1): linje serveren alt har i pullen holder ikke sedelen pending", async () => {
+    seedSedel({ id: "s-har", dato: "2026-11-09", status: "draft", syncStatus: "synced" });
+    seedTilleggOgUtlegg("s-har", 5000);
+    const pull = pullUtenRader("s-har");
+    const ss = pull.sedler[0] as unknown as { tillegg: unknown[]; utlegg: unknown[] };
+    ss.tillegg = [{ id: "tl-s-har", projectId: "p1", tilleggId: "t1", antall: 1, kommentar: null }];
+    ss.utlegg = [{ id: "ut-s-har", projectId: "p1", expenseCategoryId: "k1", belop: 250, kommentar: null, ordningVedFoering: "utlegg", foertVed: "2026-11-09T10:00:00.000Z" }];
+    await syncTimer(lagKlient(pull), "u1");
+    expect(sedelFor("s-har").syncStatus).toBe("synced");
+    expect(tilleggFor("s-har")).toEqual(["tl-s-har"]);
+    expect(utleggFor("s-har")).toEqual(["ut-s-har"]);
+  });
+
+  it("vakt (o13 p1): linje serveren avviste for godt holder ikke sedelen pending for evig — neste runde erstattes den", async () => {
+    // Linja ble sendt, men serveren skrev den ikke (B118: `paaServer` = false, speilingen fjernet den
+    // ikke). Push-ok-en etter at linja ble skrevet, stemplet sistSynkronisert (9000) > linjas stempel
+    // (5000) → nettet slipper, pullen erstatter som før, sedelen står ikke pending runde etter runde.
+    seedSedel({ id: "s-avv", dato: "2026-11-09", status: "draft", syncStatus: "synced" });
+    db().update(dagsseddelLocal).set({ sistSynkronisert: 9000 }).where(eq(dagsseddelLocal.id, "s-avv")).run();
+    seedTilleggOgUtlegg("s-avv", 5000, false);
+    await syncTimer(lagKlient(pullUtenRader("s-avv")), "u1");
+    expect(sedelFor("s-avv").syncStatus).toBe("synced");
+    expect(tilleggFor("s-avv")).toEqual([]);
+    expect(utleggFor("s-avv")).toEqual([]);
+    // Og en andre runde endrer ingenting.
+    await syncTimer(lagKlient(pullUtenRader("s-avv")), "u1");
+    expect(sedelFor("s-avv").syncStatus).toBe("synced");
+  });
+
+  // o13 (Kenneth 2026-12-05, «Hele utlegget og tillegget ble borte»): rekkefølgen fra telefonen 04.12.
+  // Dagen er sendt og synket. Kenneth legger til timer, tillegg + bilde og utlegg + bilde (sedelen
+  // settes pending, linjene er usendte). Så Gjenåpne. Før skrev alle Gjenåpne-veiene «synced» over
+  // «pending», og neste pull erstattet linjene med serverens (uten dem). Rød på develop.
+  it("🔴 sendt → Gjenåpne → linjer + bilde → pull: timer, tillegg, utlegg og bildene står", async () => {
+    seedSedel({ id: "s-gj", dato: "2026-11-09", status: "sent", syncStatus: "synced" });
+    // Etter siste synk (1000): linjene skrives, sedelen merkes pending (markerEndretOgLes).
+    seedTimerRad("tr-gj", "s-gj", 2, { sistEndretLokalt: 5000 });
+    seedTilleggOgUtlegg("s-gj", 5000);
+    db().insert(schema.sheetTilleggVedleggLocal).values({ id: "tv-gj", sheetTilleggId: "tl-s-gj", lokalSti: "/b1.jpg", filnavn: "b1.jpg", mimeType: "image/jpeg", sistEndretLokalt: 5000 }).run();
+    db().insert(schema.sheetUtleggVedleggLocal).values({ id: "uv-gj", sheetUtleggId: "ut-s-gj", lokalSti: "/b2.jpg", filnavn: "b2.jpg", mimeType: "image/jpeg", sistEndretLokalt: 5000 }).run();
+    db().update(dagsseddelLocal).set({ syncStatus: "pending", sistEndretLokalt: 5000 }).where(eq(dagsseddelLocal.id, "s-gj")).run();
+
+    // Gjenåpne (server ok) → lokal kopi. Alle tre veiene går gjennom settSedelKladdLokalt.
+    settSedelKladdLokalt(db() as unknown as Parameters<typeof settSedelKladdLokalt>[0], "s-gj");
+    expect(sedelFor("s-gj")).toMatchObject({ status: "draft", syncStatus: "pending" });
+
+    // Pull: serverens dag er kladd uten linjene (de ble aldri sendt).
+    await syncTimer(lagKlient(pullUtenRader("s-gj")), "u1");
+
+    expect(db().select().from(sheetTimerLocal).where(eq(sheetTimerLocal.dagsseddelId, "s-gj")).all().map((r) => r.id)).toEqual(["tr-gj"]);
+    expect(tilleggFor("s-gj")).toEqual(["tl-s-gj"]);
+    expect(utleggFor("s-gj")).toEqual(["ut-s-gj"]);
+    expect(db().select().from(schema.sheetTilleggVedleggLocal).all().map((r) => r.id)).toEqual(["tv-gj"]);
+    expect(db().select().from(schema.sheetUtleggVedleggLocal).all().map((r) => r.id)).toEqual(["uv-gj"]);
+    expect(sedelFor("s-gj").syncStatus).toBe("pending");
+  });
+
+  it("vakt (o13): Gjenåpne på en synket sedel lar den stå synket", () => {
+    seedSedel({ id: "s-gs", dato: "2026-11-09", status: "sent", syncStatus: "synced" });
+    settSedelKladdLokalt(db() as unknown as Parameters<typeof settSedelKladdLokalt>[0], "s-gs");
+    expect(sedelFor("s-gs")).toMatchObject({ status: "draft", syncStatus: "synced" });
+  });
+
+  it("vakt (o13): det andre nettet alene (04b26063) holder tillegg/utlegg om sedelen likevel står synced", async () => {
+    seedSedel({ id: "s-n2", dato: "2026-11-09", status: "draft", syncStatus: "synced" });
+    seedTilleggOgUtlegg("s-n2", 5000);
+    await syncTimer(lagKlient(pullUtenRader("s-n2")), "u1");
+    expect(tilleggFor("s-n2")).toEqual(["tl-s-n2"]);
+    expect(utleggFor("s-n2")).toEqual(["ut-s-n2"]);
+  });
+
+  // o13 klokkeskjevhet (Kontrollør gate J): pullen stempler sistSynkronisert med SERVERENS klokke
+  // (serverTidMs), linjene med TELEFONENS. Går telefonen bak, ligger en fersk linje under
+  // sistSynkronisert, og nettets sistSynk-ledd ser den ikke. Kjøringsvinduet (telefonens klokke i
+  // begge ender) fanger linja skrevet under kjøringen; for linja skrevet før kjøringen er det roten
+  // som bærer: en skrevet linje setter sedelen pending, og pullen hopper over pending sedler helt.
+  const SERVER_FORAN = () => Date.now() + 10 * 60_000;
+
+  it("🔴 klokkeskjevhet (o13): linje skrevet under kjøringen, sistSynkronisert foran telefonen — vinduet holder den", async () => {
+    seedSedel({ id: "s1", dato: "2026-11-08", status: "draft", syncStatus: "pending" });
+    seedSedel({ id: "s-sk", dato: "2026-11-09", status: "draft", syncStatus: "synced" });
+    db().update(dagsseddelLocal).set({ sistSynkronisert: SERVER_FORAN() }).where(eq(dagsseddelLocal.id, "s-sk")).run();
+    const klient = klientMedSkrivingUnderPush([okSvar("s1")], pullUtenRader("s-sk"), () =>
+      seedTilleggOgUtlegg("s-sk", Date.now()),
+    );
+
+    await syncTimer(klient, "u1");
+
+    expect(tilleggFor("s-sk")).toEqual(["tl-s-sk"]);
+    expect(utleggFor("s-sk")).toEqual(["ut-s-sk"]);
+    expect(sedelFor("s-sk").syncStatus).toBe("pending");
+  });
+
+  it("🔴 klokkeskjevhet (o13): linje skrevet før kjøringen på pending sedel står, uansett klokkene", async () => {
+    seedSedel({ id: "s-sk2", dato: "2026-11-09", status: "draft", syncStatus: "synced" });
+    // Linja skrevet med telefonens klokke, langt under serverens sistSynkronisert; skriveveien
+    // (markerEndretOgLes) setter sedelen pending — det Gjenåpne ikke lenger skriver over.
+    db().update(dagsseddelLocal).set({ sistSynkronisert: SERVER_FORAN(), syncStatus: "pending" }).where(eq(dagsseddelLocal.id, "s-sk2")).run();
+    seedTilleggOgUtlegg("s-sk2", 5000);
+
+    await syncTimer(lagKlient(pullUtenRader("s-sk2")), "u1");
+
+    expect(tilleggFor("s-sk2")).toEqual(["tl-s-sk2"]);
+    expect(utleggFor("s-sk2")).toEqual(["ut-s-sk2"]);
+  });
+
+  it("vakt (o13): uten roten (sedel synced) ser nettet ikke en linje under serverens klokke — derfor bærer roten", async () => {
+    seedSedel({ id: "s-sk3", dato: "2026-11-09", status: "draft", syncStatus: "synced" });
+    db().update(dagsseddelLocal).set({ sistSynkronisert: SERVER_FORAN() }).where(eq(dagsseddelLocal.id, "s-sk3")).run();
+    seedTilleggOgUtlegg("s-sk3", 5000);
+    await syncTimer(lagKlient(pullUtenRader("s-sk3")), "u1");
+    expect(tilleggFor("s-sk3")).toEqual([]);
   });
 
   it("vakt (o13): tillegg/utlegg serveren har (paaServer) eller fra før kjøringen erstattes fortsatt", async () => {

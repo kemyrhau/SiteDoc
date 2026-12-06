@@ -23,6 +23,7 @@ import {
 } from "@sitedoc/shared";
 import { hentDatabase } from "../../db/database";
 import {
+  dagsseddelLocal,
   sheetUtleggLocal,
   sheetUtleggVedleggLocal,
   slettedeRaderLocal,
@@ -51,6 +52,15 @@ import { useKortLaas } from "./prosjektkortKontekst";
 import { KortLaasFelt } from "./KortLaasFelt";
 import { vedleggKilde } from "../../lib/vedleggKilde";
 import { formaterBelop } from "../../lib/tallformat";
+import { useBildeLaas } from "./bildeLaas";
+import {
+  fjernUtkastbilde,
+  hentUtkastbilde,
+  lagreUtkastbilde,
+  taUtkastbildeTilRad,
+  utkastNokkelForVindu,
+} from "../../services/utkastbilde";
+import { BehandlerBilde } from "./BehandlerBilde";
 
 /**
  * UtleggSeksjon (U4) — registrering av utlegg/fakturert på mobil, mockup 8c.
@@ -383,7 +393,8 @@ function UtleggVedleggSeksjon({
   const { t } = useTranslation();
   const { leggIKo, registrerUtleggVedleggCallback } = useOpplastingsKo();
   const [refreshKey, setRefreshKey] = useState(0);
-  const [arbeider, setArbeider] = useState(false);
+  // o13 pkt. 4: synkron lås + «Behandler bildet …» fra trykk til miniatyren ligger i lista.
+  const { behandler: arbeider, kjor } = useBildeLaas();
 
   const vedlegg = useMemo<LokaltUtleggVedlegg[]>(() => {
     const db = hentDatabase();
@@ -402,9 +413,8 @@ function UtleggVedleggSeksjon({
   );
 
   const leggVed = useCallback(
-    async (kilde: KvitteringKilde) => {
-      setArbeider(true);
-      try {
+    (kilde: KvitteringKilde) =>
+      kjor(async () => {
         const res = await hentKvittering(kilde, t);
         if (!res) return;
         const db = hentDatabase();
@@ -437,11 +447,8 @@ function UtleggVedleggSeksjon({
           gpsAktivert: !erKvitteringPdf(res.mimeType),
         });
         setRefreshKey((k) => k + 1);
-      } finally {
-        setArbeider(false);
-      }
-    },
-    [sheetUtleggId, leggIKo, t],
+      }),
+    [sheetUtleggId, leggIKo, t, kjor],
   );
 
   const fjern = useCallback(async (v: LokaltUtleggVedlegg) => {
@@ -459,8 +466,9 @@ function UtleggVedleggSeksjon({
         {t("timer.vedlegg.tittel")}
         {paakrevd ? " *" : ""}
       </Text>
+      {arbeider && <BehandlerBilde />}
       {vedlegg.length === 0 ? (
-        <Text className="mb-2 text-xs text-gray-400">{t("timer.vedlegg.ingen")}</Text>
+        !arbeider && <Text className="mb-2 text-xs text-gray-400">{t("timer.vedlegg.ingen")}</Text>
       ) : (
         <View className="mb-2 flex-row flex-wrap gap-2">
           {vedlegg.map((v) => (
@@ -558,7 +566,8 @@ export function UtleggRadModal({
   const [kommentar, setKommentar] = useState<string>(eksisterendeRad?.kommentar ?? "");
   const [feil, setFeil] = useState<string | null>(null);
   const [visVelger, setVisVelger] = useState(false);
-  const [arbeider, setArbeider] = useState(false);
+  // o13 pkt. 4: synkron lås + «Behandler bildet …» rundt kvitteringsvalget (ny rad).
+  const { behandler: arbeider, kjor: kjorBildevalg } = useBildeLaas();
 
   // Pending kvittering (kun ny rad) — bilde tas FØR lagring (kamera-primær).
   const [pendingFoto, setPendingFoto] = useState<{
@@ -569,6 +578,38 @@ export function UtleggRadModal({
     gpsLng?: number;
     mimeType?: string;
   } | null>(null);
+
+  // o13 vedtak A (Kenneth 2026-12-05): bildet i «nytt utlegg» på en sedel holdes som utkast pr.
+  // (dag, kort) — X/sveip/avmontering sletter det ikke, neste åpning på samme kort viser det.
+  // Dagen = (bruker, dato), så utkastet følger sedelen når synken gir den ny id.
+  // Bekreft dag (`onOpprett`, ingen sedel ennå) og redigering bruker ikke utkastet.
+  const utkastDag = useMemo(() => {
+    if (!sheetId) return null;
+    const r = hentDatabase()
+      ?.select({ userId: dagsseddelLocal.userId, dato: dagsseddelLocal.dato })
+      .from(dagsseddelLocal)
+      .where(eq(dagsseddelLocal.id, sheetId))
+      .all()[0];
+    return r ?? null;
+  }, [sheetId]);
+  const utkastNokkel = utkastNokkelForVindu({
+    erRedigering,
+    bekreftDag: !!onOpprett,
+    dag: utkastDag,
+    kort: kortFelt,
+  });
+  useEffect(() => {
+    if (!utkastNokkel) return;
+    let aktiv = true;
+    hentUtkastbilde(utkastNokkel)
+      .then((b) => {
+        if (aktiv && b) setPendingFoto((naa) => naa ?? b);
+      })
+      .catch(() => {});
+    return () => {
+      aktiv = false;
+    };
+  }, [utkastNokkel]);
 
   // Ordning: for eksisterende rad er den IMMUTABEL (radens stempel). For ny rad
   // utledes den on-device fra prosjekt + kategori (aldri valgt).
@@ -590,14 +631,26 @@ export function UtleggRadModal({
     [valgtKategoriId],
   );
 
-  async function taKvittering(kilde: KvitteringKilde) {
-    setArbeider(true);
-    try {
+  function taKvittering(kilde: KvitteringKilde) {
+    return kjorBildevalg(async () => {
       const res = await hentKvittering(kilde, t);
       if (!res) return;
+      const filnavn = `kvittering-${randomUUID()}.${erKvitteringPdf(res.mimeType) ? "pdf" : "jpg"}`;
+      if (utkastNokkel) {
+        // Utkastet erstatter et eldre utkastbilde på samme kort (lagreUtkastbilde sletter det).
+        setPendingFoto(
+          await lagreUtkastbilde(utkastNokkel, utkastDag!, res.uri, {
+            filnavn,
+            filstorrelse: res.filstorrelse,
+            gpsLat: res.gpsLat,
+            gpsLng: res.gpsLng,
+            mimeType: res.mimeType,
+          }),
+        );
+        return;
+      }
       // Erstatt evt. tidligere pending-bilde (rydd den gamle lokale fila).
       if (pendingFoto?.lokalSti) await slettLokaltBilde(pendingFoto.lokalSti);
-      const filnavn = `kvittering-${randomUUID()}.${erKvitteringPdf(res.mimeType) ? "pdf" : "jpg"}`;
       const lokalSti = await lagreLokaltBilde(res.uri, filnavn);
       setPendingFoto({
         lokalSti,
@@ -607,14 +660,13 @@ export function UtleggRadModal({
         gpsLng: res.gpsLng,
         mimeType: res.mimeType,
       });
-    } finally {
-      setArbeider(false);
-    }
+    });
   }
 
   async function lukkOgRyddPending() {
-    // Forkast: rydd pending-bildet så det ikke blir foreldreløst.
-    if (pendingFoto?.lokalSti) await slettLokaltBilde(pendingFoto.lokalSti);
+    // Vedtak A: utkastbildet blir liggende (vises igjen neste gang). Uten utkast (Bekreft dag):
+    // rydd pending-bildet så det ikke blir foreldreløst.
+    if (!utkastNokkel && pendingFoto?.lokalSti) await slettLokaltBilde(pendingFoto.lokalSti);
     onLukk();
   }
 
@@ -669,6 +721,9 @@ export function UtleggRadModal({
 
     // Ny rad: stemple ordning + foertVed ved føring (offline, uten server).
     if (!ordning) return;
+    // Vedtak A: utkastbildet flyttes til raden (vanlig bildemappe), utkastet slettes.
+    const kvittering =
+      utkastNokkel && pendingFoto ? await taUtkastbildeTilRad(utkastNokkel, pendingFoto) : pendingFoto;
     const nytt: NyttUtlegg = {
       id: nyRadId,
       projectId,
@@ -677,7 +732,7 @@ export function UtleggRadModal({
       kommentar: kommentar.trim() || null,
       ordningVedFoering: ordning,
       foertVed: Date.now(),
-      kvittering: pendingFoto,
+      kvittering,
       byggeplassId: kortFelt?.byggeplassId ?? null,
       externalCostObjectId: kortFelt?.externalCostObjectId ?? null,
       // M8: kortets id når utlegget føres på kortets eget prosjekt; utelatt = regel 3.
@@ -838,7 +893,8 @@ export function UtleggRadModal({
                       )}
                       <Pressable
                         onPress={async () => {
-                          if (pendingFoto.lokalSti) await slettLokaltBilde(pendingFoto.lokalSti);
+                          if (utkastNokkel) await fjernUtkastbilde(utkastNokkel);
+                          else if (pendingFoto.lokalSti) await slettLokaltBilde(pendingFoto.lokalSti);
                           setPendingFoto(null);
                         }}
                         hitSlop={8}
@@ -847,6 +903,8 @@ export function UtleggRadModal({
                         <X size={12} color="#ffffff" />
                       </Pressable>
                     </View>
+                  ) : arbeider ? (
+                    <BehandlerBilde />
                   ) : (
                     <View className="flex-row gap-2">
                       <Pressable

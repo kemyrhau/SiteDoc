@@ -551,6 +551,7 @@
   "timer.vedlegg.ingen": "Ingen vedlegg",
   "timer.vedlegg.lagreForst": "Lagre raden først for å legge ved kvittering.",
   "timer.vedlegg.laster": "Laster opp …",
+  "timer.vedlegg.behandler": "Behandler bildet …",
   "timer.vedlegg.opplastingFeilet": "Kunne ikke laste opp kvittering. Prøv igjen.",
   "timer.kol.utlegg": "Utlegg",
   "timer.ingenUtleggRader": "Ingen utlegg ført",
