@@ -3381,7 +3381,8 @@ export async function lastUkeOvertid(
   const ukeslutt = leggTilDagerIso(ukestart, 6); // søndag
 
   // H1a (B79/B86): dagens norm for ukens sju dager — lørdag/søndag 0 uten firmaets norm,
-  // helligdag og firma-fri 0, halvdag timene sine. Ukenormen summerer man–søn.
+  // helligdag og firma-fri 0, halvdag timene sine. Ukenormen summerer bare man–fre
+  // (Kenneth 2026-12-06: «en uke kan ikke øke»); helgenormen virker bare på dagen.
   const dagsnormMap = new Map<string, number>();
   await Promise.all(
     [0, 1, 2, 3, 4, 5, 6].map(async (i) => {
@@ -10432,7 +10433,7 @@ export const dagsseddelRouter = router({
       const datoBehov = new Set<string>();
       for (const s of sedler) datoBehov.add(s.dato.toISOString().slice(0, 10));
       for (const uke of unikeUker) {
-        // H1a: ukens sju dager (man–søn) med dagens norm.
+        // H1a: ukens sju dager (man–søn) med dagens norm; ukenormen summerer man–fre.
         for (let i = 0; i < 7; i++) datoBehov.add(leggTilDagerIso(uke, i));
       }
       // `effektivDagsnormMap` = hverdagsnormen (fraværstaket/normtaket, uendret);

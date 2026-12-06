@@ -382,9 +382,12 @@ Ingen regel endrer en ført linje, og ingen regel hindrer lagring eller attester
   og til kan ikke deles ved klokkeslett og får forslaget som i dag.
 - **I attesteringen:** normmerket måles mot dagens norm. Lørdag, søndag og helligdag får merket «Helg» eller
   «Helligdag» (B58 A). Gult merke når den førte lønnsarten avviker fra forslaget, med forslaget i klartekst.
-- **I uka:** ukenormen er summen av normen for de sju dagene. En uke med én helligdag mandag–fredag får ukenorm
-  30 t (retter HO3). En uke med én halvdag på 4 t får 34 t, og en uke med én firma-fri dag 30 t (B86 ja). Arbeid
-  på lørdag og søndag teller i ukesummen.
+- **I uka:** ukenormen er summen av dagens norm mandag–fredag. Den kan synke, men aldri øke: normen for lørdag
+  og søndag legges ikke til (Kenneth 2026-12-06: «nei. en uke kan ikke øke. men lørdag og søndag kan regnes som
+  vanlig dag dersom en eller to hverdag ikke er arbeidet»; retter «summen av de sju dagene»). En uke med én
+  helligdag mandag–fredag får ukenorm 30 t (retter HO3). En uke med én halvdag på 4 t får 34 t, og en uke med én
+  firma-fri dag 30 t (B86 ja). Arbeid på lørdag og søndag teller i ukesummen og fyller ukenormen når en hverdag
+  ikke er arbeidet.
 - **Fravær:** taket for fravær leser hverdagsnormen, som i dag, så «Bevegelig helligdag» kan føres som før.
   Fravær på en dag med norm 0 teller 0 i ukesummen, fordi fravær bare fyller opp til dagens norm (`OG`,
   `fravaerINorm`).

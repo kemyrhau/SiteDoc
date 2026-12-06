@@ -2,10 +2,15 @@
 //  Ukenorm — avledet, ALDRI lagret verdi (ORDRE 2 STEG 1, designnotat § D1).
 //
 //  37,5 t (vinter) / 40 t (sommer) forekommer ALDRI som literal. Ukenormen er
-//  emergent: summen av DAGENS NORM for ukens sju dager (man–søn, H1a/B79).
-//  Lørdag og søndag gir 0 uten firmaets norm; helligdag og firma-fri gir 0,
-//  halvdag gir timene på kalenderraden (B86) — regelen bor i `dagNorm.ts`, og
-//  serverens injektor leser `hentEffektivArbeidstid(...).dagensNorm`.
+//  emergent: summen av DAGENS NORM for ukens arbeidsdager (man–fre). Helligdag
+//  og firma-fri på en hverdag gir 0, halvdag timene på kalenderraden (B86), så
+//  ukenormen kan bare synke — regelen bor i `dagNorm.ts`, og serverens injektor
+//  leser `hentEffektivArbeidstid(...).dagensNorm`.
+//  🔴 Lørdag og søndag legges ALDRI til ukenormen, heller ikke når firmaet har
+//  gjort dem til arbeidsdag (Kenneth 2026-12-06: «nei. en uke kan ikke øke. men
+//  lørdag og søndag kan regnes som vanlig dag dersom en eller to hverdag ikke er
+//  arbeidet»). Helgenormen virker bare på dagen; ordinære helgetimer teller i
+//  ukesummen og fyller ukenormen.
 //
 //  Dagsnorm-oppslaget er en INJISERT avhengighet — samme regnestykke, to
 //  datakilder:
@@ -28,9 +33,9 @@ export interface UkenormDag {
 }
 
 export interface UkenormResultat {
-  /** Ukenorm i timer = Σ dagens norm for ukens dager (man–søn). */
+  /** Ukenorm i timer = Σ dagens norm for arbeidsdagene (man–fre). */
   norm: number;
-  /** Per-dag-nedbryting for ukens dager (transparens i UI). */
+  /** Per-dag-nedbryting for de fem arbeidsdagene (transparens i UI). */
   perDag: UkenormDag[];
 }
 
@@ -60,19 +65,18 @@ function leggTilDager(isoDato: string, n: number): string {
 
 /**
  * Beregn ukenorm fra ukestart (mandag, YYYY-MM-DD) ved å summere dagens norm
- * for man–søn via det injiserte oppslaget.
+ * for man–fre via det injiserte oppslaget.
  *
  * @param ukestart      Mandagens ISO-dato (YYYY-MM-DD).
  * @param hentDagsnorm  Injisert: dato (YYYY-MM-DD) → effektiv dagsnorm i timer.
  *                      Skal returnere 0 for helligdag/firma_fri og redusert
  *                      norm for halvdag — kalender-kunnskapen bor i injektoren.
- * @param arbeidsdager  Antall dager fra ukestart (default 7 = man–søn, H1a). Helgen
- *                      bidrar med 0 når firmaet ikke har gjort den til arbeidsdag.
+ * @param arbeidsdager  Antall arbeidsdager fra ukestart (default 5 = man–fre).
  */
 export function beregnUkenorm(
   ukestart: string,
   hentDagsnorm: (dato: string) => number,
-  arbeidsdager = 7,
+  arbeidsdager = 5,
 ): UkenormResultat {
   const perDag: UkenormDag[] = [];
   for (let i = 0; i < arbeidsdager; i++) {
