@@ -326,6 +326,12 @@ Svar på avvik mellom [mobil-timeforing-plan.md](mobil-timeforing-plan.md) og we
     Kenneth 2026-12-03 kl. 22:31–22:34: «hvis arbeideren er på oppmøtested og trykker start dag, og er på oppmøtested og trykker avslutt dag, da er dette en sterk indikator på at dette er rett tid» og «la oss beholde slik det er i dag. men legg dette som en backlogg. jeg må drøfte dette med firma».
     ✅ Uendret. BACKLOG B124.
 
+## Toppboksen i dagen (telefon)
+
+1. Når dagen ikke har prosjekt, står linja «Velg byggeplass» ikke i den blå toppboksen på telefonen. Når dagen har prosjekt, står linja som før. Web har ingen slik boks.
+    Kenneth 2026-12-06: «Ja, fjern den», svar på: «Skal «Velg byggeplass» bort fra den blå toppboksen på telefonen når dagen ikke har prosjekt?»
+    🟡 Bestilt hos w5 (`fix/mobil-synk-status`), ikke bygget. I dag står byggeplasslinja i toppboksen alltid (`apps/mobile/app/timer/[id].tsx`, kommentaren «L1 / B6 sedel-nivå: blå topp-oversikt», teksten `timer.byggeplass.velg` når ingen byggeplass er valgt).
+
 ## Del opp
 
 1. «Del opp» deler tid og maskin. Reisen fordeles etter tid: utreisen hører til første del og hjemreisen til siste del; en reise uten retning går til første del når den starter før første del, ellers til siste. Vare, tillegg og utlegg blir i kort A, og arbeideren flytter dem selv (Kenneth 2026-12-01, runde 23 funn 10 i `timer.md`); et utlegg flyttes helt (Dagskort-modus punkt 9).
