@@ -5158,6 +5158,7 @@
   "timer.attestering.tabell.attesterDagen": "Patvirtinti dieną",
   "timer.attestering.tabell.attesterKort": "Patvirtinti projekto lapą",
   "timer.attestering.tabell.attesterUtvalget": "Patvirtinti pasirinkimą ({{antall}})",
+  "timer.attestering.tabell.attesterValgteDager": "Tą dieną nėra patvirtintų eilučių.",
   "timer.attestering.tabell.bareOversikt": "Tik suvestinės eilutės",
   "timer.attestering.tabell.antallJobber_one": "{{count}} darbas",
   "timer.attestering.tabell.antallJobber_other": "{{count}} darbo vietų",
@@ -5196,6 +5197,9 @@
   "timer.attestering.status.attestertAvAnnen": "Patvirtino {{navn}}",
   "timer.attestering.status.attestertAvAnnenVed": "Patvirtino {{navn}} {{dato}}, {{tid}}",
   "timer.attestering.status.attestertAvUkjent": "Patvirtino kažkas kitas",
+  "timer.attestering.status.merke": "Tą dieną nėra patvirtintų eilučių.",
+  "timer.attestering.status.merkeUtenDato": "Tą dieną nėra patvirtintų eilučių.",
+  "timer.attestering.status.merkeUtenNavn": "Tą dieną nėra patvirtintų eilučių.",
   "timer.attestering.status.attesteresAvProsjektleder": "Patvirtins projekto {{prosjekt}} vadovas",
   "timer.attestering.status.attesteresAvProsjektlederUtenNavn": "Patvirtins projekto vadovas",
   "timer.attestering.status.ikkeAttestert": "Nepatvirtinta",
@@ -5998,6 +6002,7 @@
   "timer.attestering.merkeMaskinOverArbeid": "Per darbą",
   "timer.attestering.forklaringMaskinOverArbeid": "Mašina {{maskin}} val., darbas {{arbeid}} val",
   "timer.attestering.tabell.hjelp.merker": "Nukrypimai rodomi kaip trumpos žymos. Užveskite pelės žymeklį virš žymos arba palieskite ją jutikliniame ekrane, kad pamatytumėte visą paaiškinimą. „Nėra laiko įvesties“: aparatas nesusietas su laiko įrašu ir rodomas kaip atskira eilutė. „Nėra sertifikato“: mašinos darbas be registruoto operatoriaus pažymėjimo, pažymėtas matomumui. Abi eilutės gali būti patvirtintos. „Per daug darbo“: mašina su operatoriumi turi daugiau valandų nei darbas. Linija gali būti patvirtinta.",
+  "timer.attestering.tabell.hjelp.attestertMerke": "Patvirtintas darbas turi žymą „✓ Patvirtinta · pavadinimas dd.mm“: kas jį patvirtino ir kada. Jei kitas patvirtintojas pirmas paėmė jų projektus, tie darbai jau pažymėti; patvirtinate savo projektų dieną. Diena baigta, kai visi patvirtino savo dalį.",
   "timer.attestering.tabell.hjelp.dato": "Data rodoma kaip dd.mm. Jei lentelėje yra daugiau nei vienerių metų dienų, įtraukiami metai. Eksportuojant visada rodoma visa data su metais.",
   "timer.attestering.tabell.hjelp.aar": "Metai yra šalia savaitės parinkiklio. Pasirinkite kitus metus, kad pereitumėte į tą pačią tų metų savaitę.",
   "timer.attestering.uke.aar": "Metai",
@@ -6366,5 +6371,7 @@
   "timer.attestering.returnerDag": "Grąžinkite dieną",
   "timer.attestering.returnerDagBeskrivelse": "Visa diena grįžta darbuotojui, įskaitant patvirtintas eilutes. Jų patvirtinimas nustatomas iš naujo. Parašyk, ką reikia taisyti — darbuotojas pamato komentarą ir vėl siunčia dieną.",
   "timer.attestering.tabell.hjelp.retur": "↩ darbuotojui visada siunčia atgal visą dieną, įskaitant patvirtintas eilutes – jų patvirtinimas iš naujo nustatomas, o darbuotojas gali pataisyti visos dienos kortelę. Galite grąžinti tą dieną, kai jūsų laukia bent viena eilutė.",
-  "timer.feil.returHeleDagen": "Grąžinti galima tik visas dienas. Pasirinkite visas eilutes arba atnaujinkite programą."
+  "timer.feil.returHeleDagen": "Grąžinti galima tik visas dienas. Pasirinkite visas eilutes arba atnaujinkite programą.",
+  "timer.feil.attesterHeleDagen": "Tą dieną nėra patvirtintų eilučių.",
+  "timer.feil.ingenLinjerAaAttestere": "Tą dieną nėra patvirtintų eilučių."
 }

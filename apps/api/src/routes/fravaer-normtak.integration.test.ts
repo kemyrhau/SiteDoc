@@ -612,12 +612,19 @@ describe("TF18 — attesteringssperren (F9 = A)", () => {
   it("attester og attesterRader avvises for dato i brudd; returner virker", async () => {
     const sid = await nySedel({ status: "sent" });
     const a = await arbeid(sid, 2);
-    await fravaer(sid, 7.5);
+    const f = await fravaer(sid, 7.5);
     const sperre = /Egenmelding 7,5 t \+ arbeid 2,0 t = 9,5 t — over dagsnormen 7,5 t/;
     await expect(dag(FADMIN).attester({ id: sid })).rejects.toMatchObject({ code: "PRECONDITION_FAILED", message: expect.stringMatching(sperre) });
-    // Også når bare arbeidsraden velges — hele datoen er sperret.
+    // B118: dagsvakten avviser et utsnitt (bare arbeidsraden) før normtaket ses på — firma-admin
+    // har rett til fraværet også.
     await expect(dag(FADMIN).attesterRader({ radIder: { timerIder: [a] } })).rejects.toMatchObject({
       code: "PRECONDITION_FAILED",
+      message: "Attester hele dagen.",
+    });
+    // Hele dagen i attesterRader — datoen er sperret.
+    await expect(dag(FADMIN).attesterRader({ radIder: { timerIder: [a, f] } })).rejects.toMatchObject({
+      code: "PRECONDITION_FAILED",
+      message: expect.stringMatching(sperre),
     });
     expect((await aktiveRader(sid)).every((r) => r.attestertStatus === "pending")).toBe(true);
     await dag(FADMIN).returner({ id: sid, kommentar: "Egenmeldingen er over taket" });
@@ -662,7 +669,9 @@ describe("TF18 — attesteringssperren (F9 = A)", () => {
     const sid = await nySedel({ status: "sent" });
     await arbeid(sid, 1);
     const f = await fravaer(sid, 5.5);
-    await dag(FADMIN).attesterRader({ radIder: { timerIder: [f] } });
+    // B118: dagsvakten nekter firma-admin å attestere fraværet alene mens arbeidsraden (som han
+    // også har rett til) venter. Fraværet merkes attestert rått — tilstanden testen gjelder.
+    await prismaTimer.sheetTimer.update({ where: { id: f }, data: { attestertStatus: "attestert" } });
     expect(await status(sid)).toBe("sent");
     await arbeid(sid, 4); // 1 + 4 + 5,5 = 10,5 > 7,5
     await expect(dag(FADMIN).attester({ id: sid })).rejects.toMatchObject({

@@ -5158,6 +5158,7 @@
   "timer.attestering.tabell.attesterDagen": "Approuver le jour",
   "timer.attestering.tabell.attesterKort": "Approuver la fiche projet",
   "timer.attestering.tabell.attesterUtvalget": "Approuver la sélection ({{antall}})",
+  "timer.attestering.tabell.attesterValgteDager": "Aucune ligne à approuver ce jour-là.",
   "timer.attestering.tabell.bareOversikt": "Lignes récapitulatives uniquement",
   "timer.attestering.tabell.antallJobber_one": "{{count}} emploi",
   "timer.attestering.tabell.antallJobber_other": "{{count}} emplois",
@@ -5196,6 +5197,9 @@
   "timer.attestering.status.attestertAvAnnen": "Approuvé par {{navn}}",
   "timer.attestering.status.attestertAvAnnenVed": "Approuvé par {{navn}} {{dato}} à {{tid}}",
   "timer.attestering.status.attestertAvUkjent": "Approuvé par quelqu'un d'autre",
+  "timer.attestering.status.merke": "Aucune ligne à approuver ce jour-là.",
+  "timer.attestering.status.merkeUtenDato": "Aucune ligne à approuver ce jour-là.",
+  "timer.attestering.status.merkeUtenNavn": "Aucune ligne à approuver ce jour-là.",
   "timer.attestering.status.attesteresAvProsjektleder": "À approuver par le chef de projet pour {{prosjekt}}",
   "timer.attestering.status.attesteresAvProsjektlederUtenNavn": "À approuver par le chef de projet",
   "timer.attestering.status.ikkeAttestert": "Non approuvé",
@@ -5998,6 +6002,7 @@
   "timer.attestering.merkeMaskinOverArbeid": "Au cours du travail",
   "timer.attestering.forklaringMaskinOverArbeid": "Machine {{maskin}} h, travail {{arbeid}} h",
   "timer.attestering.tabell.hjelp.merker": "Les écarts sont affichés sous forme de balises courtes. Passez la souris sur une balise ou appuyez dessus sur un écran tactile pour voir l'explication complète. « Pas de saisie de temps » : la machine n'est pas liée à une saisie de temps et est affichée sur une ligne distincte. « Pas de certificat » : travail sur machine sans certificat d'opérateur enregistré, signalé pour visibilité. Les deux lignes peuvent être approuvées. « Surmenage » : une machine avec un opérateur compte plus d'heures que le travail effectué sur le chantier. La ligne peut être approuvée.",
+  "timer.attestering.tabell.hjelp.attestertMerke": "Une tâche approuvée porte la balise « ✓ Approuvé · nom jj.mm » : qui l'a approuvé et quand. Si un autre approbateur a pris ses projets en premier, ces tâches sont déjà étiquetées ; vous approuvez le jour pour vos projets. La journée est terminée lorsque chacun a approuvé sa part.",
   "timer.attestering.tabell.hjelp.dato": "La date est affichée sous la forme jj.mm. Si le tableau comporte des jours sur plus d’un an, l’année est incluse. L'export affiche toujours la date complète avec l'année.",
   "timer.attestering.tabell.hjelp.aar": "L'année est à côté du sélecteur de semaine. Choisissez une autre année pour aller à la même semaine cette année-là.",
   "timer.attestering.uke.aar": "Année",
@@ -6366,5 +6371,7 @@
   "timer.attestering.returnerDag": "Retourne le jour",
   "timer.attestering.returnerDagBeskrivelse": "La journée entière revient au salarié, y compris les lignes approuvées. Leur approbation est réinitialisée. Écrivez ce qui doit être corrigé — l'employé voit le commentaire et renvoie le jour.",
   "timer.attestering.tabell.hjelp.retur": "↩ renvoie toujours la journée entière à l'employé, y compris les lignes approuvées : son approbation est réinitialisée et l'employé peut corriger la carte de la journée entière. Vous pouvez revenir le jour où au moins une ligne vous attend.",
-  "timer.feil.returHeleDagen": "Seules des journées entières peuvent être renvoyées. Sélectionnez toutes les lignes ou mettez à jour l'application."
+  "timer.feil.returHeleDagen": "Seules des journées entières peuvent être renvoyées. Sélectionnez toutes les lignes ou mettez à jour l'application.",
+  "timer.feil.attesterHeleDagen": "Aucune ligne à approuver ce jour-là.",
+  "timer.feil.ingenLinjerAaAttestere": "Aucune ligne à approuver ce jour-là."
 }

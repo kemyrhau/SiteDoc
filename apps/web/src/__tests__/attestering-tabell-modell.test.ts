@@ -6,7 +6,6 @@ import {
   filtrerModell,
   filterAlternativer,
   byggUtvalg,
-  byggJobbUtvalg,
   sumLinjer,
   grupperModell,
   byggUkeoversikt,
@@ -197,48 +196,8 @@ describe("R11/T43 — sperrer og utvalget", () => {
   });
 });
 
-describe("w10a (B30 A) — «Attester utvalget» tar hele jobber", () => {
-  // Jobb kA: ordinær 07–15 + overtid 15–17; jobb kB: én linje.
-  const s = sedel({
-    timer: [
-      timer("t1", "kA", A),
-      timer("t2", "kA", A, { lonnsartId: "l2", fraTid: "15:00", tilTid: "17:00", timer: "2", pauseMin: 0 }),
-      timer("t3", "kB", B),
-    ],
-    maskiner: [],
-    varer: [],
-  });
-  const modell = byggAttesteringModell([s], deps);
-  const sedelFor = () => modell[0]!.sedel;
-  const kortA = modell[0]!.kort.find((k) => k.projectId === "pA")!.nokkel;
-  const kortB = modell[0]!.kort.find((k) => k.projectId === "pB")!.nokkel;
-
-  it("filteret skjuler overtiden, men jobben sendes hel", () => {
-    const filtrert = filtrerModell(modell, { verdier: { betegnelse: "Ordinær" }, beskrivelseSok: "" });
-    const synlige = filtrert.flatMap((d) => d.kort.map((k) => k.nokkel));
-    expect(filtrert[0]!.kort.find((k) => k.nokkel === kortA)!.linjer.map((l) => l.linje.id)).toEqual(["t1"]);
-    const u = byggJobbUtvalg(modell, synlige, new Set([kortA]), sedelFor);
-    expect(u.radIder.timerIder).toEqual(["t1", "t2"]);
-    expect(u.antallJobber).toBe(1);
-  });
-
-  it("negativkontroll: med linje-utvalget (byggUtvalg på de synlige linjene) ble overtiden stående", () => {
-    const filtrert = filtrerModell(modell, { verdier: { betegnelse: "Ordinær" }, beskrivelseSok: "" });
-    const synligeLinjer = filtrert.flatMap((d) => d.kort.filter((k) => k.nokkel === kortA).flatMap((k) => k.linjer));
-    expect(byggUtvalg(synligeLinjer, sedelFor).radIder.timerIder).toEqual(["t1"]);
-  });
-
-  it("ingen krysset av: alle synlige jobber; knappen teller jobber, ikke linjer", () => {
-    const u = byggJobbUtvalg(modell, [kortA, kortB], new Set(), sedelFor);
-    expect(u.antallJobber).toBe(2);
-    expect(u.radIder.timerIder).toEqual(["t1", "t2", "t3"]);
-  });
-
-  it("kryss på en jobb som ikke lenger vises (filteret), teller ikke", () => {
-    const u = byggJobbUtvalg(modell, [kortB], new Set([kortA]), sedelFor);
-    expect(u.radIder.timerIder).toEqual(["t3"]);
-  });
-
+// B118: «Attester utvalget» (hele jobber, w10a) er erstattet av «Attester valgte dager» — testene står i attestering-tabell.test.tsx.
+describe("w10a — reiseblokken", () => {
   it("reiseblokken er en egen blå rad med reise-flagg; jobbene har det ikke", () => {
     const m = byggAttesteringModell([sedel({ timer: [timer("r1", "kA", A, { erReise: true, kortId: null }), timer("t1", "kA", A)], maskiner: [], varer: [] })], deps);
     expect(m[0]!.kort.map((k) => [k.nokkel.split(":")[1], k.reise])).toEqual([["reise", true], ["kA", false]]);
@@ -491,13 +450,6 @@ describe("w12 — reisen i jobbens kort (plan § 4.11 del C; H.7 og H.8)", () =>
     expect(r1.kilde.type).toBe("timer");
     expect(r1.harHandling).toBe(true);
     expect(r1.radIder).toEqual({ timerIder: ["r1"], maskinIder: [], tilleggIder: [] });
-  });
-
-  it("✓ på jobben sender reisens id sammen med jobbens (C3)", () => {
-    const d = modell([jobb(), reise("r1", { reiseRetning: "ut" })]);
-    const u2 = byggJobbUtvalg([d], ["s1:kA"], new Set(["s1:kA"]), () => d.sedel);
-    expect([...u2.radIder.timerIder].sort()).toEqual(["r1", "t1"]);
-    expect(u2.antallJobber).toBe(1);
   });
 
   it("jobbens sum skiller reisen ut; dagens sum har alt (C4)", () => {

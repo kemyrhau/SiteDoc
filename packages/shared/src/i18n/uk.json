@@ -5158,6 +5158,7 @@
   "timer.attestering.tabell.attesterDagen": "Затвердити день",
   "timer.attestering.tabell.attesterKort": "Затвердити аркуш проекту",
   "timer.attestering.tabell.attesterUtvalget": "Підтвердити вибір ({{antall}})",
+  "timer.attestering.tabell.attesterValgteDager": "Немає рядків для затвердження в цей день.",
   "timer.attestering.tabell.bareOversikt": "Лише підсумкові рядки",
   "timer.attestering.tabell.antallJobber_one": "{{count}} робота",
   "timer.attestering.tabell.antallJobber_other": "{{count}} вакансій",
@@ -5196,6 +5197,9 @@
   "timer.attestering.status.attestertAvAnnen": "Схвалено {{navn}}",
   "timer.attestering.status.attestertAvAnnenVed": "Схвалено {{navn}} {{dato}} о {{tid}}",
   "timer.attestering.status.attestertAvUkjent": "Схвалено кимось іншим",
+  "timer.attestering.status.merke": "Немає рядків для затвердження в цей день.",
+  "timer.attestering.status.merkeUtenDato": "Немає рядків для затвердження в цей день.",
+  "timer.attestering.status.merkeUtenNavn": "Немає рядків для затвердження в цей день.",
   "timer.attestering.status.attesteresAvProsjektleder": "Затверджує керівник проєкту {{prosjekt}}",
   "timer.attestering.status.attesteresAvProsjektlederUtenNavn": "Затверджує керівник проєкту",
   "timer.attestering.status.ikkeAttestert": "Не затверджено",
@@ -5998,6 +6002,7 @@
   "timer.attestering.merkeMaskinOverArbeid": "Над роботою",
   "timer.attestering.forklaringMaskinOverArbeid": "Машина {{maskin}} h, робота {{arbeid}} h",
   "timer.attestering.tabell.hjelp.merker": "Відхилення відображаються короткими тегами. Наведіть курсор на тег або торкніться його на сенсорному екрані, щоб переглянути повне пояснення. «Без введення часу»: автомат не пов’язаний із введенням часу та відображається окремим рядком. «Без сертифікату»: робота машини без зареєстрованого сертифіката оператора, позначена для видимості. Обидві лінії можуть бути затверджені. «Надмір роботи»: машина з оператором має більше годин, ніж робота на робочому місці. Лінія може бути затверджена.",
+  "timer.attestering.tabell.hjelp.attestertMerke": "Схвалена вакансія має тег «✓ Схвалено · назва дд.мм»: хто її схвалив і коли. Якщо інший затверджувач взяв свої проекти першим, ці роботи вже позначені; ви затверджуєте день для своїх проектів. День завершено, коли кожен схвалив свою роль.",
   "timer.attestering.tabell.hjelp.dato": "Дата відображається як дд.мм. Якщо в таблиці є дні з більш ніж одного року, рік включається. Експорт завжди показує повну дату з роком.",
   "timer.attestering.tabell.hjelp.aar": "Рік знаходиться поруч із селектором тижня. Виберіть інший рік, щоб перейти до того самого тижня цього року.",
   "timer.attestering.uke.aar": "рік",
@@ -6366,5 +6371,7 @@
   "timer.attestering.returnerDag": "Повернути день",
   "timer.attestering.returnerDagBeskrivelse": "Весь день повертається до працівника, включаючи затверджені рядки. Їх схвалення скинуто. Напишіть, що потрібно виправити — співробітник бачить коментар і надсилає день повторно.",
   "timer.attestering.tabell.hjelp.retur": "↩ завжди повертає працівнику цілий день, включаючи схвалені рядки — їх схвалення скидається, і працівник може виправити картку цілого дня. Ви можете повернути день, коли на вас чекає хоча б одна черга.",
-  "timer.feil.returHeleDagen": "Повернути можна лише цілі дні. Виберіть усі рядки або оновіть додаток."
+  "timer.feil.returHeleDagen": "Повернути можна лише цілі дні. Виберіть усі рядки або оновіть додаток.",
+  "timer.feil.attesterHeleDagen": "Немає рядків для затвердження в цей день.",
+  "timer.feil.ingenLinjerAaAttestere": "Немає рядків для затвердження в цей день."
 }

@@ -1,21 +1,24 @@
-import { useEffect, useState, useMemo } from "react";
+import { useState, useMemo } from "react";
 import { View, Text, Pressable, ScrollView, ActivityIndicator } from "react-native";
 import { Check, RotateCcw, AlertCircle, AlertTriangle } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { formaterMengde, formaterTimer } from "../../lib/tallformat";
 import { useRouter } from "expo-router";
 import { trpc } from "../../lib/trpc";
-import { RadCheckbox } from "./RadCheckbox";
+import { AttesteringRad } from "./AttesteringRad";
 import { ReturnerModal } from "./ReturnerModal";
 import { isoTidspunktTilHHMM, formatNorskDato } from "../../utils/dato";
 import { prosjektVisningsnavn } from "../../utils/prosjektNavn";
-import { KnappMedForklaring } from "../KnappMedForklaring";
 import { attesteringBanner } from "../../utils/attesteringBanner";
+import { attestertMerke } from "../../utils/attestertMerke";
 
 type RadBase = {
   id: string;
   projectId: string;
   attestertStatus: string | null;
+  // K3/B118: hvem som attesterte linja og når (hentForAttestering).
+  attestertAvNavn?: string | null;
+  attestertVed?: string | null;
 };
 
 type TimerRad = RadBase & {
@@ -50,8 +53,8 @@ function tilTall(v: number | string | null | undefined): number {
 /**
  * Mobil-versjon av webs AttesteringDetalj. Firma-kontekst (ingen
  * prosjektKontekst-prop) — leder/firma-admin attesterer alle pending-
- * rader på sedelen. Per-rad-checkboxer, container-banner, attester/
- * returner-mutations. Ingen edit-modus eller ECO-flytting (web-only).
+ * rader på sedelen. B118: dagen attesteres samlet («Attester dagen» →
+ * `attesterDager`); ingen avkrysning pr. linje. Container-banner, returner. Ingen edit-modus eller ECO-flytting (web-only).
  */
 export function AttesteringDetaljMobil({
   sheetId,
@@ -66,9 +69,6 @@ export function AttesteringDetaljMobil({
 
   const [returnerVises, setReturnerVises] = useState(false);
   const [feil, setFeil] = useState<string | null>(null);
-  const [valgteTimer, setValgteTimer] = useState<Set<string>>(new Set());
-  const [valgteTillegg, setValgteTillegg] = useState<Set<string>>(new Set());
-  const [valgteMaskin, setValgteMaskin] = useState<Set<string>>(new Set());
 
   const { data: sheet, isLoading } =
     trpc.timer.dagsseddel.hentForAttestering.useQuery(
@@ -76,7 +76,9 @@ export function AttesteringDetaljMobil({
       { retry: false },
     );
 
-  const attesterRader = trpc.timer.dagsseddel.attesterRader.useMutation({
+  // B118 (Kenneth 2026-12-06 «vi må attestere pr dag»): serveren tar alle ventende linjer
+  // attestanten har rett til på dagen — samme vei som web.
+  const attesterDager = trpc.timer.dagsseddel.attesterDager.useMutation({
     onSuccess: () => {
       void utils.timer.dagsseddel.hentForAttestering.invalidate({ id: sheetId });
       void utils.timer.dagsseddel.hentTilAttesteringFirma.invalidate();
@@ -90,29 +92,6 @@ export function AttesteringDetaljMobil({
   const maskinRader = (sheet?.maskiner ?? []) as unknown as MaskinRad[];
   // w7 (B15): egen sedel — kan leses, ikke attesteres/returneres (serveren avviser uansett).
   const egneTimer = sheet?.egneTimer === true;
-  const radKanVelges = (r: { attestertStatus: string | null }) => !egneTimer && r.attestertStatus === "pending";
-
-  // Pre-utvalg: alle pending-rader (firma-kontekst — ingen projectId-filter)
-  useEffect(() => {
-    if (!sheet) return;
-    setValgteTimer(
-      new Set(
-        timerRader.filter(radKanVelges).map((r) => r.id),
-      ),
-    );
-    setValgteTillegg(
-      new Set(
-        tilleggRader.filter(radKanVelges).map((r) => r.id),
-      ),
-    );
-    setValgteMaskin(
-      new Set(
-        maskinRader.filter(radKanVelges).map((r) => r.id),
-      ),
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sheet?.id]);
-
   const counters = useMemo(() => {
     const alle = [...timerRader, ...tilleggRader, ...maskinRader];
     const total = alle.length;
@@ -121,36 +100,16 @@ export function AttesteringDetaljMobil({
     return { total, attestert, returnert, pending: total - attestert - returnert };
   }, [timerRader, tilleggRader, maskinRader]);
 
-  const antallValgt = valgteTimer.size + valgteTillegg.size + valgteMaskin.size;
-  const kanHandle = sheet?.status === "sent" && antallValgt > 0;
+  const kanHandle = sheet?.status === "sent" && !egneTimer && counters.pending > 0;
   // R33-L del B: retur gjelder hele dagen og avhenger ikke av avkryssingen — serveren krever
   // minst én ventende linje (og attestrett på minst én av dem).
   const kanReturnere = sheet?.status === "sent" && counters.pending > 0;
   const banner = attesteringBanner(sheet?.status, counters);
-  // Sedelen kan attesteres, men ingen rad er huket av → forklar det under raden.
-  const ingenRadValgt = sheet?.status === "sent" && antallValgt === 0;
   const totaltimer = timerRader.reduce((acc, r) => acc + tilTall(r.timer), 0);
-
-  function toggle(
-    set: Set<string>,
-    id: string,
-    oppdater: (s: Set<string>) => void,
-  ) {
-    const ny = new Set(set);
-    if (ny.has(id)) ny.delete(id);
-    else ny.add(id);
-    oppdater(ny);
-  }
 
   function handleAttester() {
     setFeil(null);
-    attesterRader.mutate({
-      radIder: {
-        timerIder: Array.from(valgteTimer),
-        tilleggIder: Array.from(valgteTillegg),
-        maskinIder: Array.from(valgteMaskin),
-      },
-    });
+    attesterDager.mutate({ sheetIds: [sheetId] });
   }
 
   if (isLoading) {
@@ -289,11 +248,10 @@ export function AttesteringDetaljMobil({
           tom={timerRader.length === 0}
         >
           {timerRader.map((rad) => (
-            <RadCheckbox
+            <AttesteringRad
               key={rad.id}
-              valgt={valgteTimer.has(rad.id)}
-              tilgjengelig={radKanVelges(rad)}
               status={rad.attestertStatus}
+              merke={attestertMerke(rad, t)}
               hovedtekst={`${formaterTimer(tilTall(rad.timer))} ${t("timer.timerEnhet")}`}
               // V20 TILLEGG 2: bæreren viser matpausen skrivebeskyttet (parité med web).
               undertekst={
@@ -301,8 +259,6 @@ export function AttesteringDetaljMobil({
                   ? t("timer.matpause.trukket", { min: rad.pauseMin })
                   : null
               }
-              hoyreVerdi={undefined}
-              onTrykk={() => toggle(valgteTimer, rad.id, setValgteTimer)}
             />
           ))}
         </Seksjon>
@@ -313,15 +269,12 @@ export function AttesteringDetaljMobil({
           tom={tilleggRader.length === 0}
         >
           {tilleggRader.map((rad) => (
-            <RadCheckbox
+            <AttesteringRad
               key={rad.id}
-              valgt={valgteTillegg.has(rad.id)}
-              tilgjengelig={radKanVelges(rad)}
               status={rad.attestertStatus}
+              merke={attestertMerke(rad, t)}
               hovedtekst={formaterMengde(tilTall(rad.antall))}
               undertekst={rad.kommentar ?? null}
-              hoyreVerdi={undefined}
-              onTrykk={() => toggle(valgteTillegg, rad.id, setValgteTillegg)}
             />
           ))}
         </Seksjon>
@@ -332,19 +285,16 @@ export function AttesteringDetaljMobil({
           tom={maskinRader.length === 0}
         >
           {maskinRader.map((rad) => (
-            <RadCheckbox
+            <AttesteringRad
               key={rad.id}
-              valgt={valgteMaskin.has(rad.id)}
-              tilgjengelig={radKanVelges(rad)}
               status={rad.attestertStatus}
+              merke={attestertMerke(rad, t)}
               hovedtekst={`${formaterTimer(tilTall(rad.timer))} ${t("timer.timerEnhet")}`}
               undertekst={
                 rad.mengde !== null
                   ? `${tilTall(rad.mengde)} ${rad.enhet ?? ""}`
                   : null
               }
-              hoyreVerdi={undefined}
-              onTrykk={() => toggle(valgteMaskin, rad.id, setValgteMaskin)}
             />
           ))}
         </Seksjon>
@@ -367,10 +317,6 @@ export function AttesteringDetaljMobil({
         </View>
       ) : (
       <View className="border-t border-gray-200 bg-white p-4">
-        <Text className="mb-2 text-center text-xs text-gray-500">
-          {t("timer.attestering.radValg.antallValgt", { antall: antallValgt })}
-        </Text>
-        <KnappMedForklaring sperret={ingenRadValgt} forklaring={t("sperret.velgMinstEn")}>
         <View className="flex-row gap-2">
           <Pressable
             onPress={() => setReturnerVises(true)}
@@ -385,21 +331,20 @@ export function AttesteringDetaljMobil({
           </Pressable>
           <Pressable
             onPress={handleAttester}
-            disabled={!kanHandle || attesterRader.isPending}
+            disabled={!kanHandle || attesterDager.isPending}
             className="flex-1 flex-row items-center justify-center gap-2 rounded-lg bg-green-600 py-3 active:bg-green-700 disabled:opacity-40"
             style={
-              !kanHandle || attesterRader.isPending ? { opacity: 0.4 } : undefined
+              !kanHandle || attesterDager.isPending ? { opacity: 0.4 } : undefined
             }
           >
             <Check size={16} color="#ffffff" />
             <Text className="text-base font-semibold text-white">
-              {attesterRader.isPending
+              {attesterDager.isPending
                 ? t("handling.lagrer")
-                : t("timer.attestering.radValg.attesterValgte")}
+                : t("timer.attestering.tabell.attesterDagen")}
             </Text>
           </Pressable>
         </View>
-        </KnappMedForklaring>
       </View>
       )}
 
