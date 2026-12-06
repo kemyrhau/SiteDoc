@@ -81,6 +81,12 @@ export const rundeSchema = z
     steg: z.array(stegSchema).min(1),
     pause: z.boolean().optional(),
     agentNaa: z.string().nullable().optional(),
+    /**
+     * Agentens fane (Kenneth 2026-12-06: «testpanelet vises på andre sider enn der agenten jobber»).
+     * Agenten setter samme verdi i sessionStorage `sitedoc-testpanel-fane` i sin fane. Bare den fanen
+     * viser panelet; andre faner viser én linje. Valgfri: runder uten `fane` virker som før.
+     */
+    fane: z.string().regex(/^[a-z0-9-]+$/).optional(),
   })
   .superRefine((r, ctx) => {
     const nr = r.steg.map((s) => s.nr);

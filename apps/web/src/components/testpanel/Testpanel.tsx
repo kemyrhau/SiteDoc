@@ -28,6 +28,41 @@ const POLL_MS = 500;
 const MINIMERT_NØKKEL = "sitedoc-testpanel-minimert";
 const KLADD_PREFIKS = "sitedoc-testpanel-kladd:";
 
+/**
+ * Fanenøkkel (Kenneth 2026-12-06: «det er et problem at testpanelet vises på andre sider enn der
+ * agenten jobber»). Agenten setter runde-filas `fane` i sessionStorage i sin egen fane; nøkkelen
+ * gjelder bare den fanen og står gjennom navigering i den. Har runden `fane`, viser bare den fanen
+ * panelet (og «▶ TEST » i tittelen); andre faner viser én linje uten knapper og sender ingen POST.
+ */
+export const FANE_NØKKEL = "sitedoc-testpanel-fane";
+export const FANE_PREFIKS = "▶ TEST ";
+export const FREMMED_FANE_TEKST = "Testen kjører i fanen merket ▶ TEST";
+
+function lesFane(): string | null {
+  try {
+    return window.sessionStorage.getItem(FANE_NØKKEL);
+  } catch {
+    return null;
+  }
+}
+
+/** Holder «▶ TEST » foran tittelen så lenge fanen er agentens; Next bytter tittel ved navigering. */
+function useTittelPrefiks(på: boolean) {
+  useEffect(() => {
+    if (!på) return;
+    const sett = () => {
+      if (!document.title.startsWith(FANE_PREFIKS)) document.title = `${FANE_PREFIKS}${document.title}`;
+    };
+    sett();
+    const mo = typeof MutationObserver === "undefined" ? null : new MutationObserver(sett);
+    mo?.observe(document.head, { childList: true, subtree: true, characterData: true });
+    return () => {
+      mo?.disconnect();
+      if (document.title.startsWith(FANE_PREFIKS)) document.title = document.title.slice(FANE_PREFIKS.length);
+    };
+  }, [på]);
+}
+
 // Krymper sider låst til skjermhøyden (f.eks. dashbord-layouten) mens panelet er montert.
 const BUNNMARG_CSS = `
 html[data-testpanel] body { padding-bottom: var(--testpanel-h); }
@@ -116,8 +151,11 @@ export function Testpanel() {
   const tegnAv = useCallback(() => setTegn(false), []);
   // Flyttes inn i åpent SiteDoc-vindu, ellers er panelet inert (Vert.ts).
   const vert = useVert();
+  // Leses på nytt ved hver henting: agenten setter nøkkelen etter at panelet er lastet.
+  const [minFane, setMinFane] = useState<string | null>(null);
 
   const hent = useCallback(async () => {
+    setMinFane(lesFane());
     try {
       const svar = await fetch("/api/testpanel", { cache: "no-store" });
       const data = (await svar.json()) as { runde?: Runde | null; feil?: string };
@@ -139,7 +177,10 @@ export function Testpanel() {
     return () => window.clearInterval(id);
   }, [hent]);
 
-  const høyde = minimert ? HØYDE_MINIMERT : HØYDE_ÅPEN;
+  // Runden har `fane` og nøkkelen i denne fanen mangler eller er en annen.
+  const fremmed = !!runde?.fane && runde.fane !== minFane;
+  useTittelPrefiks(!!runde?.fane && runde.fane === minFane);
+  const høyde = minimert || fremmed ? HØYDE_MINIMERT : HØYDE_ÅPEN;
   useEffect(() => {
     const html = document.documentElement;
     html.setAttribute("data-testpanel", "");
@@ -221,6 +262,7 @@ export function Testpanel() {
   const nesteÅpen = !låst && steg?.status === "venter_kenneth" && kanNeste(vurdering, merknad);
 
   async function send(body: Post): Promise<boolean> {
+    if (fremmed) return false;
     setSender(true);
     try {
       const svar = await fetch("/api/testpanel", {
@@ -277,6 +319,22 @@ export function Testpanel() {
     steg && runde ? [...runde.steg].sort((a, b) => a.nr - b.nr).indexOf(steg) + 1 : antall;
 
   if (!vert) return null;
+
+  if (fremmed) {
+    return createPortal(
+      <div
+        ref={setPanelEl}
+        data-testid="testpanel"
+        className="fixed inset-x-0 bottom-0 z-[9999] flex items-center border-t-2 border-amber-500 bg-amber-50 px-3 text-sm text-amber-800"
+        style={{ height: høyde }}
+      >
+        <style>{BUNNMARG_CSS}</style>
+        <span className="font-semibold">Testpanel</span>
+        <span className="ml-3">{FREMMED_FANE_TEKST}</span>
+      </div>,
+      vert,
+    );
+  }
 
   return createPortal(
     <>
