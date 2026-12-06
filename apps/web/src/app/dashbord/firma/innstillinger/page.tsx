@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import { trpc } from "@/lib/trpc";
-import { Spinner } from "@sitedoc/ui";
+import { Button, Modal, Spinner } from "@sitedoc/ui";
 import { KnappMedForklaring } from "@/components/KnappMedForklaring";
 import { Save, HelpCircle, X, Search } from "lucide-react";
 import { useFirma } from "@/kontekst/firma-kontekst";
@@ -857,7 +857,24 @@ function RedigerVedAttesteringSeksjon() {
     },
   });
 
+  // B118 leveranse 2 (S2 B): «Rekkefølge for attestering». Bytte til ett trinn med dager som står
+  // «Klar for lønn» bekreftes i en modal; dagene blir attestert av den som attesterte siste linje.
+  const [byttTilEtt, setByttTilEtt] = useState<number | null>(null);
+
   if (!setting || !orgId) return null;
+
+  const trinn = setting.attesteringTrinn === "to" ? "to" : "ett";
+  async function velgTrinn(nytt: "ett" | "to") {
+    if (nytt === trinn) return;
+    if (nytt === "ett") {
+      const { antall } = await utils.organisasjon.tellKlarForLonn.fetch({ organizationId: orgId! });
+      if (antall > 0) {
+        setByttTilEtt(antall);
+        return;
+      }
+    }
+    oppdater.mutate({ organizationId: orgId!, attesteringTrinn: nytt });
+  }
 
   const aktiv = setting.tillattRedigerVedAttestering;
   // w7 (B15, § 8.5): «Attestant kan attestere egne timer». Standard Nei for alle firmaer.
@@ -928,6 +945,54 @@ function RedigerVedAttesteringSeksjon() {
           ))}
         </div>
       </div>
+
+      {/* B118 leveranse 2: ett eller to trinn — håndheves på serveren (`kanSetteDagenAttestert`). */}
+      <div className="mt-3 flex items-start justify-between gap-4 rounded-md border border-gray-200 p-3">
+        <div>
+          <div className="flex items-center gap-1.5 text-sm font-medium text-gray-900">
+            {t("firma.innstillinger.attesteringTrinn.tittel")}
+            <span title={t("firma.innstillinger.attesteringTrinn.hjelpIkon")}>
+              <HelpCircle className="h-3.5 w-3.5 text-gray-400" aria-label={t("firma.innstillinger.attesteringTrinn.hjelpIkon")} />
+            </span>
+          </div>
+          <div className="mt-1 text-xs text-gray-600">
+            {t(trinn === "to" ? "firma.innstillinger.attesteringTrinn.hintTo" : "firma.innstillinger.attesteringTrinn.hintEtt")}
+          </div>
+        </div>
+        <div role="radiogroup" aria-label={t("firma.innstillinger.attesteringTrinn.tittel")} className="inline-flex shrink-0 overflow-hidden rounded-md border border-gray-300 text-sm">
+          {(["ett", "to"] as const).map((verdi) => (
+            <button
+              key={verdi}
+              type="button"
+              role="radio"
+              aria-checked={trinn === verdi}
+              disabled={oppdater.isPending}
+              onClick={() => void velgTrinn(verdi)}
+              className={`whitespace-nowrap px-3 py-1 font-medium ${verdi === "ett" ? "" : "border-l border-gray-300"} ${trinn === verdi ? "bg-sitedoc-primary text-white" : "bg-white text-gray-700 hover:bg-gray-50"}`}
+            >
+              {t(verdi === "ett" ? "firma.innstillinger.attesteringTrinn.ett" : "firma.innstillinger.attesteringTrinn.to")}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {byttTilEtt !== null && (
+        <Modal open onClose={() => setByttTilEtt(null)} title={t("firma.innstillinger.attesteringTrinn.tittel")}>
+          <div className="space-y-4">
+            <p className="text-sm text-gray-600">{t("firma.innstillinger.attesteringTrinn.byttTilEtt", { count: byttTilEtt })}</p>
+            <div className="flex justify-end gap-3 pt-2">
+              <Button type="button" variant="secondary" onClick={() => setByttTilEtt(null)}>{t("handling.avbryt")}</Button>
+              <Button
+                type="button"
+                disabled={oppdater.isPending}
+                onClick={() => oppdater.mutate({ organizationId: orgId!, attesteringTrinn: "ett" }, { onSuccess: () => setByttTilEtt(null) })}
+              >
+                {t("firma.innstillinger.attesteringTrinn.bytt")}
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
 
       {oppdater.isError && (
         <p className="mt-3 text-sm text-red-500">

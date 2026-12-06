@@ -4,6 +4,7 @@ import { TRPCError } from "@trpc/server";
 import { Prisma, type PrismaClient as PrismaClientTimer } from "@sitedoc/db-timer";
 import { prisma } from "@sitedoc/db";
 import { attestantFelt, hentAttestantNavn, mottakerUtenProsjekt, type AttesteresAv } from "../../services/timer/attestantStatus";
+import { hentAttesteringTrinn } from "../../services/timer/attesteringTrinn";
 import { router, protectedProcedure } from "../../trpc/trpc";
 import { NokkelFeil, nokkelFeil, type FeilParam } from "../../trpc/feilformat";
 import type { Context } from "../../trpc/context";
@@ -6622,6 +6623,21 @@ const KVITTERING_PDF_FOR_STOR = {
 /** Linjestatuser som gjør at dagen ikke er ferdig attestert (erstattet = historikk, S5). */
 const IKKE_FERDIG = ["pending", "returnert"] as const;
 
+/** B118 leveranse 2: «Klar for lønn» — sendt, ingen ventende/returnerte linjer, minst én attestert. */
+function erKlarForLonnSedel(s: {
+  status: string;
+  timer: { attestertStatus: string | null }[];
+  tillegg: { attestertStatus: string | null }[];
+  maskiner: { attestertStatus: string | null }[];
+}): boolean {
+  const linjer = [...s.timer, ...s.tillegg, ...s.maskiner].filter((l) => l.attestertStatus !== "erstattet");
+  return (
+    s.status === "sent" &&
+    linjer.some((l) => l.attestertStatus === "attestert") &&
+    !linjer.some((l) => (IKKE_FERDIG as readonly string[]).includes(l.attestertStatus ?? "pending"))
+  );
+}
+
 type RadIderInput = { timerIder: string[]; tilleggIder: string[]; maskinIder: string[] };
 
 /**
@@ -6662,6 +6678,75 @@ async function ventendeMedRett(
   for (const r of tillegg) if (await harRett({ ...r, tilleggUtenProsjekt: r.projectId === null })) ut.get(r.sheetId)!.tilleggIder.push(r.id);
   for (const r of maskin) if (await harRett(r)) ut.get(r.sheetId)!.maskinIder.push(r.id);
   return ut;
+}
+
+/**
+ * B118 leveranse 2 (S2 B): kan kalleren sette dagen «accepted»? Ett trinn: ja (leveranse 1).
+ * To trinn: bare lønnsansvarlig — firma-admin eller sitedoc_admin (`attesteringsOmfang` «alle»).
+ */
+async function kanSetteDagenAttestert(
+  ctx: { prisma: Context["prisma"]; userId: string },
+  organizationId: string | null,
+  cache: Map<string, boolean>,
+): Promise<boolean> {
+  const nokkel = organizationId ?? "";
+  const kjent = cache.get(nokkel);
+  if (kjent !== undefined) return kjent;
+  const svar =
+    (await hentAttesteringTrinn(ctx.prisma, organizationId)) === "ett" ||
+    (organizationId !== null && (await attesteringsOmfang(ctx.userId, organizationId)).type === "alle");
+  cache.set(nokkel, svar);
+  return svar;
+}
+
+/**
+ * B118 leveranse 2 — trinn 2 i `attesterDager`: lønnsansvarlig attesterer en «Klar for lønn»-dag
+ * (`sent`, ingen ventende eller returnerte linjer, ingen egne linjer å ta). Samme vakter som
+ * linjeattesteringen: rett i firmaet, ikke egen dag, dagen hos attestanten, overlapp (A-4/B88) og
+ * normtak (B10). Vaktene kjøres først; `attester()` skrives etter linjeattesteringen i samme kall,
+ * så en sperre på én dag aldri gir et halvt resultat. Dager kalleren ikke kan ta, er ikke med.
+ */
+async function attesterKlareDager(
+  ctx: { prisma: Context["prisma"]; prismaTimer: PrismaClientTimer; userId: string },
+  sheetIds: readonly string[],
+): Promise<{ ider: string[]; attester: () => Promise<void> }> {
+  const ingen = { ider: [] as string[], attester: async () => {} };
+  if (sheetIds.length === 0) return ingen;
+  const uferdig = { none: { attestertStatus: { in: [...IKKE_FERDIG] } } };
+  const kandidater = await ctx.prismaTimer.dailySheet.findMany({
+    where: { id: { in: [...sheetIds] }, status: "sent", timer: uferdig, tillegg: uferdig, maskiner: uferdig },
+    select: { id: true, organizationId: true, dato: true },
+  });
+  const omfang = new Map<string, boolean>();
+  const klare: typeof kandidater = [];
+  for (const d of kandidater) {
+    if (!d.organizationId) continue;
+    let alle = omfang.get(d.organizationId);
+    if (alle === undefined) {
+      alle = (await attesteringsOmfang(ctx.userId, d.organizationId)).type === "alle";
+      omfang.set(d.organizationId, alle);
+    }
+    if (alle) klare.push(d);
+  }
+  if (klare.length === 0) return ingen;
+  const ider = klare.map((d) => d.id);
+  await krevIkkeEgenSedelPaaId(ctx.prismaTimer, ctx.userId, ider);
+  await krevDagHosAttestant(ctx.prismaTimer, ider, ["sent"]);
+  await krevIngenUavklartOverlapp(ctx.prismaTimer, ider);
+  await krevIngenNormtakBrudd(
+    ctx.prismaTimer,
+    klare.map((d) => ({ id: d.id, organizationId: d.organizationId!, dato: d.dato })),
+  );
+  return {
+    ider,
+    attester: async () => {
+      const naa = new Date();
+      await ctx.prismaTimer.dailySheet.updateMany({
+        where: { id: { in: ider }, status: "sent" },
+        data: { status: "accepted", attestertAvUserId: ctx.userId, attestertVed: naa, updatedAt: naa },
+      });
+    },
+  };
 }
 
 /**
@@ -6858,6 +6943,9 @@ async function utforAttesterRader(
 
       // Post-transaction: dagen blir "accepted" når ingen linje står ventende eller returnert
       // (B118: «når siste linje er attestert»). En erstattet linje (S5) er historikk og teller ikke.
+      // B118 leveranse 2: i et firma med to trinn setter bare lønnsansvarlig dagen «accepted»;
+      // ellers står den «Klar for lønn» (`sent`, alle linjer attestert).
+      const trinnCache = new Map<string, boolean>();
       for (const sheetId of uniqueSheetIds) {
         const [pendingT, pendingTL, pendingM] = await Promise.all([
           ctx.prismaTimer.sheetTimer.count({
@@ -6870,7 +6958,8 @@ async function utforAttesterRader(
             where: { sheetId, attestertStatus: { in: [...IKKE_FERDIG] } },
           }),
         ]);
-        if (pendingT + pendingTL + pendingM === 0) {
+        const org = sheetInfo.find((sh) => sh.id === sheetId)?.organizationId ?? null;
+        if (pendingT + pendingTL + pendingM === 0 && (await kanSetteDagenAttestert(ctx, org, trinnCache))) {
           await ctx.prismaTimer.dailySheet.update({
             where: { id: sheetId },
             data: {
@@ -10806,6 +10895,8 @@ export const dagsseddelRouter = router({
           lagtTil: lagtTilFor(lagtTilPrSedel.get(s.id), [s.timer, s.tillegg, s.maskiner, s.utlegg, kort.varer.get(s.id) ?? []]),
           // w7 (B15): sedelen er den innloggedes egen og firmaet sier Nei — PC/telefon skjuler knappene.
           egneTimer: egne.has(s.id),
+          // B118 leveranse 2 (to trinn): sendt, alle linjer attestert — venter på lønnsansvarlig.
+          klarForLonn: erKlarForLonnSedel(s),
           timer: timerMedProsjekt,
           tillegg: tilleggMedProsjekt,
           maskiner: maskinerMedProsjekt,
@@ -11162,7 +11253,11 @@ export const dagsseddelRouter = router({
         !(await harGyldigMaskinforerbevis(sheet.userId, sheet.organizationId));
 
       const ukeRa = kortBerikelse.uke.get(sheet.id) ?? null;
-      const detaljOmfang = ukeRa ? await attesteringsOmfang(ctx.userId, sheet.organizationId) : null;
+      // B118 leveranse 2: «lonnsansvarlig» = omfang «alle» — telefonen viser «Attester dagen» på
+      // en «Klar for lønn»-dag bare for lønnsansvarlig (serveren avgjør likevel i `attesterDager`).
+      const omfangDetalj = await attesteringsOmfang(ctx.userId, sheet.organizationId);
+      const lonnsansvarlig = omfangDetalj.type === "alle";
+      const detaljOmfang = ukeRa ? omfangDetalj : null;
       const sedelIso = sheet.dato.toISOString().slice(0, 10);
       const ukeDetalj: UkeInfo | null =
         ukeRa && detaljOmfang?.type !== "alle"
@@ -11223,6 +11318,7 @@ export const dagsseddelRouter = router({
         tilleggHarKrav: tillegg.length > 0,
         ansatt,
         redigerTillatt,
+        lonnsansvarlig,
         // Slice 4b-2: terskel for arbeidstids-varsel-badge i attestering.
         arbeidstidVarselTimer: orgSetting?.arbeidstidVarselTimer ?? 13,
         // T.11: flagg for leder — maskinarbeid uten gyldig maskinførerbevis.
@@ -12262,11 +12358,19 @@ export const dagsseddelRouter = router({
         radIder.tilleggIder.push(...d.tilleggIder);
         radIder.maskinIder.push(...d.maskinIder);
       }
-      if (hoppetOver.length === sheetIds.length) {
+      // B118 leveranse 2 (trinn 2): en dag uten egne ventende linjer som står «Klar for lønn»,
+      // attesteres av lønnsansvarlig her — samme vei og samme vakter, ingen egen prosedyre.
+      const klare = await attesterKlareDager(ctx, hoppetOver);
+      const ikkeTatt = hoppetOver.filter((id) => !klare.ider.includes(id));
+      if (ikkeTatt.length === sheetIds.length) {
         throw nokkelFeil("PRECONDITION_FAILED", "Ingen linjer å attestere på dagen.", "timer.feil.ingenLinjerAaAttestere");
       }
-      const svar = await utforAttesterRader(ctx, radIder, false);
-      return { ...svar, hoppetOver };
+      const svar =
+        radIder.timerIder.length + radIder.tilleggIder.length + radIder.maskinIder.length > 0
+          ? await utforAttesterRader(ctx, radIder, false)
+          : { antallAttestert: 0, ferdigeSedler: [] as string[] };
+      await klare.attester();
+      return { ...svar, ferdigeSedler: [...svar.ferdigeSedler, ...klare.ider], hoppetOver: ikkeTatt };
     }),
 
   returnerRader: protectedProcedure
@@ -12749,6 +12853,24 @@ export const dagsseddelRouter = router({
       await krevIkkeEgenSedelPaaId(ctx.prismaTimer, ctx.userId, alle.map((r) => r.sheetId));
       // En attestert linje på en returnert dag gjenåpnes ikke: dagen er arbeiderens (R33-L).
       await krevDagHosAttestant(ctx.prismaTimer, alle.map((r) => r.sheetId), ["sent", "accepted"]);
+      // B118 leveranse 2: i to trinn er en attestert dag lønnsansvarliges. Prosjektlederen kan
+      // trekke tilbake sin attestering fram til trinn 2, ikke etter.
+      const attesterteDager = await ctx.prismaTimer.dailySheet.findMany({
+        where: { id: { in: [...new Set(alle.map((r) => r.sheetId))] }, status: "accepted" },
+        select: { organizationId: true },
+      });
+      for (const orgId of new Set(attesterteDager.map((d) => d.organizationId))) {
+        if (
+          (await hentAttesteringTrinn(ctx.prisma, orgId)) === "to" &&
+          (!orgId || (await attesteringsOmfang(ctx.userId, orgId)).type !== "alle")
+        ) {
+          throw nokkelFeil(
+            "PRECONDITION_FAILED",
+            "Dagen er attestert av lønnsansvarlig. Bare lønnsansvarlig kan gjenåpne den.",
+            "timer.feil.gjenaapneEtterTrinn2",
+          );
+        }
+      }
 
       const naa = new Date();
       const sheetIder = [...new Set(alle.map((r) => r.sheetId))];
@@ -13489,6 +13611,7 @@ export const dagsseddelRouter = router({
 
       // ORDRE 2 STEG 1: uke-nivå overtidsgrunnlag for etterprøvbart snapshot.
       // Enkelt-sedel → én beregning. null hvis org mangler (defensivt).
+      const settAttestert = await kanSetteDagenAttestert(ctx, sheet.organizationId, new Map());
       const ukeGrunnlag: Overtidsgrunnlag | null = sheet.organizationId
         ? await byggUkeOvertidsgrunnlag(
             ctx.prismaTimer,
@@ -13561,14 +13684,18 @@ export const dagsseddelRouter = router({
             },
           }),
         ),
-        ctx.prismaTimer.dailySheet.update({
-          where: { id: input.id },
-          data: {
-            status: "accepted",
-            attestertAvUserId: ctx.userId,
-            attestertVed: naa,
-          },
-        }),
+        // B118 leveranse 2: i to trinn setter bare lønnsansvarlig dagen «accepted»; ellers står
+        // den «Klar for lønn» (samme regel som `utforAttesterRader`).
+        settAttestert
+          ? ctx.prismaTimer.dailySheet.update({
+              where: { id: input.id },
+              data: {
+                status: "accepted",
+                attestertAvUserId: ctx.userId,
+                attestertVed: naa,
+              },
+            })
+          : ctx.prismaTimer.dailySheet.update({ where: { id: input.id }, data: { updatedAt: naa } }),
       ]);
 
       return ctx.prismaTimer.dailySheet.findUniqueOrThrow({

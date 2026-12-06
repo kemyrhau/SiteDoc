@@ -23,6 +23,7 @@ import {
 } from "@sitedoc/shared";
 import { esc, byggTimerRapportHtml, type TimerRapportData } from "@sitedoc/pdf";
 import { router, protectedProcedure } from "../../trpc/trpc";
+import { hentAttesteringTrinn, linjeTilLonn, sedelUtvalgLonn } from "../../services/timer/attesteringTrinn";
 import { autoriserAdminForFirma } from "../../trpc/tilgangskontroll";
 import { krevTimerAktivert } from "../../services/timer";
 import { reiseFraTilSted } from "./reise-steder";
@@ -172,6 +173,8 @@ export const rapportRouter = router({
       if (!ctx.userId) throw new TRPCError({ code: "UNAUTHORIZED" });
       const orgId = await verifiserFirmaAdmin(ctx.userId, input.organizationId);
       await krevTimerAktivert(orgId);
+      // B118 leveranse 2: i to trinn går en linje til lønn først når dagen er attestert.
+      const trinn = await hentAttesteringTrinn(ctx.prisma, orgId);
 
       const fraDato = new Date(input.fra);
       const tilDato = new Date(input.til);
@@ -248,12 +251,12 @@ export const rapportRouter = router({
       // kladd/sendt/attestert) bare sedler med minst én rad i eksporttabellen — samme
       // radutvalg som detaljEksport (timer, maskin, tillegg, utlegg). Skjermen teller alle.
       const kunAttesterte = !input.taMedUattesterte;
-      const radMed = (attestertStatus: string | null) =>
-        !kunAttesterte || attestertStatus === RAD_ATTESTERT;
+      const radMed = (attestertStatus: string | null, sedelStatus: string) =>
+        !kunAttesterte || linjeTilLonn(attestertStatus, sedelStatus, trinn);
       const harRadIEksporttabellen = (s: (typeof sedler)[number]): boolean =>
-        s.timer.some((t) => t.lonnsart?.skalEksporteres !== false && radMed(t.attestertStatus)) ||
-        s.maskiner.some((m) => radMed(m.attestertStatus)) ||
-        s.tillegg.some((t) => t.tillegg?.skalEksporteres === true && radMed(t.attestertStatus)) ||
+        s.timer.some((t) => t.lonnsart?.skalEksporteres !== false && radMed(t.attestertStatus, s.status)) ||
+        s.maskiner.some((m) => radMed(m.attestertStatus, s.status)) ||
+        s.tillegg.some((t) => t.tillegg?.skalEksporteres === true && radMed(t.attestertStatus, s.status)) ||
         (s.utlegg.length > 0 && (!kunAttesterte || s.status === SEDEL_ATTESTERT));
       let antallSedler = 0;
 
@@ -322,7 +325,7 @@ export const rapportRouter = router({
           if (
             input.kunEksporterbare &&
             !input.taMedUattesterte &&
-            t.attestertStatus !== RAD_ATTESTERT
+            !linjeTilLonn(t.attestertStatus, sedel.status, trinn)
           ) {
             continue;
           }
@@ -420,6 +423,7 @@ export const rapportRouter = router({
       if (!ctx.userId) throw new TRPCError({ code: "UNAUTHORIZED" });
       const orgId = await verifiserFirmaAdmin(ctx.userId, input.organizationId);
       await krevTimerAktivert(orgId);
+      const trinn = await hentAttesteringTrinn(ctx.prisma, orgId);
 
       const fraDato = new Date(input.fra);
       const tilDato = new Date(input.til);
@@ -468,6 +472,9 @@ export const rapportRouter = router({
           ...sedelUtvalgRapport(orgId, prosjektIder, input.prosjektId),
           dato: { gte: fraDato, lte: tilDato },
           ...(input.ansattId ? { userId: input.ansattId } : {}),
+          // B118 leveranse 2: i to trinn bare attesterte dager (`linjeTilLonn`); gjelder timer,
+          // maskin, tillegg og utlegg likt.
+          ...sedelUtvalgLonn(kunAttesterte, trinn),
         },
         include: {
           // erstattet-filter: audit-rader fra rediger-mutasjoner ekskluderes

@@ -65,6 +65,7 @@ import {
   type AttSedel,
   type AvvikMerke,
   type Gruppering,
+  erKlarForLonn,
   type LonnsartMerke,
   type LonnsartOppslag,
   type RadIder,
@@ -275,6 +276,8 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
     const s = dag.sedel;
     if (laast(s) || s.egneTimer === true) return false;
     if (!prosjektKontekst && dag.sperre) return false;
+    // B118 leveranse 2: lønnsansvarlig (firmavisningen) attesterer en «Klar for lønn»-dag.
+    if (!prosjektKontekst && erKlarForLonn(dag)) return true;
     const egne = dag.kort.flatMap((k) => k.linjer).filter((l) => l.harHandling && l.ventende && iKontekst(l));
     return egne.length > 0 && !egne.some((l) => l.sperre);
   };
@@ -534,6 +537,11 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
       <span className="flex items-center gap-1">
         {slettetMerke?.(s.id)}
         {egenMerke(s)}
+        {!laast(s) && !egen && erKlarForLonn(dag) && (
+          <span className="whitespace-nowrap rounded-full bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700" title={t("timer.attestering.klarForLonnHjelp")}>
+            {t("timer.attestering.klarForLonn")}
+          </span>
+        )}
         {!laast(s) && !egen && (
           <>
             {/* Kort tekst (w5): raden heter alt «Sum <dato> · <ansatt>»; full tekst som tittel. */}

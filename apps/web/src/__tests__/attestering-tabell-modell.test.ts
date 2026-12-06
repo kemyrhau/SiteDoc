@@ -13,6 +13,7 @@ import {
   dagensTimer,
   lonnsartMerker,
   linjeVarsel,
+  erKlarForLonn,
   type LonnsartOppslag,
   type AttDeps,
   type AttSedel,
@@ -621,5 +622,31 @@ describe("D2b — kortIdAv", () => {
     expect(kortIdAv({ nokkel: "s1:kA", sheetId: "s1" })).toBe("kA");
     expect(kortIdAv({ nokkel: "s1:reise", sheetId: "s1" })).toBeNull();
     expect(kortIdAv({ nokkel: "s1:utenKort", sheetId: "s1" })).toBeNull();
+  });
+});
+
+describe("B118 leveranse 2 — «Klar for lønn»", () => {
+  const att = { attestertStatus: "attestert" } as Partial<AttTimer>;
+  const alleAttestert = (over: Partial<AttSedel> = {}) =>
+    sedel({
+      status: "sent",
+      timer: [timer("t1", "kA", A, att), timer("t2", "kB", B, { ...att, lonnsartId: "l2" })],
+      maskiner: [maskin("m1", "kA", "t1", "v1", { attestertStatus: "attestert" })],
+      varer: [],
+      ...over,
+    });
+  it("sendt dag der alle linjer er attestert, står klar for lønn", () => {
+    const [dag] = byggAttesteringModell([alleAttestert()], deps);
+    expect(erKlarForLonn(dag!)).toBe(true);
+  });
+  it("negativkontroll: én ventende linje — ikke klar", () => {
+    const [dag] = byggAttesteringModell([alleAttestert({ timer: [timer("t1", "kA", A, att), timer("t2", "kB", B)] })], deps);
+    expect(erKlarForLonn(dag!)).toBe(false);
+  });
+  it("negativkontroll: attestert dag (accepted) og dag hos arbeideren er ikke «klar»", () => {
+    for (const status of ["accepted", "returned"]) {
+      const [dag] = byggAttesteringModell([alleAttestert({ status })], deps);
+      expect(erKlarForLonn(dag!)).toBe(false);
+    }
   });
 });

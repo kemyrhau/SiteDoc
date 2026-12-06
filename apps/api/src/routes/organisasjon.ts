@@ -31,6 +31,7 @@ import { provisjonerNyAnsattIProsjekter } from "../services/prosjektTilgangEvalu
 import { hentFirmaFraBrreg, BrregError } from "../services/brreg";
 import { hentEffektivArbeidstid as hentEffektivArbeidstidService } from "../services/timer";
 import { recomputeMatriseIBakgrunn } from "../services/reisetidMatrise";
+import { fullforKlareDagerEttTrinn, lesAttesteringTrinn, tellKlareDager } from "../services/timer/attesteringTrinn";
 import { UOPPNAAELIG } from "../services/rute-service";
 import {
   flyttHmsSakerVedDeaktivering,
@@ -1385,6 +1386,9 @@ export const organisasjonRouter = router({
         // w7 (B15, § 8.5): «Attestant kan attestere egne timer». Default false (Nei). Bare
         // firma-admin skriver (verifiserFirmaAdmin under). Håndheves i dagsseddel.ts (`krevIkkeEgenSedel`).
         tillattSelvAttestering: z.boolean().optional(),
+        // B118 leveranse 2 (S2 B): «Rekkefølge for attestering». "ett" = dagen er attestert når
+        // siste linje er attestert; "to" = lønnsansvarlig attesterer dagen etter prosjektlederne.
+        attesteringTrinn: z.enum(["ett", "to"]).optional(),
         // T.4 (2026-05-16): firma-default for normal arbeidsdag.
         standardStartTid: z
           .string()
@@ -1466,9 +1470,10 @@ export const organisasjonRouter = router({
       }
 
       // Reise-terskel-km: fang forrige enhet FØR upsert for å oppdage bytte.
+      // B118 leveranse 2: forrige trinn for loggen ved bytte.
       const forrige = await ctx.prisma.organizationSetting.findUnique({
         where: { organizationId: orgId },
-        select: { reiseTerskelEnhet: true },
+        select: { reiseTerskelEnhet: true, attesteringTrinn: true },
       });
 
       const oppdatert = await ctx.prisma.organizationSetting.upsert({
@@ -1492,7 +1497,51 @@ export const organisasjonRouter = router({
         recomputeMatriseIBakgrunn({ organizationId: orgId });
       }
 
+      // B118 leveranse 2 (SVAR orkestrator 2026-12-06): med ett trinn er en dag attestert når
+      // siste linje er attestert, av den som attesterte den. «Klar for lønn»-dagene får derfor
+      // den regelen (`fullforKlareDagerEttTrinn`), aldri den som bytter. Innstillingen (kjerne-
+      // basen) og dagene (timer-basen) kan ikke ligge i én transaksjon; derfor kjøres oppryddingen
+      // ved HVER lagring av «ett» og er idempotent — en avbrutt kjøring rettes ved neste lagring.
+      if (settingData.attesteringTrinn === "ett") {
+        const antallDager = await fullforKlareDagerEttTrinn(ctx.prismaTimer, orgId);
+        const fra = lesAttesteringTrinn(forrige?.attesteringTrinn);
+        if (fra !== "ett" || antallDager > 0) {
+          await ctx.prisma.activity.create({
+            data: {
+              actorUserId: ctx.userId,
+              organizationId: orgId,
+              targetType: "OrganizationSetting",
+              targetId: orgId,
+              action: "bytt_attesteringtrinn",
+              payload: { fra, til: "ett", antallDager },
+            },
+          });
+        }
+      } else if (settingData.attesteringTrinn === "to" && lesAttesteringTrinn(forrige?.attesteringTrinn) !== "to") {
+        await ctx.prisma.activity.create({
+          data: {
+            actorUserId: ctx.userId,
+            organizationId: orgId,
+            targetType: "OrganizationSetting",
+            targetId: orgId,
+            action: "bytt_attesteringtrinn",
+            payload: { fra: "ett", til: "to", antallDager: 0 },
+          },
+        });
+      }
+
       return oppdatert;
+    }),
+
+  /**
+   * B118 leveranse 2: antall «Klar for lønn»-dager i firmaet — tallet i modalen ved bytte fra to
+   * til ett trinn («N dager står Klar for lønn. Med ett trinn er de ferdig attestert.»).
+   */
+  tellKlarForLonn: protectedProcedure
+    .input(z.object({ organizationId: z.string().uuid() }))
+    .query(async ({ ctx, input }) => {
+      const orgId = await verifiserFirmaAdmin(ctx.prisma, ctx.userId, input.organizationId);
+      return { antall: await tellKlareDager(ctx.prismaTimer, orgId) };
     }),
 
   // Sett firmaets reise-avstandsskala (grensepunkter) — A.Markussen-krav

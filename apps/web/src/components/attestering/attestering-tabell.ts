@@ -352,6 +352,16 @@ export function maskinOverArbeidMerker(s: AttSedel, deps: AttDeps): Map<string, 
   );
 }
 
+/**
+ * B118 leveranse 2 (S2 B, to trinn): dagen står «Klar for lønn» — sendt, og alle linjer med
+ * handling er attestert (ingen ventende eller returnert). Lønnsansvarlig attesterer dagen.
+ */
+export function erKlarForLonn(dag: AttDag): boolean {
+  if (dag.sedel.status !== "sent") return false;
+  const linjer = dag.kort.flatMap((k) => k.linjer).filter((l) => l.harHandling);
+  return linjer.length > 0 && linjer.every((l) => l.attestert);
+}
+
 /** Bygg dag → kort → linjer for sedlene (sortert på dato, så ansatt). */
 export function byggAttesteringModell(sedler: readonly AttSedel[], deps: AttDeps): AttDag[] {
   const sortert = [...sedler].sort(
