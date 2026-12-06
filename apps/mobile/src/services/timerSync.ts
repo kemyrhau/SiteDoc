@@ -1308,7 +1308,27 @@ async function kjorTimerSync(
   /* ---------------- PULL: server-endringer → lokal ---------------- */
   // Avslått sletting: sedelen kan være uendret siden forrige pull → hent alt
   // (som ved fersk innlogging) så den kommer tilbake. Sjelden.
-  const sistSynk = avslatteSlettinger.size > 0 ? null : markorFoerPush;
+  // RETUR N3 (Kenneth 2026-12-06): en konflikt lagret av den gamle greina («laast»/«nyere», status
+  // `sent` = serverens status da pushen ble avvist) ryddes bare i konflikt-grenen under, men pullen er
+  // delta (`updatedAt > sistSynkronisert`, api dagsseddel.ts hentEndringerSiden). En sendt dag som ikke
+  // er endret på serveren siden, kom aldri tilbake, og dagen sto fast. Finnes en slik dag → full pull.
+  // Den skjer én gang: etter pullen er dagen enten sendt dag (avvist) eller har serverens status
+  // (attestert/returnert/kladd), og ingen av delene utløser dette igjen. Overlapp-konflikter røres ikke.
+  const harLagretSendtKonflikt =
+    db
+      .select({ id: dagsseddelLocal.id })
+      .from(dagsseddelLocal)
+      .where(
+        and(
+          eq(dagsseddelLocal.userId, userId),
+          eq(dagsseddelLocal.syncStatus, "conflict"),
+          eq(dagsseddelLocal.status, "sent"),
+          or(isNull(dagsseddelLocal.konfliktAarsak), notInArray(dagsseddelLocal.konfliktAarsak, ["overlapp"])),
+        ),
+      )
+      .limit(1)
+      .all().length > 0;
+  const sistSynk = avslatteSlettinger.size > 0 || harLagretSendtKonflikt ? null : markorFoerPush;
   try {
     const svar = await medTimeout(
       klient.timer.dagsseddel.hentEndringerSiden.query({
@@ -1508,17 +1528,20 @@ async function kjorTimerSync(
         // GATE N2 punkt 4 (sendt dag sperret, Kenneth 2026-12-06): en konflikt fra den gamle greina
         // («laast»/«nyere» — web sendte dagen mens telefonen hadde kladd) mot en dag serveren har som
         // sendt. Serveren gir nå `avvist sendtDagLaast` på slike, men en conflict-dag pushes aldri
-        // (bare `pending`), så dagen sto fast med grå Gjenåpne. Den blir sendt dag og `pending`;
-        // linjene står (pending er vernet mot raderstatning). Neste push lar serveren avgjøre:
-        // lik dag → `ok`, endret dag → `avvist sendtDagLaast` med aktiv Gjenåpne. En overlapp-
-        // konflikt og en attestert dag (`accepted`) står som før.
+        // (bare `pending`), så dagen sto fast med grå Gjenåpne. RETUR N3: den blir sendt dag med
+        // `avvist sendtDagLaast` — samme tilstand som pushen gir — uten at telefonen sender noe.
+        // Linjene står (avvist er vernet mot raderstatning), og Gjenåpne løfter avvist til pending
+        // (`settSedelKladdLokalt`). En overlapp-konflikt og en attestert dag (`accepted`) står som før.
         if (!overlappLostPaaPc && lokal.konfliktAarsak !== "overlapp" && serverSedel.status === "sent") {
           db.update(dagsseddelLocal)
             .set({
               status: "sent",
-              syncStatus: "pending",
+              syncStatus: "avvist",
               konfliktAarsak: null,
-              feilmelding: null,
+              feilmelding: kodSynkFeil(
+                { feilmelding: "Dagen er sendt. Gjenåpne den for å endre.", feilNokkel: "timer.feil.sendtDagLaast" },
+                "Avvist av server",
+              ),
               lederKommentar: serverSedel.lederKommentar,
               attestertVed: serverSedel.attestertVed,
               // sistSynkronisert røres ikke: linjene som aldri nådde serveren, skal telle som

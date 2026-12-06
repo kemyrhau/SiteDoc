@@ -766,7 +766,7 @@ describe("V19-B — overlapp PC ↔ mobil: aarsak-branch (push) + V19.7b-slipp (
     expect(s.konfliktAarsak).toBe("laast");
   });
 
-  it("GATE N2 punkt 4: en gammel konflikt mot en dag serveren har som sendt, går over til sendt dag (pending); linjene står og Gjenåpne er ikke sperret", async () => {
+  it("GATE N2 punkt 4: en gammel konflikt mot en dag serveren har som sendt, går over til sendt dag (avvist sendtDagLaast); linjene står og Gjenåpne er ikke sperret", async () => {
     // Telefoner fra den gamle greina kan ha en dag i `conflict` («laast») fordi web sendte dagen
     // mens telefonen hadde kladd. Serveren svarer nå `avvist sendtDagLaast` på slike, men en
     // conflict-dag pushes aldri (bare `pending`), så den sto fast med grå Gjenåpne.
@@ -783,9 +783,83 @@ describe("V19-B — overlapp PC ↔ mobil: aarsak-branch (push) + V19.7b-slipp (
     await syncTimer(klient, "u1");
 
     const s = sedelFor("sheet-n2");
-    // Neste push lar serveren avgjøre: lik dag → ok, endret dag → avvist sendtDagLaast.
-    expect([s.status, s.syncStatus, s.konfliktAarsak]).toEqual(["sent", "pending", null]);
+    expect([s.status, s.syncStatus, s.konfliktAarsak]).toEqual(["sent", "avvist", null]);
+    expect(feilmeldingTekst((k) => k, s.feilmelding)).toBe("timer.feil.sendtDagLaast");
     expect(timerRaderFor("sheet-n2").map((r) => r.id)).toEqual(["rn2"]);
+  });
+
+  /** Pull-stubb med delta som serveren (`updatedAt > sistSynkronisert`, dagsseddel.ts hentEndringerSiden):
+   *  med cursor kommer bare dager endret etter den; uten cursor (full pull) kommer alle. */
+  function lagDeltaKlient(server: ServerSedel, endretMs: number, kall: Array<string | undefined>) {
+    return {
+      timer: {
+        dagsseddel: {
+          syncBatch: { mutate: async () => ({ resultater: [] }) },
+          hentEndringerSiden: {
+            query: async (input: { sistSynkronisert?: string }) => {
+              kall.push(input.sistSynkronisert);
+              const med = !input.sistSynkronisert || new Date(input.sistSynkronisert).getTime() < endretMs;
+              return {
+                serverTid: "2026-12-06T12:00:00.000Z",
+                sedler: med ? [server] : [],
+                levendeSedler: [{ id: server.id, clientUuid: server.id }],
+                slettevindu: { fraDato: "2026-01-01", tilDato: null },
+              };
+            },
+          },
+          hentMedId: { query: async () => ({ timer: [] as Array<Record<string, unknown>> }) },
+        },
+      },
+    } as unknown as Parameters<typeof syncTimer>[0];
+  }
+
+  it("RETUR N3: en LAGRET konflikt (status sent, «laast») mot en sendt dag som ikke er endret på serveren siden, ryddes", async () => {
+    // Tilstanden testagenten målte på 05.12: push-grenen for conflict lagret serverens status («sent»),
+    // «laast» og sistSynkronisert. Dagen er ikke endret på serveren etterpå, så delta-pullen
+    // (`updatedAt > sistSynkronisert`) sender den aldri, og konflikt-grenen i pullen kjører aldri.
+    seedSedel({ id: "sheet-n3", dato: "2026-12-05", status: "sent", syncStatus: "conflict", konfliktAarsak: "laast" });
+    seedTimerRad("rn3", "sheet-n3", 7.5);
+    const kall: Array<string | undefined> = [];
+    // Serverdagen ble sist endret før telefonens sistSynkronisert (1000 ms).
+    const klient = lagDeltaKlient(serverSedel({ id: "sheet-n3", dato: "2026-12-05", status: "sent", timer: [] }), 500, kall);
+
+    await syncTimer(klient, "u1");
+
+    const s = sedelFor("sheet-n3");
+    expect([s.status, s.syncStatus, s.konfliktAarsak]).toEqual(["sent", "avvist", null]);
+    expect(feilmeldingTekst((k) => k, s.feilmelding)).toBe("timer.feil.sendtDagLaast");
+    // Linjene som ikke er sendt, står.
+    expect(timerRaderFor("sheet-n3").map((r) => r.id)).toEqual(["rn3"]);
+    // Gjenåpne er ikke sperret: avvist → kladd + pending.
+    settSedelKladdLokalt(db(), "sheet-n3");
+    expect([sedelFor("sheet-n3").status, sedelFor("sheet-n3").syncStatus]).toEqual(["draft", "pending"]);
+  });
+
+  it("RETUR N3: den fulle pullen for en lagret konflikt skjer én gang — en attestert dag står i conflict, og neste synk er delta igjen", async () => {
+    seedSedel({ id: "sheet-n3b", dato: "2026-12-05", status: "sent", syncStatus: "conflict", konfliktAarsak: "laast" });
+    seedTimerRad("rn3b", "sheet-n3b", 7.5);
+    const kall: Array<string | undefined> = [];
+    const klient = lagDeltaKlient(serverSedel({ id: "sheet-n3b", dato: "2026-12-05", status: "accepted", timer: [] }), 500, kall);
+
+    await syncTimer(klient, "u1");
+    await syncTimer(klient, "u1");
+
+    const s = sedelFor("sheet-n3b");
+    expect([s.status, s.syncStatus]).toEqual(["accepted", "conflict"]);
+    expect(timerRaderFor("sheet-n3b").map((r) => r.id)).toEqual(["rn3b"]);
+    expect(kall[0]).toBeUndefined();
+    expect(kall[1]).toBeDefined();
+  });
+
+  it("RETUR N3: en overlapp-konflikt utløser ikke full pull", async () => {
+    seedSedel({ id: "sheet-n3c", dato: "2026-12-05", status: "sent", syncStatus: "conflict", konfliktAarsak: "overlapp" });
+    const kall: Array<string | undefined> = [];
+    const klient = lagDeltaKlient(serverSedel({ id: "sheet-n3c", dato: "2026-12-05", status: "sent", timer: [] }), 500, kall);
+
+    await syncTimer(klient, "u1");
+
+    expect(kall[0]).toBeDefined();
+    expect(sedelFor("sheet-n3c").syncStatus).toBe("conflict");
   });
 });
 
