@@ -46,6 +46,7 @@ import {
 import { SokbarNedtrekk } from "@/components/timer/SokbarNedtrekk";
 import { dagensProsjekterForst } from "@/lib/reiseProsjekt";
 import { lesTallFelt } from "@/lib/tallFelt";
+import { useFokusEtterAapning } from "@/hooks/useFokusEtterAapning";
 
 /* ============================================================================
  *  POST 2026-11-15 (13) L2 § 7 C: reise-kortet («+ Reise») på web.
@@ -312,6 +313,8 @@ export function ReiseKort({
   const [feil, setFeil] = useState<string | null>(null);
   // O14 pkt 4 (R5): «Hva gjorde du?» — påkrevd når reisen står alene i kortet.
   const [beskrivelse, setBeskrivelse] = useState(redigering?.beskrivelse ?? "");
+  // Runde 45: lenken «Fyll inn «Hva gjorde du?»» → markøren i feltet etter `showModal` (ikke `autoFocus`).
+  const beskrivelseRef = useFokusEtterAapning<HTMLTextAreaElement>(fokuserBeskrivelse);
   // w15b: «Hvor kjørte du til?» — fylt ut fra jobben, kan byttes.
   // Dagskort-modus punkt 4: null = «Uten prosjekt». Åpnet fra et prosjekt → prosjektet foreslås.
   const [prosjektId, setProsjektId] = useState<string | null>(projectId);
@@ -787,8 +790,10 @@ export function ReiseKort({
   }));
   // Runde 45: en lagret reise står i sitt kort også når den er fra «Annet sted» (`iKort` gjelder ny
   // reise) — kravet følger kortet, som merket og `send`.
+  // Retur (2): også en ny «Annet sted»-reise (`iKort` er false, ingen kort-id) står alene og bærer
+  // kravet på serveren — i prosjektkort-visning følger kravet reisens gruppe, ny som lagret.
   const beskrivelsePakrevd =
-    (iKort || (kortModus && !!redigering)) &&
+    kortModus &&
     reiseAlene &&
     jobbManglerBeskrivelse([...kortRaderBeskrivelse, somRad("")]) &&
     !jobbManglerBeskrivelse([...kortRaderBeskrivelse, somRad("x")]);
@@ -1987,7 +1992,7 @@ export function ReiseKort({
             onChange={(e) => setBeskrivelse(e.target.value)}
             placeholder={t("timer.radBeskrivelsePlaceholder")}
             rows={2}
-            autoFocus={fokuserBeskrivelse}
+            ref={beskrivelseRef}
             required={beskrivelsePakrevd}
             aria-invalid={beskrivelseMangler || undefined}
             className={`w-full rounded border px-3 py-2 text-sm ${beskrivelseMangler ? "border-red-400" : "border-gray-300"}`}

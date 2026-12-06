@@ -144,6 +144,7 @@ import {
   kontrollerKvitteringFil,
 } from "@sitedoc/shared";
 import { KvitteringMiniatyr } from "@/components/KvitteringMiniatyr";
+import { useFokusEtterAapning } from "@/hooks/useFokusEtterAapning";
 
 function tilTall(v: unknown): number {
   if (v === null || v === undefined) return 0;
@@ -5810,6 +5811,8 @@ function TimerRadDialog({
   // O4: en ny rad med annen kort-nøkkel (prosjekt|byggeplass|underprosjekt) enn jobbens blir en
   // egen jobb med egen kort-id (regel 1) — registreringer slås aldri sammen med en annen jobb.
   // Lik nøkkel: jobbens kort-id som før.
+  // Runde 45 steg 2: åpnet fra «Fyll inn «Hva gjorde du?»» → markøren i beskrivelsen etter `showModal`.
+  const beskrivelseRef = useFokusEtterAapning<HTMLTextAreaElement>(kreverBeskrivelse === true);
   const [egenJobbKortId] = useState(() => nyKortId());
   const nyRadEgenJobb =
     !!jobb &&
@@ -7199,7 +7202,7 @@ function TimerRadDialog({
             onChange={(e) => setBeskrivelse(e.target.value)}
             placeholder={t("timer.radBeskrivelsePlaceholder")}
             rows={3}
-            autoFocus={kreverBeskrivelse}
+            ref={beskrivelseRef}
             required={beskrivelsePakrevd}
             aria-invalid={beskrivelseMangler || undefined}
             className={`w-full rounded border px-3 py-2 text-sm ${

@@ -7,7 +7,7 @@
  * Dag #7 (`testdata-dag7.ts`): p1 «Skole», kort k1 (07–15) og k2 (TILL-001, 15–16).
  */
 import type { ReactNode } from "react";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DAG7_SEDEL, dag7Data } from "./testdata-dag7";
 
@@ -30,16 +30,25 @@ vi.mock("react-i18next", () => ({
     i18n: { language: "nb" },
   }),
 }));
-vi.mock("@sitedoc/ui", async (importActual) => ({
-  ...(await importActual<Record<string, unknown>>()),
-  Modal: ({ open, title, children, bunn }: { open: boolean; title: string; children: ReactNode; bunn?: ReactNode }) =>
-    open ? (
-      <div role="dialog" aria-label={title}>
+vi.mock("@sitedoc/ui", async (importActual) => {
+  const { useEffect, useRef } = await import("react");
+  // Retur runde 45 (2): som `dialog.showModal()` i nettleseren — når vinduet åpnes, får første
+  // fokuserbare element (lukkeknappen) fokus, etter barnas `autoFocus`.
+  function Modal({ open, title, children, bunn }: { open: boolean; title: string; children: ReactNode; bunn?: ReactNode }) {
+    const ref = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+      if (open) ref.current?.querySelector<HTMLElement>("button, input, textarea, select, a[href]")?.focus();
+    }, [open]);
+    return open ? (
+      <div role="dialog" aria-label={title} ref={ref}>
+        <button type="button" aria-label="lukk" />
         {children}
         {bunn}
       </div>
-    ) : null,
-}));
+    ) : null;
+  }
+  return { ...(await importActual<Record<string, unknown>>()), Modal };
+});
 vi.mock("@/kontekst/byggeplass-kontekst", async (importActual) => ({
   ...(await importActual<Record<string, unknown>>()),
   useByggeplass: () => ({ aktivByggeplass: null, standardTegning: null }),
@@ -125,7 +134,7 @@ describe("VAKTTEST 2026-12-06 — dagskort", () => {
     expect(grunn("send-sperre")).toBeNull();
   });
 
-  it("runde 45 steg 2: rad uten «Hva gjorde du?» → «Send til leder» dempet før trykk, lenke pr. rad med prosjektnavn, lenken gir fokus i feltet", () => {
+  it("runde 45 steg 2: rad uten «Hva gjorde du?» → «Send til leder» dempet før trykk, lenke pr. rad med prosjektnavn, lenken gir fokus i feltet", async () => {
     rendre();
     const send = knappMedTekst("timer.detalj.sendTilLeder")!;
     expect(send.className).toMatch(/(^|\s)opacity-50(\s|$)/);
@@ -134,7 +143,8 @@ describe("VAKTTEST 2026-12-06 — dagskort", () => {
     expect(lenker[0]!.textContent).toBe('timer.sperre.fyllInnBeskrivelse{"prosjekt":"2041 — Skole"}');
     fireEvent.click(lenker[0]!);
     const felt = within(dialog()).getByPlaceholderText("timer.radBeskrivelsePlaceholder");
-    expect(document.activeElement).toBe(felt);
+    // Retur (2): fokus står i feltet også etter vinduets førstefokus (mocken gjør som `showModal`).
+    await waitFor(() => expect(document.activeElement).toBe(felt));
   });
   it("retur «Ukjent prosjekt»: prosjekt som bare står i firmalista (`rolle: \"navn\"`), ikke i arbeiderlista → lenken viser prosjektnavnet", () => {
     const p9 = { id: "p9", name: "Agent-testprosjekt", internalProjectNumber: null };
@@ -299,9 +309,9 @@ describe("VAKTTEST 2026-12-06 — prosjektkort", () => {
     const lenker = screen.getAllByTestId("fyll-inn-beskrivelse");
     expect(lenker).toHaveLength(1);
     fireEvent.click(lenker[0]!);
-    await new Promise((r) => setTimeout(r, 0));
+    // Retur (2): fokus står i feltet også etter vinduets førstefokus (mocken gjør som `showModal`).
+    await waitFor(() => expect((document.activeElement as HTMLElement | null)?.id).toBe("reise-beskrivelse"));
     const aktiv = document.activeElement as HTMLTextAreaElement | null;
-    expect(aktiv?.id).toBe("reise-beskrivelse");
     expect(aktiv?.required).toBe(true);
     const etikett = document.querySelector('label[for="reise-beskrivelse"]')!.textContent ?? "";
     expect(etikett).toContain("*");
