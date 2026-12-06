@@ -109,7 +109,9 @@ body{margin:0;font-family:'IBM Plex Sans',sans-serif;color:${f.tekst};font-size:
 /* Bilder — inline i lesbar størrelse, 2-kolonners */
 .bilde-rutenett{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
 .bilde-kort{flex:1;min-width:45%;border:1px solid ${f.radLinje};padding:8px 10px;position:relative}
-.bilde-img{max-width:100%;height:auto;display:block}
+/* 5:4-plass, hele bildet (Kenneth 2026-12-05 «ja, 5:4-plass i PDF-en»). Makshøyden fra felt.ts
+   kommer som max-width (inline), så rammen holder 5:4. */
+.bilde-img{display:block;width:100%;max-width:100%;height:auto;aspect-ratio:5/4;object-fit:contain;background:${f.svakLinje}}
 
 /* Repeater-bilder (vedtak 2026-08-15) — full spaltebredde i egen <tr> rett under
    raden, 1fr 1fr-grid (2 stående per rekke). Hver rekke er sin egen <tr>: den
@@ -118,7 +120,7 @@ body{margin:0;font-family:'IBM Plex Sans',sans-serif;color:${f.tekst};font-size:
    under bildet: løpenr + filnavn + tid, liten tekst. Bilde cappes til ~1/3 side. */
 .ark-bilde-celle{padding:4px 8px 8px}
 .ark-bilde-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.ark-bilde-img{display:block;width:100%;height:auto;max-height:320px;object-fit:contain;background:${f.svakLinje}}
+.ark-bilde-img{display:block;width:100%;height:auto;aspect-ratio:5/4;object-fit:contain;background:${f.svakLinje}}
 .ark-bilde-tekst{font-size:8.5px;color:${f.svak};margin-top:3px}
 
 /* Instruksjonsfelt (F2-rest 2026-08-23) — info_text/info_image/video som grå
@@ -204,7 +206,8 @@ thead{display:table-header-group}
 .ark-radkort-bildefelt .ark-radkort-label{break-after:avoid;page-break-after:avoid}
 .ark-radkort-bilder{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .ark-radkort-bilde{break-inside:avoid;page-break-inside:avoid}
-.ark-radkort-bilde img{display:block;width:auto;height:auto;max-width:100%;max-height:60mm}
+/* 5:4-plass på 75 × 60 mm (samme høyde som før), hele bildet med contain. */
+.ark-radkort-bilde img{display:block;width:75mm;max-width:100%;height:auto;aspect-ratio:5/4;object-fit:contain;background:${f.svakLinje}}
 .ark-radkort-bildetekst{font-size:8.5px;color:${f.graa};margin-top:3px}
 
 /* Merk: ingen @page :first-regel. Verifisert 2026-08-15 at page.pdf({ margin })

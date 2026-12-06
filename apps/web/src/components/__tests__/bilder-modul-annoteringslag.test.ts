@@ -31,7 +31,8 @@ describe("Bilder-modulen viser annoteringslaget (A5)", () => {
 
   it("utskrift og kartpopup (HTML-strenger) legger lagTilSvgDataUri oppå fotoet", () => {
     expect(side).toContain('<img class="lag" src="${lagTilSvgDataUri(b.lag)}" alt="" />');
-    expect(side).toContain(".bilde .foto img.lag { position: absolute; inset: 0; height: 100%; }");
+    // 5:4-ordren (o13): `.bilde img` har lys bakgrunn, laget må være gjennomsiktig for ikke å dekke fotoet.
+    expect(side).toContain(".bilde .foto img.lag { position: absolute; inset: 0; height: 100%; background: transparent; }");
     expect(kart).toMatch(/<img src="\$\{lagTilSvgDataUri\(bilde\.lag\)\}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;/);
   });
 });

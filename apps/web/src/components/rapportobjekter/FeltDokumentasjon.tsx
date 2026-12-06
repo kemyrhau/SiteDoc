@@ -7,6 +7,7 @@ import { formaterDatoTidPunkt } from "@sitedoc/pdf";
 import { indeksEtterSletting, visningsBilde, type AnnoteringsLag } from "@sitedoc/shared";
 import type { Vedlegg } from "./typer";
 import { TegningsModal } from "./TegningsModal";
+import { komprimerBilde } from "@/lib/komprimerBilde";
 import { BildeAnnotering } from "./BildeAnnotering";
 import { annoteringsKilde, erAnnotert, byggAnnoteringsPatch, byggUtflatetPatch, dataUrlTilBlob, trengerUtflatetKopi } from "./annotering-lag";
 import { AnnotertBilde } from "@/components/AnnotertBilde";
@@ -103,7 +104,7 @@ export function FeltDokumentasjon({
 
   const lastOppFil = useCallback(async (fil: File) => {
     const formData = new FormData();
-    formData.append("file", fil);
+    formData.append("file", await komprimerBilde(fil));
 
     try {
       // S1 Fase 1b: felt-vedlegg (bilder/filer på sjekkliste/oppgave) lastes opp
@@ -349,7 +350,7 @@ export function FeltDokumentasjon({
                           {...visningsBilde(v)}
                           alt={v.filnavn}
                           rammeKlasse="block w-full"
-                          className="w-full rounded border border-gray-200 object-cover"
+                          className="w-full rounded border border-gray-200 bg-gray-50 object-contain"
                           style={{ aspectRatio: "5/4" }}
                         />
                         {v.opprettet && (

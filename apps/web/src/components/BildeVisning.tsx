@@ -6,6 +6,7 @@ import { X, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Maximize2 } from "lucide
 import { blaIndeks, kanBla, type AnnoteringsLag, type BlaRetning } from "@sitedoc/shared";
 import { AnnotertBilde } from "@/components/AnnotertBilde";
 import { UZOOMET, ZOOM_STEG, flytt, zoomMot, type ZoomTilstand } from "@/lib/bildeZoom";
+import { bildeMaks, useBoks } from "@/lib/bildeBoks";
 
 /**
  * Fullskjerm-bildevisning (ORDRE 2026-12-04 «Bildevisning i sjekkliste», Kenneth: «se og zoome
@@ -43,26 +44,27 @@ export interface BildeVisningProps {
   handlinger?: ReactNode;
   /**
    * Størrelse som før 2026-12-04 (Kontrollør-RETUR pkt 4): «felt» = sjekklistefeltets visning
-   * (bakgrunn black/80, bildet inntil 90vh × 90vw); «bildeside» = bildesidens (black/90, 75vh med
-   * plass til metadata). Standard «bildeside».
+   * (bakgrunn black/80, bildet inntil 90 % × 90 %); «bildeside» = bildesidens (black/90, 75 % med
+   * plass til metadata). Standard «bildeside». Andelene er av visningens EGEN boks, målt
+   * (`useBoks`), ikke av vinduet: med testpanelet åpent er visningen lavere enn vinduet (runde 41).
    */
   storrelse?: "felt" | "bildeside";
 }
 
-/** Klassene pr. størrelse — feltet skal ikke vise bildet mindre enn før. */
+/**
+ * Klassene pr. størrelse — feltet skal ikke vise bildet mindre enn før. Største høyde/bredde
+ * settes i px fra den målte boksen (`bildeMaks`), aldri i `vh`/`vw`.
+ */
 export const STORRELSE = {
   felt: {
     bakgrunn: "bg-black/80",
-    flate: "flex max-h-[90vh] max-w-[90vw] flex-col items-center",
-    bilde: "max-h-[90vh] max-w-[90vw] rounded object-contain",
-    /** Med knapperad: inntil 90vh, men aldri inn i raden. */
-    bildeMedRad: "max-h-[min(90vh,calc(100vh-6rem))] max-w-[90vw] rounded object-contain",
+    flate: "flex flex-col items-center",
+    bilde: "rounded object-contain",
   },
   bildeside: {
     bakgrunn: "bg-black/90",
-    flate: "flex max-h-[85vh] max-w-[90vw] flex-col items-center",
-    bilde: "max-h-[75vh] max-w-full object-contain",
-    bildeMedRad: "max-h-[75vh] max-w-full object-contain",
+    flate: "flex flex-col items-center",
+    bilde: "object-contain",
   },
 } as const;
 
@@ -88,6 +90,15 @@ export function BildeVisning({
   const [z, settZ] = useState<ZoomTilstand>(UZOOMET);
   const flateRef = useRef<HTMLDivElement>(null);
   const rotRef = useRef<HTMLDivElement>(null);
+  const bildeflateRef = useRef<HTMLDivElement>(null);
+  const visningBoks = useBoks(rotRef);
+  const flateBoks = useBoks(bildeflateRef);
+  const maks = visningBoks && flateBoks && visningBoks.hoyde > 0 && flateBoks.hoyde > 0
+    ? bildeMaks(storrelse, visningBoks, flateBoks)
+    : null;
+  // Før første måling (eller boks på 0 px): ingenting større enn bildeflaten.
+  const flateStil = maks ? { maxHeight: maks.flate.hoyde, maxWidth: maks.flate.bredde } : { maxHeight: "100%", maxWidth: "100%" };
+  const bildeStil = maks ? { maxHeight: maks.bilde.hoyde, maxWidth: maks.bilde.bredde } : { maxHeight: "100%", maxWidth: "100%" };
   const draRef = useRef<{ x: number; y: number } | null>(null);
 
   // Nytt bilde → utzoomet.
@@ -132,18 +143,19 @@ export function BildeVisning({
 
   const zoomet = zoom && z.skala > 1;
   const knapp = "rounded-full bg-white/10 p-2 text-white hover:bg-white/20";
-  const bildeKl = handlinger ? kl.bildeMedRad : kl.bilde;
+  const bildeKl = kl.bilde;
 
   return (
     <div
       ref={rotRef}
+      data-bildevisning
       className={`fixed inset-0 z-50 flex flex-col ${kl.bakgrunn}`}
       onClick={onLukk}
     >
       {/* Bildeflaten er klippet: et zoomet, dratt bilde kan aldri legge seg over knappene
           (runde 39 steg 3). Kontrollene ligger etter bildet i DOM-en og på z-20. */}
-      <div data-bildeflate className="relative z-0 flex min-h-0 flex-1 items-center justify-center overflow-hidden">
-        <div className={kl.flate} onClick={(e) => e.stopPropagation()}>
+      <div ref={bildeflateRef} data-bildeflate className="relative z-0 flex min-h-0 flex-1 items-center justify-center overflow-hidden">
+        <div className={kl.flate} style={flateStil} onClick={(e) => e.stopPropagation()}>
           {zoom ? (
             <div ref={flateRef} className="flex max-w-full items-center justify-center">
               <div
@@ -173,6 +185,7 @@ export function BildeVisning({
                   alt={alt}
                   draggable={false}
                   className={`${bildeKl} select-none`}
+                  style={bildeStil}
                   crossOrigin={crossOrigin}
                 />
               </div>
@@ -183,6 +196,7 @@ export function BildeVisning({
               lag={lag}
               alt={alt}
               className={bildeKl}
+              style={bildeStil}
               crossOrigin={crossOrigin}
             />
           )}

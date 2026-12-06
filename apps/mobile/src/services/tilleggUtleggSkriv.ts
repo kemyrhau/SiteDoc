@@ -1,3 +1,4 @@
+import { erKvitteringPdf } from "@sitedoc/shared";
 import type { UtleggOrdning } from "@sitedoc/shared";
 import { sheetTilleggLocal, sheetUtleggLocal, sheetUtleggVedleggLocal } from "../db/schema";
 import type { LokalDb } from "./dagsforslagInput";
@@ -11,6 +12,8 @@ export type PendingKvittering = {
   filstorrelse?: number;
   gpsLat?: number;
   gpsLng?: number;
+  /** Utelatt = "image/jpeg" (utkast fra før PDF-kvittering). PDF: Kenneth 2026-12-05 «Ja». */
+  mimeType?: string;
 };
 
 /**
@@ -84,7 +87,7 @@ export function skrivUtlegg(
       lokalSti: k.lokalSti,
       serverUrl: null,
       filnavn: k.filnavn,
-      mimeType: "image/jpeg",
+      mimeType: k.mimeType ?? "image/jpeg",
       filstorrelse: k.filstorrelse,
       sistEndretLokalt: u.foertVed,
     })
@@ -95,11 +98,11 @@ export function skrivUtlegg(
     vedleggId,
     lokalSti: k.lokalSti,
     filnavn: k.filnavn,
-    mimeType: "image/jpeg",
+    mimeType: k.mimeType ?? "image/jpeg",
     filstorrelse: k.filstorrelse,
     gpsLat: k.gpsLat,
     gpsLng: k.gpsLng,
-    gpsAktivert: true,
+    gpsAktivert: !erKvitteringPdf(k.mimeType),
   };
 }
 

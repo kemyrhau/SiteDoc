@@ -241,7 +241,8 @@ export function renderFelt(
     bilder.forEach((b) => {
       const src = fullBildeUrl(b.url, config.bildeBaseUrl);
       html += `<div class="bilde-kort">`;
-      html += `<img src="${esc(src)}" class="bilde-img" style="max-height:${maksHoyde}px;" />`;
+      // 5:4-plass: makshøyden uttrykkes som bredde (høyde = bredde × 4/5), så rammen aldri klemmes.
+      html += `<img src="${esc(src)}" class="bilde-img" style="max-width:${Math.round(maksHoyde * 1.25)}px;" />`;
       html += `<div class="ark-bilde-tekst">${bildeMerke(b, teller)}</div>`;
       html += `</div>`;
     });

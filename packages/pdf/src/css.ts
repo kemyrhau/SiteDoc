@@ -154,12 +154,15 @@ export function hentCss(config?: Partial<PdfConfig>): string {
     page-break-inside: avoid;
     break-inside: avoid;
   }
+  /* 5:4-plass, hele bildet vises (Kenneth 2026-12-05): høyere bilder «zoomes ut», aldri beskåret. */
   .bilde-img {
     width: 100%;
     height: auto;
+    aspect-ratio: 5 / 4;
     display: block;
     object-fit: contain;
-    max-height: ${maksHoyde}px;
+    /* Makshøyden som bredde (høyde = bredde × 4/5): rammen holder 5:4. */
+    max-width: ${Math.round(maksHoyde * 1.25)}px;
     background: #f9fafb;
   }
 

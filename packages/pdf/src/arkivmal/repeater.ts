@@ -181,10 +181,10 @@ export function byggUtenforRaderBlokk(
   }
   const celler = bilder.map((b) => {
     const merke = bildeMerke(b, teller);
-    // A4-kvittering (2026-08-22): IKKE tvungen 4:3-ramme. `.ark-bilde-img` er den DELTE
-    // radbilde-primitiven (object-fit:contain, bildeforhold ALLTID bevart, aldri oppskalert
-    // — fabels radkort-designlås). Fasitens «Bilde 4:3 (mobilformat)» er en plassholder-
-    // etikett, ikke et rammekrav. Ikke «rett» dette til fast 4:3 — det ville brutt designlåsen.
+    // `.ark-bilde-img` er den DELTE radbilde-primitiven: fast 5:4-plass, hele bildet vises
+    // (object-fit:contain, aldri beskåret, aldri oppskalert) — radkort-designlåsen slik Kenneth
+    // rettet den 2026-12-05: «ja, 5:4-plass i PDF-en». Annoteringen er brent inn i bildet
+    // (`brennInnLag`), så den følger bildet i plassen.
     // A2 (2026-08-22): fasitens «· med tegningsmarkering — se tegningsseksjon» er IKKE med her.
     // Målt: `Vedlegg` (type "bilde"|"fil") har intet markør-felt, «Tegning»-knappen lagrer et
     // vanlig type:"bilde"-screenshot, og markøren er alltid en egen drawing_position-feltverdi —
