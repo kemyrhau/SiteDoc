@@ -2,9 +2,10 @@
 
 import { useState, useCallback, useRef, useMemo, useEffect } from "react";
 import { trpc } from "@/lib/trpc";
+import { rehydrerSignerteUrler } from "@/lib/rehydrerSignerteUrler";
 import type { FeltVerdi, Vedlegg, RapportObjekt, Tilfoyelse } from "@/components/rapportobjekter/typer";
 import { TOM_FELTVERDI } from "@/components/rapportobjekter/typer";
-import { utledDokumentRettighet, beregnLaasteFelter, nesteBildeNr, nummererRepeaterBilder, erObjektSynlig, løsKollisjonsVerdi, raaUploadsSti, raaVedleggIData } from "@sitedoc/shared";
+import { utledDokumentRettighet, beregnLaasteFelter, nesteBildeNr, nummererRepeaterBilder, erObjektSynlig, løsKollisjonsVerdi, raaVedleggIData, vedleggIder, vedleggUrler, byggBaseVedleggUrl, taInnNyeVedlegg } from "@sitedoc/shared";
 import type { DokumentRettighet, DokumentflytRolle } from "@sitedoc/shared";
 
 type LagreStatus = "idle" | "lagrer" | "lagret" | "feil";
@@ -81,6 +82,17 @@ export function useOppgaveSkjema(oppgaveId: string, rettighetInput?: RettighetIn
   // Kollisjons-deteksjon (dirty-scopet payload) — se useSjekklisteSkjema for modellen.
   const endredeRef = useRef<Set<string>>(new Set());
   const basisRef = useRef<Record<string, unknown>>({});
+  // Slett bilde: vedlegg-id-ene pr. felt ved siste synk (`baseVedlegg`) — serveren sletter bare
+  // et vedlegg vi kjente og fjernet, aldri et en annen la til (api.md § Sletting av bilde).
+  const basisVedleggRef = useRef<Record<string, string[]>>({});
+  // Rydd pil-kopi: url-en pr. vedlegg ved siste synk (`baseVedleggUrl`) — serveren rydder forrige
+  // utflatede kopi bare når vi kjente den (api.md § Sletting av bilde).
+  const basisVedleggUrlRef = useRef<Record<string, string>>({});
+  // Hent bilder andre har lagret (ORDRE 2026-12-05): alle vedlegg-id-er klienten noen gang har
+  // kjent, og feltene som er i luften. Et kjent vedlegg tas aldri inn igjen (det er slettet her
+  // eller av en annen), og et felt under sending røres ikke.
+  const kjenteVedleggRef = useRef<Set<string>>(new Set());
+  const iLuftaRef = useRef<Set<string>>(new Set());
   const [sisteKollisjoner, settSisteKollisjoner] = useState<{ feltId: string }[]>([]);
 
   // Append-only (Vedtak B, 2026-08-29): et felt låses for verdi-endring når det har en
@@ -152,44 +164,57 @@ export function useOppgaveSkjema(oppgaveId: string, rettighetInput?: RettighetIn
     basisRef.current = Object.fromEntries(
       Object.entries(initialisert).map(([id, fv]) => [id, fv.verdi ?? null]),
     );
+    basisVedleggRef.current = Object.fromEntries(
+      Object.entries(initialisert).map(([id, fv]) => [id, vedleggIder(fv)]),
+    );
+    basisVedleggUrlRef.current = vedleggUrler(initialisert);
     endredeRef.current = new Set();
+    kjenteVedleggRef.current = new Set(Object.values(basisVedleggRef.current).flat());
   }, [oppgave, alleObjekter, erInitialisert]);
 
   // Re-hydrer vedlegg-URL-er fra den SIGNERTE queryen (funn 1) — speiler useSjekklisteSkjema.
   // En rå URL fra fersk opplasting/annotering blir ellers stående i lokal state og 401-er i
   // visning. Løft server-signaturen inn i DISPLAY-URL-en for ikke-dirty felt, matchet på rå
   // sti (samme fil, rå→signert). Persistering strippes til rå, så data forgiftes ikke.
+  // Rekursivt (`rehydrerSignerteUrler`): også vedlegg i tabellrader (`verdi[].felter[].vedlegg`) —
+  // ellers fikk et utløpt radbilde aldri fersk signatur og Annoter feilet (runde 40 steg 5).
   useEffect(() => {
-    const serverData = (oppgave?.data ?? {}) as Record<string, { vedlegg?: Vedlegg[] }>;
+    const serverData = (oppgave?.data ?? {}) as Record<string, unknown>;
+    // Bilder andre har lagret i et felt brukeren ikke har endret, tas inn (Kenneth 2026-12-05:
+    // «bildene dukker opp i felt du ikke har endret selv»). Basisen følger med, så neste
+    // lagring av feltet kjenner bildet og aldri sletter det. Regnes ut HER og ikke i
+    // state-updateren: React kan kjøre en updater to ganger (Strict Mode i dev, avbrutt render),
+    // og andre gang kjente refene bildet allerede — skjemaet viste det ikke, mens basisen hadde
+    // det, og neste lagring slettet bildet fra serveren (runde 41 steg 7).
+    const kilde = feltVerdierRef.current;
+    const kjenteFoer = new Set(kjenteVedleggRef.current);
+    const innhentet: Record<string, FeltVerdi> = {};
+    for (const [id, fv] of Object.entries(kilde)) {
+      if (endredeRef.current.has(id) || iLuftaRef.current.has(id)) continue;
+      const ny = taInnNyeVedlegg(fv, serverData[id], kjenteFoer);
+      if (ny === fv) continue;
+      innhentet[id] = ny;
+      basisRef.current[id] = ny.verdi ?? null;
+      basisVedleggRef.current[id] = vedleggIder(ny);
+      Object.assign(basisVedleggUrlRef.current, vedleggUrler(raaVedleggIData(ny)));
+      for (const v of vedleggIder(ny)) kjenteVedleggRef.current.add(v);
+    }
+    // Updateren er ren: samme svar hver gang den kjøres. Er feltet byttet ut siden effekten leste
+    // det, tas de samme bildene inn i den nye verdien — det som står i basisen, vises alltid.
     settFeltVerdier((prev) => {
       let endret = false;
       const neste: typeof prev = {};
       for (const [id, fv] of Object.entries(prev)) {
-        const serverVedlegg = serverData[id]?.vedlegg;
-        if (endredeRef.current.has(id) || !serverVedlegg?.length || !fv.vedlegg.length) {
+        let ut: FeltVerdi = fv;
+        if (id in innhentet) {
+          ut = fv === kilde[id] ? innhentet[id]! : taInnNyeVedlegg(fv, serverData[id], kjenteFoer);
+        } else if (endredeRef.current.has(id) || iLuftaRef.current.has(id)) {
           neste[id] = fv;
           continue;
         }
-        const oppdatert = fv.vedlegg.map((v) => {
-          const treff = serverVedlegg.find((s) => raaUploadsSti(s.url) === raaUploadsSti(v.url));
-          if (!treff) return v;
-          // Løft både url og originalUrl fra rå→signert (samme fil, rå-sti-match). originalUrl
-          // bærer redigerbarheten (BildeAnnotering åpner den) og signeres også ved emisjon.
-          const nyUrl = treff.url !== v.url ? treff.url : v.url;
-          const nyOriginalUrl =
-            v.originalUrl && treff.originalUrl &&
-            raaUploadsSti(treff.originalUrl) === raaUploadsSti(v.originalUrl) &&
-            treff.originalUrl !== v.originalUrl
-              ? treff.originalUrl
-              : v.originalUrl;
-          return nyUrl !== v.url || nyOriginalUrl !== v.originalUrl ? { ...v, url: nyUrl, originalUrl: nyOriginalUrl } : v;
-        });
-        if (oppdatert.some((v, i) => v !== fv.vedlegg[i])) {
-          neste[id] = { ...fv, vedlegg: oppdatert };
-          endret = true;
-        } else {
-          neste[id] = fv;
-        }
+        ut = rehydrerSignerteUrler(ut, serverData[id]);
+        if (ut !== fv) endret = true;
+        neste[id] = ut;
       }
       return endret ? neste : prev;
     });
@@ -221,6 +246,7 @@ export function useOppgaveSkjema(oppgaveId: string, rettighetInput?: RettighetIn
     const sendt = [...endredeRef.current];
     if (sendt.length === 0) return;
     endredeRef.current = new Set();
+    for (const id of sendt) iLuftaRef.current.add(id);
     // Skrive-vei-vaksine (funn 1): `feltVerdier` kan bære signerte vedlegg-URL-er (seedet fra
     // den signerte queryen + re-hydrert). Serveren avviser en forgiftet URL i data — strip til
     // rå sti før utsendelse. Speiler useSjekklisteSkjema; mobil holder feltVerdier rå i stedet.
@@ -232,7 +258,14 @@ export function useOppgaveSkjema(oppgaveId: string, rettighetInput?: RettighetIn
     settLagreStatus("lagrer");
 
     try {
-      const res = await oppdaterDataMutasjon.mutateAsync({ id: oppgaveId, data, base });
+      const baseVedlegg = Object.fromEntries(sendt.map((id) => [id, basisVedleggRef.current[id] ?? []]));
+      const baseVedleggUrl = byggBaseVedleggUrl(baseVedlegg, basisVedleggUrlRef.current);
+      const res = await oppdaterDataMutasjon.mutateAsync({ id: oppgaveId, data, base, baseVedlegg, baseVedleggUrl });
+      for (const id of sendt) {
+        basisVedleggRef.current[id] = vedleggIder(data[id]);
+        for (const v of basisVedleggRef.current[id]) kjenteVedleggRef.current.add(v);
+        Object.assign(basisVedleggUrlRef.current, vedleggUrler(data[id]));
+      }
       for (const id of sendt) basisRef.current[id] = sendtVerdier[id];
 
       const kollisjoner = (res as { kollisjoner?: { feltId: string }[] })?.kollisjoner ?? [];
@@ -264,6 +297,8 @@ export function useOppgaveSkjema(oppgaveId: string, rettighetInput?: RettighetIn
       settLagreStatus("feil");
       if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
       statusTimerRef.current = setTimeout(() => settLagreStatus("idle"), 3000);
+    } finally {
+      for (const id of sendt) iLuftaRef.current.delete(id);
     }
   }, [oppgaveId, oppdaterDataMutasjon, utils]);
 

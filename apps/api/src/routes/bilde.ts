@@ -6,6 +6,7 @@ import { signerBilder } from "../utils/vedleggSignering";
 import { byggeplassFilterViaTegning, byggeplassFilterDirekte } from "../services/byggeplassFilter";
 import { kanoniserForSletting } from "../utils/hmac";
 import { krevRedigerbarDokumentstatus } from "../services/galleriStatusVakt";
+import { lagForImageRad } from "../services/vedleggUrl";
 
 /**
  * S1 Fase 1b myk validering (STEG 2): bilder skal lastes opp til uploads/privat/.
@@ -25,6 +26,11 @@ function advarVedApenBildeSti(fileUrl: string, kontekst: string): void {
         `sannsynligvis en mobil-klient før EAS-bygget med privat-opplasting. Aksepteres (steg 2), hard validering kommer (steg 4).`,
     );
   }
+}
+
+/** Dokumentets `data` hentes bare for å slå opp annoteringslaget (A5) — aldri med i svaret. */
+function utenData<T extends { data: unknown }>({ data: _data, ...resten }: T): Omit<T, "data"> {
+  return resten;
 }
 
 export const bildeRouter = router({
@@ -56,6 +62,8 @@ export const bildeRouter = router({
               id: true,
               status: true,
               number: true,
+              // Kun for å slå opp annoteringslaget (A5); sendes aldri ut (`medLag`).
+              data: true,
               drawingId: true,
               byggeplassId: true,
               byggeplass: { select: { id: true, name: true } },
@@ -101,6 +109,8 @@ export const bildeRouter = router({
               title: true,
               status: true,
               number: true,
+              // Kun for å slå opp annoteringslaget (A5); sendes aldri ut (`medLag`).
+              data: true,
               drawingId: true,
               positionX: true,
               positionY: true,
@@ -133,8 +143,20 @@ export const bildeRouter = router({
 
       // S1 Fase 1b: signér fileUrl ved emisjon (privat-bilder). No-op for åpne URL-er.
       return {
-        sjekklisteBilder: signerBilder(sjekklisteBilder),
-        oppgaveBilder: signerBilder(oppgaveBilder),
+        sjekklisteBilder: signerBilder(
+          sjekklisteBilder.map(({ checklist, ...b }) => ({
+            ...b,
+            lag: lagForImageRad(b, checklist?.data),
+            checklist: checklist ? utenData(checklist) : null,
+          })),
+        ),
+        oppgaveBilder: signerBilder(
+          oppgaveBilder.map(({ task, ...b }) => ({
+            ...b,
+            lag: lagForImageRad(b, task?.data),
+            task: task ? utenData(task) : null,
+          })),
+        ),
       };
     }),
 

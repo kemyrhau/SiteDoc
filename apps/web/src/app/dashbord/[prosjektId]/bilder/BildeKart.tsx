@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { lagTilSvgDataUri, type AnnoteringsLag } from "@sitedoc/shared";
 
 interface BildeKartBilde {
   id: string;
@@ -11,6 +12,8 @@ interface BildeKartBilde {
   gpsLng: number | null;
   createdAt: string;
   parentLabel: string;
+  /** Annoteringslaget oppå fila (A5). */
+  lag?: AnnoteringsLag;
 }
 
 interface BildeKartProps {
@@ -88,7 +91,9 @@ export function BildeKart({ bilder, onKlikkBilde, onVelgBilder, velgModus, valgt
         .addTo(map)
         .bindPopup(
           `<div style="min-width:120px">
-            <img src="/api${bilde.fileUrl}" style="width:120px;height:96px;object-fit:cover;border-radius:4px;cursor:pointer;" onclick="window.__bildeKartKlikk(${index})" />
+            ${bilde.lag
+              ? `<div style="position:relative;width:120px;height:96px;cursor:pointer;" onclick="window.__bildeKartKlikk(${index})"><img src="/api${bilde.fileUrl}" style="width:120px;height:96px;object-fit:cover;border-radius:4px;display:block;" /><img src="${lagTilSvgDataUri(bilde.lag)}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:4px;pointer-events:none;" /></div>`
+              : `<img src="/api${bilde.fileUrl}" style="width:120px;height:96px;object-fit:cover;border-radius:4px;cursor:pointer;" onclick="window.__bildeKartKlikk(${index})" />`}
             <div style="margin-top:4px;font-size:11px;color:#555">${dato}</div>
             <div style="font-size:11px;color:#333;font-weight:500">${bilde.parentLabel}</div>
           </div>`,

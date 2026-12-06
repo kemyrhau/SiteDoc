@@ -30,6 +30,9 @@ og annotert i samme økt. Kilden avgjøres nå i `lib/miniatyrKilde.ts` (testet)
 laste» er `AutentisertBilde`s `fallback` (kun terminaltilstand) — ikke lenger et klebrig merke pr.
 vedlegg satt ved første `onError`, som hindret fornyelsen. Kamera-annotering lagrer laget og en
 lokal original som skjemaet (`byggKameraAnnotering`).
+Regelen gjelder **gammel modell** (`url` = utflatet kopi ≠ `originalUrl`). I ny modell (A4,
+2026-12-05: `url` = `originalUrl`) er vedlegget et vanlig foto og får lokalfila; laget tegnes oppå med
+`AnnoteringsLagOverlegg` — se [mobil.md § Annoteringslaget som SVG](../../../../docs/claude/mobil.md).
 
 🟢 **Redigerbar annotering (2026-10-28)** — `erstattVedlegg` tar en valgfri `AnnoteringsFelter`
 (`{originalUrl, annotering}` fra `lib/annoteringLagring.ts`) og bruker `erstattetVedlegg`. Med lag
@@ -44,9 +47,12 @@ rapport (`TERMINALE_DOKUMENTSTATUSER` = approved/closed/cancelled) kan vedlegg I
 annoteres/erstattes/slettes, **heller ikke av admin**. Godkjent er strengere enn sendt; endring
 krever Gjenåpne. Håndheving i to lag: **server** (`oppgave`/`sjekkliste.oppdaterData` avviser
 vedlegg-endring via `vedleggEndret`; `settVedleggUrl` avviser nytt vedlegg / filnavn-endring via
-`finnVedleggFilnavn`), **klient** (`vedleggLaast`-prop til `FeltWrapper` → tilbehør-lesemodus; egen
-fra `leseModus` som admin omgår). Topp-nivå-vedlegg dekkes på alle fire flater; repeater-nestede
-vedlegg dekkes av serveren (og for oppgave også av append-only via `verdiLeseModus`).
+`finnVedleggFilnavn`; fra A6 2026-12-05 ser `vedleggSignatur` også `annotering`, så et nytt lag på samme fil avvises), **klient** (`vedleggLaast`-prop til `FeltWrapper` → tilbehør-lesemodus; egen
+fra `leseModus` som admin omgår). Topp-nivå-vedlegg dekkes på alle fire flater. Repeater-nestede
+vedlegg dekkes av serveren og, fra 2026-12-05 (runde 39 steg 5), også i klienten på web og telefon:
+sidene sender `vedleggLaast` til rendereren → `RepeaterObjekt` → radfeltenes tilbehør (vakter
+`rapportobjekter/repeater-vedleggslaas-vakt.test.ts`, web `__tests__/repeater-vedleggslaas.test.tsx`).
+Radene selv (Legg til / Slett rad) er feltverdi og låses ikke.
 
 🔴 **Permanent avvisning gir ingen retry (RETUR 75282ec4).** Blir en rapport `approved` MENS en
 annotering-opplasting pågår, kaller opplastingskøen `settVedleggUrlIDokument` + `planleggLagring`
@@ -102,7 +108,7 @@ Bruker endrer felt
 ### Vedlegg-håndtering
 
 - `leggTilVedlegg(objektId, vedlegg)` → oppdater feltdata + legg i opplastingskø
-- `fjernVedlegg(objektId, vedleggId)` → fjern fra feltdata
+- `fjernVedlegg(objektId, vedleggId)` → fjern fra feltdata. Serveren sletter resten (kopier, `Image`-rad, filer) når lagringen når fram — 🟡 [api.md § Sletting av bilde](../../../../docs/claude/api.md); ingen egen slettekø på telefonen. `lagreIntern` sender `baseVedlegg: baseVedleggFor(sendteIder, vedleggBasisRef.current.ider)` og `baseVedleggUrl` (url pr. kjent vedlegg, rydd pil-kopi) — bare vedlegg i basisen kan slettes, så en stale/offline klient sletter aldri et bilde en annen la til (begge hooks, rør aldri én alene). 🔴 `vedleggBasisRef` ≠ `basisRef`: med usynket kladd ved init er den kladdens lagrede basis (`basis_vedlegg`, `velgVedleggBasis` i `lib/vedleggBasis.ts`), ikke serverens nåværende vedlegg (RETUR 2 2026-12-05). `vedleggBasisRef` = `{ ider, urler }` (`KladdBasis`). Den skrives med hvert `skrivTilSQLite` og flyttes til det som ble sendt etter vellykket lagring. Ved permanent avvisning flyttes `ider` også (ikke `urler`), som `basisRef`: ellers ser `lagreUtvalg` et kjent vedlegg som mangler lokalt og sender det avviste feltet med hver lagring, og serveren avviser da hele forespørselen, også andre endrede felt (gate E @ 5c8cf4f9; test `permanentAvvisning-hook.test.ts`). Når køen er ferdig med et bilde, blir id-en kjent i feltet som bærer det (`leggTilKjentVedlegg` i opplastings-callbacken), og `lagreUtvalg` får `vedleggBasisRef.current.ider` så et felt der et kjent vedlegg mangler lokalt, sendes selv om det ellers er likt serveren — slett før synk, runde 40 RETUR 2 (🟡 ikke merget). Test gjennom de ekte hookene: `slettFoerSynk-hook.test.ts` (`src/test/renderHook.ts`)
 - Bakgrunnskø-callback oppdaterer lokal URL → server URL i sanntid
 - `dokumentType`-filter sikrer at sjekkliste-hook kun reagerer på sjekkliste-opplastinger
 

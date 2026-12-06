@@ -5,6 +5,7 @@ export type { RettighetsOverrides, AdminNiva } from "./statusHandlinger";
 export { vaerkodeTilTekst, finnVaerTimeIndeks, byggVaerSnapshot } from "./vaer";
 export type { VaerHourly, VaerSnapshot } from "./vaer";
 export { nesteBildeNr, nummererRepeaterBilder, leggTilVedleggIRad } from "./bildeNr";
+export { kanBla, blaIndeks, klemIndeks, indeksEtterSletting, type BlaRetning } from "./bildeBla";
 export { erLokalVedleggUrl, erServerVedleggUrl, bevarOriginalUrl, vedleggSignatur, vedleggEndret, harLokaltVedlegg, sammenstillMedLokaleVedlegg, utelatFeltMedLokaleVedlegg } from "./vedleggLokal";
 export { feltKartFraRad, medFeltKart, settVedleggUrlIDokument, settOriginalUrlIDokument, flatUtOriginaler } from "./repeaterRad";
 export { beregnSynligeMapper } from "./mappeTilgang";
@@ -657,6 +658,8 @@ export {
 } from "./sokMatch";
 
 export { UPLOADS_PREFIKS, UPLOADS_PRIVAT_PREFIKS, erRaaUploadsUrl, erForgiftetUploadsUrl, raaUploadsSti, raaVedleggIData } from "./uploadsSti";
+export { vedleggIder, byggBaseVedlegg, vedleggUrler, byggBaseVedleggUrl } from "./vedleggIder";
+export { taInnNyeVedlegg } from "./taInnNyeVedlegg";
 
 export {
   SIGNERT_BILDE_DEBOUNCE_MS,

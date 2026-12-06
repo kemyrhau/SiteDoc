@@ -17,6 +17,9 @@ export const sjekklisteFeltdata = sqliteTable("sjekkliste_feltdata", {
   erSynkronisert: integer("er_synkronisert", { mode: "boolean" }).notNull().default(false),
   sistEndretLokalt: integer("sist_endret_lokalt").notNull(), // Unix timestamp ms
   sistSynkronisert: integer("sist_synkronisert"), // Unix timestamp ms, null hvis aldri synkronisert
+  // Vedlegg-id-ene telefonen kjente pr. felt da kladden ble skrevet (JSON `Record<feltId, id[]>`).
+  // «Slett bilde» sender disse som `baseVedlegg` (lib/vedleggBasis.ts). NULL = kladd fra før kolonnen.
+  basisVedlegg: text("basis_vedlegg"),
 });
 
 /**
@@ -34,6 +37,9 @@ export const oppgaveFeltdata = sqliteTable("oppgave_feltdata", {
   erSynkronisert: integer("er_synkronisert", { mode: "boolean" }).notNull().default(false),
   sistEndretLokalt: integer("sist_endret_lokalt").notNull(), // Unix timestamp ms
   sistSynkronisert: integer("sist_synkronisert"), // Unix timestamp ms, null hvis aldri synkronisert
+  // Vedlegg-id-ene telefonen kjente pr. felt da kladden ble skrevet (JSON `Record<feltId, id[]>`).
+  // «Slett bilde» sender disse som `baseVedlegg` (lib/vedleggBasis.ts). NULL = kladd fra før kolonnen.
+  basisVedlegg: text("basis_vedlegg"),
 });
 
 export const opplastingsKo = sqliteTable("opplastings_ko", {
@@ -60,6 +66,9 @@ export const opplastingsKo = sqliteTable("opplastings_ko", {
   serverUrl: text("server_url"),
   feilmelding: text("feilmelding"),
   opprettet: integer("opprettet").notNull(), // Unix timestamp ms
+  // Rydd pil-kopi (2026-12-05): forrige utflatede kopi en annotering erstatter. Sendes med
+  // `settVedleggUrl`, som rydder den når serveren fortsatt har den. NULL = ingenting å rydde.
+  forrigeUrl: text("forrige_url"),
 });
 
 /* ============================================================================

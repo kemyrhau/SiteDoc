@@ -1,3 +1,5 @@
+import { raaUploadsSti } from "./uploadsSti";
+
 /**
  * KANONISK traversering av repeater-rader. BRUK DISSE — ikke iterer
  * `Object.keys(rad)` / `Object.values(rad)` for hånd.
@@ -108,13 +110,20 @@ export function settOriginalUrlIDokument<T extends Record<string, unknown>>(
  * eller er borte. `originalUrl` og `annotering` fjernes, så feltet (med det annoterte bildet og
  * kommentaren) ikke holdes unna serveren for alltid. Vedlegget blir flatt, som før laget fantes.
  * Gjelder alle vedlegg i dokumentet; samme referanse når ingenting ble flatet ut.
+ *
+ * Én fil pr. annotert bilde (A4, 2026-12-05): bare GAMMEL modell flates, der `url` er en egen
+ * utflatet kopi å falle tilbake til. I ny modell er `url` = `originalUrl` — originalen er eneste fil
+ * og går i køen som et vanlig foto (samme risiko som et uannotert foto); laget beholdes.
  */
 export function flatUtOriginaler<T extends Record<string, unknown>>(
   feltVerdier: T,
   skalFlates: (originalUrl: string) => boolean,
 ): T {
   return endreVedleggIDokument(feltVerdier, null, (v) => {
-    if (typeof v.originalUrl !== "string" || !skalFlates(v.originalUrl)) return null;
+    if (typeof v.originalUrl !== "string") return null;
+    // Ny modell sjekkes FØR predikatet: kallere teller predikatets ja som «tapt» (vilkår 2, gate C).
+    if (raaUploadsSti(v.url) === raaUploadsSti(v.originalUrl)) return null;
+    if (!skalFlates(v.originalUrl)) return null;
     const { originalUrl: _o, annotering: _a, ...flatt } = v;
     return flatt;
   });

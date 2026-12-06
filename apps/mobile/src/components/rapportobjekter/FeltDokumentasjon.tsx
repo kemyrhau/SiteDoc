@@ -7,7 +7,8 @@ import { Camera, Images, Paperclip, Map, FileText, Trash2, Pencil, ChevronLeft, 
 import * as DocumentPicker from "expo-document-picker";
 import { randomUUID } from "expo-crypto";
 import type { Vedlegg } from "../../hooks/useSjekklisteSkjema";
-import type { AnnoteringsLag } from "@sitedoc/shared";
+import { visningsBilde, type AnnoteringsLag } from "@sitedoc/shared";
+import { AnnoteringsLagOverlegg } from "../AnnoteringsLagOverlegg";
 import { komprimer, hentGps, velgBilder } from "../../services/bilde";
 import { formatOpptakKort } from "../../utils/dato";
 import { lastOppFil } from "../../services/opplasting";
@@ -15,10 +16,12 @@ import { lagreLokaltBilde, hentFilstorrelse, lokalBildeSti } from "../../service
 import { useOpplastingsKo } from "../../providers/OpplastingsKoProvider";
 import { BildeAnnotering } from "../BildeAnnotering";
 import { KameraModal } from "../KameraModal";
+import { BildeVisning } from "../BildeVisning";
+import { annoterEtterLukk, hentAnnoterEtterLukk, meldLukketStraks, onDismissFor, tilbakeTilVisning, visningsIndeks } from "../bildeVisningFlyt";
 import { TegningsSkjermbilde } from "../TegningsSkjermbilde";
 import { useProsjekt } from "../../kontekst/ProsjektKontekst";
 import { AUTH_CONFIG } from "../../config/auth";
-import { annoteringsApning, byggKameraAnnotering, byggMobilAnnotering, type AnnoteringsFelter } from "../../lib/annoteringLagring";
+import { annoteringsApning, byggKameraAnnotering, byggMobilAnnotering, byggNyModellAnnotering, erstattetVedlegg, forrigeKopiUrl, trengerMobilJpeg, type AnnoteringsFelter } from "../../lib/annoteringLagring";
 import { miniatyrKilde } from "../../lib/miniatyrKilde";
 
 // Et vedlegg med lokal URL er ikke lastet opp ennå (køen har ikke gitt det en
@@ -180,19 +183,29 @@ export function FeltDokumentasjon({
     [håndterBilde],
   );
 
-  // Del 2/3 (kamera): annoterer brukeren et bilde inne i kameraet, erstattes vedlegget
-  // ikke-destruktivt via SAMME vei som annoterings-modalen (onErstattVedlegg + kø med
-  // samme vedleggId). Kappløp-vernet i opplastingskøen sikrer at annoteringen vinner selv
-  // om originalen ennå ikke er ferdig opplastet.
+  // Del 2/3 (kamera): annoterer brukeren et bilde inne i kameraet, lagres laget via SAMME vei
+  // som annoterings-modalen (onErstattVedlegg). Ny modell (A6): ingen fil og ingen kø. Gammel
+  // modell (annotertUri finnes): kø med samme vedleggId, der kappløp-vernet sikrer at
+  // annoteringen vinner selv om originalen ennå ikke er ferdig opplastet.
   // Funn 1c (telefontest 2026-10-29): laget og originalen lagres som i skjemaet (byggKameraAnnotering,
   // testet). Vedlegget leses fra ref — callbacken skal være stabil så KameraModal ikke re-rendres.
   const håndterAnnoterKameraBilde = useCallback(
-    async (vedleggId: string, annotertUri: string, lag?: AnnoteringsLag) => {
+    async (vedleggId: string, lag: AnnoteringsLag, annotertUri?: string) => {
       if (!onErstattVedlegg) return;
+      const v = vedleggRef.current.find((x) => x.id === vedleggId);
+      if (!annotertUri) {
+        // Én fil pr. annotert bilde (A6): ingen ny fil og ingen køoppføring — fotoets egen
+        // oppføring tar originalen opp, og laget følger feltet til serveren.
+        if (!v) return;
+        const { url, felter } = byggNyModellAnnotering(v, lag);
+        onErstattVedlegg(vedleggId, url, v.filnavn, felter);
+        return;
+      }
       const filnavn = `annotert_${Date.now()}.jpg`;
       const lokalSti = await lagreLokaltBilde(annotertUri, filnavn);
-      const v = vedleggRef.current.find((x) => x.id === vedleggId);
-      const { felter, beholdLokalSti } = byggKameraAnnotering(v, lokalSti, lag);
+      const { felter, beholdLokalSti } = byggKameraAnnotering(v, lag);
+      // Rydd pil-kopi: forrige utflatede kopi (rå server-url, ikke originalen) — køen sender den.
+      const forrigeUrl = forrigeKopiUrl(v, v ? erstattetVedlegg(v, lokalSti, filnavn, felter) : undefined);
       onErstattVedlegg(vedleggId, lokalSti, filnavn, felter);
       const filstorrelse = await hentFilstorrelse(lokalSti);
       await leggIKoRef.current({
@@ -206,6 +219,7 @@ export function FeltDokumentasjon({
         filstorrelse,
         gpsAktivert: false,
         beholdLokalSti,
+        forrigeUrl,
       });
     },
     [onErstattVedlegg, sjekklisteId, oppgaveIdForKo, objektId],
@@ -279,6 +293,34 @@ export function FeltDokumentasjon({
   }, [håndterBilde]);
 
   const valgtVedlegg = vedlegg.find((v) => v.id === valgtVedleggId);
+
+  // Fullskjerm-bildevisning (ORDRE 2026-12-04). «Annoter» der lukker visningen og åpner dagens
+  // annotering for bildet når modalen er borte (to modaler oppå hverandre er ustabilt på iOS).
+  const bildeVedlegg = vedlegg.filter((v) => v.type === "bilde");
+  const [visningIndeks, settVisningIndeks] = useState<number | null>(null);
+  const annoterEtterLukkRef = useRef<string | null>(null);
+  const visningLukket = useCallback(() => {
+    const id = hentAnnoterEtterLukk(annoterEtterLukkRef);
+    if (!id) return;
+    const v = vedleggRef.current.find((x) => x.id === id);
+    if (!v || v.type !== "bilde") return;
+    // Samme vei som verktøylinjas Annoter: valgt vedlegg + annoteringsApning.
+    tilbakeRef.current = id;
+    settValgtVedleggId(id);
+    settAnnoteringBilde(annoteringsApning(v).kilde);
+  }, []);
+
+  // Runde 40 steg 2 (Kenneth 2026-12-05, mobil følger web): annotering åpnet fra visningen →
+  // Ferdig/Avbryt åpner visningen igjen på samme bilde, når annoteringsmodalen er helt borte
+  // (iOS: onDismiss; Android melder straks — to modaler oppå hverandre virker ikke på iOS).
+  const tilbakeRef = useRef<string | null>(null);
+  const annoteringLukket = useCallback(() => {
+    settVisningIndeks(tilbakeTilVisning(tilbakeRef, vedleggRef.current.filter((x) => x.type === "bilde")));
+  }, []);
+  const lukkAnnotering = useCallback(() => {
+    settAnnoteringBilde(null);
+    if (meldLukketStraks(Platform.OS)) annoteringLukket();
+  }, [annoteringLukket]);
 
   const håndterSlett = useCallback(() => {
     if (!valgtVedleggId) return;
@@ -408,6 +450,8 @@ export function FeltDokumentasjon({
             // bildet (aldri originalen), og AutentisertBilde fornyer en rå URL selv. KUN visning:
             // v.url (det som persisteres) er urørt.
             const bildeUrl = miniatyrKilde(v, AUTH_CONFIG.apiUrl, lokalBildeSti(v.filnavn));
+            // Ny modell (url = originalen): laget tegnes oppå som SVG (A4). Gammel modell: intet lag.
+            const lag = v.type === "bilde" ? visningsBilde(v).lag : undefined;
             // Opptaks-tid UNDER hvert bilde (Kenneth-vedtak 2026-09-04). Nøkkel-
             // tilstedeværelse skiller som i dokgen: undefined = vedlegg lagd før
             // feltet → vis historisk `opprettet`; null/"" = nytt bilde uten EXIF →
@@ -423,7 +467,18 @@ export function FeltDokumentasjon({
             return (
               <Pressable
                 key={v.id}
+                // ORDRE 2026-12-04 (bildevisning): trykk på et bilde åpner fullskjermvisningen, også i
+                // lesemodus. Markeringen (verktøylinja ‹ › Slett Annoter) er uendret, men på langt
+                // trykk. Andre vedlegg markeres på trykk som før.
                 onPress={() => {
+                  if (v.type === "bilde") {
+                    settVisningIndeks(visningsIndeks(bildeVedlegg, v.id));
+                    return;
+                  }
+                  if (leseModus) return;
+                  settValgtVedleggId(erValgt ? null : v.id);
+                }}
+                onLongPress={() => {
                   if (leseModus) return;
                   settValgtVedleggId(erValgt ? null : v.id);
                 }}
@@ -455,6 +510,9 @@ export function FeltDokumentasjon({
                         </View>
                       }
                     />
+                    {lag && (
+                      <AnnoteringsLagOverlegg lag={lag} tilpasning="cover" innrykk={erValgt ? 2 : 0} hjorneRadius={8} />
+                    )}
                     {/* Løpende bildenummer — refererbart i tekst («se bilde 07») */}
                     {v.bildeNr != null && (
                       <View className="absolute left-1 top-1 rounded bg-black/60 px-1">
@@ -559,8 +617,30 @@ export function FeltDokumentasjon({
         </View>
       )}
 
+      <BildeVisning
+        bilder={bildeVedlegg.map((v) => ({
+          id: v.id,
+          uri: miniatyrKilde(v, AUTH_CONFIG.apiUrl, lokalBildeSti(v.filnavn)),
+          lag: visningsBilde(v).lag,
+        }))}
+        startIndeks={visningIndeks ?? 0}
+        synlig={visningIndeks !== null}
+        onLukk={() => settVisningIndeks(null)}
+        onAnnoter={
+          leseModus
+            ? undefined
+            : (id) => annoterEtterLukk(id, annoterEtterLukkRef, settVisningIndeks)
+        }
+        onLukket={visningLukket}
+      />
+
       {/* Bildeannotering modal */}
-      <Modal visible={!!annoteringBilde} animationType="slide" presentationStyle="fullScreen">
+      <Modal
+        visible={!!annoteringBilde}
+        animationType="slide"
+        presentationStyle="fullScreen"
+        onDismiss={onDismissFor(Platform.OS, annoteringLukket)}
+      >
         {annoteringBilde && (
           <BildeAnnotering
             // Levende URL (RETUR svart gjenåpning): rett etter opplasting er vedleggets URL rå
@@ -571,9 +651,21 @@ export function FeltDokumentasjon({
             // levende, så en rå URL byttes med den signerte når data er hentet på nytt.
             bildeUri={valgtVedlegg ? annoteringsApning(valgtVedlegg).kilde : annoteringBilde}
             lag={valgtVedlegg ? annoteringsApning(valgtVedlegg).lag : undefined}
+            medJpeg={valgtVedlegg ? trengerMobilJpeg(valgtVedlegg) : false}
             fornyKilde="dokument"
-            onFerdig={async (annotert, lag) => {
-              settAnnoteringBilde(null);
+            onFerdig={async (lag, annotert) => {
+              lukkAnnotering();
+              if (!annotert) {
+                // Én fil pr. annotert bilde (A6): ingen ny fil og ingen køoppføring. Originalen
+                // er bildet; laget følger feltet til serveren (en lokal original tas opp av sin
+                // egen køoppføring først, `harLokaltVedlegg`).
+                if (valgtVedlegg && valgtVedleggId && onErstattVedlegg) {
+                  const { url, felter } = byggNyModellAnnotering(valgtVedlegg, lag);
+                  onErstattVedlegg(valgtVedleggId, url, valgtVedlegg.filnavn, felter);
+                }
+                settValgtVedleggId(null);
+                return;
+              }
               if (valgtVedlegg && valgtVedleggId && onErstattVedlegg) {
                 // Erstatt original med annotert bilde (unngår duplikat). .jpg — annoteringen
                 // eksporteres nå som JPEG (annoterings-html.ts), ikke PNG (BACKLOG-772).
@@ -581,7 +673,8 @@ export function FeltDokumentasjon({
                 const lokalSti = await lagreLokaltBilde(annotert, filnavn);
                 // Laget + originalen lagres som på web; en lokal original (ikke oppe ennå) holdes i
                 // køen og blir originalUrl når den er lastet opp.
-                const { felter, beholdLokalSti } = byggMobilAnnotering(valgtVedlegg, lokalSti, lag);
+                const { felter, beholdLokalSti } = byggMobilAnnotering(valgtVedlegg, lag);
+                const forrigeUrl = forrigeKopiUrl(valgtVedlegg, erstattetVedlegg(valgtVedlegg, lokalSti, filnavn, felter));
                 onErstattVedlegg(valgtVedleggId, lokalSti, filnavn, felter);
                 // Legg i opplastingskø med samme vedlegg-ID
                 const filstorrelse = await hentFilstorrelse(lokalSti);
@@ -596,6 +689,7 @@ export function FeltDokumentasjon({
                   filstorrelse,
                   gpsAktivert: false,
                   beholdLokalSti,
+                  forrigeUrl,
                 });
                 settValgtVedleggId(null);
               } else {
@@ -604,7 +698,7 @@ export function FeltDokumentasjon({
               }
             }}
             onAvbryt={() => {
-              settAnnoteringBilde(null);
+              lukkAnnotering();
               settValgtVedleggId(null);
             }}
           />
