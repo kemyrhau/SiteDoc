@@ -55,6 +55,7 @@ import {
   sikreKortId,
   validerOppgittKortId,
 } from "../../services/timer/kortId";
+import { krevIngenVarePaaTimerad } from "../../services/timer/vareTimerad";
 import {
   byggHistorikkPost,
   byggSlettePost,
@@ -200,6 +201,7 @@ import {
   fastPauseFraFor,
   type JobbTidLinje,
   jobberSomManglerBeskrivelse,
+  dagskortRaderSomManglerBeskrivelse,
   leggTilDager,
   lesMidnattDel,
   annetStedTekst,
@@ -3118,37 +3120,41 @@ async function kontrollerSending(
   // Plan § 8.22 L2 (Kenneth 2026-11-21): i prosjektkort-modus sendes ikke dagen før hver
   // jobb har «Hva gjorde du?». R33-B (Kenneth 2026-12-03): kravet gjelder pr. kombinasjon
   // (prosjekt + effektiv byggeplass + underprosjekt) — et kort som arver den førende teksten
-  // sperrer ikke. Firmavalget dagskort-modus røres ikke.
+  // sperrer ikke. Dagskort-modus (Kenneth 2026-12-06 «Web og server krever ikke beskrivelse i
+  // dagskort-modus, mens telefonen gjør det. -> krev beskrivelse»): telefonens regel for hele
+  // dagen (`dagskortRaderSomManglerBeskrivelse`) — én tekst pr. kombinasjon, aldri reise. Gjelder
+  // også rader fra før kravet; klientene åpner raden som mangler.
   const modus = await prisma.organizationSetting.findUnique({
     where: { organizationId: sheet.organizationId },
     select: { timerRegistreringsmodus: true },
   });
-  if (lesTimerModus(modus?.timerRegistreringsmodus) === "prosjektkort") {
-    const rader = await pt.sheetTimer.findMany({
-      where: { sheetId: sheet.id },
-      select: {
-        id: true,
-        kortId: true,
-        projectId: true,
-        erReise: true,
-        attestertStatus: true,
-        beskrivelse: true,
-        byggeplassId: true,
-        externalCostObjectId: true,
-        fraTid: true,
-      },
-      orderBy: { createdAt: "asc" },
-    });
-    const { byggeplass: sedelByggeplass } = await lastSedelKortKontekst(pt, sheet.id);
-    const mangler = jobberSomManglerBeskrivelse(rader, sedelByggeplass);
-    if (mangler.length > 0) {
-      throw nokkelFeil(
-        "BAD_REQUEST",
-        `Mangler beskrivelse på ${mangler.length} jobb(er) — fyll inn «Hva gjorde du?» før dagen sendes`,
-        "timer.feil.manglerBeskrivelseSend",
-        { antall: mangler.length },
-      );
-    }
+  const rader = await pt.sheetTimer.findMany({
+    where: { sheetId: sheet.id },
+    select: {
+      id: true,
+      kortId: true,
+      projectId: true,
+      erReise: true,
+      attestertStatus: true,
+      beskrivelse: true,
+      byggeplassId: true,
+      externalCostObjectId: true,
+      fraTid: true,
+    },
+    orderBy: { createdAt: "asc" },
+  });
+  const { byggeplass: sedelByggeplass } = await lastSedelKortKontekst(pt, sheet.id);
+  const antall =
+    lesTimerModus(modus?.timerRegistreringsmodus) === "prosjektkort"
+      ? jobberSomManglerBeskrivelse(rader, sedelByggeplass).length
+      : dagskortRaderSomManglerBeskrivelse(rader, sedelByggeplass).length;
+  if (antall > 0) {
+    throw nokkelFeil(
+      "BAD_REQUEST",
+      `Mangler beskrivelse på ${antall} jobb(er) — fyll inn «Hva gjorde du?» før dagen sendes`,
+      "timer.feil.manglerBeskrivelseSend",
+      { antall },
+    );
   }
 }
 
@@ -6121,6 +6127,8 @@ async function utforRedigerSedelRader(
     }
   }
   const slettedeTimerIder = plan.timer.slett.map((r) => r.id);
+  // Svar 3 (2026-12-06): timerad med vare slettes ikke i dagskort-modus — «Flytt varen først».
+  await krevIngenVarePaaTimerad(sheet.organizationId, sheet.id, slettedeTimerIder);
   await ctx.prismaTimer.$transaction(async (tx) => {
     const maskinFoer = await lesMaskinJobbTilstand(tx, ctx.prismaMaskin, sheet.id);
     // F4-1d: oppdater sedelen ALLTID (ikke bare ved pause-endring) — ellers
@@ -8264,6 +8272,9 @@ export const dagsseddelRouter = router({
         // Ordre d2c-1: arbeideren har bekreftet at maskinene som krever raden
         // (navngitt i bekreftelsen), slettes sammen med den.
         slettMaskiner: z.boolean().optional(),
+        // Kenneth 2026-12-06 («nå slettes varen som er registrert -> ja/nei -> flytt varen først»):
+        // arbeideren har svart «Ja, slett» på kontrollspørsmålet som lister varene på raden.
+        slettVarer: z.boolean().optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -8280,6 +8291,24 @@ export const dagsseddelRouter = router({
         });
       }
       krevIkkeLaast([rad]); // W-B93
+      // Kenneth 2026-12-06: timerad med vare slettes bare når arbeideren har bekreftet at varen
+      // slettes med den (`slettVarer`). Uten bekreftelse avvises slettingen — ingen vare forsvinner
+      // i stillhet. Attestert vare slettes aldri (W-B93).
+      const varerSomSlettes = input.slettVarer
+        ? await ctx.prismaVarelager.vareforbruk.findMany({
+            where: { dagsseddelId: rad.sheetId, sheetTimerId: rad.id },
+            select: { id: true, attestertSnapshot: true },
+          })
+        : [];
+      if (varerSomSlettes.some((v) => v.attestertSnapshot != null)) {
+        throw nokkelFeil(
+          "PRECONDITION_FAILED",
+          "Linja er attestert. Be attestanten sende dagen tilbake for redigering.",
+          "timer.feil.linjeAttestert",
+        );
+      }
+      if (!input.slettVarer) await krevIngenVarePaaTimerad(sheet.organizationId, rad.sheetId, [rad.id]);
+      const vareIder = varerSomSlettes.map((v) => v.id);
 
       // Ordre d2c-1 (R24): maskiner som krever raden, slettes bare etter bekreftelse
       // som navngir dem. Døgn-maskiner og varer blir stående uten kobling.
@@ -8316,6 +8345,15 @@ export const dagsseddelRouter = router({
             where: { sheetId: rad.sheetId, sheetTimerId: rad.id },
             data: { sheetTimerId: null },
           });
+        }
+        // Bekreftet vare slettes i samme transaksjon (rå SQL mot varelager-skjemaet, som
+        // `slettKortMedAlt`); på en returnert dag med innholdet i sporet (SL1).
+        if (vareIder.length > 0) {
+          if (sporet) {
+            const v = await lesVarerForSpor(tx, vareIder);
+            await skrivSlettespor(tx, v.map((rad) => ({ radType: "vare" as const, rad })), ctx.userId);
+          }
+          await tx.$executeRaw`DELETE FROM "varelager"."vareforbruk" WHERE "id" = ANY(${vareIder})`;
         }
         // Runde 6: tillegg og utlegg på raden står, uten kobling.
         await nullTilleggUtleggKobling(tx, rad.sheetId, [input.id]);
@@ -9068,6 +9106,8 @@ export const dagsseddelRouter = router({
             });
             await skrivSlettespor(tx, rader.map((rad) => ({ radType: "timer" as const, rad })), ctx.userId);
           }
+          // Svar 3 (2026-12-06): timerad med vare slettes ikke i dagskort-modus — «Flytt varen først».
+          await krevIngenVarePaaTimerad(sheet.organizationId, input.sheetId, input.slettinger);
           await nullTilleggUtleggKobling(tx, input.sheetId, input.slettinger);
           await tx.sheetTimer.deleteMany({
             where: { sheetId: input.sheetId, id: { in: input.slettinger } },
@@ -15192,6 +15232,8 @@ export const dagsseddelRouter = router({
                 );
               }
               if (slettTimer.length > 0) {
+                // Svar 3 (2026-12-06): timerad med vare slettes ikke i dagskort-modus — «Flytt varen først».
+                await krevIngenVarePaaTimerad(orgId, sedel.id, slettTimer);
                 await nullTilleggUtleggKobling(tx, sedel.id, slettTimer);
                 await tx.sheetTimer.deleteMany({
                   where: { sheetId: sedel.id, id: { in: slettTimer } },

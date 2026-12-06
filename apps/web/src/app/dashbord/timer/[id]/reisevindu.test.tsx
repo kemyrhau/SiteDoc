@@ -1636,6 +1636,9 @@ describe("VAKTTEST 2026-11-26 (Kenneth: «alt fungerer såvidt jeg kan se», run
     const felt = antallTimer(d);
     expect(felt).toBeTruthy();
     expect(felt.checkValidity()).toBe(true);
+    // Kenneth 2026-12-06 («-> krev beskrivelse»): ny dagskort-rad uten førende tekst krever
+    // «Hva gjorde du?». Vakten gjelder timefeltet; teksten fylles så skjemaet kan lagres.
+    fireEvent.change(d.querySelector("textarea")!, { target: { value: "Graving" } });
     expect(d.querySelector("form")!.checkValidity()).toBe(true);
   });
 

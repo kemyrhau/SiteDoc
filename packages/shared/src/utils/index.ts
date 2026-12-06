@@ -700,6 +700,7 @@ export {
   jobbManglerBeskrivelse,
   radGirJobbBeskrivelse,
   jobberSomManglerBeskrivelse,
+  dagskortRaderSomManglerBeskrivelse,
   forendeBeskrivelse,
   beskrivelseKombinasjon,
   type BeskrivelseRad,

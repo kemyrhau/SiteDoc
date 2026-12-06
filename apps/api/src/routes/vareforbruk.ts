@@ -4,6 +4,7 @@ import { prisma } from "@sitedoc/db";
 import { router, protectedProcedure } from "../trpc/trpc";
 import { nyVareKortId, sikreKortId, vareKortIdForSkriving } from "../services/timer/kortId";
 import { ecoForTimerad } from "../services/timer/arvTimeradEco";
+import { erDagskortFirma, vareTimeradPaakrevdFeil } from "../services/timer/vareTimerad";
 import { nokkelFeil } from "../trpc/feilformat";
 import { lesVarerForSpor, skrivSlettespor } from "../services/timer/slettespor";
 import type { Context } from "../trpc/context";
@@ -658,12 +659,14 @@ export const vareforbrukRouter = router({
         input.projectId,
       );
 
-      if (input.krevTimerad && !sheetTimerId) {
-        throw nokkelFeil(
-          "BAD_REQUEST",
-          "Varen må stå på en timerad med arbeid i samme prosjekt på dagsseddelen.",
-          "vareforbruk.timeradPaakrevd",
-        );
+      // Kenneth 2026-12-06 «Kan vare føres uten timerad?» — «nei»: i et dagskort-firma krever en
+      // vare på en dag alltid en gyldig timerad, også fra telefonens kø (permanent avvisning →
+      // avvist-banner). Prosjektkort-modus og vare uten dag (prosjektets vareside) står som før.
+      if (
+        !sheetTimerId &&
+        (input.krevTimerad || (lagtTilSedel !== null && (await erDagskortFirma(lagtTilSedel.organizationId))))
+      ) {
+        throw vareTimeradPaakrevdFeil();
       }
 
       // Runde 7 (Kenneth: «Ja, arv timeraden»): koblet vare får timeradens underprosjekt —
@@ -779,6 +782,9 @@ export const vareforbrukRouter = router({
         byggeplassId: z.string().uuid().nullable().optional(),
         externalCostObjectId: z.string().uuid().nullable().optional(),
         kommentar: z.string().max(2000).nullable().optional(),
+        // Vare krever timerad (Kenneth 2026-12-06 «nei»): en linje som står uten timerad kobles
+        // til en arbeidsrad på dagen i samme prosjekt. Kan bare settes, ikke fjernes.
+        sheetTimerId: z.string().uuid().optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -854,6 +860,15 @@ export const vareforbrukRouter = router({
         await validerEco(input.externalCostObjectId, organizationId, maalProsjekt);
       }
 
+      // Vare krever timerad: ny kobling må være en arbeidsrad på linjens dag i (mål)prosjektet.
+      let nyTimerad: string | undefined;
+      if (input.sheetTimerId !== undefined) {
+        const gyldig = await gyldigVareRad(ctx.prismaTimer, input.sheetTimerId, rad.dagsseddelId, maalProsjekt);
+        if (!gyldig) throw vareTimeradPaakrevdFeil();
+        nyTimerad = gyldig;
+      }
+      const effektivTimerad = nyTimerad ?? rad.sheetTimerId ?? null;
+
       const { id, dato, antall, kommentar } = input;
       // Ved prosjektbytte er gammelt prosjekts byggeplass/underprosjekt ugyldig i det
       // nye — uten eksplisitt verdi i input nullstilles de i stedet for å bli stående.
@@ -861,7 +876,12 @@ export const vareforbrukRouter = router({
         input.byggeplassId !== undefined ? input.byggeplassId : byttProsjekt ? null : undefined;
       // Runde 7 (Kenneth: «Ja, arv timeraden»): koblet vare i samme prosjekt har alltid
       // timeradens underprosjekt — oppgitt verdi overskrives (utledes, avvises ikke).
-      const arvetEco = byttProsjekt ? undefined : await ecoForTimerad(ctx.prismaTimer, rad.sheetTimerId);
+      const arvetEco =
+        nyTimerad !== undefined
+          ? await ecoForTimerad(ctx.prismaTimer, nyTimerad)
+          : byttProsjekt
+            ? undefined
+            : await ecoForTimerad(ctx.prismaTimer, rad.sheetTimerId);
       const externalCostObjectId =
         arvetEco !== undefined && (input.externalCostObjectId !== undefined || arvetEco !== (rad.externalCostObjectId ?? null))
           ? arvetEco
@@ -873,7 +893,7 @@ export const vareforbrukRouter = router({
       // Kort-id (§ 4.3): uendret nøkkel → står; ellers koblet rad / regel 3.
       const kortId = await vareKortIdForSkriving(ctx.prismaTimer, {
         dagsseddelId: rad.dagsseddelId,
-        sheetTimerId: rad.sheetTimerId ?? null,
+        sheetTimerId: effektivTimerad,
         lagret: {
           kortId: rad.kortId ?? null,
           projectId: rad.projectId,
@@ -893,6 +913,7 @@ export const vareforbrukRouter = router({
           // Kort-id skrives bare når den endres.
           ...((rad.kortId ?? null) !== kortId ? { kortId } : {}),
           ...(byttProsjekt ? { projectId: maalProsjekt } : {}),
+          ...(nyTimerad !== undefined ? { sheetTimerId: nyTimerad } : {}),
           ...(dato !== undefined ? { dato: new Date(dato) } : {}),
           ...(antall !== undefined ? { antall } : {}),
           ...(byggeplassId !== undefined ? { byggeplassId } : {}),

@@ -284,6 +284,30 @@ export function jobberSomManglerBeskrivelse(
 }
 
 /**
+ * Dagskort-modus (Kenneth 2026-12-06 «Web og server krever ikke beskrivelse i dagskort-modus, mens
+ * telefonen gjør det. -> krev beskrivelse»): telefonens regel (mobil-timeforing-plan § 3.3) for hele
+ * dagen. Én tekst pr. kombinasjon (prosjekt + effektiv byggeplass + underprosjekt) holder — de andre
+ * radene arver. Gir én rad pr. kombinasjon uten tekst: den tidligste arbeidsraden (`fraTid`), som
+ * sperren åpner. Reise, erstattede rader og fravær (uten prosjekt) krever aldri tekst.
+ * Prosjektkort-modus bruker `jobberSomManglerBeskrivelse` (pr. kort, også reise alene).
+ */
+export function dagskortRaderSomManglerBeskrivelse<T extends BeskrivelseRad>(
+  rader: readonly T[],
+  sedelByggeplass?: BeskrivelseSedelByggeplass,
+): T[] {
+  const medTekst = new Set(
+    rader.filter(radGirJobbBeskrivelse).map((r) => beskrivelseKombinasjon(r, sedelByggeplass)),
+  );
+  const forste = new Map<string, T>();
+  for (const r of [...rader].filter(erArbeid).sort(fraTidSort)) {
+    const k = beskrivelseKombinasjon(r, sedelByggeplass);
+    if (k == null || medTekst.has(k) || forste.has(k)) continue;
+    forste.set(k, r);
+  }
+  return [...forste.values()];
+}
+
+/**
  * Trafikklys for dagsummen relativt til dagsnorm — samme regel som dagskortets
  * topp-sum (rund kun for farge, nærmeste 15 min).
  */

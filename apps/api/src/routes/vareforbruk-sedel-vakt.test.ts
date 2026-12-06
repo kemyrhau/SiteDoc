@@ -47,6 +47,12 @@ vi.mock("./timer/dagsseddel", async () => {
     krevNyLinjeKortAapen: vi.fn(),
   };
 });
+// Vakten gjelder tilgang til sedelen, ikke timerad-kravet (Kenneth 2026-12-06 «nei» — dekket i
+// `dagskort-beskrivelse-vare.integration.test.ts`): firmaet regnes ikke som dagskort-firma her.
+vi.mock("../services/timer/vareTimerad", async (importActual) => ({
+  ...(await importActual<Record<string, unknown>>()),
+  erDagskortFirma: vi.fn().mockResolvedValue(false),
+}));
 vi.mock("../services/varelager/moduleGate", () => ({
   krevVarelagerAktivert: vi.fn(),
   erVarelagerAktivert: vi.fn(),

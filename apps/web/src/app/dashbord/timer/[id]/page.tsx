@@ -89,6 +89,7 @@ import {
   type OvertidForslag,
   finnOverlappVarsel,
   jobberSomManglerBeskrivelse,
+  dagskortRaderSomManglerBeskrivelse,
   radGirJobbBeskrivelse,
   forendeBeskrivelse,
   beskrivelseKombinasjon,
@@ -518,6 +519,8 @@ export default function DagsseddelDetaljSide() {
         defaultFraTid?: string | null;
         defaultTilTid?: string | null;
         rad?: TimerRad;
+        // Dagskort (2026-12-06): åpnet av send-sperren — «Hva gjorde du?» er påkrevd.
+        kreverBeskrivelse?: boolean;
         // Ordre 2026-11-14 (6): «+ Reise» — lønnsarten er låst til den løste
         // reise-lønnsarten, og raden lagres med reiseKilde «manuell».
         reise?: { id: string; navn: string };
@@ -736,11 +739,28 @@ export default function DagsseddelDetaljSide() {
     setFeil(null);
     send.mutate({ id: sheet.id });
   };
-  const sendMedPauseSporsmaal = () =>
+  // Dagskort (Kenneth 2026-12-06 «krev beskrivelse», svar 1): sperren gjelder alle arbeidsrader ved
+  // sending — samme shared regel som serveren. Første rad uten tekst åpnes direkte.
+  const sendMedPauseSporsmaal = () => {
+    if (!prosjektkortModus) {
+      const sedelBpId = (sheet as { byggeplassId?: string | null }).byggeplassId ?? null;
+      const bp = sedelBpId ? byggeplasser?.find((x) => x.id === sedelBpId) : null;
+      const mangler = dagskortRaderSomManglerBeskrivelse(
+        timerRader,
+        bp ? { id: bp.id, projectId: bp.projectId } : null,
+      );
+      const forste = mangler[0];
+      if (forste !== undefined && forste.projectId != null) {
+        setFeil(t("timer.feil.manglerBeskrivelseSend", { antall: mangler.length }));
+        setAktivModal({ type: "timer", projectId: forste.projectId, rad: forste, kreverBeskrivelse: true });
+        return;
+      }
+    }
     forsokInnsending(timerRader, {
       send: utforSend,
       spor: () => setVisPauseSporsmaal(true),
     });
+  };
   const svarPauseSporsmaal = (svar: "bekreft" | "avbryt") => {
     setVisPauseSporsmaal(false);
     svarPaaPauseSporsmaal(svar, utforSend);
@@ -2364,6 +2384,7 @@ export default function DagsseddelDetaljSide() {
           kortEier={kortEier}
           // Dagskort-modus punkt 4, RETUR 2 R1: «Uten prosjekt» på en lagret reise — bare dagskort-visning.
           tillatUtenProsjekt={!prosjektkortModus}
+          kreverBeskrivelse={aktivModal.kreverBeskrivelse}
           kortNavn={prosjektkortModus ? kortNavnMap : undefined}
           // P1 (maskin-i-rad): sedelens maskin-rader + sedel-pause for den valgfrie
           // maskin-seksjonen (bucket-kapasitet, samme regel som MaskinRadDialog).
@@ -2403,6 +2424,7 @@ export default function DagsseddelDetaljSide() {
           byggeplasser={byggeplasser}
           rad={vareModal.rad}
           jobb={vareModal.jobb}
+          dagskortModus={!prosjektkortModus}
           onClose={() => setVareModal(null)}
         />
       )}
@@ -3561,11 +3583,14 @@ function RaderVare({
   erRedigerbar,
   byggeplassNavn,
   onRediger,
+  merkUtenTimerad = false,
 }: {
   rader: KortVare[];
   erRedigerbar: boolean;
   byggeplassNavn: Map<string, string>;
   onRediger: (rad: KortVare) => void;
+  /** Dagskort (Kenneth 2026-12-06 «nei»): eldre vare uten timerad merkes «Mangler timerad». */
+  merkUtenTimerad?: boolean;
 }) {
   const { t } = useTranslation();
   const utils = trpc.useUtils();
@@ -3616,6 +3641,14 @@ function RaderVare({
               {v.byggeplassId && byggeplassNavn.get(v.byggeplassId)
                 ? ` · ${byggeplassNavn.get(v.byggeplassId)}`
                 : ""}
+              {merkUtenTimerad && !v.sheetTimerId && (
+                <span
+                  data-testid="vare-mangler-timerad"
+                  className="ml-2 inline-flex items-center rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800"
+                >
+                  {t("timer.vare.manglerTimerad")}
+                </span>
+              )}
               {/* (c2b): inne i <p>, så markupen er uendret uten post (dagskortet deler RaderVare). */}
               <LagtTilMerke type="vare" radId={v.id} />
               <DeltAvMerke type="vare" radId={v.id} />
@@ -4110,6 +4143,8 @@ function EcoGruppe({
                 pauseVisning={pauseVisning}
                 radLinje={radLinje}
                 onRediger={onRedigerTimer}
+                varerPaaRad={(rad) => perRad.get(rad.id)?.varer ?? []}
+                onFlyttVare={innholdHandlinger.onRedigerVare}
                 underRad={(rad) =>
                   harInnhold(perRad.get(rad.id)) ? (
                     <li data-timerad-innhold={rad.id} className="mb-2 ml-6 space-y-1 border-l-2 border-gray-300 pl-3">
@@ -4413,6 +4448,8 @@ function RaderTimer({
   radLinje,
   onRediger,
   underRad,
+  varerPaaRad,
+  onFlyttVare,
 }: {
   rader: TimerRad[];
   maskinIProsjekt: MaskinRad[];
@@ -4423,6 +4460,10 @@ function RaderTimer({
   onRediger: (rad: TimerRad) => void;
   // Runde 12 (bare dagskortet): det som hører til raden, rett under den. Utelatt = som før.
   underRad?: (rad: TimerRad) => ReactNode;
+  // Kenneth 2026-12-06 (bare dagskortet): varene på raden står i slett-spørsmålet med
+  // «Ja, slett» / «Nei» / «Flytt varen først». Utelatt = som før.
+  varerPaaRad?: (rad: TimerRad) => KortVare[];
+  onFlyttVare?: (vare: KortVare) => void;
 }) {
   const { t } = useTranslation();
   const utils = trpc.useUtils();
@@ -4443,7 +4484,12 @@ function RaderTimer({
   const equipment = equipmentRaw as unknown as
     | Array<{ id: string; merke: string | null; modell: string | null; internNavn: string | null; utleieEnhet?: string | null }>
     | undefined;
-  const [bekreftSlett, setBekreftSlett] = useState<{ radId: string; navn: string[]; radNavn: string } | null>(null);
+  const [bekreftSlett, setBekreftSlett] = useState<{
+    radId: string;
+    navn: string[];
+    radNavn: string;
+    varer: KortVare[];
+  } | null>(null);
   // O19 pkt 23: en reise delt ved midnatt spør om den andre delen.
   const sedelDato = useContext(SedelDatoKontekst);
   const [slettDeltId, setSlettDeltId] = useState<string | null>(null);
@@ -4461,7 +4507,7 @@ function RaderTimer({
         return [merkeModell || e?.internNavn || "—"];
       });
     // Runde 9 (ui-standarder § Slett-bekreftelse): bekreftes alltid i modal, også uten maskin.
-    setBekreftSlett({ radId: rad.id, navn, radNavn: radSlettNavn(rad, lonnsarter) });
+    setBekreftSlett({ radId: rad.id, navn, radNavn: radSlettNavn(rad, lonnsarter), varer: varerPaaRad?.(rad) ?? [] });
   }
 
   return (
@@ -4482,23 +4528,55 @@ function RaderTimer({
                 })
               : t("timer.fjernTimerRad.tekst", { rad: bekreftSlett.radNavn })}
           </p>
+          {/* Kenneth 2026-12-06: «nå slettes varen som er registrert -> ja/nei -> flytt varen først». */}
+          {bekreftSlett.varer.length > 0 && (
+            <div data-testid="slett-rad-varer" className="text-sm text-gray-700">
+              <p>{t("timer.fjernTimerRad.varer")}</p>
+              <ul className="mt-1 list-disc pl-5">
+                {bekreftSlett.varer.map((v) => (
+                  <li key={v.id}>
+                    {v.vare.navn} · {formaterMengde(v.antall)} {v.vare.enhet}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setBekreftSlett(null)}>
-              {t("handling.avbryt")}
+              {bekreftSlett.varer.length > 0 ? t("nei") : t("handling.avbryt")}
             </Button>
+            {bekreftSlett.varer.length > 0 && onFlyttVare && (
+              <Button
+                variant="secondary"
+                data-testid="slett-rad-flytt-vare"
+                onClick={() => {
+                  const forste = bekreftSlett.varer[0]!;
+                  setBekreftSlett(null);
+                  onFlyttVare(forste);
+                }}
+              >
+                {t("timer.fjernTimerRad.flyttVare")}
+              </Button>
+            )}
             <Button
               variant="danger"
               loading={fjern.isPending}
               onClick={() =>
                 fjern.mutate(
-                  bekreftSlett.navn.length > 0
-                    ? { id: bekreftSlett.radId, slettMaskiner: true }
-                    : { id: bekreftSlett.radId },
+                  {
+                    id: bekreftSlett.radId,
+                    ...(bekreftSlett.navn.length > 0 ? { slettMaskiner: true } : {}),
+                    ...(bekreftSlett.varer.length > 0 ? { slettVarer: true } : {}),
+                  },
                   { onSettled: () => setBekreftSlett(null) },
                 )
               }
             >
-              {bekreftSlett.navn.length > 0 ? t("timer.fjernTimerRad.bekreft") : t("timer.fjernTimerRad.bekreftRad")}
+              {bekreftSlett.varer.length > 0
+                ? t("timer.fjernTimerRad.jaSlett")
+                : bekreftSlett.navn.length > 0
+                  ? t("timer.fjernTimerRad.bekreft")
+                  : t("timer.fjernTimerRad.bekreftRad")}
             </Button>
           </div>
         </div>
@@ -4938,6 +5016,7 @@ function InnholdLister({ innhold, h }: { innhold: DagskortInnhold; h: InnholdHan
               erRedigerbar={h.erRedigerbar && !!h.onRedigerVare}
               byggeplassNavn={h.byggeplassNavn}
               onRediger={h.onRedigerVare ?? (() => {})}
+              merkUtenTimerad
             />
           ),
           (v) => ({ antall: v.antall, enhet: v.vare.enhet }),
@@ -5276,6 +5355,7 @@ function TimerRadDialog({
   kortRaderUtenArbeid,
   kortEier,
   tillatUtenProsjekt = false,
+  kreverBeskrivelse = false,
   onLukk,
 }: {
   sheetId: string;
@@ -5336,6 +5416,9 @@ function TimerRadDialog({
   kortRaderUtenArbeid?: readonly ReiseHavnerAnnenRad[];
   /** w15f (F55): sedelens eier og dato — reisens egen kort-id regnes som på serveren. */
   kortEier?: { userId: string; dato: string };
+  /** Dagskort (Kenneth 2026-12-06 «krev beskrivelse»): vinduet er åpnet av send-sperren — feltet
+   *  er påkrevd også når bare tiden endres, ellers går brukeren i ring. */
+  kreverBeskrivelse?: boolean;
   onLukk: () => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -5552,8 +5635,27 @@ function TimerRadDialog({
       ((jobbensKortId != null && r.kortId === jobbensKortId) ||
         (dialogKombinasjon != null && beskrivelseKombinasjon(r, dialogSedelBp) === dialogKombinasjon)),
   );
+  // Dagskort (Kenneth 2026-12-06: «Web og server krever ikke beskrivelse i dagskort-modus, mens
+  // telefonen gjør det. -> krev beskrivelse»): telefonens regel (`kreverBeskrivelse`) — arbeid med
+  // prosjekt, ingen førende tekst i kombinasjonen, og ny rad eller endret kombinasjon. Åpnet av
+  // send-sperren kreves teksten også når bare tiden endres.
+  const dagskortForende = !kortModus
+    ? forendeBeskrivelse(
+        alleTimerRader.filter((r) => r.id !== rad?.id),
+        dialogKombinasjon,
+        dialogSedelBp,
+      )
+    : null;
+  const dagskortKombinasjonEndret =
+    rad != null && beskrivelseKombinasjon(rad, dialogSedelBp) !== dialogKombinasjon;
+  const dagskortPakrevd =
+    !kortModus &&
+    rad?.erReise !== true &&
+    dialogKombinasjon != null &&
+    dagskortForende == null &&
+    (rad == null || dagskortKombinasjonEndret || kreverBeskrivelse);
   const beskrivelsePakrevd =
-    !!kortModus && !erReiseValgt && rad?.erReise !== true && !annenRadHarBeskrivelse;
+    (!!kortModus && !erReiseValgt && rad?.erReise !== true && !annenRadHarBeskrivelse) || dagskortPakrevd;
   // R33-B (Kenneth 2026-12-03 «Ja, web skal lagre teksten»): arbeid uten egen tekst lagres med
   // kombinasjonens førende tekst (prosjektkort-modus). Egen tekst står; reise endres ikke.
   const arvetTekst =
