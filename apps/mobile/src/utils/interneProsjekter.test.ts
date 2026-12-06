@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { medInterneProsjekter, timerFirmaIder } from "./interneProsjekter";
+import { medInterneProsjekter, timerFirmaIder, utenInterneProsjekter } from "./interneProsjekter";
 
 describe("VAKTTEST 2026-12-06 (Kenneth: «Internt arbeid kan være så mye … arbeid med å rydde på et verksted») — telefonens katalog har «Internt arbeid» for alle ansatte", () => {
   const mine = [{ id: "p1", type: "kunde" }];
@@ -26,5 +26,19 @@ describe("VAKTTEST 2026-12-06 (Kenneth: «Internt arbeid kan være så mye … a
         { id: "c", erAnsatt: true, aktiveFirmamoduler: ["maskin"] },
       ]),
     ).toEqual(["a"]);
+  });
+});
+
+describe("VAKTTEST 2026-12-06 (orkestrator-ordre: «telefonen skal vise det samme offline som på nett») — Hjem offline uten «Internt arbeid»", () => {
+  const lokale = [
+    { id: "p1", type: null },
+    { id: "i1", type: "internt" },
+    { id: "k2", type: "kunde" },
+  ];
+  it("Hjem-lista offline tar ut det interne prosjektet fra katalogen", () => {
+    expect(utenInterneProsjekter(lokale).map((p) => p.id)).toEqual(["p1", "k2"]);
+  });
+  it("negativkontroll: rader fra før type-kolonnen (NULL) og vanlige prosjekter står", () => {
+    expect(utenInterneProsjekter([{ id: "p1", type: null }, { id: "p2" }]).map((p) => p.id)).toEqual(["p1", "p2"]);
   });
 });

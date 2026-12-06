@@ -12,6 +12,14 @@ export function timerFirmaIder(
  * «Verksted/maskinvedlikehold»), uten duplikater. Bare `type === "internt"` hentes fra
  * timer-lista — andre prosjekter følger fortsatt medlemskapet.
  */
+/**
+ * Hjem offline = Hjem på nett (Kenneth 2026-12-06): Hjem-lista bygger på `hentMine` (medlemskap),
+ * så firmaets «Internt arbeid» — som ligger i katalogen bare for timeføringen — tas ut.
+ */
+export function utenInterneProsjekter<T extends { type?: string | null }>(rader: readonly T[]): T[] {
+  return rader.filter((r) => r.type !== "internt");
+}
+
 export function medInterneProsjekter<T extends { id: string }, U extends { id: string; type: string }>(
   mine: readonly T[],
   timerListe: readonly U[],

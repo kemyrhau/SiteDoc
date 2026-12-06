@@ -3,7 +3,7 @@ import { hentDatabase } from "../db/database";
 import { prosjektLocal } from "../db/schema";
 import type { trpc } from "../lib/trpc";
 import { lokaleGjesteprosjekter } from "../utils/gjesteprosjektListe";
-import { medInterneProsjekter, timerFirmaIder } from "../utils/interneProsjekter";
+import { medInterneProsjekter, timerFirmaIder, utenInterneProsjekter } from "../utils/interneProsjekter";
 
 /* ============================================================================
  *  Prosjekt-katalog-cache (T7-3b1 2026-05-14)
@@ -70,6 +70,7 @@ export async function refreshProsjektKatalog(klient: TrpcKlient): Promise<{
         lng: p.longitude ?? null,
         aktiv: p.status === "active",
         sistOppdatert: naa,
+        type: (p as { type?: string | null }).type ?? null,
       })
       .run();
   }
@@ -154,10 +155,12 @@ export function hentUnikeFirmaIderLokalt(): string[] {
 export function hentAktiveProsjektIderLokalt(): string[] {
   const db = hentDatabase();
   if (!db) return [];
-  return db
-    .select({ id: prosjektLocal.id })
-    .from(prosjektLocal)
-    .where(eq(prosjektLocal.aktiv, true))
-    .all()
-    .map((r) => r.id);
+  // «Internt arbeid» tas ut: feien speiler prosjektene brukeren er medlem av (Hjem), som før.
+  return utenInterneProsjekter(
+    db
+      .select({ id: prosjektLocal.id, type: prosjektLocal.type })
+      .from(prosjektLocal)
+      .where(eq(prosjektLocal.aktiv, true))
+      .all(),
+  ).map((r) => r.id);
 }

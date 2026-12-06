@@ -1066,16 +1066,21 @@ export function ProsjektkortDagsoversikt({
                 dato: sedel.attestertVed ? formatNorskDato(sedel.attestertVed) : "",
               })}
             </Text>
-            {manglerBeskrivelse && (
-              <Pressable
-                onPress={() => aapneTimer(kortFor.timer.get(manglerBeskrivelse.id)!, manglerBeskrivelse.id, true)}
-                className="min-h-[44px] justify-center active:bg-gray-50"
-              >
-                <Text className="text-sm text-amber-700">
-                  {t("timer.dagsoversikt.sendSperret", { rad: tidTekst(manglerBeskrivelse) })}
-                </Text>
-              </Pressable>
-            )}
+            {/* Kenneth 2026-12-06 (som web): én linje pr. jobb uten tekst, med prosjektet —
+                «Fyll inn «Hva gjorde du?» på {prosjekt}». Trykk åpner raden med påkrevd felt. */}
+            {redigerbar &&
+              [...kortUtenTekst.values()].map((rad) => (
+                <Pressable
+                  key={rad.id}
+                  testID="fyll-inn-beskrivelse"
+                  onPress={() => aapneTimer(kortFor.timer.get(rad.id)!, rad.id, true)}
+                  className="min-h-[44px] justify-center active:bg-gray-50"
+                >
+                  <Text className="text-sm text-amber-700">
+                    {t("timer.sperre.fyllInnBeskrivelse", { prosjekt: prosjektNavn(kortFor.timer.get(rad.id)!.projectId) })}
+                  </Text>
+                </Pressable>
+              ))}
             {!manglerBeskrivelse && fravaerManglerBeskrivelse && (
               <Pressable
                 onPress={() => setFravaerKort({ nyLinje: false })}
