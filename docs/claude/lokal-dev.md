@@ -270,6 +270,8 @@ Kenneth 2026-11-27: «under vinduet til sitedoc lager vi et testvindu … Knappe
 
 Kenneth, ordrett: «det opprettes sider som jeg ikke ser, der testen kjører» og «lag tydelige regler som gjentas hver gang som fungerer slik at fanen som benyttes er en aktiv fane som er valgt».
 
+**Teknisk grense (målt 2026-12-06):** Claude in Chrome kan bare styre faner i agentens egen fanegruppe, ikke Kenneths egne Chrome-faner. Derfor gjelder dette ved **rundestart, én gang**: agenten åpner én fane i sin gruppe med lokaltest og panelet, og skriver «Testfanen er åpnet i Chrome-gruppen «Claude» — bytt til den» i `agentNaa`. Kenneth går til den fanen. Det er Testfanen, og den brukes for hele runden. Er den lukket, åpner agenten en ny på samme måte.
+
 Agenten gjør dette **ved Start steg i hvert steg**, ikke bare én gang pr. runde:
 1. Agenten kjører `tabs_context` i nettleseren der Kenneth har testpanelet.
 2. **Den aktive og valgte fanen** er den eneste fanen agenten bruker: den som står fremst og har lokaltest (`localhost:3100`) med testpanelet åpent.
@@ -278,8 +280,9 @@ Agenten gjør dette **ved Start steg i hvert steg**, ikke bare én gang pr. rund
 5. Før agenten setter `venter_kenneth`, kjører den `tabs_context` igjen. Er en annen fane blitt aktiv, eller er det åpnet en ny, er steget **ikke kjørt**. Steget går da tilbake til `klar`, og det skrives i `agentNaa`.
 
 Forbud:
-- Agenten åpner aldri en ny fane, et nytt vindu, en ny fanegruppe eller en egen nettleser for et steg.
+- Utover Testfanen åpner agenten aldri en ny fane, et nytt vindu, en ny fanegruppe eller en egen nettleser.
 - Agenten navigerer aldri i en fane som ikke er aktiv.
+- Agenten måler aldri et steg på forhånd. `agentSa` skrives først etter at Kenneth har trykket Start steg, og etter kjøring i Testfanen.
 
 **Finnes ingen aktiv fane med testpanelet,** stopper agenten. Den skriver «Finner ikke aktiv fane med testpanelet — velg fanen og trykk Start steg på nytt» i `agentNaa` og setter steget til `klar`.
 
