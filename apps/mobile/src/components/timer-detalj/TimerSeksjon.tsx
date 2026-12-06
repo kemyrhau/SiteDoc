@@ -8,6 +8,7 @@ import {
   FlatList,
   ActivityIndicator,
   Platform,
+  Alert,
 } from "react-native";
 import { TastaturScrollView } from "./TastaturScrollView";
 import { RadHandlinger, type RadHandlingerProps } from "./prosjektkort/RadHandlinger";
@@ -174,12 +175,18 @@ interface TimerSeksjonProps {
   onPauseToggle: (radId: string, vilHa: boolean) => void;
   /** V21: dagsnorm for overtidsforslaget i rad-dialogen. Udefinert = ingen linje. */
   dagsnormTimer?: number | null;
+  /** Dagskort (Kenneth 2026-12-06 «krev beskrivelse»): send-sperren åpner raden med påkrevd
+   *  «Hva gjorde du?» (også når bare tiden endres). `n` teller opp ved hvert forsøk. */
+  aapneRad?: { id: string; n: number } | null;
+  /** Dagskort (svar 3, 2026-12-06): antall varer på raden — > 0 sperrer slettingen. Prosjektkortet
+   *  sender den ikke (uendret). */
+  radHarVare?: (radId: string) => number;
   onEndret: () => void;
 }
 
 // ORDRE 18: dagskortets byggeplass (navn + prosjekt) til arv-visningen i
-// rad-dialogen og byggeplass-velgeren.
-function hentSedelByggeplass(
+// rad-dialogen og byggeplass-velgeren. Dagskortets send-sperre bruker den også.
+export function hentSedelByggeplass(
   id: string | null | undefined,
 ): { navn: string; projectId: string } | null {
   if (!id) return null;
@@ -209,6 +216,8 @@ export function TimerSeksjon({
   redigerbar,
   onPauseToggle,
   dagsnormTimer = null,
+  aapneRad = null,
+  radHarVare,
   onEndret,
 }: TimerSeksjonProps) {
   const { t } = useTranslation();
@@ -225,6 +234,19 @@ export function TimerSeksjon({
   );
   const [visModal, setVisModal] = useState(false);
   const [redigerRadId, setRedigerRadId] = useState<string | null>(null);
+  // Dagskort: raden send-sperren åpnet — teksten er påkrevd til vinduet lukkes.
+  const [kreverTekstRadId, setKreverTekstRadId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!aapneRad || !rader.some((r) => r.id === aapneRad.id)) return;
+    setRedigerRadId(aapneRad.id);
+    setKreverTekstRadId(aapneRad.id);
+    setVisModal(true);
+    // Bare et nytt forsøk (n) åpner raden; radendringer gjør det ikke.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aapneRad?.n]);
+  useEffect(() => {
+    if (!visModal) setKreverTekstRadId(null);
+  }, [visModal]);
   // F3: kombinert prosjekt+byggeplass-velger åpnet fra rad-sekundærlinja
   // (hurtigsti). radId = raden som redigeres; separat fra full rad-modal.
   const [hurtigRadId, setHurtigRadId] = useState<string | null>(null);
@@ -422,6 +444,13 @@ export function TimerSeksjon({
 
   const fjern = useCallback(
     (radId: string) => {
+      // Svar 3 (2026-12-06): timerad med vare slettes ikke i dagskort-modus — «Flytt varen først».
+      // Samme sperre som serveren (`krevIngenVarePaaTimerad`); ingen stille flytting.
+      const antallVarer = radHarVare?.(radId) ?? 0;
+      if (antallVarer > 0) {
+        Alert.alert(t("timer.feil.timeradHarVare", { antall: antallVarer }));
+        return;
+      }
       const db = hentDatabase();
       if (!db) return;
       // V19.9.1 (B'-3): kopier radens server_versjon inn i tombstonen FØR slettingen
@@ -451,7 +480,7 @@ export function TimerSeksjon({
       });
       onEndret();
     },
-    [onEndret, sheetId],
+    [onEndret, sheetId, radHarVare, t],
   );
 
   return (
@@ -565,6 +594,7 @@ export function TimerSeksjon({
           tvungetValg={tvungetValg}
           sedelByggeplassId={sedelByggeplassId}
           dagsnormTimer={dagsnormTimer}
+          kreverTekst={redigerRadId != null && kreverTekstRadId === redigerRadId}
           // O5 B (Kenneth 2026-11-28 «A, del automatisk»): kun dagskortet deler ved «Lagre».
           // Prosjektkortet sender ikke denne — der står V21-boksen («Ikke rør prosjektkort
           // registreringen»).
@@ -1059,6 +1089,7 @@ export function TimerRadModal({
   opprettelse,
   handlinger,
   fokusBeskrivelse = false,
+  kreverTekst = false,
   reise,
   dagsnormTimer,
   normtakDagsnorm = null,
@@ -1097,6 +1128,8 @@ export function TimerRadModal({
   /** ORDRE 36b: dagsoversiktens «Beskrivelse»/«Mangler» åpner med fokus i
    *  beskrivelsesfeltet. Standard false = som før. */
   fokusBeskrivelse?: boolean;
+  /** Dagskort (2026-12-06): åpnet av send-sperren — teksten kreves også når bare tiden endres. */
+  kreverTekst?: boolean;
   /** ORDRE 36b: reise fra dag-seksjonen. Ny rad starter på reise-lønnsarten;
    *  byggeplass/underprosjekt vises kun når valgt prosjekt har flere
    *  byggeplasser / underprosjekter (K3), ellers lagres null.
@@ -1800,7 +1833,7 @@ export function TimerRadModal({
         tekst: beskrivelse,
         erReise: erReiseFlagg,
         forende,
-        nyRad: !eksisterendeRad,
+        nyRad: !eksisterendeRad || kreverTekst,
         kombinasjonEndret:
           !!eksisterendeRad &&
           kombinasjonEndret(

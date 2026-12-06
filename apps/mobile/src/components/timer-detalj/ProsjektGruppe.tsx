@@ -55,6 +55,7 @@ export function ProsjektGruppe({
   maskinRader,
   utleggRader,
   varer,
+  aapneRad = null,
   onEndret,
 }: {
   projectId: string;
@@ -86,9 +87,18 @@ export function ProsjektGruppe({
   utleggRader: UtleggRad[];
   /** K20: dagskortets lesevisning. Prosjektkortet sender ikke — det har egen blokk. */
   varer?: VisVarelinje[];
+  /** Dagskort (Kenneth 2026-12-06 «krev beskrivelse»): send-sperren åpner denne raden
+   *  med påkrevd «Hva gjorde du?». `n` teller opp så samme rad kan åpnes igjen. */
+  aapneRad?: { id: string; n: number } | null;
   onEndret: () => void;
 }) {
   const { t } = useTranslation();
+  // Dagskort (svar 3, 2026-12-06): en timerad med vare slettes ikke — «Flytt varen først».
+  // Bare dagskortet sender `varer`; prosjektkortet er uendret.
+  const radHarVare = useMemo(
+    () => (varer ? (radId: string) => varer.filter((v) => v.sheetTimerId === radId).length : undefined),
+    [varer],
+  );
   const prosjekt = useMemo(() => finnProsjektLokalt(projectId), [projectId]);
   // U1: v2 gruppe-header kan kollapses (skjuler ECO-bukets, beholder sum).
   const [kollapset, setKollapset] = useState(false);
@@ -203,6 +213,8 @@ export function ProsjektGruppe({
               timerRader={bucket.timer}
               alleTimerRader={alleTimerRader}
               maskinRader={bucket.maskin}
+              aapneRad={aapneRad}
+              radHarVare={radHarVare}
               onEndret={onEndret}
             />
           ))}
@@ -228,7 +240,7 @@ export function ProsjektGruppe({
         redigerbar={redigerbar}
         onEndret={onEndret}
       />
-      {varer && varer.length > 0 ? <VareforbrukLesListe varer={varer} /> : null}
+      {varer && varer.length > 0 ? <VareforbrukLesListe varer={varer} merkUtenTimerad /> : null}
       {/* sedelProjectId brukes ikke direkte her — beholdt for fremtidig
           backfill av rader uten projectId. void for å unngå lint-warning. */}
       {void sedelProjectId}
@@ -259,6 +271,8 @@ function EcoBucket({
   timerRader,
   alleTimerRader,
   maskinRader,
+  aapneRad,
+  radHarVare,
   onEndret,
 }: {
   sheetId: string;
@@ -280,6 +294,8 @@ function EcoBucket({
   /** M3: sedelens fulle timer-rad-liste (kryss-bøtte), kun til overlapp-sjekk. */
   alleTimerRader: TimerRad[];
   maskinRader: MaskinRad[];
+  aapneRad: { id: string; n: number } | null;
+  radHarVare: ((radId: string) => number) | undefined;
   onEndret: () => void;
 }) {
   const { t } = useTranslation();
@@ -377,6 +393,8 @@ function EcoBucket({
         redigerbar={redigerbar}
         onPauseToggle={onPauseToggle}
         dagsnormTimer={dagsnormTimer}
+        aapneRad={aapneRad}
+        radHarVare={radHarVare}
         onEndret={onEndret}
       />
 

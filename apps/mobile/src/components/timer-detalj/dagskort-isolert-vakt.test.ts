@@ -273,8 +273,17 @@ describe("ORDRE 35 — prosjektkortet er flyttet ut av dagskortet", () => {
 });
 
 // ORDRE 36a — påkrevd «Hva gjorde du i dag?» bor KUN i Bekreft dag.
+// Unntak (Kenneth 2026-12-06: «Web og server krever ikke beskrivelse i dagskort-modus, mens telefonen
+// gjør det. -> krev beskrivelse»): dagskortets «Send» har egen sperre — feilnøkkelen
+// `timer.feil.manglerBeskrivelseSend` og shared `dagskortRaderSomManglerBeskrivelse` (via
+// `dagskortRaderUtenTekst`). Prosjektkortets og Bekreft dags sperrer står fortsatt utenfor.
 describe("ORDRE 36a — beskrivelsessperren rører ikke dagskortet", () => {
-  it.each(["manglerBeskrivelse", "beskrivelsePerProsjekt", "beskrivelsePerKort", "kortMedArbeid", "BekreftDagBeskrivelse", "sisteBeskrivelser"])(
+  it("dagskortets egen sperre (2026-12-06) er den eneste «manglerBeskrivelse»-forekomsten", () => {
+    expect(DAGSKORT.match(/manglerBeskrivelse/g)).toEqual(["manglerBeskrivelse"]);
+    expect(DAGSKORT).toContain('t("timer.feil.manglerBeskrivelseSend"');
+    expect(DAGSKORT).toContain("dagskortRaderUtenTekst(");
+  });
+  it.each(["beskrivelsePerProsjekt", "beskrivelsePerKort", "kortMedArbeid", "BekreftDagBeskrivelse", "sisteBeskrivelser"])(
     "🔴 dagskortet inneholder ikke «%s»",
     (navn) => {
       expect(DAGSKORT).not.toContain(navn);

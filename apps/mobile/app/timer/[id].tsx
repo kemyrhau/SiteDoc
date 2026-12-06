@@ -66,6 +66,8 @@ import { ProsjektVelgerModal } from "../../src/components/timer-detalj/ProsjektV
 import { ByggeplassVelgerModal } from "../../src/components/timer-detalj/ByggeplassVelger";
 import { BekreftSendUtenPauseModal } from "../../src/components/timer-detalj/BekreftSendUtenPauseModal";
 import { ProsjektGruppe } from "../../src/components/timer-detalj/ProsjektGruppe";
+import { hentSedelByggeplass } from "../../src/components/timer-detalj/TimerSeksjon";
+import { dagskortRaderUtenTekst } from "../../src/utils/beskrivelseRegel";
 import type { VisVarelinje } from "../../src/components/timer-detalj/VareforbrukLesListe";
 import { finnProsjektLokalt } from "../../src/services/prosjektKatalog";
 import { prosjektVisningsnavn } from "../../src/utils/prosjektNavn";
@@ -218,6 +220,8 @@ export default function DagsseddelDetalj() {
   // T.11: default true så arbeider ikke får falsk-flagg før status er synket.
   const [harMaskinforerbevis, setHarMaskinforerbevis] = useState(true);
   const [feil, setFeil] = useState<string | null>(null);
+  // Dagskort (Kenneth 2026-12-06 «krev beskrivelse»): send-sperren åpner raden uten tekst.
+  const [aapneRad, setAapneRad] = useState<{ id: string; n: number } | null>(null);
   // Tomme prosjekt-grupper som brukeren har lagt til via «+ Legg til prosjekt».
   // Gruppen blir varig så snart første rad er lagt til i den.
   const [ekstraProsjektIder, setEkstraProsjektIder] = useState<string[]>([]);
@@ -774,6 +778,22 @@ export default function DagsseddelDetalj() {
       setFeil(t("timer.feil.minstEnTimerRad"));
       return;
     }
+    // Dagskort (Kenneth 2026-12-06 «krev beskrivelse», svar 1): alle arbeidsrader — samme regel
+    // som serverens sperre. Første rad uten tekst åpnes med påkrevd felt.
+    if (!kortModus) {
+      const bp = hentSedelByggeplass(sedel.byggeplassId);
+      const mangler = dagskortRaderUtenTekst(
+        timerRader,
+        sedel.projectId,
+        bp && sedel.byggeplassId ? { id: sedel.byggeplassId, projectId: bp.projectId } : null,
+      );
+      const forste = mangler[0];
+      if (forste) {
+        setFeil(t("timer.feil.manglerBeskrivelseSend", { antall: mangler.length }));
+        setAapneRad((a) => ({ id: forste.id, n: (a?.n ?? 0) + 1 }));
+        return;
+      }
+    }
     forsokInnsending(timerRader, {
       send: utforSendTilAttestering,
       spor: () => setVisPauseSporsmaal(true),
@@ -1306,6 +1326,7 @@ export default function DagsseddelDetalj() {
             maskinRader={maskinRader.filter((r) => (r.projectId ?? sedel.projectId) === pid)}
             utleggRader={utleggRader.filter((r) => (r.projectId ?? sedel.projectId) === pid)}
             varer={varerForProsjekt<VisVarelinje>(serverVarer, lokaleVarer, pid)}
+            aapneRad={aapneRad}
             onEndret={markerEndretOgLes}
           />
         ))}

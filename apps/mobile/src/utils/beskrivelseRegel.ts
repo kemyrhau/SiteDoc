@@ -13,7 +13,9 @@
 import {
   beskrivelseKombinasjon,
   forendeBeskrivelse as delForende,
+  dagskortRaderSomManglerBeskrivelse,
   jobberSomManglerBeskrivelse,
+  radProsjektId,
   type BeskrivelseSedelByggeplass,
 } from "@sitedoc/shared";
 
@@ -242,4 +244,42 @@ export function arvIForslag(
     if (arv) ut[k.nokkel] = arv;
   }
   return ut;
+}
+
+type DagskortSperreRad = {
+  id: string;
+  projectId: string | null;
+  utenProsjekt?: boolean | null;
+  byggeplassId?: string | null;
+  externalCostObjectId?: string | null;
+  fraTid?: string | null;
+  beskrivelse: string | null;
+  erReise?: boolean | null;
+  attestertStatus?: string | null;
+};
+
+/**
+ * Send-sperren i dagskort-modus (Kenneth 2026-12-06: «Web og server krever ikke beskrivelse i
+ * dagskort-modus, mens telefonen gjør det. -> krev beskrivelse»; svar 1: «Sperren gjelder alle
+ * arbeidsrader ved sending og åpner raden direkte»). Shared `dagskortRaderSomManglerBeskrivelse` —
+ * samme regel som serverens `send`: første arbeidsrad pr. kombinasjon uten tekst. Rader uten eget
+ * prosjekt hører til sedelens (eldre data); fravær (`utenProsjekt`) og reise teller ikke.
+ */
+export function dagskortRaderUtenTekst<T extends DagskortSperreRad>(
+  rader: readonly T[],
+  sedelProjectId: string | null,
+  sedelByggeplass?: BeskrivelseSedelByggeplass,
+): T[] {
+  const delte = rader.map((r) => ({
+    id: r.id,
+    projectId: radProsjektId(r, { projectId: sedelProjectId }) || null,
+    byggeplassId: r.byggeplassId ?? null,
+    externalCostObjectId: r.externalCostObjectId ?? null,
+    fraTid: r.fraTid ?? null,
+    beskrivelse: r.beskrivelse,
+    erReise: r.erReise === true,
+    attestertStatus: r.attestertStatus ?? null,
+  }));
+  const ider = new Set(dagskortRaderSomManglerBeskrivelse(delte, sedelByggeplass).map((r) => r.id));
+  return rader.filter((r) => ider.has(r.id));
 }
