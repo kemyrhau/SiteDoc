@@ -13,6 +13,7 @@ import {
 import type { TimerByggeplassValg as ByggeplassValg } from "@sitedoc/shared";
 import { SokbarNedtrekk } from "@/components/timer/SokbarNedtrekk";
 import { lesTallFelt } from "@/lib/tallFelt";
+import { SperreGrunn, manglerTekst } from "@/components/timer/SperreGrunn";
 
 /** Det vinduet trenger fra en timerad for å tilby den som kobling. */
 export type VareTimeradKandidat = {
@@ -254,6 +255,15 @@ export function KortVareforbrukModal({
           />
         </div>
         {feil && <p className="text-sm text-red-600">{feil}</p>}
+        {/* Kenneth 2026-12-06: grunnen til grå Lagre står synlig. Manglende arbeidsrad står alt over. */}
+        <SperreGrunn
+          testId="vare-lagre-sperre"
+          grunn={
+            lagrer || manglerArbeidsrad
+              ? null
+              : manglerTekst(t, [!vareId && t("timer.sperre.felt.vare"), !antall && t("timer.sperre.felt.antall")])
+          }
+        />
         <div className="flex justify-end gap-2 pt-2">
           <button
             type="button"

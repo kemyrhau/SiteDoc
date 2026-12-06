@@ -1221,6 +1221,25 @@ Hjemmel (Kenneth 2026-11-30): «i bilde #1 vises ikke valg gjort i #2. dette er 
 - **Fakta, kursrad (ikke kodet):** ingen kurs-lønnsart finnes i seed eller i lokaltest (`timer.lonnsarter`: typene `ordinaer`, `fravaer`, `feriepenger`, `diett`). Firmaet kan opprette en lønnsart med fritt navn og type `fravaer` (`firma/timer/lonnsarter`). Web: arbeideren velger bare `ordinaer`-lønnsarter (`velgbareLonnsarter`, `timer/[id]/page.tsx`) og har ingen fraværsføring. Mobil: `FravaerKortModal.tsx` lister alle aktive `fravaer`-lønnsarter. 🟡 Kursraden venter på GATE O3 punkt 2.
 - **Tester:** `tillegg-uten-prosjekt.test.tsx` § «VAKTTEST 2026-12-06» (2): menyen uten prosjekt viser «Ingen»-tillegget, ikke «Prosjekt»-typen, og det lagres på kursreisen; negativkontroll: prosjektgruppen viser begge typene. Rød uten rettingen (gammelt filter).
 
+### Hver sperre forklarer seg, og «Internt arbeid» virker som et prosjekt (2026-12-06, `feat/beskrivelse-vare-timerad`)
+
+Hjemmel (Kenneth 2026-12-06): «dersom vi har begrensede valg på et timekort, da må vi forklare hva som mangler i utfyllingen for ulike kombinasjoner. Internt arbeid kan være så mye … Vaskemidler som utlegg kan være nødvendig å godtgjøre.»
+
+- **Synlig grunn ved knappen** (`apps/web/src/components/timer/SperreGrunn.tsx`): `SperreGrunn` skriver grunnen som liten grå tekst (`<p data-sperre-grunn>`) ved knappen. Tooltipen (`KnappMedForklaring`) står som før og bruker samme tekst. `manglerTekst` lager «Mangler: lønnsart, aktivitet, …» (`timer.sperre.mangler` + `timer.sperre.felt.*`).
+- **Sperrene som nå har synlig grunn** (testid → tekst):
+  - `timerrad-lagre-sperre`: timeradvinduet. Rekkefølgen følger knappens `disabled`: mangler felt → «høyst» → beskrivelse → reise over midnatt uten prosjekt.
+  - `tillegg-lagre-sperre` (velg tillegg / krever prosjekt / timerad påkrevd), `utlegg-lagre-sperre` (velg kategori / uten prosjekt krever reise), `maskin-lagre-sperre` (mangler maskin/timer, «høyst»), `vare-lagre-sperre` (mangler vare/antall).
+  - `send-sperre` (dagskort «Send»), `send-dagen-sperre` (prosjektkort: minst én rad / ulagret).
+  - **«Hva gjorde du?» mangler** (Kenneth 2026-12-06: «en blokerer -> internt arbeid» · «beskrivelse skal fylles ut»): under «Send dagen» står én lenke pr. jobb uten tekst, «Fyll inn «Hva gjorde du?» på {prosjekt}» (`timer.sperre.fyllInnBeskrivelse`, `fyll-inn-beskrivelse`). Klikk åpner kortet og setter markøren i det tomme feltet (`gaaTilBeskrivelse` i `ProsjektkortSamleside`). Den røde linja etter et sendeforsøk står som før. Telefonen hadde allerede en trykkbar linje («Raden … mangler beskrivelse — trykk for å skrive», `ProsjektkortDagsoversikt.tsx:1069`); den er ikke endret.
+  - `legg-til-sperre` («Uten prosjekt» uten reise), `vare-sperre` («+ Vare» før timerad), `reise-skjult` («+ Reise» uten én reise-lønnsart; prosjektkort bare for ansatt, admin har egen lenke), `kort-attestert` (attestert kort), `registrer-timer-sperre` (ingen prosjekter å velge).
+- **Markup-vaktene** (`dagskort-vakt.test.tsx`, `prosjektkort-vakt.test.tsx`) tar ut grunnlinjene med `fjernSperreGrunn` før sammenligningen. Det er omskrevet med hjemmel; snapshotet står urørt. Ny linje ved «+ Registrer timer» ligger i samme JSX-plass (ternær), så `useId` ikke forskyves.
+- **«Internt arbeid» på telefonen** (`apps/mobile/src/services/prosjektKatalog.ts`, `utils/interneProsjekter.ts`): prosjektkatalogen henter `hentMine` (medlemskap) pluss interne prosjekter fra `prosjekt.hentForTimer` for hvert firma der brukeren er ansatt og Timer er på. Det er samme regel som serveren (`arbeiderProsjektWhere`, `tilgangskontroll.ts:907`). Bare `type === "internt"` legges til, uten duplikater. Firmaadmin får fortsatt ikke resten av firmaets prosjekter på telefonen (avvik fra web, der admin får firmalista).
+- **Utlegg på «Internt arbeid»**: virket allerede på server, web og telefon. Ingen retting; vakt lagt til.
+- **Tester:**
+  - `apps/web/src/app/dashbord/timer/[id]/sperre-grunn.test.tsx` (24): én vakt pr. sperre med negativkontroll, også lenken til «Hva gjorde du?» (fokus i feltet). 13 er røde når `SperreGrunn` ikke viser noe.
+  - `apps/mobile/src/utils/interneProsjekter.test.ts` (3): interne legges til, kundeprosjekt ikke.
+  - `apps/api/src/routes/arbeider-prosjektvalg.integration.test.ts` § «VAKTTEST 2026-12-06 … Vaskemidler»: utlegg på en timerad på «Internt arbeid» for ikke-medlem, dagskort og prosjektkort, web og telefon (`syncBatch`). Negativkontroll: kundeprosjekt uten medlemskap avvises.
+
 ### KØ V5: «Valgfritt»-tillegg følger reisen til «Uten prosjekt» — ✅ merget `a4c9492d` (2026-11-30, `fix/timer-valgfritt-folger-reise` @ `0d8d5c0d`), i prod `d902fe78`
 
 Hjemmel (Kenneth 2026-11-30): «ja» (et «Valgfritt»-tillegg koblet til en reise følger reisen; «Prosjekt»/«Prosjekt og timerad» og blandet sperrer) og «b» (koblingen beholdes, med migrering, samme mønster som utlegg i R9). Bare web og server.

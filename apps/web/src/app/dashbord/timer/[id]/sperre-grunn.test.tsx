@@ -1,0 +1,274 @@
+// @vitest-environment jsdom
+/**
+ * VAKTTEST 2026-12-06 (Kenneth: «dersom vi har begrensede valg på et timekort, da må vi forklare hva
+ * som mangler i utfyllingen for ulike kombinasjoner»): hver grå (eller ikke tilbudt) knapp på web-
+ * timeføringen har grunnen som synlig tekst ved knappen (`SperreGrunn`, `data-sperre-grunn`), ikke
+ * bare i en tooltip. Én vakt pr. sperre, med negativkontroll: når sperren er borte, er teksten borte.
+ * Dag #7 (`testdata-dag7.ts`): p1 «Skole», kort k1 (07–15) og k2 (TILL-001, 15–16).
+ */
+import type { ReactNode } from "react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { DAG7_SEDEL, dag7Data } from "./testdata-dag7";
+
+const h = vi.hoisted(() => ({
+  data: {} as Record<string, unknown>,
+}));
+
+vi.mock("@/kontekst/firma-kontekst", () => ({ useFirma: () => ({ velgFirma: () => {} }) }));
+vi.mock("@/kontekst/prosjekt-kontekst", () => ({ useProsjekt: () => ({ prosjektId: null }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: () => {}, replace: () => {}, back: () => {} }),
+  useParams: () => ({ id: "s1" }),
+  useSearchParams: () => new URLSearchParams(),
+  usePathname: () => "/dashbord/timer/s1",
+}));
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({
+    t: (k: string, o?: Record<string, unknown>) => (o ? `${k}${JSON.stringify(o)}` : k),
+    i18n: { language: "nb" },
+  }),
+}));
+vi.mock("@sitedoc/ui", async (importActual) => ({
+  ...(await importActual<Record<string, unknown>>()),
+  Modal: ({ open, title, children, bunn }: { open: boolean; title: string; children: ReactNode; bunn?: ReactNode }) =>
+    open ? (
+      <div role="dialog" aria-label={title}>
+        {children}
+        {bunn}
+      </div>
+    ) : null,
+}));
+vi.mock("@/kontekst/byggeplass-kontekst", async (importActual) => ({
+  ...(await importActual<Record<string, unknown>>()),
+  useByggeplass: () => ({ aktivByggeplass: null, standardTegning: null }),
+}));
+vi.mock("@/lib/trpc", () => {
+  const lag = (sti: string[]): unknown =>
+    new Proxy(() => {}, {
+      get: (_m, navn: string) => {
+        const key = sti.join(".");
+        if (navn === "useQuery") {
+          return (_i: unknown, opt?: { enabled?: boolean }) => ({
+            data: opt?.enabled === false ? undefined : h.data[key],
+            error: null,
+            isLoading: false,
+            refetch: () => {},
+          });
+        }
+        if (navn === "useMutation") {
+          return () => ({ mutate: () => {}, mutateAsync: async () => ({}), isPending: false });
+        }
+        if (navn === "useUtils") return () => lag([]);
+        return lag([...sti, navn]);
+      },
+      apply: () => undefined,
+    });
+  return { trpc: lag([]) };
+});
+
+import Side from "./page";
+
+type Rad = Record<string, unknown>;
+
+function rendre(o: { modus?: string; sedel?: Rad; data?: Record<string, unknown> } = {}) {
+  cleanup();
+  h.data = {
+    ...dag7Data(o.modus ?? "dagskort"),
+    "timer.dagsseddel.hentMedId": { ...DAG7_SEDEL, ...(o.sedel ?? {}) },
+    "bygning.hentForFirma": [{ id: "b1", name: "Hus A", projectId: "p1" }],
+    ...(o.data ?? {}),
+  };
+  return render(<Side />);
+}
+
+const grunn = (id: string) => document.querySelector(`[data-testid="${id}"]`)?.textContent ?? null;
+const alleGrunner = () => Array.from(document.querySelectorAll("[data-sperre-grunn]"));
+const dialog = () => screen.getByRole("dialog");
+const kortKnapp = (navn: string) =>
+  screen.getAllByRole("button").find((b) => b.getAttribute("aria-expanded") !== null && b.textContent?.includes(navn))!;
+const knappMedTekst = (tekst: string) =>
+  Array.from(document.querySelectorAll("button")).find((b) => b.textContent === tekst) as HTMLButtonElement | undefined;
+
+afterEach(cleanup);
+
+describe("VAKTTEST 2026-12-06 — SperreGrunn er synlig tekst, merket for markup-vaktene", () => {
+  it("grunnen står i et eget <p data-sperre-grunn> (markup-vaktene tar den ut før sammenligning)", () => {
+    rendre({ sedel: { timer: [] } });
+    const p = document.querySelector('[data-testid="send-sperre"]')!;
+    expect(p.tagName).toBe("P");
+    expect(p.hasAttribute("data-sperre-grunn")).toBe(true);
+  });
+});
+
+describe("VAKTTEST 2026-12-06 — dagskort", () => {
+  it("«Send»: ingen timerad → «sperret.minstEnRad» står ved knappen", () => {
+    rendre({ sedel: { timer: [] } });
+    expect(grunn("send-sperre")).toBe("sperret.minstEnRad");
+  });
+  it("negativkontroll: dagen har timerader → ingen grunn ved «Send»", () => {
+    rendre();
+    expect(grunn("send-sperre")).toBeNull();
+  });
+
+  it("«Legg til» tilbys ikke i «Uten prosjekt» uten reise → grunnen står i gruppen", () => {
+    const fravaer = { ...DAG7_SEDEL.timer[0]!, id: "fr1", projectId: null, utenProsjekt: true, fraTid: null, tilTid: null, timer: "2", pauseMin: 0, kortId: null, beskrivelse: null };
+    rendre({ sedel: { timer: [...DAG7_SEDEL.timer, fravaer] } });
+    expect(grunn("legg-til-sperre")).toBe("timer.sperre.leggTilUtenProsjekt");
+  });
+  it("negativkontroll: med kursreise i «Uten prosjekt» tilbys «Legg til» og grunnen er borte", () => {
+    const reise = { ...DAG7_SEDEL.timer[0]!, id: "ru1", projectId: null, utenProsjekt: true, erReise: true, reiseKilde: "manuell", fraTid: "06:00", tilTid: "06:30", timer: "0.5", pauseMin: 0, kortId: null, beskrivelse: "Kurs" };
+    rendre({ sedel: { timer: [...DAG7_SEDEL.timer, reise] } });
+    expect(grunn("legg-til-sperre")).toBeNull();
+  });
+
+  it("«+ Reise» skjult (firmaet har ingen reise-lønnsart) → grunnen står over «+ Legg til prosjekt»", () => {
+    rendre();
+    expect(grunn("reise-skjult")).toBe("timer.sperre.reiseSkjult");
+  });
+  it("negativkontroll: firmaet har én reise-lønnsart → «+ Reise» tilbys, ingen grunn", () => {
+    rendre({
+      data: {
+        "timer.lonnsart.list": [
+          { id: "l1", navn: "Timelønn", type: "ordinaer", aktiv: true, satsEnhet: "time" },
+          { id: "lr", navn: "Reisetid", type: "ordinaer", aktiv: true, satsEnhet: "time" },
+        ],
+      },
+    });
+    expect(grunn("reise-skjult")).toBeNull();
+  });
+
+  it("«+ Vare» tilbys ikke når prosjektet mangler timerad → «timer.vare.forTimerForst» står i gruppen", () => {
+    rendre({ sedel: { timer: [], maskiner: [] } });
+    expect(grunn("vare-sperre")).toBe("timer.vare.forTimerForst");
+  });
+  it("negativkontroll: prosjektet har timerad → ingen vare-grunn", () => {
+    rendre();
+    expect(grunn("vare-sperre")).toBeNull();
+  });
+
+  it("tilleggsvinduet: uten valgt timerad står grunnen ved Lagre; med prosjekt og timerad er den borte", () => {
+    rendre({ data: { "timer.tillegg.list": [{ id: "ti1", navn: "Smusstillegg", aktiv: true, enhet: "stk", type: "avhuking", prosjektkrav: "ingen" }] } });
+    fireEvent.click(screen.queryAllByRole("button", { name: /timer.detalj.leggTil/ })[0]!);
+    fireEvent.click(within(dialog()).getByText("Smusstillegg"));
+    const lagre = within(dialog()).getByRole("button", { name: "handling.lagre" }) as HTMLButtonElement;
+    expect(lagre.disabled).toBe(true);
+    expect(grunn("tillegg-lagre-sperre")).not.toBeNull();
+    const prosjekt = within(dialog()).getByTestId("tillegg-prosjekt") as HTMLSelectElement;
+    fireEvent.change(prosjekt, { target: { value: "p1" } });
+    const v = within(dialog()).getByTestId("timerad-velger") as HTMLSelectElement;
+    fireEvent.change(v, { target: { value: v.options[1]!.value } });
+    // Knappen bytter element når sperren slippes (`KnappMedForklaring`) — hent den på nytt.
+    expect((within(dialog()).getByRole("button", { name: "handling.lagre" }) as HTMLButtonElement).disabled).toBe(false);
+    expect(grunn("tillegg-lagre-sperre")).toBeNull();
+  });
+
+  it("utleggsvinduet: «Uten prosjekt» uten valgt kursreise → grunnen står ved Lagre; med reisen er den borte", () => {
+    const reise = { ...DAG7_SEDEL.timer[0]!, id: "ru1", projectId: null, utenProsjekt: true, erReise: true, reiseKilde: "manuell", fraTid: "06:00", tilTid: "06:30", timer: "0.5", pauseMin: 0, kortId: null, beskrivelse: "Kurs" };
+    rendre({ sedel: { timer: [...DAG7_SEDEL.timer, reise] } });
+    const knapper = screen.queryAllByRole("button", { name: /timer.detalj.leggTil/ });
+    fireEvent.click(knapper[knapper.length - 1]!);
+    fireEvent.click(within(dialog()).getByText("Parkering"));
+    const v = within(dialog()).getByTestId("timerad-velger") as HTMLSelectElement;
+    fireEvent.change(v, { target: { value: "" } });
+    expect(grunn("utlegg-lagre-sperre")).toBe("timer.utlegg.utenProsjektKreverReise");
+    fireEvent.change(v, { target: { value: "ru1" } });
+    expect(grunn("utlegg-lagre-sperre")).toBeNull();
+  });
+});
+
+describe("VAKTTEST 2026-12-06 — prosjektkort", () => {
+  it("«Send dagen»: ingen timerad → «sperret.minstEnRad» står synlig", () => {
+    rendre({ modus: "prosjektkort", sedel: { timer: [] } });
+    expect(grunn("send-dagen-sperre")).toBe("sperret.minstEnRad");
+  });
+  it("negativkontroll: dagen har timerader → ikke «minstEnRad»", () => {
+    rendre({ modus: "prosjektkort" });
+    expect(grunn("send-dagen-sperre")).not.toBe("sperret.minstEnRad");
+  });
+
+  // Kenneth 2026-12-06 («en blokerer -> internt arbeid» · «beskrivelse skal fylles ut»): den grå
+  // «Send dagen» sier hva som mangler og hvor, og et klikk tar brukeren til feltet.
+  it("«Send dagen»: jobb uten «Hva gjorde du?» → lenke med prosjektet; klikk åpner kortet og fokuserer feltet", async () => {
+    rendre({ modus: "prosjektkort" });
+    const lenker = screen.getAllByTestId("fyll-inn-beskrivelse");
+    expect(lenker).toHaveLength(1);
+    expect(lenker[0]!.textContent).toBe('timer.sperre.fyllInnBeskrivelse{"prosjekt":"2041 — Skole"}');
+    expect(lenker[0]!.closest("[data-sperre-grunn]")?.getAttribute("data-testid")).toBe("send-dagen-sperre");
+    fireEvent.click(lenker[0]!);
+    await new Promise((r) => setTimeout(r, 0));
+    const aktiv = document.activeElement as HTMLTextAreaElement | null;
+    expect(aktiv?.tagName).toBe("TEXTAREA");
+    expect(aktiv?.getAttribute("aria-label")).toBe("timer.jobbSkjema.hvaGjorde");
+    expect(aktiv?.value).toBe("");
+    expect(kortKnapp("TILL-001").getAttribute("aria-expanded")).toBe("true");
+  });
+  it("negativkontroll: alle jobber har «Hva gjorde du?» → ingen lenke", () => {
+    const timer = DAG7_SEDEL.timer.map((r) => (r.kortId === "k2" ? { ...r, beskrivelse: "Graving" } : r));
+    rendre({ modus: "prosjektkort", sedel: { timer } });
+    expect(screen.queryAllByTestId("fyll-inn-beskrivelse")).toHaveLength(0);
+  });
+
+  it("«+ Registrer timer» uten prosjekter å velge → grunnen står der knappen ville stått", () => {
+    rendre({ modus: "prosjektkort", data: { "prosjekt.hentForTimer": [] } });
+    expect(grunn("registrer-timer-sperre")).toBe("timer.sperre.ingenProsjekter");
+  });
+  it("negativkontroll: prosjekter finnes → knappen tilbys, ingen grunn", () => {
+    rendre({ modus: "prosjektkort" });
+    expect(grunn("registrer-timer-sperre")).toBeNull();
+  });
+
+  it("attestert kort: knappene som ikke tilbys forklares i kortet", () => {
+    const timer = DAG7_SEDEL.timer.map((r) => (r.kortId === "k2" ? { ...r, attestertStatus: "attestert" } : r));
+    rendre({ modus: "prosjektkort", sedel: { timer } });
+    fireEvent.click(kortKnapp("TILL-001"));
+    expect(grunn("kort-attestert")).toBe("timer.sperre.attestertKort");
+  });
+  it("negativkontroll: kort uten attestert linje → ingen attestert-grunn", () => {
+    rendre({ modus: "prosjektkort" });
+    fireEvent.click(kortKnapp("TILL-001"));
+    expect(grunn("kort-attestert")).toBeNull();
+  });
+
+  it("timeradvinduet (dagskort): ny rad uten lønnsart → «Mangler: lønnsart …» ved Lagre", () => {
+    rendre();
+    fireEvent.click(Array.from(document.querySelectorAll("button")).find((b) => b.textContent?.includes("timer.detalj.tilfoyTimer"))!);
+    const tekst = grunn("timerrad-lagre-sperre") ?? "";
+    expect(tekst).toContain("timer.sperre.mangler");
+    expect(tekst).toContain("timer.sperre.felt.lonnsart");
+  });
+  it("negativkontroll: lønnsart valgt → lønnsart står ikke lenger i grunnen", () => {
+    rendre();
+    fireEvent.click(Array.from(document.querySelectorAll("button")).find((b) => b.textContent?.includes("timer.detalj.tilfoyTimer"))!);
+    const sel = within(dialog()).getAllByRole("combobox").find((x) =>
+      Array.from((x as HTMLSelectElement).options).some((o) => o.value === "l1"),
+    )!;
+    fireEvent.change(sel, { target: { value: "l1" } });
+    const tekst = grunn("timerrad-lagre-sperre") ?? "";
+    expect(tekst).not.toContain("timer.sperre.felt.lonnsart");
+    expect(tekst).not.toContain("timer.sperre.felt.aktivitet");
+  });
+
+  it("maskinvinduet: uten valgt maskin og timer → «Mangler: maskin, timer» ved Lagre", () => {
+    rendre({ modus: "prosjektkort" });
+    fireEvent.click(kortKnapp("07:00"));
+    fireEvent.click(knappMedTekst("timer.prosjektkort.nyMaskin")!);
+    const tekst = grunn("maskin-lagre-sperre") ?? "";
+    expect(tekst).toContain("timer.sperre.mangler");
+    expect(tekst).toContain("timer.sperre.felt.maskin");
+  });
+
+  it("varevinduet: uten valgt vare → «Mangler: vare …» ved Lagre", () => {
+    rendre({ modus: "prosjektkort" });
+    fireEvent.click(kortKnapp("07:00"));
+    fireEvent.click(knappMedTekst("timer.prosjektkort.nyVareKort")!);
+    const tekst = grunn("vare-lagre-sperre") ?? "";
+    expect(tekst).toContain("timer.sperre.mangler");
+    expect(tekst).toContain("timer.sperre.felt.vare");
+  });
+
+  it("alle grunnlinjer er tekst, aldri tomme", () => {
+    rendre({ modus: "prosjektkort", sedel: { timer: [] } });
+    for (const p of alleGrunner()) expect((p.textContent ?? "").length).toBeGreaterThan(0);
+  });
+});
