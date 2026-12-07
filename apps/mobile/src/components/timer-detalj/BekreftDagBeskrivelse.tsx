@@ -94,9 +94,12 @@ export const BekreftDagBeskrivelse = forwardRef<
               <Pressable
                 key={c}
                 onPress={() => onEndre(vekslForslag(verdi, c))}
-                className={`rounded-full border px-3 py-1 ${valgt ? "border-blue-600 bg-blue-50" : "border-gray-300"}`}
+                // Funn 4 (Kenneth 2026-12-07): lang tidligere tekst rant ut av pillen — én linje, maks bredde.
+                className={`max-w-full rounded-full border px-3 py-1 ${valgt ? "border-blue-600 bg-blue-50" : "border-gray-300"}`}
               >
-                <Text className={`text-sm ${valgt ? "text-blue-700" : "text-gray-700"}`}>{c}</Text>
+                <Text numberOfLines={1} ellipsizeMode="tail" className={`text-sm ${valgt ? "text-blue-700" : "text-gray-700"}`}>
+                  {c}
+                </Text>
               </Pressable>
             );
           })}

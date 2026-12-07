@@ -60,7 +60,7 @@ import {
   utenLinje,
   velgLinjeLonnsart,
 } from "../../src/utils/linjeLonnsart";
-import { ReiseKort } from "../../src/components/timer-detalj/ReiseKort";
+import { ReiseKort, type ReiseKortStart } from "../../src/components/timer-detalj/ReiseKort";
 import { hentWebUrl } from "../../src/config/auth";
 import { apnLenke } from "../../src/lib/apnLenke";
 import { FraTilTidFelt } from "../../src/components/timer-detalj/FraTilTidFelt";
@@ -88,6 +88,7 @@ import {
   flyttBeskrivelseVedProsjektbytte,
 } from "../../src/utils/bekreftDag";
 import {
+  arbeidFraTil,
   datoerMedUgyldigFraTil,
   flyttPerDato,
   foreslaaTilFraNorm,
@@ -277,6 +278,8 @@ export default function BekreftDagSkjerm() {
         : "ingen"
       : null;
   const [reiseModalApen, setReiseModalApen] = useState(false);
+  // Funn 1 (Kenneth 2026-12-07, mobil følger web-pennen): ført manuell reise åpnes i reisevinduet.
+  const [redigerReiseIndeks, setRedigerReiseIndeks] = useState<number | null>(null);
   // A2: byggeplassvalget kjører lese-fasen på nytt (kun select).
   const [valgtByggeplassId, setValgtByggeplassId] = useState<
     string | null | undefined
@@ -1277,6 +1280,26 @@ export default function BekreftDagSkjerm() {
   const alleRader = forslag.datoer.flatMap((d) => d.rader);
   const sum = alleRader.reduce((s, r) => s + r.timer, 0);
   const forsteDag = forslag.datoer[0];
+  // Funn 1: datoen reisekjeden la manuell reise i på (fest av rettet tid skrives der).
+  const reiseDato = (i: number): string | null =>
+    forslag.datoer.find((d) => d.rader.some((x) => x.kjedeNokkel === `manuell-${i}`))?.dato ?? null;
+  // Funn 1: ført reise → startvalg for reisevinduet. Tid tas bare med når arbeideren har festet den.
+  const reiseKortStartFor = (i: number): ReiseKortStart | undefined => {
+    const m = retting.manuellReise?.[i];
+    if (!m) return undefined;
+    const nokkel = `manuell-${i}`;
+    const rad = forslag.datoer.flatMap((d) => d.rader).find((x) => x.kjedeNokkel === nokkel);
+    const dato = reiseDato(i);
+    const festet = dato ? retting.perDato?.[dato]?.reiseTid?.[nokkel] : undefined;
+    return {
+      retning: rad?.kjedeSide === "retur" ? "retur" : "tur",
+      startTid: festet?.fraTid ?? null,
+      sluttTid: festet?.tilTid ?? null,
+      kategoriValg: m.reiseSpor?.erReise ? "reisetid" : null,
+      byggeplassId: m.byggeplassId,
+      externalCostObjectId: null,
+    };
+  };
   const sisteDag = forslag.datoer[forslag.datoer.length - 1];
   const anslaatt = !manuell && (sisteSegmentKilde === "system" || forslag.kappet);
   const norm = forsteDag ? input.effektivPerDato[forsteDag.dato]?.dagsnorm : undefined;
@@ -1817,6 +1840,12 @@ export default function BekreftDagSkjerm() {
                     key={`${i}-${r.fraTid ?? ""}`}
                     className="min-h-[44px] flex-row items-center gap-3 border-b border-gray-100 px-4 py-2"
                   >
+                    {/* Funn 1: raden er trykkbar — åpner reisevinduet med reisen (som pennen på web). */}
+                    <Pressable
+                      onPress={() => setRedigerReiseIndeks(i)}
+                      accessibilityRole="button"
+                      className="flex-1 flex-row items-center gap-3 active:opacity-60"
+                    >
                     <Car size={14} color="#6b7280" />
                     {/* Ordre (9): under terskel føres raden som arbeidstid. */}
                     <Text className="text-sm text-gray-500">
@@ -1830,6 +1859,7 @@ export default function BekreftDagSkjerm() {
                       {r.fraTid && r.tilTid ? `${r.fraTid}–${r.tilTid} · ` : ""}
                       {formatTimer(r.timer)} {t("timer.timerEnhet")}
                     </Text>
+                    </Pressable>
                     <Pressable
                       hitSlop={8}
                       accessibilityLabel={t("timer.bekreftDag.fjernReise")}
@@ -1878,7 +1908,11 @@ export default function BekreftDagSkjerm() {
             ) : null}
             {/* POST (13) L2 § 7 C: «+ Reise» → reise-kortet. Overføringen er alt en
                 forslagsrad her (Fjern/Angre), så kortet tilbyr bare Tur/Retur. */}
-            {reiseModalApen && reiseKnappLonnsartId != null && prosjektId && forsteDag && bruker?.id ? (
+            {(reiseModalApen || redigerReiseIndeks != null) &&
+            reiseKnappLonnsartId != null &&
+            prosjektId &&
+            forsteDag &&
+            bruker?.id ? (
               <ReiseKort
                 organizationId={orgId}
                 userId={bruker.id}
@@ -1894,26 +1928,44 @@ export default function BekreftDagSkjerm() {
                 }))}
                 resolverLonnsartId={reiseKnappLonnsartId}
                 medOverforing={false}
+                start={redigerReiseIndeks != null ? reiseKortStartFor(redigerReiseIndeks) : undefined}
                 onLagre={(l) => {
-                  setRetting((x) => ({
-                    ...x,
-                    manuellReise: [
-                      ...(x.manuellReise ?? []),
-                      {
-                        projectId: l.projectId,
-                        byggeplassId: l.byggeplassId,
-                        lonnsartId: l.lonnsartId,
-                        aktivitetId: l.aktivitetId,
-                        timer: l.timer,
-                        fraTid: l.fraTid,
-                        tilTid: l.tilTid,
-                        reiseSpor: l.reiseSpor,
+                  const ny = {
+                    projectId: l.projectId,
+                    byggeplassId: l.byggeplassId,
+                    lonnsartId: l.lonnsartId,
+                    aktivitetId: l.aktivitetId,
+                    timer: l.timer,
+                    fraTid: l.fraTid,
+                    tilTid: l.tilTid,
+                    reiseSpor: l.reiseSpor,
+                  };
+                  const indeks = redigerReiseIndeks;
+                  setRetting((x) => {
+                    const liste = x.manuellReise ?? [];
+                    const i = indeks ?? liste.length;
+                    const manuellReise = indeks != null ? liste.map((m, j) => (j === indeks ? ny : m)) : [...liste, ny];
+                    // Funn 1: rettet Start/Slutt festes i reisekjeden, ellers legger kjeden reisen selv.
+                    if (!l.tidRettet || !l.fraTid || !l.tilTid) return { ...x, manuellReise };
+                    const dato = reiseDato(i) ?? forsteDag.dato;
+                    const perDato = x.perDato ?? {};
+                    const r = perDato[dato] ?? {};
+                    return {
+                      ...x,
+                      manuellReise,
+                      perDato: {
+                        ...perDato,
+                        [dato]: { ...r, reiseTid: { ...(r.reiseTid ?? {}), [`manuell-${i}`]: { fraTid: l.fraTid, tilTid: l.tilTid } } },
                       },
-                    ],
-                  }));
+                    };
+                  });
                   setReiseModalApen(false);
+                  setRedigerReiseIndeks(null);
                 }}
-                onLukk={() => setReiseModalApen(false)}
+                onLukk={() => {
+                  setReiseModalApen(false);
+                  setRedigerReiseIndeks(null);
+                }}
               />
             ) : null}
 
@@ -2359,8 +2411,6 @@ function DatoKort({
   // POST (13) L2: overføringsrader vises på egen linje, ikke som arbeid/reise.
   const vanlige = dag.rader.filter((r) => !r.overforing);
   const arbeid = vanlige.filter((r) => !r.erReise);
-  const ut = vanlige.find((r) => r.erReise && r.reiseRetning === "ut");
-  const retur = vanlige.find((r) => r.erReise && r.reiseRetning === "retur");
   // POST (13) L2: fjernet overføring kan angres.
   const overforingFjernetLinje = (retning: "ut" | "retur") =>
     fjernetOverforing.includes(retning) ? (
@@ -2398,8 +2448,8 @@ function DatoKort({
   const forsteOtNivaa = forsteOt ? otNivaa.get(forsteOt.lonnsartId) ?? null : null;
   const otFra = overtidEditorFra(forsteOt?.fraTid, rettetOvertidFra);
   // Fra/til vises fra radene; ved «fjernet» fra arbeidsvinduet mellom reisene.
-  const fra = arbeid[0]?.fraTid ?? ut?.tilTid ?? tilHHMM(dag.segmentStartIso);
-  const til = arbeid[arbeid.length - 1]?.tilTid ?? retur?.fraTid ?? tilHHMM(dag.segmentSluttIso);
+  // Funn 3 (2026-12-07): samme regel som sperren (`arbeidFraTil`) — reiser i kjeden er ikke arbeidet.
+  const { fra, til } = arbeidFraTil(dag);
   // Ordre (17) punkt 3: beregnet ankomst huskes mens arbeidsstart ikke er rettet,
   // så valget «Beregnet» kan vises etter at «Målt» er valgt.
   const beregnetFraRef = useRef<string | null>(null);

@@ -41,18 +41,27 @@ const hhmm = (iso: string) => {
 /**
  * Arbeidets Fra/Til slik datokortet viser dem: fra radene; uten arbeidsrader
  * fra arbeidsvinduet mellom reisene, ellers segmentet.
+ *
+ * Funn 3 (Kenneth 2026-12-07, «Til kl. 07:00» mens linja viste 07:00–15:00): en reise i
+ * kjeden (`kjedeNokkel`, f.eks. manuell reise under terskel med `erReise: false`) er ikke
+ * arbeidet — den står bakerst i `rader` og ga «Til» = reisens slutt. Fra er tidligste
+ * arbeidsstart, Til seneste arbeidsslutt.
  */
 export function arbeidFraTil(dag: Pick<DagsforslagDag, "rader" | "segmentStartIso" | "segmentSluttIso">): {
   fra: string;
   til: string;
 } {
   const vanlige = dag.rader.filter((r) => !r.overforing);
-  const arbeid = vanlige.filter((r) => !r.erReise);
+  const arbeid = vanlige.filter((r) => !r.erReise && r.kjedeNokkel == null);
   const ut = vanlige.find((r) => r.erReise && r.reiseRetning === "ut");
   const retur = vanlige.find((r) => r.erReise && r.reiseRetning === "retur");
+  const fraTider = arbeid.flatMap((r) => (r.fraTid ? [r.fraTid] : []));
+  const tilTider = arbeid.flatMap((r) => (r.tilTid ? [r.tilTid] : []));
+  const tidligst = fraTider.length ? fraTider.reduce((a, b) => (hhmmTilMin(b) < hhmmTilMin(a) ? b : a)) : null;
+  const senest = tilTider.length ? tilTider.reduce((a, b) => (hhmmTilMin(b) > hhmmTilMin(a) ? b : a)) : null;
   return {
-    fra: arbeid[0]?.fraTid ?? ut?.tilTid ?? hhmm(dag.segmentStartIso),
-    til: arbeid[arbeid.length - 1]?.tilTid ?? retur?.fraTid ?? hhmm(dag.segmentSluttIso),
+    fra: tidligst ?? ut?.tilTid ?? hhmm(dag.segmentStartIso),
+    til: senest ?? retur?.fraTid ?? hhmm(dag.segmentSluttIso),
   };
 }
 
