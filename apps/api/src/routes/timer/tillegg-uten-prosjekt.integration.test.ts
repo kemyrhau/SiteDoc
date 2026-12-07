@@ -110,6 +110,11 @@ async function ryddOpp() {
   const sedler = await prismaTimer.dailySheet.findMany({ where: { userId: { in: BRUKERE } }, select: { id: true } });
   const sids = sedler.map((s) => s.id);
   if (sids.length > 0) {
+    // RETUR 2 (V2): vedlegg har svak FK — ryddes før tilleggene.
+    await prismaTimer.$executeRawUnsafe(
+      `DELETE FROM "timer"."sheet_tillegg_vedlegg" WHERE sheet_tillegg_id IN (SELECT id FROM "timer"."sheet_tillegg" WHERE sheet_id = ANY($1::text[]))`,
+      sids,
+    );
     for (const t of ["sheet_timer_forslag", "sheet_rad_historikk", "sheet_machines", "sheet_tillegg", "sheet_utlegg", "sheet_timer"]) {
       await prismaTimer.$executeRawUnsafe(`DELETE FROM "timer"."${t}" WHERE sheet_id = ANY($1::text[])`, sids);
     }
@@ -505,5 +510,40 @@ describe("VAKTTEST 2026-11-29 (Kenneth: «direkte valg, som for reise») — and
     });
     const rad = rapport.tillegg.find((r) => r.id === tl);
     expect(rad?.prosjekt).toBe("Uten prosjekt");
+  });
+});
+
+describe("RETUR 2 V2 (Kontrollør 2026-12-07) — syncBatch-gravsteinen rydder tilleggets vedlegg", () => {
+  // FASIT: «Det skal være mulig å endre reisetiden til forskjellige varianter etter bruker ens eget behov»
+  // (Kenneth 2026-12-07). Hull 4: `sheet_tillegg_vedlegg.sheet_tillegg_id` er svak FK — gravsteinen
+  // slettet tillegget og etterlot vedlegget. Mutant G2 (`if (paaSedel.length > 0)` → `if (false)`) gir rødt.
+  const vedlegg = (sheetTilleggId: string) =>
+    prismaTimer.sheetTilleggVedlegg.create({
+      data: { sheetTilleggId, fileUrl: "/uploads/v2.jpg", fileName: "v2.jpg", mimeType: "image/jpeg", fileSize: 1 },
+    });
+
+  it("tillegg med vedlegg slettet fra telefonen → tillegg og vedlegg borte; tillegg på annen sedel beholder sitt", async () => {
+    const sid = await nySedel();
+    const annen = await nySedel();
+    const ta = await raUten(sid);
+    const tb = await raUten(annen);
+    const va = await vedlegg(ta);
+    const vb = await vedlegg(tb);
+    const sedel = await prismaTimer.dailySheet.findUniqueOrThrow({ where: { id: sid } });
+    const svar = await dag().syncBatch({
+      sedler: [{
+        clientUuid: sedel.clientUuid, aktivitetId: AKT, dato: sedel.dato.toISOString().slice(0, 10),
+        status: "draft", pauseMin: 0,
+        timer: [], tillegg: [], maskiner: [], utlegg: [],
+        // Negativkontroll: tb står på en annen sedel — scopet bort, vedlegget står.
+        slettedeIder: { timer: [], tillegg: [ta, tb], maskiner: [], utlegg: [] },
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      } as any],
+    });
+    expect(svar.resultater[0]!.resultat).toBe("ok");
+    expect(await prismaTimer.sheetTillegg.findUnique({ where: { id: ta } })).toBeNull();
+    expect(await prismaTimer.sheetTilleggVedlegg.findUnique({ where: { id: va.id } })).toBeNull();
+    expect(await prismaTimer.sheetTillegg.findUnique({ where: { id: tb } })).not.toBeNull();
+    expect(await prismaTimer.sheetTilleggVedlegg.findUnique({ where: { id: vb.id } })).not.toBeNull();
   });
 });

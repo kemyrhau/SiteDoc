@@ -21,14 +21,16 @@ export type ReiseKortManuellValg = {
 export const TOMT_MANUELL_VALG: ReiseKortManuellValg = { startTid: null, sluttTid: null, kategoriValg: null };
 
 /**
- * Feltene `løsReiseKort` får fra arbeideren. Bare når oppmøtestedet mangler — med valgt
- * sted regnes reisen som før (O22 pkt 3), og ingenting arbeideren skrev blander seg inn.
+ * Feltene `løsReiseKort` får fra arbeideren — også når oppmøtestedet er kjent (Kenneth
+ * 2026-12-07: «Det skal være mulig å endre reisetiden til forskjellige varianter etter
+ * brukerens eget behov»; mobil følger web, `ReiseKort.tsx` på web sender tid og
+ * `kategoriValg` alltid). Tomt valg (null) = forslaget fra kjøretid og terskel, som før;
+ * klassifiseringen står på firmaets kjøretid (w15b).
  */
 export function manuellReiseInput(
-  oppmote: OppmoteResultat,
+  _oppmote: OppmoteResultat,
   valg: ReiseKortManuellValg,
 ): Partial<ReiseKortManuellValg> {
-  if (oppmote.kilde !== "ikkeValgt") return {};
   return { startTid: valg.startTid, sluttTid: valg.sluttTid, kategoriValg: valg.kategoriValg };
 }
 
@@ -87,4 +89,12 @@ export function reiseKortRad(a: {
     tilTid: r.tilTid!,
     reiseSpor: r.spor!,
   };
+}
+
+/**
+ * Funn 1 + RETUR V1 (Kontrollør 2026-12-07): arbeideren har selv skrevet Start eller Slutt på en vanlig
+ * tur/retur — da festes tiden i Bekreft dag. Overføring, kontor og «uten oppmøtested» festes ikke her.
+ */
+export function reiseKortTidRettet(vanligTur: boolean, valg: Pick<ReiseKortManuellValg, "startTid" | "sluttTid">): boolean {
+  return vanligTur && (valg.startTid != null || valg.sluttTid != null);
 }

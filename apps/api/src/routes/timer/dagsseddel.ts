@@ -1432,6 +1432,20 @@ export function arbeidReiseRetningEtter(
 }
 
 /**
+ * Funn 5 (Kenneth 2026-12-07; ORDRE «RETT HULLENE» pkt 5): `syncBatch` skriver telefonens timerrader
+ * på nytt (deleteMany + createMany). Telefonen bærer ikke `arbeidReiseRetning`, så et reisemerke web
+ * satte på en arbeidstid-reise ble null ved neste push. Utelatt felt = bevar serverens verdi, etter
+ * samme regel som `oppdaterTimerRad` (`arbeidReiseRetningEtter`). Ny rad (intet lagret) → null.
+ */
+export function arbeidReiseRetningVedSync(
+  lagret: { erReise: boolean; reiseRetning: string | null; arbeidReiseRetning: string | null } | undefined,
+  postErReise: boolean,
+): string | null {
+  if (!lagret) return null;
+  return arbeidReiseRetningEtter(lagret, postErReise, undefined);
+}
+
+/**
  * O14 pkt 5 (R4): kortets jobblinjer for `lagreJobbTid` — `JOBBRAD` i JS (ikke reise, ikke
  * arbeidstid-reise) og ikke fravær uten prosjekt. Rekkefølgen er radenes.
  */
@@ -9708,7 +9722,9 @@ export const dagsseddelRouter = router({
 
       // F4-1d: rad-write + touchSedel atomisk. SL1: på returnert dag skrives sporet i samme
       // transaksjon.
-      const [slettet] = await ctx.prismaTimer.$transaction([
+      // RETUR (Kontrollør 2026-12-07): vedlegget (svak FK) slettes i samme transaksjon, først.
+      const [, slettet] = await ctx.prismaTimer.$transaction([
+        ctx.prismaTimer.sheetTilleggVedlegg.deleteMany({ where: { sheetTilleggId: input.id } }),
         ctx.prismaTimer.sheetTillegg.delete({ where: { id: input.id } }),
         touchSedel(ctx.prismaTimer, rad.sheetId),
         ...(sheet.status === "returned"
@@ -15246,6 +15262,17 @@ export const dagsseddelRouter = router({
             // Runde 6: telefonen sender ikke timerad-koblingen ennå (runde C). Utelatt felt =
             // behold koblingen web satte — les den før payload-replace sletter radene.
             const lagretTimerad = await lesLagretTimerad(tx, sedel.id, tilleggIder, utleggIderPayload);
+            // Funn 5: reisemerket (`arbeidReiseRetning`) telefonen ikke bærer — les før payload-replace.
+            const lagretArbeidReise = new Map(
+              skrivTimerListe.length > 0
+                ? (
+                    await tx.sheetTimer.findMany({
+                      where: { sheetId: sedel.id, id: { in: skrivTimerListe.map((t) => t.id) } },
+                      select: { id: true, erReise: true, reiseRetning: true, arbeidReiseRetning: true },
+                    })
+                  ).map((r) => [r.id, r] as const)
+                : [],
+            );
             // GATE O3 vilkår 6 (Kenneth 2026-12-06 «kost -> ingen timerad -> skal ikke være lov»):
             // nytt tillegg fra køen uten timerad avvises i dagskort-firma, som vare.
             await krevTimeradForNyeSynkTillegg(orgId, skrivTillegg, lagretTimerad);
@@ -15327,6 +15354,18 @@ export const dagsseddelRouter = router({
                 });
               }
               if (slettTillegg.length > 0) {
+                // RETUR (Kontrollør 2026-12-07): vedlegget har svak FK — ryddes først, som
+                // `fjernTimerRad`/`slettKortMedAlt`, ellers blir det foreldreløst. Bare tillegg som
+                // faktisk står på sedelen (scopet som slettingen under).
+                const paaSedel = await tx.sheetTillegg.findMany({
+                  where: { sheetId: sedel.id, id: { in: slettTillegg } },
+                  select: { id: true },
+                });
+                if (paaSedel.length > 0) {
+                  await tx.sheetTilleggVedlegg.deleteMany({
+                    where: { sheetTilleggId: { in: paaSedel.map((r) => r.id) } },
+                  });
+                }
                 await tx.sheetTillegg.deleteMany({
                   where: { sheetId: sedel.id, id: { in: slettTillegg } },
                 });
@@ -15391,6 +15430,7 @@ export const dagsseddelRouter = router({
                     reiseRegel: jsonEllerNull(rf.reiseRegel),
                     tidKilde: rf.tidKilde,
                     reiseAvvik: rf.reiseAvvik,
+                    arbeidReiseRetning: arbeidReiseRetningVedSync(lagretArbeidReise.get(t.id), rf.erReise),
                     // Kort-id regel 1/2; ny eller flyttet reise får kortet av sikreKortId.
                     kortId: rf.erReise
                       ? reiseKortVedSync(t.id, t.kortId, {

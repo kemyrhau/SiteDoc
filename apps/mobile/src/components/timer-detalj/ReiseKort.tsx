@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { View, Text, Pressable, Modal, ScrollView } from "react-native";
 // eslint-disable-next-line no-restricted-imports -- pageSheet — samme mønster som SplittRadModal (simulator-målt 2026-08-31).
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -19,6 +19,7 @@ import {
   reiseKortKanLagre,
   reiseKortRad,
   reiseKortSluttForStart,
+  reiseKortTidRettet,
   TOMT_MANUELL_VALG,
   type ReiseKortManuellValg,
 } from "./reiseKortManuell";
@@ -67,6 +68,21 @@ export type ReiseKortLagring = {
   tilTid: string;
   externalCostObjectId: string | null;
   reiseSpor: ManuellReiseSpor;
+  /**
+   * Funn 1 (Kenneth 2026-12-07): arbeideren skrev Start/Slutt selv med kjent oppmøtested.
+   * Bekreft dag fester da tiden i reisekjeden (`perDato.reiseTid`), ellers flytter kjeden den.
+   */
+  tidRettet: boolean;
+};
+
+/** Funn 1: en ført reise som åpnes igjen (Bekreft dag) — kortet starter med disse valgene. */
+export type ReiseKortStart = {
+  retning: "tur" | "retur";
+  startTid: string | null;
+  sluttTid: string | null;
+  kategoriValg: ReiseKortManuellValg["kategoriValg"];
+  byggeplassId: string | null;
+  externalCostObjectId: string | null;
 };
 
 const SPERRE_NOKKEL: Record<ReiseKortSperre, string> = {
@@ -89,6 +105,7 @@ export function ReiseKort({
   resolverLonnsartId,
   medOverforing,
   skjulOverforingRetninger = [],
+  start,
   onLagre,
   onLukk,
 }: {
@@ -106,6 +123,8 @@ export function ReiseKort({
   medOverforing: boolean;
   /** Retninger sedelen alt har en overføringsrad for — tilbys ikke igjen. */
   skjulOverforingRetninger?: ReadonlyArray<"ut" | "retur">;
+  /** Funn 1: åpne en ført reise (Bekreft dag) i stedet for en ny. */
+  start?: ReiseKortStart;
   onLagre: (l: ReiseKortLagring) => void;
   onLukk: () => void;
 }) {
@@ -118,13 +137,17 @@ export function ReiseKort({
   );
   const underprosjekter = useMemo(() => hentUnderprosjekterLokalt(projectId), [projectId]);
   const [byggeplassId, setByggeplassId] = useState<string | null>(
-    sedelByggeplassId ?? (byggeplasser.length === 1 ? byggeplasser[0]!.id : null),
+    start ? start.byggeplassId : (sedelByggeplassId ?? (byggeplasser.length === 1 ? byggeplasser[0]!.id : null)),
   );
-  const [ecoId, setEcoId] = useState<string | null>(null);
+  const [ecoId, setEcoId] = useState<string | null>(start?.externalCostObjectId ?? null);
   const [visEcoVelger, setVisEcoVelger] = useState(false);
-  const [valg, setValgRaa] = useState<ReiseKortValg | null>(null);
-  // O22: arbeiderens tider uten oppmøtested — nullstilles når retningen byttes.
-  const [manuell, setManuell] = useState<ReiseKortManuellValg>(TOMT_MANUELL_VALG);
+  const [valg, setValgRaa] = useState<ReiseKortValg | null>(start ? { type: start.retning } : null);
+  // O22 + funn 1: arbeiderens tider og føringsvalg — nullstilles når retningen byttes.
+  const [manuell, setManuell] = useState<ReiseKortManuellValg>(
+    start ? { startTid: start.startTid, sluttTid: start.sluttTid, kategoriValg: start.kategoriValg } : TOMT_MANUELL_VALG,
+  );
+  // Funn 1: «Før som reisetid likevel» lagrer når klassifiseringen har tatt valget.
+  const [lagreSomReisetid, setLagreSomReisetid] = useState(false);
   const setValg = (v: ReiseKortValg | null) => {
     setValgRaa(v);
     setManuell(TOMT_MANUELL_VALG);
@@ -165,6 +188,18 @@ export function ReiseKort({
   // O22: km-firma huker av om reisen var lengre enn terskelen (som web, O12 pkt 9).
   const regel = reise.regel;
   const kmFirma = regel?.reiseTerskelEnhet === "km" && regel.reiseTerskelM != null;
+  // Funn 1 (mobil følger web, `ReiseKort.tsx:1641-1645`): med kjent oppmøtested og kjøretid kan
+  // arbeideren rette Start/Slutt; under terskel kan turen føres som reisetid likevel (`:2021-2032`).
+  const vanligTur = !erOverforing && !erKontor && !utenOppmote;
+  // Funn 6: uten kjøretid/byggeplass (`utenKjoretid`) står feltene også med én tid tom — arbeideren skriver den.
+  const utenKjoretid = vanligTur && resultat.utenKjoretid != null && resultat.utenKjoretid !== "utenOppmote";
+  const kanRetteTid =
+    vanligTur &&
+    (utenKjoretid || (resultat.fraTid != null && resultat.tilTid != null)) &&
+    sperre !== "manglerKjoretid" &&
+    sperre !== "byggeplassPeriode";
+  // RETUR (Kontrollør 2026-12-07): som web (`ReiseKort.tsx:689`) — ikke når en ført reise åpnes igjen.
+  const underTerskel = vanligTur && !start && resultat.klassifisering?.kategori === "arbeidstid";
 
   function lagre() {
     const rad = reiseKortRad({ resultat, kontorKonflikt, aktivitetId });
@@ -186,9 +221,17 @@ export function ReiseKort({
       tilTid: rad.tilTid,
       externalCostObjectId: ecoId,
       reiseSpor,
+      tidRettet: reiseKortTidRettet(vanligTur, manuell),
     });
     if (erKontor) void triggerSync();
   }
+
+  useEffect(() => {
+    if (!lagreSomReisetid || resultat.klassifisering?.kategori !== "reisetid") return;
+    setLagreSomReisetid(false);
+    lagre();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- lagrer én gang når valget er regnet inn
+  }, [lagreSomReisetid, resultat]);
 
   /** Avslutt uten reise: perioden slutter dagen før sedeldatoen (slettes om den startet i dag). */
   function avsluttOverforing() {
@@ -328,6 +371,28 @@ export function ReiseKort({
             </View>
           )}
 
+          {/* Funn 1: kjent oppmøtested — tiden kan rettes; tomt felt = forslaget over. */}
+          {kanRetteTid && (
+            <View className="gap-2">
+              {utenKjoretid && (
+                <Text className="text-xs text-gray-500">
+                  {t(resultat.utenKjoretid === "utenByggeplass" ? "timer.reiseKort.utenByggeplass" : "timer.reiseKort.utenKjoretid")}
+                </Text>
+              )}
+              <FraTilTidFelt
+                fraTid={resultat.fraTid}
+                tilTid={resultat.tilTid}
+                tidsrundingMinutter={tidsrundingMinutter}
+                onFraEndret={(hhmm) => setManuell((m) => ({ ...m, startTid: hhmm }))}
+                onTilEndret={(hhmm) => setManuell((m) => ({ ...m, sluttTid: hhmm }))}
+                paakrevd
+              />
+              {sluttForStart && (
+                <Text className="text-xs font-medium text-red-700">{t("timer.feil.sluttForStart")}</Text>
+              )}
+            </View>
+          )}
+
           {/* O22: manuell modus uten oppmøtested — Start/Slutt, antall timer, km-avhuking, blå tekst. */}
           {utenOppmote && (
             <View className="gap-3">
@@ -427,6 +492,21 @@ export function ReiseKort({
               <Text className="text-sm font-semibold text-white">{t("handling.lagre")}</Text>
             </Pressable>
           </KnappMedForklaring>
+          {/* Funn 1 (web `ReiseKort.tsx:2021-2032`): under terskel — før som reisetid likevel. */}
+          {underTerskel && (
+            <Pressable
+              onPress={() => {
+                setManuell((m) => ({ ...m, kategoriValg: "reisetid" }));
+                setLagreSomReisetid(true);
+              }}
+              disabled={!kanLagre}
+              className={`items-center rounded-lg border py-3 ${kanLagre ? "border-blue-600 bg-white" : "border-gray-300 bg-white"}`}
+            >
+              <Text className={`text-sm font-semibold ${kanLagre ? "text-blue-700" : "text-gray-400"}`}>
+                {t("timer.reiseKort.forSomReisetidLikevel")}
+              </Text>
+            </Pressable>
+          )}
         </ScrollView>
         {visEcoVelger && (
           <UnderprosjektVelgerModal
