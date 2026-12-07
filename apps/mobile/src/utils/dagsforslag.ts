@@ -551,6 +551,11 @@ export type DagsforslagKortDeling = {
 
 /** Én manuelt ført reise-rad (fra `TimerRadModal` i reise-modus). */
 export type DagsforslagManuellReise = {
+  /**
+   * RETUR (Kontrollør 2026-12-07, hull 3): reisens identitet — festet tid (`perDato.reiseTid`) nøkles
+   * på den, så den følger reisen når en annen fjernes. Eldre utkast uten id nøkles på indeks.
+   */
+  id?: string;
   projectId: string;
   byggeplassId: string | null;
   lonnsartId: string;
@@ -599,7 +604,7 @@ export function leggTilManuellReise(
     reiseKilde: r.reiseSpor ? r.reiseSpor.reiseKilde : "manuell",
     reiseRegel: r.reiseSpor ? r.reiseSpor.reiseRegel : null,
     tidKilde: "manuell",
-    kjedeNokkel: `manuell-${i}`,
+    kjedeNokkel: manuellReiseNokkel(r, i),
   }));
   return datoer.map((d, i) => (i === idx ? { ...d, rader: [...d.rader, ...rader] } : d));
 }
@@ -2140,4 +2145,9 @@ export function avgjorSluttDagHandling(
     return { type: "forKort", sheetId, preFylt: resultat.harEksisterendeRader };
   }
   return { type: "suksess", sheetId };
+}
+
+/** Kjedenøkkelen til en manuell reise: `manuell-<id>`, eller `manuell-<indeks>` for eldre utkast uten id. */
+export function manuellReiseNokkel(r: Pick<DagsforslagManuellReise, "id">, i: number): string {
+  return r.id ? `manuell-${r.id}` : `manuell-${i}`;
 }

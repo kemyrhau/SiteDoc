@@ -141,8 +141,10 @@ import {
 } from "../../src/components/timer-detalj/BekreftDagRadTillegg";
 import { bruddTekst } from "../../src/services/maskinJobbLokalt";
 import { kortArbeidstimer, settTilleggPaaKort, tilleggPaaKort } from "../../src/utils/tilleggPaaKort";
+import { fjernManuellReise, lagreManuellReise } from "../../src/utils/manuellReiseRetting";
 import {
   leggTilOvertidRetting,
+  manuellReiseNokkel,
   overtidEditorFra,
   stegOvertidFra,
   vekslOvertidNivaa,
@@ -1282,12 +1284,14 @@ export default function BekreftDagSkjerm() {
   const forsteDag = forslag.datoer[0];
   // Funn 1: datoen reisekjeden la manuell reise i på (fest av rettet tid skrives der).
   const reiseDato = (i: number): string | null =>
-    forslag.datoer.find((d) => d.rader.some((x) => x.kjedeNokkel === `manuell-${i}`))?.dato ?? null;
+    forslag.datoer.find((d) =>
+      d.rader.some((x) => x.kjedeNokkel === manuellReiseNokkel(retting.manuellReise?.[i] ?? {}, i)),
+    )?.dato ?? null;
   // Funn 1: ført reise → startvalg for reisevinduet. Tid tas bare med når arbeideren har festet den.
   const reiseKortStartFor = (i: number): ReiseKortStart | undefined => {
     const m = retting.manuellReise?.[i];
     if (!m) return undefined;
-    const nokkel = `manuell-${i}`;
+    const nokkel = manuellReiseNokkel(m, i);
     const rad = forslag.datoer.flatMap((d) => d.rader).find((x) => x.kjedeNokkel === nokkel);
     const dato = reiseDato(i);
     const festet = dato ? retting.perDato?.[dato]?.reiseTid?.[nokkel] : undefined;
@@ -1833,7 +1837,7 @@ export default function BekreftDagSkjerm() {
                   // Ordre (17): vis tidene slik reisekjeden har lagt dem.
                   const sekvensert = forslag.datoer
                     .flatMap((d) => d.rader)
-                    .find((x) => x.kjedeNokkel === `manuell-${i}`);
+                    .find((x) => x.kjedeNokkel === manuellReiseNokkel(r0, i));
                   const r = { ...r0, fraTid: sekvensert?.fraTid ?? r0.fraTid, tilTid: sekvensert?.tilTid ?? r0.tilTid };
                   return (
                   <View
@@ -1863,12 +1867,7 @@ export default function BekreftDagSkjerm() {
                     <Pressable
                       hitSlop={8}
                       accessibilityLabel={t("timer.bekreftDag.fjernReise")}
-                      onPress={() =>
-                        setRetting((x) => ({
-                          ...x,
-                          manuellReise: (x.manuellReise ?? []).filter((_, j) => j !== i),
-                        }))
-                      }
+                      onPress={() => setRetting((x) => fjernManuellReise(x, i))}
                     >
                       <Trash2 size={16} color="#6b7280" />
                     </Pressable>
@@ -1930,7 +1929,10 @@ export default function BekreftDagSkjerm() {
                 medOverforing={false}
                 start={redigerReiseIndeks != null ? reiseKortStartFor(redigerReiseIndeks) : undefined}
                 onLagre={(l) => {
+                  const indeks = redigerReiseIndeks;
                   const ny = {
+                    // RETUR hull 3: reisens identitet — beholdes ved redigering.
+                    id: (indeks != null ? retting.manuellReise?.[indeks]?.id : undefined) ?? randomUUID(),
                     projectId: l.projectId,
                     byggeplassId: l.byggeplassId,
                     lonnsartId: l.lonnsartId,
@@ -1940,25 +1942,9 @@ export default function BekreftDagSkjerm() {
                     tilTid: l.tilTid,
                     reiseSpor: l.reiseSpor,
                   };
-                  const indeks = redigerReiseIndeks;
-                  setRetting((x) => {
-                    const liste = x.manuellReise ?? [];
-                    const i = indeks ?? liste.length;
-                    const manuellReise = indeks != null ? liste.map((m, j) => (j === indeks ? ny : m)) : [...liste, ny];
-                    // Funn 1: rettet Start/Slutt festes i reisekjeden, ellers legger kjeden reisen selv.
-                    if (!l.tidRettet || !l.fraTid || !l.tilTid) return { ...x, manuellReise };
-                    const dato = reiseDato(i) ?? forsteDag.dato;
-                    const perDato = x.perDato ?? {};
-                    const r = perDato[dato] ?? {};
-                    return {
-                      ...x,
-                      manuellReise,
-                      perDato: {
-                        ...perDato,
-                        [dato]: { ...r, reiseTid: { ...(r.reiseTid ?? {}), [`manuell-${i}`]: { fraTid: l.fraTid, tilTid: l.tilTid } } },
-                      },
-                    };
-                  });
+                  const dato = (indeks != null ? reiseDato(indeks) : null) ?? forsteDag.dato;
+                  // Funn 1: rettet Start/Slutt festes i reisekjeden, ellers legger kjeden reisen selv.
+                  setRetting((x) => lagreManuellReise(x, { indeks, reise: ny, tidRettet: l.tidRettet, dato }));
                   setReiseModalApen(false);
                   setRedigerReiseIndeks(null);
                 }}

@@ -19,6 +19,7 @@ import {
   reiseKortKanLagre,
   reiseKortRad,
   reiseKortSluttForStart,
+  reiseKortTidRettet,
   TOMT_MANUELL_VALG,
   type ReiseKortManuellValg,
 } from "./reiseKortManuell";
@@ -197,7 +198,8 @@ export function ReiseKort({
     (utenKjoretid || (resultat.fraTid != null && resultat.tilTid != null)) &&
     sperre !== "manglerKjoretid" &&
     sperre !== "byggeplassPeriode";
-  const underTerskel = vanligTur && resultat.klassifisering?.kategori === "arbeidstid";
+  // RETUR (Kontrollør 2026-12-07): som web (`ReiseKort.tsx:689`) — ikke når en ført reise åpnes igjen.
+  const underTerskel = vanligTur && !start && resultat.klassifisering?.kategori === "arbeidstid";
 
   function lagre() {
     const rad = reiseKortRad({ resultat, kontorKonflikt, aktivitetId });
@@ -219,7 +221,7 @@ export function ReiseKort({
       tilTid: rad.tilTid,
       externalCostObjectId: ecoId,
       reiseSpor,
-      tidRettet: vanligTur && (manuell.startTid != null || manuell.sluttTid != null),
+      tidRettet: reiseKortTidRettet(vanligTur, manuell),
     });
     if (erKontor) void triggerSync();
   }

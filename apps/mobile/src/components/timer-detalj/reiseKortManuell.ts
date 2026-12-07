@@ -90,3 +90,11 @@ export function reiseKortRad(a: {
     reiseSpor: r.spor!,
   };
 }
+
+/**
+ * Funn 1 + RETUR V1 (Kontrollør 2026-12-07): arbeideren har selv skrevet Start eller Slutt på en vanlig
+ * tur/retur — da festes tiden i Bekreft dag. Overføring, kontor og «uten oppmøtested» festes ikke her.
+ */
+export function reiseKortTidRettet(vanligTur: boolean, valg: Pick<ReiseKortManuellValg, "startTid" | "sluttTid">): boolean {
+  return vanligTur && (valg.startTid != null || valg.sluttTid != null);
+}

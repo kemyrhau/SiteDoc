@@ -28,8 +28,8 @@ describe("Funn 1 — reisetiden kan rettes på mobil som på web", () => {
   it("🔴 Bekreft dag: ført reise er trykkbar og åpner reisevinduet med reisen", () => {
     expect(bekreft).toContain("onPress={() => setRedigerReiseIndeks(i)}");
     expect(bekreft).toContain("start={redigerReiseIndeks != null ? reiseKortStartFor(redigerReiseIndeks) : undefined}");
-    // Rettet tid festes i reisekjeden under reisens nøkkel.
-    expect(bekreft).toContain("[`manuell-${i}`]: { fraTid: l.fraTid, tilTid: l.tilTid }");
+    // Rettet tid festes i reisekjeden under reisens nøkkel (RETUR: ren funksjon, testet i `manuellReiseRetting.test.ts`).
+    expect(bekreft).toContain("lagreManuellReise(x, { indeks, reise: ny, tidRettet: l.tidRettet, dato })");
   });
 
   it("i18n: knappeteksten finnes i nb og en", () => {

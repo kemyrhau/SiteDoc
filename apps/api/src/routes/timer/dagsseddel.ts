@@ -9722,7 +9722,9 @@ export const dagsseddelRouter = router({
 
       // F4-1d: rad-write + touchSedel atomisk. SL1: på returnert dag skrives sporet i samme
       // transaksjon.
-      const [slettet] = await ctx.prismaTimer.$transaction([
+      // RETUR (Kontrollør 2026-12-07): vedlegget (svak FK) slettes i samme transaksjon, først.
+      const [, slettet] = await ctx.prismaTimer.$transaction([
+        ctx.prismaTimer.sheetTilleggVedlegg.deleteMany({ where: { sheetTilleggId: input.id } }),
         ctx.prismaTimer.sheetTillegg.delete({ where: { id: input.id } }),
         touchSedel(ctx.prismaTimer, rad.sheetId),
         ...(sheet.status === "returned"
@@ -15352,6 +15354,18 @@ export const dagsseddelRouter = router({
                 });
               }
               if (slettTillegg.length > 0) {
+                // RETUR (Kontrollør 2026-12-07): vedlegget har svak FK — ryddes først, som
+                // `fjernTimerRad`/`slettKortMedAlt`, ellers blir det foreldreløst. Bare tillegg som
+                // faktisk står på sedelen (scopet som slettingen under).
+                const paaSedel = await tx.sheetTillegg.findMany({
+                  where: { sheetId: sedel.id, id: { in: slettTillegg } },
+                  select: { id: true },
+                });
+                if (paaSedel.length > 0) {
+                  await tx.sheetTilleggVedlegg.deleteMany({
+                    where: { sheetTilleggId: { in: paaSedel.map((r) => r.id) } },
+                  });
+                }
                 await tx.sheetTillegg.deleteMany({
                   where: { sheetId: sedel.id, id: { in: slettTillegg } },
                 });
