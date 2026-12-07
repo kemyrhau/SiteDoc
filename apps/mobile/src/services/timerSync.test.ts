@@ -53,6 +53,7 @@ import { eq } from "drizzle-orm";
 import * as schema from "../db/schema";
 import { kjorMigreringer } from "../db/migreringer";
 import { syncTimer, bekreftConflict, pushEnSedel } from "./timerSync";
+import { skrivLonnstillegg } from "./tilleggUtleggSkriv";
 import { settSedelKladdLokalt } from "../utils/sendtDag";
 import { planleggVaresending } from "./vareforbrukSync";
 import {
@@ -2474,5 +2475,96 @@ describe("M2 + M1 RETUR 3 — pullen bruker markøren fra før pushen (delta-pul
     ]);
     await syncTimer(klient, "u1");
     expect(sedelFor("sheet-m2")?.sistSynkronisert ?? 0).toBeGreaterThanOrEqual(foer);
+  });
+});
+
+// ORDRE 2026-12-08 «MÅL OG RETT: tillegg forsvinner ved pull før det er synket». FASIT: «jeg slettet
+// ingen kort» (Kenneth 2026-12-08). Hypotesen: pullen (radstatningen) sletter et lokalt tillegg som
+// ikke er sendt. Rekkefølgene under bruker prosjektkortets skrivevei: `skrivLonnstillegg` + det
+// `markerEndretOgLes` gjør (sedelen pending, sistEndretLokalt = nå) i samme synkrone tikk.
+describe("ORDRE 2026-12-08 — lokalt tillegg, ikke sendt → pull", () => {
+  const SERVER_FORAN = Date.now() + 10 * 60_000; // verste klokke: serveren 10 min foran telefonen
+  const pullUten = (id: string) => ({
+    serverTid: new Date(SERVER_FORAN).toISOString(),
+    sedler: [serverSedel({ id, dato: "2026-12-08", status: "draft" })],
+    levendeSedler: [{ id, clientUuid: id }],
+    slettevindu: { fraDato: "2026-01-01", tilDato: null },
+  });
+  const okSvar = (id: string): PushResultat =>
+    ({
+      clientUuid: id,
+      resultat: "ok",
+      serverData: { id, status: "draft", lederKommentar: null, attestertVed: null, updatedAt: "2026-12-08T10:00:00.000Z", rader: [] },
+    }) as unknown as PushResultat;
+  const synketSedel = (id: string) => {
+    seedSedel({ id, dato: "2026-12-08", status: "draft", syncStatus: "synced" });
+    db().update(dagsseddelLocal).set({ sistSynkronisert: SERVER_FORAN }).where(eq(dagsseddelLocal.id, id)).run();
+  };
+  /** Prosjektkortets «+ Tillegg»: linja skrives, sedelen merkes endret (markerEndretOgLes). */
+  const lagreTillegg = (sheetId: string, lokalId: string, merk = true) => {
+    skrivLonnstillegg(db() as unknown as Parameters<typeof skrivLonnstillegg>[0], sheetId, { lokalId, projectId: "p1", tilleggId: "t1", antall: 1, kommentar: null }, Date.now());
+    if (merk) {
+      db().update(dagsseddelLocal).set({ sistEndretLokalt: Date.now(), syncStatus: "pending" }).where(eq(dagsseddelLocal.id, sheetId)).run();
+    }
+  };
+  const lagreMaskin = (sheetId: string, id: string) => {
+    db().insert(schema.sheetMachineLocal).values({ id, dagsseddelId: sheetId, projectId: "p1", vehicleId: "v1", timer: 1, sistEndretLokalt: Date.now() }).run();
+    db().update(dagsseddelLocal).set({ sistEndretLokalt: Date.now(), syncStatus: "pending" }).where(eq(dagsseddelLocal.id, sheetId)).run();
+  };
+  const tilleggFor = (id: string) =>
+    db().select().from(schema.sheetTilleggLocal).where(eq(schema.sheetTilleggLocal.dagsseddelId, id)).all().map((r) => r.id);
+  const maskinFor = (id: string) =>
+    db().select().from(schema.sheetMachineLocal).where(eq(schema.sheetMachineLocal.dagsseddelId, id)).all().map((r) => r.id);
+
+  it("lagret før synken (klokka bak serveren) → pull uten tillegget: det står, sedelen pending", async () => {
+    synketSedel("s-a");
+    lagreTillegg("s-a", "tl-a");
+    lagreMaskin("s-a", "m-a");
+    // Pushen feiler (nett) → pullen kjører med sedelen fortsatt pending.
+    const klient = lagKlient(pullUten("s-a"), [{ clientUuid: "s-a", resultat: "feilet" } as unknown as PushResultat]);
+    await syncTimer(klient, "u1");
+    expect(tilleggFor("s-a")).toEqual(["tl-a"]);
+    expect(maskinFor("s-a")).toEqual(["m-a"]);
+    expect(sedelFor("s-a").syncStatus).toBe("pending");
+  });
+
+  it("lagret mens pull-svaret er i luften (svaret uten tillegget) → det står", async () => {
+    synketSedel("s-b");
+    const klient = lagKlient(pullUten("s-b"));
+    const pull = (klient as unknown as { timer: { dagsseddel: { hentEndringerSiden: { query: () => Promise<unknown> } } } }).timer.dagsseddel.hentEndringerSiden;
+    const svar = pullUten("s-b");
+    pull.query = async () => {
+      lagreTillegg("s-b", "tl-b");
+      lagreMaskin("s-b", "m-b");
+      return svar;
+    };
+    await syncTimer(klient, "u1");
+    expect(tilleggFor("s-b")).toEqual(["tl-b"]);
+    expect(maskinFor("s-b")).toEqual(["m-b"]);
+    expect(sedelFor("s-b").syncStatus).toBe("pending");
+  });
+
+  it("lagret mens pushen er i luften → push-ok lar sedelen stå pending, pullen etterpå sletter ikke", async () => {
+    seedSedel({ id: "s-c", dato: "2026-12-08", status: "draft", syncStatus: "pending" });
+    const klient = lagKlient(pullUten("s-c"));
+    (klient as unknown as { timer: { dagsseddel: { syncBatch: { mutate: () => Promise<unknown> } } } }).timer.dagsseddel.syncBatch.mutate =
+      async () => {
+        lagreTillegg("s-c", "tl-c");
+        lagreMaskin("s-c", "m-c");
+        return { resultater: [okSvar("s-c")] };
+      };
+    await syncTimer(klient, "u1");
+    expect(tilleggFor("s-c")).toEqual(["tl-c"]);
+    expect(maskinFor("s-c")).toEqual(["m-c"]);
+    expect(sedelFor("s-c").syncStatus).toBe("pending");
+  });
+
+  it("negativkontroll: samme linje uten markeringen (sedelen står synced) → pullen sletter den", async () => {
+    // Viser at testene over kan bli røde: det er `pending` som bærer, ikke nettet (klokka bak serveren).
+    synketSedel("s-n");
+    lagreTillegg("s-n", "tl-n", false);
+    db().update(schema.sheetTilleggLocal).set({ sistEndretLokalt: 5000 }).where(eq(schema.sheetTilleggLocal.id, "tl-n")).run();
+    await syncTimer(lagKlient(pullUten("s-n")), "u1");
+    expect(tilleggFor("s-n")).toEqual([]);
   });
 });
