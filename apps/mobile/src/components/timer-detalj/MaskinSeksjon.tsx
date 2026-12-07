@@ -62,6 +62,7 @@ import { RadHandlinger, type RadHandlingerProps } from "./prosjektkort/RadHandli
 import { useAuth } from "../../providers/AuthProvider";
 import { sistBrukteMaskiner } from "../../services/nyTimerRad";
 import { sikreLokalKortId } from "../../services/kortIdLokal";
+import { BekreftSlettModal } from "./prosjektkort/BekreftSlettModal";
 import { arbeidsraderIBotteLokalt } from "../../services/maskinKoblingLokal";
 import {
   bruddTekst,
@@ -404,6 +405,8 @@ function MaskinRadVis({
       equipment.internNavn ||
       rad.vehicleId
     : rad.vehicleId;
+  // ORDRE 2026-12-08 (FASIT «jeg slettet ingen kort»): søppelbøtta spør i modal før sletting, som web.
+  const [bekreftSlett, setBekreftSlett] = useState(false);
 
   return (
     <View className="flex-row items-center gap-2 border-b border-gray-100 bg-white px-4 py-3">
@@ -458,7 +461,7 @@ function MaskinRadVis({
             <Split size={16} color="#6b7280" />
           </Pressable>
           <Pressable
-            onPress={onSlett}
+            onPress={() => setBekreftSlett(true)}
             hitSlop={8}
             className="rounded p-1.5 active:bg-red-50"
           >
@@ -478,6 +481,14 @@ function MaskinRadVis({
           <Lock size={16} color="#6b7280" />
         </Pressable>
       )}
+      <BekreftSlettModal
+        synlig={bekreftSlett}
+        tittel={t("timer.slettRad.tittel")}
+        tekst={t("timer.slettRad.tekst", { navn })}
+        bekreftTekst={t("timer.fjernTimerRad.bekreftRad")}
+        onAvbryt={() => setBekreftSlett(false)}
+        onBekreft={() => { setBekreftSlett(false); onSlett(); }}
+      />
     </View>
   );
 }

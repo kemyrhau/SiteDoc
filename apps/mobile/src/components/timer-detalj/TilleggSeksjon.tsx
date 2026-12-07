@@ -18,7 +18,6 @@ import { randomUUID } from "expo-crypto";
 import { hentDatabase } from "../../db/database";
 import {
   sheetTilleggLocal,
-  slettedeRaderLocal,
   tilleggLocal,
   sheetTilleggVedleggLocal,
 } from "../../db/schema";
@@ -48,6 +47,8 @@ import { erLinjeStengt } from "../../utils/radStatus";
 import { useBildeLaas } from "./bildeLaas";
 import { BehandlerBilde } from "./BehandlerBilde";
 import { formaterMengde } from "../../lib/tallformat";
+import { slettLinjeLokalt } from "../../services/slettLinjeLokalt";
+import { BekreftSlettModal } from "./prosjektkort/BekreftSlettModal";
 
 interface TilleggSeksjonProps {
   sheetId: string;
@@ -178,22 +179,10 @@ export function TilleggSeksjon({
     (radId: string) => {
       const db = hentDatabase();
       if (!db) return;
-      // S-A: slett lokalt + skriv tombstone ATOMISK (samme tx) — se TimerSeksjon.
-      db.transaction((tx) => {
-        tx.delete(sheetTilleggLocal)
-          .where(eq(sheetTilleggLocal.id, radId))
-          .run();
-        tx.insert(slettedeRaderLocal)
-          .values({
-            radId,
-            dagsseddelId: sheetId,
-            radType: "tillegg",
-            slettetVed: Date.now(),
-          })
-          .onConflictDoNothing()
-          .run();
-      });
+      // S-A: linje + tombstone atomisk. ORDRE 2026-12-08: vedlegg og kø går med.
+      const filer = slettLinjeLokalt(db, { type: "tillegg", sheetId, radId, naa: Date.now() });
       onEndret();
+      for (const f of filer) void slettLokaltBilde(f);
     },
     [onEndret, sheetId],
   );
@@ -309,6 +298,9 @@ function TilleggRadVis({
   onSplitt: () => void;
   onSlett: () => void;
 }) {
+  const { t } = useTranslation();
+  // ORDRE 2026-12-08 (FASIT «jeg slettet ingen kort»): søppelbøtta spør i modal før sletting, som web.
+  const [bekreftSlett, setBekreftSlett] = useState(false);
   const tillegg = useMemo(() => {
     const db = hentDatabase();
     if (!db) return null;
@@ -339,7 +331,9 @@ function TilleggRadVis({
   // det samme på en returnert dag (`laast`, standard av).
   const kortModus = useProsjektkortModus();
   const stengt = (kortModus && erLinjeStengt(rad.attestertStatus)) || laast;
+  const navn = tillegg?.navn ?? rad.tilleggId;
   return (
+    <>
     <Pressable
       disabled={!stengt}
       onPress={onRediger}
@@ -347,7 +341,7 @@ function TilleggRadVis({
     >
       <View className="flex-1">
         <Text className="text-base text-gray-900">
-          {tillegg?.navn ?? rad.tilleggId}
+          {navn}
         </Text>
         {(kortModus || laast) && <LinjeMerke attestertStatus={rad.attestertStatus} korrigertAv={rad.korrigertAv} />}
         {rad.kommentar && (
@@ -378,7 +372,7 @@ function TilleggRadVis({
             <Split size={16} color="#6b7280" />
           </Pressable>
           <Pressable
-            onPress={onSlett}
+            onPress={() => setBekreftSlett(true)}
             hitSlop={8}
             className="rounded p-1.5 active:bg-red-50"
           >
@@ -387,6 +381,15 @@ function TilleggRadVis({
         </View>
       )}
     </Pressable>
+      <BekreftSlettModal
+        synlig={bekreftSlett}
+        tittel={t("timer.slettRad.tittel")}
+        tekst={t("timer.slettRad.tekst", { navn })}
+        bekreftTekst={t("timer.fjernTimerRad.bekreftRad")}
+        onAvbryt={() => setBekreftSlett(false)}
+        onBekreft={() => { setBekreftSlett(false); onSlett(); }}
+      />
+    </>
   );
 }
 
