@@ -351,3 +351,71 @@ describe("anvendDagsforslag — hode-pause følger radene (ORDRE 34 pkt 3)", () 
     expect(sedel!.syncStatus).toBe("pending");
   });
 });
+
+// ORDRE 2026-12-08 «mobil lagrer dagens start som web»: FASIT Kenneth 07.12 «… alt inne i rammen».
+// Målt: web lagrer daily_sheets 07:00–15:00 når tur 07:00–07:04 ligger i rammen (Per 08.12); telefonen
+// lagret 07:04/07:05 (Ola 12.12/13.12) — segmentets start = arbeidets start.
+describe("anvendDagsforslag — sedelens ramme tar med reisen inne i rammen", () => {
+  const lokal = (hhmm: string) => new Date(`2026-07-01T${hhmm}:00`).toISOString();
+  function medRammeReise(f: Dagsforslag, ut: boolean, retur: boolean): Dagsforslag {
+    const d = f.datoer[0]!;
+    const [jobb, reise] = d.rader;
+    const arbeidReise = (fraTid: string, tilTid: string, retning: "ut" | "retur") => ({
+      ...reise!,
+      lonnsartId: "L-normal",
+      timer: 0.07,
+      fraTid,
+      tilTid,
+      erReise: false,
+      reiseRetning: null,
+      reiseOppmotestedId: null,
+      reiseKjoretidMin: null,
+      reiseAvstandM: null,
+      reiseKilde: "manuell" as const,
+      reiseRegel: null,
+      tidKilde: "manuell" as const,
+      arbeidReiseRetning: retning,
+    });
+    d.segmentStartIso = lokal(ut ? "07:04" : "07:00");
+    d.segmentSluttIso = lokal(retur ? "14:56" : "15:00");
+    d.rader = [
+      { ...jobb!, fraTid: ut ? "07:04" : "07:00", tilTid: retur ? "14:56" : "15:00", timer: 7.36 },
+      ...(ut ? [arbeidReise("07:00", "07:04", "ut")] : []),
+      ...(retur ? [arbeidReise("14:56", "15:00", "retur")] : []),
+    ];
+    return f;
+  }
+  const ctx = () => ({ userId: "u1", erAnsatt: null, orgId: "o1", nyId: () => `rad-${teller++}`, naa: () => 1000 });
+  const sedel = (id: string) => db().select().from(dagsseddelLocal).where(eq(dagsseddelLocal.id, id)).all()[0]!;
+
+  it("🔴 ny sedel: tur 07:00–07:04 og retur 14:56–15:00 inne i rammen → start 07:00, slutt 15:00", () => {
+    const r = anvendDagsforslag(anvendDb(), medRammeReise(forslag(), true, true), ctx());
+    expect(sedel(r.startSheetId!).startAt).toBe(lokal("07:00"));
+    expect(sedel(r.startSheetId!).endAt).toBe(lokal("15:00"));
+  });
+
+  it("🔴 eksisterende sedel (append): vinduet utvides til reisen inne i rammen", () => {
+    const f1 = forslag();
+    f1.datoer[0]!.segmentStartIso = lokal("07:04");
+    f1.datoer[0]!.segmentSluttIso = lokal("15:00");
+    f1.datoer[0]!.rader = [{ ...f1.datoer[0]!.rader[0]!, fraTid: "07:04", tilTid: "15:00" }];
+    const id = anvendDagsforslag(anvendDb(), f1, ctx()).startSheetId!;
+    expect(sedel(id).startAt).toBe(lokal("07:04"));
+    const f2 = medRammeReise(forslag(), true, false);
+    f2.datoer[0]!.rader = f2.datoer[0]!.rader.filter((r) => r.arbeidReiseRetning === "ut");
+    f2.datoer[0]!.erNy = false;
+    anvendDagsforslag(anvendDb(), f2, ctx());
+    expect(sedel(id).startAt).toBe(lokal("07:00"));
+  });
+
+  it("negativkontroll: reisetid-rad (erReise) før arbeidet flytter ikke rammen", () => {
+    const f = forslag();
+    f.datoer[0]!.segmentStartIso = lokal("07:00");
+    f.datoer[0]!.segmentSluttIso = lokal("15:00");
+    const [jobb, reise] = f.datoer[0]!.rader;
+    f.datoer[0]!.rader = [jobb!, { ...reise!, fraTid: "06:20", tilTid: "07:00" }];
+    const r = anvendDagsforslag(anvendDb(), f, ctx());
+    expect(reise!.erReise).toBe(true);
+    expect(sedel(r.startSheetId!).startAt).toBe(lokal("07:00"));
+  });
+});
