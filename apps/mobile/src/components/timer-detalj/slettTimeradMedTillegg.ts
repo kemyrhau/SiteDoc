@@ -4,6 +4,8 @@ import type { TFunction } from "i18next";
 import { hentDatabase } from "../../db/database";
 import { sheetTilleggLocal, sheetTimerLocal, slettedeRaderLocal, tilleggLocal } from "../../db/schema";
 import type { TilleggRad } from "../../types/timer-detalj";
+import { ryddVedleggOgKo } from "../../services/slettLinjeLokalt";
+import { slettLokaltBilde } from "../../services/lokalBilde";
 
 /**
  * Kenneth 2026-12-06 («Et tillegg som hører til et prosjekt, kan ikke stå uten jobb. Sletter du
@@ -41,17 +43,22 @@ export function sporSlettTimeradMedTillegg(args: {
       text: t("timer.fjernTimerRad.jaSlett"),
       style: "destructive" as const,
       onPress: () => {
-        slettTimeradMedTillegg(sheetId, radId, tillegg.map((x) => x.id));
+        const filer = slettTimeradMedTillegg(sheetId, radId, tillegg.map((x) => x.id));
         onEndret();
+        for (const f of filer) void slettLokaltBilde(f);
       },
     },
   ]);
 }
 
-/** Timeraden + tilleggene, med tombstones, i én transaksjon (samme mønster som seksjonenes `fjern`). */
-export function slettTimeradMedTillegg(sheetId: string, radId: string, tilleggIder: readonly string[]): void {
+/**
+ * Timeraden + tilleggene, med tombstones, i én transaksjon (samme mønster som seksjonenes `fjern`).
+ * ORDRE 2026-12-08: tilleggenes vedlegg og køoppføringer går med (`ryddVedleggOgKo`); filstiene
+ * returneres så kalleren sletter filene.
+ */
+export function slettTimeradMedTillegg(sheetId: string, radId: string, tilleggIder: readonly string[]): string[] {
   const db = hentDatabase();
-  if (!db) return;
+  if (!db) return [];
   const serverVersjon =
     db
       .select({ serverVersjon: sheetTimerLocal.serverVersjon })
@@ -59,6 +66,7 @@ export function slettTimeradMedTillegg(sheetId: string, radId: string, tilleggId
       .where(eq(sheetTimerLocal.id, radId))
       .all()[0]?.serverVersjon ?? null;
   const naa = Date.now();
+  let filer: string[] = [];
   db.transaction((tx) => {
     tx.delete(sheetTimerLocal).where(eq(sheetTimerLocal.id, radId)).run();
     tx.insert(slettedeRaderLocal)
@@ -72,5 +80,7 @@ export function slettTimeradMedTillegg(sheetId: string, radId: string, tilleggId
         .onConflictDoNothing()
         .run();
     }
+    filer = ryddVedleggOgKo(tx, "tillegg", tilleggIder);
   });
+  return filer;
 }

@@ -26,7 +26,6 @@ import {
   dagsseddelLocal,
   sheetUtleggLocal,
   sheetUtleggVedleggLocal,
-  slettedeRaderLocal,
 } from "../../db/schema";
 import {
   hentUtleggskategorierLokalt,
@@ -61,6 +60,8 @@ import {
   utkastNokkelForVindu,
 } from "../../services/utkastbilde";
 import { BehandlerBilde } from "./BehandlerBilde";
+import { slettLinjeLokalt } from "../../services/slettLinjeLokalt";
+import { BekreftSlettModal } from "./prosjektkort/BekreftSlettModal";
 
 /**
  * UtleggSeksjon (U4) — registrering av utlegg/fakturert på mobil, mockup 8c.
@@ -154,20 +155,10 @@ export function UtleggSeksjon({
     (radId: string) => {
       const db = hentDatabase();
       if (!db) return;
-      // S-A: slett lokalt + skriv tombstone ATOMISK (samme tx) — som tillegg.
-      db.transaction((tx) => {
-        tx.delete(sheetUtleggLocal).where(eq(sheetUtleggLocal.id, radId)).run();
-        tx.insert(slettedeRaderLocal)
-          .values({
-            radId,
-            dagsseddelId: sheetId,
-            radType: "utlegg",
-            slettetVed: Date.now(),
-          })
-          .onConflictDoNothing()
-          .run();
-      });
+      // S-A: linje + tombstone atomisk. ORDRE 2026-12-08: vedlegg og kø går med.
+      const filer = slettLinjeLokalt(db, { type: "utlegg", sheetId, radId, naa: Date.now() });
       onEndret();
+      for (const f of filer) void slettLokaltBilde(f);
     },
     [onEndret, sheetId],
   );
@@ -263,6 +254,9 @@ function UtleggRadVis({
     () => finnUtleggskategoriLokalt(rad.expenseCategoryId),
     [rad.expenseCategoryId],
   );
+  const navn = kategori?.navn ?? rad.expenseCategoryId;
+  // ORDRE 2026-12-08 (FASIT «jeg slettet ingen kort»): søppelbøtta spør i modal før sletting, som web.
+  const [bekreftSlett, setBekreftSlett] = useState(false);
   // o13 (Kenneth 2026-12-05): leses ved hver tegning, ikke memoisert på rad.id — et vedlegg
   // lagt til i vinduet endrer ikke rad.id, og 📷 viste 0 til kortet ble åpnet på nytt. Raden
   // tegnes på nytt når vinduet lukkes.
@@ -281,7 +275,7 @@ function UtleggRadVis({
       <View className="flex-1">
         <View className="flex-row items-center gap-2">
           <Text className="text-base text-gray-900">
-            {kategori?.navn ?? rad.expenseCategoryId}
+            {navn}
           </Text>
           <OrdningPille ordning={ordning} />
         </View>
@@ -309,11 +303,19 @@ function UtleggRadVis({
           <Pressable onPress={onRediger} hitSlop={8} className="rounded p-1.5 active:bg-gray-100">
             <Pencil size={16} color="#6b7280" />
           </Pressable>
-          <Pressable onPress={onSlett} hitSlop={8} className="rounded p-1.5 active:bg-red-50">
+          <Pressable onPress={() => setBekreftSlett(true)} hitSlop={8} className="rounded p-1.5 active:bg-red-50">
             <Trash2 size={16} color="#dc2626" />
           </Pressable>
         </View>
       )}
+      <BekreftSlettModal
+        synlig={bekreftSlett}
+        tittel={t("timer.slettRad.tittel")}
+        tekst={t("timer.slettRad.tekst", { navn })}
+        bekreftTekst={t("timer.fjernTimerRad.bekreftRad")}
+        onAvbryt={() => setBekreftSlett(false)}
+        onBekreft={() => { setBekreftSlett(false); onSlett(); }}
+      />
     </View>
   );
 }
