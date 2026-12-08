@@ -17,7 +17,8 @@ export type ReiseFelt = "start" | "slutt" | "antall";
  * Q1 — alle tre feltene er rørt. Besvart (Kenneth 2026-12-08, «Ja»): «Den klokka arbeideren rettet
  * sist, står, og den andre regnes ut. Eksempel: Start 07:00, så Slutt 07:10, så Antall 0,25 t: Slutt
  * står 07:10, Start blir 06:55.»
- *  - «sistRettetStar» (vedtatt): de to sist rettede står, det eldste regnes.
+ *  - «sistRettetStar» (vedtatt): når Antall skrives sist, står klokka rettet sist og den andre regnes.
+ *    Ble en klokke rettet sist, står begge klokkene (RETUR 2026-12-08, Kenneths setning over).
  *  - «startOgSluttStar»: Start og Slutt står, kjøretiden regnes av dem.
  */
 export type Q1Valg = "sistRettetStar" | "startOgSluttStar";
@@ -62,9 +63,13 @@ export function reiseFeltEndret(
   const ny = { ...s, rekke, start, slutt, antallMin };
   if (tom) return ny;
 
-  // Feltene som står: de to sist rørte (Q1 bare når alle tre er rørt).
+  // Feltene som står: de to sist rørte. Er alle tre rørt: Kenneth 2026-12-08 «hvis også sluttiden
+  // endres av arbeidstaker, da regner vi ikke ut» — begge klokkene står når en klokke ble rettet sist
+  // (Start → Antall → Slutt gir 07:00–07:30). Q1 gjelder bare når Antall skrives sist.
   const star: ReiseFelt[] =
-    rekke.length >= 3 && q1 === "startOgSluttStar" ? ["start", "slutt"] : rekke.slice(-2);
+    rekke.length >= 3 && (q1 === "startOgSluttStar" || rekke[rekke.length - 1] !== "antall")
+      ? ["start", "slutt"]
+      : rekke.slice(-2);
   const har = (f: ReiseFelt) => star.includes(f);
   const varighet = har("antall") ? antallMin : s.kjoretidMin;
 

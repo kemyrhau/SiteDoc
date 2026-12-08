@@ -37,10 +37,16 @@ describe("Funn 5 — syncBatch bevarer reisemerket telefonen ikke bærer", () =>
   });
 
   // Reise under terskel (Kenneth 2026-12-08: «Telefonen får et nytt felt lokalt»): ny app sender merket.
-  it("sendt merke vinner — ny rad fra telefonen får «ut»/«retur», og null tar merket bort", () => {
+  it("sendt merke vinner — ny rad fra telefonen får «ut»/«retur»", () => {
     expect(arbeidReiseRetningVedSync(undefined, false, "ut")).toBe("ut");
     expect(arbeidReiseRetningVedSync(undefined, false, "retur")).toBe("retur");
-    expect(arbeidReiseRetningVedSync(arbeidsreise, false, null)).toBeNull();
+    expect(arbeidReiseRetningVedSync(arbeidsreise, false, "retur")).toBe("retur");
+  });
+
+  // RETUR V1 (Kontrollør 2026-12-08): rad hentet før OTA har tom lokal kolonne — sendt null er ikke en sletting.
+  it("🔴 sendt null tar ikke bort lagret merke; ny rad med null → null", () => {
+    expect(arbeidReiseRetningVedSync(arbeidsreise, false, null)).toBe("ut");
+    expect(arbeidReiseRetningVedSync(undefined, false, null)).toBeNull();
   });
 
   it("negativkontroll: reise har aldri merket, selv om telefonen sender det; utelatt = lagret står", () => {

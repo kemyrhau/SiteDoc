@@ -1438,15 +1438,17 @@ export function arbeidReiseRetningEtter(
  * samme regel som `oppdaterTimerRad` (`arbeidReiseRetningEtter`). Ny rad (intet lagret) → null.
  *
  * Reise under terskel (Kenneth 2026-12-08: «Telefonen får et nytt felt lokalt»): ny app sender
- * feltet. Sendt verdi (også null) vinner, som i `oppdaterTimerRad`; reise har aldri merket.
- * Eldre app sender det ikke (`undefined`) → regelen over.
+ * feltet. Sendt «ut»/«retur» vinner; reise har aldri merket. Sendt `null` og utelatt (eldre app)
+ * → regelen over: rader hentet før OTA har tom lokal kolonne, og `null` fra dem skal ikke ta bort
+ * merket web satte (RETUR V1, Kontrollør 2026-12-08). Telefonen har ingen sti som fjerner et merke
+ * på en arbeidsrad — bytte til reisetid gir `erReise:true`, som nuller merket her.
  */
 export function arbeidReiseRetningVedSync(
   lagret: { erReise: boolean; reiseRetning: string | null; arbeidReiseRetning: string | null } | undefined,
   postErReise: boolean,
   sendt?: "ut" | "retur" | null,
 ): string | null {
-  if (sendt !== undefined) return postErReise ? null : sendt;
+  if (sendt != null) return postErReise ? null : sendt;
   if (!lagret) return null;
   return arbeidReiseRetningEtter(lagret, postErReise, undefined);
 }

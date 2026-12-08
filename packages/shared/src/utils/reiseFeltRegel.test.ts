@@ -112,6 +112,36 @@ describe("Q1 — Kenneths eksempel", () => {
   });
 });
 
+// RETUR 2026-12-08 — Kenneth: «hvis også sluttiden endres av arbeidstaker, da regner vi ikke ut …
+// dersom arbeidstaker da skriver i starttidsfeltet også, da endrer vi ikke sluttiden med ferdig
+// utregnet tid». Begge klokkene rettet → begge står, uansett Antall imellom.
+describe("begge klokkene rettet, Antall imellom", () => {
+  it("Start 07:00 → Antall 0,25 t → Slutt 07:30 gir 07:00–07:30", () => {
+    let s = reiseFeltEndret(grunn, { felt: "start", verdi: "07:00" });
+    s = reiseFeltEndret(s, { felt: "antall", verdi: 15 });
+    expect(s.slutt).toBe("07:15");
+    s = reiseFeltEndret(s, { felt: "slutt", verdi: "07:30" });
+    expect(s.start).toBe("07:00");
+    expect(s.slutt).toBe("07:30");
+  });
+
+  it("speilet: Slutt 15:00 → Antall 0,25 t → Start 14:30 gir 14:30–15:00", () => {
+    let s = reiseFeltEndret(grunn, { felt: "slutt", verdi: "15:00" });
+    s = reiseFeltEndret(s, { felt: "antall", verdi: 15 });
+    expect(s.start).toBe("14:45");
+    s = reiseFeltEndret(s, { felt: "start", verdi: "14:30" });
+    expect(s.start).toBe("14:30");
+    expect(s.slutt).toBe("15:00");
+  });
+
+  it("negativkontroll: Antall skrevet sist gjelder Q1 fortsatt (Start 07:00 → Slutt 07:10 → 0,25 t gir 06:55–07:10)", () => {
+    let s = reiseFeltEndret(grunn, { felt: "start", verdi: "07:00" });
+    s = reiseFeltEndret(s, { felt: "slutt", verdi: "07:10" });
+    s = reiseFeltEndret(s, { felt: "antall", verdi: 15 });
+    expect([s.start, s.slutt]).toEqual(["06:55", "07:10"]);
+  });
+});
+
 describe("fastEndeFor", () => {
   it("enden reisen henger på arbeidet med", () => {
     expect(fastEndeFor("tur", "forArbeid")).toBe("slutt");
