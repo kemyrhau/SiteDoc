@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { View, Text, Pressable, Modal, TextInput } from "react-native";
 import { TastaturScrollView } from "./TastaturScrollView";
 // eslint-disable-next-line no-restricted-imports -- pageSheet — samme mønster som SplittRadModal (simulator-målt 2026-08-31).
@@ -177,7 +177,9 @@ export function ReiseKort({
   const [valg, setValgRaa] = useState<ReiseKortValg | null>(start ? { type: start.retning } : null);
   // O22 + funn 1: arbeiderens tider og føringsvalg — nullstilles når retningen byttes.
   const [manuell, setManuell] = useState<ReiseKortManuellValg>(
-    start ? { startTid: start.startTid, sluttTid: start.sluttTid, kategoriValg: start.kategoriValg } : TOMT_MANUELL_VALG,
+    start
+      ? { startTid: start.startTid, sluttTid: start.sluttTid, kategoriValg: start.kategoriValg, fasteTider: true }
+      : TOMT_MANUELL_VALG,
   );
   // Feltregelen (Kenneth 2026-12-08): feltene arbeideren har rørt, i rekkefølge (`reiseFeltEndret`).
   const [feltRekke, setFeltRekke] = useState<ReiseFelt[]>([]);
@@ -210,6 +212,13 @@ export function ReiseKort({
   });
 
   const { overforingValg, aktivtValg, resultat, oppmotestedNavn } = reise;
+  // FASIT Kenneth 2026-12-07 («… alt inne i rammen»), også uten kjøretid: flyttet `løsReiseKort`
+  // reisen inn i (eller ut av) rammen, tar feltene de flyttede tidene — ellers regner neste retting
+  // fra de gamle (06:56–07:00). Etter synken flytter ikke resolveren mer (tidene står på kanten).
+  const { flyttetTilRamme, fraTid: flyttetFra, tilTid: flyttetTil } = resultat;
+  useEffect(() => {
+    if (flyttetTilRamme) setManuell((m) => ({ ...m, startTid: flyttetFra, sluttTid: flyttetTil }));
+  }, [flyttetTilRamme, flyttetFra, flyttetTil]);
 
   const erOverforing = aktivtValg.type === "overforing";
   const erKontor = aktivtValg.type === "kontor";

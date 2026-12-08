@@ -254,6 +254,11 @@ export interface ReiseKortInput {
   /** O1 TILLEGG: arbeiderens valg reisetid/arbeidstid. Utelatt = regelen. */
   kategoriValg?: ReiseKategori | null;
   /**
+   * En lagret reise som åpnes igjen (mobil): tidene står og flyttes aldri inn i/ut av rammen
+   * (`flyttetTilRamme`). Utelatt/false = ny reise.
+   */
+  fasteTider?: boolean;
+  /**
    * O12 (vedtak-timer-web.md § Reisevinduet pkt 14): web-vinduet. Mangler firmaets kjøretid
    * (eller kortet har ingen byggeplass), sperres ikke kortet: tidspunktet som henger på arbeidet
    * fylles ut, og arbeideren skriver det andre (`startTid`/`sluttTid`). Utelatt/false = som før
@@ -308,6 +313,13 @@ export interface ReiseKortResultat {
    * «bak» = del 1 dagen før. Se `delVedMidnatt`.
    */
   deles?: MidnattVei;
+  /**
+   * Uten kjøretid (ordre 2026-12-08, FASIT Kenneth 2026-12-07 «… alt inne i rammen»): satt når
+   * reisen hang på arbeidets kant fra feil side og ble flyttet etter føringsmåten (arbeidstid →
+   * inne i rammen, reisetid → før/etter arbeidet). `fraTid`/`tilTid` er da de flyttede tidene;
+   * kalleren setter feltene sine til dem. Ellers utelatt.
+   */
+  flyttetTilRamme?: true;
 }
 
 /** "HH:MM" → minutter etter midnatt; null ved ugyldig format. */
@@ -850,8 +862,28 @@ function løsReiseKortUtenKjoretid(
     standardLonnsartId: k.standardLonnsartId,
     kategoriValg: k.kategoriValg,
   });
+  // FASIT Kenneth 2026-12-07 («… alt inne i rammen»), også uten kjøretid (ordre 2026-12-08): når den
+  // skrevne tiden føres som arbeidstid, ligger reisen inne i rammen — tur fra `dagStart`, retur fram
+  // til `dagSlutt`; føres den som reisetid, ligger den før/etter arbeidet. Bare en reise som henger
+  // på arbeidets kant fra feil side flyttes (forslaget Slutt = `dagStart` + «4 min» ga 06:56–07:00).
+  // Andre skrevne tider står. Varigheten og klassifiseringen er uendret.
+  const iRamme = klassifisering.kategori === "arbeidstid";
+  const naarEtter: ReiseKortNaar =
+    k.naar ?? (iRamme ? "iRamme" : k.retning === "tur" ? "forArbeid" : "etterArbeid");
+  const kant = klokkeTilMin(k.retning === "tur" ? k.dagStart : k.dagSlutt);
+  const varighet = til - fra;
+  let flyttet: { fra: number; til: number } | null = null;
+  if (kant != null && !deles && !k.fasteTider && varighet > 0) {
+    if (k.retning === "tur" && naarEtter === "iRamme" && til === kant) flyttet = { fra: kant, til: kant + varighet };
+    else if (k.retning === "tur" && naarEtter === "forArbeid" && fra === kant) flyttet = { fra: kant - varighet, til: kant };
+    else if (k.retning === "retur" && naarEtter === "iRamme" && fra === kant) flyttet = { fra: kant - varighet, til: kant };
+    else if (k.retning === "retur" && naarEtter === "etterArbeid" && til === kant) flyttet = { fra: kant, til: kant + varighet };
+    if (flyttet && (flyttet.fra < 0 || flyttet.til > DOGN_MIN)) flyttet = null;
+  }
   return {
     ...basis,
+    ...(flyttet ? { fraTid: minTilKlokke(flyttet.fra), tilTid: minTilKlokke(flyttet.til), flyttetTilRamme: true as const } : {}),
+    naar: naarEtter,
     timer,
     klassifisering,
     spor: tilManuellReiseSpor(klassifisering, oppmotestedId, k.retning === "tur" ? "ut" : "retur", null),

@@ -89,6 +89,7 @@ import {
 } from "../../src/utils/bekreftDag";
 import {
   arbeidFraTil,
+  toppStartIso,
   rettDatoEndring,
   datoerMedUgyldigFraTil,
   flyttPerDato,
@@ -1345,6 +1346,8 @@ export default function BekreftDagSkjerm() {
   // DEL 5 d-tillegg: hver dato med timer blir et eget prosjektkort (egen sedel, egen rad).
   const kortPrDato = forslag.datoer.filter((d) => !d.blokkert && d.rader.length > 0).length;
   const startIso = forsteDag?.segmentStartIso ?? dag?.startAt ?? "";
+  // Pkt 3a (2026-12-08): toppens start regnes av radene — en fjernet reise står ikke igjen der.
+  const toppStart = forsteDag ? toppStartIso(forsteDag) : startIso;
   const slutt = visSluttTid(startIso, sisteDag?.segmentSluttIso ?? effSluttIso ?? startIso);
   const sluttTekst = slutt.dato ? `${kortDato(slutt.dato)} ${slutt.tid}` : slutt.tid;
   const flyttSlutt = (stegMin: number) => {
@@ -1479,7 +1482,7 @@ export default function BekreftDagSkjerm() {
           <Text className="text-sm font-semibold text-gray-900">
             {t("timer.bekreftDag.topplinje", {
               dato: forsteDag?.dato ?? "",
-              start: tilHHMM(startIso),
+              start: tilHHMM(toppStart),
               slutt: sluttTekst,
               sum: formatTimer(sum),
             })}

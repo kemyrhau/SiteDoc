@@ -478,6 +478,15 @@ export function ReiseKort({
     annetSted: erAnnetSted && !redigering ? { ...(annetFraId !== undefined ? { fraOppmotestedId: annetFraId } : {}), sted: annetSted } : null,
   });
   const { aktivtValg, resultat, regelStatus } = reise;
+  // FASIT Kenneth 2026-12-07 («… alt inne i rammen»), også uten kjøretid: flyttet `løsReiseKort`
+  // reisen inn i (eller ut av) rammen, tar feltene de flyttede tidene — feltene viser `rettetStart`
+  // først. Etter synken flytter ikke resolveren mer. En lagret reise (redigering) bruker ikke resultatet.
+  const { flyttetTilRamme, fraTid: flyttetFra, tilTid: flyttetTil } = resultat;
+  useEffect(() => {
+    if (!flyttetTilRamme || redigering) return;
+    setRettetStart(flyttetFra);
+    setRettetSlutt(flyttetTil);
+  }, [flyttetTilRamme, flyttetFra, flyttetTil, redigering]);
   const { kontorOppsett, kontorKall, kontorKonflikt, apenOverforing, bytte, gjeldende, dagensKontorId, valgtKontor } = reise;
   const erKontorValg = aktivtValg.type === "kontor";
   // O16 pkt 4: «Til annet oppmøtested» legges før dagens første arbeid (hjemreisen til fast: etter siste).

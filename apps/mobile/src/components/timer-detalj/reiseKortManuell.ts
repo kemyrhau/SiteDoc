@@ -16,6 +16,8 @@ export type ReiseKortManuellValg = {
   sluttTid: string | null;
   /** km-firma: avhuket «Reisen er mer enn …» → reisetid; ellers firmaets under-type. */
   kategoriValg: ReiseKategori | null;
+  /** Lagret reise som åpnes igjen: tidene flyttes ikke inn i/ut av rammen (`flyttetTilRamme`). */
+  fasteTider?: boolean;
 };
 
 export const TOMT_MANUELL_VALG: ReiseKortManuellValg = { startTid: null, sluttTid: null, kategoriValg: null };
@@ -31,7 +33,12 @@ export function manuellReiseInput(
   _oppmote: OppmoteResultat,
   valg: ReiseKortManuellValg,
 ): Partial<ReiseKortManuellValg> {
-  return { startTid: valg.startTid, sluttTid: valg.sluttTid, kategoriValg: valg.kategoriValg };
+  return {
+    startTid: valg.startTid,
+    sluttTid: valg.sluttTid,
+    kategoriValg: valg.kategoriValg,
+    ...(valg.fasteTider ? { fasteTider: true } : {}),
+  };
 }
 
 /** O22: kortet er i manuell modus (tidsfelt + blå hint). */
