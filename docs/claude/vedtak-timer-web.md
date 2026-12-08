@@ -333,6 +333,12 @@ Svar på avvik mellom [mobil-timeforing-plan.md](mobil-timeforing-plan.md) og we
     Kenneth 2026-12-06: «Ja, fjern den», svar på: «Skal «Velg byggeplass» bort fra den blå toppboksen på telefonen når dagen ikke har prosjekt?»
     🟡 Bestilt hos w5 (`fix/mobil-synk-status`), ikke bygget. I dag står byggeplasslinja i toppboksen alltid (`apps/mobile/app/timer/[id].tsx`, kommentaren «L1 / B6 sedel-nivå: blå topp-oversikt», teksten `timer.byggeplass.velg` når ingen byggeplass er valgt).
 
+## Dagssummen
+
+1. Dagssummen regnes fra minuttene på radene som har Fra og Til, og avrundes én gang: 450 min vises som 7,50 t, ikke 7,49 t. Rader uten klokkeslett bruker timer som før. Bare visningen endres (banneret, Send dagen-linja og kortet, på web og telefon), ikke lønnsgrunnlaget.
+    Kenneth 2026-12-08 «Ja» (Venter på deg 19:32) til: «Summen regnes fra minuttene på radene som har fra/til, og avrundes én gang: dagen viser 7,50 t. Rader uten klokkeslett bruker timer som før. Bare visningen endres (banner, Send dagen-linja, kortet, web og telefon), ikke lønnsgrunnlaget.»
+    🟡 Vedtatt, ikke bygget. I dag legger `arbeidOgReise` (`packages/shared/src/utils/reiseSkille.ts`) sammen radenes avrundede `timer` (7,33 + 0,08 + 0,08 = 7,49 for 450 min). Den brukes av web `apps/web/src/app/dashbord/timer/[id]/page.tsx` og telefonens `apps/mobile/app/timer/[id].tsx`, `ProsjektGruppe.tsx` og `ProsjektkortSamleside.tsx`.
+
 ## Del opp
 
 1. «Del opp» deler tid og maskin. Reisen fordeles etter tid: utreisen hører til første del og hjemreisen til siste del; en reise uten retning går til første del når den starter før første del, ellers til siste. Vare, tillegg og utlegg blir i kort A, og arbeideren flytter dem selv (Kenneth 2026-12-01, runde 23 funn 10 i `timer.md`); et utlegg flyttes helt (Dagskort-modus punkt 9).
