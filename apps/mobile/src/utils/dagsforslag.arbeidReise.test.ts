@@ -167,7 +167,11 @@ describe("Bekreft dag — reise under terskel inne i rammen", () => {
     const d = lagreVeien(reise("07:00", "07:05", "ut"), "ut", { [DATO]: { arbeidFra: "07:10", arbeidTil: "15:10" } });
     expect(d.kjedeKonflikt ?? null).toBeNull();
     expect(arbeidRader(d).map((x) => x.fraTid).sort()[0]).toBe("07:10");
-    expect(arbeidRader(d).map((x) => x.tilTid).sort().at(-1)).toBe("15:10");
+    // ORDRE 2026-12-08: turen bruker 5 min av normen → 15:05–15:10 er overtid. Fiksturen har ingen
+    // overtidsart, så linja står i «Velg lønnsart» (`linjerUtenLonnsart`) — kanten er 15:10 likevel.
+    const tilTider = [...arbeidRader(d).map((x) => x.tilTid), ...(d.linjerUtenLonnsart ?? []).map((x) => x.tilTid)];
+    expect(tilTider.sort().at(-1)).toBe("15:10");
+    expect(d.linjerUtenLonnsart).toEqual([{ linje: "overtid", fraTid: "15:05", tilTid: "15:10", timer: 0.08 }]);
   });
 
   it("negativkontroll: uten kant (som før) sperrer kjeden med overlapp — rotårsaken", () => {
