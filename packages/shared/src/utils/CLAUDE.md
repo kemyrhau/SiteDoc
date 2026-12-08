@@ -363,6 +363,8 @@ Kenneth 2026-11-28 «Ja, begge». `foreslaDelOppFordeling` (maskin/vare forholds
 | `fordelPaaTimerad.ts` | `fordelPaaTimerad`, `botteNokkel`, `harInnhold` |
 | `kortMal.ts` | `KORT_RADER`, `KORT_RAD_NOKKEL`, `KortLinjeAv`, `kortLinjerPerRad` |
 
+`dagensRammeVisning(rader, fallback)` (`pauseBeregning.ts`, 🟡 `fix/mobil-ramme-reise`): «Dagens ramme» som webens `rammeVisning` — fra–til av alle radene med tid (også reise), ellers `fallback` (sedelens lagrede ramme). Mobilens dagsoversikt bruker den. Fasit: `dagensRammeVisning.test.ts`.
+
 ### Dagssum fra minutter (`timerFraMinutter.ts`, Kenneth 2026-12-08)
 
 `timerFraMinutter(rad)` → radens timer regnet av (til − fra − pause)/60 (over midnatt + 24 t), uten avrunding; uten fra/til, uten kjent `pauseMin` eller med avvik mot lagret `timer` over 0,01 t → lagret `timer`. Bare visning: `arbeidOgReiseVisning` (`reiseSkille.ts`), `beregnKortSummer`, `sumIDag`, `sumlinjeMotNorm` (`prosjektkort.ts`). `arbeidOgReise`/`arbeidUtenReise` (lønn, attestering, maskinregelen) bruker lagret `timer`. Fasit: `timerFraMinutter.test.ts`. Detaljer: `docs/claude/timer.md` § Dagssum fra minutter.

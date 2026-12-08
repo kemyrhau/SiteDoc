@@ -92,6 +92,12 @@ export function anvendDagsforslag(
      * arvet A. Utelatt (GPS-veien) = som før.
      */
     utenByggeplassValgt?: boolean;
+    /**
+     * ORDRE 2026-12-08 pkt 3b: manuell Bekreft dag («+», «+ Nytt prosjektkort») — arbeideren
+     * førte dagen selv, så sedelen er ikke «fylt ut automatisk» (`autoGenerert` false).
+     * Utelatt (GPS-veien) = automatisk, som før.
+     */
+    manuell?: boolean;
   },
   /**
    * L3-D + PRESISERING TILLEGG: maskin og varer pr. arbeidsrad fra bekreft-dag
@@ -201,7 +207,7 @@ export function anvendDagsforslag(
       startAt: d.segmentStartIso,
       endAt: d.segmentSluttIso,
       pauseMin: d.pauseMin,
-      autoGenerert: true,
+      autoGenerert: !ctx.manuell,
       deltVedMidnatt: d.deltVedMidnatt,
       sluttTidKilde: d.sluttTidKilde,
       // B5: norm-kilde/-snapshot skrives på NY draft (sedel-nivå); eksisterende

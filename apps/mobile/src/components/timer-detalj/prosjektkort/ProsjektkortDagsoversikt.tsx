@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { randomUUID } from "expo-crypto";
 import {
   beregnJobbMaskinBrudd,
+  dagensRammeVisning,
   byggNormtakBruddLinje,
   maskinKreverTimerad,
   timerFraMinutter,
@@ -350,6 +351,12 @@ export function ProsjektkortDagsoversikt({
     }
     return ut;
   }, [kort, oversiktTimer, oversiktMaskin, varer, harEquipmentCache, varelagerProsjekter, sedelKontekst, utenId, arbeidReiseIder]);
+  // Dagens ramme som web (Kenneth 2026-12-07 «… alt inne i rammen»): fra–til av alle dagens rader
+  // med tid, også reise under terskel ført som arbeidstid; uten rader med tid står sedelens ramme.
+  const visRamme = dagensRammeVisning(
+    timerRader.filter((r) => r.attestertStatus !== "erstattet"),
+    ramme,
+  );
   // Dagssum fra minutter (Kenneth 2026-12-08): bare visning, avrundes én gang i `formaterTimer`.
   const reiseSum = oversiktTimer.filter((r) => r.erReise).reduce((a, r) => a + timerFraMinutter(r), 0);
   const arbeidReiseSum = oversiktTimer
@@ -1067,8 +1074,8 @@ export function ProsjektkortDagsoversikt({
               <Text className="text-sm text-gray-500" style={{ fontVariant: ["tabular-nums"] }}>
                 {t("timer.dagsoversikt.normRamme", {
                   norm: normTimer != null ? formaterTimer(normTimer) : "–",
-                  fra: ramme.fra,
-                  til: ramme.til,
+                  fra: visRamme.fra,
+                  til: visRamme.til,
                   pause: ramme.pauseMin,
                 })}
               </Text>

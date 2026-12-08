@@ -287,7 +287,8 @@ export function bekreftDag(
   if (sendtUnderveis.length > 0) {
     return { handling: { type: "datoSendtUnderveis", datoer: sendtUnderveis }, resultat: null };
   }
-  const resultat = anvendDagsforslag(db, forslag, ctx, tillegg, lonnUtlegg);
+  // Pkt 3b (2026-12-08): uten arbeidsdag er dagen ført manuelt — ikke «fylt ut automatisk».
+  const resultat = anvendDagsforslag(db, forslag, { ...ctx, manuell: ctx.arbeidsdagId === null }, tillegg, lonnUtlegg);
   // RETUR (Kontrollør M3): alle datoer ble sendt mellom forslag og Bekreft →
   // ingen åpen sedel, linjene ble ikke skrevet. Da ble heller ingen timer skrevet
   // (`forsteLagredeSheetId` settes ved første lagrede dato). Samme stopp som
