@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { rundeSchema, type Runde } from "../schema";
 import { kladdNøkkel, Testpanel } from "../Testpanel";
@@ -130,7 +130,9 @@ describe("VAKTTEST 2026-12-02 — bla frem og tilbake i stegene", () => {
       JSON.stringify({ vurdering: "avvik", merknad: "Halvskrevet", forbedring: "" }),
     );
     render(<Testpanel />);
-    expect(((await screen.findByLabelText("Merknad")) as HTMLTextAreaElement).value).toBe("Halvskrevet");
+    // CI-ustabil under last (2026-12-08): feltet kan vises før kladden er lest inn — vent på verdien.
+    const merknad = (await screen.findByLabelText("Merknad")) as HTMLTextAreaElement;
+    await waitFor(() => expect(merknad.value).toBe("Halvskrevet"));
 
     await klikk("Forrige steg");
     await klikk("Forrige steg");

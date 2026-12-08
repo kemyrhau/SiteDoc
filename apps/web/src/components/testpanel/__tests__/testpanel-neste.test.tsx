@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Runde } from "../schema";
 import { Testpanel } from "../Testpanel";
 
@@ -37,6 +37,28 @@ async function vis(status: "venter_agent" | "venter_kenneth") {
 }
 
 const neste = () => screen.getByRole("button", { name: "Neste" });
+
+// CI (2026-12-08): kladden lagres pr. runde, hash og steg i localStorage. På Node 20 (CI) virker
+// jsdom-ens lagring og lever mellom testene i fila — «Feil tekst» fra Avvik-testen lekket inn i
+// POST-testen. Lokalt (Node 25) er `localStorage` uten metoder, så det ble aldri sett. Fersk
+// minnelagring pr. test gir samme svar lokalt og i CI (som `testpanel-kladd.test.tsx`).
+function minneLagring(): Storage {
+  const m = new Map<string, string>();
+  return {
+    get length() {
+      return m.size;
+    },
+    clear: () => m.clear(),
+    getItem: (k) => m.get(k) ?? null,
+    key: (i) => [...m.keys()][i] ?? null,
+    removeItem: (k) => void m.delete(k),
+    setItem: (k, v) => void m.set(k, String(v)),
+  };
+}
+
+beforeEach(() => {
+  vi.stubGlobal("localStorage", minneLagring());
+});
 
 afterEach(() => {
   cleanup();
