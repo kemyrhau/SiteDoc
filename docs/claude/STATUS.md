@@ -12,6 +12,7 @@
 > - Hvis ingen av delene: kort fri beskrivelse (eller tom)
 
 **Sist oppdatert:** 2026-12-08
+- 2026-12-08 — **Vedtak: pkt 8 presisert etter Q2** (følge av Kenneth 2026-12-08; orkestrator-ordre). `vedtak-timer-web.md` § Reisevinduet pkt 8: «inne i rammen» gjelder forslaget for ny tur; byttet tur beholder tidene. Tellinger uendret.
 - 2026-12-08 — **Vedtak: reisevinduet Q1 og Q2** (Kenneth 2026-12-08; orkestrator-ordre). `vedtak-timer-web.md` § Reisevinduet pkt 5 (antall etter begge klokker: klokka rettet sist står, ❓ fjernet) og pkt 7 (bytte av føringsmåte rører ikke tidene). 🟡 ikke bygget. Tellinger uendret.
 - 2026-12-08 — **Vedtak: pkt 27 og 29 uten jobb i kortet / i retting følger ny pkt 5** (følge av Kenneth 2026-12-08; orkestrator-ordre). `vedtak-timer-web.md` § Reisevinduet: «står Slutt som før» / «er det som før» erstattet med pkt 5-regelen. Tellinger uendret.
 - 2026-12-08 — **Vedtak: pkt 27-parentesen følger ny pkt 5** (følge av Kenneth 2026-12-08; orkestrator-ordre). `vedtak-timer-web.md` § Reisevinduet pkt 27: Start før jobben gir punkt 5 (Slutt regnes), ikke «punkt 6 (Slutt står)». Tellinger uendret.
