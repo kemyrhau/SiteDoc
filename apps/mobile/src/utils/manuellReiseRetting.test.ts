@@ -49,7 +49,8 @@ describe("V1 — rettet tid festes i Bekreft dag", () => {
     const kort = fs.readFileSync(path.join(__dirname, "../components/timer-detalj/ReiseKort.tsx"), "utf8");
     expect(kort).toContain("tidRettet: reiseKortTidRettet(vanligTur, manuell),");
     const bekreft = fs.readFileSync(path.join(__dirname, "../../app/timer/bekreft-dag.tsx"), "utf8");
-    expect(bekreft).toContain("lagreManuellReise(x, { indeks, reise: ny, tidRettet: l.tidRettet, dato })");
+    // Endret av vedtak Kenneth 2026-12-08 (reise under terskel): kallet bærer også kantflytten (simulator steg 1).
+    expect(bekreft).toContain("lagreManuellReise(x, { indeks, reise: ny, tidRettet: l.tidRettet, dato, kant })");
   });
 });
 

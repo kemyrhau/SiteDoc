@@ -43,7 +43,8 @@ describe("Funn 1 — reisetiden kan rettes på mobil som på web", () => {
     expect(bekreft).toContain("onPress={() => setRedigerReiseIndeks(i)}");
     expect(bekreft).toContain("start={redigerReiseIndeks != null ? reiseKortStartFor(redigerReiseIndeks) : undefined}");
     // Rettet tid festes i reisekjeden under reisens nøkkel (RETUR: ren funksjon, testet i `manuellReiseRetting.test.ts`).
-    expect(bekreft).toContain("lagreManuellReise(x, { indeks, reise: ny, tidRettet: l.tidRettet, dato })");
+    // Endret av vedtak Kenneth 2026-12-08 (reise under terskel): kallet bærer også kantflytten (simulator steg 1).
+    expect(bekreft).toContain("lagreManuellReise(x, { indeks, reise: ny, tidRettet: l.tidRettet, dato, kant })");
   });
 
   // Endret av vedtak Kenneth 2026-12-08 (reise under terskel): nøklene kortet nå bruker.

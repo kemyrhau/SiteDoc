@@ -1941,7 +1941,10 @@ export default function BekreftDagSkjerm() {
                   };
                   const dato = (indeks != null ? reiseDato(indeks) : null) ?? forsteDag.dato;
                   // Funn 1: rettet Start/Slutt festes i reisekjeden, ellers legger kjeden reisen selv.
-                  setRetting((x) => lagreManuellReise(x, { indeks, reise: ny, tidRettet: l.tidRettet, dato }));
+                  // Simulator steg 1 (2026-12-08): rettet arbeid viker for reisen inne i jobben (kantflytt).
+                  const kantDag = forslag.datoer.find((d) => d.dato === dato);
+                  const kant = l.kantRetning && kantDag ? { retning: l.kantRetning, arbeid: arbeidFraTil(kantDag) } : null;
+                  setRetting((x) => lagreManuellReise(x, { indeks, reise: ny, tidRettet: l.tidRettet, dato, kant }));
                   setReiseModalApen(false);
                   setRedigerReiseIndeks(null);
                 }}

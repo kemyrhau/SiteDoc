@@ -15,7 +15,7 @@ import { formaterTimer } from "../../../lib/tallformat";
 import { TimerRadModal } from "../TimerSeksjon";
 import { SplittRadModal } from "../SplittRadModal";
 import { ReiseKort, type ReiseKortLagring } from "../ReiseKort";
-import { erReiseMerket, lokalKantFlytt } from "../reiseArbeidstid";
+import { aapnesIReiseKort, erReiseMerket, lokalKantFlytt, reiseKortStartFraRad } from "../reiseArbeidstid";
 import { leggTilTimerRad, oppdaterTimerRad, fjernTimerRad, type RadKontekst } from "./radLagring";
 import type { Sedel, TimerRad } from "../../../types/timer-detalj";
 
@@ -55,8 +55,9 @@ export function DagSeksjon({
   const k: RadKontekst = { sheetId, organizationId: sedel.organizationId };
   const [reiseModal, setReiseModal] = useState<{ rad: TimerRad | null; fokus?: boolean } | null>(null);
   const [splitt, setSplitt] = useState<TimerRad | null>(null);
-  // Reise under terskel (Kenneth 2026-12-08): pennen på en arbeidstid-reise åpner reisevinduet.
-  const [arbeidReise, setArbeidReise] = useState<TimerRad | null>(null);
+  // Reise under terskel (Kenneth 2026-12-08) + simulator steg 4: en lagret reise (reisetid eller
+  // arbeidstid-reise) åpner reisevinduet med «Føres som» (`aapnesIReiseKort`).
+  const [redigerReise, setRedigerReise] = useState<TimerRad | null>(null);
 
   // Ordre (6): «+ Reise» følger den delte resolveren — skjult ved 0 eller ≥2
   // kandidater uten eksplisitt valg. Ny rad får lønnsarten låst.
@@ -189,7 +190,7 @@ export function DagSeksjon({
       l.arbeidReiseRetning,
     );
     setReiseModal(null);
-    setArbeidReise(null);
+    setRedigerReise(null);
     onEndret();
   }
 
@@ -213,7 +214,7 @@ export function DagSeksjon({
           <Pressable
             key={r.id}
             disabled={!redigerbar}
-            onPress={() => (r.arbeidReiseRetning != null && !erReise(r) ? setArbeidReise(r) : setReiseModal({ rad: r }))}
+            onPress={() => (aapnesIReiseKort({ ...r, erReise: erReise(r) }) ? setRedigerReise(r) : setReiseModal({ rad: r }))}
             className="min-h-[44px] flex-row items-center gap-3 border-b border-gray-100 px-4 py-2 active:bg-gray-50"
           >
             <Text className="w-16 text-sm text-gray-500">
@@ -259,7 +260,8 @@ export function DagSeksjon({
       </View>
 
       {/* POST (13) L2 § 7 C: NY reise-rad → reise-kortet (Tur/Retur/overføring).
-          Eksisterende reise-rad redigeres fortsatt i TimerRadModal. */}
+          Lagret reise åpnes i reisevinduet (`redigerReise`); overføring, attestert rad og
+          «Hva gjorde du?»-fokus (runde 45) går til TimerRadModal. */}
       {reiseModal && !reiseModal.rad && (
         <ReiseKort
           organizationId={sedel.organizationId}
@@ -281,29 +283,33 @@ export function DagSeksjon({
         />
       )}
 
-      {arbeidReise && (
+      {redigerReise && (
         <ReiseKort
           organizationId={sedel.organizationId}
           userId={sedel.userId}
           dato={sedel.dato}
-          projectId={arbeidReise.projectId ?? forslagProsjekt}
+          projectId={redigerReise.projectId ?? forslagProsjekt}
           sedelByggeplassId={sedel.byggeplassId ?? null}
-          aktivitetId={arbeidReise.aktivitetId ?? sedel.aktivitetId}
+          aktivitetId={redigerReise.aktivitetId ?? sedel.aktivitetId}
           dagsrader={timerRader
-            .filter((r) => r.id !== arbeidReise.id)
+            .filter((r) => r.id !== redigerReise.id)
             .map((r) => ({ fraTid: r.fraTid, tilTid: r.tilTid, erReise: erReise(r), erOverforing: r.reiseKilde === "overforing" }))}
           resolverLonnsartId={reiseKnappLonnsartId}
           medOverforing={false}
-          start={{
-            retning: arbeidReise.arbeidReiseRetning === "retur" ? "retur" : "tur",
-            startTid: arbeidReise.fraTid,
-            sluttTid: arbeidReise.tilTid,
-            kategoriValg: "arbeidstid",
-            byggeplassId: arbeidReise.byggeplassId ?? null,
-            externalCostObjectId: arbeidReise.externalCostObjectId ?? null,
+          start={reiseKortStartFraRad({ ...redigerReise, erReise: erReise(redigerReise) })}
+          handlinger={{
+            onDelOpp: () => {
+              setSplitt(redigerReise);
+              setRedigerReise(null);
+            },
+            onSlett: () => {
+              fjernTimerRad(db(), k, redigerReise.id);
+              setRedigerReise(null);
+              onEndret();
+            },
           }}
-          onLagre={(l) => lagreReise(l, arbeidReise)}
-          onLukk={() => setArbeidReise(null)}
+          onLagre={(l) => lagreReise(l, redigerReise)}
+          onLukk={() => setRedigerReise(null)}
         />
       )}
 

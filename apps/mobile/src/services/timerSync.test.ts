@@ -917,6 +917,53 @@ describe("V19.9-B — versjonssjekk pr. rad (§ 9.6 test 10 + 11)", () => {
     expect(hoppet?.sistEndretLokalt).not.toBe(1000);
   });
 
+  // Kontrollør RETUR V2 (mutant MB3, reise under terskel Kenneth 2026-12-08): hoppet-speilet tar med
+  // serverens reisemerke — «Telefonen får et nytt felt lokalt», synk begge veier.
+  it("🔴 V2: hoppet rad med merket «retur» fra serveren → lokal rad bærer «retur»", async () => {
+    seedSedel({ id: "sheet-v4", dato: "2026-10-05", status: "draft", syncStatus: "pending" });
+    seedTimerRad("rad-hoppet-ar", "sheet-v4", 0.07, { serverVersjon: "V_hoppet", sistEndretLokalt: 1000 });
+    const { klient } = lagKlientFanger(
+      [
+        {
+          clientUuid: "sheet-v4",
+          resultat: "ok",
+          serverData: {
+            id: "sheet-v4",
+            status: "draft",
+            lederKommentar: null,
+            attestertVed: null,
+            updatedAt: "2026-10-06T10:00:00.000Z",
+            rader: [],
+            hoppetOver: ["rad-hoppet-ar"],
+          },
+        } as unknown as PushResultat,
+      ],
+      tomtPull,
+      async () => ({
+        timer: [
+          {
+            id: "rad-hoppet-ar",
+            projectId: "p1",
+            lonnsartId: "l1",
+            aktivitetId: "a1",
+            timer: 0.07,
+            fraTid: "14:56",
+            tilTid: "15:00",
+            beskrivelse: null,
+            pauseMin: 0,
+            erReise: false,
+            arbeidReiseRetning: "retur",
+            updatedAt: "V_server_hoppet",
+          },
+        ],
+      }),
+    );
+    await syncTimer(klient, "u1");
+    const hoppet = timerRad("rad-hoppet-ar");
+    expect(hoppet?.serverVersjon).toBe("V_server_hoppet");
+    expect(hoppet?.arbeidReiseRetning).toBe("retur");
+  });
+
   // RETUR 1 vilkår 3 — henting feiler: de hoppede radene restemples til
   // sistEndretLokalt = naa (neste push → endretLokalt = false → R3), server_versjon
   // URØRT, og innholdet står (speiles på nytt ved neste ok med hoppetOver).

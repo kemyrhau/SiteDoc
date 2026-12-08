@@ -345,11 +345,29 @@ describe("syncTimer — arbeidReiseRetning (reise under terskel)", () => {
     expect(sendt()!.erReise).toBe(false);
   });
 
-  it("negativkontroll: vanlig arbeidsrad sender null (eksplisitt, ikke utelatt)", async () => {
+  // Endret av vedtak Kenneth 2026-12-08 (reise under terskel) — Kontrollør RETUR V1: en rad hentet
+  // før OTA har tom lokal kolonne; sendt `null` ville tatt bort webens merke. Tom verdi UTELATES
+  // (serverens lagrede verdi står), «ut»/«retur» sendes.
+  it("🔴 V1: tom lokal verdi utelates — verken null eller nøkkelen sendes", async () => {
     settArbeidReise();
     db().update(sheetTimerLocal).set({ arbeidReiseRetning: null }).where(eq(sheetTimerLocal.id, "row-reise")).run();
-    await syncTimer(lagKlient(pullSvar(arbeidRad({ arbeidReiseRetning: null }))), "u1");
-    expect(sendt()).toHaveProperty("arbeidReiseRetning", null);
+    await syncTimer(lagKlient(pullSvar(arbeidRad({ arbeidReiseRetning: "ut" }))), "u1");
+    expect(sendt()).toBeDefined();
+    expect(sendt()).not.toHaveProperty("arbeidReiseRetning");
+  });
+
+  it("🔴 V1: «retur» sendes", async () => {
+    settArbeidReise();
+    db().update(sheetTimerLocal).set({ arbeidReiseRetning: "retur" }).where(eq(sheetTimerLocal.id, "row-reise")).run();
+    await syncTimer(lagKlient(pullSvar(arbeidRad({ arbeidReiseRetning: "retur" }))), "u1");
+    expect(sendt()!.arbeidReiseRetning).toBe("retur");
+  });
+
+  it("V1: reise (erReise) utelater feltet", async () => {
+    seedMedSpor();
+    await syncTimer(lagKlient(pullSvar(serverReiseRad())), "u1");
+    expect(sendt()).toBeDefined();
+    expect(sendt()).not.toHaveProperty("arbeidReiseRetning");
   });
 
   it("pull skriver serverens merke lokalt («retur» fra web)", async () => {

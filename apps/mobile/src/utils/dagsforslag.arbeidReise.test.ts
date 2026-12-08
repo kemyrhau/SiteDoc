@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import type { ManuellReiseSpor } from "@sitedoc/shared";
 import { beregnDagsforslag, type BeregnDagsforslagInput, type DagsforslagManuellReise } from "./dagsforslag";
+import { arbeidFraTil } from "./fraTilRetting";
+import { lagreManuellReise } from "./manuellReiseRetting";
 
 /**
  * Reise under terskel i Bekreft dag (Kenneth 2026-12-08): «Reisen blir en egen rad med merket
@@ -130,5 +132,47 @@ describe("Bekreft dag — reise under terskel inne i rammen", () => {
     const reiseRad = rader.find((x) => x.erReise)!;
     expect([reiseRad.fraTid, reiseRad.tilTid]).toEqual(["07:00", "07:04"]);
     expect(rader.filter((x) => !x.erReise).map((x) => x.fraTid).sort()[0]).toBe("07:04");
+  });
+  // Kontrollør RETUR / simulator steg 1 (2026-12-08): «arbeidsraden sto igjen på 07:00–15:00 …
+  // «Bekreft og lagre» ble blokkert med «Reisene overlapper …»». Rotårsak: arbeideren hadde rettet
+  // Fra/Til (perDato.arbeidFra/arbeidTil) — rettet arbeid er fast punkt i kjeden og viket ikke.
+  // Vakten går lagringsveien i Bekreft dag: forslag → `arbeidFraTil` → `lagreManuellReise` (kant)
+  // → `beregnDagsforslag`.
+  const lagreVeien = (r: DagsforslagManuellReise, retning: "ut" | "retur", perDato: Record<string, { arbeidFra?: string; arbeidTil?: string }>) => {
+    const f0 = beregnDagsforslag({ ...input(), retting: { perDato } });
+    const retting = lagreManuellReise(
+      { perDato },
+      { indeks: null, reise: r, tidRettet: false, dato: DATO, kant: { retning, arbeid: arbeidFraTil(f0.datoer[0]!) } },
+    );
+    return beregnDagsforslag({ ...input(), retting }).datoer[0]!;
+  };
+  const arbeidRader = (d: { rader: { arbeidReiseRetning?: string | null; erReise: boolean; fraTid: string | null; tilTid: string | null }[] }) =>
+    d.rader.filter((x) => x.arbeidReiseRetning == null && !x.erReise);
+
+  it("🔴 steg 1: rettet arbeid 07:00–15:00 + reise 07:00–07:05 «ut» → arbeid 07:05–15:00, ingen overlapp", () => {
+    const d = lagreVeien(reise("07:00", "07:05", "ut"), "ut", { [DATO]: { arbeidFra: "07:00", arbeidTil: "15:00" } });
+    expect(d.kjedeKonflikt ?? null).toBeNull();
+    expect(arbeidRader(d).map((x) => x.fraTid).sort()[0]).toBe("07:05");
+    expect(arbeidRader(d).map((x) => x.tilTid).sort().at(-1)).toBe("15:00");
+  });
+
+  it("🔴 steg 1 speil: rettet arbeid 07:00–15:00 + reise 14:55–15:00 «retur» → arbeid til 14:55", () => {
+    const d = lagreVeien(reise("14:55", "15:00", "retur"), "retur", { [DATO]: { arbeidFra: "07:00", arbeidTil: "15:00" } });
+    expect(d.kjedeKonflikt ?? null).toBeNull();
+    expect(arbeidRader(d).map((x) => x.fraTid).sort()[0]).toBe("07:00");
+    expect(arbeidRader(d).map((x) => x.tilTid).sort().at(-1)).toBe("14:55");
+  });
+
+  it("negativkontroll: rettet arbeid 07:10–15:10 og reise 07:00–07:05 (før jobben) → arbeid står", () => {
+    const d = lagreVeien(reise("07:00", "07:05", "ut"), "ut", { [DATO]: { arbeidFra: "07:10", arbeidTil: "15:10" } });
+    expect(d.kjedeKonflikt ?? null).toBeNull();
+    expect(arbeidRader(d).map((x) => x.fraTid).sort()[0]).toBe("07:10");
+    expect(arbeidRader(d).map((x) => x.tilTid).sort().at(-1)).toBe("15:10");
+  });
+
+  it("negativkontroll: uten kant (som før) sperrer kjeden med overlapp — rotårsaken", () => {
+    const perDato = { [DATO]: { arbeidFra: "07:00", arbeidTil: "15:00" } };
+    const retting = lagreManuellReise({ perDato }, { indeks: null, reise: reise("07:00", "07:05", "ut"), tidRettet: false, dato: DATO });
+    expect(beregnDagsforslag({ ...input(), retting }).datoer[0]!.kjedeKonflikt).toBeTruthy();
   });
 });

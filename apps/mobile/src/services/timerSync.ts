@@ -1129,9 +1129,12 @@ async function kjorTimerSync(
               | "utledet"
               | "manuell"
               | null,
-            // Reise under terskel (Kenneth 2026-12-08): merket sendes alltid eksplisitt (null = vanlig
-            // arbeid). Serveren lar sendt verdi vinne; reise har aldri merket.
-            arbeidReiseRetning: (t.erReise ? null : (t.arbeidReiseRetning ?? null)) as "ut" | "retur" | null,
+            // Reise under terskel (Kenneth 2026-12-08) — Kontrollør RETUR V1: bare «ut»/«retur» sendes.
+            // Tom lokal kolonne (rad hentet før OTA) utelates, så serverens lagrede merke står; telefonen
+            // har ingen sti som tar bort et merke (bytte til Reisetid gir erReise, som serveren nuller).
+            ...(!t.erReise && (t.arbeidReiseRetning === "ut" || t.arbeidReiseRetning === "retur")
+              ? { arbeidReiseRetning: t.arbeidReiseRetning as "ut" | "retur" }
+              : {}),
             // V19.9.1/2 (B'-3): radversjonen telefonen fikk ved pull/push-`ok`
             // (null = ukjent, eldre/pending rad → server bruker innholdsregelen)
             // + om telefonen selv har rørt raden siden sist synk. `endretLokalt`:

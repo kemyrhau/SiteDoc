@@ -16,8 +16,10 @@ describe("reise under terskel — koblingen i skjermene", () => {
 
   it("🔴 DagSeksjon: arbeidstid-reisen står i reiselista og åpner reisevinduet", () => {
     expect(dag).toContain("timerRader.filter((r) => erReiseMerket(r, erReise(r)))");
-    expect(dag).toContain("r.arbeidReiseRetning != null && !erReise(r) ? setArbeidReise(r)");
-    expect(dag).toContain('kategoriValg: "arbeidstid"');
+    // Endret av vedtak Kenneth 2026-12-08 (reise under terskel): simulator steg 4 — all lagret reise
+    // (også reisetid) åpner reisevinduet; kategorien kommer fra raden (`reiseKortStartFraRad`).
+    expect(dag).toContain("aapnesIReiseKort({ ...r, erReise: erReise(r) }) ? setRedigerReise(r)");
+    expect(dag).toContain("start={reiseKortStartFraRad({ ...redigerReise, erReise: erReise(redigerReise) })}");
   });
 
   it("🔴 DagSeksjon: lagring flytter jobbens kant og skriver merket", () => {

@@ -65,6 +65,22 @@ describe("lokalKantFlytt — jobbens kant flyttes inne i rammen", () => {
     });
     expect(r).toMatchObject({ flytt: { radId: "jobb", tid: "07:06" } });
   });
+  // Kontrollør RETUR MB7 (2026-12-08): en merket reiserad (`arbeidReiseRetning` satt) er aldri jobb —
+  // verken når kanten velges her eller i `finnKantFlytt` (flagget `arbeidReise`).
+  it("🔴 MB7: merket rad tidligst på samme kort (06:50–07:00) er ikke jobbens kant → jobben flyttes til 07:05", () => {
+    const merket = jobb({ id: "merket", fraTid: "06:50", tilTid: "07:00", arbeidReiseRetning: "ut", timer: 0.17 });
+    const r = lokalKantFlytt({ reise: { fraTid: "07:00", tilTid: "07:05" }, retning: "ut", rader: [merket, jobb()] });
+    expect(r).toMatchObject({ flytt: { radId: "jobb", kant: "start", tid: "07:05" } });
+  });
+  it("🔴 MB7: merket rad tidligst på eget kort velges ikke som kant → jobben på sitt kort flyttes", () => {
+    const merket = jobb({ id: "merket", fraTid: "06:50", tilTid: "07:00", arbeidReiseRetning: "ut", kortId: "k2", timer: 0.17 });
+    const r = lokalKantFlytt({ reise: { fraTid: "07:00", tilTid: "07:05" }, retning: "ut", rader: [merket, jobb()] });
+    expect(r).toMatchObject({ kortId: "k1", flytt: { radId: "jobb", tid: "07:05" } });
+  });
+  it("MB7 negativkontroll: dag med bare en merket rad har ingen jobb → ingen flytt", () => {
+    const merket = jobb({ id: "merket", fraTid: "07:00", tilTid: "15:00", arbeidReiseRetning: "ut" });
+    expect(lokalKantFlytt({ reise: { fraTid: "07:00", tilTid: "07:05" }, retning: "ut", rader: [merket] })).toBeNull();
+  });
   it("negativkontroll: reise før jobben (06:56–07:00) flytter ingenting; reisetid-rad er ikke jobb", () => {
     expect(lokalKantFlytt({ reise: { fraTid: "06:56", tilTid: "07:00" }, retning: "ut", rader: [jobb()] })).toBeNull();
     expect(

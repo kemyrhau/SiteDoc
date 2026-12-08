@@ -120,3 +120,46 @@ export function kantRetningFor(a: {
   if (!a.reiseSpor?.erReise) return null;
   return a.reiseSpor.reiseRetning ?? (a.retning === "retur" ? "retur" : a.retning === "tur" ? "ut" : null);
 }
+
+/**
+ * Kontrollør RETUR / simulator steg 4 (2026-12-08), web pkt 17 / plan B4: en lagret reise (reisetid
+ * eller arbeidstid-reise) åpnes i reisevinduet med «Føres som», ikke i «Rediger timer-rad». Unntak:
+ * overføring (eget kort, lagres med periode) og attestert rad — de går som før til `TimerRadModal`.
+ */
+export function aapnesIReiseKort(r: {
+  erReise: boolean;
+  arbeidReiseRetning?: string | null;
+  reiseKilde?: string | null;
+  attestertStatus?: string | null;
+}): boolean {
+  if (r.reiseKilde === "overforing" || r.attestertStatus === "attestert") return false;
+  return r.erReise || r.arbeidReiseRetning != null;
+}
+
+/** Startvalgene når en lagret reise åpnes i reisevinduet: tidene står, føringsmåten er radens. */
+export function reiseKortStartFraRad(r: {
+  erReise: boolean;
+  arbeidReiseRetning?: string | null;
+  reiseRetning?: string | null;
+  fraTid: string | null;
+  tilTid: string | null;
+  byggeplassId?: string | null;
+  externalCostObjectId?: string | null;
+}): {
+  retning: "tur" | "retur";
+  startTid: string | null;
+  sluttTid: string | null;
+  kategoriValg: "reisetid" | "arbeidstid";
+  byggeplassId: string | null;
+  externalCostObjectId: string | null;
+} {
+  const retur = r.erReise ? r.reiseRetning === "retur" : r.arbeidReiseRetning === "retur";
+  return {
+    retning: retur ? "retur" : "tur",
+    startTid: r.fraTid,
+    sluttTid: r.tilTid,
+    kategoriValg: r.erReise ? "reisetid" : "arbeidstid",
+    byggeplassId: r.byggeplassId ?? null,
+    externalCostObjectId: r.externalCostObjectId ?? null,
+  };
+}

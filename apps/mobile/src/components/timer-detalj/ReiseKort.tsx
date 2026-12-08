@@ -29,6 +29,7 @@ import {
   type ReiseKortManuellValg,
 } from "./reiseKortManuell";
 import { arbeidReiseRetningFor, foresSomBytte, kantRetningFor } from "./reiseArbeidstid";
+import { RadHandlinger, type RadHandlingerProps } from "./prosjektkort/RadHandlinger";
 import { hentOrganizationSettingLokalt } from "../../services/organizationSettingKatalog";
 import { UnderprosjektVelgerModal } from "./TimerSeksjon";
 import { KnappMedForklaring } from "../KnappMedForklaring";
@@ -135,6 +136,7 @@ export function ReiseKort({
   medOverforing,
   skjulOverforingRetninger = [],
   start,
+  handlinger,
   onLagre,
   onLukk,
 }: {
@@ -154,6 +156,8 @@ export function ReiseKort({
   skjulOverforingRetninger?: ReadonlyArray<"ut" | "retur">;
   /** Funn 1: åpne en ført reise (Bekreft dag) i stedet for en ny. */
   start?: ReiseKortStart;
+  /** Simulator steg 4 (2026-12-08): lagret reise i prosjektkortet — «Del opp» / «Slett» som i timer-raden. */
+  handlinger?: RadHandlingerProps;
   onLagre: (l: ReiseKortLagring) => void;
   onLukk: () => void;
 }) {
@@ -609,6 +613,7 @@ export function ReiseKort({
               <Text className="text-sm font-semibold text-white">{t("handling.lagre")}</Text>
             </Pressable>
           </KnappMedForklaring>
+          {handlinger ? <RadHandlinger handlinger={handlinger} /> : null}
         </TastaturScrollView>
         {visEcoVelger && (
           <UnderprosjektVelgerModal
