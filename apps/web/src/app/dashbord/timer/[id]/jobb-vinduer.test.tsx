@@ -1230,3 +1230,71 @@ describe("VAKTTEST 2026-11-26 (Kenneth: «alt fungerer såvidt jeg kan se», run
     expect(dialog.querySelector("form")!.checkValidity()).toBe(true);
   });
 });
+
+// RETUR 6 V2 (Kontrollør RE-GATE 4, 2026-12-08). FASIT Q2 (Kenneth 2026-12-08): «… den blir stående
+// 07:00–07:04, og jobben står på 07:04.» + R4: en reise ført som arbeidstid er ingen skjemalinje.
+// Jobben (`sheetTimerId`, `fra`, `til`) regnes av jobbens egne arbeidsrader — ikke turen/hjemturen.
+describe("RETUR 6 V2 — reise ført som arbeidstid er ikke jobbens arbeidsrad", () => {
+  afterEach(cleanup);
+
+  const reise = (id: string, fraTid: string, tilTid: string, retning: "ut" | "retur") => ({
+    ...DAG7_SEDEL.timer[1]!,
+    id,
+    fraTid,
+    tilTid,
+    timer: "0.07",
+    beskrivelse: null,
+    arbeidReiseRetning: retning,
+    byggeplassId: "b1",
+    createdAt: "2026-11-20T16:30:00.000Z",
+  });
+
+  function rendreMedReise(...ekstra: ReturnType<typeof reise>[]) {
+    rendre();
+    const r2 = { ...DAG7_SEDEL.timer[1]!, byggeplassId: "b1" };
+    h.data["timer.dagsseddel.hentMedId"] = { ...DAG7_SEDEL, timer: [DAG7_SEDEL.timer[0]!, r2, ...ekstra] };
+    cleanup();
+    return render(<Side />);
+  }
+
+  function delOppTekst(): string {
+    const kort = screen.getAllByRole("button").find((b) => b.textContent?.includes("TILL-001"));
+    fireEvent.click(kort!);
+    const lenke = document.querySelector("[data-del-opp-knapp]") as HTMLElement;
+    expect(lenke).not.toBeNull();
+    fireEvent.click(lenke);
+    return (document.querySelector("[data-del-opp]") as HTMLElement).textContent ?? "";
+  }
+
+  it("🔴 «+ Maskin» med tur 14:56–15:00 i jobben: kobles til arbeidsraden r2, ikke turen", () => {
+    rendreMedReise(reise("rt", "14:56", "15:00", "ut"));
+    const dialog = fraJobb2("timer.prosjektkort.nyMaskin");
+    fireEvent.click(within(dialog).getAllByRole("button")[0]!);
+    fireEvent.click(within(dialog).getByText(/Gravemaskin G-12/));
+    fireEvent.change(dialog.querySelector('input[type="number"]')!, { target: { value: "0.5" } });
+    fireEvent.submit(dialog.querySelector("form")!);
+    const tilfoy = h.kall.find((k) => k.input.vehicleId === "v1");
+    expect(tilfoy?.input).toMatchObject({ kortId: "k2", sheetTimerId: "r2" });
+  });
+
+  it("🔴 «Del opp» med tur 14:56–15:00: jobben står på 15:00 (jobb.fra)", () => {
+    rendreMedReise(reise("rt", "14:56", "15:00", "ut"));
+    const tekst = delOppTekst();
+    expect(tekst).toContain("15:00–");
+    expect(tekst).not.toContain("14:56–");
+  });
+
+  it("🔴 «Del opp» med hjemtur 16:00–16:04: jobben slutter 16:00 (jobb.til)", () => {
+    rendreMedReise(reise("rh", "16:00", "16:04", "retur"));
+    const tekst = delOppTekst();
+    expect(tekst).toContain("–16:00");
+    expect(tekst).not.toContain("–16:04");
+  });
+
+  it("negativkontroll: uten reise står jobben 15:00–16:00 som før", () => {
+    rendreMedReise();
+    const tekst = delOppTekst();
+    expect(tekst).toContain("15:00–");
+    expect(tekst).toContain("–16:00");
+  });
+});

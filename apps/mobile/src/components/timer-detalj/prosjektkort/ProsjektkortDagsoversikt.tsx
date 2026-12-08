@@ -504,9 +504,11 @@ export function ProsjektkortDagsoversikt({
       (r) => r.id === x.sheetTimerId && radProsjektId(r, sedel) === (x.projectId ?? sedel.projectId),
     );
   // Kort-id d2c-2 (R24): kortets arbeidsrader — timeradene en maskin kan stå på.
+  // RETUR 6 V2 (2026-12-08, web `page.tsx` `jobb`): en reise ført som arbeidstid er ikke jobbens
+  // arbeidsrad — ellers ble turen kandidat (og `kandidater[0]` ved flytt av maskin).
   const arbeidsraderPaaKort = (kortValg: ProsjektKortValg): TimeradKandidat[] =>
     arbeidsraderForMaskin(
-      raderPaaKort(timerRader, sedelKontekst, kortValg, utenId).map((r) => ({
+      raderPaaKort(timerRader, sedelKontekst, kortValg, utenId).filter((r) => !arbeidReiseIder.has(r.id)).map((r) => ({
         id: r.id,
         projectId: radProsjektId(r, sedel),
         kortId: r.kortId ?? null,

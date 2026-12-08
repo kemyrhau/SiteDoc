@@ -99,6 +99,14 @@ describe("finnKantFlytt — to flyttinger på rad gir samme timer som tidene", (
     expect([hjem.tid, hjem.radTimer]).toEqual(["14:55", 7.33]);
   });
 
+  // RETUR 6 V1 (Kontrollør RE-GATE 4, 2026-12-08): lagret 7,33 t er 439,8 min — rundes til 440, ikke
+  // kuttes til 439 (`Math.floor` ga 7,23 og samme minutt-avvik mot skjemaet).
+  it("🔴 jobb 07:05–14:25 lagret som 7,33 t, hjemtur 14:20–14:25 → 7,25 t (435 min)", () => {
+    const jobb: KantFlyttRad = { id: "j", fraTid: "07:05", tilTid: "14:25", erReise: false, kortId: "K", timer: 7.33 };
+    const hjem = finnKantFlytt({ reise: { fraTid: "14:20", tilTid: "14:25" }, retning: "retur", kortId: "K", rader: [jobb] })!;
+    expect([hjem.tid, hjem.radTimer]).toEqual(["14:20", 7.25]);
+  });
+
   it("negativkontroll: én flytting står som før (7,5 − 4 min = 7,43)", () => {
     const tur = finnKantFlytt({ reise: { fraTid: "07:00", tilTid: "07:04" }, retning: "ut", kortId: "K", rader: [dag] })!;
     expect(tur.radTimer).toBe(7.43);

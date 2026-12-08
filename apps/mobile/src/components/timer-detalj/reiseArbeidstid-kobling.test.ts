@@ -46,3 +46,15 @@ describe("reise under terskel — koblingen i skjermene", () => {
     expect(bekreft).toContain("perDato: { ...r.perDato, [dato]: rettDatoEndring(r.perDato?.[dato], endring) },");
   });
 });
+
+// RETUR 6 V2 (Kontrollør RE-GATE 4, 2026-12-08): som web `page.tsx` `jobb` — en reise ført som
+// arbeidstid er ikke kortets arbeidsrad for maskin (kandidat, og `kandidater[0]` ved flytt).
+describe("RETUR 6 V2 — prosjektkortets maskinkandidater uten arbeidstid-reise", () => {
+  it("🔴 arbeidsraderPaaKort holder arbeidstid-reisen utenfor", () => {
+    const kilde = les("prosjektkort/ProsjektkortDagsoversikt.tsx");
+    const start = kilde.indexOf("const arbeidsraderPaaKort = ");
+    expect(start).toBeGreaterThan(-1);
+    const blokk = kilde.slice(start, kilde.indexOf("erReise: erReiseRadVisning", start));
+    expect(blokk).toContain(".filter((r) => !arbeidReiseIder.has(r.id))");
+  });
+});
