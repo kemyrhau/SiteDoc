@@ -26,7 +26,9 @@ describe("reise under terskel — koblingen i skjermene", () => {
     expect(dag).toContain("lokalKantFlytt({");
     // FASIT Q2: reisetid inne i jobben flytter også kanten (`kantRetning`).
     expect(dag).toContain("retning: l.kantRetning,");
-    expect(dag).toContain("l.arbeidReiseRetning,\n    );");
+    // RETUR 2 steg 2 (simulator 2026-12-08): lagret reise byttet til Arbeidstid får merket fra
+    // `reiseRetning` når vinduet ikke bærer det (`merkeVedLagring`).
+    expect(dag).toContain("merkeVedLagring(l, gammel ? { ...gammel, erReise: erReise(gammel) } : null),\n    );");
     expect(dag).toContain("utenRadId: gammel?.id ?? null");
   });
 

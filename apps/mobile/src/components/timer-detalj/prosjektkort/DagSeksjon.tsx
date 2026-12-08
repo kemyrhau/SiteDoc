@@ -15,7 +15,7 @@ import { formaterTimer } from "../../../lib/tallformat";
 import { TimerRadModal } from "../TimerSeksjon";
 import { SplittRadModal } from "../SplittRadModal";
 import { ReiseKort, type ReiseKortLagring } from "../ReiseKort";
-import { aapnesIReiseKort, erReiseMerket, lokalKantFlytt, reiseKortStartFraRad } from "../reiseArbeidstid";
+import { aapnesIReiseKort, erReiseMerket, lokalKantFlytt, merkeVedLagring, reiseKortStartFraRad } from "../reiseArbeidstid";
 import { leggTilTimerRad, oppdaterTimerRad, fjernTimerRad, type RadKontekst } from "./radLagring";
 import type { Sedel, TimerRad } from "../../../types/timer-detalj";
 
@@ -187,7 +187,8 @@ export function DagSeksjon({
       },
       [],
       l.reiseSpor,
-      l.arbeidReiseRetning,
+      // RETUR 2 steg 2: bytte Reisetid → Arbeidstid bærer merket fra den lagrede reisens retning.
+      merkeVedLagring(l, gammel ? { ...gammel, erReise: erReise(gammel) } : null),
     );
     setReiseModal(null);
     setRedigerReise(null);

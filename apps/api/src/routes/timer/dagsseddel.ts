@@ -1447,10 +1447,14 @@ export function arbeidReiseRetningVedSync(
   lagret: { erReise: boolean; reiseRetning: string | null; arbeidReiseRetning: string | null } | undefined,
   postErReise: boolean,
   sendt?: "ut" | "retur" | null,
+  postReiseRetning?: string | null,
 ): string | null {
   if (sendt != null) return postErReise ? null : sendt;
-  if (!lagret) return null;
-  return arbeidReiseRetningEtter(lagret, postErReise, undefined);
+  if (lagret) return arbeidReiseRetningEtter(lagret, postErReise, undefined);
+  // RETUR 2 steg 2 (simulator 2026-12-08): ny rad som er arbeid, men kommer med reisens retning — en
+  // reise byttet til Arbeidstid — får merket fra retningen (samme regel som `arbeidReiseRetningEtter`).
+  if (!postErReise && (postReiseRetning === "ut" || postReiseRetning === "retur")) return postReiseRetning;
+  return null;
 }
 
 /**
@@ -15447,7 +15451,7 @@ export const dagsseddelRouter = router({
                     reiseRegel: jsonEllerNull(rf.reiseRegel),
                     tidKilde: rf.tidKilde,
                     reiseAvvik: rf.reiseAvvik,
-                    arbeidReiseRetning: arbeidReiseRetningVedSync(lagretArbeidReise.get(t.id), rf.erReise, t.arbeidReiseRetning),
+                    arbeidReiseRetning: arbeidReiseRetningVedSync(lagretArbeidReise.get(t.id), rf.erReise, t.arbeidReiseRetning, rf.reiseRetning),
                     // Kort-id regel 1/2; ny eller flyttet reise får kortet av sikreKortId.
                     kortId: rf.erReise
                       ? reiseKortVedSync(t.id, t.kortId, {

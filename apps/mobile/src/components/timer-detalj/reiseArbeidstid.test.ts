@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { arbeidReiseRetningFor, erReiseMerket, lokalKantFlytt } from "./reiseArbeidstid";
+import { arbeidReiseRetningFor, erReiseMerket, lokalKantFlytt, merkeVedLagring } from "./reiseArbeidstid";
 
 /**
  * Reise under terskel (Kenneth 2026-12-08): «Reisen blir en egen rad med merket «Reise», men føres som
@@ -86,5 +86,36 @@ describe("lokalKantFlytt — jobbens kant flyttes inne i rammen", () => {
     expect(
       lokalKantFlytt({ reise: { fraTid: "07:00", tilTid: "07:04" }, retning: "ut", rader: [jobb({ erReise: true })] }),
     ).toBeNull();
+  });
+});
+
+// RETUR 2 steg 2 (simulator 2026-12-08): «lagret retur-reise byttet til Arbeidstid → er_reise=0, men
+// arbeid_reise_retning blir ikke satt (lokalt og server). Merket må settes fra reise_retning ved bytte.»
+describe("merkeVedLagring — lagret reise byttet til Arbeidstid bærer merket", () => {
+  const arbeid = { erReise: false };
+  const reisetid = { erReise: true };
+
+  it("🔴 lagret reisetid «retur» → arbeidstid uten merke fra vinduet: «retur»", () => {
+    expect(merkeVedLagring({ reiseSpor: arbeid, arbeidReiseRetning: null }, { erReise: true, reiseRetning: "retur" })).toBe("retur");
+  });
+
+  it("🔴 lagret reisetid «ut» (eller uten retning) → «ut»", () => {
+    expect(merkeVedLagring({ reiseSpor: arbeid, arbeidReiseRetning: null }, { erReise: true, reiseRetning: "ut" })).toBe("ut");
+    expect(merkeVedLagring({ reiseSpor: arbeid, arbeidReiseRetning: null }, { erReise: true, reiseRetning: null })).toBe("ut");
+  });
+
+  it("🔴 lagret arbeidstid-reise beholder merket", () => {
+    expect(merkeVedLagring({ reiseSpor: arbeid, arbeidReiseRetning: null }, { erReise: false, arbeidReiseRetning: "retur" })).toBe("retur");
+  });
+
+  it("vinduets merke vinner", () => {
+    expect(merkeVedLagring({ reiseSpor: arbeid, arbeidReiseRetning: "ut" }, { erReise: true, reiseRetning: "retur" })).toBe("ut");
+  });
+
+  it("negativkontroll: reisetid har aldri merket; uten spor/ny rad uten merke → null", () => {
+    expect(merkeVedLagring({ reiseSpor: reisetid, arbeidReiseRetning: null }, { erReise: true, reiseRetning: "retur" })).toBeNull();
+    expect(merkeVedLagring({ reiseSpor: null, arbeidReiseRetning: null }, { erReise: true, reiseRetning: "retur" })).toBeNull();
+    expect(merkeVedLagring({ reiseSpor: arbeid, arbeidReiseRetning: null }, null)).toBeNull();
+    expect(merkeVedLagring({ reiseSpor: arbeid, arbeidReiseRetning: null }, { erReise: false, arbeidReiseRetning: null })).toBeNull();
   });
 });

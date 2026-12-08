@@ -89,6 +89,23 @@ export function lokalKantFlytt(a: {
 }
 
 /**
+ * RETUR 2 steg 2 (simulator 2026-12-08): en lagret reise byttet til Arbeidstid skal bære merket.
+ * Vinduets merke vinner; mangler det, gjelder samme regel som serveren (`arbeidReiseRetningEtter`):
+ * en reisetid-reise får retningen fra `reiseRetning` («retur» → «retur», ellers «ut»), en arbeidstid-
+ * reise beholder sitt merke. Ny rad som er reise (`erReise`) har aldri merket.
+ */
+export function merkeVedLagring(
+  ny: { reiseSpor: { erReise: boolean } | null | undefined; arbeidReiseRetning: "ut" | "retur" | null },
+  gammel: { erReise?: boolean | null; reiseRetning?: string | null; arbeidReiseRetning?: string | null } | null,
+): "ut" | "retur" | null {
+  if (!ny.reiseSpor || ny.reiseSpor.erReise) return null;
+  if (ny.arbeidReiseRetning) return ny.arbeidReiseRetning;
+  if (!gammel) return null;
+  if (gammel.erReise) return gammel.reiseRetning === "retur" ? "retur" : "ut";
+  return gammel.arbeidReiseRetning === "ut" || gammel.arbeidReiseRetning === "retur" ? gammel.arbeidReiseRetning : null;
+}
+
+/**
  * FASIT Q2 (Kenneth 2026-12-08, «Ja»): «Tidene står som de er når du bytter. Eksempel: reise
  * 07:00–07:04 som arbeidstid byttes til reisetid → den blir stående 07:00–07:04, og jobben står på
  * 07:04. Arbeideren retter selv om han vil.» Byttet fryser tidene som vises: Start/Slutt settes som

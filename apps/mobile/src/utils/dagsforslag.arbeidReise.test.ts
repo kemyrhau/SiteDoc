@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { ManuellReiseSpor } from "@sitedoc/shared";
 import { beregnDagsforslag, type BeregnDagsforslagInput, type DagsforslagManuellReise } from "./dagsforslag";
-import { arbeidFraTil } from "./fraTilRetting";
+import { arbeidFraTil, rettDatoEndring } from "./fraTilRetting";
 import { lagreManuellReise } from "./manuellReiseRetting";
 
 /**
@@ -176,3 +176,55 @@ describe("Bekreft dag — reise under terskel inne i rammen", () => {
     expect(beregnDagsforslag({ ...input(), retting }).datoer[0]!.kjedeKonflikt).toBeTruthy();
   });
 });
+
+// RETUR 2 steg 1 (simulator 2026-12-08): «nytt prosjektkort 09.12, arbeid 07:00–15:00, «+ Reise» Til
+// byggeplass 07:00–07:05 under terskel → arbeidsraden står 07:00–15:00 … sperrer med overlapp.»
+// Rotårsak: firmaets tidsrunding (15 min) rundet jobbens flyttede kant 07:05 tilbake til 07:00.
+// En kant som er flyttet mot reisen (merket «MotReise») rundes ikke — som når utReise berører kanten.
+describe("Bekreft dag — reise under terskel med firmaets tidsrunding", () => {
+  const rundet = (over: Partial<BeregnDagsforslagInput> = {}) =>
+    input({ ...over, regel: { ...input().regel!, tidsrundingMinutter: 15 } as BeregnDagsforslagInput["regel"] });
+  const beregn = (retting: Parameters<typeof lagreManuellReise>[0]) =>
+    beregnDagsforslag({ ...rundet(), retting }).datoer[0]!;
+
+  it("🔴 urettet arbeid + reise 07:00–07:05 «ut» → arbeid 07:05–15:00, ingen overlapp", () => {
+    const d = beregn({ manuellReise: [reise("07:00", "07:05", "ut")] });
+    expect(d.kjedeKonflikt ?? null).toBeNull();
+    expect(arbeidRaderR(d).map((x) => x.fraTid).sort()[0]).toBe("07:05");
+    expect(arbeidRaderR(d).map((x) => x.tilTid).sort().at(-1)).toBe("15:00");
+  });
+
+  it("🔴 retur 14:55–15:00 → arbeid til 14:55", () => {
+    const d = beregn({ manuellReise: [reise("14:55", "15:00", "retur")] });
+    expect(d.kjedeKonflikt ?? null).toBeNull();
+    expect(arbeidRaderR(d).map((x) => x.tilTid).sort().at(-1)).toBe("14:55");
+  });
+
+  it("🔴 rettet arbeid 07:00–15:00 via lagringsveien (kant) → 07:05", () => {
+    const perDato = { [DATO]: { arbeidFra: "07:00", arbeidTil: "15:00" } };
+    const f0 = beregnDagsforslag({ ...rundet(), retting: { perDato } });
+    const retting = lagreManuellReise(
+      { perDato },
+      { indeks: null, reise: reise("07:00", "07:05", "ut"), tidRettet: false, dato: DATO, kant: { retning: "ut", arbeid: arbeidFraTil(f0.datoer[0]!) } },
+    );
+    expect(retting.perDato?.[DATO]?.arbeidFraMotReise).toBe(true);
+    const d = beregn(retting);
+    expect(d.kjedeKonflikt ?? null).toBeNull();
+    expect(arbeidRaderR(d).map((x) => x.fraTid).sort()[0]).toBe("07:05");
+  });
+
+  it("negativkontroll: arbeiderens egen Fra 07:05 (uten merke) rundes fortsatt til 07:00", () => {
+    const d = beregn({ perDato: { [DATO]: { arbeidFra: "07:05", arbeidTil: "15:00" } } });
+    expect(arbeidRaderR(d).map((x) => x.fraTid).sort()[0]).toBe("07:00");
+  });
+
+  it("🔴 arbeiderens retting av Fra tar bort merket (rettet tid rundes som før)", () => {
+    const ny = rettDatoEndring({ arbeidFra: "07:05", arbeidFraMotReise: true, arbeidTil: "15:00", arbeidTilMotReise: true }, { arbeidFra: "07:20" });
+    expect(ny.arbeidFraMotReise).toBeUndefined();
+    expect(ny.arbeidTilMotReise).toBe(true);
+    expect(ny.arbeidFra).toBe("07:20");
+  });
+});
+
+const arbeidRaderR = (d: { rader: { arbeidReiseRetning?: string | null; erReise: boolean; fraTid: string | null; tilTid: string | null }[] }) =>
+  d.rader.filter((x) => x.arbeidReiseRetning == null && !x.erReise);

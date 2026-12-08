@@ -11,7 +11,9 @@
  *   rettet arbeidets Fra (tur) eller Til (retur), er arbeidet et fast punkt i kjeden og viker ikke
  *   for reisen. Står reisen over jobbens kant (`finnKantFlytt`, samme regel som web og
  *   prosjektkortet), flyttes den rettede kanten én gang, ved lagring: «arbeid 07:04–15:00».
- *   Retter arbeideren kanten tilbake etterpå, står det (overlapp sperres som før).
+ *   Retter arbeideren kanten tilbake etterpå, står det (overlapp sperres som før). Den flyttede kanten
+ *   merkes `arbeidFraMotReise`/`arbeidTilMotReise`, så firmaets tidsrunding ikke tar den tilbake
+ *   (simulator steg 1, RETUR 2: 07:05 ble rundet til 07:00).
  *
  * REN: ingen React Native-avhengighet.
  */
@@ -53,8 +55,8 @@ export function lagreManuellReise(
   if (flytt) {
     r =
       flytt.kant === "start"
-        ? { ...r, arbeidFra: flytt.tid, arbeidTil: r.arbeidTil ?? a.kant!.arbeid.til }
-        : { ...r, arbeidTil: flytt.tid };
+        ? { ...r, arbeidFra: flytt.tid, arbeidFraMotReise: true, arbeidTil: r.arbeidTil ?? a.kant!.arbeid.til }
+        : { ...r, arbeidTil: flytt.tid, arbeidTilMotReise: true };
   }
   const fest = a.tidRettet && a.reise.fraTid && a.reise.tilTid;
   if (!fest && !flytt) return { ...x, manuellReise };

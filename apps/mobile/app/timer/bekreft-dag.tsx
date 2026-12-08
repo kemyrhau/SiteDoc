@@ -89,6 +89,7 @@ import {
 } from "../../src/utils/bekreftDag";
 import {
   arbeidFraTil,
+  rettDatoEndring,
   datoerMedUgyldigFraTil,
   flyttPerDato,
   foreslaaTilFraNorm,
@@ -874,7 +875,8 @@ export default function BekreftDagSkjerm() {
     (dato: string, endring: DagsforslagRettingDato) => {
       setRetting((r) => ({
         ...r,
-        perDato: { ...r.perDato, [dato]: { ...r.perDato?.[dato], ...endring } },
+        // Simulator steg 1 (RETUR 2): arbeiderens egen Fra/Til tar bort «lagt mot reise»-flagget.
+        perDato: { ...r.perDato, [dato]: rettDatoEndring(r.perDato?.[dato], endring) },
       }));
       endret();
     },
