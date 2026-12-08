@@ -85,6 +85,11 @@ function formatIsoDato(d: Date): string {
   const dag = String(d.getDate()).padStart(2, "0");
   return `${aar}-${maaned}-${dag}`;
 }
+/** Kantene som er lagt mot en reise fra reisevinduet (`DagsforslagRettingDato.arbeidFraMotReise`). */
+function motReiseFor(r: DagsforslagRettingDato | undefined): { start: boolean; slutt: boolean } {
+  return { start: !!r?.arbeidFra && r.arbeidFraMotReise === true, slutt: !!r?.arbeidTil && r.arbeidTilMotReise === true };
+}
+
 function tilHHMM(iso: string): string {
   const d = new Date(iso);
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
@@ -93,7 +98,8 @@ function tilHHMM(iso: string): string {
 /**
  * Arbeidsvinduet (ms) i et segment: ut-reisen skyver start fram, retur-reisen
  * skyver slutt tilbake, og hver kant rundes for seg til tidsrunding-grid. En
- * kant som berører en reise-etappe rundes ikke (reisen må møte arbeidet).
+ * kant som berører en reise-etappe rundes ikke (reisen må møte arbeidet) — heller ikke en kant lagt
+ * mot en reise fra reisevinduet (`motReise`, `DagsforslagRettingDato.arbeidFraMotReise`).
  * Én kilde for pause-avgjørelsen (`beregnDagsforslag`) og radene (`beregnSegment`).
  */
 function arbeidsvinduMs(
@@ -101,14 +107,15 @@ function arbeidsvinduMs(
   utReise: { kjoretidMin: number } | null,
   returReise: { kjoretidMin: number } | null,
   tidsrundingMinutter: number | null,
+  motReise: { start: boolean; slutt: boolean } = { start: false, slutt: false },
 ): { startMs: number; sluttMs: number } {
   const raaStartMs =
     new Date(segment.startIso).getTime() + (utReise ? utReise.kjoretidMin : 0) * 60_000;
   const raaSluttMs =
     new Date(segment.sluttIso).getTime() - (returReise ? returReise.kjoretidMin : 0) * 60_000;
   return {
-    startMs: utReise ? raaStartMs : rundTidspunktTilNarmeste(raaStartMs, tidsrundingMinutter),
-    sluttMs: returReise ? raaSluttMs : rundTidspunktTilNarmeste(raaSluttMs, tidsrundingMinutter),
+    startMs: utReise || motReise.start ? raaStartMs : rundTidspunktTilNarmeste(raaStartMs, tidsrundingMinutter),
+    sluttMs: returReise || motReise.slutt ? raaSluttMs : rundTidspunktTilNarmeste(raaSluttMs, tidsrundingMinutter),
   };
 }
 
@@ -305,6 +312,11 @@ export type DagsforslagRad = {
   // LAG 2 (B1) — reise-sporet. Null på arbeidsrader. På reise-rader (kilde
   // "matrise") settes alle av `beregnSegment` fra `Etappe` + regelen.
   reiseRetning: "ut" | "retur" | null;
+  /**
+   * Reise under terskel (Kenneth 2026-12-08): merket «Reise» på en arbeidstid-reise (erReise false).
+   * Udefinert/null på alle andre rader. Raden er et fast punkt i kjeden, inne i arbeidsrammen.
+   */
+  arbeidReiseRetning?: "ut" | "retur" | null;
   reiseOppmotestedId: string | null;
   /** Destinasjonen (reise-rad). null på arbeidsrader → arver sedel-nivå. */
   byggeplassId: string | null;
@@ -569,6 +581,8 @@ export type DagsforslagManuellReise = {
    * Udefinert (regelsett ikke synket / eldre utkast) → reise-rad som før.
    */
   reiseSpor?: ManuellReiseSpor;
+  /** Reise under terskel (Kenneth 2026-12-08): «ut»/«retur» når reisen føres som arbeidstid. */
+  arbeidReiseRetning?: "ut" | "retur" | null;
 };
 
 /**
@@ -605,6 +619,10 @@ export function leggTilManuellReise(
     reiseRegel: r.reiseSpor ? r.reiseSpor.reiseRegel : null,
     tidKilde: "manuell",
     kjedeNokkel: manuellReiseNokkel(r, i),
+    // Reise under terskel (Kenneth 2026-12-08): merket bare på arbeidstid-reisen.
+    ...(r.reiseSpor && !r.reiseSpor.erReise && r.arbeidReiseRetning
+      ? { arbeidReiseRetning: r.arbeidReiseRetning }
+      : {}),
   }));
   return datoer.map((d, i) => (i === idx ? { ...d, rader: [...d.rader, ...rader] } : d));
 }
@@ -614,6 +632,15 @@ export type DagsforslagRettingDato = {
   arbeidFra?: string;
   /** Arbeidsvinduets slutt "HH:MM". Reise retur forankres her (A1). */
   arbeidTil?: string;
+  /**
+   * Reise under terskel (Kenneth 2026-12-08: «Reisen starter kl. 07:00: 07:00–07:04, arbeid
+   * 07:04–15:00»): `arbeidFra`/`arbeidTil` er lagt mot en reise fra reisevinduet (kjeden eller
+   * kantflytten), ikke skrevet av arbeideren. Kanten rundes da ikke til firmaets tidsrunding — reisen
+   * må møte arbeidet, som for GPS-reisen (`arbeidsvinduMs`). Arbeiderens egen retting tar flagget bort
+   * (`rettDatoEndring`). Simulator steg 1 (2026-12-08): med 15-min runding gikk 07:05 tilbake til 07:00.
+   */
+  arbeidFraMotReise?: boolean;
+  arbeidTilMotReise?: boolean;
   /** Erstatter fordelt pause for datoen (minutter, ≥ 0 — tallfelt som web, F1). */
   pauseMin?: number;
   /** Fjerner datoens arbeidsrader. Reiseradene står (K12 a). */
@@ -1315,6 +1342,7 @@ function beregnDagsforslagKjerne(input: BeregnDagsforslagInput): Dagsforslag {
       segUt,
       segRetur,
       regel?.tidsrundingMinutter ?? null,
+      motReiseFor(rettDato),
     );
     if (v.sluttMs <= v.startMs) return null;
     const fraMin = hhmmTilMin(tilHHMM(new Date(v.startMs).toISOString()));
@@ -1436,6 +1464,7 @@ function beregnDagsforslagKjerne(input: BeregnDagsforslagInput): Dagsforslag {
       utReise: segUt,
       returReise: segRetur,
       tidsrundingMinutter: regel?.tidsrundingMinutter ?? null,
+      motReise: motReiseFor(rettDato),
       deltVedMidnatt,
       sluttTidKilde,
       effektiv: input.effektivPerDato[seg.dato],
@@ -1496,8 +1525,8 @@ export function beregnDagsforslag(input: BeregnDagsforslagInput): Dagsforslag {
     if (nyFra || nyTil) {
       injisert[d.dato] = {
         ...rett,
-        ...(nyFra ? { arbeidFra: nyFra } : {}),
-        ...(nyTil ? { arbeidTil: nyTil } : {}),
+        ...(nyFra ? { arbeidFra: nyFra, arbeidFraMotReise: true } : {}),
+        ...(nyTil ? { arbeidTil: nyTil, arbeidTilMotReise: true } : {}),
       };
     }
   }
@@ -1550,7 +1579,15 @@ function planleggKjede(
   const tilMin = Math.max(...arbeidIdx.map((i) => hhmmTilMin(d.rader[i]!.tilTid!)));
   const midt = (fraMin + tilMin) / 2;
 
-  type Kandidat = { nokkel: string; side: "ut" | "retur"; ytterst: boolean; fra: number; til: number };
+  type Kandidat = {
+    nokkel: string;
+    side: "ut" | "retur";
+    ytterst: boolean;
+    fra: number;
+    til: number;
+    /** Reise under terskel: arbeidstid-reisen står fast der reisevinduet la den (inne i rammen). */
+    fast: boolean;
+  };
   const kandidater: Kandidat[] = [];
   const rader = new Map<string, number[]>();
   for (const i of kjedeIdx) {
@@ -1558,7 +1595,10 @@ function planleggKjede(
     const fra = hhmmTilMin(r.fraTid!);
     const til = hhmmTilMin(r.tilTid!);
     const side: "ut" | "retur" =
-      r.overforing?.retning ?? r.reiseRetning ?? ((fra + til) / 2 <= midt ? "ut" : "retur");
+      r.overforing?.retning ??
+      r.reiseRetning ??
+      r.arbeidReiseRetning ??
+      ((fra + til) / 2 <= midt ? "ut" : "retur");
     const nokkel = r.kjedeNokkel ?? `reise-${side}`;
     const fins = rader.get(nokkel);
     if (fins) {
@@ -1566,7 +1606,7 @@ function planleggKjede(
       continue;
     }
     rader.set(nokkel, [i]);
-    kandidater.push({ nokkel, side, ytterst: r.overforing != null, fra, til });
+    kandidater.push({ nokkel, side, ytterst: r.overforing != null, fra, til, fast: r.arbeidReiseRetning != null });
   }
   // Ut-siden: overføring ytterst, så reisene i tidsrekkefølge. Retur speilet.
   const ut = kandidater
@@ -1576,7 +1616,9 @@ function planleggKjede(
     .filter((k) => k.side === "retur")
     .sort((a, b) => Number(a.ytterst) - Number(b.ytterst) || a.fra - b.fra);
   const tilKort = (k: Kandidat): KjedeKort => {
-    const rettet = rett?.reiseTid?.[k.nokkel];
+    // Kenneth 2026-12-08: «Reisen starter kl. 07:00: 07:00–07:04, arbeid 07:04–15:00» — arbeidstid-
+    // reisen er et fast punkt (som rettet tid), så det beregnede arbeidet viker inne i rammen.
+    const rettet = rett?.reiseTid?.[k.nokkel] ?? (k.fast ? { fraTid: minTilHhmm(k.fra), tilTid: minTilHhmm(k.til) } : undefined);
     return rettet
       ? {
           nokkel: k.nokkel,
@@ -1762,6 +1804,8 @@ function beregnSegment(a: {
   /** Retur-reise (reisetid) på slutt-segmentet — forskyver arbeidsslutt + egen rad. null ellers. */
   returReise: ReiseRadResolvert | null;
   tidsrundingMinutter: number | null;
+  /** Kant lagt mot en reise fra reisevinduet — rundes ikke (`arbeidsvinduMs`). */
+  motReise?: { start: boolean; slutt: boolean };
   deltVedMidnatt: boolean;
   sluttTidKilde: "bruker" | "midnatt" | "system";
   effektiv: DagsforslagEffektiv | undefined;
@@ -1822,6 +1866,7 @@ function beregnSegment(a: {
     a.utReise,
     a.returReise,
     a.tidsrundingMinutter,
+    a.motReise,
   );
   const arbeidsstartIso = new Date(arbeidsstartMs).toISOString();
   const bruttoVinduTimer = Math.max(0, (arbeidssluttMs - arbeidsstartMs) / 3_600_000);

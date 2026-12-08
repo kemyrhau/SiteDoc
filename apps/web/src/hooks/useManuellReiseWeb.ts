@@ -245,6 +245,23 @@ export function oppmoteForReise(
   return hjem.kilde === "ikkeValgt" || hjem.kilde === "byggeplass" ? periodeOppmote : hjem;
 }
 
+/**
+ * Kenneth 2026-12-08 (reise under terskel): «alt inne i rammen» — rammen er jobben vinduet følger
+ * (kortets jobb), ikke dagens første/siste arbeid. Reisetid (før/etter arbeidet) står på dagsrammen
+ * som før (O12 pkt 12: dialogen spør om kortet).
+ */
+function løsIRammeMotJobb(
+  ramme: { dagStart: string | null; dagSlutt: string | null },
+  jobbFra: string | null,
+  jobbTil: string | null,
+  løs: (dagStart: string | null, dagSlutt: string | null) => ReiseKortResultat,
+): ReiseKortResultat {
+  const r = løs(ramme.dagStart, ramme.dagSlutt);
+  if (r.naar !== "iRamme" || !jobbFra || !jobbTil) return r;
+  if (jobbFra === ramme.dagStart && jobbTil === ramme.dagSlutt) return r;
+  return løs(jobbFra, jobbTil);
+}
+
 export function useManuellReiseWeb({
   organizationId,
   dato,
@@ -455,9 +472,9 @@ export function useManuellReiseWeb({
             // O19 pkt 23: «Til annet oppmøtested» med Slutt før Start slutter dagen etter.
             tillatDeling: { omvendt: "fram" },
           })
-        : løsReiseKort({
-        dagStart: ramme.dagStart,
-        dagSlutt: ramme.dagSlutt,
+        : løsIRammeMotJobb(ramme, jobbFra, jobbTil, (dagStart, dagSlutt) => løsReiseKort({
+        dagStart,
+        dagSlutt,
         regel,
         grensepunkter,
         resolverLonnsartId,
@@ -475,7 +492,7 @@ export function useManuellReiseWeb({
         // byggeplass» med Slutt før Start slutter dagen etter.
         // O23 pkt 29: Slutt inne i egen jobb er aldri dagen etter.
         tillatDeling: retning === "tur" ? { omvendt: "bak" } : { omvendt: "fram", jobb: jobbFra && jobbTil ? { fra: jobbFra, til: jobbTil } : null },
-      }),
+      })),
     [aktivtValg.type, annetHjem, annetFra, annetStedNavn, kontorOppsett, valgtKontor, kontorRetning, kontorCelle, retning, ramme, regel, grensepunkter, resolverLonnsartId, standardLonnsartId, oppmote, byggeplassId, matrise, startTid, sluttTid, kategoriValg, jobbFra, jobbTil],
   );
 

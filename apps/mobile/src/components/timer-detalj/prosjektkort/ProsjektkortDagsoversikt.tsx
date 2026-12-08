@@ -322,8 +322,14 @@ export function ProsjektkortDagsoversikt({
   );
   // Kortene grupperes pr. prosjekt (kortNokler sorterer prosjektene samlet).
   // Reise hører til dagen og telles bare i sum-kortet.
+  // Reise under terskel (Kenneth 2026-12-08): «Reisen blir en egen rad med merket «Reise», men føres
+  // som arbeidstid». Raden vises i dagens reiseliste (DagSeksjon), ikke som kortlinje, men teller som arbeid.
+  const arbeidReiseIder = useMemo(
+    () => new Set(timerRader.filter((r) => !r.utenProsjekt && r.arbeidReiseRetning != null).map((r) => r.id)),
+    [timerRader],
+  );
   const grupper = useMemo(() => {
-    const arbeidTimer = oversiktTimer.filter((r) => !r.erReise);
+    const arbeidTimer = oversiktTimer.filter((r) => !r.erReise && !arbeidReiseIder.has(r.id));
     const ut: { projectId: string; blokker: KortBlokk[] }[] = [];
     for (const valg of kort) {
       const linjer = linjerForProsjekt({
@@ -341,12 +347,13 @@ export function ProsjektkortDagsoversikt({
       else ut.push({ projectId: valg.projectId, blokker: [{ valg, linjer }] });
     }
     return ut;
-  }, [kort, oversiktTimer, oversiktMaskin, varer, harEquipmentCache, varelagerProsjekter, sedelKontekst, utenId]);
+  }, [kort, oversiktTimer, oversiktMaskin, varer, harEquipmentCache, varelagerProsjekter, sedelKontekst, utenId, arbeidReiseIder]);
   const reiseSum = oversiktTimer.filter((r) => r.erReise).reduce((a, r) => a + r.timer, 0);
-  const sum = {
-    ...dagsoversiktSum(grupper.flatMap((g) => g.blokker.map((b) => b.linjer))),
-    reise: reiseSum,
-  };
+  const arbeidReiseSum = oversiktTimer
+    .filter((r) => !r.erReise && arbeidReiseIder.has(r.id))
+    .reduce((a, r) => a + r.timer, 0);
+  const kortSum = dagsoversiktSum(grupper.flatMap((g) => g.blokker.map((b) => b.linjer)));
+  const sum = { ...kortSum, arbeid: kortSum.arbeid + arbeidReiseSum, reise: reiseSum };
   const status = statusOrd(sedel.status);
 
   // Radform (Kenneth 2026-11-12): kortet hver linje hører til (kortlås i
@@ -497,9 +504,11 @@ export function ProsjektkortDagsoversikt({
       (r) => r.id === x.sheetTimerId && radProsjektId(r, sedel) === (x.projectId ?? sedel.projectId),
     );
   // Kort-id d2c-2 (R24): kortets arbeidsrader — timeradene en maskin kan stå på.
+  // RETUR 6 V2 (2026-12-08, web `page.tsx` `jobb`): en reise ført som arbeidstid er ikke jobbens
+  // arbeidsrad — ellers ble turen kandidat (og `kandidater[0]` ved flytt av maskin).
   const arbeidsraderPaaKort = (kortValg: ProsjektKortValg): TimeradKandidat[] =>
     arbeidsraderForMaskin(
-      raderPaaKort(timerRader, sedelKontekst, kortValg, utenId).map((r) => ({
+      raderPaaKort(timerRader, sedelKontekst, kortValg, utenId).filter((r) => !arbeidReiseIder.has(r.id)).map((r) => ({
         id: r.id,
         projectId: radProsjektId(r, sedel),
         kortId: r.kortId ?? null,

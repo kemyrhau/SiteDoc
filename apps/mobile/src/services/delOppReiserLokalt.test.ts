@@ -149,3 +149,28 @@ describe("lesReiserLokalt — prosjektkort-modus: bare reiser i timeradens kort 
     expect(ider(lesReiserLokalt(lokalDb(), r1))).toEqual(["i-kortet"]);
   });
 });
+
+// Reise under terskel (Kenneth 2026-12-08): «Reisen blir en egen rad med merket «Reise», men føres som
+// arbeidstid … Telefonen får et nytt felt lokalt.» Arbeidstid-reisen følger timeraden som reise.
+describe("lesReiserLokalt — arbeidstid-reise (arbeidReiseRetning)", () => {
+  it("🔴 dagskort: arbeidstid-reise ut 07:00–07:04 følger jobben 07:04–15:00, og er ikke selv jobben", () => {
+    const jobb = rad({ id: "jobb", fraTid: "07:04", tilTid: "15:00", timer: 7.43, kortId: KORT_BYGG });
+    rad({ id: "ar-ut", erReise: false, arbeidReiseRetning: "ut", fraTid: "07:00", tilTid: "07:04", timer: 0.07, kortId: KORT_BYGG });
+    expect(ider(lesReiserLokalt(lokalDb(), jobb))).toEqual(["ar-ut"]);
+    const ar = db().select().from(sheetTimerLocal).all().find((r) => r.id === "ar-ut")!;
+    expect(lesReiserLokalt(lokalDb(), ar)).toEqual([]);
+  });
+
+  it("🔴 prosjektkort: arbeidstid-reisen i samme kort følger med", () => {
+    holder.modus = "prosjektkort";
+    const jobb = rad({ id: "jobb", fraTid: "07:00", tilTid: "14:56", timer: 7.43, kortId: KORT_BYGG });
+    rad({ id: "ar-hjem", erReise: false, arbeidReiseRetning: "retur", fraTid: "14:56", tilTid: "15:00", timer: 0.07, kortId: KORT_BYGG });
+    expect(ider(lesReiserLokalt(lokalDb(), jobb))).toEqual(["ar-hjem"]);
+  });
+
+  it("negativkontroll: vanlig timerad uten merke følger ikke med", () => {
+    const jobb = rad({ id: "jobb", fraTid: "07:00", tilTid: "11:00", timer: 4, kortId: KORT_BYGG });
+    rad({ id: "jobb2", fraTid: "11:00", tilTid: "15:00", timer: 4, kortId: KORT_BYGG });
+    expect(lesReiserLokalt(lokalDb(), jobb)).toEqual([]);
+  });
+});

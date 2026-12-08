@@ -7,8 +7,17 @@
  * - Nøkkelen er reisens id (`manuellReiseNokkel`), så festet tid følger reisen når en annen
  *   fjernes. Fjernes reisen, fjernes også dens festede tid.
  *
+ * - Kantflytt mot rettet arbeid (Kontrollør RETUR / simulator steg 1, 2026-12-08): har arbeideren
+ *   rettet arbeidets Fra (tur) eller Til (retur), er arbeidet et fast punkt i kjeden og viker ikke
+ *   for reisen. Står reisen over jobbens kant (`finnKantFlytt`, samme regel som web og
+ *   prosjektkortet), flyttes den rettede kanten én gang, ved lagring: «arbeid 07:04–15:00».
+ *   Retter arbeideren kanten tilbake etterpå, står det (overlapp sperres som før). Den flyttede kanten
+ *   merkes `arbeidFraMotReise`/`arbeidTilMotReise`, så firmaets tidsrunding ikke tar den tilbake
+ *   (simulator steg 1, RETUR 2: 07:05 ble rundet til 07:00).
+ *
  * REN: ingen React Native-avhengighet.
  */
+import { finnKantFlytt } from "@sitedoc/shared";
 import { manuellReiseNokkel, type DagsforslagManuellReise, type DagsforslagRetting } from "./dagsforslag";
 
 export function lagreManuellReise(
@@ -20,24 +29,48 @@ export function lagreManuellReise(
     tidRettet: boolean;
     /** Datoen reisekjeden legger reisen på (fest skrives der). */
     dato: string;
+    /**
+     * Retningen jobbens kant flyttes i (`ReiseKortLagring.kantRetning`) og arbeidet slik det vises
+     * på datoen (`arbeidFraTil`). Utelatt/null → ingen kantflytt mot rettet arbeid.
+     */
+    kant?: { retning: "ut" | "retur"; arbeid: { fra: string; til: string } } | null;
   },
 ): DagsforslagRetting {
   const liste = x.manuellReise ?? [];
   const redigerer = a.indeks != null && a.indeks >= 0 && a.indeks < liste.length;
   const i = redigerer ? a.indeks! : liste.length;
   const manuellReise = redigerer ? liste.map((m, j) => (j === i ? a.reise : m)) : [...liste, a.reise];
-  if (!a.tidRettet || !a.reise.fraTid || !a.reise.tilTid) return { ...x, manuellReise };
   const perDato = x.perDato ?? {};
-  const r = perDato[a.dato] ?? {};
+  let r = perDato[a.dato] ?? {};
+  const kantRettet = a.kant ? (a.kant.retning === "ut" ? r.arbeidFra != null : r.arbeidTil != null) : false;
+  const flytt =
+    a.kant && kantRettet
+      ? finnKantFlytt({
+          reise: { fraTid: a.reise.fraTid, tilTid: a.reise.tilTid },
+          retning: a.kant.retning,
+          kortId: "arbeid",
+          rader: [{ id: "arbeid", fraTid: a.kant.arbeid.fra, tilTid: a.kant.arbeid.til, erReise: false, kortId: "arbeid" }],
+        })
+      : null;
+  if (flytt) {
+    r =
+      flytt.kant === "start"
+        ? { ...r, arbeidFra: flytt.tid, arbeidFraMotReise: true, arbeidTil: r.arbeidTil ?? a.kant!.arbeid.til }
+        : { ...r, arbeidTil: flytt.tid, arbeidTilMotReise: true };
+  }
+  const fest = a.tidRettet && a.reise.fraTid && a.reise.tilTid;
+  if (!fest && !flytt) return { ...x, manuellReise };
   return {
     ...x,
     manuellReise,
     perDato: {
       ...perDato,
-      [a.dato]: {
-        ...r,
-        reiseTid: { ...(r.reiseTid ?? {}), [manuellReiseNokkel(a.reise, i)]: { fraTid: a.reise.fraTid, tilTid: a.reise.tilTid } },
-      },
+      [a.dato]: fest
+        ? {
+            ...r,
+            reiseTid: { ...(r.reiseTid ?? {}), [manuellReiseNokkel(a.reise, i)]: { fraTid: a.reise.fraTid!, tilTid: a.reise.tilTid! } },
+          }
+        : r,
     },
   };
 }

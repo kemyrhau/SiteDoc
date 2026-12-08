@@ -1436,13 +1436,25 @@ export function arbeidReiseRetningEtter(
  * på nytt (deleteMany + createMany). Telefonen bærer ikke `arbeidReiseRetning`, så et reisemerke web
  * satte på en arbeidstid-reise ble null ved neste push. Utelatt felt = bevar serverens verdi, etter
  * samme regel som `oppdaterTimerRad` (`arbeidReiseRetningEtter`). Ny rad (intet lagret) → null.
+ *
+ * Reise under terskel (Kenneth 2026-12-08: «Telefonen får et nytt felt lokalt»): ny app sender
+ * feltet. Sendt «ut»/«retur» vinner; reise har aldri merket. Sendt `null` og utelatt (eldre app)
+ * → regelen over: rader hentet før OTA har tom lokal kolonne, og `null` fra dem skal ikke ta bort
+ * merket web satte (RETUR V1, Kontrollør 2026-12-08). Telefonen har ingen sti som fjerner et merke
+ * på en arbeidsrad — bytte til reisetid gir `erReise:true`, som nuller merket her.
  */
 export function arbeidReiseRetningVedSync(
   lagret: { erReise: boolean; reiseRetning: string | null; arbeidReiseRetning: string | null } | undefined,
   postErReise: boolean,
+  sendt?: "ut" | "retur" | null,
+  postReiseRetning?: string | null,
 ): string | null {
-  if (!lagret) return null;
-  return arbeidReiseRetningEtter(lagret, postErReise, undefined);
+  if (sendt != null) return postErReise ? null : sendt;
+  if (lagret) return arbeidReiseRetningEtter(lagret, postErReise, undefined);
+  // RETUR 2 steg 2 (simulator 2026-12-08): ny rad som er arbeid, men kommer med reisens retning — en
+  // reise byttet til Arbeidstid — får merket fra retningen (samme regel som `arbeidReiseRetningEtter`).
+  if (!postErReise && (postReiseRetning === "ut" || postReiseRetning === "retur")) return postReiseRetning;
+  return null;
 }
 
 /**
@@ -4646,6 +4658,7 @@ async function planleggKantFlytt(
     reiseIKort?: boolean;
     flyttRad?: { radId: string; nyFra?: string; nyTil?: string };
     flyttKortId?: string;
+    arbeidReiseRetning?: "ut" | "retur" | null;
   },
   erReise: boolean,
   sporRetning: string | null,
@@ -4680,13 +4693,18 @@ async function planleggKantFlytt(
   if (input.flyttKortId !== undefined && (!erReise || !annetSted)) {
     return avvis("Jobben i et annet kort flyttes bare for en reise til «Annet sted»");
   }
-  const jobbKortId = input.flyttKortId ?? (erReise && input.reiseIKort ? input.kortId : null);
-  if (!erReise || !jobbKortId) {
+  // Kenneth 2026-12-08 (reise under terskel): en reise ført som arbeidstid (merket «Reise»,
+  // `arbeidReiseRetning`) står i jobbens kort og flytter kanten som reisetid gjør — 07:00–07:04,
+  // arbeid 07:04–15:00. En arbeidsrad uten merket flytter aldri jobben.
+  const arbeidReise = !erReise && input.arbeidReiseRetning != null;
+  const jobbKortId = input.flyttKortId ?? ((erReise && input.reiseIKort) || arbeidReise ? input.kortId : null);
+  if (!(erReise || arbeidReise) || !jobbKortId) {
     return avvis("Jobben flyttes bare for en reise ført i jobbens kort");
   }
   // Kanten gir retningen: start = «Til byggeplass» (ut), slutt = «Fra byggeplass» (retur).
   const retning = f.nyFra !== undefined ? "ut" : "retur";
-  if (!friKant && sporRetning != null && sporRetning !== retning) {
+  const radRetning = erReise ? sporRetning : (input.arbeidReiseRetning ?? null);
+  if (!friKant && radRetning != null && radRetning !== retning) {
     return avvis("Flyttingen gjelder ikke jobbens start eller slutt i dette kortet");
   }
   const rader = await prismaTimer.sheetTimer.findMany({
@@ -8197,7 +8215,7 @@ export const dagsseddelRouter = router({
         const postErReise = typeof data.erReise === "boolean" ? data.erReise : rad.erReise;
         // O14 pkt 1 (vedtak Reisevinduet pkt 16, R1): en reise forblir en reise. Reisetid nuller
         // reisemerket; Arbeidstid setter det (oppgitt, ellers fra reisens retning). Ingen CHECK
-        // binder kolonnene, så regelen står her.
+        // binder `arbeidReiseRetning`, så regelen står her.
         const retningEtter = arbeidReiseRetningEtter(rad, postErReise, input.arbeidReiseRetning);
         if (retningEtter !== rad.arbeidReiseRetning) data.arbeidReiseRetning = retningEtter;
         // Arbeidstid → Reisetid: reisen beholder retningen sin. O14 pkt 2 (R2): retningen
@@ -8206,6 +8224,16 @@ export const dagsseddelRouter = router({
           if (input.reiseRetning !== rad.reiseRetning) data.reiseRetning = input.reiseRetning;
         } else if (postErReise && !rad.erReise && rad.arbeidReiseRetning) {
           data.reiseRetning = rad.arbeidReiseRetning;
+        }
+        // RETUR 5 (testpanel runde 46 steg 5, 2026-12-08): Reisetid → Arbeidstid. CHECK-en
+        // `sheet_timer_er_reise_tom_naar_false` tillater ikke retning/kjøretid/avstand på en
+        // arbeidsrad (23514 → 500). Feltene nullstilles som på telefonen (`nyTimerRad.ts`);
+        // retningen bæres videre i `arbeidReiseRetning`. Kilde og regel står (sporet).
+        if (!postErReise && rad.erReise) {
+          data.reiseRetning = null;
+          data.reiseKjoretidMin = null;
+          data.reiseAvstandM = null;
+          data.reiseOppmotestedId = null;
         }
         const reiseFoer = rad.erReise || rad.arbeidReiseRetning != null;
         const reiseEtter = postErReise || retningEtter != null;
@@ -14032,6 +14060,9 @@ export const dagsseddelRouter = router({
                 // utledes flagget i handleren (presisering 2, overgangsperioden).
                 erReise: z.boolean().optional(),
                 reiseRetning: z.enum(["ut", "retur"]).nullable().optional(),
+                // Reise under terskel (Kenneth 2026-12-08): arbeidstid-reise merket «Reise».
+                // Utelatt (eldre app) → serverens lagrede merke står (Funn 5).
+                arbeidReiseRetning: z.enum(["ut", "retur"]).nullable().optional(),
                 reiseOppmotestedId: z.string().uuid().nullable().optional(),
                 reiseKjoretidMin: z.number().int().nullable().optional(),
                 reiseAvstandM: z.number().int().nullable().optional(),
@@ -15430,7 +15461,7 @@ export const dagsseddelRouter = router({
                     reiseRegel: jsonEllerNull(rf.reiseRegel),
                     tidKilde: rf.tidKilde,
                     reiseAvvik: rf.reiseAvvik,
-                    arbeidReiseRetning: arbeidReiseRetningVedSync(lagretArbeidReise.get(t.id), rf.erReise),
+                    arbeidReiseRetning: arbeidReiseRetningVedSync(lagretArbeidReise.get(t.id), rf.erReise, t.arbeidReiseRetning, rf.reiseRetning),
                     // Kort-id regel 1/2; ny eller flyttet reise får kortet av sikreKortId.
                     kortId: rf.erReise
                       ? reiseKortVedSync(t.id, t.kortId, {

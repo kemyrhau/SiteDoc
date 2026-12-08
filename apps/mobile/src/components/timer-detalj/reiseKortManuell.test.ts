@@ -209,6 +209,9 @@ describe("O22 — kortet og hooken (kildevakt)", () => {
   it("raden går til onLagre, og DagSeksjon skriver den lokalt", () => {
     expect(KORT).toContain("const rad = reiseKortRad(");
     const DAG = les("prosjektkort/DagSeksjon.tsx").replace(/\s+/g, " ");
-    expect(DAG).toMatch(/onLagre=\{\(l\) => \{ leggTilTimerRad\( db\(\),/);
+    // Endret av vedtak Kenneth 2026-12-08 (reise under terskel): lagringen går via `lagreReise`
+    // (kantflytt for arbeidstid-reisen), som skriver raden lokalt med `leggTilTimerRad`.
+    expect(DAG).toContain("onLagre={(l) => lagreReise(l, null)}");
+    expect(DAG).toMatch(/function lagreReise\([\s\S]*leggTilTimerRad\( db\(\),/);
   });
 });

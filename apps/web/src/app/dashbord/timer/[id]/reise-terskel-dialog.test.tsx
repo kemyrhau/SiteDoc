@@ -210,10 +210,9 @@ function rendre({
   return screen.getByRole("dialog", { name: "timer.reiseKort.tittel" });
 }
 
-/** O18 (pkt 20): under terskel er primærknappen «Før som reisetid likevel», ellers «Lagre». */
+/** Endret av vedtak Kenneth 2026-12-08 (reise under terskel): «Før som reisetid likevel» er borte — primærknappen er alltid «Lagre». */
 function lagreKnapp(dialog: HTMLElement) {
-  return (within(dialog).queryByRole("button", { name: "handling.lagre" }) ??
-    within(dialog).getByRole("button", { name: "timer.reiseKort.forSomReisetidLikevel" })) as HTMLButtonElement;
+  return within(dialog).getByRole("button", { name: "handling.lagre" }) as HTMLButtonElement;
 }
 
 /** Rød sperretekst i selve kortet (ikke tooltipen) — kun når sperren ikke er manglerArt. */
@@ -268,21 +267,30 @@ describe("web «+ Reise» — reise-kortet, samme regel som mobil", () => {
     expect(input!.timer).toBe(f.timer);
     expect(input!.fraTid).toBe(f.fraTid);
     expect(input!.tilTid).toBe(f.tilTid);
-    // O18 (pkt 20): under terskel lagrer bare «Før som reisetid likevel» — som Reisetid med reise-arten.
-    expect(input!.lonnsartId).toBe(f.spor!.erReise ? f.klassifisering!.lonnsartId : "lr");
+    // Endret av vedtak Kenneth 2026-12-08 (reise under terskel): under terskel lagrer «Lagre» en arbeidsrad
+    // (regelens art) merket med retningen, inne i jobbens ramme; over terskel reisen som før.
+    expect(input!.lonnsartId).toBe(f.klassifisering!.lonnsartId);
+    expect(input!.erReise).toBe(f.spor!.erReise);
     expect(input!.pauseMin).toBe(0);
     expect(input!.aktivitetId).toBe("a1");
     expect(input!.byggeplassId).toBe("b1");
-    expect(input!.reiseKilde).toBe("manuell");
-    expect(input!.reiseOppmotestedId).toBe("o1");
-    expect(input!.reiseKjoretidMin).toBe(min);
-    expect(input).not.toHaveProperty("arbeidReiseRetning");
+    // Sporet følger fasiten: arbeidsraden under terskel har ingen reisekilde (serveren nuller sporet).
+    if (f.spor!.reiseKilde) {
+      expect(input!.reiseKilde).toBe(f.spor!.reiseKilde);
+      expect(input!.reiseOppmotestedId).toBe("o1");
+      expect(input!.reiseKjoretidMin).toBe(min);
+    } else {
+      expect(input).not.toHaveProperty("reiseKilde");
+    }
+    if (f.spor!.erReise) expect(input).not.toHaveProperty("arbeidReiseRetning");
+    else expect(input!.arbeidReiseRetning).toBe(retning === "retur" ? "retur" : "ut");
   });
 
-  it("O18: under terskel finnes ingen «Lagre» — uten knappen lagres ingenting", () => {
+  // Endret av vedtak Kenneth 2026-12-08 (reise under terskel): «Lagre» står også under terskel; «Før som reisetid likevel» er borte.
+  it("under terskel: «Lagre» står, ingen «Før som reisetid likevel» — uten trykk lagres ingenting", () => {
     const dialog = rendre({ kjoretidMin: 15 });
-    expect(within(dialog).queryByRole("button", { name: "handling.lagre" })).toBeNull();
-    expect(within(dialog).getByRole("button", { name: "timer.reiseKort.forSomReisetidLikevel" })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "handling.lagre" })).toBeTruthy();
+    expect(within(dialog).queryByRole("button", { name: "timer.reiseKort.forSomReisetidLikevel" })).toBeNull();
     expect(h.kall.some((k) => k.key === "timer.dagsseddel.tilfoyTimerRad")).toBe(false);
   });
 
@@ -380,10 +388,13 @@ describe("web «+ Reise» — Lagre sperret (beslutning 2 og 3)", () => {
     expect(lenke.getAttribute("href")).toBe("/dashbord/firma/ansatte");
   });
 
-  it("O22: med valgt oppmøtested er vinduet uendret — ingen hint, kjøretiden fyller Start", () => {
+  // Endret av vedtak Kenneth 2026-12-08 (reise under terskel): under terskel ligger turen inne i rammen — Start = jobbstart,
+  // kjøretiden fyller Slutt (07:00–07:15).
+  it("O22: med valgt oppmøtested er vinduet uendret — ingen hint, kjøretiden fyller tiden", () => {
     const dialog = rendre();
     expect(within(dialog).queryByTestId("reise-uten-oppmote")).toBeNull();
-    expect((dialog.querySelector("#reise-start") as HTMLInputElement).value).toBe("06:45");
+    expect((dialog.querySelector("#reise-start") as HTMLInputElement).value).toBe("07:00");
+    expect((dialog.querySelector("#reise-slutt") as HTMLInputElement).value).toBe("07:15");
   });
 
   it("commit 9: sperreårsaken står som rød tekst i KORTET (ikke bare i tooltipen, som er portalet til body)", () => {
@@ -503,10 +514,10 @@ describe("O1 — reise under terskel står i jobben vinduet ble åpnet fra", () 
   afterEach(cleanup);
   const ECO = [{ id: "e1", proAdmId: "12", kortNavn: "Grøft" }];
 
-  it("O18: «Før som reisetid likevel» lagrer reisen i jobbens kort (kortId + reiseIKort), reise-arten", () => {
+  // Endret av vedtak Kenneth 2026-12-08 (reise under terskel): under terskel lagrer «Lagre» arbeidsraden merket «ut» i jobbens kort.
+  it("under terskel: «Lagre» lagrer arbeidsraden i jobbens kort (kortId + reiseIKort), merket «ut»", () => {
     const input = lagre(rendre({ kjoretidMin: 15 }))!;
-    expect(input).toMatchObject({ kortId: "k1", reiseIKort: true, lonnsartId: "lr", reiseKilde: "manuell" });
-    expect(input).not.toHaveProperty("arbeidReiseRetning");
+    expect(input).toMatchObject({ kortId: "k1", reiseIKort: true, lonnsartId: "l1", erReise: false, arbeidReiseRetning: "ut" });
   });
 
   it("O12 pkt 3: over terskel lagres reisen i kortet vinduet ble åpnet fra (kortId + reiseIKort)", () => {
@@ -533,7 +544,8 @@ describe("O1 — reise under terskel står i jobben vinduet ble åpnet fra", () 
     const input = lagre(dialog)!;
     expect(input.externalCostObjectId).toBe("e1");
     expect(input).toMatchObject({ kortId: "k1", reiseIKort: true });
-    expect(input).not.toHaveProperty("arbeidReiseRetning");
+    // Endret av vedtak Kenneth 2026-12-08 (reise under terskel): under terskel er raden arbeid merket «ut».
+    expect(input.arbeidReiseRetning).toBe("ut");
   });
 
   it("O12 pkt 3: prosjekt og byggeplass er tekst (ingen nedtrekk) med den grå linja", () => {
@@ -549,43 +561,107 @@ describe("O1 — reise under terskel står i jobben vinduet ble åpnet fra", () 
 });
 
 /**
- * O18 (vedtak-timer-web.md § Reisevinduet pkt 20, erstatter O1 TILLEGG for ny reise): under terskel
- * føres turen ikke som reise; «Før som reisetid likevel» fører den som Reisetid. «Arbeidstid» er ikke
- * et valg i «Føres som» for ny reise.
+ * O18 (vedtak-timer-web.md § Reisevinduet pkt 20) — endret av vedtak Kenneth 2026-12-08 (reise under
+ * terskel): «Reisen blir en egen rad med merket «Reise», men føres som arbeidstid» og «Reisen starter
+ * kl. 07:00: 07:00–07:04, arbeid 07:04–15:00 … alt inne i rammen». «Før som reisetid likevel» er borte;
+ * «Føres som» (Reisetid/Arbeidstid) står på ny reise med regelens valg forhåndsvalgt (FASIT 3).
+ * Jobben er 07:00–11:00, terskelen 30 min.
  */
-describe("O18 — reise under terskel føres ikke som reise", () => {
+describe("O18 — reise under terskel føres som arbeidstid inne i rammen", () => {
   afterEach(cleanup);
   const knapp = (d: HTMLElement, navn: string) => within(d).getByRole("button", { name: navn });
+  const trykket = (d: HTMLElement, navn: string) => knapp(d, navn).getAttribute("aria-pressed");
 
-  it.each([15, 45])("%i min: ingen «Føres som»-knapper (Reisetid/Arbeidstid) for ny reise", (min) => {
+  it.each([
+    [15, "arbeidstid"],
+    [45, "reisetid"],
+  ] as const)("%i min: «Føres som» står for ny reise, regelens valg (%s) er forhåndsvalgt", (min, kategori) => {
     const d = rendre({ kjoretidMin: min });
-    expect(within(d).queryByRole("button", { name: "timer.reiseKort.arbeidstid" })).toBeNull();
-    expect(within(d).queryByRole("button", { name: "timer.reisetid" })).toBeNull();
+    expect(d.textContent).toContain("timer.reiseKort.foresSom");
+    expect(trykket(d, "timer.reiseKort.arbeidstid")).toBe(String(kategori === "arbeidstid"));
+    expect(trykket(d, "timer.reisetid")).toBe(String(kategori === "reisetid"));
+  });
+
+  it("negativkontroll: uten kjøretid (ingen regel å følge) — ingen «Føres som»", () => {
+    const d = rendre({ kjoretidMin: null });
     expect(d.textContent).not.toContain("timer.reiseKort.foresSom");
   });
 
-  it("under terskel: teksten, «Avbryt» og «Før som reisetid likevel»; feltene står (O10)", () => {
+  it("under terskel: teksten, «Avbryt» og «Lagre»; feltene står (O10); tiden inne i rammen", () => {
     const d = rendre({ kjoretidMin: 15, ecoer: [{ id: "e1", proAdmId: "12", kortNavn: "Grøft" }] });
     expect(within(d).getByTestId("reise-under-terskel").textContent).toBe("timer.reiseKort.underTerskelInfo");
     for (const id of ["reise-start", "reise-slutt", "reise-antall"]) expect(d.querySelector(`#${id}`)).not.toBeNull();
+    expect((d.querySelector("#reise-start") as HTMLInputElement).value).toBe("07:00");
+    expect((d.querySelector("#reise-slutt") as HTMLInputElement).value).toBe("07:15");
     expect(within(d).getByRole("combobox", { name: "timer.felt.underprosjekt" })).toBeTruthy();
     expect(knapp(d, "handling.avbryt")).toBeTruthy();
-    expect((knapp(d, "timer.reiseKort.forSomReisetidLikevel") as HTMLButtonElement).disabled).toBe(false);
+    expect((knapp(d, "handling.lagre") as HTMLButtonElement).disabled).toBe(false);
+    expect(within(d).queryByRole("button", { name: "timer.reiseKort.forSomReisetidLikevel" })).toBeNull();
+    // Kanten flyttes uten knapp — bare linja om hva jobben blir.
+    expect(within(d).getByTestId("reise-flytt-auto")).toBeTruthy();
+    expect(within(d).queryByRole("button", { name: /timer\.reiseKort\.flyttJobb/ })).toBeNull();
     // Uten den blå boksen: ingen «Lagre oppmøtested» (S1).
     expect(within(d).queryByRole("button", { name: "timer.reiseKort.lagreOppmotested" })).toBeNull();
   });
 
-  it("«Før som reisetid likevel» → lagres som reise (reiseart, spor), regelen sa arbeidstid", () => {
+  it("VAKT: «Til byggeplass» under terskel → arbeidsrad 07:00–07:15 merket «ut», jobbens start flyttes til 07:15", () => {
+    const input = lagre(rendre({ kjoretidMin: 15 }))!;
+    expect(input).toMatchObject({
+      erReise: false,
+      arbeidReiseRetning: "ut",
+      lonnsartId: "l1",
+      fraTid: "07:00",
+      tilTid: "07:15",
+      kortId: "k1",
+      reiseIKort: true,
+      flyttRad: { radId: "r1", nyFra: "07:15" },
+    });
+    expect(input.timer).toBe(0.25);
+  });
+
+  it("VAKT: «Fra byggeplass» under terskel → arbeidsrad 10:45–11:00 merket «retur», jobbens slutt flyttes til 10:45", () => {
     const d = rendre({ kjoretidMin: 15 });
+    fireEvent.click(knapp(d, "timer.reiseKort.retur"));
+    expect(within(d).getByTestId("reise-under-terskel")).toBeTruthy();
+    expect(lagre(d)!).toMatchObject({
+      erReise: false,
+      arbeidReiseRetning: "retur",
+      lonnsartId: "l1",
+      fraTid: "10:45",
+      tilTid: "11:00",
+      flyttRad: { radId: "r1", nyTil: "10:45" },
+    });
+  });
+
+  // Q2 (Kenneth 2026-12-08, «Ja»): «Tidene står som de er når du bytter. … reise 07:00–07:04 som
+  // arbeidstid byttes til reisetid → den blir stående 07:00–07:04, og jobben står på 07:04.»
+  it("VAKT Q2: «Føres som» Reisetid → tidene står (07:00–07:15), reise-art og spor, jobbens start flyttes til 07:15", () => {
+    const d = rendre({ kjoretidMin: 15 });
+    fireEvent.click(knapp(d, "timer.reisetid"));
+    expect(within(d).queryByTestId("reise-under-terskel")).toBeNull();
+    expect((d.querySelector("#reise-start") as HTMLInputElement).value).toBe("07:00");
+    expect((d.querySelector("#reise-slutt") as HTMLInputElement).value).toBe("07:15");
     const input = lagre(d)!;
-    expect(input.lonnsartId).toBe("lr");
-    expect(input.reiseKilde).toBe("manuell");
+    expect(input).toMatchObject({ erReise: true, lonnsartId: "lr", reiseKilde: "manuell", fraTid: "07:00", tilTid: "07:15", flyttRad: { radId: "r1", nyFra: "07:15" } });
     expect(input.reiseKjoretidMin).toBe(15);
     expect((input.reiseRegel as Record<string, unknown>).kategori).toBe("reisetid");
-    expect((input.reiseRegel as Record<string, unknown>).regelKategori).toBe("arbeidstid");
-    // O12 pkt 3: Reisetid står i kortet vinduet ble åpnet fra.
-    expect(input).toMatchObject({ kortId: "k1", reiseIKort: true });
     expect(input).not.toHaveProperty("arbeidReiseRetning");
+  });
+
+  it("VAKT Q2: bytte fram og tilbake rører ikke tidene — Arbeidstid igjen gir 07:00–07:15 merket «ut»", () => {
+    const d = rendre({ kjoretidMin: 15 });
+    fireEvent.click(knapp(d, "timer.reisetid"));
+    fireEvent.click(knapp(d, "timer.reiseKort.arbeidstid"));
+    expect(lagre(d)!).toMatchObject({ erReise: false, arbeidReiseRetning: "ut", fraTid: "07:00", tilTid: "07:15", flyttRad: { radId: "r1", nyFra: "07:15" } });
+  });
+
+  it("VAKT Q2 negativkontroll: uten bytte plasserer reisetid-forslaget (over terskel) reisen før arbeidet, 06:15–07:00, ingen flytting", () => {
+    const d = rendre({ kjoretidMin: 45 });
+    expect((d.querySelector("#reise-start") as HTMLInputElement).value).toBe("06:15");
+    expect((d.querySelector("#reise-slutt") as HTMLInputElement).value).toBe("07:00");
+    const input = lagre(d)!;
+    expect(input).toMatchObject({ erReise: true, fraTid: "06:15", tilTid: "07:00" });
+    expect(input).not.toHaveProperty("flyttRad");
   });
 
   it("over terskel: «Lagre» som i dag — ingen tekst om arbeidstid, ingen likevel-knapp (negativkontroll)", () => {
@@ -601,21 +677,13 @@ describe("O18 — reise under terskel føres ikke som reise", () => {
     expect(lagre(d)!).toMatchObject({ lonnsartId: "lr", reiseKilde: "manuell" });
   });
 
-  it("S3: firmaet fører over terskel som arbeidstid → tilstanden uten «Under terskel:»", () => {
+  it("S3: firmaet fører over terskel som arbeidstid → teksten uten «Under terskel:», arbeidsrad inne i rammen", () => {
     const d = rendre({ kjoretidMin: 45, regel: { ...REGEL, reiseOverTerskelType: "arbeidstid" } });
     expect(within(d).getByTestId("reise-under-terskel").textContent).toBe("timer.reiseKort.arbeidstidInfo");
-    expect(within(d).queryByRole("button", { name: "handling.lagre" })).toBeNull();
-    expect(lagre(d)!).toMatchObject({ lonnsartId: "lr", reiseKilde: "manuell" });
+    expect(lagre(d)!).toMatchObject({ erReise: false, arbeidReiseRetning: "ut", fraTid: "07:00", tilTid: "07:45" });
   });
 
-  it("«Fra byggeplass» under terskel: samme tilstand, likevel-knappen lagrer hjemreisen som Reisetid", () => {
-    const d = rendre({ kjoretidMin: 15 });
-    fireEvent.click(knapp(d, "timer.reiseKort.retur"));
-    expect(within(d).getByTestId("reise-under-terskel")).toBeTruthy();
-    expect(lagre(d)!).toMatchObject({ fraTid: "11:00", tilTid: "11:15", reiseRetning: "retur", reiseKilde: "manuell" });
-  });
-
-  it("kildevakt: vinduet skriver aldri arbeidReiseRetning på en ny rad", () => {
+  it("kildevakt: vinduet skriver aldri arbeidReiseRetning fra tidRetning på en ny rad", () => {
     const her = dirname(fileURLToPath(import.meta.url));
     const kilde = readFileSync(join(her, "ReiseKort.tsx"), "utf-8");
     expect(kilde).not.toContain("arbeidReiseRetning: tidRetning");
@@ -626,7 +694,9 @@ describe("O18 — reise under terskel føres ikke som reise", () => {
 describe("O1 TILLEGG — antall timer ↔ Slutt kl.", () => {
   afterEach(cleanup);
   const felt = (d: HTMLElement, id: string) => d.querySelector(`#${id}`) as HTMLInputElement;
-  const retur = (min = 15) => {
+  // Endret av vedtak Kenneth 2026-12-08 (reise under terskel): under terskel ligger hjemturen inne i rammen; testene av
+  // «Fra byggeplass» etter arbeidet bruker derfor en tur over terskelen (45 min, 11:00–11:45).
+  const retur = (min = 45) => {
     const d = rendre({ kjoretidMin: min });
     fireEvent.click(within(d).getByRole("button", { name: "timer.reiseKort.retur" }));
     return d;
@@ -635,8 +705,8 @@ describe("O1 TILLEGG — antall timer ↔ Slutt kl.", () => {
   it("antall timer regner Slutt kl. ut fra Start kl.", () => {
     const d = retur();
     expect(felt(d, "reise-start").value).toBe("11:00");
-    expect(felt(d, "reise-slutt").value).toBe("11:15");
-    expect(felt(d, "reise-antall").value).toBe("0.25");
+    expect(felt(d, "reise-slutt").value).toBe("11:45");
+    expect(felt(d, "reise-antall").value).toBe("0.75");
     fireEvent.change(felt(d, "reise-antall"), { target: { value: "1" } });
     expect(felt(d, "reise-slutt").value).toBe("12:00");
     const input = lagre(d)!;
@@ -645,12 +715,30 @@ describe("O1 TILLEGG — antall timer ↔ Slutt kl.", () => {
     expect(input.timer).toBe(1);
   });
 
-  it("rettet Slutt kl. regner antall timer (det motsatte)", () => {
+  // Endret av vedtak Kenneth 2026-12-08 (reise under terskel) — feltregelen: de to sist rørte feltene står, det tredje regnes.
+  it("rettet Start og Slutt kl. regner antall timer (det motsatte)", () => {
     const d = retur();
-    fireEvent.change(felt(d, "reise-antall"), { target: { value: "1" } });
-    fireEvent.change(felt(d, "reise-slutt"), { target: { value: "11:30" } });
+    fireEvent.change(felt(d, "reise-start"), { target: { value: "11:10" } });
+    fireEvent.change(felt(d, "reise-slutt"), { target: { value: "11:40" } });
     expect(felt(d, "reise-antall").value).toBe("0.5");
     expect(lagre(d)!.timer).toBe(0.5);
+  });
+
+  it("feltregelen: skrevet antall og rettet Slutt står — Start regnes (Slutt − antall)", () => {
+    const d = retur();
+    fireEvent.change(felt(d, "reise-antall"), { target: { value: "1" } });
+    fireEvent.change(felt(d, "reise-slutt"), { target: { value: "12:30" } });
+    expect(felt(d, "reise-start").value).toBe("11:30");
+    expect(felt(d, "reise-antall").value).toBe("1");
+  });
+
+  it("under terskel: hjemturen inne i rammen — antall flytter Start, Slutt (jobbens slutt) står", () => {
+    const d = retur(15);
+    expect(felt(d, "reise-start").value).toBe("10:45");
+    expect(felt(d, "reise-slutt").value).toBe("11:00");
+    fireEvent.change(felt(d, "reise-antall"), { target: { value: "1" } });
+    expect(felt(d, "reise-start").value).toBe("10:00");
+    expect(felt(d, "reise-slutt").value).toBe("11:00");
   });
 
   it("rettet Start kl. med skrevet antall: slutten følger med antallet", () => {
@@ -696,7 +784,9 @@ describe("O12 pkt 10 — forslaget er firmaets kjøretid uten avrunding", () => 
     expect(felt(d, "reise-slutt").value).toBe("11:37");
     cleanup();
     d = rendre({ kjoretidMin: 10, runding: 30 });
-    expect(felt(d, "reise-start").value).toBe("06:50");
+    // Endret av vedtak Kenneth 2026-12-08 (reise under terskel): 10 min er under terskel — inne i rammen fra 07:00.
+    expect(felt(d, "reise-start").value).toBe("07:00");
+    expect(felt(d, "reise-slutt").value).toBe("07:10");
     expect(felt(d, "reise-antall").value).toBe("0.17");
   });
 
@@ -747,8 +837,9 @@ describe("O10 — feltene står i reisevinduet", () => {
   const knapp = (d: HTMLElement, navn: string) => within(d).getByRole("button", { name: navn });
   const ECO = [{ id: "e1", proAdmId: "12", kortNavn: "Grøft" }];
 
+  // Endret av vedtak Kenneth 2026-12-08 (reise under terskel): primærknappen er «Lagre» også under terskel.
   it.each([
-    ["under terskel", 15, "timer.reiseKort.forSomReisetidLikevel"],
+    ["under terskel", 15, "handling.lagre"],
     ["over terskel", 45, "handling.lagre"],
   ] as const)("%s: Start, Slutt, Antall og Underprosjekt vises; «Avbryt» + primærknappen", (_n, min, primær) => {
     const d = rendre({ kjoretidMin: min, ecoer: ECO });
@@ -774,14 +865,19 @@ describe("O10 — feltene står i reisevinduet", () => {
     }
   });
 
-  it("røde sperretekster vises under terskel: slutt før start og overlapp sperrer likevel-knappen", () => {
+  // Endret av vedtak Kenneth 2026-12-08 (reise under terskel): feltregelen regner det urørte feltet, så slutt før start krever
+  // at begge er rettet; overlapp med jobbens kant flyttes selv — midt i jobben sperrer fortsatt.
+  it("røde sperretekster vises under terskel: slutt før start og overlapp midt i jobben sperrer «Lagre»", () => {
     const d = rendre({ kjoretidMin: 15 });
-    fireEvent.change(felt(d, "reise-slutt"), { target: { value: "06:00" } });
+    // Slutt lik Start (begge rettet): 0 min. Slutt før Start leses som over midnatt (O19 pkt 24).
+    fireEvent.change(felt(d, "reise-start"), { target: { value: "06:30" } });
+    fireEvent.change(felt(d, "reise-slutt"), { target: { value: "06:30" } });
     expect(d.textContent).toContain("timer.feil.sluttForStart");
     expect(lagreKnapp(d).disabled).toBe(true);
     cleanup();
     const d2 = rendre({ kjoretidMin: 15 });
-    fireEvent.change(felt(d2, "reise-slutt"), { target: { value: "07:30" } });
+    fireEvent.change(felt(d2, "reise-start"), { target: { value: "08:00" } });
+    expect(felt(d2, "reise-slutt").value).toBe("08:15");
     expect(d2.textContent).toContain("timer.feil.overlapp");
     expect(lagreKnapp(d2).disabled).toBe(true);
   });
@@ -799,25 +895,32 @@ describe("O18 S4 — gult hint, og km-avhukingen", () => {
   const knapp = (d: HTMLElement, navn: string) => within(d).getByRole("button", { name: navn });
   const hint = (d: HTMLElement) => within(d).queryByTestId("reise-under-terskel-over-vindu");
 
-  it("målt på vinduets tid: tabellen sier 15 min, men Start 06:20 (40 min) gir hintet", () => {
+  // Endret av vedtak Kenneth 2026-12-08 (reise under terskel): feltregelen — Start alene flytter Slutt; begge rettes for 40 min.
+  it("målt på vinduets tid: tabellen sier 15 min, men 06:20–07:00 (40 min) gir hintet", () => {
     const d = rendre({ kjoretidMin: 15 });
     expect(hint(d)).toBeNull();
     fireEvent.change(felt(d, "reise-start"), { target: { value: "06:20" } });
+    fireEvent.change(felt(d, "reise-slutt"), { target: { value: "07:00" } });
     expect(hint(d)!.textContent).toContain("timer.reiseKort.underTerskelOverVindu");
     expect(hint(d)!.textContent).toContain('timer.reiseTerskel.min{\\"min\\":30}');
     expect(within(hint(d)!).queryByRole("button")).toBeNull();
   });
 
-  it("negativkontroll: over terskel ingen hint (og ingen «Arbeidstid» å velge)", () => {
+  // Endret av vedtak Kenneth 2026-12-08 (reise under terskel): «Føres som» står på ny reise — over terskel er Reisetid valgt.
+  it("negativkontroll: over terskel ingen hint (Reisetid er valgt i «Føres som»)", () => {
     const d = rendre({ kjoretidMin: 45 });
     expect(hint(d)).toBeNull();
-    expect(within(d).queryByRole("button", { name: "timer.reiseKort.arbeidstid" })).toBeNull();
+    expect(knapp(d, "timer.reisetid").getAttribute("aria-pressed")).toBe("true");
+    expect(knapp(d, "timer.reiseKort.arbeidstid").getAttribute("aria-pressed")).toBe("false");
   });
 
-  it("«Før som reisetid likevel» lagrer Reisetid med tidene i vinduet, uten dialog", () => {
+  // Endret av vedtak Kenneth 2026-12-08 (reise under terskel): «Føres som» Reisetid erstatter «Før som reisetid likevel».
+  it("«Føres som» Reisetid lagrer Reisetid med tidene i vinduet, uten dialog", () => {
     const d = rendre({ kjoretidMin: 15 });
+    fireEvent.click(knapp(d, "timer.reisetid"));
     fireEvent.change(felt(d, "reise-start"), { target: { value: "06:10" } });
-    fireEvent.click(knapp(d, "timer.reiseKort.forSomReisetidLikevel"));
+    fireEvent.change(felt(d, "reise-slutt"), { target: { value: "07:00" } });
+    fireEvent.click(knapp(d, "handling.lagre"));
     expect(screen.queryByRole("dialog", { name: "timer.reiseKort.terskelDialog.tittel" })).toBeNull();
     const input = h.kall.find((k) => k.key === "timer.dagsseddel.tilfoyTimerRad")?.input;
     expect(input).toMatchObject({ fraTid: "06:10", tilTid: "07:00", lonnsartId: "lr", kortId: "k1", reiseIKort: true });
@@ -836,9 +939,9 @@ describe("O18 S4 — gult hint, og km-avhukingen", () => {
     fireEvent.click(boks());
     expect(boks().checked).toBe(false);
     expect(within(d).getByTestId("reise-under-terskel")).toBeTruthy();
-    expect(within(d).queryByRole("button", { name: "handling.lagre" })).toBeNull();
     expect(hint(d)).toBeNull();
-    expect(lagre(d)!).toMatchObject({ lonnsartId: "lr", reiseKilde: "manuell" });
+    // Endret av vedtak Kenneth 2026-12-08 (reise under terskel): av ⇒ arbeidsrad merket «ut» inne i rammen.
+    expect(lagre(d)!).toMatchObject({ erReise: false, arbeidReiseRetning: "ut", lonnsartId: "l1", fraTid: "07:00" });
   });
 });
 

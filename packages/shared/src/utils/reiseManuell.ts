@@ -205,8 +205,11 @@ export type ReiseKortRetning = "tur" | "retur";
  * w15b (B42 A): «Når kjørte du?». «forArbeid» legger reisen før dagens første arbeid
  * (`dagStart`), «etterArbeid» etter dagens siste (`dagSlutt`). Utelatt = som retningen
  * sier (tur → før, retur → etter), slik regelen var før w15b.
+ * «iRamme» (Kenneth 2026-12-08, reise under terskel): reisen ligger inne i arbeidsdagen — tur
+ * fra `dagStart` (07:00–07:04), retur fram til `dagSlutt` (14:56–15:00). Utelatt i
+ * `løsReiseKort` = «iRamme» når regelen gir arbeidstid, ellers som retningen sier.
  */
-export type ReiseKortNaar = "forArbeid" | "etterArbeid";
+export type ReiseKortNaar = "forArbeid" | "etterArbeid" | "iRamme";
 
 /**
  * Hvorfor reise-kortet ikke kan lagres. null = kan lagres.
@@ -286,6 +289,11 @@ export interface ReiseKortResultat {
   tilTid: string | null;
   oppmotestedId: string | null;
   kjoretidMin: number | null;
+  /**
+   * Hvor forslaget ble lagt (Kenneth 2026-12-08): før/etter arbeidet eller inne i rammen. Feltregelen
+   * bruker den til enden som står når bare kjøretiden endres. Utelatt der ingen kjøretid fantes.
+   */
+  naar?: ReiseKortNaar;
   klassifisering: ManuellReiseKlassifisering | null;
   spor: ManuellReiseSpor | null;
   sperre: ReiseKortSperre | null;
@@ -620,7 +628,9 @@ export function finnKantFlytt(a: {
     nyT = rF;
   }
   const bortMin = nyF - kF + (kT - nyT);
-  const radTimer = kant.timer == null ? null : runde2(kant.timer - bortMin / 60);
+  // RETUR 4 (testpanel runde 46, 2026-12-08): regnet i hele minutter, ikke fra den avrundede verdien —
+  // to flyttinger på rad (7,5 → 7,42 → 7,34) drev fra tidene (7,33), og skjemaet merket jobben ulagret.
+  const radTimer = kant.timer == null ? null : runde2((Math.round(kant.timer * 60) - bortMin) / 60);
   if (radTimer != null && radTimer <= 0) return null;
   const tid = minTilKlokke(a.retning === "ut" ? nyF : nyT);
   // Etter flyttingen kan reisen ikke overlappe noe (andre kort, rader midt i jobben, reiser).
@@ -719,14 +729,39 @@ export function løsReiseKort(k: ReiseKortInput): ReiseKortResultat {
   // 4. Tidspunkt: forslaget regnes fra dagens arbeidsrader — før arbeid = første fra-tid
   //    minus kjøretiden, etter arbeid = siste til-tid. w15b: arbeiderens start og slutt
   //    går foran forslaget; retter han bare starten, følger slutten (start + kjøretid).
-  const naar: ReiseKortNaar = k.naar ?? (k.retning === "tur" ? "forArbeid" : "etterArbeid");
+  //    Feltregelen (Kenneth 2026-12-08) bor i feltlaget (`reiseFeltEndret`), som sender begge
+  //    tidene — her står en rettet slutt alene som før (O19/O23 leser den som et midnattskryss).
+  //    Føres reisen som arbeidstid (regelen under terskel, eller arbeiderens «Føres som»), ligger
+  //    den inne i rammen: tur fra dagens første arbeid, retur fram til dagens siste. Reisetid
+  //    ligger før/etter arbeidet. Rettede tider står — en lagret reise flytter seg ikke ved bytte
+  //    (Q2, standard til Kenneth svarer: kalleren sender radens tider).
+  //    Terskel og bånd (`klassifiserManuellReise`): w15b — terskelen måles på firmaets kjøretid,
+  //    ikke på en rettet slutt — likt for alle (plan § 4.15 del B).
+  const avstandM = oppmotestedId && k.byggeplassId ? k.avstandFor(oppmotestedId, k.byggeplassId) : null;
+  const klassifisering = k.regel
+    ? klassifiserManuellReise({
+        regel: k.regel,
+        reisetimer: kjoretidMin / 60,
+        avstandM,
+        grensepunkter: k.grensepunkter,
+        resolverLonnsartId: k.resolverLonnsartId,
+        standardLonnsartId: k.standardLonnsartId,
+        kategoriValg: k.kategoriValg,
+      })
+    : null;
+  const naar: ReiseKortNaar =
+    k.naar ??
+    (klassifisering?.kategori === "arbeidstid" ? "iRamme" : k.retning === "tur" ? "forArbeid" : "etterArbeid");
   let fra = klokkeTilMin(k.startTid);
+  const sluttSkrevet = klokkeTilMin(k.sluttTid);
   if (fra == null) {
-    const anker = klokkeTilMin(naar === "forArbeid" ? k.dagStart : k.dagSlutt);
+    const tilForArbeid = naar === "forArbeid" || (naar === "iRamme" && k.retning === "tur");
+    const anker = klokkeTilMin(tilForArbeid ? k.dagStart : k.dagSlutt);
     if (anker == null) return tom("manglerDagstid", oppmotestedId);
-    fra = naar === "forArbeid" ? anker - kjoretidMin : anker;
+    fra =
+      naar === "forArbeid" ? anker - kjoretidMin : naar === "iRamme" && k.retning === "retur" ? anker - kjoretidMin : anker;
   }
-  let til = klokkeTilMin(k.sluttTid) ?? fra + kjoretidMin;
+  let til = sluttSkrevet ?? fra + kjoretidMin;
   // O19 pkt 23–24: Slutt før Start leses som en reise over midnatt når kalleren deler — men bare
   // når arbeideren selv skrev tiden som krysser (pkt 24: Start ved «bak»). En rettet Slutt før
   // forslagets Start er fortsatt «slutt før start».
@@ -744,24 +779,14 @@ export function løsReiseKort(k: ReiseKortInput): ReiseKortResultat {
     tilTid: minTilKlokke(deles ? iDognet(til) : til),
     oppmotestedId,
     kjoretidMin,
+    naar,
     ...(deles ? { deles } : {}),
   };
-  if (!k.regel) {
+  if (!klassifisering) {
     return { ...basis, klassifisering: null, spor: null, sperre: "manglerRegel" };
   }
 
-  // 5. Terskel og bånd — samme regel som før (`klassifiserManuellReise`). w15b: terskelen
-  //    måles på firmaets kjøretid, ikke på en rettet slutt — likt for alle (plan § 4.15 del B).
-  const avstandM = oppmotestedId && k.byggeplassId ? k.avstandFor(oppmotestedId, k.byggeplassId) : null;
-  const klassifisering = klassifiserManuellReise({
-    regel: k.regel,
-    reisetimer: kjoretidMin / 60,
-    avstandM,
-    grensepunkter: k.grensepunkter,
-    resolverLonnsartId: k.resolverLonnsartId,
-    standardLonnsartId: k.standardLonnsartId,
-    kategoriValg: k.kategoriValg,
-  });
+  // 5. Spor og art fra klassifiseringen over.
   return {
     ...basis,
     klassifisering,
@@ -787,7 +812,9 @@ function løsReiseKortUtenKjoretid(
   oppmotestedId: string | null,
   utenKjoretid: ReiseKortUtenKjoretid,
 ): ReiseKortResultat {
-  const naar: ReiseKortNaar = k.naar ?? (k.retning === "tur" ? "forArbeid" : "etterArbeid");
+  // Uten kjøretid finnes ingen terskel å legge reisen inne i rammen etter: som retningen sier.
+  const naar: ReiseKortNaar =
+    k.naar && k.naar !== "iRamme" ? k.naar : k.retning === "tur" ? "forArbeid" : "etterArbeid";
   const anker = klokkeTilMin(naar === "forArbeid" ? k.dagStart : k.dagSlutt);
   let fra = klokkeTilMin(k.startTid) ?? (naar === "etterArbeid" ? anker : null);
   let til = klokkeTilMin(k.sluttTid) ?? (naar === "forArbeid" ? anker : null);
@@ -877,7 +904,8 @@ export function løsOverforingKort(k: OverforingKortInput): ReiseKortResultat {
     grensepunkter: k.grensepunkter,
     resolverLonnsartId: k.resolverLonnsartId,
     standardLonnsartId: k.standardLonnsartId,
-    naar: k.naar,
+    // Overføringen mellom kontorer står før/etter arbeid som før — «iRamme» gjelder reisen til byggeplass.
+    naar: k.naar ?? (k.overforing.retning === "ut" ? "forArbeid" : "etterArbeid"),
     startTid: k.startTid,
     sluttTid: k.sluttTid,
     kategoriValg: k.kategoriValg,

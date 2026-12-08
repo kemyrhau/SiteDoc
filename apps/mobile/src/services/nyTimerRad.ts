@@ -241,6 +241,11 @@ export interface NyRad {
    */
   reiseSpor?: ManuellReiseSpor;
   /**
+   * Reise under terskel (Kenneth 2026-12-08): reise ført som arbeidstid — egen rad merket «Reise».
+   * Lagres bare når sporet sier arbeid (`erReise` false); reise har aldri merket.
+   */
+  arbeidReiseRetning?: "ut" | "retur" | null;
+  /**
    * Ordre c (T11): kortet raden føres på, når kortet har id (kortskjermen /
    * dagskortets kort). Udefinert → regel 3 (`sikreLokalKortId`) som før.
    */
@@ -297,6 +302,7 @@ export function settInnTimerRad(
       reiseKjoretidMin: spor?.erReise ? spor.reiseKjoretidMin : null,
       reiseRegel: spor ? JSON.stringify(spor.reiseRegel) : null,
       tidKilde: "manuell",
+      arbeidReiseRetning: spor && !spor.erReise ? (rad.arbeidReiseRetning ?? null) : null,
       // Fraværskortet er ett kort (spec § 11.2) — id-en settes av regel 3.
       kortId: rad.projectId === null ? null : (rad.kortId ?? null),
       sistEndretLokalt: Date.now(),

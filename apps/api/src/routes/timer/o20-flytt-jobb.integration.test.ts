@@ -191,6 +191,63 @@ describe("O20 — tilfoyTimerRad med flyttRad", () => {
     expect(Number(j!.timer)).toBeCloseTo(9.17, 2);
   });
 
+  // Kenneth 2026-12-08 (reise under terskel): «Reisen blir en egen rad med merket «Reise», men føres
+  // som arbeidstid» — «07:00–07:04, arbeid 07:04–15:00 … alt inne i rammen». Arbeidstid-reisen
+  // (erReise false + arbeidReiseRetning) flytter jobbens kant som reisetid gjør (O20).
+  const arbeidstidReise = (sid: string, kortId: string, over: Record<string, unknown> = {}) => ({
+    sheetId: sid,
+    projectId: P1,
+    byggeplassId: B1,
+    lonnsartId: ORD,
+    aktivitetId: AKT,
+    erReise: false,
+    arbeidReiseRetning: "ut" as const,
+    timer: 4 / 60,
+    fraTid: "07:00",
+    tilTid: "07:04",
+    pauseMin: 0,
+    kortId,
+    ...over,
+  });
+
+  it("arbeidstid-reise 07:00–07:04 (Til): jobben blir 07:04–17:30, raden bærer merket «ut»", async () => {
+    const sid = await lagSedel("2026-11-24");
+    const jobb = await lagJobb(sid);
+    const ny = await dag().tilfoyTimerRad(arbeidstidReise(sid, jobb.kortId, { flyttRad: { radId: jobb.id, nyFra: "07:04" } }));
+    const [r, j] = await rader(sid);
+    expect(r).toMatchObject({ id: ny.id, fraTid: "07:00", tilTid: "07:04", erReise: false, arbeidReiseRetning: "ut", kortId: jobb.kortId });
+    expect(j).toMatchObject({ id: jobb.id, fraTid: "07:04", tilTid: "17:30", pauseMin: 30 });
+  });
+
+  it("arbeidstid-reise 17:26–17:30 (Fra): jobbens slutt flyttes til 17:26", async () => {
+    const sid = await lagSedel("2026-11-24");
+    const jobb = await lagJobb(sid);
+    await dag().tilfoyTimerRad(
+      arbeidstidReise(sid, jobb.kortId, { fraTid: "17:26", tilTid: "17:30", arbeidReiseRetning: "retur", flyttRad: { radId: jobb.id, nyTil: "17:26" } }),
+    );
+    const j = await prismaTimer.sheetTimer.findUniqueOrThrow({ where: { id: jobb.id } });
+    expect(j).toMatchObject({ fraTid: "07:00", tilTid: "17:26" });
+  });
+
+  it("negativkontroll: arbeidsrad uten reisemerke flytter aldri jobben", async () => {
+    const sid = await lagSedel("2026-11-24");
+    const jobb = await lagJobb(sid);
+    await expect(
+      dag().tilfoyTimerRad(arbeidstidReise(sid, jobb.kortId, { arbeidReiseRetning: null, flyttRad: { radId: jobb.id, nyFra: "07:04" } })),
+    ).rejects.toThrow(/reise ført i jobbens kort/);
+    expect(await rader(sid)).toHaveLength(1);
+  });
+
+  it("negativkontroll: arbeidstid-reise «ut» kan ikke flytte jobbens slutt", async () => {
+    const sid = await lagSedel("2026-11-24");
+    const jobb = await lagJobb(sid);
+    await expect(
+      dag().tilfoyTimerRad(
+        arbeidstidReise(sid, jobb.kortId, { fraTid: "17:26", tilTid: "17:30", flyttRad: { radId: jobb.id, nyTil: "17:26" } }),
+      ),
+    ).rejects.toThrow(/jobbens start eller slutt/);
+  });
+
   it("Fra-reise 17:00–17:40: jobbens slutt flyttes til 17:00", async () => {
     const sid = await lagSedel("2026-11-24");
     const jobb = await lagJobb(sid);

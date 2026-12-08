@@ -12,7 +12,7 @@
  * REN: ingen React Native-avhengighet.
  */
 import { hhmmTilMin, pauseVinduFra, tilFraAntall } from "@sitedoc/shared";
-import type { DagsforslagDag, DagsforslagRetting } from "./dagsforslag";
+import type { DagsforslagDag, DagsforslagRetting, DagsforslagRettingDato } from "./dagsforslag";
 
 /**
  * Til-forslaget når arbeideren setter Fra. null = ingen dagsnorm å regne med
@@ -103,6 +103,21 @@ export function utenArbeidTil(perDato: PerDato): PerDato {
 }
 
 /** F1 pkt 5: datobytte i manuell modus — rettingene følger med til ny dato (web beholder). */
+/**
+ * Arbeiderens retting av datoen slås inn i den lagrede (`rettDato` i Bekreft dag). Skriver arbeideren
+ * Fra eller Til selv, er kanten ikke lenger lagt mot en reise — flagget (`arbeidFraMotReise`) tas bort,
+ * så firmaets tidsrunding gjelder igjen (Reise under terskel, simulator steg 1 RETUR 2, 2026-12-08).
+ */
+export function rettDatoEndring(
+  gammel: DagsforslagRettingDato | undefined,
+  endring: DagsforslagRettingDato,
+): DagsforslagRettingDato {
+  const ny: DagsforslagRettingDato = { ...gammel, ...endring };
+  if ("arbeidFra" in endring && !("arbeidFraMotReise" in endring)) delete ny.arbeidFraMotReise;
+  if ("arbeidTil" in endring && !("arbeidTilMotReise" in endring)) delete ny.arbeidTilMotReise;
+  return ny;
+}
+
 export function flyttPerDato(perDato: PerDato, fraDato: string, tilDato: string): PerDato {
   const r = perDato?.[fraDato];
   if (!r || fraDato === tilDato) return perDato;

@@ -76,8 +76,10 @@ export function leggTilTimerRad(
   maskiner: NyMaskin[],
   // Ordre (9): terskel/bånd-sporet fra «+ Reise» (kun ny reise-rad).
   reiseSpor?: NyRad["reiseSpor"],
+  // Reise under terskel (Kenneth 2026-12-08): merket «Reise» på en arbeidstid-reise.
+  arbeidReiseRetning?: NyRad["arbeidReiseRetning"],
 ): string {
-  return settInnTimerRad(db, sheetId, organizationId, { ...felt, maskiner, reiseSpor });
+  return settInnTimerRad(db, sheetId, organizationId, { ...felt, maskiner, reiseSpor, arbeidReiseRetning });
 }
 
 export type OppdaterRadResultat =

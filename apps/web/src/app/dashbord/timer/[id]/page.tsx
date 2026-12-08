@@ -1368,7 +1368,10 @@ export default function DagsseddelDetaljSide() {
   });
   const jobbGruppering = prosjektkortModus ? kortGruppering : null;
   const alleJobbKort: JobbKortData[] = kortGruppering.kort.map((k) => {
-    const arbeid = k.linjer.flatMap((l) => (l.type === "timer" ? [l.rad] : []));
+    // RETUR 6 V2 (Kontrollør RE-GATE 4, 2026-12-08): jobbens egne arbeidsrader, uten reise ført som
+    // arbeidstid — som `skjemaFor` (R4). Q2: «jobben står på 07:04» med tur 07:00–07:04; ellers ble
+    // turen `sheetTimerId` (maskin/vare fra jobbens knapp koblet til reisen) og `fra`/`til`.
+    const arbeid = k.linjer.flatMap((l) => (l.type === "timer" && !erArbeidstidReise(l.rad) ? [l.rad] : []));
     const timer = k.linjer.flatMap((l) =>
       l.type === "timer" || l.type === "reise" ? [l.rad] : [],
     );

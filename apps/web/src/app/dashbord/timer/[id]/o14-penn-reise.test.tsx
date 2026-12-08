@@ -245,9 +245,10 @@ describe("O14 pkt 2 — pennen på en reise åpner «Reise» i redigering", () =
     expect(start(d).value).toBe("15:00");
     expect(slutt(d).value).toBe("15:30");
     expect((within(d).getByLabelText("timer.felt.antallTimer") as HTMLInputElement).value).toBe("0.5");
-    // O18 S5 A: en lagret Reisetid har ingen «Føres som» — «Arbeidstid» kan ikke velges.
-    expect(within(d).queryByRole("button", { name: "timer.reiseKort.arbeidstid" })).toBeNull();
-    expect(within(d).queryByRole("button", { name: "timer.reisetid" })).toBeNull();
+    // Endret av vedtak Kenneth 2026-12-08 (reise under terskel): FASIT 3 «endre reisetiden til forskjellige varianter» —
+    // en lagret Reisetid har «Føres som», med Reisetid valgt (erstatter O18 S5 A).
+    expect(knapp(d, "timer.reisetid").getAttribute("aria-pressed")).toBe("true");
+    expect(knapp(d, "timer.reiseKort.arbeidstid").getAttribute("aria-pressed")).toBe("false");
     expect((within(d).getByLabelText("timer.felt.underprosjekt") as HTMLSelectElement).value).toBe("eco1");
     expect(within(d).queryByTestId("reise-kort-sted")).toBeNull();
     expect((d.querySelector("#reise-prosjekt") as HTMLSelectElement).value).toBe(REISETID.projectId);
@@ -263,7 +264,9 @@ describe("O14 pkt 2 — pennen på en reise åpner «Reise» i redigering", () =
     rendre([arbeid(), REISETID]);
     pennenPaa("rr");
     const d = reiseVindu();
+    // Endret av vedtak Kenneth 2026-12-08 (reise under terskel): feltregelen — Slutt alene flytter Start (varigheten står).
     fireEvent.change(slutt(d), { target: { value: "15:40" } });
+    expect(start(d).value).toBe("15:10");
     fireEvent.change(within(d).getByLabelText("timer.felt.underprosjekt"), { target: { value: "eco2" } });
     // Nytt underprosjekt gir eget kort med bare reise — «Hva gjorde du?» kreves (pkt 4).
     fireEvent.change(within(d).getByLabelText(/timer\.felt\.radBeskrivelse/), { target: { value: "Kjøring hjem" } });
@@ -272,8 +275,8 @@ describe("O14 pkt 2 — pennen på en reise åpner «Reise» i redigering", () =
     expect(kall("oppmotePeriode.overforing")).toHaveLength(0);
     const o = kall("timer.dagsseddel.oppdaterTimerRad");
     expect(o).toHaveLength(1);
-    expect(o[0]).toMatchObject({ id: "rr", fraTid: "15:00", tilTid: "15:40", pauseMin: 0, externalCostObjectId: "eco2", reiseRetning: "retur", beskrivelse: "Kjøring hjem" });
-    expect(o[0]!.timer).toBeCloseTo(40 / 60, 5);
+    expect(o[0]).toMatchObject({ id: "rr", fraTid: "15:10", tilTid: "15:40", pauseMin: 0, externalCostObjectId: "eco2", reiseRetning: "retur", beskrivelse: "Kjøring hjem" });
+    expect(o[0]!.timer).toBeCloseTo(30 / 60, 5);
     expect(o[0]).not.toHaveProperty("lonnsartId");
     expect(o[0]).not.toHaveProperty("projectId");
   });
@@ -291,6 +294,22 @@ describe("O14 pkt 2 — pennen på en reise åpner «Reise» i redigering", () =
     const o = kall("timer.dagsseddel.oppdaterTimerRad");
     expect(o).toHaveLength(1);
     expect(o[0]).toMatchObject({ id: "ra", lonnsartId: "lr", reiseRetning: "ut", fraTid: "06:56", tilTid: "07:00" });
+  });
+
+  // RETUR 5 (testpanel runde 46 steg 5, 2026-12-08): «Tilbake Reisetid → Arbeidstid: «Noe gikk galt»».
+  // Feilen var serverens (reisefeltene sto, CHECK 23514 — vakt i `o14-reise-forblir-reise.test.ts`).
+  // Web-siden: byttet sender `erReise: false` + reisemerket og ingen `reiseRetning`; tidene står.
+  it("lagret reisetid byttet til Arbeidstid: erReise false, merket «retur», ingen reiseRetning, tidene står", () => {
+    rendre([arbeid(), REISETID]);
+    pennenPaa("rr");
+    const d = reiseVindu();
+    const [fra, til] = [start(d).value, slutt(d).value];
+    fireEvent.click(knapp(d, "timer.reiseKort.arbeidstid"));
+    fireEvent.click(knapp(d, "handling.lagre"));
+    const o = kall("timer.dagsseddel.oppdaterTimerRad");
+    expect(o).toHaveLength(1);
+    expect(o[0]).toMatchObject({ id: "rr", erReise: false, arbeidReiseRetning: "retur", fraTid: fra, tilTid: til });
+    expect(o[0]).not.toHaveProperty("reiseRetning");
   });
 
   // Reisevinduet punkt 32 gjelder en lagret reisetid. En arbeidstid-reise (erReise=false) bytter ikke prosjekt
@@ -368,7 +387,10 @@ describe("O16 pkt 5 (R5) — pennen på en kontor → kontor-reise", () => {
     rendre([arbeid(), KONTORREISE]);
     pennenPaa("rk");
     const d = reiseVindu();
+    // Endret av vedtak Kenneth 2026-12-08 (reise under terskel): Start alene flytter Slutt — begge rettes for 04:30–07:00.
     fireEvent.change(start(d), { target: { value: "04:30" } });
+    expect(slutt(d).value).toBe("07:30");
+    fireEvent.change(slutt(d), { target: { value: "07:00" } });
     fireEvent.click(knapp(d, "handling.lagre"));
     expect(kall("oppmotePeriode.overforing")).toHaveLength(0);
     expect(kall("timer.dagsseddel.tilfoyTimerRad")).toHaveLength(0);
@@ -425,8 +447,8 @@ describe("O14 pkt 4 (R5) — et kort med bare reise krever beskrivelse", () => {
     const d = reiseVindu();
     expect(d.textContent).toContain("label.valgfritt");
     fireEvent.change(beskrivelseFelt(d), { target: { value: "Til byggeplass" } });
-    // O18: turen er under terskel — primærknappen er «Før som reisetid likevel».
-    fireEvent.click(knapp(d, "timer.reiseKort.forSomReisetidLikevel"));
+    // Endret av vedtak Kenneth 2026-12-08 (reise under terskel): primærknappen er «Lagre» også under terskel.
+    fireEvent.click(knapp(d, "handling.lagre"));
     const sjekk = screen.queryByRole("dialog", { name: "timer.reiseKort.kortSjekk.tittel" });
     if (sjekk) fireEvent.click(within(sjekk).getByRole("button", { name: "timer.reiseKort.kortSjekk.jaLagre" }));
     await new Promise((r) => setTimeout(r, 0));

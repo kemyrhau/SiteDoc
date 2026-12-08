@@ -293,6 +293,33 @@ describe("T5 mobil — lokale skriveveier setter kort_id", () => {
     expect(m!.kortId).toBe(utledet(P1));
   });
 
+  // Reise under terskel (Kenneth 2026-12-08): «Telefonen får et nytt felt lokalt.» Merket skrives
+  // bare når sporet sier arbeidstid; en reise (erReise) eller rad uten spor får det aldri.
+  it("🔴 settInnTimerRad skriver arbeidReiseRetning bare på arbeidstid-reise", () => {
+    const spor = {
+      erReise: false,
+      reiseKilde: "manuell" as const,
+      reiseAvstandM: null,
+      reiseOppmotestedId: null,
+      reiseRetning: null,
+      reiseKjoretidMin: 4,
+      reiseRegel: { enhet: "minutter" as const, terskelMin: 30, terskelM: null, underType: "arbeidstid" as const, overType: "reisetid" as const, kategori: "arbeidstid" as const, grensepunktTreff: false },
+    };
+    const ar = settInnTimerRad(db(), SHEET, ORG, { ...radFelt, maskiner: [], reiseSpor: spor, arbeidReiseRetning: "ut" });
+    const reise = settInnTimerRad(db(), SHEET, ORG, {
+      ...radFelt,
+      maskiner: [],
+      reiseSpor: { ...spor, erReise: true, reiseRetning: "ut" },
+      arbeidReiseRetning: "ut",
+    });
+    const vanlig = settInnTimerRad(db(), SHEET, ORG, { ...radFelt, maskiner: [], arbeidReiseRetning: "retur" });
+    const merke = (id: string) =>
+      db().select().from(sheetTimerLocal).where(eq(sheetTimerLocal.id, id)).all()[0]!.arbeidReiseRetning;
+    expect(merke(ar)).toBe("ut");
+    expect(merke(reise)).toBeNull();
+    expect(merke(vanlig)).toBeNull();
+  });
+
   it("radLagring.oppdaterTimerRad: endret underprosjekt → regel 3 (nytt kort)", () => {
     timerRad("t1", { kortId: "k1" });
     timerRad("t2", { kortId: "k1" });
