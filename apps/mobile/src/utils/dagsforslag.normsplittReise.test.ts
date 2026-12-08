@@ -168,6 +168,20 @@ describe("normsplitt med arbeidstid-reise (ORDRE 2026-12-08)", () => {
     ]);
   });
 
+  it("V2 (SVAR N8): hjemtur som krysser normen står hel på normaltid, ett kort — som webens reisevindu", () => {
+    // Tur 4 + arbeid 07:04–14:58 (444 min etter pause) = 448 av 450; hjemturen 14:58–15:02 krysser normen.
+    const f = beregnDagsforslag({
+      ...input({ retting: { manuellReise: [reise("07:00", "07:04", "ut"), reise("14:58", "15:02", "retur")] } as Retting }),
+      sluttIso: `${DATO}T15:02:00`,
+    } as unknown as BeregnDagsforslagInput);
+    expect(sortert(rader(f))).toEqual([
+      { fra: "07:00", til: "07:04", timer: 0.07, art: "N", ret: "ut" },
+      { fra: "07:04", til: "14:58", timer: 7.4, art: "N", ret: null },
+      { fra: "14:58", til: "15:02", timer: 0.07, art: "N", ret: "retur" },
+    ]);
+    expect(f.datoer[0]!.rader.filter((r) => r.arbeidReiseRetning === "retur")).toHaveLength(1);
+  });
+
   it("negativkontroll: overtiden slått av — hjemturen står på normaltid", () => {
     const f = beregnDagsforslag(
       input({
