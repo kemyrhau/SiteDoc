@@ -128,11 +128,13 @@ export function DagSeksjon({
    * slettes og ny skrives (samme vei som ny reise).
    */
   function lagreReise(l: ReiseKortLagring, gammel: TimerRad | null) {
+    // FASIT Q2 (Kenneth 2026-12-08): også reisetid som står inne i jobben (07:00–07:04 etter bytte)
+    // flytter jobbens kant — «jobben står på 07:04».
     const kant =
-      l.arbeidReiseRetning != null
+      l.kantRetning != null
         ? lokalKantFlytt({
             reise: { fraTid: l.fraTid, tilTid: l.tilTid },
-            retning: l.arbeidReiseRetning,
+            retning: l.kantRetning,
             rader: timerRader
               .filter((r) => !r.utenProsjekt)
               .map((r) => ({

@@ -87,3 +87,36 @@ export function lokalKantFlytt(a: {
   });
   return flytt ? { kortId: kant.kortId, flytt } : null;
 }
+
+/**
+ * FASIT Q2 (Kenneth 2026-12-08, «Ja»): «Tidene står som de er når du bytter. Eksempel: reise
+ * 07:00–07:04 som arbeidstid byttes til reisetid → den blir stående 07:00–07:04, og jobben står på
+ * 07:04. Arbeideren retter selv om han vil.» Byttet fryser tidene som vises: Start/Slutt settes som
+ * rettet når de ikke alt er det; rettede tider står. Feltrekka (feltregelen) røres ikke.
+ */
+export function foresSomBytte<
+  V extends { startTid: string | null; sluttTid: string | null; kategoriValg: "reisetid" | "arbeidstid" | null },
+>(valg: V, vist: { fraTid: string | null; tilTid: string | null }, kategori: "reisetid" | "arbeidstid"): V {
+  return {
+    ...valg,
+    kategoriValg: kategori,
+    startTid: valg.startTid ?? vist.fraTid,
+    sluttTid: valg.sluttTid ?? vist.tilTid,
+  };
+}
+
+/**
+ * Retningen jobbens kant flyttes etter når reisen lagres: arbeidstid-reisen etter merket, reisetid
+ * etter sporets retning (ellers turens). FASIT Q2: en reisetid som står inne i jobben (07:00–07:04)
+ * flytter jobben (07:04), som arbeidstid-veien. En reise før/etter jobben flytter ingenting
+ * (`finnKantFlytt`).
+ */
+export function kantRetningFor(a: {
+  arbeidReiseRetning: "ut" | "retur" | null;
+  reiseSpor: { erReise: boolean; reiseRetning?: "ut" | "retur" | null } | null | undefined;
+  retning?: "tur" | "retur" | null;
+}): "ut" | "retur" | null {
+  if (a.arbeidReiseRetning) return a.arbeidReiseRetning;
+  if (!a.reiseSpor?.erReise) return null;
+  return a.reiseSpor.reiseRetning ?? (a.retning === "retur" ? "retur" : a.retning === "tur" ? "ut" : null);
+}

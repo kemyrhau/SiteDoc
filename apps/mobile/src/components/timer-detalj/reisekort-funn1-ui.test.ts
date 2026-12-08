@@ -24,12 +24,13 @@ describe("Funn 1 — reisetiden kan rettes på mobil som på web", () => {
   });
 
   // Endret av vedtak Kenneth 2026-12-08 (reise under terskel): «Før som reisetid likevel» er
-  // erstattet av «Føres som» Reisetid/Arbeidstid; byttet rører ikke rettede tider (Q2).
+  // erstattet av «Føres som» Reisetid/Arbeidstid; byttet fryser tidene som vises (Q2).
   it("🔴 «Føres som» Reisetid/Arbeidstid erstatter «Før som reisetid likevel»", () => {
     expect(kort).not.toContain("forSomReisetidLikevel");
     expect(kort).not.toContain("lagreSomReisetid");
     expect(kort).toContain('t("timer.reiseKort.foresSom")');
-    expect(kort).toContain("onPress={() => setManuell((m) => ({ ...m, kategoriValg: k }))}");
+    // FASIT Q2 (Kenneth 2026-12-08): byttet fryser tidene som vises (`foresSomBytte.test.ts`).
+    expect(kort).toContain("onPress={() => setManuell((m) => foresSomBytte(m, resultat, k))}");
   });
 
   it("🔴 Antall-felt (Q3) og arbeidReiseRetning i lagringen", () => {

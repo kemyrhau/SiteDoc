@@ -28,7 +28,7 @@ import {
   TOMT_MANUELL_VALG,
   type ReiseKortManuellValg,
 } from "./reiseKortManuell";
-import { arbeidReiseRetningFor } from "./reiseArbeidstid";
+import { arbeidReiseRetningFor, foresSomBytte, kantRetningFor } from "./reiseArbeidstid";
 import { hentOrganizationSettingLokalt } from "../../services/organizationSettingKatalog";
 import { UnderprosjektVelgerModal } from "./TimerSeksjon";
 import { KnappMedForklaring } from "../KnappMedForklaring";
@@ -97,6 +97,11 @@ export type ReiseKortLagring = {
    * merket og flytter jobbens kant inne i rammen (`lokalKantFlytt`).
    */
   arbeidReiseRetning: "ut" | "retur" | null;
+  /**
+   * FASIT Q2 (Kenneth 2026-12-08): retningen jobbens kant flyttes etter når reisen står inne i jobben
+   * (`lokalKantFlytt`) — arbeidstid-reisen og reisetid på vanlig tur/retur. null = ingen kantflytt.
+   */
+  kantRetning: "ut" | "retur" | null;
 };
 
 /** Funn 1: en ført reise som åpnes igjen (Bekreft dag) — kortet starter med disse valgene. */
@@ -303,6 +308,9 @@ export function ReiseKort({
       reiseSpor,
       tidRettet: reiseKortTidRettet(vanligTur, manuell),
       arbeidReiseRetning,
+      kantRetning: vanligTur
+        ? kantRetningFor({ arbeidReiseRetning, reiseSpor: rad.reiseSpor, retning: tidRetning })
+        : arbeidReiseRetning,
     });
     if (erKontor) void triggerSync();
   }
@@ -468,8 +476,8 @@ export function ReiseKort({
             </View>
           )}
 
-          {/* Kenneth 2026-12-08 (FASIT 3): «Føres som» — regelen er valgt på forhånd; byttet rører
-              ikke tider arbeideren har rettet (Q2). */}
+          {/* Kenneth 2026-12-08 (FASIT 3): «Føres som» — regelen er valgt på forhånd. FASIT Q2: «Tidene
+              står som de er når du bytter» — tidene som vises fryses som rettet (`foresSomBytte`). */}
           {visForesSom && (
             <View>
               <Text className="mb-2 text-sm font-medium text-gray-900">{t("timer.reiseKort.foresSom")}</Text>
@@ -479,7 +487,7 @@ export function ReiseKort({
                   return (
                     <Pressable
                       key={k}
-                      onPress={() => setManuell((m) => ({ ...m, kategoriValg: k }))}
+                      onPress={() => setManuell((m) => foresSomBytte(m, resultat, k))}
                       accessibilityRole="button"
                       accessibilityState={{ selected: aktiv }}
                       className={`rounded-lg border px-3 py-2.5 ${aktiv ? "border-blue-600 bg-blue-50" : "border-gray-300 bg-white"}`}

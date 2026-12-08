@@ -22,6 +22,8 @@ describe("reise under terskel — koblingen i skjermene", () => {
 
   it("🔴 DagSeksjon: lagring flytter jobbens kant og skriver merket", () => {
     expect(dag).toContain("lokalKantFlytt({");
+    // FASIT Q2: reisetid inne i jobben flytter også kanten (`kantRetning`).
+    expect(dag).toContain("retning: l.kantRetning,");
     expect(dag).toContain("l.arbeidReiseRetning,\n    );");
     expect(dag).toContain("utenRadId: gammel?.id ?? null");
   });

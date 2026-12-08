@@ -110,4 +110,25 @@ describe("Bekreft dag — reise under terskel inne i rammen", () => {
     expect(rader.some((x) => x.arbeidReiseRetning != null)).toBe(false);
     expect(rader.filter((x) => !x.erReise).map((x) => x.fraTid).sort()[0]).toBe("07:00");
   });
+
+  // FASIT Q2 (Kenneth 2026-12-08): «reise 07:00–07:04 som arbeidstid byttes til reisetid → den blir
+  // stående 07:00–07:04, og jobben står på 07:04.» Byttet fryser tidene (tidRettet → festet i kjeden).
+  it("🔴 Q2: byttet til reisetid står 07:00–07:04 (festet), jobben 07:04–15:00", () => {
+    const r = {
+      ...reise("07:00", "07:04", "ut"),
+      reiseSpor: { ...SPOR, erReise: true, reiseRetning: "ut" as const, reiseRegel: { ...SPOR.reiseRegel, kategori: "reisetid" as const } },
+      arbeidReiseRetning: null,
+    };
+    const f = beregnDagsforslag({
+      ...input(),
+      retting: {
+        manuellReise: [r],
+        perDato: { [DATO]: { reiseTid: { "manuell-r-ut": { fraTid: "07:00", tilTid: "07:04" } } } },
+      },
+    });
+    const rader = f.datoer[0]!.rader;
+    const reiseRad = rader.find((x) => x.erReise)!;
+    expect([reiseRad.fraTid, reiseRad.tilTid]).toEqual(["07:00", "07:04"]);
+    expect(rader.filter((x) => !x.erReise).map((x) => x.fraTid).sort()[0]).toBe("07:04");
+  });
 });
