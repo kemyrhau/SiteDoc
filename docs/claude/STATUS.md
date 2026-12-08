@@ -12,6 +12,7 @@
 > - Hvis ingen av delene: kort fri beskrivelse (eller tom)
 
 **Sist oppdatert:** 2026-12-08
+- 2026-12-08 — **NY fil `timer-utfylling-tilstand.md` (+1): utfylling av dagen i Timer i dag, web og telefon side om side** (Kenneth «få dokumentert nåværende tilstans for utfylling av web og app»; orkestrator-ordre; branch `docs/fabel`, docs-only, Fabel): målt mot `origin/develop` @ `e9016506` i fem tabeller (automatisk utfylling, prosjektkort/dagskort, reise, summer og sperrer, offline/synk) med fil + kodeord og avvik mot `vedtak-timer-web.md`; kjent avvik 08.12 (vinduet 06:56–07:00 / rammen 07:04–15:00) forklart fra koden; utdaterte statusmarkører i vedtaket listet, ikke rettet. Registrert i DOC-MAP. 🔄 Under arbeid 31 → 32, totalt 68 → 69.
 - 2026-12-08 — **Vedtak: dagssum fra minutter** (Kenneth 2026-12-08 «Ja»; orkestrator-ordre). `vedtak-timer-web.md` ny § Dagssummen: summen regnes fra minuttene på rader med Fra/Til, avrundes én gang (7,50 t, ikke 7,49); bare visning, ikke lønnsgrunnlag. 🟡 ikke bygget. Ingen eldre dagssum-tekst fantes. Tellinger uendret.
 - 2026-12-08 — **Vedtak: pkt 8 presisert etter Q2** (følge av Kenneth 2026-12-08; orkestrator-ordre). `vedtak-timer-web.md` § Reisevinduet pkt 8: «inne i rammen» gjelder forslaget for ny tur; byttet tur beholder tidene. Tellinger uendret.
 - 2026-12-08 — **Vedtak: reisevinduet Q1 og Q2** (Kenneth 2026-12-08; orkestrator-ordre). `vedtak-timer-web.md` § Reisevinduet pkt 5 (antall etter begge klokker: klokka rettet sist står, ❓ fjernet) og pkt 7 (bytte av føringsmåte rører ikke tidene). 🟡 ikke bygget. Tellinger uendret.
@@ -669,11 +670,11 @@ T7-3a/b1/b2 er deployet til prod (`223afc17` på main, server-route-endringer ak
 |---|---:|
 | ✅ Verifisert mot kode | 7 |
 | ⚠️ Drift identifisert | 4 |
-| 🔄 Under arbeid | 31 |
+| 🔄 Under arbeid | 32 |
 | ❌ Ikke screenet | 21 |
 | ✔️ Ferdig brukt (lukket) | 3 |
 | 📦 Arkivert | 8 |
-| **Totalt** | **68** |
+| **Totalt** | **69** |
 
 ---
 
@@ -730,6 +731,7 @@ T7-3a/b1/b2 er deployet til prod (`223afc17` på main, server-route-endringer ak
 | annotering-ett-bilde-plan.md | 2026-12-05 | **Arbeidsanker:** 🟡 plan for alternativ 2 (Fabel, ingen kode): et annotert bilde lagres som original + lag, pilene tegnes oppå med delt `lagTilSvg`; visningssteder, målt lagringsgevinst, overgang, risiko, A1–A6. Vedtatt «2 ja» (Kenneth 2026-12-05). 🔴 Ikke merget: A1–A5 godkjent i gate, A6 levert på `feat/annotering-ett-bilde` (w1) |
 | timer-attestering-pr-dag-spec.md | 2026-12-06 | **Arbeidsanker:** 🟢 spec vedtatt 2026-12-06 (Kenneth «Som anbefalt»: S1 ja, S2 B, S3 «Attestert», S4 ja), ikke bygget: B118 attestering pr. dag + rekkefølge ett/to trinn som firmainnstilling; målt @ `af2d8a2a`; ordre o13 leveranse 1 (A) og 2 (B) |
 | timer-analyse-plan-vedtak-kode.md | 2026-12-06 | **Arbeidsanker:** 🟡 analyse (Fabel, ingen kode): timer i ti områder — plan → Kenneths vedtak → kode @ `bba55895`, 139 temaer (97 står · 33 planlegges om · 9 tilpasses planen etter Kenneths svar 2026-12-06), fem viktigste avvik; de to uklare vedtakene besvart 2026-12-06 |
+| timer-utfylling-tilstand.md | 2026-12-08 | **Arbeidsanker:** 🟡 målt tilstand (Fabel, ingen kode) @ `e9016506`: hvordan arbeideren fyller ut dagen i Timer på web og telefon — automatikk, prosjektkort/dagskort, reise (med 08.12-avviket 06:56–07:00 / 07:04–15:00), summer og sperrer, offline/synk — med fil + kodeord og avvik mot `vedtak-timer-web.md` |
 | kvittering-skanning-vurdering.md | 2026-12-05 | **Arbeidsanker:** 🟡 vurdering (Fabel, ingen kode): kvitteringer i dag målt fra koden, hva en skanner gir, teknikk for Expo SDK 54 og web, kvitteringsprofil i `komprimer()` uten native modul. Vedtatt (Kenneth 2026-12-05): spm. 1 ja (kvitteringsprofil, o13, venter på ekte kvitteringer), spm. 2 ja (skanner i neste app-bygg, G5); spm. 3 ja (PDF-kvittering, o13) |
 | maskin-vare-kontroll-spec.md | 2026-11-08 | **🟢 VEDTATT 2026-11-08 helt — § 3.9 TILLEGG + B9 = 6 vedtatt «Ja, 6» (§ 3/36d-2 av/på + B1 vedtatt av Kenneth «Ja, i tillegg»; § 2/§ 4/B2–B7 🟢 VEDTATT 2026-11-07; B8 utgår, F-U3 åpent; fabel eier, ingen kode ennå):** Spec 36d — 36d-1 maskin under arbeidstimene + «Ikke knyttet»/byggeplass-overskridelse/«Hele prosjektet» i dagsoversikten (bygger på 36b, merget), 36d-2 firmavalg `benytterUnderprosjekt` av/på — underprosjekt frivillig **i tillegg til** byggeplass for timer/maskin/varer (ny boolsk kolonne `OrganizationSetting`, B1; dagskort uendret B2-a; erstatter 36c-mellomløsningens regel § 3.8; § 3.7 slår fast at underprosjekt finnes og kan føres mot; Proadm senere; **§ 3.9 TILLEGG: valget også i GPS-veien Start dag/Slutt dag — rotårsak `manuell`-vilkåret `bekreft-dag.tsx:289/:380` — og felt + søkbar liste på kode/navn fra 7 (B9 = 6 vedtatt)**), 36d-3 web-oversikt over periode. Rekkefølge 36b → 36c (merget `8ba055ff`) → 36d-1 → 36d-2 → 36d-3. § 1 målt mot `09cfbb4d`, § 1.8/§ 3 mot `480e0420`, Bekreft dag/§ 3.9 mot `bde7f268`, § 7 24 tester, § 8 F-U1–F-U6 |
 | timer-underentreprenor-utredning.md | 2026-11-07 | **🟡 UTKAST 2026-11-07 (Fabel, analyse, ingen kode; B1–B7 til Kenneth):** Utredning — firma B fører timer i firma A sitt prosjekt som UE. § 1 dagens modell målt mot `09ec0060` (skrivevakt eid ∪ deltatt finnes; kobling kun sitedoc_admin; mobilvelger kun eide; attestering/rapport ikke firma-isolert), § 2 fire alternativer rangert (1 kryssorg-deltakelse anbefalt, 2 speilprosjekt, 3 gjesteansatt forkastes, 4 dokumentflyt komplement), § 3 vent med funksjonen men lukk H1–H3 nå + seks 36b/36d-valg, § 4 B1–B7, § 5 hull H1–H9 |
