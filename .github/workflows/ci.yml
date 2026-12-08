@@ -91,16 +91,19 @@ jobs:
       # går DIREKTE mot en ekte DB gjennom hele tRPC-laget. Her får de engangs-DB-en.
       # DATABASE_URL settes KUN på disse to stegene → unit-testene over forblir
       # hermetiske (ingen ekte DB-tilkobling), og gate-tallet for `pnpm test` står
-      # stille. @sitedoc/db + @sitedoc/db-maskin migreres: fra 2026-09-18 rører
-      # service-timetall.integration.test.ts maskin-Prisma (`prismaMaskin`) for
-      # «stille tomhet»-krav (c) — uten maskin-migreringene finnes ikke tabellene.
-      - name: Migrer engangs-DB (@sitedoc/db + db-maskin)
+      # stille. Alle fire skjemaene migreres, som i e2e-jobben: maskin fordi
+      # service-timetall.integration.test.ts rører maskin-Prisma (`prismaMaskin`,
+      # «stille tomhet»-krav (c), 2026-09-18); timer for timer-rutene; varelager fordi
+      # dagsseddel-rutene leser `varelager.vareforbruk` (også via `$queryRaw`) — uten
+      # den feilet 56 filer (`relation "varelager.vareforbruk" does not exist`, 2026-12-08).
+      - name: Migrer engangs-DB (@sitedoc/db + db-maskin + db-timer + db-varelager)
         env:
           DATABASE_URL: postgresql://ci:ci@localhost:5432/sitedoc_ci
         run: |
           pnpm --filter @sitedoc/db exec prisma migrate deploy
           pnpm --filter @sitedoc/db-maskin exec prisma migrate deploy
           pnpm --filter @sitedoc/db-timer exec prisma migrate deploy
+          pnpm --filter @sitedoc/db-varelager exec prisma migrate deploy
 
       - name: Integrasjonstester (engangs-Postgres)
         env:
