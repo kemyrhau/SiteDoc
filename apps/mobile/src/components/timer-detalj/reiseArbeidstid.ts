@@ -1,0 +1,89 @@
+import { finnKantFlytt, type KantFlytt } from "@sitedoc/shared";
+
+/* ============================================================================
+ *  Reise under terskel (Kenneth 2026-12-08): «Reisen blir en egen rad med merket «Reise», men føres
+ *  som arbeidstid. Gjelder både web og telefon. Telefonen får et nytt felt lokalt.» · «Reisen starter
+ *  kl. 07:00: 07:00–07:04, arbeid 07:04–15:00. Sum 7,5 t, alt inne i rammen.» · TILLEGG: hjemtur
+ *  14:56–15:00, «samme regel gjelder begge veier».
+ *
+ *  Ren logikk (ingen RN/DB) så reglene kan testes uten simulator. Mobil følger web
+ *  (`ReiseKort.tsx` `lagre()`: `arbeidReiseRetning` når raden ikke er reise; server `planleggKantFlytt`).
+ * ============================================================================ */
+
+export type ReiseKortValgType =
+  | { type: "tur" }
+  | { type: "retur" }
+  | { type: "kontor" }
+  | { type: "overforing"; retning: "ut" | "retur" };
+
+/** Merket en arbeidstid-reise får. Reise (`erReise`) har aldri merket; uten spor heller ikke. */
+export function arbeidReiseRetningFor(
+  spor: { erReise: boolean } | null | undefined,
+  valg: ReiseKortValgType,
+): "ut" | "retur" | null {
+  if (!spor || spor.erReise) return null;
+  if (valg.type === "retur") return "retur";
+  if (valg.type === "overforing") return valg.retning;
+  return "ut";
+}
+
+/**
+ * Raden vises med merket «Reise» (i reiselista) — reisetid ELLER arbeidstid-reise. Teller fortsatt
+ * etter `erReise` i summene: arbeidstid-reisen er arbeid (`erReiseRadVisning` er urørt).
+ */
+export function erReiseMerket(
+  r: { erReise?: boolean | null; arbeidReiseRetning?: string | null },
+  erReiseVisning: boolean,
+): boolean {
+  return erReiseVisning || r.erReise === true || r.arbeidReiseRetning != null;
+}
+
+export type LokalKantRad = {
+  id: string;
+  fraTid: string | null;
+  tilTid: string | null;
+  erReise: boolean | null;
+  arbeidReiseRetning: string | null;
+  kortId: string | null;
+  attestertStatus?: string | null;
+  timer: number | null;
+};
+
+const DAG = "__dag";
+
+/**
+ * Jobbens kant som flyttes når en arbeidstid-reise legges inne i rammen. Jobben = dagens første
+ * (tur) / siste (retur) arbeidsrad med tid; dens kort avgjør hvilke rader som er «jobben» (samme
+ * regel som `finnKantFlytt`). Dagskort uten kort-id: alle rader uten id regnes som ett kort.
+ * `utenRadId` = raden som redigeres (står ikke i veien for seg selv).
+ */
+export function lokalKantFlytt(a: {
+  reise: { fraTid: string | null; tilTid: string | null };
+  retning: "ut" | "retur";
+  rader: readonly LokalKantRad[];
+  utenRadId?: string | null;
+}): { kortId: string | null; flytt: KantFlytt } | null {
+  const rader = a.rader.filter((r) => r.id !== a.utenRadId);
+  const jobb = rader.filter((r) => !r.erReise && r.arbeidReiseRetning == null && r.fraTid && r.tilTid);
+  if (jobb.length === 0) return null;
+  const kant =
+    a.retning === "ut"
+      ? [...jobb].sort((x, y) => x.fraTid!.localeCompare(y.fraTid!))[0]!
+      : [...jobb].sort((x, y) => y.tilTid!.localeCompare(x.tilTid!))[0]!;
+  const flytt = finnKantFlytt({
+    reise: a.reise,
+    retning: a.retning,
+    kortId: kant.kortId ?? DAG,
+    rader: rader.map((r) => ({
+      id: r.id,
+      fraTid: r.fraTid,
+      tilTid: r.tilTid,
+      erReise: r.erReise === true,
+      arbeidReise: r.arbeidReiseRetning != null,
+      kortId: r.kortId ?? DAG,
+      attestertStatus: r.attestertStatus ?? null,
+      timer: r.timer,
+    })),
+  });
+  return flytt ? { kortId: kant.kortId, flytt } : null;
+}

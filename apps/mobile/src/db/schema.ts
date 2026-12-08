@@ -211,6 +211,10 @@ export const sheetTimerLocal = sqliteTable("sheet_timer_local", {
   // ble laget. Lagres som TEXT (JSON.stringify); server tar imot som Json.
   reiseRegel: text("reise_regel"),
   tidKilde: text("tid_kilde"), // V8: "stempel" | "utledet" | "manuell" | null
+  // Reise under terskel (Kenneth 2026-12-08: «Telefonen får et nytt felt lokalt»): reise ført som
+  // arbeidstid — egen rad merket «Reise» (`erReise` false). "ut" | "retur" | null. Speil av server
+  // SheetTimer.arbeidReiseRetning; nullable, additiv, idempotent ALTER.
+  arbeidReiseRetning: text("arbeid_reise_retning"),
   // V19.9.1 (B'-1) — radversjonen (`SheetTimer.updatedAt`, ISO-ms) telefonen fikk
   // ved pull/push-`ok`. Sendes tilbake som `serverVersjon` i syncBatch →
   // versjonssjekk pr. rad (R1–R12). NULL = «ikke hentet» (trygt ved konstruksjon:

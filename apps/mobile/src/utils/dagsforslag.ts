@@ -305,6 +305,11 @@ export type DagsforslagRad = {
   // LAG 2 (B1) — reise-sporet. Null på arbeidsrader. På reise-rader (kilde
   // "matrise") settes alle av `beregnSegment` fra `Etappe` + regelen.
   reiseRetning: "ut" | "retur" | null;
+  /**
+   * Reise under terskel (Kenneth 2026-12-08): merket «Reise» på en arbeidstid-reise (erReise false).
+   * Udefinert/null på alle andre rader. Raden er et fast punkt i kjeden, inne i arbeidsrammen.
+   */
+  arbeidReiseRetning?: "ut" | "retur" | null;
   reiseOppmotestedId: string | null;
   /** Destinasjonen (reise-rad). null på arbeidsrader → arver sedel-nivå. */
   byggeplassId: string | null;
@@ -569,6 +574,8 @@ export type DagsforslagManuellReise = {
    * Udefinert (regelsett ikke synket / eldre utkast) → reise-rad som før.
    */
   reiseSpor?: ManuellReiseSpor;
+  /** Reise under terskel (Kenneth 2026-12-08): «ut»/«retur» når reisen føres som arbeidstid. */
+  arbeidReiseRetning?: "ut" | "retur" | null;
 };
 
 /**
@@ -605,6 +612,10 @@ export function leggTilManuellReise(
     reiseRegel: r.reiseSpor ? r.reiseSpor.reiseRegel : null,
     tidKilde: "manuell",
     kjedeNokkel: manuellReiseNokkel(r, i),
+    // Reise under terskel (Kenneth 2026-12-08): merket bare på arbeidstid-reisen.
+    ...(r.reiseSpor && !r.reiseSpor.erReise && r.arbeidReiseRetning
+      ? { arbeidReiseRetning: r.arbeidReiseRetning }
+      : {}),
   }));
   return datoer.map((d, i) => (i === idx ? { ...d, rader: [...d.rader, ...rader] } : d));
 }
@@ -1550,7 +1561,15 @@ function planleggKjede(
   const tilMin = Math.max(...arbeidIdx.map((i) => hhmmTilMin(d.rader[i]!.tilTid!)));
   const midt = (fraMin + tilMin) / 2;
 
-  type Kandidat = { nokkel: string; side: "ut" | "retur"; ytterst: boolean; fra: number; til: number };
+  type Kandidat = {
+    nokkel: string;
+    side: "ut" | "retur";
+    ytterst: boolean;
+    fra: number;
+    til: number;
+    /** Reise under terskel: arbeidstid-reisen står fast der reisevinduet la den (inne i rammen). */
+    fast: boolean;
+  };
   const kandidater: Kandidat[] = [];
   const rader = new Map<string, number[]>();
   for (const i of kjedeIdx) {
@@ -1558,7 +1577,10 @@ function planleggKjede(
     const fra = hhmmTilMin(r.fraTid!);
     const til = hhmmTilMin(r.tilTid!);
     const side: "ut" | "retur" =
-      r.overforing?.retning ?? r.reiseRetning ?? ((fra + til) / 2 <= midt ? "ut" : "retur");
+      r.overforing?.retning ??
+      r.reiseRetning ??
+      r.arbeidReiseRetning ??
+      ((fra + til) / 2 <= midt ? "ut" : "retur");
     const nokkel = r.kjedeNokkel ?? `reise-${side}`;
     const fins = rader.get(nokkel);
     if (fins) {
@@ -1566,7 +1588,7 @@ function planleggKjede(
       continue;
     }
     rader.set(nokkel, [i]);
-    kandidater.push({ nokkel, side, ytterst: r.overforing != null, fra, til });
+    kandidater.push({ nokkel, side, ytterst: r.overforing != null, fra, til, fast: r.arbeidReiseRetning != null });
   }
   // Ut-siden: overføring ytterst, så reisene i tidsrekkefølge. Retur speilet.
   const ut = kandidater
@@ -1576,7 +1598,9 @@ function planleggKjede(
     .filter((k) => k.side === "retur")
     .sort((a, b) => Number(a.ytterst) - Number(b.ytterst) || a.fra - b.fra);
   const tilKort = (k: Kandidat): KjedeKort => {
-    const rettet = rett?.reiseTid?.[k.nokkel];
+    // Kenneth 2026-12-08: «Reisen starter kl. 07:00: 07:00–07:04, arbeid 07:04–15:00» — arbeidstid-
+    // reisen er et fast punkt (som rettet tid), så det beregnede arbeidet viker inne i rammen.
+    const rettet = rett?.reiseTid?.[k.nokkel] ?? (k.fast ? { fraTid: minTilHhmm(k.fra), tilTid: minTilHhmm(k.til) } : undefined);
     return rettet
       ? {
           nokkel: k.nokkel,

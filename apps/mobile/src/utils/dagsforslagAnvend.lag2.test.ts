@@ -233,6 +233,59 @@ describe("anvendDagsforslag — L2-B skriver sporet (gate c)", () => {
   });
 });
 
+describe("anvendDagsforslag — reise under terskel (Kenneth 2026-12-08)", () => {
+  // «Reisen blir en egen rad med merket «Reise», men føres som arbeidstid … Telefonen får et nytt felt lokalt.»
+  it("🔴 arbeidstid-reisen skrives med arbeidReiseRetning; jobben og reisetid uten merke", () => {
+    const f = forslag();
+    const [jobb, reise] = f.datoer[0]!.rader;
+    f.datoer[0]!.rader = [
+      { ...jobb!, fraTid: "07:04", timer: 7.43 },
+      {
+        ...reise!,
+        lonnsartId: "L-normal",
+        timer: 0.07,
+        fraTid: "07:00",
+        tilTid: "07:04",
+        erReise: false,
+        reiseRetning: null,
+        reiseOppmotestedId: null,
+        reiseKjoretidMin: null,
+        reiseAvstandM: null,
+        reiseKilde: "manuell",
+        reiseRegel: null,
+        tidKilde: "manuell",
+        arbeidReiseRetning: "ut",
+      },
+    ];
+    const resultat = anvendDagsforslag(anvendDb(), f, {
+      userId: "u1",
+      erAnsatt: null,
+      orgId: "o1",
+      nyId: () => `rad-${teller++}`,
+      naa: () => 1000,
+    });
+    const rader = db()
+      .select()
+      .from(sheetTimerLocal)
+      .where(eq(sheetTimerLocal.dagsseddelId, resultat.startSheetId!))
+      .all();
+    expect(rader.find((r) => r.fraTid === "07:00")!.arbeidReiseRetning).toBe("ut");
+    expect(rader.find((r) => r.fraTid === "07:04")!.arbeidReiseRetning).toBeNull();
+  });
+
+  it("negativkontroll: reisetid-rad (erReise) får aldri merket", () => {
+    anvendDagsforslag(anvendDb(), forslag(), {
+      userId: "u1",
+      erAnsatt: null,
+      orgId: "o1",
+      nyId: () => `rad-${teller++}`,
+      naa: () => 1000,
+    });
+    const rader = db().select().from(sheetTimerLocal).all();
+    expect(rader.every((r) => r.arbeidReiseRetning == null)).toBe(true);
+  });
+});
+
 describe("anvendDagsforslag — ikke ansatt / mangler lønnsart (ordre 2026-11-04 (8))", () => {
   function ctx(erAnsatt: boolean | null) {
     return {

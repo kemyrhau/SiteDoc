@@ -738,7 +738,7 @@ type LokalDb = NonNullable<ReturnType<typeof hentDatabase>>;
  * og reisene — samme regel som serveren: i dagskort-modus de åpne reisene i timeradens prosjekt
  * uansett kort og byggeplass, ut bare under prosjektets første timerad og hjem under den siste
  * (`reiserForDelOpp`, testfunn steg 2 2026-11-28); i prosjektkort-modus reisene i samme kort.
- * Telefonen har ingen `arbeidReiseRetning` — arbeidsreiser er vanlige timerader her.
+ * Arbeidstid-reisen (`arbeidReiseRetning`, Kenneth 2026-12-08) følger som reise.
  * En reiserad har ingen «Følger med».
  */
 function lesFolgerMedLokalt(o: TimerRad): {

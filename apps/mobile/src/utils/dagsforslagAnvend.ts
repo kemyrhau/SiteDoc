@@ -303,6 +303,8 @@ export function anvendDagsforslag(
           // eksisterende sedels — RETUR 36c pkt 1). reiseRegel JSON-stringifies (TEXT-kolonne).
           erReise: rad.erReise,
           reiseRetning: rad.reiseRetning,
+          // Reise under terskel (Kenneth 2026-12-08): merket «Reise» på arbeidstid-reisen; aldri på reise.
+          arbeidReiseRetning: rad.erReise ? null : (rad.arbeidReiseRetning ?? null),
           reiseOppmotestedId: rad.reiseOppmotestedId,
           byggeplassId: radByggeplass,
           reiseKjoretidMin: rad.reiseKjoretidMin,

@@ -1104,6 +1104,8 @@ export function kjorMigreringer() {
       ["reise_kilde", "TEXT"],
       ["reise_regel", "TEXT"],
       ["tid_kilde", "TEXT"],
+      // Reise under terskel (Kenneth 2026-12-08): arbeidstid-reise merket «Reise».
+      ["arbeid_reise_retning", "TEXT"],
     ];
     for (const [navn, type] of leggTil) {
       if (!kolonner.find((k) => k.name === navn)) {

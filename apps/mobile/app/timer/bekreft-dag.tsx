@@ -1299,7 +1299,8 @@ export default function BekreftDagSkjerm() {
       retning: rad?.kjedeSide === "retur" ? "retur" : "tur",
       startTid: festet?.fraTid ?? null,
       sluttTid: festet?.tilTid ?? null,
-      kategoriValg: m.reiseSpor?.erReise ? "reisetid" : null,
+      // Reise under terskel (Kenneth 2026-12-08): arbeidstid-reisen åpnes som arbeidstid.
+      kategoriValg: m.reiseSpor?.erReise ? "reisetid" : m.arbeidReiseRetning ? "arbeidstid" : null,
       byggeplassId: m.byggeplassId,
       externalCostObjectId: null,
     };
@@ -1851,14 +1852,9 @@ export default function BekreftDagSkjerm() {
                       className="flex-1 flex-row items-center gap-3 active:opacity-60"
                     >
                     <Car size={14} color="#6b7280" />
-                    {/* Ordre (9): under terskel føres raden som arbeidstid. */}
-                    <Text className="text-sm text-gray-500">
-                      {t(
-                        r.reiseSpor && !r.reiseSpor.erReise
-                          ? "timer.prosjektkort.kolonne.arbeid"
-                          : "timer.prosjektkort.kolonne.reise",
-                      )}
-                    </Text>
+                    {/* Kenneth 2026-12-08: «Reisen blir en egen rad med merket «Reise», men føres som
+                        arbeidstid» — merket er «Reise» også under terskel. */}
+                    <Text className="text-sm text-gray-500">{t("timer.prosjektkort.kolonne.reise")}</Text>
                     <Text className="flex-1 text-sm text-gray-900">
                       {r.fraTid && r.tilTid ? `${r.fraTid}–${r.tilTid} · ` : ""}
                       {formatTimer(r.timer)} {t("timer.timerEnhet")}
@@ -1941,6 +1937,7 @@ export default function BekreftDagSkjerm() {
                     fraTid: l.fraTid,
                     tilTid: l.tilTid,
                     reiseSpor: l.reiseSpor,
+                    arbeidReiseRetning: l.arbeidReiseRetning,
                   };
                   const dato = (indeks != null ? reiseDato(indeks) : null) ?? forsteDag.dato;
                   // Funn 1: rettet Start/Slutt festes i reisekjeden, ellers legger kjeden reisen selv.

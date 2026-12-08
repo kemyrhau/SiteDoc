@@ -14,7 +14,8 @@ import { reiserUtenBeskrivelse } from "../../../utils/beskrivelseRegel";
 import { formaterTimer } from "../../../lib/tallformat";
 import { TimerRadModal } from "../TimerSeksjon";
 import { SplittRadModal } from "../SplittRadModal";
-import { ReiseKort } from "../ReiseKort";
+import { ReiseKort, type ReiseKortLagring } from "../ReiseKort";
+import { erReiseMerket, lokalKantFlytt } from "../reiseArbeidstid";
 import { leggTilTimerRad, oppdaterTimerRad, fjernTimerRad, type RadKontekst } from "./radLagring";
 import type { Sedel, TimerRad } from "../../../types/timer-detalj";
 
@@ -54,6 +55,8 @@ export function DagSeksjon({
   const k: RadKontekst = { sheetId, organizationId: sedel.organizationId };
   const [reiseModal, setReiseModal] = useState<{ rad: TimerRad | null; fokus?: boolean } | null>(null);
   const [splitt, setSplitt] = useState<TimerRad | null>(null);
+  // Reise under terskel (Kenneth 2026-12-08): pennen på en arbeidstid-reise åpner reisevinduet.
+  const [arbeidReise, setArbeidReise] = useState<TimerRad | null>(null);
 
   // Ordre (6): «+ Reise» følger den delte resolveren — skjult ved 0 eller ≥2
   // kandidater uten eksplisitt valg. Ny rad får lønnsarten låst.
@@ -79,7 +82,9 @@ export function DagSeksjon({
       : null;
 
   const erReise = (r: TimerRad) => erReiseRadVisning(r.erReise, r.lonnsartId, reiseLonnsartId);
-  const reiseRader = timerRader.filter(erReise);
+  // Reise under terskel (Kenneth 2026-12-08): arbeidstid-reisen står i reiselista med merket «Reise»,
+  // men teller som arbeid (`erReise` over er urørt).
+  const reiseRader = timerRader.filter((r) => erReiseMerket(r, erReise(r)));
   // Runde 45: reisene som bærer et korts «Hva gjorde du?» (kortet har bare reise) — påkrevd felt.
   const reiserUtenTekst = redigerbar
     ? reiserUtenBeskrivelse(timerRader.map((r) => ({ ...r, projectId: radProsjektId(r, sedel) })))
@@ -116,6 +121,76 @@ export function DagSeksjon({
 
   const db = () => hentDatabase()!;
 
+  /**
+   * Lagrer reisen fra reisevinduet. Arbeidstid (Kenneth 2026-12-08): «Reisen starter kl. 07:00:
+   * 07:00–07:04, arbeid 07:04–15:00. Sum 7,5 t, alt inne i rammen» — jobbens kant flyttes lokalt
+   * (som web/server `finnKantFlytt`), og reisen legges på jobbens kort. Redigering = gammel rad
+   * slettes og ny skrives (samme vei som ny reise).
+   */
+  function lagreReise(l: ReiseKortLagring, gammel: TimerRad | null) {
+    const kant =
+      l.arbeidReiseRetning != null
+        ? lokalKantFlytt({
+            reise: { fraTid: l.fraTid, tilTid: l.tilTid },
+            retning: l.arbeidReiseRetning,
+            rader: timerRader
+              .filter((r) => !r.utenProsjekt)
+              .map((r) => ({
+                id: r.id,
+                fraTid: r.fraTid,
+                tilTid: r.tilTid,
+                erReise: erReise(r),
+                arbeidReiseRetning: r.arbeidReiseRetning ?? null,
+                kortId: r.kortId ?? null,
+                attestertStatus: r.attestertStatus ?? null,
+                timer: r.timer,
+              })),
+            utenRadId: gammel?.id ?? null,
+          })
+        : null;
+    if (kant) {
+      const jobb = timerRader.find((r) => r.id === kant.flytt.radId);
+      if (jobb) {
+        oppdaterTimerRad(db(), k, jobb.id, {
+          projectId: jobb.projectId,
+          byggeplassId: jobb.byggeplassId,
+          lonnsartId: jobb.lonnsartId,
+          aktivitetId: jobb.aktivitetId,
+          timer: kant.flytt.radTimer ?? jobb.timer,
+          externalCostObjectId: jobb.externalCostObjectId,
+          fraTid: kant.flytt.kant === "start" ? kant.flytt.tid : jobb.fraTid,
+          tilTid: kant.flytt.kant === "slutt" ? kant.flytt.tid : jobb.tilTid,
+          beskrivelse: jobb.beskrivelse,
+          pauseMin: jobb.pauseMin ?? 0,
+        });
+      }
+    }
+    if (gammel) fjernTimerRad(db(), k, gammel.id);
+    leggTilTimerRad(
+      db(),
+      k,
+      {
+        projectId: l.projectId,
+        byggeplassId: l.byggeplassId,
+        lonnsartId: l.lonnsartId,
+        aktivitetId: l.aktivitetId,
+        timer: l.timer,
+        externalCostObjectId: l.externalCostObjectId,
+        fraTid: l.fraTid,
+        tilTid: l.tilTid,
+        beskrivelse: gammel?.beskrivelse ?? null,
+        pauseMin: 0,
+        kortId: kant?.kortId ?? gammel?.kortId ?? null,
+      },
+      [],
+      l.reiseSpor,
+      l.arbeidReiseRetning,
+    );
+    setReiseModal(null);
+    setArbeidReise(null);
+    onEndret();
+  }
+
   return (
     <View className="mt-4">
       <Text className="mb-2 px-4 text-sm font-semibold uppercase tracking-wide text-gray-700">
@@ -136,7 +211,7 @@ export function DagSeksjon({
           <Pressable
             key={r.id}
             disabled={!redigerbar}
-            onPress={() => setReiseModal({ rad: r })}
+            onPress={() => (r.arbeidReiseRetning != null && !erReise(r) ? setArbeidReise(r) : setReiseModal({ rad: r }))}
             className="min-h-[44px] flex-row items-center gap-3 border-b border-gray-100 px-4 py-2 active:bg-gray-50"
           >
             <Text className="w-16 text-sm text-gray-500">
@@ -199,29 +274,34 @@ export function DagSeksjon({
               ? [r.reiseRetning]
               : [],
           )}
-          onLagre={(l) => {
-            leggTilTimerRad(
-              db(),
-              k,
-              {
-                projectId: l.projectId,
-                byggeplassId: l.byggeplassId,
-                lonnsartId: l.lonnsartId,
-                aktivitetId: l.aktivitetId,
-                timer: l.timer,
-                externalCostObjectId: l.externalCostObjectId,
-                fraTid: l.fraTid,
-                tilTid: l.tilTid,
-                beskrivelse: null,
-                pauseMin: 0,
-              },
-              [],
-              l.reiseSpor,
-            );
-            setReiseModal(null);
-            onEndret();
-          }}
+          onLagre={(l) => lagreReise(l, null)}
           onLukk={() => setReiseModal(null)}
+        />
+      )}
+
+      {arbeidReise && (
+        <ReiseKort
+          organizationId={sedel.organizationId}
+          userId={sedel.userId}
+          dato={sedel.dato}
+          projectId={arbeidReise.projectId ?? forslagProsjekt}
+          sedelByggeplassId={sedel.byggeplassId ?? null}
+          aktivitetId={arbeidReise.aktivitetId ?? sedel.aktivitetId}
+          dagsrader={timerRader
+            .filter((r) => r.id !== arbeidReise.id)
+            .map((r) => ({ fraTid: r.fraTid, tilTid: r.tilTid, erReise: erReise(r), erOverforing: r.reiseKilde === "overforing" }))}
+          resolverLonnsartId={reiseKnappLonnsartId}
+          medOverforing={false}
+          start={{
+            retning: arbeidReise.arbeidReiseRetning === "retur" ? "retur" : "tur",
+            startTid: arbeidReise.fraTid,
+            sluttTid: arbeidReise.tilTid,
+            kategoriValg: "arbeidstid",
+            byggeplassId: arbeidReise.byggeplassId ?? null,
+            externalCostObjectId: arbeidReise.externalCostObjectId ?? null,
+          }}
+          onLagre={(l) => lagreReise(l, arbeidReise)}
+          onLukk={() => setArbeidReise(null)}
         />
       )}
 

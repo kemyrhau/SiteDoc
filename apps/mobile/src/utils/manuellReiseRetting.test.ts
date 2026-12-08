@@ -81,9 +81,12 @@ describe("Hull 3 — festet tid følger reisens identitet", () => {
   });
 });
 
-describe("RETUR punkt 2 — «Før som reisetid likevel» skjules ved redigering (som web)", () => {
-  it("🔴 knappen krever at kortet ikke er en ført reise (`!start`)", () => {
+// Endret av vedtak Kenneth 2026-12-08 (reise under terskel): «Før som reisetid likevel» er erstattet av
+// «Føres som» Reisetid/Arbeidstid, som også vises når en ført reise åpnes igjen (føringsmåten kan endres).
+describe("RETUR punkt 2 — ført reise åpnes med «Føres som» (vedtak 2026-12-08)", () => {
+  it("🔴 «Føres som» krever vanlig tur og klassifisering, ikke `!start`", () => {
     const kort = fs.readFileSync(path.join(__dirname, "../components/timer-detalj/ReiseKort.tsx"), "utf8");
-    expect(kort).toContain('const underTerskel = vanligTur && !start && resultat.klassifisering?.kategori === "arbeidstid";');
+    expect(kort).toContain("const visForesSom = vanligTur && !kmFirma && !!resultat.klassifisering;");
+    expect(kort).not.toContain("const underTerskel");
   });
 });

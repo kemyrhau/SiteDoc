@@ -319,3 +319,50 @@ describe("syncTimer — reise-sporet overlever pull (TILLEGG 1)", () => {
     expect(sendtReise!.reiseRegel).toMatchObject({ kategori: "reisetid" });
   });
 });
+
+/**
+ * Reise under terskel (Kenneth 2026-12-08: «Reisen blir en egen rad med merket «Reise», men føres som
+ * arbeidstid … Telefonen får et nytt felt lokalt»): `arbeidReiseRetning` følger raden opp og ned.
+ */
+describe("syncTimer — arbeidReiseRetning (reise under terskel)", () => {
+  function settArbeidReise() {
+    seedMedSpor();
+    db()
+      .update(sheetTimerLocal)
+      .set({ erReise: false, lonnsartId: "L-ord", reiseKilde: null, reiseRetning: null, arbeidReiseRetning: "ut", fraTid: "07:00", tilTid: "07:04" })
+      .where(eq(sheetTimerLocal.id, "row-reise"))
+      .run();
+  }
+  const arbeidRad = (over: Record<string, unknown> = {}) =>
+    serverReiseRad({ erReise: false, lonnsartId: "L-ord", reiseKilde: null, reiseRetning: null, arbeidReiseRetning: "ut", ...over });
+  const sendt = () =>
+    pushPayloads.flatMap((s) => (s.timer as Array<Record<string, unknown>>) ?? []).find((t) => t.id === "row-reise");
+
+  it("push sender merket eksplisitt, og erReise false", async () => {
+    settArbeidReise();
+    await syncTimer(lagKlient(pullSvar(arbeidRad())), "u1");
+    expect(sendt()!.arbeidReiseRetning).toBe("ut");
+    expect(sendt()!.erReise).toBe(false);
+  });
+
+  it("negativkontroll: vanlig arbeidsrad sender null (eksplisitt, ikke utelatt)", async () => {
+    settArbeidReise();
+    db().update(sheetTimerLocal).set({ arbeidReiseRetning: null }).where(eq(sheetTimerLocal.id, "row-reise")).run();
+    await syncTimer(lagKlient(pullSvar(arbeidRad({ arbeidReiseRetning: null }))), "u1");
+    expect(sendt()).toHaveProperty("arbeidReiseRetning", null);
+  });
+
+  it("pull skriver serverens merke lokalt («retur» fra web)", async () => {
+    settArbeidReise();
+    await syncTimer(lagKlient(pullSvar(arbeidRad({ arbeidReiseRetning: "retur" }))), "u1");
+    expect(reiseRadFor().arbeidReiseRetning).toBe("retur");
+  });
+
+  it("eldre server utelater feltet → lokalt merke står", async () => {
+    settArbeidReise();
+    const rad = arbeidRad();
+    delete (rad as Record<string, unknown>).arbeidReiseRetning;
+    await syncTimer(lagKlient(pullSvar(rad)), "u1");
+    expect(reiseRadFor().arbeidReiseRetning).toBe("ut");
+  });
+});

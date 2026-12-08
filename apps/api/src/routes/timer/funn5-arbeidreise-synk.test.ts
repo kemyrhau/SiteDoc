@@ -36,6 +36,24 @@ describe("Funn 5 — syncBatch bevarer reisemerket telefonen ikke bærer", () =>
     expect(arbeidReiseRetningVedSync(arbeidsreise, true)).toBeNull();
   });
 
+  // Reise under terskel (Kenneth 2026-12-08: «Telefonen får et nytt felt lokalt»): ny app sender merket.
+  it("sendt merke vinner — ny rad fra telefonen får «ut»/«retur», og null tar merket bort", () => {
+    expect(arbeidReiseRetningVedSync(undefined, false, "ut")).toBe("ut");
+    expect(arbeidReiseRetningVedSync(undefined, false, "retur")).toBe("retur");
+    expect(arbeidReiseRetningVedSync(arbeidsreise, false, null)).toBeNull();
+  });
+
+  it("negativkontroll: reise har aldri merket, selv om telefonen sender det; utelatt = lagret står", () => {
+    expect(arbeidReiseRetningVedSync(undefined, true, "ut")).toBeNull();
+    expect(arbeidReiseRetningVedSync(arbeidsreise, false, undefined)).toBe("ut");
+  });
+
+  it("🔴 syncBatch-skjemaet deklarerer feltet (ellers stripper Zod det)", () => {
+    const start = kilde.indexOf("  syncBatch: protectedProcedure");
+    const slutt = kilde.indexOf("kortId: z.string().uuid().nullable().optional(),", start);
+    expect(kilde.slice(start, slutt)).toContain('arbeidReiseRetning: z.enum(["ut", "retur"]).nullable().optional(),');
+  });
+
   it("ny rad (intet lagret) og vanlig arbeidsrad: null", () => {
     expect(arbeidReiseRetningVedSync(undefined, false)).toBeNull();
     expect(arbeidReiseRetningVedSync({ erReise: false, reiseRetning: null, arbeidReiseRetning: null }, false)).toBeNull();
@@ -45,7 +63,7 @@ describe("Funn 5 — syncBatch bevarer reisemerket telefonen ikke bærer", () =>
     const create = kilde.indexOf("await tx.sheetTimer.createMany({\n                data: skrivTimerListe.map");
     expect(create).toBeGreaterThan(-1);
     const blokk = kilde.slice(create, kilde.indexOf("kortId: rf.erReise", create));
-    expect(blokk).toContain("arbeidReiseRetning: arbeidReiseRetningVedSync(lagretArbeidReise.get(t.id), rf.erReise)");
+    expect(blokk).toContain("arbeidReiseRetning: arbeidReiseRetningVedSync(lagretArbeidReise.get(t.id), rf.erReise, t.arbeidReiseRetning)");
     const les = kilde.indexOf("const lagretArbeidReise = new Map(");
     const slett = kilde.indexOf("await tx.sheetTimer.deleteMany({\n                where: { sheetId: sedel.id, id: { in: skrivTimerListe.map");
     expect(les).toBeGreaterThan(-1);

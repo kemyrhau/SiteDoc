@@ -40,6 +40,8 @@ type SporFelter = {
   reiseKilde?: "matrise" | "manuell" | "overforing" | null;
   reiseRegel?: unknown;
   tidKilde?: "stempel" | "utledet" | "manuell" | null;
+  // Reise under terskel (Kenneth 2026-12-08): arbeidstid-reise merket «Reise». Eldre server → undefined.
+  arbeidReiseRetning?: "ut" | "retur" | null;
   // V19.9.1 (B'-2): radversjonen fra pull (`SheetTimer.updatedAt`, ISO-ms). Mangler
   // på en eldre server → undefined → lagres som null (ukjent versjon).
   updatedAt?: string;
@@ -108,6 +110,7 @@ type RaaTimerRad = {
   reiseKilde?: "matrise" | "manuell" | "overforing" | null;
   reiseRegel?: unknown;
   tidKilde?: "stempel" | "utledet" | "manuell" | null;
+  arbeidReiseRetning?: "ut" | "retur" | null;
   updatedAt: string | Date;
 };
 
@@ -920,6 +923,7 @@ async function kjorTimerSync(
               reiseKilde: s.reiseKilde ?? null,
               reiseRegel,
               tidKilde: s.tidKilde ?? null,
+              arbeidReiseRetning: s.arbeidReiseRetning ?? null,
               serverVersjon: tilIsoVersjon(s.updatedAt),
               // M2: linjas status og «Korrigert av» fra serverens kort.
               ...radStatusFraServer({
@@ -1125,6 +1129,9 @@ async function kjorTimerSync(
               | "utledet"
               | "manuell"
               | null,
+            // Reise under terskel (Kenneth 2026-12-08): merket sendes alltid eksplisitt (null = vanlig
+            // arbeid). Serveren lar sendt verdi vinne; reise har aldri merket.
+            arbeidReiseRetning: (t.erReise ? null : (t.arbeidReiseRetning ?? null)) as "ut" | "retur" | null,
             // V19.9.1/2 (B'-3): radversjonen telefonen fikk ved pull/push-`ok`
             // (null = ukjent, eldre/pending rad → server bruker innholdsregelen)
             // + om telefonen selv har rørt raden siden sist synk. `endretLokalt`:
@@ -1799,6 +1806,11 @@ async function kjorTimerSync(
               tr.reiseKilde !== undefined ? tr.reiseKilde : (sp?.reiseKilde ?? null),
             reiseRegel,
             tidKilde: tr.tidKilde !== undefined ? tr.tidKilde : (sp?.tidKilde ?? null),
+            // Reise under terskel (Kenneth 2026-12-08): server-verdi når tilstede, ellers bevart lokalt.
+            arbeidReiseRetning:
+              tr.arbeidReiseRetning !== undefined
+                ? tr.arbeidReiseRetning
+                : (sp?.arbeidReiseRetning ?? null),
             // V19.9.1 (B'-2): lagre radversjonen fra pull (`updatedAt`, ISO-ms) så
             // neste push sender den tilbake som `serverVersjon`. `updatedAt` finnes
             // på alle rader fra en V19.9-A-server; en eldre server utelater feltet

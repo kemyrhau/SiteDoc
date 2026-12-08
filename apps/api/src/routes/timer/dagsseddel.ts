@@ -1436,11 +1436,17 @@ export function arbeidReiseRetningEtter(
  * på nytt (deleteMany + createMany). Telefonen bærer ikke `arbeidReiseRetning`, så et reisemerke web
  * satte på en arbeidstid-reise ble null ved neste push. Utelatt felt = bevar serverens verdi, etter
  * samme regel som `oppdaterTimerRad` (`arbeidReiseRetningEtter`). Ny rad (intet lagret) → null.
+ *
+ * Reise under terskel (Kenneth 2026-12-08: «Telefonen får et nytt felt lokalt»): ny app sender
+ * feltet. Sendt verdi (også null) vinner, som i `oppdaterTimerRad`; reise har aldri merket.
+ * Eldre app sender det ikke (`undefined`) → regelen over.
  */
 export function arbeidReiseRetningVedSync(
   lagret: { erReise: boolean; reiseRetning: string | null; arbeidReiseRetning: string | null } | undefined,
   postErReise: boolean,
+  sendt?: "ut" | "retur" | null,
 ): string | null {
+  if (sendt !== undefined) return postErReise ? null : sendt;
   if (!lagret) return null;
   return arbeidReiseRetningEtter(lagret, postErReise, undefined);
 }
@@ -14038,6 +14044,9 @@ export const dagsseddelRouter = router({
                 // utledes flagget i handleren (presisering 2, overgangsperioden).
                 erReise: z.boolean().optional(),
                 reiseRetning: z.enum(["ut", "retur"]).nullable().optional(),
+                // Reise under terskel (Kenneth 2026-12-08): arbeidstid-reise merket «Reise».
+                // Utelatt (eldre app) → serverens lagrede merke står (Funn 5).
+                arbeidReiseRetning: z.enum(["ut", "retur"]).nullable().optional(),
                 reiseOppmotestedId: z.string().uuid().nullable().optional(),
                 reiseKjoretidMin: z.number().int().nullable().optional(),
                 reiseAvstandM: z.number().int().nullable().optional(),
@@ -15436,7 +15445,7 @@ export const dagsseddelRouter = router({
                     reiseRegel: jsonEllerNull(rf.reiseRegel),
                     tidKilde: rf.tidKilde,
                     reiseAvvik: rf.reiseAvvik,
-                    arbeidReiseRetning: arbeidReiseRetningVedSync(lagretArbeidReise.get(t.id), rf.erReise),
+                    arbeidReiseRetning: arbeidReiseRetningVedSync(lagretArbeidReise.get(t.id), rf.erReise, t.arbeidReiseRetning),
                     // Kort-id regel 1/2; ny eller flyttet reise får kortet av sikreKortId.
                     kortId: rf.erReise
                       ? reiseKortVedSync(t.id, t.kortId, {

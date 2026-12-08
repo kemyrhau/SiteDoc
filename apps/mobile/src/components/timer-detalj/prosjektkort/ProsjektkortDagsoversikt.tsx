@@ -322,8 +322,14 @@ export function ProsjektkortDagsoversikt({
   );
   // Kortene grupperes pr. prosjekt (kortNokler sorterer prosjektene samlet).
   // Reise hører til dagen og telles bare i sum-kortet.
+  // Reise under terskel (Kenneth 2026-12-08): «Reisen blir en egen rad med merket «Reise», men føres
+  // som arbeidstid». Raden vises i dagens reiseliste (DagSeksjon), ikke som kortlinje, men teller som arbeid.
+  const arbeidReiseIder = useMemo(
+    () => new Set(timerRader.filter((r) => !r.utenProsjekt && r.arbeidReiseRetning != null).map((r) => r.id)),
+    [timerRader],
+  );
   const grupper = useMemo(() => {
-    const arbeidTimer = oversiktTimer.filter((r) => !r.erReise);
+    const arbeidTimer = oversiktTimer.filter((r) => !r.erReise && !arbeidReiseIder.has(r.id));
     const ut: { projectId: string; blokker: KortBlokk[] }[] = [];
     for (const valg of kort) {
       const linjer = linjerForProsjekt({
@@ -341,12 +347,13 @@ export function ProsjektkortDagsoversikt({
       else ut.push({ projectId: valg.projectId, blokker: [{ valg, linjer }] });
     }
     return ut;
-  }, [kort, oversiktTimer, oversiktMaskin, varer, harEquipmentCache, varelagerProsjekter, sedelKontekst, utenId]);
+  }, [kort, oversiktTimer, oversiktMaskin, varer, harEquipmentCache, varelagerProsjekter, sedelKontekst, utenId, arbeidReiseIder]);
   const reiseSum = oversiktTimer.filter((r) => r.erReise).reduce((a, r) => a + r.timer, 0);
-  const sum = {
-    ...dagsoversiktSum(grupper.flatMap((g) => g.blokker.map((b) => b.linjer))),
-    reise: reiseSum,
-  };
+  const arbeidReiseSum = oversiktTimer
+    .filter((r) => !r.erReise && arbeidReiseIder.has(r.id))
+    .reduce((a, r) => a + r.timer, 0);
+  const kortSum = dagsoversiktSum(grupper.flatMap((g) => g.blokker.map((b) => b.linjer)));
+  const sum = { ...kortSum, arbeid: kortSum.arbeid + arbeidReiseSum, reise: reiseSum };
   const status = statusOrd(sedel.status);
 
   // Radform (Kenneth 2026-11-12): kortet hver linje hører til (kortlås i

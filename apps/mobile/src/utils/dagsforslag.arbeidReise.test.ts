@@ -1,0 +1,113 @@
+import { describe, it, expect } from "vitest";
+import type { ManuellReiseSpor } from "@sitedoc/shared";
+import { beregnDagsforslag, type BeregnDagsforslagInput, type DagsforslagManuellReise } from "./dagsforslag";
+
+/**
+ * Reise under terskel i Bekreft dag (Kenneth 2026-12-08): «Reisen blir en egen rad med merket
+ * «Reise», men føres som arbeidstid.» · «Reisen starter kl. 07:00: 07:00–07:04, arbeid 07:04–15:00.
+ * Sum 7,5 t, alt inne i rammen.» · TILLEGG: hjemtur 14:56–15:00, «samme regel gjelder begge veier».
+ */
+
+const DATO = "2026-07-01";
+const L_NORMAL = "L-normal";
+
+function input(over: Partial<BeregnDagsforslagInput> = {}): BeregnDagsforslagInput {
+  return {
+    dag: { startAt: `${DATO}T07:00:00`, startLat: null, startLng: null, oppmotestedId: null, byggeplassId: null },
+    sluttIso: `${DATO}T15:00:00`,
+    endLat: null,
+    endLng: null,
+    kontekstByggeplassId: null,
+    aktivtProsjektId: "p1",
+    destinasjonProsjektId: null,
+    sisteSegmentKilde: "bruker",
+    prosjekter: [{ id: "p1", lat: 59.9, lng: 10.7 }],
+    aktiviteter: [{ id: "a1", navn: "Anleggsarbeid" }],
+    alleLonnsarter: [{ id: L_NORMAL, overtidsnivaa: null, aktiv: true, type: "ordinaer", rekkefolge: 0 }],
+    standardLonnsartId: L_NORMAL,
+    regel: {
+      reiseTerskelEnhet: "minutter",
+      reiseTerskelMin: 30,
+      reiseTerskelM: null,
+      reiseUnderTerskelType: "arbeidstid",
+      reiseOverTerskelType: "reisetid",
+      tidsrundingMinutter: null,
+      standardPauseEtterTimer: 4.0,
+    },
+    reiseOppslag: null,
+    effektivPerDato: { [DATO]: { startTid: "07:00", sluttTid: "15:00", pauseMin: 30, dagsnorm: 7.5 } },
+    eksisterendeSedelPerDato: {},
+    ...over,
+  };
+}
+
+const SPOR: ManuellReiseSpor = {
+  erReise: false,
+  reiseKilde: "manuell",
+  reiseAvstandM: null,
+  reiseOppmotestedId: null,
+  reiseRetning: null,
+  reiseKjoretidMin: 4,
+  reiseRegel: {
+    enhet: "minutter",
+    terskelMin: 30,
+    terskelM: null,
+    underType: "arbeidstid",
+    overType: "reisetid",
+    kategori: "arbeidstid",
+    grensepunktTreff: false,
+  },
+};
+
+const reise = (fra: string, til: string, retning: "ut" | "retur"): DagsforslagManuellReise => ({
+  id: `r-${retning}`,
+  projectId: "p1",
+  byggeplassId: null,
+  lonnsartId: L_NORMAL,
+  aktivitetId: "a1",
+  timer: 0.07,
+  fraTid: fra,
+  tilTid: til,
+  reiseSpor: SPOR,
+  arbeidReiseRetning: retning,
+});
+
+const sum = (rader: { timer: number }[]) => Math.round(rader.reduce((a, r) => a + r.timer, 0) * 100) / 100;
+
+describe("Bekreft dag — reise under terskel inne i rammen", () => {
+  it("🔴 tur: reise 07:00–07:04 merket «ut», arbeid 07:04–15:00, sum 7,5 t", () => {
+    const f = beregnDagsforslag({ ...input(), retting: { manuellReise: [reise("07:00", "07:04", "ut")] } });
+    const rader = f.datoer[0]!.rader;
+    const r = rader.find((x) => x.arbeidReiseRetning === "ut")!;
+    expect([r.fraTid, r.tilTid, r.erReise]).toEqual(["07:00", "07:04", false]);
+    const arbeid = rader.filter((x) => x.arbeidReiseRetning == null);
+    expect(arbeid.map((x) => x.fraTid).sort()[0]).toBe("07:04");
+    expect(arbeid.map((x) => x.tilTid).sort().at(-1)).toBe("15:00");
+    expect(sum(rader)).toBe(7.5);
+  });
+
+  it("🔴 retur: reise 14:56–15:00 merket «retur», arbeid 07:00–14:56, sum 7,5 t", () => {
+    const f = beregnDagsforslag({ ...input(), retting: { manuellReise: [reise("14:56", "15:00", "retur")] } });
+    const rader = f.datoer[0]!.rader;
+    const r = rader.find((x) => x.arbeidReiseRetning === "retur")!;
+    expect([r.fraTid, r.tilTid]).toEqual(["14:56", "15:00"]);
+    const arbeid = rader.filter((x) => x.arbeidReiseRetning == null);
+    expect(arbeid.map((x) => x.fraTid).sort()[0]).toBe("07:00");
+    expect(arbeid.map((x) => x.tilTid).sort().at(-1)).toBe("14:56");
+    expect(sum(rader)).toBe(7.5);
+  });
+
+  it("negativkontroll: reisetid-reise (erReise) står utenfor rammen, merket mangler", () => {
+    const f = beregnDagsforslag({
+      ...input(),
+      retting: {
+        manuellReise: [
+          { ...reise("06:00", "07:00", "ut"), reiseSpor: { ...SPOR, erReise: true, reiseRetning: "ut", reiseRegel: { ...SPOR.reiseRegel, kategori: "reisetid" } }, arbeidReiseRetning: null, timer: 1 },
+        ],
+      },
+    });
+    const rader = f.datoer[0]!.rader;
+    expect(rader.some((x) => x.arbeidReiseRetning != null)).toBe(false);
+    expect(rader.filter((x) => !x.erReise).map((x) => x.fraTid).sort()[0]).toBe("07:00");
+  });
+});

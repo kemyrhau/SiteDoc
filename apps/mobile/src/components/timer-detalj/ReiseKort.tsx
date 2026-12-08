@@ -1,14 +1,19 @@
-import { useEffect, useMemo, useState } from "react";
-import { View, Text, Pressable, Modal, ScrollView } from "react-native";
+import { useMemo, useState } from "react";
+import { View, Text, Pressable, Modal, TextInput } from "react-native";
+import { TastaturScrollView } from "./TastaturScrollView";
 // eslint-disable-next-line no-restricted-imports -- pageSheet — samme mønster som SplittRadModal (simulator-målt 2026-08-31).
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Check, X } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { randomUUID } from "expo-crypto";
 import {
+  fastEndeFor,
   manuellReiseTerskelTekst,
   medOverforingPeriodeId,
   periodeDatoFraOverforing,
+  reiseFeltEndret,
+  type ReiseFelt,
+  type ReiseFeltEndring,
   type ReiseKortSperre,
 } from "@sitedoc/shared";
 import { forklaringTekst, useManuellReise, type ManuellReiseSpor, type ReiseKortValg } from "./useManuellReise";
@@ -23,6 +28,7 @@ import {
   TOMT_MANUELL_VALG,
   type ReiseKortManuellValg,
 } from "./reiseKortManuell";
+import { arbeidReiseRetningFor } from "./reiseArbeidstid";
 import { hentOrganizationSettingLokalt } from "../../services/organizationSettingKatalog";
 import { UnderprosjektVelgerModal } from "./TimerSeksjon";
 import { KnappMedForklaring } from "../KnappMedForklaring";
@@ -53,6 +59,18 @@ import { useTimerSync } from "../../providers/TimerSyncProvider";
  *  firmaadmin legge inn stedet. Offline — ingen nettkall (`reiseKortManuell.ts`).
  * ============================================================================ */
 
+/** Antall timer skrevet av arbeideren («0,07» / «1.5») → minutter; tomt/ugyldig → null. */
+function tilMinutter(tekst: string): number | null {
+  const h = Number(tekst.trim().replace(",", "."));
+  if (tekst.trim() === "" || !Number.isFinite(h) || h <= 0) return null;
+  return Math.round(h * 60);
+}
+
+/** Timer til feltet: inntil to desimaler, norsk komma. */
+function formaterAntall(timer: number): string {
+  return (Math.round(timer * 100) / 100).toLocaleString("nb-NO");
+}
+
 /** YYYY-MM-DD → dd.mm */
 function kortDato(d: string): string {
   return `${d.slice(8, 10)}.${d.slice(5, 7)}`;
@@ -73,6 +91,12 @@ export type ReiseKortLagring = {
    * Bekreft dag fester da tiden i reisekjeden (`perDato.reiseTid`), ellers flytter kjeden den.
    */
   tidRettet: boolean;
+  /**
+   * Reise under terskel (Kenneth 2026-12-08): «Reisen blir en egen rad med merket «Reise», men føres
+   * som arbeidstid». Satt («ut»/«retur») når raden er arbeidstid; null på reisetid. Kalleren skriver
+   * merket og flytter jobbens kant inne i rammen (`lokalKantFlytt`).
+   */
+  arbeidReiseRetning: "ut" | "retur" | null;
 };
 
 /** Funn 1: en ført reise som åpnes igjen (Bekreft dag) — kortet starter med disse valgene. */
@@ -146,11 +170,15 @@ export function ReiseKort({
   const [manuell, setManuell] = useState<ReiseKortManuellValg>(
     start ? { startTid: start.startTid, sluttTid: start.sluttTid, kategoriValg: start.kategoriValg } : TOMT_MANUELL_VALG,
   );
-  // Funn 1: «Før som reisetid likevel» lagrer når klassifiseringen har tatt valget.
-  const [lagreSomReisetid, setLagreSomReisetid] = useState(false);
+  // Feltregelen (Kenneth 2026-12-08): feltene arbeideren har rørt, i rekkefølge (`reiseFeltEndret`).
+  const [feltRekke, setFeltRekke] = useState<ReiseFelt[]>([]);
+  // Q3 (Antall-felt på mobil: ja): det arbeideren skriver; null = vis timene fra resultatet.
+  const [antallTekst, setAntallTekst] = useState<string | null>(null);
   const setValg = (v: ReiseKortValg | null) => {
     setValgRaa(v);
     setManuell(TOMT_MANUELL_VALG);
+    setFeltRekke([]);
+    setAntallTekst(null);
   };
   const tidsrundingMinutter = useMemo(
     () => hentOrganizationSettingLokalt(organizationId)?.tidsrundingMinutter ?? null,
@@ -198,12 +226,64 @@ export function ReiseKort({
     (utenKjoretid || (resultat.fraTid != null && resultat.tilTid != null)) &&
     sperre !== "manglerKjoretid" &&
     sperre !== "byggeplassPeriode";
-  // RETUR (Kontrollør 2026-12-07): som web (`ReiseKort.tsx:689`) — ikke når en ført reise åpnes igjen.
-  const underTerskel = vanligTur && !start && resultat.klassifisering?.kategori === "arbeidstid";
+  // Kenneth 2026-12-08 (FASIT 3: «Det skal være mulig å endre reisetiden til forskjellige varianter
+  // etter bruker ens eget behov»): «Føres som» Reisetid/Arbeidstid, som web. km-firma har avhukingen.
+  const visForesSom = vanligTur && !kmFirma && !!resultat.klassifisering;
+  const kategori = manuell.kategoriValg ?? resultat.klassifisering?.kategori ?? null;
+  const tidRetning: "tur" | "retur" = aktivtValg.type === "retur" ? "retur" : "tur";
+
+  /**
+   * Feltregelen (Kenneth 2026-12-08): feltet arbeideren ikke rørte regnes fra de to andre — Start
+   * endret → Slutt = Start + kjøretid; Slutt endret → Start = Slutt − kjøretid; begge endret →
+   * ingenting regnes. Ført reise (`start`): kjøretiden er radens varighet (som web).
+   */
+  function endreFelt(e: ReiseFeltEndring) {
+    const antallMin =
+      e.felt === "antall" ? null : antallTekst == null ? null : tilMinutter(antallTekst);
+    const radVarighet =
+      start && resultat.fraTid && resultat.tilTid && resultat.timer > 0 ? Math.round(resultat.timer * 60) : null;
+    const ny = reiseFeltEndret(
+      {
+        rekke: feltRekke,
+        start: manuell.startTid ?? resultat.fraTid,
+        slutt: manuell.sluttTid ?? resultat.tilTid,
+        antallMin,
+        kjoretidMin: start ? radVarighet : resultat.utenKjoretid ? null : resultat.kjoretidMin,
+        fastEnde: fastEndeFor(tidRetning, start ? null : resultat.naar),
+      },
+      e,
+    );
+    setFeltRekke([...ny.rekke]);
+    setManuell((m) => ({ ...m, startTid: ny.start, sluttTid: ny.slutt }));
+    if (e.felt !== "antall" && !ny.rekke.includes("antall")) setAntallTekst(null);
+  }
+  const antallVerdi =
+    antallTekst ?? (resultat.fraTid && resultat.tilTid && resultat.timer > 0 ? formaterAntall(resultat.timer) : "");
+  const antallFelt = (
+    <View>
+      <Text className="mb-1 text-sm font-medium text-gray-700">{t("timer.felt.antallTimer")}</Text>
+      <TextInput
+        value={antallVerdi}
+        onChangeText={(tekst) => {
+          setAntallTekst(tekst);
+          endreFelt({ felt: "antall", verdi: tilMinutter(tekst) });
+        }}
+        keyboardType="decimal-pad"
+        accessibilityLabel={t("timer.felt.antallTimer")}
+        className="rounded-lg border border-gray-300 px-3 py-2.5 text-sm text-gray-900"
+      />
+    </View>
+  );
 
   function lagre() {
     const rad = reiseKortRad({ resultat, kontorKonflikt, aktivitetId });
     if (!rad || !aktivitetId) return;
+    const arbeidReiseRetning = arbeidReiseRetningFor(
+      rad.reiseSpor,
+      erOverforing && overforing
+        ? { type: "overforing", retning: overforing.overforing.retning }
+        : { type: aktivtValg.type === "retur" ? "retur" : erKontor ? "kontor" : "tur" },
+    );
     let reiseSpor = rad.reiseSpor;
     if (erKontor && kontorKall) {
       // Perioden skrives FØR raden, så raden bærer periodens id i reiseRegel.
@@ -222,16 +302,10 @@ export function ReiseKort({
       externalCostObjectId: ecoId,
       reiseSpor,
       tidRettet: reiseKortTidRettet(vanligTur, manuell),
+      arbeidReiseRetning,
     });
     if (erKontor) void triggerSync();
   }
-
-  useEffect(() => {
-    if (!lagreSomReisetid || resultat.klassifisering?.kategori !== "reisetid") return;
-    setLagreSomReisetid(false);
-    lagre();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- lagrer én gang når valget er regnet inn
-  }, [lagreSomReisetid, resultat]);
 
   /** Avslutt uten reise: perioden slutter dagen før sedeldatoen (slettes om den startet i dag). */
   function avsluttOverforing() {
@@ -271,7 +345,7 @@ export function ReiseKort({
           <Text className="text-base font-semibold text-gray-900">{t("timer.reiseKort.tittel")}</Text>
           <View style={{ width: 22 }} />
         </View>
-        <ScrollView className="flex-1" contentContainerClassName="gap-4 p-4">
+        <TastaturScrollView className="flex-1" contentContainerClassName="gap-4 p-4">
           <View className="flex-row flex-wrap gap-2">
             {valgKnapp({ type: "tur" }, t("timer.reiseKort.tur"), "tur")}
             {valgKnapp({ type: "retur" }, t("timer.reiseKort.retur"), "retur")}
@@ -383,13 +457,52 @@ export function ReiseKort({
                 fraTid={resultat.fraTid}
                 tilTid={resultat.tilTid}
                 tidsrundingMinutter={tidsrundingMinutter}
-                onFraEndret={(hhmm) => setManuell((m) => ({ ...m, startTid: hhmm }))}
-                onTilEndret={(hhmm) => setManuell((m) => ({ ...m, sluttTid: hhmm }))}
+                onFraEndret={(hhmm) => endreFelt({ felt: "start", verdi: hhmm })}
+                onTilEndret={(hhmm) => endreFelt({ felt: "slutt", verdi: hhmm })}
                 paakrevd
               />
+              {antallFelt}
               {sluttForStart && (
                 <Text className="text-xs font-medium text-red-700">{t("timer.feil.sluttForStart")}</Text>
               )}
+            </View>
+          )}
+
+          {/* Kenneth 2026-12-08 (FASIT 3): «Føres som» — regelen er valgt på forhånd; byttet rører
+              ikke tider arbeideren har rettet (Q2). */}
+          {visForesSom && (
+            <View>
+              <Text className="mb-2 text-sm font-medium text-gray-900">{t("timer.reiseKort.foresSom")}</Text>
+              <View className="flex-row flex-wrap gap-2">
+                {(["reisetid", "arbeidstid"] as const).map((k) => {
+                  const aktiv = kategori === k;
+                  return (
+                    <Pressable
+                      key={k}
+                      onPress={() => setManuell((m) => ({ ...m, kategoriValg: k }))}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: aktiv }}
+                      className={`rounded-lg border px-3 py-2.5 ${aktiv ? "border-blue-600 bg-blue-50" : "border-gray-300 bg-white"}`}
+                    >
+                      <Text className={`text-sm ${aktiv ? "font-medium text-blue-800" : "text-gray-800"}`}>
+                        {t(k === "reisetid" ? "timer.reisetid" : "timer.reiseKort.arbeidstid")}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          )}
+          {/* FASIT 1–2: arbeidstid → egen rad merket «Reise», inne i arbeidsdagen. */}
+          {vanligTur && kategori === "arbeidstid" && (
+            <View className="rounded-lg border border-blue-100 bg-blue-50 px-3 py-2">
+              <Text className="text-sm text-blue-900">
+                {t(
+                  resultat.klassifisering?.forklaring.type === "over"
+                    ? "timer.reiseKort.arbeidstidInfo"
+                    : "timer.reiseKort.underTerskelInfo",
+                )}
+              </Text>
             </View>
           )}
 
@@ -403,15 +516,11 @@ export function ReiseKort({
                 fraTid={resultat.fraTid}
                 tilTid={resultat.tilTid}
                 tidsrundingMinutter={tidsrundingMinutter}
-                onFraEndret={(hhmm) => setManuell((m) => ({ ...m, startTid: hhmm }))}
-                onTilEndret={(hhmm) => setManuell((m) => ({ ...m, sluttTid: hhmm }))}
+                onFraEndret={(hhmm) => endreFelt({ felt: "start", verdi: hhmm })}
+                onTilEndret={(hhmm) => endreFelt({ felt: "slutt", verdi: hhmm })}
                 paakrevd
               />
-              {resultat.fraTid && resultat.tilTid && resultat.timer > 0 && (
-                <Text className="text-sm text-gray-900">
-                  {t("timer.felt.antallTimer")}: {(Math.round(resultat.timer * 100) / 100).toLocaleString("nb-NO")}
-                </Text>
-              )}
+              {antallFelt}
               {kmFirma && regel && resultat.klassifisering && (
                 <Pressable
                   onPress={() =>
@@ -492,22 +601,7 @@ export function ReiseKort({
               <Text className="text-sm font-semibold text-white">{t("handling.lagre")}</Text>
             </Pressable>
           </KnappMedForklaring>
-          {/* Funn 1 (web `ReiseKort.tsx:2021-2032`): under terskel — før som reisetid likevel. */}
-          {underTerskel && (
-            <Pressable
-              onPress={() => {
-                setManuell((m) => ({ ...m, kategoriValg: "reisetid" }));
-                setLagreSomReisetid(true);
-              }}
-              disabled={!kanLagre}
-              className={`items-center rounded-lg border py-3 ${kanLagre ? "border-blue-600 bg-white" : "border-gray-300 bg-white"}`}
-            >
-              <Text className={`text-sm font-semibold ${kanLagre ? "text-blue-700" : "text-gray-400"}`}>
-                {t("timer.reiseKort.forSomReisetidLikevel")}
-              </Text>
-            </Pressable>
-          )}
-        </ScrollView>
+        </TastaturScrollView>
         {visEcoVelger && (
           <UnderprosjektVelgerModal
             projectId={projectId}
