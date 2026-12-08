@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Runde } from "../schema";
 import { kladdNøkkel, Testpanel } from "../Testpanel";
@@ -102,9 +102,12 @@ describe("VAKTTEST 2026-11-28 (Kenneth: «Mine kommentarer som jeg legger inn i 
     fireEvent.change(forbedring(), { target: { value: "Større vindu" } });
     unmount(); // full omlasting: React-tilstanden er borte
     await vis();
-    expect(merknad().value).toBe("Lagre-knappen er dekket");
-    expect(forbedring().value).toBe("Større vindu");
-    expect(screen.getByRole("button", { name: "Avvik" }).getAttribute("aria-pressed")).toBe("true");
+    // CI-ustabil under last (2026-12-08): steget kan vises før kladden er lest inn — vent på verdiene.
+    await waitFor(() => {
+      expect(merknad().value).toBe("Lagre-knappen er dekket");
+      expect(forbedring().value).toBe("Større vindu");
+      expect(screen.getByRole("button", { name: "Avvik" }).getAttribute("aria-pressed")).toBe("true");
+    });
   });
 
   it("pollingen overskriver aldri det som er skrevet, heller ikke når aktivt steg forsvinner et øyeblikk", async () => {

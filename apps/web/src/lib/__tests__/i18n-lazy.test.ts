@@ -26,7 +26,10 @@ async function lastModul(lagret: string | null): Promise<I18nModul> {
   return import("../i18n");
 }
 
-describe("lib/i18n — dynamisk språklasting", () => {
+// CI (2026-12-08): målt alene 2,9 s for første test (kald import + omforming av språkfilene) og
+// 1,3 s for «alle 15 språk»; under last i full kjøring passerte de 5 s-standarden. Påstandene er de
+// samme — bare tiden de får er satt etter målingen.
+describe("lib/i18n — dynamisk språklasting", { timeout: 30_000 }, () => {
   beforeEach(() => { document.documentElement.lang = "nb"; });
 
   it("lagret språk lastes og aktiveres ved oppstart; andre språk lastes ikke", async () => {
