@@ -50,8 +50,10 @@ function useBrytUt(aktiv: boolean) {
 
 /**
  * Runde 23 funn 9A (Kenneth: «rullefeltet står fast nederst i vinduet»): parets eget rullefelt er
- * skjult, og et speilet rullefelt står `sticky` nederst i vinduet (over testpanelet,
- * `--sitedoc-bunn-dekket`) så lenge paret er synlig. Det vises bare når paret er bredere enn plassen;
+ * skjult, og et speilet rullefelt står `sticky` nederst i rulleflaten så lenge paret er synlig.
+ * Runde 47 steg 3 (2026-12-08): `bottom: 0`, ikke `--sitedoc-bunn-dekket` — rulleflaten er
+ * dashbordets `<main>`, som testpanelet alt har krympet (`.h-screen`); variabelen løftet feltet to
+ * ganger, midt i kortene. Uten panel er variabelen 0, så feltet står der det sto. Det vises bare når paret er bredere enn plassen;
  * de to synkroniseres begge veier.
  */
 function useFastRullefelt() {
@@ -115,7 +117,7 @@ export function DelOppKortPar({ kortA, kortB, merke = "data-del-par", className 
         onScroll={rull.fraFelt}
         aria-hidden="true"
         className={`sticky z-10 overflow-x-auto bg-white/90 ${rull.synlig ? "" : "hidden"}`}
-        style={{ bottom: "var(--sitedoc-bunn-dekket, 0px)", minHeight: 12 }}
+        style={{ bottom: 0, minHeight: 12 }}
       >
         <div style={{ width: rull.innhold, height: 1 }} />
       </div>
