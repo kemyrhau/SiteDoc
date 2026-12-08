@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Markering, finnMarkert } from "../Markering";
 import type { Runde } from "../schema";
 import { Testpanel } from "../Testpanel";
+import { minneLagring, renderPanel } from "./panelOppsett";
 
 /** RETUR 2 (Kenneth 2026-11-27): markering før klikk, agentNaa, pause og forbedring underveis. */
 
@@ -79,12 +80,10 @@ function runde(over: Partial<Runde> = {}): Runde {
 }
 
 async function vis(r: Runde) {
+  vi.stubGlobal("localStorage", minneLagring());
   const fetchMock = vi.fn(async () => new Response(JSON.stringify({ runde: r })));
   vi.stubGlobal("fetch", fetchMock);
-  render(<Testpanel />);
-  await act(async () => {
-    await Promise.resolve();
-  });
+  await renderPanel(<Testpanel />);
   await screen.findByText("Reisevinduet");
   return fetchMock;
 }

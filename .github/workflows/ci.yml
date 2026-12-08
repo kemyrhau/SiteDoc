@@ -189,7 +189,13 @@ jobs:
           pnpm --filter @sitedoc/db exec tsx scripts/seed-e2e-flyt.ts
 
       # Bygg web (next start krever bygg). api kjøres via tsx (ingen build).
+      # Minne (2026-12-09, run 48182581884): typesjekken i `next build` gikk tom for heap ved
+      # standardgrensen (~2 GB). Målt kaldt (uten .next og tsbuildinfo): 2048 MB → samme OOM i
+      # «Checking validity of types»; 8192 MB → grønn, maks RSS 3,3 GB. 6144 MB gir rom for vekst
+      # og holder seg godt under runnerens 16 GB (offentlig repo, ubuntu-latest).
       - name: Bygg web
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
         run: pnpm --filter @sitedoc/web build
 
       - name: Installer Playwright-nettleser

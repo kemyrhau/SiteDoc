@@ -2,10 +2,11 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { rundeSchema, type Runde } from "../schema";
 import { FANE_NØKKEL, FANE_PREFIKS, FREMMED_FANE_TEKST, Testpanel } from "../Testpanel";
+import { minneLagring, renderPanel } from "./panelOppsett";
 
 /**
  * Kenneth 2026-12-06: «det er et problem at testpanelet vises på andre sider enn der agenten
@@ -85,6 +86,7 @@ describe("VAKTTEST 2026-12-06 (Kenneth: «testpanelet vises på andre sider enn 
     document.title = "SiteDoc";
     window.sessionStorage.clear();
     fetchMock = vi.fn(async () => new Response(JSON.stringify({ runde })));
+    vi.stubGlobal("localStorage", minneLagring());
     vi.stubGlobal("fetch", fetchMock);
   });
   afterEach(() => {
@@ -100,7 +102,7 @@ describe("VAKTTEST 2026-12-06 (Kenneth: «testpanelet vises på andre sider enn 
   it("agentens fane: fullt panel, og tittelen får «▶ TEST » — også når siden bytter tittel", async () => {
     runde = lagRunde("runde-31");
     window.sessionStorage.setItem(FANE_NØKKEL, "runde-31");
-    render(<Testpanel />);
+    await renderPanel(<Testpanel />);
     await screen.findByText("Steg 1");
     expect(screen.getByRole("button", { name: "Godkjent" })).toBeTruthy();
     expect(screen.queryByText(FREMMED_FANE_TEKST)).toBeNull();
@@ -118,7 +120,7 @@ describe("VAKTTEST 2026-12-06 (Kenneth: «testpanelet vises på andre sider enn 
     const mål = document.createElement("button");
     mål.textContent = "Søppelbøtte";
     document.body.append(mål);
-    render(<Testpanel />);
+    await renderPanel(<Testpanel />);
     await screen.findByText(FREMMED_FANE_TEKST);
     const panel = screen.getByTestId("testpanel");
     expect(panel.querySelectorAll("button, textarea, a").length).toBe(0);
@@ -133,14 +135,14 @@ describe("VAKTTEST 2026-12-06 (Kenneth: «testpanelet vises på andre sider enn 
   it("annen fane (annen nøkkel): bare linja", async () => {
     runde = lagRunde("runde-31");
     window.sessionStorage.setItem(FANE_NØKKEL, "runde-30");
-    render(<Testpanel />);
+    await renderPanel(<Testpanel />);
     await screen.findByText(FREMMED_FANE_TEKST);
     expect(screen.queryByRole("button")).toBeNull();
   });
 
   it("agenten setter nøkkelen etter at panelet er lastet: fanen blir agentens ved neste henting", async () => {
     runde = lagRunde("runde-31");
-    render(<Testpanel />);
+    await renderPanel(<Testpanel />);
     await screen.findByText(FREMMED_FANE_TEKST);
     window.sessionStorage.setItem(FANE_NØKKEL, "runde-31");
     await screen.findByText("Steg 1", undefined, { timeout: 2000 });
@@ -149,7 +151,7 @@ describe("VAKTTEST 2026-12-06 (Kenneth: «testpanelet vises på andre sider enn 
 
   it("runde uten fane: fullt panel i alle faner, ingen prefiks", async () => {
     runde = lagRunde();
-    render(<Testpanel />);
+    await renderPanel(<Testpanel />);
     await screen.findByText("Steg 1");
     expect(screen.getByRole("button", { name: "Godkjent" })).toBeTruthy();
     expect(screen.queryByText(FREMMED_FANE_TEKST)).toBeNull();

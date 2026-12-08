@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { Runde } from "../schema";
 import { Testpanel } from "../Testpanel";
+import { renderPanel } from "./panelOppsett";
 
 /** TILLEGG 4 (Kenneth 2026-11-27): tegneverktøy over SiteDoc, lagres ikke. */
 
@@ -54,10 +55,7 @@ async function vis() {
   knapp.textContent = "SiteDoc-knapp";
   knapp.addEventListener("click", sitedocKlikk);
   document.body.append(knapp);
-  const r = render(<Testpanel />);
-  await act(async () => {
-    await Promise.resolve();
-  });
+  const r = await renderPanel(<Testpanel />);
   await screen.findByText("Reisevinduet");
   return { knapp, ...r };
 }

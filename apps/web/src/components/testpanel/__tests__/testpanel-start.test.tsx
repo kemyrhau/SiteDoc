@@ -2,11 +2,12 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import type { AnchorHTMLAttributes } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { rundeSchema, startUrlSchema, type Runde } from "../schema";
 import { Testpanel } from "../Testpanel";
+import { minneLagring, renderPanel } from "./panelOppsett";
 
 /**
  * Kenneth 2026-11-28 (testpanelets forbedringer, godkjent av orkestrator):
@@ -113,6 +114,7 @@ describe("VAKTTEST 2026-11-28 (Kenneth: «styre stegene i mitt tempo», «gå ti
       if (init?.method === "POST") runde = lagRunde("venter_agent");
       return new Response(JSON.stringify({ runde }));
     });
+    vi.stubGlobal("localStorage", minneLagring());
     vi.stubGlobal("fetch", fetchMock);
   });
   afterEach(() => {
@@ -123,7 +125,7 @@ describe("VAKTTEST 2026-11-28 (Kenneth: «styre stegene i mitt tempo», «gå ti
   });
 
   const vis = async () => {
-    render(<Testpanel />);
+    await renderPanel(<Testpanel />);
     await screen.findByText("Steg 1");
   };
 

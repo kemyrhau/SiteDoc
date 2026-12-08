@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Runde } from "../schema";
 import { kladdNøkkel, Testpanel } from "../Testpanel";
+import { minneLagring, renderPanel } from "./panelOppsett";
 
 /**
  * Kenneth 2026-11-28 (R9 steg 3): «Mine kommentarer som jeg legger inn i merknad forsvinner mens
@@ -44,20 +45,6 @@ function runde(nr1: "venter_kenneth" | "ferdig" = "venter_kenneth"): Runde {
 
 let svar: { runde: Runde | null } = { runde: runde() };
 
-// Egen minnelagring: jsdom-ens localStorage er ikke tilgjengelig i dette oppsettet.
-function minneLagring(): Storage {
-  const m = new Map<string, string>();
-  return {
-    get length() {
-      return m.size;
-    },
-    clear: () => m.clear(),
-    getItem: (k) => m.get(k) ?? null,
-    key: (i) => [...m.keys()][i] ?? null,
-    removeItem: (k) => void m.delete(k),
-    setItem: (k, v) => void m.set(k, String(v)),
-  };
-}
 
 beforeEach(() => {
   svar = { runde: runde() };
@@ -81,7 +68,7 @@ afterEach(() => {
 });
 
 async function vis(tekst = "Steg én") {
-  const r = render(<Testpanel />);
+  const r = await renderPanel(<Testpanel />);
   await screen.findByText(tekst);
   return r;
 }
