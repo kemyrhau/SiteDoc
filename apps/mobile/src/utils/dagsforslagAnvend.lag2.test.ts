@@ -413,9 +413,35 @@ describe("anvendDagsforslag — sedelens ramme tar med reisen inne i rammen", ()
     f.datoer[0]!.segmentStartIso = lokal("07:00");
     f.datoer[0]!.segmentSluttIso = lokal("15:00");
     const [jobb, reise] = f.datoer[0]!.rader;
-    f.datoer[0]!.rader = [jobb!, { ...reise!, fraTid: "06:20", tilTid: "07:00" }];
+    // RETUR V1 (Kontrollør): reisetid-raden bærer også merket — bare `erReise`-vakten holder den ute.
+    f.datoer[0]!.rader = [jobb!, { ...reise!, fraTid: "06:20", tilTid: "07:00", arbeidReiseRetning: "ut" }];
     const r = anvendDagsforslag(anvendDb(), f, ctx());
     expect(reise!.erReise).toBe(true);
     expect(sedel(r.startSheetId!).startAt).toBe(lokal("07:00"));
+  });
+
+  it("låser dagens atferd: vanlig arbeidsrad utenfor segmentet flytter ikke rammen (som web — rammen står)", () => {
+    const f = forslag();
+    f.datoer[0]!.segmentStartIso = lokal("07:00");
+    f.datoer[0]!.segmentSluttIso = lokal("15:00");
+    const [jobb] = f.datoer[0]!.rader;
+    f.datoer[0]!.rader = [{ ...jobb!, fraTid: "06:30", tilTid: "15:30" }];
+    const r = anvendDagsforslag(anvendDb(), f, ctx());
+    expect(sedel(r.startSheetId!).startAt).toBe(lokal("07:00"));
+    expect(sedel(r.startSheetId!).endAt).toBe(lokal("15:00"));
+  });
+
+  it("over midnatt: arbeidstid-reise 23:56–00:04 flytter ikke rammen", () => {
+    const f = medRammeReise(forslag(), false, false);
+    const [jobb] = f.datoer[0]!.rader;
+    f.datoer[0]!.segmentStartIso = lokal("15:00");
+    f.datoer[0]!.segmentSluttIso = lokal("23:56");
+    f.datoer[0]!.rader = [
+      { ...jobb!, fraTid: "15:00", tilTid: "23:56", timer: 8.43 },
+      { ...medRammeReise(forslag(), false, true).datoer[0]!.rader[1]!, fraTid: "23:56", tilTid: "00:04" },
+    ];
+    const r = anvendDagsforslag(anvendDb(), f, ctx());
+    expect(sedel(r.startSheetId!).startAt).toBe(lokal("15:00"));
+    expect(sedel(r.startSheetId!).endAt).toBe(lokal("23:56"));
   });
 });
