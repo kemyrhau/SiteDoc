@@ -224,3 +224,12 @@ describe("KortHode — arv på tvers av prosjekt (funn 3)", () => {
     );
   });
 });
+
+describe("ORDRE 2026-12-08 pkt 1 — ramme-teksten regnes av radene, som web", () => {
+  it("🔴 normRamme bruker dagensRammeVisning over dagens rader, ikke sedelens lagrede fra–til", () => {
+    expect(OVERSIKT).toMatch(/dagensRammeVisning\(\s*timerRader/);
+    const blokk = OVERSIKT.slice(OVERSIKT.indexOf("timer.dagsoversikt.normRamme"));
+    expect(blokk.slice(0, 200)).toMatch(/fra:\s*visRamme\.fra/);
+    expect(blokk.slice(0, 200)).toMatch(/til:\s*visRamme\.til/);
+  });
+});

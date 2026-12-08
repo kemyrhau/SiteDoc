@@ -282,6 +282,7 @@ export {
   pauseMinForDag,
   pauseVinduForDag,
   utledArbeidstidFraRader,
+  dagensRammeVisning,
   avgjorRadPauseMin,
   avgjorRadPause,
   pauseFraForRad,
