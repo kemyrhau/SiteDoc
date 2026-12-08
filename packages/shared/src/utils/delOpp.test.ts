@@ -45,6 +45,15 @@ describe("planleggJobbDeling", () => {
     expect(plan.delt[0]).toEqual({ id: "x", timerA: 2.92, pauseA: 0, timerB: 4.42, pauseB: 30 });
   });
 
+  // V1 (Kontrollør 2026-12-08): grensen mellom «avrunding» og «lagret timer avviker». Tidene gir
+  // 445 − 30 = 415 min = 7,333 t; lagret 7,35 avviker 0,0167 > 0,006 → B er rest, ikke av tidene.
+  it("🔴 grensen: avvik 0,0167 over avrundingen → B = rest (7,35 − 2,92 = 4,43), ikke av tidene (4,42)", () => {
+    const pauseTilB = (deler: { fraTid: string; tilTid: string }[], pauseMin: number) => deler.map((_d, i) => (i === 1 ? pauseMin : 0));
+    const plan = planleggJobbDeling([rad("x", "07:05", "14:55", 7.35, 30)], "10:00", pauseTilB);
+    if ("feil" in plan) throw new Error(plan.feil);
+    expect(plan.delt[0]).toEqual({ id: "x", timerA: 2.92, pauseA: 0, timerB: 4.43, pauseB: 30 });
+  });
+
   it("negativkontroll: lagret timer som avviker fra tidene — del B får resten (det som betales står)", () => {
     const plan = planleggJobbDeling([rad("x", "07:00", "15:00", 7, 30)], "10:15", pauseKl11);
     if ("feil" in plan) throw new Error(plan.feil);
