@@ -41,5 +41,8 @@ describe("reise under terskel — koblingen i skjermene", () => {
     expect(bekreft).toContain("arbeidReiseRetning: l.arbeidReiseRetning,");
     expect(bekreft).not.toMatch(/r\.reiseSpor && !r\.reiseSpor\.erReise\s*\?\s*"timer\.prosjektkort\.kolonne\.arbeid"/);
     expect(bekreft).toContain('m.arbeidReiseRetning ? "arbeidstid" : null');
+    // RE-GATE 2 V2 (Kontrollør 2026-12-08): arbeiderens egen Fra/Til tar bort merket «mot reisen»
+    // (ellers rundes rettet tid aldri) — skjermens `rettDato` går gjennom `rettDatoEndring`.
+    expect(bekreft).toContain("perDato: { ...r.perDato, [dato]: rettDatoEndring(r.perDato?.[dato], endring) },");
   });
 });

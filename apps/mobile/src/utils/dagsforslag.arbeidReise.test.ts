@@ -213,6 +213,20 @@ describe("Bekreft dag — reise under terskel med firmaets tidsrunding", () => {
     expect(arbeidRaderR(d).map((x) => x.fraTid).sort()[0]).toBe("07:05");
   });
 
+  // RE-GATE 2 V1 (Kontrollør 2026-12-08): hjemturen lagret i Bekreft dag — «samme regel gjelder begge veier».
+  it("🔴 rettet arbeid 07:00–15:00 + retur 14:55–15:00 via lagringsveien (kant) → arbeid til 14:55", () => {
+    const perDato = { [DATO]: { arbeidFra: "07:00", arbeidTil: "15:00" } };
+    const f0 = beregnDagsforslag({ ...rundet(), retting: { perDato } });
+    const retting = lagreManuellReise(
+      { perDato },
+      { indeks: null, reise: reise("14:55", "15:00", "retur"), tidRettet: false, dato: DATO, kant: { retning: "retur", arbeid: arbeidFraTil(f0.datoer[0]!) } },
+    );
+    expect(retting.perDato?.[DATO]?.arbeidTilMotReise).toBe(true);
+    const d = beregn(retting);
+    expect(d.kjedeKonflikt ?? null).toBeNull();
+    expect(arbeidRaderR(d).map((x) => x.tilTid).sort().at(-1)).toBe("14:55");
+  });
+
   it("negativkontroll: arbeiderens egen Fra 07:05 (uten merke) rundes fortsatt til 07:00", () => {
     const d = beregn({ perDato: { [DATO]: { arbeidFra: "07:05", arbeidTil: "15:00" } } });
     expect(arbeidRaderR(d).map((x) => x.fraTid).sort()[0]).toBe("07:00");
