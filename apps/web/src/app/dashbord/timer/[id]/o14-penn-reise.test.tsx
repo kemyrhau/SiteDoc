@@ -296,6 +296,22 @@ describe("O14 pkt 2 — pennen på en reise åpner «Reise» i redigering", () =
     expect(o[0]).toMatchObject({ id: "ra", lonnsartId: "lr", reiseRetning: "ut", fraTid: "06:56", tilTid: "07:00" });
   });
 
+  // RETUR 5 (testpanel runde 46 steg 5, 2026-12-08): «Tilbake Reisetid → Arbeidstid: «Noe gikk galt»».
+  // Feilen var serverens (reisefeltene sto, CHECK 23514 — vakt i `o14-reise-forblir-reise.test.ts`).
+  // Web-siden: byttet sender `erReise: false` + reisemerket og ingen `reiseRetning`; tidene står.
+  it("lagret reisetid byttet til Arbeidstid: erReise false, merket «retur», ingen reiseRetning, tidene står", () => {
+    rendre([arbeid(), REISETID]);
+    pennenPaa("rr");
+    const d = reiseVindu();
+    const [fra, til] = [start(d).value, slutt(d).value];
+    fireEvent.click(knapp(d, "timer.reiseKort.arbeidstid"));
+    fireEvent.click(knapp(d, "handling.lagre"));
+    const o = kall("timer.dagsseddel.oppdaterTimerRad");
+    expect(o).toHaveLength(1);
+    expect(o[0]).toMatchObject({ id: "rr", erReise: false, arbeidReiseRetning: "retur", fraTid: fra, tilTid: til });
+    expect(o[0]).not.toHaveProperty("reiseRetning");
+  });
+
   // Reisevinduet punkt 32 gjelder en lagret reisetid. En arbeidstid-reise (erReise=false) bytter ikke prosjekt
   // — serveren avviser det i `oppdaterTimerRad` — så vinduet viser prosjektet som tekst, ikke som felt.
   it("punkt 32: en lagret arbeidstid-reise (erReise=false) får ikke prosjektfelt i reisevinduet", () => {

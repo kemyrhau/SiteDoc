@@ -8215,7 +8215,7 @@ export const dagsseddelRouter = router({
         const postErReise = typeof data.erReise === "boolean" ? data.erReise : rad.erReise;
         // O14 pkt 1 (vedtak Reisevinduet pkt 16, R1): en reise forblir en reise. Reisetid nuller
         // reisemerket; Arbeidstid setter det (oppgitt, ellers fra reisens retning). Ingen CHECK
-        // binder kolonnene, så regelen står her.
+        // binder `arbeidReiseRetning`, så regelen står her.
         const retningEtter = arbeidReiseRetningEtter(rad, postErReise, input.arbeidReiseRetning);
         if (retningEtter !== rad.arbeidReiseRetning) data.arbeidReiseRetning = retningEtter;
         // Arbeidstid → Reisetid: reisen beholder retningen sin. O14 pkt 2 (R2): retningen
@@ -8224,6 +8224,16 @@ export const dagsseddelRouter = router({
           if (input.reiseRetning !== rad.reiseRetning) data.reiseRetning = input.reiseRetning;
         } else if (postErReise && !rad.erReise && rad.arbeidReiseRetning) {
           data.reiseRetning = rad.arbeidReiseRetning;
+        }
+        // RETUR 5 (testpanel runde 46 steg 5, 2026-12-08): Reisetid → Arbeidstid. CHECK-en
+        // `sheet_timer_er_reise_tom_naar_false` tillater ikke retning/kjøretid/avstand på en
+        // arbeidsrad (23514 → 500). Feltene nullstilles som på telefonen (`nyTimerRad.ts`);
+        // retningen bæres videre i `arbeidReiseRetning`. Kilde og regel står (sporet).
+        if (!postErReise && rad.erReise) {
+          data.reiseRetning = null;
+          data.reiseKjoretidMin = null;
+          data.reiseAvstandM = null;
+          data.reiseOppmotestedId = null;
         }
         const reiseFoer = rad.erReise || rad.arbeidReiseRetning != null;
         const reiseEtter = postErReise || retningEtter != null;

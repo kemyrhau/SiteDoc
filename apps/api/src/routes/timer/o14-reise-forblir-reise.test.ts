@@ -111,6 +111,37 @@ describe("O14 pkt 1 — en reise forblir en reise (oppdaterTimerRad)", () => {
     expect(data.arbeidReiseRetning).toBe("ut");
   });
 
+  // RETUR 5 (testpanel runde 46 steg 5, 2026-12-08): «Tilbake Reisetid → Arbeidstid: «Noe gikk galt»,
+  // `oppdaterTimerRad` 500, Postgres 23514 `sheet_timer_er_reise_tom_naar_false` — raden skrives
+  // `er_reise=false` med `reise_retning='ut'` igjen.» CHECK-en krever at en arbeidsrad ikke bærer
+  // retning/kjøretid/avstand; skrivingen må nullstille dem (som telefonen, `nyTimerRad.ts`).
+  it("🔴 Reisetid → Arbeidstid: reisefeltene nullstilles, så raden holder CHECK-en", async () => {
+    const { ctx, update } = lagCtx({ ...REISETID, reiseKjoretidMin: 5, reiseAvstandM: 3000, reiseOppmotestedId: "kontor-1" });
+    await caller(ctx).oppdaterTimerRad({ ...felles, lonnsartId: TIMELONN, erReise: false, arbeidReiseRetning: "ut" });
+    const data = update.mock.calls[0]![0].data;
+    expect(data.erReise).toBe(false);
+    expect(data.arbeidReiseRetning).toBe("ut");
+    expect([data.reiseRetning, data.reiseKjoretidMin, data.reiseAvstandM, data.reiseOppmotestedId]).toEqual([null, null, null, null]);
+    expect([data.fraTid, data.tilTid]).toEqual(["06:26", "06:56"]);
+  });
+
+  it("🔴 begge veier: Arbeidstid → Reisetid → Arbeidstid lagrer uten reisefelt på arbeidsraden", async () => {
+    const forst = lagCtx(ARBEIDSTID);
+    await caller(forst.ctx).oppdaterTimerRad({ ...felles, lonnsartId: REISE_ART, erReise: true });
+    const somReise = { ...ARBEIDSTID, ...forst.update.mock.calls[0]![0].data };
+    expect([somReise.erReise, somReise.reiseRetning]).toEqual([true, "retur"]);
+    const tilbake = lagCtx(somReise);
+    await caller(tilbake.ctx).oppdaterTimerRad({ ...felles, lonnsartId: TIMELONN, erReise: false, arbeidReiseRetning: "retur" });
+    const etter = { ...somReise, ...tilbake.update.mock.calls[0]![0].data };
+    expect([etter.erReise, etter.arbeidReiseRetning, etter.reiseRetning]).toEqual([false, "retur", null]);
+  });
+
+  it("negativkontroll: Reisetid som forblir reise beholder retningen", async () => {
+    const { ctx, update } = lagCtx(REISETID);
+    await caller(ctx).oppdaterTimerRad({ ...felles });
+    expect(update.mock.calls[0]![0].data.reiseRetning).toBeUndefined();
+  });
+
   it("Reisetid → Arbeidstid med oppgitt retning: oppgitt vinner", async () => {
     const { ctx, update } = lagCtx(REISETID);
     await caller(ctx).oppdaterTimerRad({ ...felles, lonnsartId: TIMELONN, erReise: false, arbeidReiseRetning: "retur" });
