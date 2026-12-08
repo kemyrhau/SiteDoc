@@ -628,7 +628,9 @@ export function finnKantFlytt(a: {
     nyT = rF;
   }
   const bortMin = nyF - kF + (kT - nyT);
-  const radTimer = kant.timer == null ? null : runde2(kant.timer - bortMin / 60);
+  // RETUR 4 (testpanel runde 46, 2026-12-08): regnet i hele minutter, ikke fra den avrundede verdien —
+  // to flyttinger på rad (7,5 → 7,42 → 7,34) drev fra tidene (7,33), og skjemaet merket jobben ulagret.
+  const radTimer = kant.timer == null ? null : runde2((Math.round(kant.timer * 60) - bortMin) / 60);
   if (radTimer != null && radTimer <= 0) return null;
   const tid = minTilKlokke(a.retning === "ut" ? nyF : nyT);
   // Etter flyttingen kan reisen ikke overlappe noe (andre kort, rader midt i jobben, reiser).
