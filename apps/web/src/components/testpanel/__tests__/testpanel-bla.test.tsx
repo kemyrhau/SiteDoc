@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { rundeSchema, type Runde } from "../schema";
 import { kladdNøkkel, Testpanel } from "../Testpanel";
+import { minneLagring, renderPanel } from "./panelOppsett";
 
 /**
  * VAKTTEST 2026-12-02 (Kenneth, runde 30 steg 2): «Er det mulig i testpanelet å bla frem og tilbake
@@ -51,20 +52,6 @@ const RUNDE: Runde = {
   steg: [ferdigSteg(1, "godkjent", ""), ferdigSteg(2, "avvik", "Summen mangler"), aktivt(3)],
 };
 
-// Egen minnelagring: jsdom-ens localStorage er ikke tilgjengelig i dette oppsettet (som testpanel-kladd).
-function minneLagring(): Storage {
-  const m = new Map<string, string>();
-  return {
-    get length() {
-      return m.size;
-    },
-    clear: () => m.clear(),
-    getItem: (k) => m.get(k) ?? null,
-    key: (i) => [...m.keys()][i] ?? null,
-    removeItem: (k) => void m.delete(k),
-    setItem: (k, v) => void m.set(k, String(v)),
-  };
-}
 
 describe("VAKTTEST 2026-12-02 — bla frem og tilbake i stegene", () => {
   let runde: Runde;
@@ -101,7 +88,7 @@ describe("VAKTTEST 2026-12-02 — bla frem og tilbake i stegene", () => {
   });
 
   it("‹ viser forrige steg med agentens kommentarer og Kenneths svar, kun til lesing", async () => {
-    render(<Testpanel />);
+    await renderPanel(<Testpanel />);
     await screen.findByText("Steg 3");
     expect((screen.getByRole("button", { name: "Neste steg" }) as HTMLButtonElement).disabled).toBe(true);
 
@@ -129,7 +116,7 @@ describe("VAKTTEST 2026-12-02 — bla frem og tilbake i stegene", () => {
       kladdNøkkel(RUNDE, 3),
       JSON.stringify({ vurdering: "avvik", merknad: "Halvskrevet", forbedring: "" }),
     );
-    render(<Testpanel />);
+    await renderPanel(<Testpanel />);
     // CI-ustabil under last (2026-12-08): feltet kan vises før kladden er lest inn — vent på verdien.
     const merknad = (await screen.findByLabelText("Merknad")) as HTMLTextAreaElement;
     await waitFor(() => expect(merknad.value).toBe("Halvskrevet"));
@@ -151,7 +138,7 @@ describe("VAKTTEST 2026-12-02 — bla frem og tilbake i stegene", () => {
 
   it("ferdig runde: pilene blar gjennom hele runden og tilbake til «Runden er ferdig»", async () => {
     runde.steg[2] = ferdigSteg(3, "godkjent", "");
-    render(<Testpanel />);
+    await renderPanel(<Testpanel />);
     await screen.findByText(/Runden er ferdig/);
     await klikk("Forrige steg");
     expect(screen.getByTestId("testpanel-bla").textContent).toContain("Agenten så 3");
@@ -161,7 +148,7 @@ describe("VAKTTEST 2026-12-02 — bla frem og tilbake i stegene", () => {
 
   it("eldre steg uten agentLogg vises uten kommentarliste", async () => {
     delete runde.steg[1]!.agentLogg;
-    render(<Testpanel />);
+    await renderPanel(<Testpanel />);
     await screen.findByText("Steg 3");
     await klikk("Forrige steg");
     expect(screen.getByTestId("testpanel-bla").textContent).toContain("Agenten så 2");

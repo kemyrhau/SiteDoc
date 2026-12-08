@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Runde } from "../schema";
 import { Testpanel } from "../Testpanel";
+import { minneLagring, renderPanel } from "./panelOppsett";
 
 /**
  * Runde 25 funn 3 (Kenneth 2026-12-02, steg 7: «Mens agenten jobber, blir jeg kastet ut av skriving i
@@ -25,12 +26,7 @@ let svar: object = { runde: runde("går til Timer") };
 let kode = 200;
 
 beforeEach(() => {
-  const m = new Map<string, string>();
-  vi.stubGlobal("localStorage", {
-    getItem: (k: string) => m.get(k) ?? null,
-    setItem: (k: string, v: string) => void m.set(k, v),
-    removeItem: (k: string) => void m.delete(k),
-  });
+  vi.stubGlobal("localStorage", minneLagring());
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(svar), { status: kode })));
 });
 
@@ -55,7 +51,7 @@ describe("VAKTTEST runde 25 funn 3 — agentens skriving av runde-fila tar ikke 
   ])("%s: feltet beholder fokus og teksten", async (_navn, endre) => {
     kode = 200;
     svar = { runde: runde("går til Timer") };
-    render(<Testpanel />);
+    await renderPanel(<Testpanel />);
     await screen.findByText("Steg én");
     for (const navn of ["Merknad", "Forbedring"]) {
       const felt = () => screen.getByLabelText(navn) as HTMLTextAreaElement;

@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Runde } from "../schema";
 import { Testpanel } from "../Testpanel";
+import { minneLagring, renderPanel } from "./panelOppsett";
 
 /**
  * Testpanel-høyde (Kenneth 2026-11-27: «modalen er så lang at den ligger bak testpanelet»).
@@ -17,6 +18,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/dashbord/timer/mine" })
 const RUNDE: Runde = { runde: "hoyde", hash: "e80497c1", steg: [] };
 
 beforeEach(() => {
+  vi.stubGlobal("localStorage", minneLagring());
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ runde: RUNDE }))));
 });
 
@@ -34,7 +36,7 @@ function dialogRegel(css: string): string | null {
 
 describe("Kenneth: «modalen er så lang at den ligger bak testpanelet»", () => {
   it("høyt SiteDoc-vindu holdes over panelet og ruller inni (bottom + max-height fra --testpanel-h)", async () => {
-    render(<Testpanel />);
+    await renderPanel(<Testpanel />);
     const panel = await screen.findByTestId("testpanel");
     const css = Array.from(panel.querySelectorAll("style")).map((s) => s.textContent ?? "").join("\n");
     const regel = dialogRegel(css);
@@ -45,7 +47,7 @@ describe("Kenneth: «modalen er så lang at den ligger bak testpanelet»", () =>
   });
 
   it("fullskjerm-overlegg (fixed inset-0, f.eks. bildevisningen) løftes over panelet (runde 39 funn A)", async () => {
-    render(<Testpanel />);
+    await renderPanel(<Testpanel />);
     const panel = await screen.findByTestId("testpanel");
     const css = Array.from(panel.querySelectorAll("style")).map((s) => s.textContent ?? "").join("\n");
     const m = /html\[data-testpanel\]\s+\.fixed\.inset-0\s*\{([^}]*)\}/.exec(css);
