@@ -35,6 +35,22 @@ describe("planleggJobbDeling", () => {
     expect(d.timerA).toBe(3.25);
   });
 
+  // ORDRE 2026-12-08 (Kenneth, runde 46): «Ikke lagret — prøv igjen» på Kort B etter «Del opp» når
+  // raden er lagret = avvik. Jobb 07:05–14:55 − 30 min = 440 min, lagret 7,33. Delt kl. 10:00 ga
+  // B = 7,33 − 2,92 = 4,41, mens skjemaet (`regnJobbTid`) regner 10:00–14:55 − 30 = 265 min = 4,42.
+  it("🔴 del B regnes av egne tider når raden følger tidene (7,33 delt kl. 10:00 → 2,92 + 4,42)", () => {
+    const pauseTilB = (deler: { fraTid: string; tilTid: string }[], pauseMin: number) => deler.map((_d, i) => (i === 1 ? pauseMin : 0));
+    const plan = planleggJobbDeling([rad("x", "07:05", "14:55", 7.33, 30)], "10:00", pauseTilB);
+    if ("feil" in plan) throw new Error(plan.feil);
+    expect(plan.delt[0]).toEqual({ id: "x", timerA: 2.92, pauseA: 0, timerB: 4.42, pauseB: 30 });
+  });
+
+  it("negativkontroll: lagret timer som avviker fra tidene — del B får resten (det som betales står)", () => {
+    const plan = planleggJobbDeling([rad("x", "07:00", "15:00", 7, 30)], "10:15", pauseKl11);
+    if ("feil" in plan) throw new Error(plan.feil);
+    expect([plan.delt[0]!.timerA, plan.delt[0]!.timerB]).toEqual([3.25, 3.75]);
+  });
+
   it("klokkeslett på en radgrense deler uten å splitte en rad", () => {
     const plan = planleggJobbDeling([rad("a", "07:00", "11:00", 4), rad("b", "11:00", "15:00", 4)], "11:00", pauseKl11);
     expect(plan).toEqual({ paaA: ["a"], tilB: ["b"], delt: [] });
