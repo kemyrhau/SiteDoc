@@ -10,7 +10,9 @@
  *    opprettes på del B. Lønnsarten følger raden, så overtid som alt er egen rad, havner der den
  *    hører hjemme i tid (bilde 8: «3,5 t Timelønn + 0,5 t Overtid 50 %»).
  *  - Pausen følger den delen som krysser pausevinduet (`fordelPauseVedSplitt`). Del A sine timer
- *    regnes av klokkeslettene minus pausen; del B får resten, så summen av timene er uendret.
+ *    regnes av klokkeslettene minus pausen. Følger raden tidene, regnes del B likt (summen kan gå
+ *    ±0,01 t på avrundingen, Kenneth 2026-12-08 «Ikke lagret» på Kort B); ellers får B resten, så
+ *    summen av timene er uendret.
  *  - Maskin, vare, tillegg, utlegg og reise plasseres av `delJobb` etter tiden de hører til
  *    (`beregnDelOppFordeling`, Kenneth 2026-11-30 «kortene A/B er malen», punkt 2).
  *
@@ -56,6 +58,8 @@ const tilMin = (hhmm: string): number => {
 };
 
 const rund2 = (n: number): number => Math.round(n * 100) / 100;
+/** Største avvik (timer) mellom lagret timer og tidene som bare er avrunding pr. rad (0,005 + margin). */
+const AVRUNDING = 0.006;
 
 export function planleggJobbDeling(
   rader: readonly JobbTimerRad[],
@@ -82,7 +86,12 @@ export function planleggJobbDeling(
         r.pauseMin,
       );
       const timerA = rund2((k - fra - pauseA) / 60);
-      const timerB = rund2(r.timer - timerA);
+      // ORDRE 2026-12-08 (Kenneth, runde 46, «Ikke lagret» på Kort B): følger raden tidene
+      // (avvik ≤ avrundingen), regnes B av egne tider − pause, som skjemaet (`regnJobbTid`) gjør —
+      // 7,33 − 2,92 = 4,41 mot 10:00–14:55 − 30 = 4,42 merket kortet ulagret. Avviker lagret timer
+      // fra tidene, får B resten, så det som betales står.
+      const folgerTidene = Math.abs(r.timer - (til - fra - r.pauseMin) / 60) <= AVRUNDING;
+      const timerB = folgerTidene ? rund2((til - k - pauseB) / 60) : rund2(r.timer - timerA);
       if (timerA <= 0 || timerB <= 0) return { feil: "tomDel" };
       plan.delt.push({ id: r.id, timerA, pauseA, timerB, pauseB });
     }
