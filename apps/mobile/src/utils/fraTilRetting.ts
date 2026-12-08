@@ -65,6 +65,18 @@ export function arbeidFraTil(dag: Pick<DagsforslagDag, "rader" | "segmentStartIs
   };
 }
 
+/**
+ * Toppens start i Bekreft dag (ORDRE 2026-12-08 pkt 3a): tidligste Fra blant radene som lagres på
+ * datoen — også reise og overføring. Uten rader med tid: segmentets start. Før sto segmentet alene,
+ * og en fjernet GPS-reise (`fjernReise`) ble stående i toppen: arbeid fra 07:00 minus reisens
+ * 205 min ga «03:35–15:00».
+ */
+export function toppStartIso(dag: Pick<DagsforslagDag, "dato" | "rader" | "segmentStartIso">): string {
+  const fra = dag.rader.flatMap((r) => (r.fraTid ? [hhmmTilMin(r.fraTid)] : []));
+  if (fra.length === 0) return dag.segmentStartIso;
+  return new Date(new Date(`${dag.dato}T00:00:00`).getTime() + Math.min(...fra) * 60_000).toISOString();
+}
+
 /** Arbeideren har selv rettet Fra eller Til på datoen. */
 export function harFraTilRetting(retting: DagsforslagRetting | undefined, dato: string): boolean {
   const r = retting?.perDato?.[dato];
