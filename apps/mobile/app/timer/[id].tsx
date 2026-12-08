@@ -95,7 +95,7 @@ import { settSedelKladdLokalt } from "../../src/utils/sendtDag";
 import { GjenaapneKnapp } from "../../src/components/timer-detalj/GjenaapneKnapp";
 import { kanSletteDagsseddel } from "../../src/utils/slett-tilgang";
 import type { ForsonRad as DeltForsonRad } from "@sitedoc/shared";
-import { arbeidOgReise, forsokInnsending, svarPaaPauseSporsmaal, erGyldigDagsseddelOvergang } from "@sitedoc/shared";
+import { arbeidOgReiseVisning, forsokInnsending, svarPaaPauseSporsmaal, erGyldigDagsseddelOvergang } from "@sitedoc/shared";
 import { hentLokaleVarelinjer } from "../../src/services/vareforbrukSync";
 import type {
   Sedel,
@@ -574,7 +574,8 @@ export default function DagsseddelDetalj() {
   );
   // Post 2026-11-14 (7) punkt 6: kun topp-banneret måler dekning på arbeid
   // uten reise; reise vises separat. `totaltimer` er uendret for resten.
-  const bannerArbeidReise = useMemo(() => arbeidOgReise(timerRader), [timerRader]);
+  // Dagssum fra minutter (Kenneth 2026-12-08): bare visning.
+  const bannerArbeidReise = useMemo(() => arbeidOgReiseVisning(timerRader), [timerRader]);
 
   // ③a fallback: auto-utkast der dagen nådde normaltid (overtid var aktuelt)
   // men firmaet mangler overtid-lønnsart → auto-gen kunne ikke føre overtid.

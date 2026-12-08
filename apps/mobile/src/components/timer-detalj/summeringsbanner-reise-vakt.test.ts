@@ -15,7 +15,8 @@ const BANNER = les("SummeringsBanner.tsx");
 
 describe("SummeringsBanner — reise utenfor dekningen (post (7) punkt 6)", () => {
   it("dagskortet gir banneret arbeid uten reise og reise separat", () => {
-    expect(DAGSKORT).toContain("arbeidOgReise(timerRader)");
+    // Dagssum fra minutter (Kenneth 2026-12-08): samme skille, summen regnet av minuttene.
+    expect(DAGSKORT).toContain("arbeidOgReiseVisning(timerRader)");
     expect(DAGSKORT).toContain("totaltimer={bannerArbeidReise.arbeid}");
     expect(DAGSKORT).toContain("reiseTimer={bannerArbeidReise.reise}");
   });
