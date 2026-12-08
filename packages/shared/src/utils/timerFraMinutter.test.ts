@@ -43,6 +43,23 @@ describe("dagssum fra minutter — bare visning", () => {
     expect(timerFraMinutter({ timer: 0.33, fraTid: "23:50", tilTid: "00:10", pauseMin: 0 })).toBeCloseTo(1 / 3, 10);
   });
 
+  // RETUR V1 (Kontrollør 2026-12-08): pausen må trekkes nøyaktig én gang — svaret skiller seg fra
+  // lagret timer, så en mutant som glemmer eller dobler pausen faller ikke tilbake til lagret.
+  it("🔴 pauserad 07:00–14:55 med 30 min, lagret 7,42 → 445/60", () => {
+    expect(timerFraMinutter({ timer: 7.42, fraTid: "07:00", tilTid: "14:55", pauseMin: 30 })).toBeCloseTo(445 / 60, 10);
+  });
+
+  it("🔴 dagssum med pauserad + to 5-minutters reiser (arbeidstid) → 7,58 (455 min)", () => {
+    const rader = [
+      { ...felles, timer: 0.08, fraTid: "06:55", tilTid: "07:00", pauseMin: 0, erReise: false },
+      { ...felles, timer: 7.42, fraTid: "07:00", tilTid: "14:55", pauseMin: 30, erReise: false },
+      { ...felles, timer: 0.08, fraTid: "14:55", tilTid: "15:00", pauseMin: 0, erReise: false },
+    ];
+    expect(arbeidOgReise(rader).arbeid).toBeCloseTo(7.58, 10);
+    expect(arbeidOgReiseVisning(rader).arbeid).toBeCloseTo(455 / 60, 10);
+    expect(formaterTimer(beregnKortSummer(rader, [], []).arbeid, "nb")).toBe("7,58");
+  });
+
   it("tider som avviker fra lagret timer mer enn avrundingen → lagret timer (det som betales)", () => {
     expect(timerFraMinutter({ timer: 2, fraTid: "11:00", tilTid: "15:30", pauseMin: 30 })).toBe(2);
     expect(timerFraMinutter({ timer: 7.32, fraTid: "07:05", tilTid: "14:25", pauseMin: 0 })).toBe(7.32);
