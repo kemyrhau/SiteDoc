@@ -92,6 +92,16 @@ describe("normsplitt med arbeidstid-reise (ORDRE 2026-12-08)", () => {
     expect(sum(f)).toBe(8.5);
   });
 
+  it("N10: pausen ligger i normaldelen, og hver rad er spenn − pause = timer i hele minutter", () => {
+    const f = beregnDagsforslag(input({ retting: { manuellReise: [reise("07:00", "07:04", "ut"), reise("15:56", "16:00", "retur")] } as Retting }));
+    const min = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+    const arbeid = f.datoer[0]!.rader.filter((r) => !r.arbeidReiseRetning);
+    expect(arbeid.map((r) => r.pauseMin)).toEqual([30, 0]);
+    for (const r of f.datoer[0]!.rader) {
+      expect(min(r.tilTid!) - min(r.fraTid!) - r.pauseMin).toBe(Math.round(r.timer * 60));
+    }
+  });
+
   it("lagret dag: turen ligger lagret, økta fortsetter — samme tall", () => {
     const f = beregnDagsforslag(
       input({
@@ -132,6 +142,30 @@ describe("normsplitt med arbeidstid-reise (ORDRE 2026-12-08)", () => {
       alleLonnsarter: arter,
     } as unknown as BeregnDagsforslagInput);
     expect(rader(f).find((r) => r.ret === "retur")?.art).toBe("OT100");
+  });
+
+  it("V1 (RETUR N6): første dato sendt — reisen legges på neste dato, og den datoen trekker reisen fra normen", () => {
+    const f = beregnDagsforslag({
+      ...input(),
+      dag: { startAt: "2026-06-30T20:00:00", startLat: null, startLng: null, oppmotestedId: null, byggeplassId: null },
+      sluttIso: "2026-07-01T08:30:00",
+      effektivPerDato: {
+        "2026-06-30": { startTid: "07:00", sluttTid: "15:00", pauseMin: 30, dagsnorm: 7.5 },
+        [DATO]: { startTid: "07:00", sluttTid: "15:00", pauseMin: 30, dagsnorm: 7.5 },
+      },
+      eksisterendeSedelPerDato: { "2026-06-30": { finnes: true, status: "sent", eksisterendeRader: [] } },
+      retting: { manuellReise: [reise("00:00", "00:04", "ut")], perDato: { [DATO]: { arbeidFra: "00:04" } } },
+    } as unknown as BeregnDagsforslagInput);
+    expect(f.datoer[0]!.blokkert).toBe(true);
+    const dag = f.datoer[1]!;
+    expect(dag.dato).toBe(DATO);
+    const r = dag.rader.map((x) => ({ fra: x.fraTid, til: x.tilTid, timer: x.timer, art: x.lonnsartId, ret: x.arbeidReiseRetning ?? null }));
+    // Arbeid 00:04–08:30 minus pause 30 = 476 min; turen bruker 4 av normens 450 → 446 normal + 30 overtid.
+    expect(sortert(r)).toEqual([
+      { fra: "00:00", til: "00:04", timer: 0.07, art: "N", ret: "ut" },
+      { fra: "00:04", til: "08:00", timer: 7.43, art: "N", ret: null },
+      { fra: "08:00", til: "08:30", timer: 0.5, art: "OT50", ret: null },
+    ]);
   });
 
   it("negativkontroll: overtiden slått av — hjemturen står på normaltid", () => {
