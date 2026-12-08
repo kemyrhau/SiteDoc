@@ -144,6 +144,7 @@ import {
   harGyldigMaskinforerbevisBatch,
 } from "../../services/kompetanse/maskinforerbevis";
 import {
+  dagssumFraMinutter,
   tilErEtterFra,
   finnOverlappendeTidsrom,
   finnKantFlytt,
@@ -6788,7 +6789,8 @@ export const dagsseddelRouter = router({
         return {
           ...s,
           prosjektIder,
-          totaltimer: s.timer.reduce((acc, t) => acc + Number(t.timer), 0),
+          // Dagssum fra minutter (Kenneth 2026-12-08): bare visning — lista viser det dagen viser.
+          totaltimer: dagssumFraMinutter(s.timer),
           antallRader: s.timer.length + s.tillegg.length + s.maskiner.length,
           korrigertAv: korrigertAv.get(s.id) ?? null,
         };

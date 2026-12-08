@@ -21,6 +21,7 @@ import { VelgerFelt } from "./VelgerFelt";
 import { FraTilTidFelt } from "./FraTilTidFelt";
 import {
   erUtenOppmote,
+  kjoreMinutterVist,
   reiseKortKanLagre,
   reiseKortRad,
   reiseKortSluttForStart,
@@ -451,7 +452,7 @@ export function ReiseKort({
                 {t("timer.reiseKort.resultat", {
                   fraTid: resultat.fraTid,
                   tilTid: resultat.tilTid,
-                  min: resultat.kjoretidMin,
+                  min: kjoreMinutterVist(resultat),
                 })}
               </Text>
               {resultat.klassifisering && resultat.klassifisering.lonnsartId != null && (

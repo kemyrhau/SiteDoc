@@ -195,6 +195,7 @@ export function anvendDagsforslag(
   };
 
   for (const d of forslag.datoer) {
+    const ramme = sedelRammeIso(d);
     // UF-0/UF-1: sedel-opprettelse + idempotens via delt helper (org-backfill
     // følger med). Skriver KUN sedel-nivå-felt på NY draft; eksisterende røres ikke.
     const resultat = finnEllerOpprettDagsseddel(db, {
@@ -204,8 +205,8 @@ export function anvendDagsforslag(
       prosjektId: forslag.prosjektId,
       aktivitetId: forslag.aktivitetId,
       byggeplassId: d.byggeplassId,
-      startAt: d.segmentStartIso,
-      endAt: d.segmentSluttIso,
+      startAt: ramme.startIso,
+      endAt: ramme.sluttIso,
       pauseMin: d.pauseMin,
       autoGenerert: !ctx.manuell,
       deltVedMidnatt: d.deltVedMidnatt,
@@ -262,8 +263,8 @@ export function anvendDagsforslag(
       utvidArbeidstidsvindu(
         db,
         resultat.id,
-        d.segmentStartIso,
-        d.segmentSluttIso,
+        ramme.startIso,
+        ramme.sluttIso,
         d.sluttTidKilde,
       );
     }
@@ -457,6 +458,29 @@ export function synkHodePauseLokalt(db: LokalDb, sheetId: string): void {
     .set({ pauseMin: sum, syncStatus: "pending", sistEndretLokalt: Date.now() })
     .where(eq(dagsseddelLocal.id, sheetId))
     .run();
+}
+
+/**
+ * Sedelens ramme (ORDRE 2026-12-08 «mobil lagrer dagens start som web»; Kenneth 07.12 «… alt inne
+ * i rammen»): segmentets vindu, utvidet med reisen som ligger inne i rammen (`arbeidReiseRetning`,
+ * arbeidstid). Web lagrer 07:00–15:00 når turen 07:00–07:04 ligger i rammen; segmentet starter på
+ * arbeidet (07:04). Reisetid-rader (`erReise`) ligger utenfor rammen og flytter den ikke. Rader over
+ * midnatt (til ≤ fra) hoppes over.
+ */
+export function sedelRammeIso(
+  d: Pick<Dagsforslag["datoer"][number], "dato" | "rader" | "segmentStartIso" | "segmentSluttIso">,
+): { startIso: string; sluttIso: string } {
+  const iso = (hhmm: string) => new Date(`${d.dato}T${hhmm}:00`).toISOString();
+  let startIso = d.segmentStartIso;
+  let sluttIso = d.segmentSluttIso;
+  for (const r of d.rader) {
+    if (!r.arbeidReiseRetning || r.erReise || !r.fraTid || !r.tilTid || r.tilTid <= r.fraTid) continue;
+    const fra = iso(r.fraTid);
+    const til = iso(r.tilTid);
+    if (new Date(fra).getTime() < new Date(startIso).getTime()) startIso = fra;
+    if (new Date(til).getTime() > new Date(sluttIso).getTime()) sluttIso = til;
+  }
+  return { startIso, sluttIso };
 }
 
 /**

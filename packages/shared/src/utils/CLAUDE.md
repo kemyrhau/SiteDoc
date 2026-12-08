@@ -367,7 +367,7 @@ Kenneth 2026-11-28 «Ja, begge». `foreslaDelOppFordeling` (maskin/vare forholds
 
 ### Dagssum fra minutter (`timerFraMinutter.ts`, Kenneth 2026-12-08)
 
-`timerFraMinutter(rad)` → radens timer regnet av (til − fra − pause)/60 (over midnatt + 24 t), uten avrunding; uten fra/til, uten kjent `pauseMin` eller med avvik mot lagret `timer` over 0,01 t → lagret `timer`. Bare visning: `arbeidOgReiseVisning` (`reiseSkille.ts`), `beregnKortSummer`, `sumIDag`, `sumlinjeMotNorm` (`prosjektkort.ts`). `arbeidOgReise`/`arbeidUtenReise` (lønn, attestering, maskinregelen) bruker lagret `timer`. Fasit: `timerFraMinutter.test.ts`. Detaljer: `docs/claude/timer.md` § Dagssum fra minutter.
+`timerFraMinutter(rad)` → radens timer regnet av (til − fra − pause)/60 (over midnatt + 24 t), uten avrunding; uten fra/til, uten kjent `pauseMin` eller med avvik mot lagret `timer` over 0,01 t → lagret `timer`. Bare visning: `arbeidOgReiseVisning` (`reiseSkille.ts`), `beregnKortSummer`, `sumIDag`, `sumlinjeMotNorm` (`prosjektkort.ts`). `arbeidOgReise`/`arbeidUtenReise` (lønn, attestering, maskinregelen) bruker lagret `timer`. `dagssumFraMinutter(rader)` (🟡 `fix/dagssum-lista`) = summen av `timerFraMinutter` — listesummene: mobil `timerListeLokal.ts` (liste + ukesum) og `dagsseddel.list` (`totaltimer`, web «Mine timer»). Fasit: `timerFraMinutter.test.ts`. Detaljer: `docs/claude/timer.md` § Dagssum fra minutter.
 
 ## Fallgruver
 

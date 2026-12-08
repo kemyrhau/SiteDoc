@@ -87,7 +87,7 @@ export {
   arbeidUtenReise,
   sendDagenTekst,
 } from "./reiseSkille";
-export { timerFraMinutter, type MinuttRad } from "./timerFraMinutter";
+export { dagssumFraMinutter, timerFraMinutter, type MinuttRad } from "./timerFraMinutter";
 export type {
   ReiseKnappLonnsart,
   ReiseKnappResultat,

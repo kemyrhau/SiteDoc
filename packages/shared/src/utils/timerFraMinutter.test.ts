@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { timerFraMinutter } from "./timerFraMinutter";
+import { dagssumFraMinutter, timerFraMinutter } from "./timerFraMinutter";
 import { arbeidOgReise, arbeidOgReiseVisning, arbeidUtenReise } from "./reiseSkille";
 import { beregnKortSummer, sumIDag, sumlinjeMotNorm } from "./prosjektkort";
 import { formaterTimer } from "./tallformat";
@@ -69,5 +69,20 @@ describe("dagssum fra minutter — bare visning", () => {
     const rader = [tur, jobb, hjem].map((r) => ({ ...r, erReise: false }));
     expect(arbeidOgReise(rader).arbeid).toBeCloseTo(7.49, 10);
     expect(arbeidUtenReise(rader)).toBeCloseTo(7.49, 10);
+  });
+});
+
+describe("dagssumFraMinutter — lista (ORDRE 2026-12-08 «dagssum i lista»)", () => {
+  it("🔴 7,33 + 0,08 + 0,08 → 7,50 (summen av minuttene, ingen avrunding pr. rad)", () => {
+    const rader = [
+      { timer: 7.33, fraTid: "07:05", tilTid: "14:55", pauseMin: 30 },
+      { timer: 0.08, fraTid: "07:00", tilTid: "07:05", pauseMin: 0 },
+      { timer: "0.08", fraTid: "14:55", tilTid: "15:00", pauseMin: 0 },
+    ];
+    expect(dagssumFraMinutter(rader)).toBeCloseTo(7.5, 10);
+  });
+  it("negativkontroll: rader uten fra/til gir lagret timer; tom dag gir 0", () => {
+    expect(dagssumFraMinutter([{ timer: 7.33 }, { timer: "0.08" }])).toBeCloseTo(7.41, 10);
+    expect(dagssumFraMinutter([])).toBe(0);
   });
 });
