@@ -52,3 +52,12 @@ export function timerFraMinutter(r: MinuttRad): number {
   // (0,005 t, med margin 0,01 t), er lagret `timer` det som betales — da vises den.
   return Math.abs(netto / 60 - lagret) <= AVRUNDINGSMARGIN ? netto / 60 : lagret;
 }
+
+/**
+ * Dagens sum for lister (ORDRE 2026-12-08 «dagssum i lista»): summen av `timerFraMinutter` pr.
+ * rad, uten avrunding — avrundes én gang der den vises. Mobil Timer-liste og ukesum
+ * (`timerListeLokal.ts`) og `dagsseddel.list` (web «Mine timer», prosjektets timeliste).
+ */
+export function dagssumFraMinutter(rader: readonly MinuttRad[]): number {
+  return rader.reduce((a, r) => a + timerFraMinutter(r), 0);
+}

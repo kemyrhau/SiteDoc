@@ -98,3 +98,11 @@ export function reiseKortRad(a: {
 export function reiseKortTidRettet(vanligTur: boolean, valg: Pick<ReiseKortManuellValg, "startTid" | "sluttTid">): boolean {
   return vanligTur && (valg.startTid != null || valg.sluttTid != null);
 }
+
+/**
+ * Minuttene i resultatlinja «07:00–07:04 · N min kjøring» (ORDRE 2026-12-08): reisens lengde i
+ * feltene (`timer`), så de følger Antall og rettede tider. Urettet forslag: lik firmaets kjøretid.
+ */
+export function kjoreMinutterVist(r: Pick<ReiseKortResultat, "timer" | "kjoretidMin">): number {
+  return Math.round(r.timer * 60);
+}

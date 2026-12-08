@@ -164,3 +164,39 @@ describe("(16) punkt 5 — vakter", () => {
     );
   });
 });
+
+// ORDRE 2026-12-08 «dagssum i lista»: FASIT Kenneth «Summen regnes fra minuttene på radene som har
+// fra/til, og avrundes én gang: dagen viser 7,50 t.» Simulator (Ola 12.12): dagsiden 7,50 t, lista 7,49 t.
+describe("dagssum fra minutter — lista og ukesummen", () => {
+  function rad(sedelId: string, id: string, fraTid: string, tilTid: string, timer: number, pauseMin = 0) {
+    db()
+      .insert(sheetTimerLocal)
+      .values({ id, dagsseddelId: sedelId, lonnsartId: "l1", aktivitetId: "a1", timer, fraTid, tilTid, pauseMin, sistEndretLokalt: 1000 })
+      .run();
+  }
+  function olaDag() {
+    db()
+      .insert(dagsseddelLocal)
+      .values({ id: "ola", userId: "u1", organizationId: "firma-m", projectId: "p1", aktivitetId: "a1", dato: "2026-11-11", status: "draft", syncStatus: "synced", sistEndretLokalt: 1000 })
+      .run();
+    // Lagret pr. rad: 7,33 + 0,08 + 0,08 = 7,49. Minuttene: 440 + 5 + 5 = 450 = 7,50.
+    rad("ola", "ola-arb", "07:05", "14:55", 7.33, 30);
+    rad("ola", "ola-ut", "07:00", "07:05", 0.08);
+    rad("ola", "ola-hjem", "14:55", "15:00", 0.08);
+  }
+
+  it("🔴 lista: 7,33 + 0,08 + 0,08 vises som 7,50, ikke 7,49", () => {
+    olaDag();
+    expect(lesDagssedlerLokalt("u1", "firma-m")[0]!.totaltimer).toBeCloseTo(7.5, 5);
+  });
+
+  it("🔴 ukesummen regnes på samme måte", () => {
+    olaDag();
+    expect(lesUkeTotalLokalt("u1", "firma-m", NAA).totalt).toBeCloseTo(7.5, 5);
+  });
+
+  it("negativkontroll: rader uten fra/til bruker lagret timer (7,5 + 4)", () => {
+    expect(lesDagssedlerLokalt("u1", "firma-a").find((r) => r.id === "a-1")!.totaltimer).toBe(7.5);
+    expect(lesUkeTotalLokalt("u1", "firma-a", NAA).totalt).toBe(11.5);
+  });
+});
