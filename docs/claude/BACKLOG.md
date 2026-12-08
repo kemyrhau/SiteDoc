@@ -28,6 +28,14 @@ Legenda: 🔴 ikke startet · 🟡 delvis · ⏸️ parkert · ❓ trenger avkla
 måle den mot kode først.** ⚠️ **Det gjelder også — særlig — når posten støtter konklusjonen du
 allerede har.**
 
+## 🟢 TIMER — TIMELISTE TIL KUNDEN: REISE UNDER TERSKEL KAN FORSTYRRE (Kenneth 2026-12-08, ikke bestilt)
+
+> **Kenneth 2026-12-08, ordrett** (svar «nei» på firmavalg om egen «Reise»-linje eller sammenslått med arbeidstiden): *«ok, vi kan vente. men det kan forstyrre timelisten som sendes til kunden. men slik vi har det nå er ikke feil.»*
+
+**Vurder:** visningen av reise under terskel i kundens timeliste, for eksempel slått sammen med arbeidstiden eller dempet.
+
+**Kode i dag (målt 2026-12-08):** raden lagres som arbeidstid med `erReise:false` og merket `arbeidReiseRetning` (`vedtak-timer-web.md` § Reisevinduet pkt 20). Eksporten (`apps/api/src/routes/timer/rapport.ts`) leser ikke `arbeidReiseRetning`, så der skilles raden ikke fra annen arbeidstid. Hvordan raden ser ut i en faktisk timeliste til kunden er ikke målt.
+
 ## 🟢 TIMER — FORESLÅ NORMAL DAG VED TIDLIG OPPMØTE / SEN AVSLUTNING (Kenneth 2026-12-03, B124, venter drøfting med firma)
 
 > **Kenneth 2026-12-03, ordrett:** *«la oss beholde slik det er i dag. men legg dette som en backlogg. jeg må drøfte dette med firma»*
