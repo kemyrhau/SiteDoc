@@ -83,9 +83,11 @@ export {
   løsReiseKnappLonnsart,
   reiseLonnsartKandidater,
   arbeidOgReise,
+  arbeidOgReiseVisning,
   arbeidUtenReise,
   sendDagenTekst,
 } from "./reiseSkille";
+export { timerFraMinutter, type MinuttRad } from "./timerFraMinutter";
 export type {
   ReiseKnappLonnsart,
   ReiseKnappResultat,

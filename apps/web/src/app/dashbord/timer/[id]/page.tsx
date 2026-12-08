@@ -82,6 +82,7 @@ import {
   svarPaaPauseSporsmaal,
   løsReiseKnappLonnsart,
   arbeidOgReise,
+  arbeidOgReiseVisning,
   arbeidUtenReise,
   maskinKreverTimerad,
   kortIdNokkel,
@@ -2254,7 +2255,8 @@ export default function DagsseddelDetaljSide() {
           // Post 2026-11-14 (7) punkt 6: dekningen måles på arbeid UTEN reise
           // (samme regel som prosjektkortet og maskin-kontrollen); reise vises
           // separat. Kun banneret — resten av dagskortet bruker `totaltimer`.
-          const { arbeid: bannerArbeid, reise: bannerReise } = arbeidOgReise(timerRader);
+          // Dagssum fra minutter (Kenneth 2026-12-08): bare visning.
+          const { arbeid: bannerArbeid, reise: bannerReise } = arbeidOgReiseVisning(timerRader);
           const rundet = Math.round(bannerArbeid * 4) / 4;
           const sone =
             normTimer === null
@@ -2984,7 +2986,8 @@ function ProsjektkortSamleside({
   // «Send dagen (7,5 t · reise 2 t)»: arbeid og reise hver for seg (ordre
   // 2026-11-14 (6)). Bunnlinja: totalt = arbeid + reise (Kenneth
   // 2026-11-21); trafikklyset regnes mot normen uten reise.
-  const dagArbeidReise = arbeidOgReise(timerRader);
+  // Dagssum fra minutter (Kenneth 2026-12-08): bare visning — `sumlinjeDag` regner likt.
+  const dagArbeidReise = arbeidOgReiseVisning(timerRader);
   const dag = sumlinjeDag(timerRader, maskinRader, normTimer);
   const sone = dag.sone;
   const prikk =
@@ -4246,7 +4249,7 @@ function EcoGruppe({
   const { t } = useTranslation();
   // Ordre 2026-11-14 (6): arbeid og reise hver for seg. «Arbeidstimer (N t)»
   // og maskin-kontrollen bruker arbeid UTEN reise (og uten erstattede rader).
-  const { arbeid: sumTimer, reise: sumReise } = arbeidOgReise(timer);
+  const { arbeid: sumTimer, reise: sumReise } = arbeidOgReiseVisning(timer);
   const sumMaskin = maskin.reduce((acc, r) => acc + tilTall(r.timer), 0);
 
   return (

@@ -1,4 +1,5 @@
 import { effektivKortByggeplass, kortIdNokkel } from "./kortId";
+import { timerFraMinutter } from "./timerFraMinutter";
 /**
  * Prosjektkort L1/L2 (2026-11-05): rene utledninger for samlesiden i
  * prosjektkort-modus. Kortet er en VISNING over samme `DailySheet` (modell A) —
@@ -23,6 +24,10 @@ export type KortTimerRad = {
   timer: Tall;
   erReise?: boolean;
   attestertStatus: string | null;
+  /** Dagssum fra minutter (Kenneth 2026-12-08): med fra, til og pause regnes summene av minuttene. */
+  fraTid?: string | null;
+  tilTid?: string | null;
+  pauseMin?: number | null;
 };
 
 export type KortMaskinRad = {
@@ -72,8 +77,9 @@ export function beregnKortSummer(
   let reise = 0;
   for (const r of timer) {
     if (!gjelder(r)) continue;
-    if (r.erReise) reise += tilTall(r.timer);
-    else arbeid += tilTall(r.timer);
+    // Dagssum fra minutter (Kenneth 2026-12-08): bare visning — avrundes én gang der den vises.
+    if (r.erReise) reise += timerFraMinutter(r);
+    else arbeid += timerFraMinutter(r);
   }
   const maskinSum = maskin
     .filter(gjelder)
@@ -100,7 +106,7 @@ export function beregnKortSummer(
  * bruker `sumlinjeMotNorm`, ikke denne.
  */
 export function sumIDag(timer: readonly KortTimerRad[]): number {
-  return timer.filter(gjelder).reduce((acc, r) => acc + tilTall(r.timer), 0);
+  return timer.filter(gjelder).reduce((acc, r) => acc + timerFraMinutter(r), 0);
 }
 
 /** Σ maskin- eller reisetimer for hele dagen (bunnlinja). */
@@ -348,7 +354,7 @@ export function sumlinjeMotNorm(
 ): { registrert: number; sone: ReturnType<typeof trafikklysSone> } {
   const registrert = timer
     .filter((r) => gjelder(r) && !r.erReise)
-    .reduce((acc, r) => acc + tilTall(r.timer), 0);
+    .reduce((acc, r) => acc + timerFraMinutter(r), 0);
   return { registrert, sone: trafikklysSone(registrert, norm) };
 }
 

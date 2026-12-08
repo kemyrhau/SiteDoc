@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import {
   beregnKortSummer,
   dagSummer,
-  arbeidOgReise,
+  arbeidOgReiseVisning,
   kortStatus,
   sumIDag,
   utledKortByggeplass,
@@ -70,7 +70,7 @@ export function ProsjektkortSamleside({
   const dag = dagSummer(timer, maskin);
   const pauseKort = pauseBaererProsjekt(timer);
   // Ordre (6): Send-knappen viser arbeid uten reise, og reise separat.
-  const sendArbeidReise = arbeidOgReise(timer);
+  const sendArbeidReise = arbeidOgReiseVisning(timer);
   const send = sendKnappTekst(sedelStatus, sendArbeidReise.arbeid, sendArbeidReise.reise);
 
   return (

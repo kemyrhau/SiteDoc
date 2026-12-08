@@ -7,6 +7,7 @@ import {
   beregnJobbMaskinBrudd,
   byggNormtakBruddLinje,
   maskinKreverTimerad,
+  timerFraMinutter,
   visVareforbrukKnapp,
 } from "@sitedoc/shared";
 import {
@@ -286,6 +287,7 @@ export function ProsjektkortDagsoversikt({
         timer: r.timer,
         fraTid: r.fraTid,
         tilTid: r.tilTid,
+        pauseMin: r.pauseMin,
         beskrivelse: r.beskrivelse,
         erReise: erReiseRadVisning(r.erReise, r.lonnsartId, reiseLonnsartId),
         overtidsnivaa: finnLonnsartLokalt(r.lonnsartId)?.overtidsnivaa ?? null,
@@ -348,10 +350,11 @@ export function ProsjektkortDagsoversikt({
     }
     return ut;
   }, [kort, oversiktTimer, oversiktMaskin, varer, harEquipmentCache, varelagerProsjekter, sedelKontekst, utenId, arbeidReiseIder]);
-  const reiseSum = oversiktTimer.filter((r) => r.erReise).reduce((a, r) => a + r.timer, 0);
+  // Dagssum fra minutter (Kenneth 2026-12-08): bare visning, avrundes én gang i `formaterTimer`.
+  const reiseSum = oversiktTimer.filter((r) => r.erReise).reduce((a, r) => a + timerFraMinutter(r), 0);
   const arbeidReiseSum = oversiktTimer
     .filter((r) => !r.erReise && arbeidReiseIder.has(r.id))
-    .reduce((a, r) => a + r.timer, 0);
+    .reduce((a, r) => a + timerFraMinutter(r), 0);
   const kortSum = dagsoversiktSum(grupper.flatMap((g) => g.blokker.map((b) => b.linjer)));
   const sum = { ...kortSum, arbeid: kortSum.arbeid + arbeidReiseSum, reise: reiseSum };
   const status = statusOrd(sedel.status);

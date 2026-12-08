@@ -23,6 +23,8 @@ export type OversiktTimerRad = {
   timer: number;
   fraTid: string | null;
   tilTid: string | null;
+  /** Dagssum fra minutter (Kenneth 2026-12-08): pausen trengs for å regne raden av minuttene. */
+  pauseMin?: number | null;
   beskrivelse: string | null;
   erReise: boolean;
   externalCostObjectId?: string | null;

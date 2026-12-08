@@ -8,7 +8,7 @@ import Animated, {
 import { ChevronDown, ChevronRight } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { eq } from "drizzle-orm";
-import { arbeidOgReise } from "@sitedoc/shared";
+import { arbeidOgReiseVisning } from "@sitedoc/shared";
 import { hentDatabase } from "../../db/database";
 import { byggeplassLocal, externalCostObjectLocal } from "../../db/schema";
 import { finnProsjektLokalt } from "../../services/prosjektKatalog";
@@ -322,9 +322,13 @@ function EcoBucket({
   const reiseLonnsartId = useMemo(() => hentReiseLonnsartId(organizationId), [organizationId]);
   const { arbeid: sumTimer, reise: sumReise } = useMemo(
     () =>
-      arbeidOgReise(
+      // Dagssum fra minutter (Kenneth 2026-12-08): bare visning.
+      arbeidOgReiseVisning(
         timerRader.map((r) => ({
           timer: r.timer,
+          fraTid: r.fraTid,
+          tilTid: r.tilTid,
+          pauseMin: r.pauseMin,
           erReise: erReiseRadVisning(r.erReise, r.lonnsartId, reiseLonnsartId),
         })),
       ),
