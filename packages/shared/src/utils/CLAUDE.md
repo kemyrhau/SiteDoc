@@ -295,7 +295,11 @@ Fasit: `tegningNedlasting.test.ts`.
 
 ### Reise-kort (`reiseManuell.ts`) — del B-tillegg
 
-`løsReiseKort`/`løsOverforingKort` tar valgfrie `naar` (`forArbeid`/`etterArbeid`), `startTid` og `sluttTid` (w15b): tidene kan rettes, klassifiseringen står på firmaets kjøretid.
+`løsReiseKort`/`løsOverforingKort` tar valgfrie `naar` (`forArbeid`/`etterArbeid`/`iRamme`), `startTid` og `sluttTid` (w15b): tidene kan rettes, klassifiseringen står på firmaets kjøretid.
+
+**Reise under terskel (Kenneth 2026-12-08, `feat/reise-under-terskel`):** uten `naar` plasserer `løsReiseKort` etter føringsmåten (`klassifisering.kategori`, `kategoriValg` vinner): arbeidstid → `iRamme` (tur 07:00–07:04 fra jobbens start, retur 14:56–15:00 mot jobbens slutt), reisetid → `forArbeid` (tur) / `etterArbeid` (retur). Resultatet bærer `naar`. Overføring plasseres som før. En Slutt alene regnes ikke om her — midnatts-semantikken (O19/O23) står; feltregelen bor i UI-laget.
+
+`reiseFeltEndret(tilstand, endring, q1?)` (`reiseFeltRegel.ts`): feltet brukeren ikke rørte regnes fra de to andre. Start → Slutt = Start + kjøretid (eller Antall); Slutt → Start = Slutt − kjøretid; begge rettet → ingenting regnes; Start/Slutt + Antall → den tredje. Antall alene følger `fastEnde` (`fastEndeFor(retning, naar)`: `forArbeid` → slutt står, `etterArbeid` → start står, `iRamme` tur start / retur slutt). `Q1_ALLE_TRE` (= `"sistRettetStar"`) avgjør hva som står når alle tre er rørt — avventer Kenneth (Q1). Klokka går rundt midnatt (mod 1440). Fasit: `reiseFeltRegel.test.ts`, plassering: `reiseManuell-iramme.test.ts`.
 
 `kontorReiseRute(reiseRegel)` → `{ fraKontorId, tilKontorId } | null` (O17, vedtak pkt 21): kjennetegnet på en reise mellom to kontorer (tur 3) — ruten i `reiseRegel.overforing` med kontor i begge ender, lest defensivt. Ikke `reiseKilde`, som bare er «overforing» over terskel. Web (kortliste, attestering) og api (eksport) bruker den. Mobil bruker den ikke.
 
@@ -303,9 +307,9 @@ Fasit: `tegningNedlasting.test.ts`.
 
 `reiseUnderTerskel(rad)` → `{ enhet: "km" | "minutter", maalt, terskel } | null` (`reiseUnderTerskel.ts`, 🟡 A3, plan § 4.17 del D, B55): reiselinje (`erReise`) der snapshotet `reiseRegel.regelKategori` er `"arbeidstid"` (regelen ga arbeidstid, arbeideren førte reisetid) OG målt avstand/kjøretid er under terskelen (rå `<` mot `terskelM`/`terskelMin`). `regelKategori` alene er ikke nok: `klassifiserReise` gir under-typen også når km-avstanden mangler, og over-typen kan være arbeidstid. Uten måling, snapshot eller terskel → `null`. Bare web-attesteringen bruker den (merke + gul linje). Fasit: `reiseUnderTerskel.test.ts`.
 
-**O21 (vedtak pkt 27), bare web:** `sluttEtterStartIJobb({startTid, sluttTid, kjoretidMin, folger, kortId, rader})` → ny Slutt (Start + kjøretid) når «Til byggeplass»-Start ligger inne i jobben i kortet (samme jobb som `finnKantFlytt`) og er ≥ Slutt — eller `folger` (Slutt satt av regelen, tidsfeltets mellomverdier); ellers `null` (Slutt står). Fasit: `reiseManuell-o21.test.ts`.
+**O21 (vedtak pkt 27) — ⚪ ingen kaller etter 2026-12-08 (web bruker `reiseFeltEndret`):** `sluttEtterStartIJobb({startTid, sluttTid, kjoretidMin, folger, kortId, rader})` → ny Slutt (Start + kjøretid) når «Til byggeplass»-Start ligger inne i jobben i kortet (samme jobb som `finnKantFlytt`) og er ≥ Slutt — eller `folger` (Slutt satt av regelen, tidsfeltets mellomverdier); ellers `null` (Slutt står). Fasit: `reiseManuell-o21.test.ts`.
 
-**O23 (vedtak pkt 29), bare web:** `startEtterSluttIJobb({startTid, sluttTid, kjoretidMin, folger, kortId, rader})` → ny Start (Slutt − kjøretid) når «Fra byggeplass»-Slutt ligger inne i jobben (`jobbStart < Slutt ≤ jobbSlutt`) og er ≤ Start — eller `folger`; ellers `null`. `finnJobbTid({kortId, rader})` → jobbens Fra–til; går som `tillatDeling.jobb`, og da leser `krysserMidnatt` en Slutt inne i jobben aldri som «fram». Fasit: `reiseManuell-o23.test.ts`.
+**O23 (vedtak pkt 29) — `startEtterSluttIJobb` ⚪ ingen kaller etter 2026-12-08; `finnJobbTid` brukes fortsatt:** `startEtterSluttIJobb({startTid, sluttTid, kjoretidMin, folger, kortId, rader})` → ny Start (Slutt − kjøretid) når «Fra byggeplass»-Slutt ligger inne i jobben (`jobbStart < Slutt ≤ jobbSlutt`) og er ≤ Start — eller `folger`; ellers `null`. `finnJobbTid({kortId, rader})` → jobbens Fra–til; går som `tillatDeling.jobb`, og da leser `krysserMidnatt` en Slutt inne i jobben aldri som «fram». Fasit: `reiseManuell-o23.test.ts`.
 
 **«Annet sted» (runde 2 timer), bare web:** `løsAnnetStedKort({fraOppmotestedId, sted, startTid?, sluttTid?, regel, …, tillatDeling?})` → `løsReiseKort`-tur uten byggeplass og kjøretid (manuell modus, O22-veien), retning «ut», `reiseRegel.annetSted = { sted }` når stedet ikke er tomt. `annetStedTekst(reiseRegel)` leser stedet (trimmet) eller `null`. Fasit: `reiseManuell-annetsted.test.ts`.
 

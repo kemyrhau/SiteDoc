@@ -1,0 +1,95 @@
+import { describe, it, expect } from "vitest";
+import { reiseFeltEndret, fastEndeFor, Q1_ALLE_TRE, type ReiseFeltTilstand } from "./reiseFeltRegel";
+
+// Kenneth 2026-12-08 (TILLEGG — feltregelen): feltet arbeideren ikke har rørt, regnes fra de to
+// andre. Start endret → Slutt = Start + kjøretid. Slutt endret → Start = Slutt − kjøretid. Begge
+// endret → ingenting regnes. Start satt, så kjøretid → Slutt regnes. Slutt satt, så kjøretid →
+// Start regnes.
+const grunn: ReiseFeltTilstand = {
+  rekke: [],
+  start: "07:00",
+  slutt: "07:04",
+  antallMin: null,
+  kjoretidMin: 4,
+  fastEnde: "start",
+};
+
+describe("reiseFeltEndret — Kenneths fem tilfeller", () => {
+  it("1. Start endret → Slutt = Start + kjøretid", () => {
+    const r = reiseFeltEndret(grunn, { felt: "start", verdi: "06:30" });
+    expect(r).toMatchObject({ start: "06:30", slutt: "06:34", rekke: ["start"] });
+  });
+
+  it("2. Slutt endret → Start = Slutt − kjøretid", () => {
+    const r = reiseFeltEndret(grunn, { felt: "slutt", verdi: "08:00" });
+    expect(r).toMatchObject({ start: "07:56", slutt: "08:00", rekke: ["slutt"] });
+  });
+
+  it("3. begge endret → ingenting regnes", () => {
+    const a = reiseFeltEndret(grunn, { felt: "start", verdi: "06:30" });
+    const b = reiseFeltEndret(a, { felt: "slutt", verdi: "07:00" });
+    expect(b).toMatchObject({ start: "06:30", slutt: "07:00", rekke: ["start", "slutt"] });
+    const c = reiseFeltEndret(b, { felt: "start", verdi: "06:40" });
+    expect(c).toMatchObject({ start: "06:40", slutt: "07:00" });
+  });
+
+  it("4. Start satt, så kjøretid → Slutt regnes", () => {
+    const a = reiseFeltEndret(grunn, { felt: "start", verdi: "06:30" });
+    const b = reiseFeltEndret(a, { felt: "antall", verdi: 20 });
+    expect(b).toMatchObject({ start: "06:30", slutt: "06:50", antallMin: 20, rekke: ["start", "antall"] });
+  });
+
+  it("5. Slutt satt, så kjøretid → Start regnes", () => {
+    const a = reiseFeltEndret(grunn, { felt: "slutt", verdi: "08:00" });
+    const b = reiseFeltEndret(a, { felt: "antall", verdi: 20 });
+    expect(b).toMatchObject({ start: "07:40", slutt: "08:00", rekke: ["slutt", "antall"] });
+  });
+});
+
+describe("reiseFeltEndret — følgetilfeller", () => {
+  it("kjøretid først, så Start → Slutt = Start + skrevet kjøretid", () => {
+    const a = reiseFeltEndret(grunn, { felt: "antall", verdi: 10 });
+    const b = reiseFeltEndret(a, { felt: "start", verdi: "06:00" });
+    expect(b).toMatchObject({ start: "06:00", slutt: "06:10" });
+  });
+
+  it("bare kjøretid: enden reisen henger på står (fastEnde)", () => {
+    expect(reiseFeltEndret(grunn, { felt: "antall", verdi: 10 })).toMatchObject({ start: "07:00", slutt: "07:10" });
+    expect(
+      reiseFeltEndret({ ...grunn, start: "06:56", slutt: "07:00", fastEnde: "slutt" }, { felt: "antall", verdi: 10 }),
+    ).toMatchObject({ start: "06:50", slutt: "07:00" });
+  });
+
+  it("uten kjøretid regnes ingenting av ett felt", () => {
+    const r = reiseFeltEndret({ ...grunn, kjoretidMin: null, slutt: null }, { felt: "start", verdi: "06:30" });
+    expect(r).toMatchObject({ start: "06:30", slutt: null });
+  });
+
+  it("klokka går rundt midnatt", () => {
+    expect(reiseFeltEndret(grunn, { felt: "start", verdi: "23:58" })).toMatchObject({ slutt: "00:02" });
+  });
+
+  it("tømt felt teller ikke som rørt", () => {
+    const a = reiseFeltEndret(grunn, { felt: "start", verdi: "06:30" });
+    const b = reiseFeltEndret(a, { felt: "start", verdi: null });
+    expect(b.rekke).toEqual([]);
+  });
+
+  it(`alle tre rørt (Q1, standard «${Q1_ALLE_TRE}»): de to sist rettede står`, () => {
+    const a = reiseFeltEndret(grunn, { felt: "start", verdi: "06:30" });
+    const b = reiseFeltEndret(a, { felt: "slutt", verdi: "07:00" });
+    const c = reiseFeltEndret(b, { felt: "antall", verdi: 10 });
+    // Start er eldst → regnes: Slutt 07:00 − 10 min.
+    expect(c).toMatchObject({ start: "06:50", slutt: "07:00", rekke: ["start", "slutt", "antall"] });
+  });
+});
+
+describe("fastEndeFor", () => {
+  it("enden reisen henger på arbeidet med", () => {
+    expect(fastEndeFor("tur", "forArbeid")).toBe("slutt");
+    expect(fastEndeFor("retur", "etterArbeid")).toBe("start");
+    expect(fastEndeFor("tur", "iRamme")).toBe("start");
+    expect(fastEndeFor("retur", "iRamme")).toBe("slutt");
+    expect(fastEndeFor("tur", undefined)).toBe("slutt");
+  });
+});

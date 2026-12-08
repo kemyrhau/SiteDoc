@@ -82,6 +82,9 @@ describe("løsReiseKort — Slutt inne i egen jobb er ikke et kryss over midnatt
     standardLonnsartId: "lr",
     tillatUtenKjoretid: true,
     tillatDeling: { omvendt: "fram", jobb },
+    // Kenneth 2026-12-08: under terskel legges returen inne i rammen (17:26–17:30). Testene her
+    // gjelder midnatt, ikke plassering — forslaget låses etter arbeid som da de ble skrevet.
+    naar: "etterArbeid",
     ...o,
   });
 

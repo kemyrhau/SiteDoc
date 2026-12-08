@@ -4646,6 +4646,7 @@ async function planleggKantFlytt(
     reiseIKort?: boolean;
     flyttRad?: { radId: string; nyFra?: string; nyTil?: string };
     flyttKortId?: string;
+    arbeidReiseRetning?: "ut" | "retur" | null;
   },
   erReise: boolean,
   sporRetning: string | null,
@@ -4680,13 +4681,18 @@ async function planleggKantFlytt(
   if (input.flyttKortId !== undefined && (!erReise || !annetSted)) {
     return avvis("Jobben i et annet kort flyttes bare for en reise til «Annet sted»");
   }
-  const jobbKortId = input.flyttKortId ?? (erReise && input.reiseIKort ? input.kortId : null);
-  if (!erReise || !jobbKortId) {
+  // Kenneth 2026-12-08 (reise under terskel): en reise ført som arbeidstid (merket «Reise»,
+  // `arbeidReiseRetning`) står i jobbens kort og flytter kanten som reisetid gjør — 07:00–07:04,
+  // arbeid 07:04–15:00. En arbeidsrad uten merket flytter aldri jobben.
+  const arbeidReise = !erReise && input.arbeidReiseRetning != null;
+  const jobbKortId = input.flyttKortId ?? ((erReise && input.reiseIKort) || arbeidReise ? input.kortId : null);
+  if (!(erReise || arbeidReise) || !jobbKortId) {
     return avvis("Jobben flyttes bare for en reise ført i jobbens kort");
   }
   // Kanten gir retningen: start = «Til byggeplass» (ut), slutt = «Fra byggeplass» (retur).
   const retning = f.nyFra !== undefined ? "ut" : "retur";
-  if (!friKant && sporRetning != null && sporRetning !== retning) {
+  const radRetning = erReise ? sporRetning : (input.arbeidReiseRetning ?? null);
+  if (!friKant && radRetning != null && radRetning !== retning) {
     return avvis("Flyttingen gjelder ikke jobbens start eller slutt i dette kortet");
   }
   const rader = await prismaTimer.sheetTimer.findMany({
