@@ -1632,7 +1632,8 @@ Hjemmel: Kenneth 2026-12-08 — «Reisen blir en egen rad med merket «Reise», 
 - **Web `ReiseKort.tsx`:** under terskel lagrer «Lagre» en rad `erReise:false` + `arbeidReiseRetning` («ut»/«retur») i jobbens kort og flytter jobbens kant automatisk (`autoFlytt`, samme server-vei som O20 — `planleggKantFlytt` godtar nå en arbeidstid-reise med merke). «Før som reisetid likevel» er fjernet; «Føres som» Reisetid/Arbeidstid vises for ny reise med regel og i redigering, og bytte rører ikke rettede tider. «Lagre oppmøtested» står. Annet sted flytter ikke jobben automatisk.
 - **Server:** `planleggKantFlytt` (`dagsseddel.ts`) tar `arbeidReiseRetning`; `syncBatch` tar imot `arbeidReiseRetning` (sendt verdi vinner, utelatt → lagret står, Funn 5). Tester: `o20-flytt-jobb.integration.test.ts` (4 nye, krever timer-DB), `funn5-arbeidreise-synk.test.ts`.
 - **Mobil:** se [mobil.md](mobil.md) § reise under terskel.
-- **Avventer Kenneth:** Q1 (hva står når alle tre felt er rørt — default `Q1_ALLE_TRE = "sistRettetStar"`) og Q2 (bytte av føringsmåte rører ikke tidene — default).
+- **Q1 (Kenneth 2026-12-08, «Ja»):** «Den klokka arbeideren rettet sist, står, og den andre regnes ut» — `Q1_ALLE_TRE = "sistRettetStar"`, vakt `reiseFeltRegel.test.ts` § «Q1 — Kenneths eksempel».
+- **Q2 (Kenneth 2026-12-08, «Ja»):** «Tidene står som de er når du bytter … jobben står på 07:04.» Web: et bytte av «Føres som» på ny reise fryser tidene i vinduet (`byttetFrosset` i `ReiseKort.tsx`) og flytter jobbens kant automatisk også for reisetid. Vakt: `reise-terskel-dialog.test.tsx` «VAKT Q2».
 
 ### Attestering: merket «uten oppmøtested» (O24) — ✅ Merget `07d9afb2` (2026-11-26), i prod `d902fe78`
 

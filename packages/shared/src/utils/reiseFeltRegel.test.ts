@@ -84,6 +84,34 @@ describe("reiseFeltEndret — følgetilfeller", () => {
   });
 });
 
+// Q1 (Kenneth 2026-12-08, «Ja»): «Den klokka arbeideren rettet sist, står, og den andre regnes ut.
+// Eksempel: Start 07:00, så Slutt 07:10, så Antall 0,25 t: Slutt står 07:10, Start blir 06:55.»
+describe("Q1 — Kenneths eksempel", () => {
+  it("Start 07:00, så Slutt 07:10, så Antall 0,25 t → Slutt står 07:10, Start blir 06:55", () => {
+    let s = reiseFeltEndret(grunn, { felt: "start", verdi: "07:00" });
+    s = reiseFeltEndret(s, { felt: "slutt", verdi: "07:10" });
+    s = reiseFeltEndret(s, { felt: "antall", verdi: 15 });
+    expect(s.slutt).toBe("07:10");
+    expect(s.start).toBe("06:55");
+  });
+
+  it("speilet: Slutt 07:10, så Start 07:00, så Antall 0,25 t → Start står 07:00, Slutt blir 07:15", () => {
+    let s = reiseFeltEndret(grunn, { felt: "slutt", verdi: "07:10" });
+    s = reiseFeltEndret(s, { felt: "start", verdi: "07:00" });
+    s = reiseFeltEndret(s, { felt: "antall", verdi: 15 });
+    expect(s.start).toBe("07:00");
+    expect(s.slutt).toBe("07:15");
+  });
+
+  it("negativkontroll: «startOgSluttStar» ville latt begge klokkene stå (07:00–07:10)", () => {
+    let s = reiseFeltEndret(grunn, { felt: "start", verdi: "07:00" }, "startOgSluttStar");
+    s = reiseFeltEndret(s, { felt: "slutt", verdi: "07:10" }, "startOgSluttStar");
+    s = reiseFeltEndret(s, { felt: "antall", verdi: 15 }, "startOgSluttStar");
+    expect(s.start).toBe("07:00");
+    expect(s.slutt).toBe("07:10");
+  });
+});
+
 describe("fastEndeFor", () => {
   it("enden reisen henger på arbeidet med", () => {
     expect(fastEndeFor("tur", "forArbeid")).toBe("slutt");

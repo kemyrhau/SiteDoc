@@ -633,18 +633,34 @@ describe("O18 — reise under terskel føres som arbeidstid inne i rammen", () =
     });
   });
 
-  it("VAKT negativkontroll: «Føres som» Reisetid → reise før arbeidet (06:45–07:00), reise-art og spor, ingen merke, ingen flytting", () => {
+  // Q2 (Kenneth 2026-12-08, «Ja»): «Tidene står som de er når du bytter. … reise 07:00–07:04 som
+  // arbeidstid byttes til reisetid → den blir stående 07:00–07:04, og jobben står på 07:04.»
+  it("VAKT Q2: «Føres som» Reisetid → tidene står (07:00–07:15), reise-art og spor, jobbens start flyttes til 07:15", () => {
     const d = rendre({ kjoretidMin: 15 });
     fireEvent.click(knapp(d, "timer.reisetid"));
     expect(within(d).queryByTestId("reise-under-terskel")).toBeNull();
-    expect((d.querySelector("#reise-start") as HTMLInputElement).value).toBe("06:45");
-    expect((d.querySelector("#reise-slutt") as HTMLInputElement).value).toBe("07:00");
+    expect((d.querySelector("#reise-start") as HTMLInputElement).value).toBe("07:00");
+    expect((d.querySelector("#reise-slutt") as HTMLInputElement).value).toBe("07:15");
     const input = lagre(d)!;
-    expect(input).toMatchObject({ erReise: true, lonnsartId: "lr", reiseKilde: "manuell", fraTid: "06:45", tilTid: "07:00", kortId: "k1", reiseIKort: true });
+    expect(input).toMatchObject({ erReise: true, lonnsartId: "lr", reiseKilde: "manuell", fraTid: "07:00", tilTid: "07:15", flyttRad: { radId: "r1", nyFra: "07:15" } });
     expect(input.reiseKjoretidMin).toBe(15);
     expect((input.reiseRegel as Record<string, unknown>).kategori).toBe("reisetid");
-    expect((input.reiseRegel as Record<string, unknown>).regelKategori).toBe("arbeidstid");
     expect(input).not.toHaveProperty("arbeidReiseRetning");
+  });
+
+  it("VAKT Q2: bytte fram og tilbake rører ikke tidene — Arbeidstid igjen gir 07:00–07:15 merket «ut»", () => {
+    const d = rendre({ kjoretidMin: 15 });
+    fireEvent.click(knapp(d, "timer.reisetid"));
+    fireEvent.click(knapp(d, "timer.reiseKort.arbeidstid"));
+    expect(lagre(d)!).toMatchObject({ erReise: false, arbeidReiseRetning: "ut", fraTid: "07:00", tilTid: "07:15", flyttRad: { radId: "r1", nyFra: "07:15" } });
+  });
+
+  it("VAKT Q2 negativkontroll: uten bytte plasserer reisetid-forslaget (over terskel) reisen før arbeidet, 06:15–07:00, ingen flytting", () => {
+    const d = rendre({ kjoretidMin: 45 });
+    expect((d.querySelector("#reise-start") as HTMLInputElement).value).toBe("06:15");
+    expect((d.querySelector("#reise-slutt") as HTMLInputElement).value).toBe("07:00");
+    const input = lagre(d)!;
+    expect(input).toMatchObject({ erReise: true, fraTid: "06:15", tilTid: "07:00" });
     expect(input).not.toHaveProperty("flyttRad");
   });
 

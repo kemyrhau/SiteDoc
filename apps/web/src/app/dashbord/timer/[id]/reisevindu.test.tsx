@@ -255,6 +255,9 @@ const slutt = (d: HTMLElement) => within(d).getByLabelText("timer.reiseKort.slut
 const lagreKnapp = (d: HTMLElement) => knapp(d, "handling.lagre") as HTMLButtonElement;
 /** «Føres som» (vedtak 2026-12-08): velg Reisetid/Arbeidstid for en ny reise. */
 const reisetid = (d: HTMLElement) => fireEvent.click(knapp(d, "timer.reisetid"));
+/** Endret av Q2 (Kenneth 2026-12-08): bytte i «Føres som» fryser tidene i vinduet. Tester som vokter
+ *  reisetid-plassering før/etter jobben bruker en regel der Tromsø → b1 (4 min) er over terskel. */
+const OVER_TERSKEL: ReiseRegelsett = { ...REGEL, reiseTerskelMin: 2 };
 /** Kontorvalget skriver perioden først (async) — vent til raden er sendt. */
 async function lagre(d: HTMLElement) {
   fireEvent.click(lagreKnapp(d));
@@ -403,14 +406,13 @@ describe("w15b — reisevinduet: systemet foreslår, arbeideren retter", () => {
   });
 
   // Endret av vedtak Kenneth 2026-12-08 (reise under terskel): feltregelen (`reiseFeltEndret`) erstatter O7 —
-  // Start alene flytter Slutt (holder kjøretiden); Slutt etterpå står og gir timene. Reisetid velges for å
-  // ha forslaget før jobben (06:56–07:00); under terskel står det inne i rammen.
+  // Start alene flytter Slutt (holder kjøretiden); Slutt etterpå står og gir timene.
+  // Endret av Q2 (Kenneth 2026-12-08): reisetid fra regelen (OVER_TERSKEL), ikke «Føres som»-bytte —
+  // forslaget før jobben (06:56–07:00). Under terskel (07:00–07:04) vokter O19-negativkontrollen.
   it("rettet start: slutten følger kjøretiden; rettet slutt: står og gir timene", async () => {
-    const d = rendre();
-    expect(start(d).value).toBe("07:00");
-    expect(slutt(d).value).toBe("07:04");
-    reisetid(d);
+    const d = rendre({ regel: OVER_TERSKEL });
     expect(start(d).value).toBe("06:56");
+    expect(slutt(d).value).toBe("07:00");
     fireEvent.change(start(d), { target: { value: "06:00" } });
     expect(slutt(d).value).toBe("06:04");
     fireEvent.change(slutt(d), { target: { value: "06:30" } });
@@ -548,8 +550,8 @@ describe("O6 (§ 8.22) — «Antall timer» følger retningen", () => {
   const antall = (d: HTMLElement) => d.querySelector("#reise-antall") as HTMLInputElement;
 
   it("Til byggeplass: Slutt (jobbstart) står fast, Start flytter — Kenneths eksempel 07:00, antall 1 → 06:00–07:00", async () => {
-    const d = rendre();
-    reisetid(d);
+    const d = rendre({ regel: OVER_TERSKEL });
+    // Endret av Q2 (Kenneth 2026-12-08): reisetid fra regelen (OVER_TERSKEL), ikke «Føres som»-bytte.
     expect(start(d).value).toBe("06:56");
     expect(slutt(d).value).toBe("07:00");
     fireEvent.change(antall(d), { target: { value: "1" } });
@@ -563,8 +565,8 @@ describe("O6 (§ 8.22) — «Antall timer» følger retningen", () => {
   });
 
   it("Til byggeplass: nytt antall regnes fra samme faste slutt (1 → 1.5 gir 05:30–07:00)", () => {
-    const d = rendre();
-    reisetid(d);
+    const d = rendre({ regel: OVER_TERSKEL });
+    // Endret av Q2 (Kenneth 2026-12-08): reisetid fra regelen (OVER_TERSKEL), ikke «Føres som»-bytte.
     fireEvent.change(antall(d), { target: { value: "1" } });
     fireEvent.change(antall(d), { target: { value: "1.5" } });
     expect(start(d).value).toBe("05:30");
@@ -572,9 +574,9 @@ describe("O6 (§ 8.22) — «Antall timer» følger retningen", () => {
   });
 
   it("Fra byggeplass: Start står fast, Slutt = Start + antall (som før)", async () => {
-    const d = rendre();
+    const d = rendre({ regel: OVER_TERSKEL });
     fireEvent.click(knapp(d, "timer.reiseKort.retur"));
-    reisetid(d);
+    // Endret av Q2 (Kenneth 2026-12-08): reisetid fra regelen (OVER_TERSKEL), ikke «Føres som»-bytte.
     expect(start(d).value).toBe("12:00");
     fireEvent.change(antall(d), { target: { value: "1" } });
     expect(start(d).value).toBe("12:00");
@@ -584,8 +586,8 @@ describe("O6 (§ 8.22) — «Antall timer» følger retningen", () => {
   });
 
   it("O19 pkt 24: «Til byggeplass» nær midnatt — Start går over midnatt, reisen deles (ingen klemming)", async () => {
-    const d = rendre({ timer: [arbeid({ fraTid: "00:30", tilTid: "05:00", timer: "4.5" })] });
-    reisetid(d);
+    const d = rendre({ regel: OVER_TERSKEL, timer: [arbeid({ fraTid: "00:30", tilTid: "05:00", timer: "4.5" })] });
+    // Endret av Q2 (Kenneth 2026-12-08): reisetid fra regelen (OVER_TERSKEL), ikke «Føres som»-bytte.
     expect(slutt(d).value).toBe("00:30");
     fireEvent.change(antall(d), { target: { value: "1" } });
     expect(start(d).value).toBe("23:30");
@@ -605,9 +607,9 @@ describe("O6 (§ 8.22) — «Antall timer» følger retningen", () => {
   });
 
   it("O19 pkt 23: «Fra byggeplass» nær midnatt — Slutt går over midnatt, reisen deles fram", async () => {
-    const d = rendre({ timer: [arbeid({ fraTid: "18:00", tilTid: "23:29", timer: "5.48" })] });
+    const d = rendre({ regel: OVER_TERSKEL, timer: [arbeid({ fraTid: "18:00", tilTid: "23:29", timer: "5.48" })] });
     fireEvent.click(knapp(d, "timer.reiseKort.retur"));
-    reisetid(d);
+    // Endret av Q2 (Kenneth 2026-12-08): reisetid fra regelen (OVER_TERSKEL), ikke «Føres som»-bytte.
     expect(start(d).value).toBe("23:29");
     fireEvent.change(antall(d), { target: { value: "1" } });
     expect(slutt(d).value).toBe("00:29");
@@ -632,8 +634,8 @@ describe("O7 → feltregelen — Start rettes: Slutt følger, til Slutt er rette
   const antall = (d: HTMLElement) => d.querySelector("#reise-antall") as HTMLInputElement;
 
   it("Til byggeplass: Start alene → Slutt følger; Slutt rettet → står, antall = Slutt − Start", async () => {
-    const d = rendre();
-    reisetid(d);
+    const d = rendre({ regel: OVER_TERSKEL });
+    // Endret av Q2 (Kenneth 2026-12-08): reisetid fra regelen (OVER_TERSKEL), ikke «Føres som»-bytte.
     expect(slutt(d).value).toBe("07:00");
     fireEvent.change(start(d), { target: { value: "06:00" } });
     expect(start(d).value).toBe("06:00");
@@ -646,8 +648,8 @@ describe("O7 → feltregelen — Start rettes: Slutt følger, til Slutt er rette
   });
 
   it("Til byggeplass: skrevet antall + Start står, Slutt regnes", () => {
-    const d = rendre();
-    reisetid(d);
+    const d = rendre({ regel: OVER_TERSKEL });
+    // Endret av Q2 (Kenneth 2026-12-08): reisetid fra regelen (OVER_TERSKEL), ikke «Føres som»-bytte.
     fireEvent.change(antall(d), { target: { value: "1" } });
     fireEvent.change(start(d), { target: { value: "05:30" } });
     expect(slutt(d).value).toBe("06:30");
@@ -655,8 +657,8 @@ describe("O7 → feltregelen — Start rettes: Slutt følger, til Slutt er rette
   });
 
   it("Til byggeplass nær midnatt: Start 00:00, Slutt 00:30 står, feltet viser det som lagres", async () => {
-    const d = rendre({ timer: [arbeid({ fraTid: "00:30", tilTid: "05:00", timer: "4.5" })] });
-    reisetid(d);
+    const d = rendre({ regel: OVER_TERSKEL, timer: [arbeid({ fraTid: "00:30", tilTid: "05:00", timer: "4.5" })] });
+    // Endret av Q2 (Kenneth 2026-12-08): reisetid fra regelen (OVER_TERSKEL), ikke «Føres som»-bytte.
     fireEvent.change(start(d), { target: { value: "00:00" } });
     fireEvent.change(slutt(d), { target: { value: "00:30" } });
     expect(slutt(d).value).toBe("00:30");
@@ -914,8 +916,8 @@ describe("O19 — reisevinduet: pkt 20, 23–25", () => {
   // Endret av vedtak Kenneth 2026-12-08 (reise under terskel): en delt reise lagres med spor (reisetid), og feltregelen
   // lar Start alene flytte Slutt — Reisetid velges, og Slutt 07:00 skrives etter Start.
   it("pkt 24: «Til byggeplass» Start 19:00 etter Slutt 07:00 → «Startet du kvelden før?», deles bak", async () => {
-    const d = rendre();
-    reisetid(d);
+    const d = rendre({ regel: OVER_TERSKEL });
+    // Endret av Q2 (Kenneth 2026-12-08): reisetid fra regelen (OVER_TERSKEL), ikke «Føres som»-bytte.
     fireEvent.change(start(d), { target: { value: "19:00" } });
     fireEvent.change(slutt(d), { target: { value: "07:00" } });
     expect(within(d).getByTestId("reise-midnatt-boks").textContent).toBe(
@@ -937,10 +939,10 @@ describe("O19 — reisevinduet: pkt 20, 23–25", () => {
   });
 
   it("pkt 23: overlapp sjekkes på delen som står på dagens sedel (00:00–00:30)", () => {
-    const d = rendre({ timer: [arbeid({ fraTid: "00:30", tilTid: "05:00", timer: "4.5" }), arbeid({ id: "r2", lonnsartId: "lr", erReise: true, reiseRetning: "retur", fraTid: "00:05", tilTid: "00:20", kortId: "k2", projectId: "p2", byggeplassId: "b2" })] });
+    const d = rendre({ regel: OVER_TERSKEL, timer: [arbeid({ fraTid: "00:30", tilTid: "05:00", timer: "4.5" }), arbeid({ id: "r2", lonnsartId: "lr", erReise: true, reiseRetning: "retur", fraTid: "00:05", tilTid: "00:20", kortId: "k2", projectId: "p2", byggeplassId: "b2" })] });
     // Endret av vedtak Kenneth 2026-12-08 (reise under terskel): under terskel holder antall Start (inne i rammen); Reisetid
     // før jobben holder Slutt, som pkt 23 gjelder.
-    reisetid(d);
+    // Endret av Q2 (Kenneth 2026-12-08): reisetid fra regelen (OVER_TERSKEL), ikke «Føres som»-bytte.
     fireEvent.change(antall(d), { target: { value: "1" } });
     expect(within(d).getByTestId("reise-midnatt-boks")).toBeTruthy();
     expect(d.textContent).toContain("timer.feil.overlappKort");
@@ -1002,8 +1004,8 @@ describe("O20 (vedtak-timer-web § Reisevinduet pkt 26) — «Flytt jobbens star
   });
 
   it("«Føres som» Reisetid, Til-reise 07:00–07:50: knappen flytter jobbens start og lagrer reisen (Reisetid) i ett kall", async () => {
-    const d = rendre({ timer: [jobb()] });
-    reisetid(d);
+    const d = rendre({ regel: OVER_TERSKEL, timer: [jobb()] });
+    // Endret av Q2 (Kenneth 2026-12-08): reisetid fra regelen (OVER_TERSKEL), ikke «Føres som»-bytte.
     settTid(d, "07:00", "07:50");
     expect(d.textContent).toContain("timer.feil.overlappKort");
     expect(lagreKnapp(d).disabled).toBe(true);
@@ -1132,8 +1134,8 @@ describe("O21 (vedtak-timer-web § Reisevinduet pkt 27) — Start inne i jobben:
   // Endret av vedtak Kenneth 2026-12-08 (reise under terskel): under terskel står forslaget inne i rammen og jobben
   // flyttes uten knapp. O21 gjelder reisetid (knappen): testene velger «Føres som» Reisetid.
   it("Kenneths tilfelle: Til byggeplass, Start 07:00 → Slutt 07:04, og «Flytt jobbens start til 07:04» vises", () => {
-    const d = rendre({ timer: o5Jobb(), o5: true });
-    reisetid(d);
+    const d = rendre({ regel: OVER_TERSKEL, timer: o5Jobb(), o5: true });
+    // Endret av Q2 (Kenneth 2026-12-08): reisetid fra regelen (OVER_TERSKEL), ikke «Føres som»-bytte.
     expect(start(d).value).toBe("06:56");
     expect(slutt(d).value).toBe("07:00");
     fireEvent.change(start(d), { target: { value: "07:00" } });
@@ -1152,8 +1154,8 @@ describe("O21 (vedtak-timer-web § Reisevinduet pkt 27) — Start inne i jobben:
   });
 
   it("Slutt rettes fritt etterpå (07:50), og knappen følger", () => {
-    const d = rendre({ timer: o5Jobb(), o5: true });
-    reisetid(d);
+    const d = rendre({ regel: OVER_TERSKEL, timer: o5Jobb(), o5: true });
+    // Endret av Q2 (Kenneth 2026-12-08): reisetid fra regelen (OVER_TERSKEL), ikke «Føres som»-bytte.
     fireEvent.change(start(d), { target: { value: "07:00" } });
     fireEvent.change(slutt(d), { target: { value: "07:50" } });
     expect(within(flyttBoks(d)!).getByRole("button", { name: 'timer.reiseKort.flyttJobb.start{"tid":"07:50"}' })).toBeTruthy();
@@ -1166,16 +1168,16 @@ describe("O21 (vedtak-timer-web § Reisevinduet pkt 27) — Start inne i jobben:
 
   // Endret av vedtak Kenneth 2026-12-08 (reise under terskel): feltregelen — Start alene flytter Slutt (holder kjøretiden).
   it("pkt 6 → feltregelen: Start 06:30 (før jobben) → Slutt 06:34", () => {
-    const d = rendre({ timer: o5Jobb(), o5: true });
-    reisetid(d);
+    const d = rendre({ regel: OVER_TERSKEL, timer: o5Jobb(), o5: true });
+    // Endret av Q2 (Kenneth 2026-12-08): reisetid fra regelen (OVER_TERSKEL), ikke «Føres som»-bytte.
     fireEvent.change(start(d), { target: { value: "06:30" } });
     expect(slutt(d).value).toBe("06:34");
   });
 
   // Endret av vedtak Kenneth 2026-12-08 (reise under terskel): kvelden-før-delingen krever at Slutt også er rettet.
   it("regresjon pkt 24: Start 19:00 og Slutt 07:00 (etter jobben) → «Startet du kvelden før?»", () => {
-    const d = rendre({ timer: o5Jobb(), o5: true });
-    reisetid(d);
+    const d = rendre({ regel: OVER_TERSKEL, timer: o5Jobb(), o5: true });
+    // Endret av Q2 (Kenneth 2026-12-08): reisetid fra regelen (OVER_TERSKEL), ikke «Føres som»-bytte.
     fireEvent.change(start(d), { target: { value: "19:00" } });
     fireEvent.change(slutt(d), { target: { value: "07:00" } });
     expect(slutt(d).value).toBe("07:00");
@@ -1218,8 +1220,8 @@ describe("O23 (vedtak-timer-web § Reisevinduet pkt 29) — Fra byggeplass: Slut
   // Endret av vedtak Kenneth 2026-12-08 (reise under terskel): under terskel står returen inne i rammen (17:26–17:30)
   // og jobben flyttes uten knapp. O23 gjelder reisetid etter jobben: testene velger «Føres som» Reisetid.
   it("Kenneths tilfelle: Slutt 17:00 → Start 16:56, ingen deling over midnatt", () => {
-    const d = fra(rendre({ timer: o5Jobb(), o5: true }));
-    reisetid(d);
+    const d = fra(rendre({ regel: OVER_TERSKEL, timer: o5Jobb(), o5: true }));
+    // Endret av Q2 (Kenneth 2026-12-08): reisetid fra regelen (OVER_TERSKEL), ikke «Føres som»-bytte.
     expect(start(d).value).toBe("17:30");
     fireEvent.change(slutt(d), { target: { value: "17:00" } });
     expect(start(d).value).toBe("16:56");
@@ -1229,16 +1231,16 @@ describe("O23 (vedtak-timer-web § Reisevinduet pkt 29) — Fra byggeplass: Slut
   });
 
   it("Slutt på jobbens slutt (17:30) → Start 17:26, og «Flytt jobbens slutt til 17:26» vises", () => {
-    const d = fra(rendre({ timer: o5Jobb(), o5: true }));
-    reisetid(d);
+    const d = fra(rendre({ regel: OVER_TERSKEL, timer: o5Jobb(), o5: true }));
+    // Endret av Q2 (Kenneth 2026-12-08): reisetid fra regelen (OVER_TERSKEL), ikke «Føres som»-bytte.
     fireEvent.change(slutt(d), { target: { value: "17:30" } });
     expect(start(d).value).toBe("17:26");
     expect(within(flyttBoks(d)!).getByRole("button", { name: 'timer.reiseKort.flyttJobb.slutt{"tid":"17:26"}' })).toBeTruthy();
   });
 
   it("tidsfeltets mellomverdi (17:34 → 16:34 → 16:50) ender på Start 16:46", () => {
-    const d = fra(rendre({ timer: o5Jobb(), o5: true }));
-    reisetid(d);
+    const d = fra(rendre({ regel: OVER_TERSKEL, timer: o5Jobb(), o5: true }));
+    // Endret av Q2 (Kenneth 2026-12-08): reisetid fra regelen (OVER_TERSKEL), ikke «Føres som»-bytte.
     expect(slutt(d).value).toBe("17:34");
     fireEvent.change(slutt(d), { target: { value: "16:34" } });
     expect(start(d).value).toBe("16:30");
@@ -1257,8 +1259,8 @@ describe("O23 (vedtak-timer-web § Reisevinduet pkt 29) — Fra byggeplass: Slut
   // Endret av vedtak Kenneth 2026-12-08 (reise under terskel): feltregelen — Slutt alene flytter Start; delingen over
   // midnatt krever at Start også er rettet.
   it("regresjon pkt 23: Slutt 01:00 og Start 17:30 (utenfor jobben) → reisen deles over midnatt som før", () => {
-    const d = fra(rendre({ timer: o5Jobb(), o5: true }));
-    reisetid(d);
+    const d = fra(rendre({ regel: OVER_TERSKEL, timer: o5Jobb(), o5: true }));
+    // Endret av Q2 (Kenneth 2026-12-08): reisetid fra regelen (OVER_TERSKEL), ikke «Føres som»-bytte.
     fireEvent.change(slutt(d), { target: { value: "01:00" } });
     fireEvent.change(start(d), { target: { value: "17:30" } });
     expect(slutt(d).value).toBe("01:00");
@@ -1267,8 +1269,8 @@ describe("O23 (vedtak-timer-web § Reisevinduet pkt 29) — Fra byggeplass: Slut
 
   // Endret av vedtak Kenneth 2026-12-08 (reise under terskel): feltregelen — Slutt alene flytter Start (17:46), før stod Start.
   it("Slutt etter jobben (17:50) → Start 17:46, ingen deling", () => {
-    const d = fra(rendre({ timer: o5Jobb(), o5: true }));
-    reisetid(d);
+    const d = fra(rendre({ regel: OVER_TERSKEL, timer: o5Jobb(), o5: true }));
+    // Endret av Q2 (Kenneth 2026-12-08): reisetid fra regelen (OVER_TERSKEL), ikke «Føres som»-bytte.
     fireEvent.change(slutt(d), { target: { value: "17:50" } });
     expect(start(d).value).toBe("17:46");
     expect(midnatt(d)).toBeNull();
@@ -1303,9 +1305,9 @@ describe("VAKTTEST 2026-11-26 (Kenneth: «runde 1 virker») — R7 — «+ Reise
   // Endret av vedtak Kenneth 2026-12-08 (reise under terskel): forslaget under terskel står inne i jobben og flytter
   // jobbens kant (da i jobbens kort, som Runde 2 (b)). «Uten kort» gjelder reisetid før jobben.
   it("dagskort: «+ Reise» åpner reisevinduet, og Lagre fører reisen på prosjektet uten kort", async () => {
-    const d = rendre({ modus: "dagskort" });
+    const d = rendre({ regel: OVER_TERSKEL, modus: "dagskort" });
     expect(within(d).getByLabelText("timer.reiseKort.oppmotested")).toBeTruthy();
-    reisetid(d);
+    // Endret av Q2 (Kenneth 2026-12-08): reisetid fra regelen (OVER_TERSKEL), ikke «Føres som»-bytte.
     const input = (await lagre(d))!;
     expect(input).toMatchObject({ projectId: "p1", reiseKilde: "manuell", externalCostObjectId: "eco1" });
     expect(input.kortId ?? null).toBeNull();
@@ -1363,8 +1365,8 @@ describe("VAKTTEST 2026-11-26 (Kenneth: «alt fungerer såvidt jeg kan se», run
     });
 
     it(`${modus}: Til byggeplass, Start 07:00 → Slutt 07:04, og «Flytt jobbens start til 07:04» lagrer i jobbens kort`, async () => {
-      const d = rendre({ timer: normaldag(), modus });
-      reisetid(d);
+      const d = rendre({ regel: OVER_TERSKEL, timer: normaldag(), modus });
+      // Endret av Q2 (Kenneth 2026-12-08): reisetid fra regelen (OVER_TERSKEL), ikke «Føres som»-bytte.
       fireEvent.change(start(d), { target: { value: "07:00" } });
       expect(slutt(d).value).toBe("07:04");
       expect(d.textContent).not.toContain("timer.feil.sluttForStart");
@@ -1399,9 +1401,9 @@ describe("VAKTTEST 2026-11-26 (Kenneth: «alt fungerer såvidt jeg kan se», run
   }
 
   it("dagskort: Fra byggeplass, Slutt 15:00 → Start 14:56, og «Flytt jobbens slutt til 14:56» (samme hull som Til)", async () => {
-    const d = rendre({ timer: normaldag(), modus: "dagskort" });
+    const d = rendre({ regel: OVER_TERSKEL, timer: normaldag(), modus: "dagskort" });
     fireEvent.click(knapp(d, "timer.reiseKort.retur"));
-    reisetid(d);
+    // Endret av Q2 (Kenneth 2026-12-08): reisetid fra regelen (OVER_TERSKEL), ikke «Føres som»-bytte.
     fireEvent.change(slutt(d), { target: { value: "15:00" } });
     expect(start(d).value).toBe("14:56");
     const input = (await flytt(d, 'timer.reiseKort.flyttJobb.slutt{"tid":"14:56"}'))!;
@@ -1417,8 +1419,8 @@ describe("VAKTTEST 2026-11-26 (Kenneth: «alt fungerer såvidt jeg kan se», run
   });
 
   it("dagskort uten flytting: Lagre fører fortsatt uten kort (R7 står)", async () => {
-    const d = rendre({ timer: normaldag(), modus: "dagskort" });
-    reisetid(d);
+    const d = rendre({ regel: OVER_TERSKEL, timer: normaldag(), modus: "dagskort" });
+    // Endret av Q2 (Kenneth 2026-12-08): reisetid fra regelen (OVER_TERSKEL), ikke «Føres som»-bytte.
     fireEvent.change(start(d), { target: { value: "06:00" } });
     // Endret av vedtak Kenneth 2026-12-08 (reise under terskel): feltregelen — Start alene flytter Slutt (06:04).
     expect(slutt(d).value).toBe("06:04");
@@ -1434,10 +1436,10 @@ describe("VAKTTEST 2026-11-26 (Kenneth: «alt fungerer såvidt jeg kan se», run
   const antall = (d: HTMLElement) => within(d).getByLabelText("timer.felt.antallTimer") as HTMLInputElement;
 
   it("0,07 t godtas av feltet og lagres som 4 min", async () => {
-    const d = rendre({ timer: [arbeid({ fraTid: "08:00", tilTid: "12:00", timer: "4" })] });
+    const d = rendre({ regel: OVER_TERSKEL, timer: [arbeid({ fraTid: "08:00", tilTid: "12:00", timer: "4" })] });
     // Endret av vedtak Kenneth 2026-12-08 (reise under terskel): under terskel holder antall Start (08:00) inne i rammen;
     // minuttnøyaktigheten prøves på reisetid før jobben.
-    reisetid(d);
+    // Endret av Q2 (Kenneth 2026-12-08): reisetid fra regelen (OVER_TERSKEL), ikke «Føres som»-bytte.
     fireEvent.change(antall(d), { target: { value: "0.07" } });
     expect(antall(d).validity.valid).toBe(true);
     expect(start(d).value).toBe("07:56");
@@ -1448,8 +1450,8 @@ describe("VAKTTEST 2026-11-26 (Kenneth: «alt fungerer såvidt jeg kan se», run
   });
 
   it("0,12 t → 7 min (ikke trinn på 0,25)", () => {
-    const d = rendre({ timer: [arbeid({ fraTid: "08:00", tilTid: "12:00", timer: "4" })] });
-    reisetid(d);
+    const d = rendre({ regel: OVER_TERSKEL, timer: [arbeid({ fraTid: "08:00", tilTid: "12:00", timer: "4" })] });
+    // Endret av Q2 (Kenneth 2026-12-08): reisetid fra regelen (OVER_TERSKEL), ikke «Føres som»-bytte.
     fireEvent.change(antall(d), { target: { value: "0.12" } });
     expect(antall(d).validity.valid).toBe(true);
     expect(start(d).value).toBe("07:53");
@@ -1618,9 +1620,9 @@ describe("VAKTTEST 2026-11-26 (Kenneth: «alt fungerer såvidt jeg kan se», run
   // Endret av vedtak Kenneth 2026-12-08 (reise under terskel): uten valgt kontor regnes forslaget fra Tromsø → b1
   // (4 min, under terskel) og står inne i rammen uten knapp. Knappen gjelder reisetid: velg Reisetid.
   it("R2-1: «Til annet oppmøtested» uten valgt kontor — grå flytt-knapp sier «Velg kontor»", () => {
-    const d = rendre({ timer: normaldag(), modus: "dagskort" });
+    const d = rendre({ regel: OVER_TERSKEL, timer: normaldag(), modus: "dagskort" });
     fireEvent.click(knapp(d, "timer.reiseKort.tilAnnetOppmotested"));
-    reisetid(d);
+    // Endret av Q2 (Kenneth 2026-12-08): reisetid fra regelen (OVER_TERSKEL), ikke «Føres som»-bytte.
     fireEvent.change(start(d), { target: { value: "07:00" } });
     fireEvent.change(slutt(d), { target: { value: "10:00" } });
     const boks = flyttBoks(d)!;

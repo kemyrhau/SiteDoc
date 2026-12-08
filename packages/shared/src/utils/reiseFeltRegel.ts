@@ -14,8 +14,10 @@ import { klokkeTilMin, minTilKlokke, type ReiseKortNaar } from "./reiseManuell";
 export type ReiseFelt = "start" | "slutt" | "antall";
 
 /**
- * Q1 (lagt fram for Kenneth 2026-12-08, ikke besvart): alle tre feltene er rørt — hvilket regnes?
- *  - «sistRettetStar»: de to sist rettede står, det eldste regnes (standard til svaret kommer).
+ * Q1 — alle tre feltene er rørt. Besvart (Kenneth 2026-12-08, «Ja»): «Den klokka arbeideren rettet
+ * sist, står, og den andre regnes ut. Eksempel: Start 07:00, så Slutt 07:10, så Antall 0,25 t: Slutt
+ * står 07:10, Start blir 06:55.»
+ *  - «sistRettetStar» (vedtatt): de to sist rettede står, det eldste regnes.
  *  - «startOgSluttStar»: Start og Slutt står, kjøretiden regnes av dem.
  */
 export type Q1Valg = "sistRettetStar" | "startOgSluttStar";

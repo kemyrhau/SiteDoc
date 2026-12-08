@@ -352,6 +352,9 @@ export function ReiseKort({
   // w15b: arbeiderens rettede tider. null = forslaget.
   const [rettetStart, setRettetStart] = useState<string | null>(redigering?.fraTid ?? null);
   const [rettetSlutt, setRettetSlutt] = useState<string | null>(redigering?.tilTid ?? null);
+  // Q2 (Kenneth 2026-12-08, «Ja»): «Tidene står som de er når du bytter.» Et bytte av «Føres som» på
+  // en ny reise fryser tidene i vinduet, og jobbens kant flyttes som for arbeidstid («jobben står på 07:04»).
+  const [byttetFrosset, setByttetFrosset] = useState(false);
   // Feltregelen (Kenneth 2026-12-08): feltene arbeideren har rørt i vinduet, eldst først.
   // O19 (B2): en delt rad i redigering — midnattsgrensen (24:00 / 00:00) står som et rettet felt,
   // så feltregelen regner aldri den om.
@@ -385,6 +388,7 @@ export function ReiseKort({
     setAntallTekst(null);
     setKategoriValg(null);
     setKmAvhuket(null);
+    setByttetFrosset(false);
   };
   const reiseProsjektId = prosjektId;
 
@@ -727,7 +731,7 @@ export function ReiseKort({
   const underTerskel = !redigering && regelStatus === "klar" && kl?.kategori === "arbeidstid";
   // Kenneth 2026-12-08: arbeidstid-reisen inne i rammen flytter jobbens kant uten knapp. «Annet sted»
   // flytter jobben i et annet kort — det gjør bare reisetid (serveren), så der står knappen som før.
-  const autoFlytt = underTerskel && !!kantFlytt && !erAnnetSted;
+  const autoFlytt = (underTerskel || byttetFrosset) && !!kantFlytt && !erAnnetSted;
   // O18 S4: minuttfirma — tiden i vinduet er over terskelen, men firmaets kjøretid under.
   const vinduOverTerskel =
     underTerskel &&
@@ -1758,7 +1762,7 @@ export function ReiseKort({
 
         {/* Kenneth 2026-12-08 (FASIT 3: «endre reisetiden til forskjellige varianter etter brukerens
             eget behov»): «Føres som» står på ny og lagret reise. Ny reise: regelen er valgt på forhånd.
-            Lagret reise: byttet rører ikke tidene (Q2). Kontoroverføring (O16 R5) og km-firma (avhukingen
+            Byttet rører ikke tidene, heller ikke forslaget (Q2, Kenneth 2026-12-08 «Ja»). Kontoroverføring (O16 R5) og km-firma (avhukingen
             under er bryteren) har den ikke. */}
         {!redigertRute && (redigering || (regelStatus === "klar" && !!kl && !kmFirma)) && (
           <div>
@@ -1770,7 +1774,15 @@ export function ReiseKort({
                   <button
                     key={k}
                     type="button"
-                    onClick={() => setKategoriValg(k)}
+                    onClick={() => {
+                      // Q2: tidene står — også forslaget — når en ny reise bytter føringsmåte.
+                      if (!redigering && !aktiv) {
+                        if (rettetStart == null) setRettetStart(tid.fraTid ?? null);
+                        if (rettetSlutt == null) setRettetSlutt(tid.tilTid ?? null);
+                        setByttetFrosset(true);
+                      }
+                      setKategoriValg(k);
+                    }}
                     aria-pressed={aktiv}
                     className={`rounded-lg border px-3 py-2 text-sm ${
                       aktiv
