@@ -66,6 +66,8 @@ apps/web/public/workers/
 # Agentenes arbeidstrær — EAS leser bare .gitignore (ikke .git/info/exclude);
 # uten denne linja pakkes de med i EAS-arkivet (1,9 GB) og opplastingen avvises.
 .claude/worktrees/
+# Lokal preview-oppsett med dev-login-hemmelighet — skal ikke i EAS-arkivet.
+.claude/launch.json
 CLAUDE.local.md
 
 # Fabel-leveranser (staging-inbox; kanoniske docs ligger i docs/claude/)
