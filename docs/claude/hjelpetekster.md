@@ -405,7 +405,7 @@ Avkrysning i lønnsart-skjemaet når typen er Fravær (`apps/web/src/app/dashbor
 - **Beskrivelse** (`firma.innstillinger.helgNorm.beskrivelse`): «Lørdag og søndag er fridager. Timer som føres på en fridag, foreslås som overtid. Krysser du av for en dag, blir den en arbeidsdag med samme ordinære tid som hverdagene i firmakalenderen. Timer ut over det foreslås som overtid.» Kortet har bare avkrysning, ingen tallfelter (Kenneth 2026-12-09: «ja, følg kalenderen»).
 - **?-ikon** (`firma.innstillinger.helgNorm.hjelpIkon`): «Helgetimer gjør ikke uka lengre. De kan dekke en hverdag som ikke ble arbeidet. Helligdager, halvdager og fridager i firmakalenderen går foran. Alt er forslag som arbeideren kan rette.»
 - **Lagre-knappen** (`firma.innstillinger.helgNorm.lagre`): «Lagre».
-- **?-ikonene på siden** (Helg som arbeidsdag, selvattestering, Timeføring, «Prosjektleder kan attestere fravær») viser teksten med `Tooltip` fra `@sitedoc/ui` (`HjelpIkon` i `page.tsx`): hover etter 300 ms, tastaturfokus og trykk på touch. Nativ `title=` ble ikke vist på touch (testpanel runde 51: «spørsmålstegnet virker ikke»). Et trykk på ikonet krysser ikke av i avkrysningen det står ved.
+- **?-ikonene på siden** (Helg som arbeidsdag, selvattestering, Timeføring, «Prosjektleder kan attestere fravær») viser teksten med `Tooltip` fra `@sitedoc/ui` (`apps/web/src/components/HjelpIkon.tsx`, test `components/__tests__/hjelp-ikon.test.tsx`): hover etter 300 ms, tastaturfokus og trykk på touch. Nativ `title=` ble ikke vist på touch (testpanel runde 51: «spørsmålstegnet virker ikke»). Et trykk på ikonet krysser ikke av i avkrysningen det står ved.
 
 Attesteringens hjelp får avsnittet `timer.attestering.tabell.hjelp.dagtype` om merkene «Helg»/«Helligdag».
 

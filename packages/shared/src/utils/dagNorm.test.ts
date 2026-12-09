@@ -50,6 +50,26 @@ describe("beregnDagensNorm", () => {
     it("lørdag uten avkrysning gir 0", () => {
       expect(beregnDagensNorm({ dagtype: "lordag", dagsnorm: 7, helgNormer: { sondag: 7.5 } })).toBe(0);
     });
+    it("halvdag på avkrysset lørdag gir halvdagens timer (FEILER hvis halvdag bare gjelder hverdag)", () => {
+      expect(
+        beregnDagensNorm({
+          dagtype: "lordag",
+          dagsnorm: 7,
+          helgNormer: avkrysset,
+          kalender: [{ type: "halvdag", timerOverstyr: 4 }],
+        }),
+      ).toBe(4);
+    });
+    it("firma-fri på avkrysset lørdag gir 0", () => {
+      expect(
+        beregnDagensNorm({
+          dagtype: "lordag",
+          dagsnorm: 7,
+          helgNormer: avkrysset,
+          kalender: [{ type: "firma_fri", timerOverstyr: null }],
+        }),
+      ).toBe(0);
+    });
     it("helligdag på avkrysset lørdag gir 0", () => {
       expect(beregnDagensNorm({ dagtype: "helligdag", dagsnorm: 7, helgNormer: avkrysset })).toBe(0);
       expect(
