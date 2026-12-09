@@ -217,14 +217,23 @@ describe("H1a — dagtype og dagens norm (B79/B86)", () => {
     expect(r.dagensNorm).toBe(7.5);
   });
 
-  it("firmaet har lørdag som arbeidsdag: lørdag får firmaets norm, søndag fortsatt 0", async () => {
+  it("firmaet har lørdag som arbeidsdag: lørdag får dagsnormen (radens tall leses ikke), søndag fortsatt 0", async () => {
     findUnique.mockResolvedValue(FAST_SETTING);
     sommertid(null, null);
     dagtypeNormFindMany.mockResolvedValue([{ dagtype: "lordag", norm: "5.00" }]);
     const lor = await hentEffektivArbeidstid(ORG, new Date("2026-12-05T12:00:00Z"));
-    expect(lor.dagensNorm).toBe(5);
+    expect(lor.dagensNorm).toBe(7.5);
     const son = await hentEffektivArbeidstid(ORG, new Date("2026-12-06T12:00:00Z"));
     expect(son.dagensNorm).toBe(0);
+  });
+
+  it("🔴 RETUR 2: avkrysset lørdag i sommertidsperioden får sommertidsnormen (FEILER hvis radens 7,5 leses)", async () => {
+    findUnique.mockResolvedValue(VINTER_SETTING);
+    sommertid(SOMMER_RAD, { id: "slutt-1" });
+    dagtypeNormFindMany.mockResolvedValue([{ dagtype: "lordag", norm: "7.50" }]);
+    const lor = await hentEffektivArbeidstid(ORG, new Date("2026-07-11T12:00:00Z")); // lørdag
+    expect(lor.dagtype).toBe("lordag");
+    expect(lor.dagensNorm).toBe(8);
   });
 
   it("helligdag på en hverdag → dagtype helligdag, norm 0", async () => {

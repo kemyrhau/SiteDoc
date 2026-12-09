@@ -398,14 +398,13 @@ Avkrysning i lønnsart-skjemaet når typen er Fravær (`apps/web/src/app/dashbor
 - **Bruddlinje** (amber) i seddelkortet, attesteringsdetaljen og attesteringslista (fra w10b også prosjektlederens): «Egenmelding 7,5 t + arbeid 2,0 t = 9,5 t — over dagsnormen 7,5 t» (`timer.normtak.leddArt`/`leddArbeid`/`leddAnnet`/`brudd`, tallene fra serverens `fravaerNormtakBrudd`).
 - **✓ er sperret** med tooltip «Datoen kan ikke attesteres før fraværet er rettet. Returner sedelen, eller rett timene.» (`timer.normtak.attesterSperret`). Serveren avviser uansett (`krevIngenNormtakBrudd`).
 
-## Firmainnstillinger → «Helg som arbeidsdag» (H1a, B79, ✅ merget `e0fb0358`, på `main`; tekstene 🟡 `fix/helg-tekst`, ikke merget)
+## Firmainnstillinger → «Helg som arbeidsdag» (H1a, B79, ✅ merget `e0fb0358`, på `main`; tekstene og «følg kalenderen» 🟡 `fix/helg-tekst`, ikke merget)
 
 `HelgNormSeksjon` (`apps/web/src/app/dashbord/firma/innstillinger/page.tsx`). Ordet «norm» står ikke i tekstene (Kenneth 2026-12-09: «norm 0 er ikke et begrep»):
 
-- **Beskrivelse** (`firma.innstillinger.helgNorm.beskrivelse`): «Lørdag og søndag er fridager. Timer som føres på en fridag, foreslås som overtid. Krysser du av for en dag, skriver du inn hvor mange timer som er ordinær tid den dagen. Forslaget er det samme som for en vanlig arbeidsdag. Timer ut over det foreslås som overtid.»
-- **Feltetikett ved avkrysning** (`firma.innstillinger.helgNorm.norm`): «Ordinær tid».
+- **Beskrivelse** (`firma.innstillinger.helgNorm.beskrivelse`): «Lørdag og søndag er fridager. Timer som føres på en fridag, foreslås som overtid. Krysser du av for en dag, blir den en arbeidsdag med samme ordinære tid som hverdagene i firmakalenderen. Timer ut over det foreslås som overtid.» Kortet har bare avkrysning, ingen tallfelter (Kenneth 2026-12-09: «ja, følg kalenderen»).
 - **?-ikon** (`firma.innstillinger.helgNorm.hjelpIkon`): «Helgetimer gjør ikke uka lengre. De kan dekke en hverdag som ikke ble arbeidet. Helligdager, halvdager og fridager i firmakalenderen går foran. Alt er forslag som arbeideren kan rette.»
-- **Lagre-knappen** (`firma.innstillinger.helgNorm.lagre`): «Lagre». **Feilmelding** ved ugyldig tall (`…helgNorm.ugyldig`): «Ordinær tid må være mellom 0,25 og 24 timer».
+- **Lagre-knappen** (`firma.innstillinger.helgNorm.lagre`): «Lagre».
 - **?-ikonene på siden** (Helg som arbeidsdag, selvattestering, Timeføring, «Prosjektleder kan attestere fravær») viser teksten med `Tooltip` fra `@sitedoc/ui` (`HjelpIkon` i `page.tsx`): hover etter 300 ms, tastaturfokus og trykk på touch. Nativ `title=` ble ikke vist på touch (testpanel runde 51: «spørsmålstegnet virker ikke»). Et trykk på ikonet krysser ikke av i avkrysningen det står ved.
 
 Attesteringens hjelp får avsnittet `timer.attestering.tabell.hjelp.dagtype` om merkene «Helg»/«Helligdag».

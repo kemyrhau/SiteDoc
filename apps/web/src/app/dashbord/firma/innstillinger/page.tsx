@@ -983,34 +983,27 @@ function HelgNormSeksjon() {
   });
 
   const [aktiv, setAktiv] = useState<Record<HelgDag, boolean>>({ lordag: false, sondag: false });
-  const [norm, setNorm] = useState<Record<HelgDag, string>>({ lordag: "", sondag: "" });
   const [skitten, setSkitten] = useState(false);
 
-  // Forslag ved avkrysning: firmaets hverdagsnorm (brukeren retter før lagring).
-  const forslag = setting?.dagsnorm != null ? String(Number(setting.dagsnorm)) : "7.5";
+  // RETUR 2 (Kenneth 2026-12-09: «ja, følg kalenderen»): en avkrysset helgedag får hverdagsnormen
+  // fra firmakalenderen for datoen (`beregnDagensNorm`); raden betyr bare «arbeidsdag», og tallet
+  // i den leses ikke. Kolonnen krever fortsatt et tall: en eksisterende rad beholder sitt, en ny
+  // får firmaets dagsnorm (klampet til 0,25–24, som skjemaet krever).
+  const radTall = (): number => {
+    const n = setting?.dagsnorm != null ? Number(setting.dagsnorm) : 7.5;
+    return Number.isFinite(n) ? Math.min(24, Math.max(0.25, Math.round(n * 100) / 100)) : 7.5;
+  };
 
   useEffect(() => {
     if (normer) {
       setAktiv({ lordag: normer.lordag !== null, sondag: normer.sondag !== null });
-      setNorm({
-        lordag: normer.lordag !== null ? String(normer.lordag) : "",
-        sondag: normer.sondag !== null ? String(normer.sondag) : "",
-      });
       setSkitten(false);
     }
   }, [normer]);
 
   if (!orgId || !normer) return null;
 
-  const tall = (d: HelgDag): number | null => {
-    if (!aktiv[d]) return null;
-    const n = Number(norm[d].replace(",", "."));
-    return Number.isFinite(n) ? n : NaN;
-  };
-  const gyldig = HELG_DAGER.every((d) => {
-    const n = tall(d);
-    return n === null || (n >= 0.25 && n <= 24 && Math.round(n * 100) === n * 100);
-  });
+  const tall = (d: HelgDag): number | null => (aktiv[d] ? normer[d] ?? radTall() : null);
 
   function lagre() {
     lagreMut.mutate({ organizationId: orgId!, lordag: tall("lordag"), sondag: tall("sondag") });
@@ -1034,42 +1027,23 @@ function HelgNormSeksjon() {
                 onChange={(e) => {
                   const på = e.target.checked;
                   setAktiv((a) => ({ ...a, [d]: på }));
-                  if (på && norm[d] === "") setNorm((n) => ({ ...n, [d]: forslag }));
                   setSkitten(true);
                 }}
               />
               {t(d === "lordag" ? "firma.innstillinger.helgNorm.lordag" : "firma.innstillinger.helgNorm.sondag")}
             </label>
-            {aktiv[d] && (
-              <label className="flex items-center gap-2 text-xs text-gray-700">
-                {t("firma.innstillinger.helgNorm.norm")}
-                <input
-                  type="number"
-                  min={0.25}
-                  max={24}
-                  step={0.25}
-                  value={norm[d]}
-                  onChange={(e) => {
-                    setNorm((n) => ({ ...n, [d]: e.target.value }));
-                    setSkitten(true);
-                  }}
-                  className="w-24 rounded-md border border-gray-300 px-2 py-1 text-sm focus:border-sitedoc-primary focus:outline-none"
-                />
-                {t("firma.innstillinger.helgNorm.timer")}
-              </label>
-            )}
           </div>
         ))}
       </div>
 
       <div className="mt-4 flex items-center gap-3">
         <KnappMedForklaring
-          sperret={(!skitten || !gyldig) && !lagreMut.isPending}
-          forklaring={!skitten ? t("sperret.ingenEndringer") : t("firma.innstillinger.helgNorm.ugyldig")}
+          sperret={!skitten && !lagreMut.isPending}
+          forklaring={t("sperret.ingenEndringer")}
         >
           <button
             onClick={lagre}
-            disabled={!skitten || !gyldig || lagreMut.isPending}
+            disabled={!skitten || lagreMut.isPending}
             className="inline-flex items-center gap-2 rounded-md bg-sitedoc-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Save className="h-4 w-4" />

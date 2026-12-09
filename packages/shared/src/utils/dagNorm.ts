@@ -4,8 +4,9 @@
  *
  * Én regel for server (`hentEffektivArbeidstid`), ukenormen og attesteringen. Rene funksjoner.
  *  - Dagtypen: helligdag i firmakalenderen går foran ukedagen; ellers lørdag, søndag eller hverdag.
- *  - Dagens norm: hverdag = firmaets dagsnorm; lørdag og søndag = firmaets norm for dagen, 0 uten
- *    rad (standard); helligdag = 0. Kalenderdagen går foran ukedagen: halvdag gir timene på
+ *  - Dagens norm: hverdag = firmaets dagsnorm; lørdag og søndag = dagsnormen når firmaet har krysset
+ *    av dagen som arbeidsdag (RETUR 2, Kenneth 2026-12-09: «ja, følg kalenderen»), 0 uten avkrysning
+ *    (standard); helligdag = 0. Kalenderdagen går foran ukedagen: halvdag gir timene på
  *    raden (`timerOverstyr`), firma-fri gir 0. Fellesferie og klemdager endrer ikke normen.
  *  - `dagsnorm` (hverdagsnormen) står uendret ved siden av; fraværstaket og normtaket leser den.
  */
@@ -13,11 +14,15 @@
 export const DAGTYPER = ["hverdag", "lordag", "sondag", "helligdag"] as const;
 export type Dagtype = (typeof DAGTYPER)[number];
 
-/** Dagtypene firmaet kan gjøre til arbeidsdag med egen norm (B79). */
+/** Dagtypene firmaet kan gjøre til arbeidsdag (B79). */
 export const HELG_DAGTYPER = ["lordag", "sondag"] as const;
 export type HelgDagtype = (typeof HELG_DAGTYPER)[number];
 
-/** Firmaets norm for lørdag og søndag. Mangler dagen (ingen rad) → ikke arbeidsdag, norm 0. */
+/**
+ * Firmaets avkryssede helgedager: nøkkelen finnes = arbeidsdag, mangler = fridag (norm 0). Tallet er
+ * raden i `timer.dagtype_normer` og leses ikke lenger — en arbeidsdag får `dagsnorm` for datoen, så
+ * sommertid og perioder i firmakalenderen følger med. Kolonnen fjernes eventuelt etter to-stegs-policyen.
+ */
 export type HelgNormer = Partial<Record<HelgDagtype, number>>;
 
 /** Kalenderradene som endrer normen (B86). Andre typer ignoreres. */
@@ -42,7 +47,7 @@ const rund2 = (n: number): number => Math.round(n * 100) / 100;
 /**
  * Dagens norm i timer. `dagsnorm` er firmaets hverdagsnorm (sommertid er alt tatt med).
  * Rekkefølge: helligdag → 0; firma-fri → 0; halvdag med timer → timene; lørdag/søndag →
- * firmaets norm for dagen eller 0; hverdag → `dagsnorm`.
+ * `dagsnorm` hvis avkrysset, ellers 0; hverdag → `dagsnorm`.
  */
 export function beregnDagensNorm(a: {
   dagtype: Dagtype;
@@ -56,8 +61,7 @@ export function beregnDagensNorm(a: {
   const halvdag = kalender.find((k) => k.type === "halvdag" && k.timerOverstyr !== null);
   if (halvdag) return rund2(Math.max(0, halvdag.timerOverstyr!));
   if (a.dagtype === "lordag" || a.dagtype === "sondag") {
-    const n = a.helgNormer?.[a.dagtype];
-    return n !== undefined && n > 0 ? rund2(n) : 0;
+    return a.helgNormer?.[a.dagtype] !== undefined ? Math.max(0, a.dagsnorm) : 0;
   }
   return Math.max(0, a.dagsnorm);
 }
