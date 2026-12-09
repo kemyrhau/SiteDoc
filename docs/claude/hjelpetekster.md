@@ -398,9 +398,15 @@ Avkrysning i lønnsart-skjemaet når typen er Fravær (`apps/web/src/app/dashbor
 - **Bruddlinje** (amber) i seddelkortet, attesteringsdetaljen og attesteringslista (fra w10b også prosjektlederens): «Egenmelding 7,5 t + arbeid 2,0 t = 9,5 t — over dagsnormen 7,5 t» (`timer.normtak.leddArt`/`leddArbeid`/`leddAnnet`/`brudd`, tallene fra serverens `fravaerNormtakBrudd`).
 - **✓ er sperret** med tooltip «Datoen kan ikke attesteres før fraværet er rettet. Returner sedelen, eller rett timene.» (`timer.normtak.attesterSperret`). Serveren avviser uansett (`krevIngenNormtakBrudd`).
 
-## Firmainnstillinger → «Helg som arbeidsdag» (H1a, B79, 🟡 `feat/h1a-norm-pr-dagtype`, ikke merget)
+## Firmainnstillinger → «Helg som arbeidsdag» (H1a, B79, ✅ merget `e0fb0358`, på `main`; tekstene 🟡 `fix/helg-tekst`, ikke merget)
 
-`HelgNormSeksjon` (`apps/web/src/app/dashbord/firma/innstillinger/page.tsx`): beskrivelse `firma.innstillinger.helgNorm.beskrivelse` (uten avkrysning er lørdag/søndag ikke arbeidsdag, norm 0, alt foreslås som overtid) og ?-ikonet `firma.innstillinger.helgNorm.hjelpIkon` (normen styrer forslaget og normmerket; helligdag, halvdag og firma-fri i kalenderen går foran). Attesteringens hjelp får avsnittet `timer.attestering.tabell.hjelp.dagtype` om merkene «Helg»/«Helligdag».
+`HelgNormSeksjon` (`apps/web/src/app/dashbord/firma/innstillinger/page.tsx`). Ordet «norm» står ikke i tekstene (Kenneth 2026-12-09: «norm 0 er ikke et begrep»):
+
+- **Beskrivelse** (`firma.innstillinger.helgNorm.beskrivelse`): «Lørdag og søndag er fridager. Timer som føres på en fridag, foreslås som overtid. Krysser du av for en dag, skriver du inn hvor mange timer som er ordinær tid den dagen. Forslaget er det samme som for en vanlig arbeidsdag. Timer ut over det foreslås som overtid.»
+- **Feltetikett ved avkrysning** (`firma.innstillinger.helgNorm.norm`): «Ordinær tid».
+- **?-ikon** (`firma.innstillinger.helgNorm.hjelpIkon`): «Helgetimer gjør ikke uka lengre. De kan dekke en hverdag som ikke ble arbeidet. Helligdager, halvdager og fridager i firmakalenderen går foran. Alt er forslag som arbeideren kan rette.»
+
+Attesteringens hjelp får avsnittet `timer.attestering.tabell.hjelp.dagtype` om merkene «Helg»/«Helligdag».
 
 ## Firmainnstillinger → Timeføring: «Prosjektleder kan attestere fravær» (kort-id-spec § 11.9 F1, ordre (30) b2, 🟡 ikke merget)
 
