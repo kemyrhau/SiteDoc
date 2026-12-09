@@ -4,13 +4,25 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import { trpc } from "@/lib/trpc";
-import { Spinner } from "@sitedoc/ui";
+import { Spinner, Tooltip } from "@sitedoc/ui";
 import { KnappMedForklaring } from "@/components/KnappMedForklaring";
 import { Save, HelpCircle, X, Search } from "lucide-react";
 import { useFirma } from "@/kontekst/firma-kontekst";
 import { SonetonetSidehode } from "@/components/layout/SonetonetSidehode";
 import { IngenFirmaValgt } from "@/components/firma/IngenFirmaValgt";
 import { løsReiseKnappLonnsart, reiseLonnsartKandidater } from "@sitedoc/shared";
+
+/** ?-ikon med hjelpetekst: Tooltip (300 ms, tastatur, tap) i stedet for nativ `title=`, som ikke vises på touch. */
+function HjelpIkon({ tekst, etikett }: { tekst: string; etikett: string }) {
+  return (
+    <Tooltip tekst={tekst} side="top">
+      {/* preventDefault: ikonet står inni en <label> (fravær hos prosjektleder); et trykk for å lese hjelpen skal ikke krysse av. */}
+      <span role="img" aria-label={etikett} onClick={(e) => e.preventDefault()} className="inline-flex cursor-help rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-sitedoc-primary">
+        <HelpCircle className="h-3.5 w-3.5 text-gray-400" aria-hidden="true" />
+      </span>
+    </Tooltip>
+  );
+}
 
 export default function FirmaInnstillinger() {
   const { t } = useTranslation();
@@ -905,9 +917,7 @@ function RedigerVedAttesteringSeksjon() {
         <div>
           <div className="flex items-center gap-1.5 text-sm font-medium text-gray-900">
             {t("firma.innstillinger.selvAttestering.tittel")}
-            <span title={t("firma.innstillinger.selvAttestering.hjelpIkon")}>
-              <HelpCircle className="h-3.5 w-3.5 text-gray-400" aria-label={t("firma.innstillinger.selvAttestering.hjelpIkon")} />
-            </span>
+            <HjelpIkon tekst={t("firma.innstillinger.selvAttestering.hjelpIkon")} etikett={t("hjelp.tittel")} />
           </div>
           <div className="mt-1 text-xs text-gray-600">
             {t(selvAttestering ? "firma.innstillinger.selvAttestering.hintJa" : "firma.innstillinger.selvAttestering.hintNei")}
@@ -1010,9 +1020,7 @@ function HelgNormSeksjon() {
     <div className="mt-6 rounded-lg border border-gray-200 bg-white p-6">
       <h2 className="mb-1 flex items-center gap-1.5 text-sm font-semibold text-gray-700">
         {t("firma.innstillinger.helgNorm.tittel")}
-        <span title={t("firma.innstillinger.helgNorm.hjelpIkon")}>
-          <HelpCircle className="h-3.5 w-3.5 text-gray-400" aria-label={t("firma.innstillinger.helgNorm.hjelpIkon")} />
-        </span>
+        <HjelpIkon tekst={t("firma.innstillinger.helgNorm.hjelpIkon")} etikett={t("hjelp.tittel")} />
       </h2>
       <p className="mb-3 text-xs text-gray-500">{t("firma.innstillinger.helgNorm.beskrivelse")}</p>
 
@@ -1358,12 +1366,7 @@ function StandardArbeidstidSeksjon() {
           <span className="text-xs font-medium text-gray-700">
             {t("firma.innstillinger.timeforing.tittel")}
           </span>
-          <span title={t("firma.innstillinger.timeforing.hjelpIkon")}>
-            <HelpCircle
-              className="h-3.5 w-3.5 text-gray-400"
-              aria-label={t("firma.innstillinger.timeforing.hjelpIkon")}
-            />
-          </span>
+          <HjelpIkon tekst={t("firma.innstillinger.timeforing.hjelpIkon")} etikett={t("hjelp.tittel")} />
         </div>
         <div role="radiogroup" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {(["dagskort", "prosjektkort"] as const).map((verdi) => {
@@ -1416,12 +1419,7 @@ function StandardArbeidstidSeksjon() {
           <span>
             <span className="flex items-center gap-1.5 text-sm font-medium text-gray-900">
               {t("firma.innstillinger.timeforing.fravaerProsjektleder")}
-              <span title={t("firma.innstillinger.timeforing.fravaerProsjektlederHjelpIkon")}>
-                <HelpCircle
-                  className="h-3.5 w-3.5 text-gray-400"
-                  aria-label={t("firma.innstillinger.timeforing.fravaerProsjektlederHjelpIkon")}
-                />
-              </span>
+              <HjelpIkon tekst={t("firma.innstillinger.timeforing.fravaerProsjektlederHjelpIkon")} etikett={t("hjelp.tittel")} />
             </span>
             <span className="mt-0.5 block text-xs text-gray-600">
               {t("firma.innstillinger.timeforing.fravaerProsjektlederHint")}

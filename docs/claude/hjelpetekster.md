@@ -405,6 +405,8 @@ Avkrysning i lønnsart-skjemaet når typen er Fravær (`apps/web/src/app/dashbor
 - **Beskrivelse** (`firma.innstillinger.helgNorm.beskrivelse`): «Lørdag og søndag er fridager. Timer som føres på en fridag, foreslås som overtid. Krysser du av for en dag, skriver du inn hvor mange timer som er ordinær tid den dagen. Forslaget er det samme som for en vanlig arbeidsdag. Timer ut over det foreslås som overtid.»
 - **Feltetikett ved avkrysning** (`firma.innstillinger.helgNorm.norm`): «Ordinær tid».
 - **?-ikon** (`firma.innstillinger.helgNorm.hjelpIkon`): «Helgetimer gjør ikke uka lengre. De kan dekke en hverdag som ikke ble arbeidet. Helligdager, halvdager og fridager i firmakalenderen går foran. Alt er forslag som arbeideren kan rette.»
+- **Lagre-knappen** (`firma.innstillinger.helgNorm.lagre`): «Lagre». **Feilmelding** ved ugyldig tall (`…helgNorm.ugyldig`): «Ordinær tid må være mellom 0,25 og 24 timer».
+- **?-ikonene på siden** (Helg som arbeidsdag, selvattestering, Timeføring, «Prosjektleder kan attestere fravær») viser teksten med `Tooltip` fra `@sitedoc/ui` (`HjelpIkon` i `page.tsx`): hover etter 300 ms, tastaturfokus og trykk på touch. Nativ `title=` ble ikke vist på touch (testpanel runde 51: «spørsmålstegnet virker ikke»). Et trykk på ikonet krysser ikke av i avkrysningen det står ved.
 
 Attesteringens hjelp får avsnittet `timer.attestering.tabell.hjelp.dagtype` om merkene «Helg»/«Helligdag».
 
