@@ -80,6 +80,12 @@ describe("«Lagre» i Helg som arbeidsdag følger det lagrede", () => {
     expect(lagreKnapp().disabled).toBe(true);
   });
 
+  it("søndag alene avkrysset: aktiv (FEILER hvis bare lørdag sammenlignes)", () => {
+    render(<HelgNormSeksjon />);
+    fireEvent.click(boks("sondag"));
+    expect(lagreKnapp().disabled).toBe(false);
+  });
+
   it("etter vellykket lagring: sperret igjen", () => {
     lagret = { lordag: 7.5, sondag: null };
     render(<HelgNormSeksjon />);
