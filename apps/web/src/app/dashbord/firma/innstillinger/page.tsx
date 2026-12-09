@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import { trpc } from "@/lib/trpc";
 import { Spinner } from "@sitedoc/ui";
+import { HjelpIkon } from "@/components/HjelpIkon";
+import { HelgNormSeksjon } from "@/components/firma/HelgNormSeksjon";
 import { KnappMedForklaring } from "@/components/KnappMedForklaring";
 import { Save, HelpCircle, X, Search } from "lucide-react";
 import { useFirma } from "@/kontekst/firma-kontekst";
@@ -905,9 +907,7 @@ function RedigerVedAttesteringSeksjon() {
         <div>
           <div className="flex items-center gap-1.5 text-sm font-medium text-gray-900">
             {t("firma.innstillinger.selvAttestering.tittel")}
-            <span title={t("firma.innstillinger.selvAttestering.hjelpIkon")}>
-              <HelpCircle className="h-3.5 w-3.5 text-gray-400" aria-label={t("firma.innstillinger.selvAttestering.hjelpIkon")} />
-            </span>
+            <HjelpIkon tekst={t("firma.innstillinger.selvAttestering.hjelpIkon")} etikett={t("hjelp.tittel")} />
           </div>
           <div className="mt-1 text-xs text-gray-600">
             {t(selvAttestering ? "firma.innstillinger.selvAttestering.hintJa" : "firma.innstillinger.selvAttestering.hintNei")}
@@ -937,141 +937,6 @@ function RedigerVedAttesteringSeksjon() {
           {t("firma.innstillinger.redigerVedAttestering.feil", {
             melding: oppdater.error.message,
           })}
-        </p>
-      )}
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/*  HelgNormSeksjon — H1a (B79, 2026-12-06)                            */
-/*  «Lørdag/Søndag er arbeidsdag» med norm i timer. Uten avkrysning er */
-/*  dagen ikke arbeidsdag (norm 0); avkrysning av sletter raden.       */
-/* ------------------------------------------------------------------ */
-
-type HelgDag = "lordag" | "sondag";
-const HELG_DAGER: readonly HelgDag[] = ["lordag", "sondag"];
-
-function HelgNormSeksjon() {
-  const { t } = useTranslation();
-  const { valgtFirma } = useFirma();
-  const orgId = valgtFirma?.id;
-
-  const { data: normer } = trpc.timer.dagtypeNorm.hent.useQuery(
-    { organizationId: orgId! },
-    { enabled: !!orgId },
-  );
-  const { data: setting } = trpc.organisasjon.hentSetting.useQuery(
-    { organizationId: orgId! },
-    { enabled: !!orgId },
-  );
-  const utils = trpc.useUtils();
-  const lagreMut = trpc.timer.dagtypeNorm.lagre.useMutation({
-    onSuccess: () => {
-      utils.timer.dagtypeNorm.hent.invalidate();
-    },
-  });
-
-  const [aktiv, setAktiv] = useState<Record<HelgDag, boolean>>({ lordag: false, sondag: false });
-  const [norm, setNorm] = useState<Record<HelgDag, string>>({ lordag: "", sondag: "" });
-  const [skitten, setSkitten] = useState(false);
-
-  // Forslag ved avkrysning: firmaets hverdagsnorm (brukeren retter før lagring).
-  const forslag = setting?.dagsnorm != null ? String(Number(setting.dagsnorm)) : "7.5";
-
-  useEffect(() => {
-    if (normer) {
-      setAktiv({ lordag: normer.lordag !== null, sondag: normer.sondag !== null });
-      setNorm({
-        lordag: normer.lordag !== null ? String(normer.lordag) : "",
-        sondag: normer.sondag !== null ? String(normer.sondag) : "",
-      });
-      setSkitten(false);
-    }
-  }, [normer]);
-
-  if (!orgId || !normer) return null;
-
-  const tall = (d: HelgDag): number | null => {
-    if (!aktiv[d]) return null;
-    const n = Number(norm[d].replace(",", "."));
-    return Number.isFinite(n) ? n : NaN;
-  };
-  const gyldig = HELG_DAGER.every((d) => {
-    const n = tall(d);
-    return n === null || (n >= 0.25 && n <= 24 && Math.round(n * 100) === n * 100);
-  });
-
-  function lagre() {
-    lagreMut.mutate({ organizationId: orgId!, lordag: tall("lordag"), sondag: tall("sondag") });
-  }
-
-  return (
-    <div className="mt-6 rounded-lg border border-gray-200 bg-white p-6">
-      <h2 className="mb-1 flex items-center gap-1.5 text-sm font-semibold text-gray-700">
-        {t("firma.innstillinger.helgNorm.tittel")}
-        <span title={t("firma.innstillinger.helgNorm.hjelpIkon")}>
-          <HelpCircle className="h-3.5 w-3.5 text-gray-400" aria-label={t("firma.innstillinger.helgNorm.hjelpIkon")} />
-        </span>
-      </h2>
-      <p className="mb-3 text-xs text-gray-500">{t("firma.innstillinger.helgNorm.beskrivelse")}</p>
-
-      <div className="space-y-2">
-        {HELG_DAGER.map((d) => (
-          <div key={d} className="flex flex-wrap items-center gap-3 rounded-md border border-gray-200 p-3">
-            <label className="flex min-w-[12rem] cursor-pointer items-center gap-2 text-sm font-medium text-gray-900">
-              <input
-                type="checkbox"
-                checked={aktiv[d]}
-                onChange={(e) => {
-                  const på = e.target.checked;
-                  setAktiv((a) => ({ ...a, [d]: på }));
-                  if (på && norm[d] === "") setNorm((n) => ({ ...n, [d]: forslag }));
-                  setSkitten(true);
-                }}
-              />
-              {t(d === "lordag" ? "firma.innstillinger.helgNorm.lordag" : "firma.innstillinger.helgNorm.sondag")}
-            </label>
-            {aktiv[d] && (
-              <label className="flex items-center gap-2 text-xs text-gray-700">
-                {t("firma.innstillinger.helgNorm.norm")}
-                <input
-                  type="number"
-                  min={0.25}
-                  max={24}
-                  step={0.25}
-                  value={norm[d]}
-                  onChange={(e) => {
-                    setNorm((n) => ({ ...n, [d]: e.target.value }));
-                    setSkitten(true);
-                  }}
-                  className="w-24 rounded-md border border-gray-300 px-2 py-1 text-sm focus:border-sitedoc-primary focus:outline-none"
-                />
-                {t("firma.innstillinger.helgNorm.timer")}
-              </label>
-            )}
-          </div>
-        ))}
-      </div>
-
-      <div className="mt-4 flex items-center gap-3">
-        <KnappMedForklaring
-          sperret={(!skitten || !gyldig) && !lagreMut.isPending}
-          forklaring={!skitten ? t("sperret.ingenEndringer") : t("firma.innstillinger.helgNorm.ugyldig")}
-        >
-          <button
-            onClick={lagre}
-            disabled={!skitten || !gyldig || lagreMut.isPending}
-            className="inline-flex items-center gap-2 rounded-md bg-sitedoc-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Save className="h-4 w-4" />
-            {t("firma.innstillinger.helgNorm.lagre")}
-          </button>
-        </KnappMedForklaring>
-      </div>
-      {lagreMut.isError && (
-        <p className="mt-3 text-sm text-red-500">
-          {t("firma.innstillinger.helgNorm.feil", { melding: lagreMut.error.message })}
         </p>
       )}
     </div>
@@ -1358,12 +1223,7 @@ function StandardArbeidstidSeksjon() {
           <span className="text-xs font-medium text-gray-700">
             {t("firma.innstillinger.timeforing.tittel")}
           </span>
-          <span title={t("firma.innstillinger.timeforing.hjelpIkon")}>
-            <HelpCircle
-              className="h-3.5 w-3.5 text-gray-400"
-              aria-label={t("firma.innstillinger.timeforing.hjelpIkon")}
-            />
-          </span>
+          <HjelpIkon tekst={t("firma.innstillinger.timeforing.hjelpIkon")} etikett={t("hjelp.tittel")} />
         </div>
         <div role="radiogroup" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {(["dagskort", "prosjektkort"] as const).map((verdi) => {
@@ -1416,12 +1276,7 @@ function StandardArbeidstidSeksjon() {
           <span>
             <span className="flex items-center gap-1.5 text-sm font-medium text-gray-900">
               {t("firma.innstillinger.timeforing.fravaerProsjektleder")}
-              <span title={t("firma.innstillinger.timeforing.fravaerProsjektlederHjelpIkon")}>
-                <HelpCircle
-                  className="h-3.5 w-3.5 text-gray-400"
-                  aria-label={t("firma.innstillinger.timeforing.fravaerProsjektlederHjelpIkon")}
-                />
-              </span>
+              <HjelpIkon tekst={t("firma.innstillinger.timeforing.fravaerProsjektlederHjelpIkon")} etikett={t("hjelp.tittel")} />
             </span>
             <span className="mt-0.5 block text-xs text-gray-600">
               {t("firma.innstillinger.timeforing.fravaerProsjektlederHint")}

@@ -353,8 +353,9 @@ tilpasses ulike tariffer?»
 - Kommentaren i `ukenorm.ts:1–13` viser til designnotat § D1 og har Kenneths ord fra 2026-12-06, men ingen
   henvisning til lovnormen eller V16 (målt etter `e0fb0358`). Fabel endrer ikke kode.
 
-- **B79 ja:** normen er 0 lørdag, søndag og helligdag som standard. Firmaet kan sette lørdag eller søndag som
-  arbeidsdag med egen norm. En helligdag er en dag firmakalenderen har som helligdag.
+- **B79 ja:** normen er 0 lørdag, søndag og helligdag som standard. Firmaet kan krysse av lørdag eller søndag som
+  arbeidsdag; dagen får da samme norm som hverdagene i firmakalenderen for datoen (Kenneth 2026-12-09: «ja, følg
+  kalenderen»). En helligdag er en dag firmakalenderen har som helligdag.
 - **Lørdag uten helgenorm (B58, Kenneth 2026-12-06 «ja»):** timer på lørdag foreslås fortsatt som overtid når
   firmaet ikke har krysset av for «Lørdag er arbeidsdag». Vil et firma ha lørdag som vanlig dag, krysser firmaet
   selv av for «Lørdag er arbeidsdag». Ukenormen øker aldri. Spørsmålet Kenneth fikk: «Skal timer på lørdag
@@ -407,7 +408,7 @@ Ingen regel endrer en ført linje, og ingen regel hindrer lagring eller attester
 | Del | Innhold | Finnes i dag |
 |---|---|---|
 | **Dagtyper** | Hverdag · lørdag · søndag · helligdag. En helligdag er en dato firmakalenderen har med typen `helligdag`, og den går foran ukedagen. ⚠️ «Dag før helligdag» er tatt ut: den er ikke i Kenneths svar. Dagtypen lagres som tekst, så flere kan legges til senere. Halvdag og firma-fri er ikke egne dagtyper: de endrer normen (B86 ja, raden under), og tidsrommene er ukedagens. | Kalenderen finnes (HO1). |
-| **Norm pr. dagtype** | Hverdag: firmaets dagsnorm, som i dag. Lørdag, søndag og helligdag: 0 som standard. Firmaet kan sette lørdag og søndag som arbeidsdag med egen norm. Helligdagene styrer firmaet i firmakalenderen. | Nei (HO2, HO3) |
+| **Norm pr. dagtype** | Hverdag: firmaets dagsnorm, som i dag. Lørdag, søndag og helligdag: 0 som standard. Firmaet kan krysse av lørdag og søndag som arbeidsdag; dagen får hverdagsnormen fra firmakalenderen for datoen (Kenneth 2026-12-09). Helligdagene styrer firmaet i firmakalenderen. | Nei (HO2, HO3) |
 | **Norm fra kalenderdagen** (B86 ja) | En dato firmakalenderen har som `halvdag`, får timene på raden (`timerOverstyr`) som norm. En dato med `firma_fri` får norm 0. Kalenderdagen går foran ukedagen, som helligdagen. Gjelder begge normkildene, «fast» og «kalender» (`AR:62–63`, `:123–126`). Fellesferie og klemdager endrer ikke normen. | Feltene finnes; ingen leser dem (HO13). |
 | **Tidsrom pr. dagtype** | En liste med fra, til og lønnsarten som foreslås. Firmaet fyller den ut selv. En dagtype uten tidsrom gir forslaget som i dag. | Nei (HO5) |
 | **Hva som utløser overtid** | Timer over dagens norm, som i dag. Tidsrommene bestemmer lønnsarten på timene som er over normen. På en dag med norm 0 er alle arbeidstimene over normen. | Regelen finnes (HO4). Vedtatt (B81 ja): overtid utløst av klokkeslett bygges ikke. |
@@ -495,7 +496,7 @@ migrering.
 
 | Tabell | Felt | Unik | Tom tabell betyr |
 |---|---|---|---|
-| Norm pr. dagtype (`dagtype_normer`) | `organization_id`, `dagtype` (`lordag` eller `sondag`), `norm` (timer), tidsstempler | firma + dagtype | Norm 0 lørdag og søndag |
+| Norm pr. dagtype (`dagtype_normer`) | `organization_id`, `dagtype` (`lordag` eller `sondag`), `norm` (timer; leses ikke etter 2026-12-09 — raden betyr arbeidsdag), tidsstempler | firma + dagtype | Norm 0 lørdag og søndag |
 | Tidsrom (`overtid_tidsrom`) | `organization_id`, `dagtype` (`hverdag`, `lordag`, `sondag`, `helligdag`), `fra_tid` og `til_tid` (TT:MM), `lonnsart_id` → `lonnsarter`, tidsstempler | firma + dagtype + `fra_tid` | Forslaget som i dag |
 
 - **Ingen backfill.** Migreringen lager bare nye tabeller. Ingen tabell med data får ny kolonne, og ingen rad
