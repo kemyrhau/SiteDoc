@@ -16,20 +16,29 @@ export type ReiseKortManuellValg = {
   sluttTid: string | null;
   /** km-firma: avhuket «Reisen er mer enn …» → reisetid; ellers firmaets under-type. */
   kategoriValg: ReiseKategori | null;
+  /** Lagret reise som åpnes igjen: tidene flyttes ikke inn i/ut av rammen (`flyttetTilRamme`). */
+  fasteTider?: boolean;
 };
 
 export const TOMT_MANUELL_VALG: ReiseKortManuellValg = { startTid: null, sluttTid: null, kategoriValg: null };
 
 /**
- * Feltene `løsReiseKort` får fra arbeideren. Bare når oppmøtestedet mangler — med valgt
- * sted regnes reisen som før (O22 pkt 3), og ingenting arbeideren skrev blander seg inn.
+ * Feltene `løsReiseKort` får fra arbeideren — også når oppmøtestedet er kjent (Kenneth
+ * 2026-12-07: «Det skal være mulig å endre reisetiden til forskjellige varianter etter
+ * brukerens eget behov»; mobil følger web, `ReiseKort.tsx` på web sender tid og
+ * `kategoriValg` alltid). Tomt valg (null) = forslaget fra kjøretid og terskel, som før;
+ * klassifiseringen står på firmaets kjøretid (w15b).
  */
 export function manuellReiseInput(
-  oppmote: OppmoteResultat,
+  _oppmote: OppmoteResultat,
   valg: ReiseKortManuellValg,
 ): Partial<ReiseKortManuellValg> {
-  if (oppmote.kilde !== "ikkeValgt") return {};
-  return { startTid: valg.startTid, sluttTid: valg.sluttTid, kategoriValg: valg.kategoriValg };
+  return {
+    startTid: valg.startTid,
+    sluttTid: valg.sluttTid,
+    kategoriValg: valg.kategoriValg,
+    ...(valg.fasteTider ? { fasteTider: true } : {}),
+  };
 }
 
 /** O22: kortet er i manuell modus (tidsfelt + blå hint). */
@@ -87,4 +96,20 @@ export function reiseKortRad(a: {
     tilTid: r.tilTid!,
     reiseSpor: r.spor!,
   };
+}
+
+/**
+ * Funn 1 + RETUR V1 (Kontrollør 2026-12-07): arbeideren har selv skrevet Start eller Slutt på en vanlig
+ * tur/retur — da festes tiden i Bekreft dag. Overføring, kontor og «uten oppmøtested» festes ikke her.
+ */
+export function reiseKortTidRettet(vanligTur: boolean, valg: Pick<ReiseKortManuellValg, "startTid" | "sluttTid">): boolean {
+  return vanligTur && (valg.startTid != null || valg.sluttTid != null);
+}
+
+/**
+ * Minuttene i resultatlinja «07:00–07:04 · N min kjøring» (ORDRE 2026-12-08): reisens lengde i
+ * feltene (`timer`), så de følger Antall og rettede tider. Urettet forslag: lik firmaets kjøretid.
+ */
+export function kjoreMinutterVist(r: Pick<ReiseKortResultat, "timer" | "kjoretidMin">): number {
+  return Math.round(r.timer * 60);
 }

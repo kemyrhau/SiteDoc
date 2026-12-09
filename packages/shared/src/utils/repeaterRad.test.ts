@@ -84,6 +84,13 @@ describe("flatUtOriginaler (RETUR M1)", () => {
     expect(ut.r.verdi[0]!.felter.b.vedlegg[0]).toEqual({ id: "v2", url: "u" });
   });
 
+  it("ny modell (url = originalUrl, A4): flates aldri — originalen er eneste fil, laget beholdes", () => {
+    const fv = { a: { vedlegg: [{ id: "v1", url: "file:///o.jpg", originalUrl: "file:///o.jpg", annotering: LAG }] } };
+    expect(flatUtOriginaler(fv, (u) => u === "file:///o.jpg")).toBe(fv);
+    const signert = { a: { vedlegg: [{ id: "v1", url: "/uploads/privat/o.jpg?exp=1&sig=x", originalUrl: "/uploads/privat/o.jpg", annotering: LAG }] } };
+    expect(flatUtOriginaler(signert, () => true)).toBe(signert);
+  });
+
   it("annen original: urørt (samme referanse)", () => {
     const fv = { a: { vedlegg: [{ id: "v1", url: "u", originalUrl: "/uploads/privat/o.jpg", annotering: LAG }] } };
     expect(flatUtOriginaler(fv, (u) => u === "file:///o.jpg")).toBe(fv);

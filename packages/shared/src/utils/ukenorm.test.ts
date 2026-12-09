@@ -76,3 +76,16 @@ describe("beregnUkenorm", () => {
     expect(r.norm).toBe(45);
   });
 });
+
+// RETUR 2026-12-06, Kenneth ordrett: «nei. en uke kan ikke øke. men lørdag og søndag kan regnes som
+// vanlig dag dersom en eller to hverdag ikke er arbeidet.»
+describe("VAKTTEST 2026-12-06 (Kenneth: «en uke kan ikke øke»)", () => {
+  it("🔴 lørdag som arbeidsdag med 7,50 t gir ukenorm 37,50, ikke 45", async () => {
+    const { bestemDagtype, beregnDagensNorm } = await import("./dagNorm");
+    const dagens = (dato: string) =>
+      beregnDagensNorm({ dagtype: bestemDagtype(dato), dagsnorm: VINTER, helgNormer: { lordag: 7.5 } });
+    const r = beregnUkenorm("2026-01-05", dagens);
+    expect(r.perDag).toHaveLength(5);
+    expect(r.norm).toBe(37.5);
+  });
+});

@@ -43,6 +43,7 @@ export function RepeaterObjekt({
   verdi,
   onEndreVerdi,
   leseModus,
+  vedleggLaast,
   prosjektId,
   barneObjekter,
   radOppgaver,
@@ -297,6 +298,7 @@ export function RepeaterObjekt({
                       oppdaterFeltVerdi(radIndeks, barnObjekt.id, v)
                     }
                     leseModus={leseModus}
+                    vedleggLaast={vedleggLaast}
                     prosjektId={prosjektId}
                     feltNokkel={feltNokkel}
                     tillatteFaggruppeIder={tillatteFaggruppeIder}
@@ -319,7 +321,8 @@ export function RepeaterObjekt({
                   {(() => {
                     // Funn 6: deny-list per BARNEFELT-TYPE (text_field-barn beholder tilbehør).
                     const harData = !!feltVerdi.kommentar?.trim() || (feltVerdi.vedlegg?.length ?? 0) > 0;
-                    const tv = tilbehorVisning(barnObjekt.type, !!leseModus, harData);
+                    // Godkjent-lås gjelder også radfeltenes vedlegg (BLD-020, runde 39).
+                    const tv = tilbehorVisning(barnObjekt.type, !!leseModus || !!vedleggLaast, harData);
                     return tv.vis ? (
                       <FeltDokumentasjon
                         kommentar={feltVerdi.kommentar}

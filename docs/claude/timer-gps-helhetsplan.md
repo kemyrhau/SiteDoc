@@ -321,8 +321,9 @@ er kjernen; spec-en har skjerm, klikktelling, arkitektur, tester, **ORDRE-tekst 
   forslaget vises som ett kort pr. segment, arbeideren retter prosjekt · byggeplass · tider · pause (rettedybde B)
   og bekrefter. **2 klikk** fra «Slutt dag» til rader (P4). **Dagen forblir åpen hvis han avbryter**
   (Kenneth-vedtak 2026-10-01, valg A). Dagens `Alert` fjernes — skjermen *er* bekreftelsen.
-  **A4 vedtatt (Kenneth 2026-11-07, «behold»):** alle datoer sendt → lesemodus, ingen rader, dagen står `paagaar` (H7,
-  `bekreft-dag.tsx:296`); serveren avviser vareforbruk på sendt sedel (ORDRE 33, sikkerhet.md § 8m).
+  **A4, rettet av R33-P (Kenneth 2026-12-03):** alle datoer sendt → lesemodus + [Gjenåpne og lagre timene]; nekter
+  serveren, velger arbeideren [Vent på retur] (dagen står `paagaar`) eller [Avslutt uten timer]. «Start dag» på sendt
+  dato spør først (`apps/mobile/src/utils/sendtDag.ts`); serveren avviser vareforbruk på sendt sedel (ORDRE 33, sikkerhet.md § 8m).
 - 🟢 **G1-konflikten (H26) lukket av L3-A** (anvend bak Bekreft; G1-ordlyden står i `useArbeidsdag.ts`). Avgjort i spec § 5: dagens `anvendDagsforslag` rett etter «Slutt dag» er et brudd
   i form (ingen port) men dempet i virkning (`draft` + manuell sending). `anvend` flyttes bak «Bekreft» i **L3-A**;
   ingen tilbakerulling. ~~«Tilstedeværelse ≠ arbeidstid» står~~ — erstattet av **Kenneth-vedtak 2026-11-15 (17)**: målte
@@ -377,8 +378,10 @@ bekreftelsessteget finnes, brytes G1.
   `userId, dato`, aldri hatt projectId) → **Varelager og Maskin ikke berørt** (modul-sjekk i spec § 6).
 - ⚠️ **Overlapp-regelen består:** to prosjekter må ha adskilte klokkevinduer. Samme byggeplass to ganger på rad
   slås sammen. **«To steder samtidig» er ikke uttrykkbart, og det er trolig riktig.**
-- 🔴 **Persondata-gjerde som lag 4 gjør synligere:** `hentTilAttestering` viser rader på tvers av prosjekt for
-  prosjektadmin når én sedel spenner flere prosjekter (meldt, ikke fikset). Lukkes i **L4-C**, før L4-B.
+- ✅ **Hele dagen i attesteringen er riktig, ikke et gjerde:** prosjektlederen ser alle radene på sedelen, også andre
+  prosjekters, innen arbeiderens firma. Kenneth 2026-12-06: «dette er ok. prosjektlederen er i samme firma som arbeidstaker og attestering av arbeideresn timer må sess i sin helhet.» Firma-grensen
+  holder (`attesteringsOmfang`, `attesteringsFirmaer` i `apps/api/src/routes/timer/dagsseddel.ts`). Ingenting lukkes i
+  L4-C (`vedtak-timer-web.md` § Dagsvisningen pkt 8).
 
 ### LAG 5 — Sjåføren
 

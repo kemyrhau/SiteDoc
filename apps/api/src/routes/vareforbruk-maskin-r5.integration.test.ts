@@ -7,6 +7,39 @@ import { prismaVarelager } from "@sitedoc/db-varelager";
 import { dagsseddelRouter } from "./timer/dagsseddel";
 import { vareforbrukRouter } from "./vareforbruk";
 
+// Kenneth 2026-12-06 («-> krev beskrivelse» · vare uten timerad: «nei» · «ja/nei -> flytt varen
+// først»): i dagskort-firma avvises det som før gikk; vakter ment for prosjektkort måles der.
+async function iProsjektkortFirma<T>(org: string, fn: () => Promise<T>): Promise<T> {
+  const foer = await prisma.organizationSetting.findUnique({ where: { organizationId: org } });
+  await prisma.organizationSetting.upsert({
+    where: { organizationId: org },
+    create: { organizationId: org, timerRegistreringsmodus: "prosjektkort" },
+    update: { timerRegistreringsmodus: "prosjektkort" },
+  });
+  try {
+    return await fn();
+  } finally {
+    if (foer) {
+      await prisma.organizationSetting.update({
+        where: { organizationId: org },
+        data: { timerRegistreringsmodus: foer.timerRegistreringsmodus },
+      });
+    } else {
+      await prisma.organizationSetting.deleteMany({ where: { organizationId: org } });
+    }
+  }
+}
+/** i18n-nøkkelen en avvisning bærer (`nokkelFeil`), eller null når kallet gikk. */
+async function feilNokkelAv(p: Promise<unknown>): Promise<string | null> {
+  try {
+    await p;
+    return null;
+  } catch (e) {
+    return (e as { cause?: { feilNokkel?: string } }).cause?.feilNokkel ?? "ukjent";
+  }
+}
+
+
 /**
  * Runde 5 timer (Kenneth 2026-11-27, vedtak A): «varer tilhører denne maskinen, men det kan
  * jeg ikke se». `vareforbruk.opprett` tar `sheetMachineId` (maskinraden varen er ført fra i
@@ -250,10 +283,17 @@ describe("VAKTTEST 2026-11-27 (Kenneth: Godkjent steg 1–4 i testpanelet, runde
     expect(await lagretMaskin(v.id)).toBeNull();
   });
 
-  it("uten gyldig timerad (ingen sheetTimerId) → null, varen lagret", async () => {
+  it("dagskort-firma: uten gyldig timerad (ingen sheetTimerId) → avvist med `vareforbruk.timeradPaakrevd`", async () => {
+    const o = await oppsett();
+    expect(await feilNokkelAv(opprett(o, { sheetTimerId: null }))).toBe("vareforbruk.timeradPaakrevd");
+  });
+
+  it("prosjektkort-firma: uten gyldig timerad (ingen sheetTimerId) → null, varen lagret", async () => {
+   await iProsjektkortFirma(ORG, async () => {
     const o = await oppsett();
     const v = await opprett(o, { sheetTimerId: null });
     expect(await lagretMaskin(v.id)).toBeNull();
+   });
   });
 
   it("ukjent maskin-id → null, varen lagret", async () => {

@@ -163,7 +163,9 @@ const DAGSKORT_SEKSJONER = [
 ];
 const inputTagg = (kilde: string, kjennetegn: string) => {
   const i = kilde.indexOf(kjennetegn);
-  return i < 0 ? "" : kilde.slice(kilde.lastIndexOf("<TextInput", i), kilde.indexOf("/>", i));
+  // R33-T RETUR: tekstfelt med egen tastaturlinje er `<TastaturTekstInput` — taggen starter ved nærmeste.
+  const start = Math.max(kilde.lastIndexOf("<TextInput", i), kilde.lastIndexOf("<TastaturTekstInput", i));
+  return i < 0 ? "" : kilde.slice(start, kilde.indexOf("/>", i));
 };
 
 describe("ORDRE 37 — varesøket over tastaturet", () => {
@@ -219,8 +221,11 @@ describe("ORDRE 37 — varesøket over tastaturet", () => {
 // 2026-11-16 TILLEGG (33) pkt 4.2 (F6, Kenneth: «vise nå, opprette senere»):
 // + `View Text Text Text` etter prosjektgruppene — lese-gruppa «Fravær» for rader
 // uten prosjekt (før: de falt på sedelens prosjekt). Ingen annen tagg er endret.
+// 2026-12-04 F3 (ORDRE F1–F6 MOBIL: «én knapp i stedet for to kopier»): den
+// inline gjenåpne-kopien (`Pressable RotateCcw Text Text` ×2) er byttet til
+// `<GjenaapneKnapp>` (`timer-detalj/GjenaapneKnapp.tsx`). Ingen annen tagg er endret.
 const DAGSKORT_TAGG_HASH =
-  "93ce2b3d25110b2caeead7b8355023f0f255ea74559f485b7ad12e03a2c089f9";
+  "90cff61581ddebb3431c861c4fa6124ca108323d3d1dc150479d47644315dc03";
 
 function jsxTagger(kilde: string): string {
   const uten = kilde.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
@@ -268,8 +273,17 @@ describe("ORDRE 35 — prosjektkortet er flyttet ut av dagskortet", () => {
 });
 
 // ORDRE 36a — påkrevd «Hva gjorde du i dag?» bor KUN i Bekreft dag.
+// Unntak (Kenneth 2026-12-06: «Web og server krever ikke beskrivelse i dagskort-modus, mens telefonen
+// gjør det. -> krev beskrivelse»): dagskortets «Send» har egen sperre — feilnøkkelen
+// `timer.feil.manglerBeskrivelseSend` og shared `dagskortRaderSomManglerBeskrivelse` (via
+// `dagskortRaderUtenTekst`). Prosjektkortets og Bekreft dags sperrer står fortsatt utenfor.
 describe("ORDRE 36a — beskrivelsessperren rører ikke dagskortet", () => {
-  it.each(["manglerBeskrivelse", "beskrivelsePerProsjekt", "beskrivelsePerKort", "kortMedArbeid", "BekreftDagBeskrivelse", "sisteBeskrivelser"])(
+  it("dagskortets egen sperre (2026-12-06) er den eneste «manglerBeskrivelse»-forekomsten", () => {
+    expect(DAGSKORT.match(/manglerBeskrivelse/g)).toEqual(["manglerBeskrivelse"]);
+    expect(DAGSKORT).toContain('t("timer.feil.manglerBeskrivelseSend"');
+    expect(DAGSKORT).toContain("dagskortRaderUtenTekst(");
+  });
+  it.each(["beskrivelsePerProsjekt", "beskrivelsePerKort", "kortMedArbeid", "BekreftDagBeskrivelse", "sisteBeskrivelser"])(
     "🔴 dagskortet inneholder ikke «%s»",
     (navn) => {
       expect(DAGSKORT).not.toContain(navn);
@@ -307,7 +321,7 @@ describe("ORDRE 36b — rad-modalenes nye props rører ikke dagskortet", () => {
     }
   });
 
-  it.each(["handlinger", "fokusBeskrivelse", "RadHandlinger", "ProsjektkortDagsoversikt"])(
+  it.each(["handlinger", "fokusBeskrivelse", "RadHandlinger", "ProsjektkortDagsoversikt", "lesemodus", "LinjeMerke"])(
     "🔴 dagskortet og ProsjektGruppe inneholder ikke «%s»",
     (navn) => {
       expect(DAGSKORT).not.toContain(navn);
@@ -319,10 +333,12 @@ describe("ORDRE 36b — rad-modalenes nye props rører ikke dagskortet", () => {
     expect(TIMER_SEKSJON).toContain("fokusBeskrivelse = false,");
     expect(TIMER_SEKSJON).toContain("handlinger?: RadHandlingerProps;");
     expect(MASKIN).toContain("handlinger?: RadHandlingerProps;");
-    // RadHandlinger rendres kun når handlinger er sendt.
+    // RadHandlinger rendres kun når handlinger er sendt. M2: lesemodus er av som standard
+    // (dagskortet sender den aldri), så standarden er uendret.
     for (const kilde of [TIMER_SEKSJON, MASKIN]) {
       expect(kilde.match(/<RadHandlinger/g)?.length).toBe(1);
-      expect(kilde).toContain("{handlinger && <RadHandlinger handlinger={handlinger} />}");
+      expect(kilde).toContain("lesemodus = false,");
+      expect(kilde).toContain("{handlinger && !lesemodus && <RadHandlinger handlinger={handlinger} />}");
     }
   });
 
@@ -409,7 +425,10 @@ describe("ORDRE (28) — rad-vinduet og velgeren", () => {
     const i = flat.indexOf("forhaandsvalgNyRad({");
     expect(i).toBeGreaterThan(0);
     expect(flat.slice(flat.lastIndexOf("if (", i), i)).toContain("if (kortModus) {");
-    expect(flat).toContain("return { lonnsartId: forrigeValg, aktivitetId: sisteRad?.aktivitetId ?? defaultAktivitetId ?? \"\", };");
+    // R33-T (Kenneth 2026-12-03, «ny rad får firmaets standard, som på web»): dagskort-modus
+    // arver ikke lenger forrige rads lønnsart — bestilt endring, ikke lekkasje fra prosjektkortet.
+    expect(flat).toContain("return { lonnsartId: firmaDefaultLonnsartId, aktivitetId: sisteRad?.aktivitetId ?? defaultAktivitetId ?? \"\", };");
+    expect(flat).not.toContain("forrigeValg");
   });
   it("🔴 F-L2: velgeren filtrerer på firma, og rad-vinduet og «Del opp» sender firmaet", () => {
     expect(flat).toContain("filtrerVelgerLonnsarter( db.select().from(lonnsartLocal).where(eq(lonnsartLocal.aktiv, true)).all(), organizationId, )");

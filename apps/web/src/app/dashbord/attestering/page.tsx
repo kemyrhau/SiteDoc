@@ -175,9 +175,12 @@ export default function AttesteringSide() {
   const [returnerId, setReturnerId] = useState<string | null>(null);
   // T7-5e: fane-toggle mellom venter på attestering ("sent") og attestert
   // ("accepted"). Attestert-fanen er read-only — knapper og redigering skjult.
-  const [aktivFane, setAktivFane] = useState<"sent" | "accepted">(() =>
-    searchParams.get("fane") === "accepted" ? "accepted" : "sent",
-  );
+  // R33-R (Kenneth 2026-12-03 «Ja, egen gruppe «Til retting»»): tredje fane "returned" —
+  // dager returnert til arbeideren og ikke sendt på nytt. Skrivebeskyttet som «Attestert».
+  const [aktivFane, setAktivFane] = useState<"sent" | "accepted" | "returned">(() => {
+    const f = searchParams.get("fane");
+    return f === "accepted" || f === "returned" ? f : "sent";
+  });
 
   // Speil visning/uke/fane til URL-en (router.replace — ikke history-push, ikke back).
   // Én retning: state → URL. Init-lesingen skjer i useState over, så ingen løkke.
@@ -238,6 +241,16 @@ export default function AttesteringSide() {
       },
       { enabled: !!orgId && kanAttestere },
     );
+  const { data: returnedRaderRaw, isLoading: returnedLaster } =
+    trpc.timer.dagsseddel.hentTilAttesteringFirma.useQuery(
+      {
+        organizationId: orgId!,
+        fraOgMed: isoDato(ukestart),
+        tilOgMed: isoDato(ukeslutt),
+        status: "returned",
+      },
+      { enabled: !!orgId && kanAttestere },
+    );
   // SL2 (vedtak-timer-web § Slettet og korrigert punkt 1–2, L2): hendelsene i uka gir tallet i
   // lenken «Slettet og korrigert (N)» og merket «N slettet» pr. dag. Selve visningen er egen side;
   // attesteringskortet viser ingen slettede linjer.
@@ -279,9 +292,12 @@ export default function AttesteringSide() {
   );
   const sentRader = useMemo(() => (sentRaderRaw ?? []) as unknown as AttesteringRad[], [sentRaderRaw]);
   const acceptedRader = useMemo(() => (acceptedRaderRaw ?? []) as unknown as AttesteringRad[], [acceptedRaderRaw]);
-  const rader = aktivFane === "sent" ? sentRader : acceptedRader;
-  const isLoading = aktivFane === "sent" ? sentLaster : acceptedLaster;
-  const readOnly = aktivFane === "accepted";
+  const returnedRader = useMemo(() => (returnedRaderRaw ?? []) as unknown as AttesteringRad[], [returnedRaderRaw]);
+  const rader = aktivFane === "sent" ? sentRader : aktivFane === "accepted" ? acceptedRader : returnedRader;
+  const isLoading = aktivFane === "sent" ? sentLaster : aktivFane === "accepted" ? acceptedLaster : returnedLaster;
+  // «Til retting» har ingen handlinger: dagen er hos arbeideren. Handlingene på hele sedelen
+  // (`attester`/`returner`) sperrer `returned` på serveren; skjermen viser fanen skrivebeskyttet.
+  const readOnly = aktivFane !== "sent";
 
   // A4 (plan § 4.17 del B, B85): ukas regnestykke kommer fra serveren på hver sedel
   // (`uke`, mandag–søndag uten reise) — skjermen regner ikke uka selv (retter AM12).
@@ -464,11 +480,14 @@ export default function AttesteringSide() {
           <HjelpFane tittel={t("timer.attestering.tabell.hjelp.tittel")}>
             <p>{t("firma.timer.attesteringBeskrivelse")}</p>
             <p className="mt-2">{t("timer.attestering.hjelp.omfang")}</p>
+            <p className="mt-2">{t("timer.attestering.hjelp.tilRetting")}</p>
             <p className="mt-2">{t("timer.attestering.tabell.hjelp.struktur")}</p>
             <p className="mt-2">{t("timer.attestering.tabell.hjelp.dato")} {t("timer.attestering.tabell.hjelp.aar")}</p>
             <p className="mt-2">{t("timer.attestering.tabell.hjelp.handlinger")}</p>
             <p className="mt-2">{t("timer.attestering.tabell.hjelp.merker")}</p>
+            <p className="mt-2">{t("timer.attestering.tabell.hjelp.dagtype")}</p>
             <p className="mt-2">{t("timer.attestering.tabell.hjelp.retting")}</p>
+            <p className="mt-2">{t("timer.attestering.tabell.hjelp.retur")}</p>
             <p className="mt-2">{t("timer.attestering.tabell.hjelp.reise")}</p>
             <p className="mt-2">{t("timer.attestering.tabell.hjelp.registrering")}</p>
             <p className="mt-2">{t("timer.attestering.tabell.hjelp.verktoy")}</p>
@@ -481,50 +500,39 @@ export default function AttesteringSide() {
         </div>
       </SonetonetSidehode>
 
-      {/* T7-5e: Fane-toggle [Venter på attestering ●N] [Attestert ●M] */}
+      {/* T7-5e: Fane-toggle [Venter på attestering ●N] [Til retting ●K] [Attestert ●M] (R33-R) */}
       <div className="mb-4 flex gap-2 border-b border-gray-200">
-        <button
-          onClick={() => setAktivFane("sent")}
-          className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium transition-colors ${
-            aktivFane === "sent"
-              ? "border-blue-600 text-blue-700"
-              : "border-transparent text-gray-500 hover:text-gray-700"
-          }`}
-        >
-          {t("timer.attestering.fane.venter")}
-          {sentRader.length > 0 && (
-            <span
-              className={`ml-2 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-xs font-semibold ${
-                aktivFane === "sent"
-                  ? "bg-blue-100 text-blue-700"
-                  : "bg-gray-100 text-gray-600"
-              }`}
-            >
-              {sentRader.length}
-            </span>
-          )}
-        </button>
-        <button
-          onClick={() => setAktivFane("accepted")}
-          className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium transition-colors ${
-            aktivFane === "accepted"
-              ? "border-blue-600 text-blue-700"
-              : "border-transparent text-gray-500 hover:text-gray-700"
-          }`}
-        >
-          {t("timer.attestering.fane.attestert")}
-          {acceptedRader.length > 0 && (
-            <span
-              className={`ml-2 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-xs font-semibold ${
-                aktivFane === "accepted"
-                  ? "bg-blue-100 text-blue-700"
-                  : "bg-gray-100 text-gray-600"
-              }`}
-            >
-              {acceptedRader.length}
-            </span>
-          )}
-        </button>
+        {(
+          [
+            { fane: "sent", tekst: t("timer.attestering.fane.venter"), antall: sentRader.length },
+            { fane: "returned", tekst: t("timer.attestering.fane.tilRetting"), antall: returnedRader.length },
+            { fane: "accepted", tekst: t("timer.attestering.fane.attestert"), antall: acceptedRader.length },
+          ] as const
+        ).map((f) => (
+          <button
+            key={f.fane}
+            data-fane={f.fane}
+            onClick={() => setAktivFane(f.fane)}
+            className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium transition-colors ${
+              aktivFane === f.fane
+                ? "border-blue-600 text-blue-700"
+                : "border-transparent text-gray-500 hover:text-gray-700"
+            }`}
+          >
+            {f.tekst}
+            {f.antall > 0 && (
+              <span
+                className={`ml-2 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-xs font-semibold ${
+                  aktivFane === f.fane
+                    ? "bg-blue-100 text-blue-700"
+                    : "bg-gray-100 text-gray-600"
+                }`}
+              >
+                {f.antall}
+              </span>
+            )}
+          </button>
+        ))}
       </div>
 
       {isLoading ? (
@@ -609,7 +617,7 @@ function ReturnerDialog({
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <p className="text-sm text-gray-600">
-          {t("timer.attestering.returnerBeskrivelse")}
+          {t("timer.attestering.returnerDagBeskrivelse")}
         </p>
         <div>
           <label className="mb-1 block text-sm font-medium text-gray-700">
@@ -636,7 +644,7 @@ function ReturnerDialog({
           >
             {returner.isPending
               ? t("handling.lagrer")
-              : t("timer.attestering.returner")}
+              : t("timer.attestering.returnerDag")}
           </Button>
         </div>
       </form>

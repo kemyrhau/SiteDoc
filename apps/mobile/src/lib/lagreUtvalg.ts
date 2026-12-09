@@ -7,7 +7,7 @@
 // den delte skrive-vei-vaksinen `raaVedleggIData` (samme som web), så også rader som alt er forgiftet
 // i SQLite leges ved neste lagring. Diffen mot basis normaliseres på begge sider, så en signert
 // basis mot rå data ikke gjør et uendret felt «dirty».
-import { raaVedleggIData, utelatFeltMedLokaleVedlegg } from "@sitedoc/shared";
+import { raaVedleggIData, utelatFeltMedLokaleVedlegg, vedleggIder } from "@sitedoc/shared";
 import type { FeltVerdi } from "../hooks/useSjekklisteSkjema";
 
 type Felt = Record<string, FeltVerdi>;
@@ -21,10 +21,23 @@ function norm(fv: FeltVerdi | undefined): string {
 /**
  * `data`: alle felt, rensede — skrives til SQLite og avanserer basis.
  * `sendes`: bare felt som avviker fra basis, uten felt med lokale vedlegg (de skal aldri til serveren).
+ * `kjenteIder` (vedlegg-basisen pr. felt): et felt der et kjent vedlegg mangler lokalt, sendes også
+ * når det ellers er likt basis — bildet kom til serveren via køens `settVedleggUrl` og ble slettet
+ * før feltet ble sendt. Uten dette nådde slettingen aldri serveren (runde 40 RETUR 2, 2026-12-05).
  */
-export function lagreUtvalg(feltVerdier: Felt, basis: Felt): { data: Felt; sendes: Felt } {
+export function lagreUtvalg(
+  feltVerdier: Felt,
+  basis: Felt,
+  kjenteIder?: Readonly<Record<string, readonly string[]>>,
+): { data: Felt; sendes: Felt } {
   const data = raaVedleggIData(feltVerdier) as Felt;
-  const dirty = Object.keys(data).filter((id) => norm(data[id]) !== norm(basis[id]));
+  const manglerKjent = (id: string) => {
+    const kjente = kjenteIder?.[id] ?? [];
+    if (kjente.length === 0) return false;
+    const lokale = vedleggIder(data[id]);
+    return kjente.some((v) => !lokale.includes(v));
+  };
+  const dirty = Object.keys(data).filter((id) => norm(data[id]) !== norm(basis[id]) || manglerKjent(id));
   const sendes = utelatFeltMedLokaleVedlegg(Object.fromEntries(dirty.map((id) => [id, data[id]!]))) as Felt;
   return { data, sendes };
 }

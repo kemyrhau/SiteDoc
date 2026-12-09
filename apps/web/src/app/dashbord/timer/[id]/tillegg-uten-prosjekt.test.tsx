@@ -112,17 +112,17 @@ const UTEN = { ...DAG7_SEDEL.tillegg[0]!, projectId: null, utenProsjekt: true, b
 afterEach(cleanup);
 
 describe("VAKTTEST 2026-11-29 (Kenneth: «direkte valg, som for reise») — typen «Ingen» i dagskortets vindu", () => {
-  it("nytt tillegg: står uten prosjekt, uten byggeplass og timerad; sendes uten prosjekt", () => {
+  // Omskrevet med hjemmel 2026-12-06 (Kenneth: «kurs er også en timerad» · «ja»: «Hvert tillegg står
+  // på en timerad»): uten timerad uten prosjekt på dagen sier vinduet hva som mangler, og Lagre sperres.
+  it("nytt tillegg: står uten prosjekt, uten byggeplass; uten kurs/reise uten prosjekt sperres Lagre (2026-12-06)", () => {
     rendre();
     nyttTillegg();
     expect(prosjekt()!.value).toBe("");
     expect(within(dialog()).getByTestId("tillegg-uten-prosjekt").textContent).toBe("timer.tillegg.utenProsjektTekst");
-    expect(within(dialog()).queryByTestId("timerad-velger")).toBeNull();
-    expect(lagre().disabled).toBe(false);
+    expect(within(dialog()).getByTestId("timerad-pakrevd-ingen").textContent).toBe("timer.tillegg.timeradPaakrevdUtenProsjekt");
+    expect(lagre().disabled).toBe(true);
     fireEvent.click(lagre());
-    expect(kall("tilfoyTilleggRad")).toMatchObject({ projectId: null, utenProsjekt: true, tilleggId: "ti1", fraDagskort: true });
-    expect(kall("tilfoyTilleggRad")).not.toHaveProperty("byggeplassId");
-    expect(kall("tilfoyTilleggRad")).not.toHaveProperty("sheetTimerId");
+    expect(kall("tilfoyTilleggRad")).toBeUndefined();
   });
 
   it("nytt tillegg: velges et prosjekt, kommer byggeplass og timerad tilbake og prosjektet sendes", () => {
@@ -136,22 +136,29 @@ describe("VAKTTEST 2026-11-29 (Kenneth: «direkte valg, som for reise») — typ
     expect(kall("tilfoyTilleggRad")).not.toHaveProperty("utenProsjekt");
   });
 
-  it("redigering: et tillegg med prosjekt settes uten prosjekt", () => {
-    rendre();
+  // Omskrevet med hjemmel 2026-12-06: uten prosjekt velges kursreisen (KØ V5). 🟡 Kursraden venter
+  // på svar (GATE O3 punkt 2): dataene skiller ikke kurs fra ferie og sykdom.
+  it("redigering: et tillegg med prosjekt settes uten prosjekt, på kursreisen (2026-12-06)", () => {
+    rendreMedReise();
     redigerTillegg();
     expect(prosjekt()!.value).toBe("p1");
     fireEvent.change(prosjekt()!, { target: { value: "" } });
+    fireEvent.change(velger()!, { target: { value: "ru1" } });
     fireEvent.click(lagre());
-    expect(kall("oppdaterTilleggRad")).toMatchObject({ id: "t1", projectId: null, fraDagskort: true });
+    expect(kall("oppdaterTilleggRad")).toMatchObject({ id: "t1", projectId: null, fraDagskort: true, sheetTimerId: "ru1" });
   });
 
-  it("redigering: et tillegg uten prosjekt får et prosjekt", () => {
+  // Kenneth 2026-12-06: et tillegg som får prosjekt, føres mot en timerad i prosjektet.
+  it("redigering: et tillegg uten prosjekt får et prosjekt og en timerad (2026-12-06)", () => {
     rendre({ tillegg: [UTEN] });
     redigerTillegg();
     expect(prosjekt()!.value).toBe("");
     fireEvent.change(prosjekt()!, { target: { value: "p1" } });
+    expect(lagre().disabled).toBe(true);
+    const v = within(dialog()).getByTestId("timerad-velger") as HTMLSelectElement;
+    fireEvent.change(v, { target: { value: v.options[1]!.value } });
     fireEvent.click(lagre());
-    expect(kall("oppdaterTilleggRad")).toMatchObject({ id: "t1", projectId: "p1", byggeplassId: "b1", fraDagskort: true });
+    expect(kall("oppdaterTilleggRad")).toMatchObject({ id: "t1", projectId: "p1", fraDagskort: true, sheetTimerId: v.options[1]!.value });
   });
 
   it("redigering uten prosjektbytte sender ikke prosjektet", () => {
@@ -220,6 +227,9 @@ describe("VAKTTEST 2026-11-29 — negativkontroll: «Prosjekt»-typen og prosjek
     expect(lagre().disabled).toBe(false); // står som lagret — ingen endring av prosjektet
     expect(Array.from(prosjekt()!.options).map((o) => o.value)).toContain("");
     fireEvent.change(prosjekt()!, { target: { value: "p1" } });
+    // Kenneth 2026-12-06: med prosjekt kreves også en timerad.
+    const v = within(dialog()).getByTestId("timerad-velger") as HTMLSelectElement;
+    fireEvent.change(v, { target: { value: v.options[1]!.value } });
     fireEvent.click(lagre());
     expect(kall("oppdaterTilleggRad")).toMatchObject({ projectId: "p1" });
   });
@@ -278,14 +288,27 @@ const velger = () => within(dialog()).queryByTestId("timerad-velger") as HTMLSel
 const valg = () => Array.from(velger()!.querySelectorAll("option")).map((o) => o.value);
 
 describe("VAKTTEST 2026-11-30 (Kenneth: «b») — KØ V5: «Valgfritt»-tillegg uten prosjekt kobles til reisen", () => {
-  it("nytt tillegg uten prosjekt: velgeren viser bare reisen uten prosjekt (ikke fravær), «Ingen timerad» er forvalgt", () => {
+  // Omskrevet med hjemmel 2026-12-06 (Kenneth: «kost -> ingen timerad -> skal ikke være lov» · «ja»):
+  // velgeren viser kursreisen; «Ingen timerad» finnes ikke lenger, kursreisen er forvalgt. Fraværet
+  // (fr1) vises ikke — 🟡 kursraden venter på svar (GATE O3 punkt 2).
+  it("nytt tillegg uten prosjekt: velgeren viser kursreisen, ikke fraværet, og den er forvalgt (2026-12-06)", () => {
     rendreMedReise();
     nyttTillegg();
     expect(prosjekt()!.value).toBe("");
     expect(valg()).toEqual(["", "ru1"]);
-    expect(velger()!.value).toBe("");
+    expect(velger()!.options[0]!.textContent).toBe("timer.vare.velgTimerad");
+    expect(velger()!.value).toBe("ru1");
     fireEvent.click(lagre());
-    expect(kall("tilfoyTilleggRad")).toMatchObject({ projectId: null, utenProsjekt: true, sheetTimerId: null });
+    expect(kall("tilfoyTilleggRad")).toMatchObject({ projectId: null, utenProsjekt: true, sheetTimerId: velger()!.value });
+  });
+
+  it("VAKTTEST 2026-12-06: kost uten rad — «Velg timerad» sperrer Lagre", () => {
+    rendreMedReise();
+    nyttTillegg();
+    fireEvent.change(velger()!, { target: { value: "" } });
+    expect(lagre().disabled).toBe(true);
+    fireEvent.click(lagre());
+    expect(kall("tilfoyTilleggRad")).toBeUndefined();
   });
 
   it("valgt reise sendes som timerad", () => {
@@ -303,5 +326,42 @@ describe("VAKTTEST 2026-11-30 (Kenneth: «b») — KØ V5: «Valgfritt»-tillegg
     fireEvent.click(lagre());
     expect(kall("oppdaterTilleggRad")).toMatchObject({ sheetTimerId: "ru1" });
     expect(kall("oppdaterTilleggRad")).not.toHaveProperty("projectId");
+  });
+});
+
+describe("VAKTTEST 2026-12-06 (Kenneth: «På en kursdag står kost og losji på kursraden eller på kursreisen, begge uten prosjekt») — «Legg til» på «Uten prosjekt»", () => {
+  // Gruppen «Uten prosjekt» åpner velgeren med prosjekt null. Før: tom tilleggsliste (RETUR 4 R9),
+  // bare utlegg — kost og losji kunne ikke føres på kursreisen. Nå: tillegg med prosjektkrav «ingen».
+  const leggTilUten = () => {
+    const knapper = screen.queryAllByRole("button", { name: /timer.detalj.leggTil/ });
+    fireEvent.click(knapper[knapper.length - 1]!);
+  };
+  function rendreMedReiseOgTyper() {
+    rendre({ medProsjektType: true });
+    cleanup();
+    h.data = {
+      ...h.data,
+      "timer.dagsseddel.hentMedId": { ...(h.data["timer.dagsseddel.hentMedId"] as Rad), timer: [...DAG7_SEDEL.timer, RU, FR] },
+    };
+    return render(<Side />);
+  }
+
+  it("menyen viser «Ingen»-tillegget, ikke «Prosjekt»-typen, og det lagres på kursreisen uten prosjekt", () => {
+    rendreMedReiseOgTyper();
+    leggTilUten();
+    expect(within(dialog()).queryByText("Smusstillegg")).not.toBeNull();
+    expect(within(dialog()).queryByText("Diett")).toBeNull();
+    fireEvent.click(within(dialog()).getByText("Smusstillegg"));
+    expect(prosjekt()!.value).toBe("");
+    expect(velger()!.value).toBe("ru1");
+    fireEvent.click(lagre());
+    expect(kall("tilfoyTilleggRad")).toMatchObject({ projectId: null, utenProsjekt: true, sheetTimerId: "ru1" });
+  });
+
+  it("negativkontroll: «Legg til» på prosjektgruppen viser fortsatt begge typene", () => {
+    rendreMedReiseOgTyper();
+    fireEvent.click(screen.queryAllByRole("button", { name: /timer.detalj.leggTil/ })[0]!);
+    expect(within(dialog()).queryByText("Smusstillegg")).not.toBeNull();
+    expect(within(dialog()).queryByText("Diett")).not.toBeNull();
   });
 });

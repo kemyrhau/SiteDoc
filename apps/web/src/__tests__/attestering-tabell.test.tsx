@@ -191,7 +191,7 @@ describe("T44 — ingenting attestanten trenger ligger bare i title eller bak ho
   it("w10a (A2): ✓ og ↩ er synlige knapper på dagsraden; linja har ingen knapper, og sperren står som tekst", () => {
     const { container, getAllByText } = vis([sedel({ id: "sperret" })]);
     const d = dagsrad(container);
-    for (const navn of ["timer.attestering.tabell.attesterDagen", "timer.attestering.returner"]) {
+    for (const navn of ["timer.attestering.tabell.attesterDagen", "timer.attestering.returnerDag"]) {
       expect(within(d).getByRole("button", { name: navn }).className).not.toMatch(/opacity-0|invisible|hidden|group-hover/);
     }
     expect(within(linje(container, "sperret:timer:t1")).queryAllByRole("button")).toHaveLength(0);
@@ -910,7 +910,7 @@ describe("w5b — dagsvisningen, alternativ A", () => {
     expect(dag!.textContent).not.toContain("antallJobber");
     expect(dag!.textContent).toContain("7,50");
     expect(within(dag!).getByRole("button", { name: "timer.attestering.tabell.attesterDagen" })).toBeTruthy();
-    expect(within(dag!).getByRole("button", { name: "timer.attestering.returner" })).toBeTruthy();
+    expect(within(dag!).getByRole("button", { name: "timer.attestering.returnerDag" })).toBeTruthy();
     // Dagsummen nederst er borte, og jobbens ✓ ↩ står ikke som egne knapper (dagens dekker dem).
     expect(container.textContent).not.toMatch(/tabell\.dagsum/);
     expect(container.querySelectorAll('[aria-label="timer.attestering.tabell.attesterKort"]')).toHaveLength(0);
@@ -938,7 +938,8 @@ describe("w5b — dagsvisningen, alternativ A", () => {
     expect(jobb[1]!.textContent).not.toContain("SD-2");
     for (const j of jobb) {
       expect(within(j).getByRole("button", { name: "timer.attestering.tabell.attesterKort" })).toBeTruthy();
-      expect(within(j).getByRole("button", { name: "timer.attestering.tabell.returnerKort" })).toBeTruthy();
+      // R33-L del B: retur gjelder hele dagen — ↩ står på dagsraden, ikke på jobbraden.
+      expect(within(j).queryByRole("button", { name: "timer.attestering.returnerDag" })).toBeNull();
     }
     // Rekkefølgen: dagsrad, jobb A, linja på A, jobb B, linja på B.
     const rekke = Array.from(container.querySelectorAll("[data-rad], [data-linje]")).map((e) => e.getAttribute("data-rad") ?? e.getAttribute("data-linje"));
@@ -1251,7 +1252,8 @@ describe("w10a (A10) — reiseblokken får avkrysning og ✓ ↩ som en jobbrad"
     for (const j of jobb) {
       expect(within(j).getByRole("checkbox", { name: "timer.attestering.tabell.velgJobb" })).toBeTruthy();
       expect(within(j).getByRole("button", { name: "timer.attestering.tabell.attesterKort" })).toBeTruthy();
-      expect(within(j).getByRole("button", { name: "timer.attestering.tabell.returnerKort" })).toBeTruthy();
+      // R33-L del B: retur gjelder hele dagen — ↩ står på dagsraden, ikke på jobbraden.
+      expect(within(j).queryByRole("button", { name: "timer.attestering.returnerDag" })).toBeNull();
     }
     fireEvent.click(jobb[0]!);
     const panel = container.querySelector("[data-registrering]") as HTMLElement;
@@ -3053,5 +3055,32 @@ describe("runde 23 funn 4 — velgFlyttMaal med partner i et annet prosjekt", ()
 
   it("negativkontroll: uten par er bare kort på samme prosjekt mål (kC i p2 er ikke med)", () => {
     expect(velgFlyttMaal(kilde, dagens).map((m) => m.kortId)).toEqual(["kD"]);
+  });
+});
+
+describe("R33-L — en returnert dag har ingen gjenåpning (serveren avviser den)", () => {
+  // Kenneth 2026-12-03 «Godkjent, rett teksten og merge»; testpanel runde 37 steg 3 viste «Gjenåpne» på
+  // en returnert dag. `gjenaapneAttestering` krever `accepted`, `gjenaapneRader` `sent`/`accepted`.
+  const paaRetting = (status: string) =>
+    sedel({ id: "r1", status, timer: [timer("t1", { attestertStatus: "attestert" })] } as Partial<AttSedel>);
+
+  it("«Til retting» (skrivebeskyttet): ingen «Gjenåpne dagen» og ingen ↺", () => {
+    const { queryAllByRole } = visMed([paaRetting("returned")], { readOnly: true });
+    expect(queryAllByRole("button", { name: /gjenaapne/ })).toHaveLength(0);
+  });
+
+  it("prosjektattestant: ingen ↺ på en returnert dag", () => {
+    const { queryAllByRole } = visMed([paaRetting("returned")], { readOnly: true, prosjektKontekst: new Set(["pA"]) });
+    expect(queryAllByRole("button", { name: /gjenaapne/ })).toHaveLength(0);
+  });
+
+  it("negativkontroll: attestert dag (accepted) har fortsatt «Gjenåpne dagen»", () => {
+    const { getByRole } = visMed([paaRetting("accepted")], { readOnly: true });
+    expect(getByRole("button", { name: /gjenaapneDagen/ })).toBeTruthy();
+  });
+
+  it("negativkontroll: sendt dag har fortsatt ↺ på den attesterte jobben", () => {
+    const { getAllByRole } = visMed([paaRetting("sent")]);
+    expect(getAllByRole("button", { name: "timer.attestering.tabell.gjenaapneKort" }).length).toBeGreaterThan(0);
   });
 });

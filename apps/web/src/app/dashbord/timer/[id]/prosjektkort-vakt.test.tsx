@@ -55,6 +55,7 @@ vi.mock("@/lib/trpc", () => {
 
 import Side from "./page";
 import { dag7Data } from "./testdata-dag7";
+import { fjernSperreGrunn } from "@/components/timer/SperreGrunn";
 
 function rendre(modus: string | undefined) {
   h.data = dag7Data(modus);
@@ -63,7 +64,8 @@ function rendre(modus: string | undefined) {
 
 describe("VAKTTEST 2026-11-27 (Kenneth: «ok» pkt 1–3 + «merge runde 3 nå», runde 3) — Runde 3 — vakt: prosjektkort-modus er uendret", () => {
   it("dagen fra #7 i prosjektkort-modus gir samme markup som før runde 3", () => {
-    const html = rendre("prosjektkort");
+    // Omskrevet med hjemmel (Kenneth 2026-12-06: «dersom vi har begrensede valg på et timekort, da må vi forklare hva som mangler»): grunnlinjene (`SperreGrunn`) tas ut før sammenligningen — snapshotet står urørt.
+    const html = fjernSperreGrunn(rendre("prosjektkort"));
     // Fornuftssjekk: snapshotet er av prosjektkortet med innhold, ikke en tom side.
     expect(html).toContain("timer.prosjektkort.");
     expect(html).toContain("Skole");

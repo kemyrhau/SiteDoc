@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { Modal } from "@sitedoc/ui";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { finnMarkert } from "../Markering";
 import type { Runde } from "../schema";
 import { Testpanel } from "../Testpanel";
+import { minneLagring, renderPanel } from "./panelOppsett";
 
 /**
  * RETUR testpanel-modal (Kenneth 2026-11-27: «modalen deaktiverte testpanelet»).
@@ -43,6 +44,7 @@ const RUNDE: Runde = {
 };
 
 beforeEach(() => {
+  vi.stubGlobal("localStorage", minneLagring());
   vi.stubGlobal(
     "fetch",
     vi.fn(async () => new Response(JSON.stringify({ runde: RUNDE }))),
@@ -87,15 +89,12 @@ function Side({ onClose }: { onClose: () => void }) {
 
 async function vis() {
   const onClose = vi.fn();
-  render(
+  await renderPanel(
     <>
       <Side onClose={onClose} />
       <Testpanel />
     </>,
   );
-  await act(async () => {
-    await Promise.resolve();
-  });
   await screen.findByText("Reisevinduet");
   return { onClose };
 }

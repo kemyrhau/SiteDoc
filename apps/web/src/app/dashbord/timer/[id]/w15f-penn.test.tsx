@@ -6,7 +6,7 @@
  * byggeplass og underprosjekt sammen. Uendret prosjekt sender ikke `projectId`.
  */
 import type { ReactNode } from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DAG7_SEDEL, dag7Data } from "./testdata-dag7";
 
@@ -243,6 +243,8 @@ describe("w15f — pennen på reiselinja (del H pkt. 24)", () => {
     fireEvent.click(screen.getAllByTitle("timer.jobbSkjema.aapneVinduHint")[0]!);
     const d = screen.getByRole("dialog", { name: "timer.detalj.redigerTimerRad" });
     expect(prosjektFelt(d).disabled).toBe(true);
+    // Kenneth 2026-12-06 (grunnregel 7): det låste feltet sier hvorfor.
+    expect(within(d).getByTestId("prosjekt-laast").textContent).toBe("timer.sperre.prosjektKort");
   });
 
   // RETUR 4 R11 (Kenneth 2026-11-29: «Ja, alle tre» — en arbeidsrad skal kunne flyttes til et annet
@@ -260,6 +262,7 @@ describe("w15f — pennen på reiselinja (del H pkt. 24)", () => {
     rendre([ARBEID1], "dagskort");
     const d = pennenPaaArbeid();
     expect(prosjektFelt(d).disabled).toBe(false);
+    expect(within(d).queryByTestId("prosjekt-laast")).toBeNull();
     expect(Array.from(prosjektFelt(d).options).some((o) => o.value === "")).toBe(false);
     fireEvent.change(prosjektFelt(d), { target: { value: "p2" } });
     await lagre(d);
@@ -291,6 +294,7 @@ describe("w15f — pennen på reiselinja (del H pkt. 24)", () => {
     rendre([FRAVAER], "dagskort");
     const d = pennenPaaArbeid();
     expect(prosjektFelt(d).disabled).toBe(true);
+    expect(within(d).getByTestId("prosjekt-laast").textContent).toBe("timer.sperre.prosjektFravaer");
   });
 
   it("uendret prosjekt sender ikke projectId", async () => {

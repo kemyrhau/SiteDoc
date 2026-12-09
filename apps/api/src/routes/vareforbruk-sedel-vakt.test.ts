@@ -43,8 +43,16 @@ vi.mock("./timer/dagsseddel", async () => {
   return {
     krevAttestantNyLinje: vi.fn().mockRejectedValue(new TRPCError({ code: "FORBIDDEN", message: "Ingen attesteringsrett" })),
     loggLinjeLagtTil: vi.fn(),
+    // M1 RETUR 3: stengt-kort-vakta er dekket i m2-synk-integrasjonstesten; her er kortet åpent.
+    krevNyLinjeKortAapen: vi.fn(),
   };
 });
+// Vakten gjelder tilgang til sedelen, ikke timerad-kravet (Kenneth 2026-12-06 «nei» — dekket i
+// `dagskort-beskrivelse-vare.integration.test.ts`): firmaet regnes ikke som dagskort-firma her.
+vi.mock("../services/timer/vareTimerad", async (importActual) => ({
+  ...(await importActual<Record<string, unknown>>()),
+  erDagskortFirma: vi.fn().mockResolvedValue(false),
+}));
 vi.mock("../services/varelager/moduleGate", () => ({
   krevVarelagerAktivert: vi.fn(),
   erVarelagerAktivert: vi.fn(),

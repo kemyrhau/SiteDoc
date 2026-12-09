@@ -15,6 +15,9 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const findUnique = vi.fn();
 const findFirst = vi.fn();
+// H1a: kalenderradene for datoen (helligdag/halvdag/firma_fri) og firmaets helgenormer.
+const kalenderFindMany = vi.fn();
+const dagtypeNormFindMany = vi.fn();
 
 vi.mock("@sitedoc/db", () => ({
   prisma: {
@@ -23,6 +26,15 @@ vi.mock("@sitedoc/db", () => ({
     },
     arbeidstidsKalender: {
       findFirst: (...a: unknown[]) => findFirst(...a),
+      findMany: (...a: unknown[]) => kalenderFindMany(...a),
+    },
+  },
+}));
+
+vi.mock("@sitedoc/db-timer", () => ({
+  prismaTimer: {
+    dagtypeNorm: {
+      findMany: (...a: unknown[]) => dagtypeNormFindMany(...a),
     },
   },
 }));
@@ -63,6 +75,10 @@ function sommertid(
 beforeEach(() => {
   findUnique.mockReset();
   findFirst.mockReset();
+  kalenderFindMany.mockReset();
+  dagtypeNormFindMany.mockReset();
+  kalenderFindMany.mockResolvedValue([]);
+  dagtypeNormFindMany.mockResolvedValue([]);
 });
 
 describe("hentEffektivArbeidstid — karakterisering (før B6 v3)", () => {
@@ -175,5 +191,71 @@ describe("hentEffektivArbeidstid — B6 v3 normKilde (V16)", () => {
     const r = await hentEffektivArbeidstid(ORG, new Date("2026-01-15T12:00:00Z"));
     expect(r.pauseEtterTimer).toBe(5);
     expect(r.pauseReferanse).toBe("fastStart");
+  });
+});
+
+describe("H1a — dagtype og dagens norm (B79/B86)", () => {
+  const FAST_SETTING = { ...VINTER_SETTING, normKilde: "fast", dagsnorm: 7.5 };
+  // 2026-12-05 = lørdag, 2026-12-06 = søndag, 2026-12-07 = mandag.
+  it("🔴 firma uten rader: lørdag og søndag får norm 0, dagsnorm står uendret (FEILER hvis 7,5)", async () => {
+    findUnique.mockResolvedValue(FAST_SETTING);
+    sommertid(null, null);
+    const lor = await hentEffektivArbeidstid(ORG, new Date("2026-12-05T12:00:00Z"));
+    expect(lor.dagtype).toBe("lordag");
+    expect(lor.dagensNorm).toBe(0);
+    expect(lor.dagsnorm).toBe(7.5);
+    const son = await hentEffektivArbeidstid(ORG, new Date("2026-12-06T12:00:00Z"));
+    expect(son.dagtype).toBe("sondag");
+    expect(son.dagensNorm).toBe(0);
+  });
+
+  it("hverdag: dagens norm = dagsnorm", async () => {
+    findUnique.mockResolvedValue(FAST_SETTING);
+    sommertid(null, null);
+    const r = await hentEffektivArbeidstid(ORG, new Date("2026-12-07T12:00:00Z"));
+    expect(r.dagtype).toBe("hverdag");
+    expect(r.dagensNorm).toBe(7.5);
+  });
+
+  it("firmaet har lørdag som arbeidsdag: lørdag får firmaets norm, søndag fortsatt 0", async () => {
+    findUnique.mockResolvedValue(FAST_SETTING);
+    sommertid(null, null);
+    dagtypeNormFindMany.mockResolvedValue([{ dagtype: "lordag", norm: "5.00" }]);
+    const lor = await hentEffektivArbeidstid(ORG, new Date("2026-12-05T12:00:00Z"));
+    expect(lor.dagensNorm).toBe(5);
+    const son = await hentEffektivArbeidstid(ORG, new Date("2026-12-06T12:00:00Z"));
+    expect(son.dagensNorm).toBe(0);
+  });
+
+  it("helligdag på en hverdag → dagtype helligdag, norm 0", async () => {
+    findUnique.mockResolvedValue(FAST_SETTING);
+    sommertid(null, null);
+    kalenderFindMany.mockResolvedValue([{ type: "helligdag", timerOverstyr: null }]);
+    const r = await hentEffektivArbeidstid(ORG, new Date("2026-12-25T12:00:00Z"));
+    expect(r.dagtype).toBe("helligdag");
+    expect(r.dagensNorm).toBe(0);
+    expect(r.dagsnorm).toBe(7.5);
+  });
+
+  it("halvdag med timerOverstyr → timene på raden; firma-fri → 0", async () => {
+    findUnique.mockResolvedValue(FAST_SETTING);
+    sommertid(null, null);
+    kalenderFindMany.mockResolvedValue([{ type: "halvdag", timerOverstyr: "4.00" }]);
+    const h = await hentEffektivArbeidstid(ORG, new Date("2026-12-23T12:00:00Z"));
+    expect(h.dagensNorm).toBe(4);
+    kalenderFindMany.mockResolvedValue([{ type: "firma_fri", timerOverstyr: null }]);
+    const f = await hentEffektivArbeidstid(ORG, new Date("2026-12-28T12:00:00Z"));
+    expect(f.dagensNorm).toBe(0);
+  });
+
+  it("kalenderoppslaget er firma-isolert og bare aktive norm-typer", async () => {
+    findUnique.mockResolvedValue(FAST_SETTING);
+    sommertid(null, null);
+    await hentEffektivArbeidstid(ORG, new Date("2026-12-07T12:00:00Z"));
+    const where = kalenderFindMany.mock.calls[0]![0].where;
+    expect(where.organizationId).toBe(ORG);
+    expect(where.aktiv).toBe(true);
+    expect(where.type.in).toEqual(["helligdag", "halvdag", "firma_fri"]);
+    expect(dagtypeNormFindMany.mock.calls[0]![0].where).toEqual({ organizationId: ORG });
   });
 });

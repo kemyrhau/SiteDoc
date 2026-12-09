@@ -124,7 +124,8 @@ psql -U kennethmyrhaug -d sitedoc -c "SELECT email, can_login FROM users WHERE e
 
 ## 5. Hva localhost IKKE dekker
 
-- **Mobil.** Egen løype — se [simulator-opus-oppkobling.md](simulator-opus-oppkobling.md) (simulator) og [dev-login-agent.md](dev-login-agent.md) § localhost-port-forward (mobil mot api-test via SSH-tunnel).
+- **Mobil i simulator mot lokaltest (Kenneth-vedtak 2026-12-02, opphever «ingen simulator» 2026-10-08 for timer):** launch-konfig `lokaltest` (API :3001 med `ENABLE_DEV_LOGIN`) + `lokaltest-mobil` (Metro :8081, Expo Go 54) i `.claude/launch.json` (lokal, ikke sporet). Appen åpnes med `exp://localhost:8081` i simulatoren (iPhone 17 Pro); dev-login-knappene logger inn testbrukerne i `sitedoc_lokaltest`. Hemmeligheten er lokal (bare lokaltest) og står i launch-konfigen, fordi launch-prosessen ikke får lese filer agenten har skrevet (`Operation not permitted`). Turbo må kjøre `--env-mode=loose` og `PORT=3001` settes eksplisitt, ellers filtreres variablene bort eller API-et tar 3100. Ingen OTA, ingen EAS. Telefon trengs fortsatt for GPS/geofence og endelig godkjenning.
+- **Mobil mot api-test.** Egen løype — se [simulator-opus-oppkobling.md](simulator-opus-oppkobling.md) (simulator) og [dev-login-agent.md](dev-login-agent.md) § localhost-port-forward (mobil mot api-test via SSH-tunnel).
 - **AI-søk / dokumentleser.** pgvector-forbeholdet i § 3 → `ftd_document_*`-tabellene er tomme lokalt.
 - **Migreringer.** Lokal DB er en test-kopi; nye migreringer kommer ikke automatisk. Etter schema-endring: ny restore (§ 3), eller `prisma migrate deploy` mot lokal.
 - **Edge-lag.** Cloudflare/cloudflared, delt postgres-tilkoblingskvote og container-topologi finnes kun på server — se [infrastruktur.md](infrastruktur.md) + [DOCKER-NOTES.md](../../docker/DOCKER-NOTES.md).
@@ -191,6 +192,19 @@ Kenneth: «kan du nå finne en måte å jobbe på slik at jeg slipper dødtid me
 
 **Dekker ikke:** mobil (telefonen peker mot test), prod-oppsett, opplastede filer.
 
+### PDF-motoren lokalt (Kenneth 2026-12-06)
+
+Kenneth 2026-12-06: «ja, installer pdf motoren lokalt». Uten den gir «Last ned PDF» 500 (`getaddrinfo ENOTFOUND pdf-render`),
+fordi `PDF_URL` ellers er `http://pdf-render:3304` (`apps/api/src/services/pdf-render-klient.ts`). Oppsettet under er målt av
+testagenten 2026-12-06 (runde 42), uten endring i repo-filer eller `.env`:
+
+| Ting | Verdi |
+|------|-------|
+| **Tjenesten** | `docker/pdf-render` i lokaltest-treet: `npm install --no-package-lock` + `playwright install chromium` (playwright 1.49), start med `npm start` (`node server.mjs`). Lytter på port 3304; `/health` svarer |
+| **Web og API** | Begge prosessene startes med `PDF_URL=http://localhost:3304`. Arkiv-PDF-en rendres i web-prosessen (`/api/trpc/arkiv.rendr` på 3100) |
+| **Bilder i PDF-en** | Web-prosessen startes også med `UPLOADS_DIR=<lokaltest>/apps/api/uploads`. Uten den mangler alle vedlegg («MANGLENDE VEDLEGG»), fordi web ellers leser `apps/web/uploads`, som ikke finnes |
+| **Varighet** | Pakkene ligger i treet. Tjenesten og de to env-verdiene må settes på nytt når web/API eller maskinen startes på nytt; de står ikke i `.claude/launch.json` |
+
 ### Testpanel — strukturert testrunde nederst i lokal SiteDoc (Kenneth 2026-11-27)
 
 Kenneth 2026-11-27: «under vinduet til sitedoc lager vi et testvindu … Knappen neste er et signal på at jeg er klar å vurdere neste steg.» Merget 2026-11-27 (`d0edc410`).
@@ -199,8 +213,8 @@ Kenneth 2026-11-27: «under vinduet til sitedoc lager vi et testvindu … Knappe
 |------|-------|
 | **Vilkår** | `NODE_ENV=development` **og** `NEXT_PUBLIC_SITEDOC_TESTPANEL=1` (`apps/web/src/components/testpanel/TestpanelPort.tsx`). Prod-bygg: grenen er død kode, panel-chunken lages ikke; API-ruten svarer 404 (`apps/web/src/app/api/testpanel/route.ts`) |
 | **Mappe** | `SITEDOC_TESTPANEL_DIR` (server-env, i lokaltest-treets `apps/web/.env.local`) = `<hovedtre>/relay/testrunder`. `NEXT_PUBLIC_*` byttes inn ved start → start dev-serveren på nytt etter endring |
-| **Filer** | `aktiv.json` = `{ "fil": "<runde>.json" }` (kun `[a-z0-9-]+.json` i samme mappe). Runde-fila: `{ runde, hash, steg[], pause?, agentNaa? }`; steg: `nr, hvaTestes, handling, forventet, agentSa, agentVurdering (godkjent/avvik/null), status (klar/venter_agent/venter_kenneth/ferdig), kenneth { vurdering, merknad, forbedring, tid } \| null, markering? ({ tekst } \| { selektor } \| null), forbedringer? ([{ tekst, tid }]), startUrl? (sti i appen, `/…`, aldri `//` eller full URL), startMarkering? (som markering)`. Schema: `components/testpanel/schema.ts` (Zod). Panelets POST (`type`: `svar` / `pause` / `forbedring` / `start`) patcher rå JSON og bevarer alle andre felt, også felt utenfor schemaet (`lagring.ts`) |
-| **Plass** | Fast rute nederst (260 px, 32 px minimert). Mens den er montert krympes `body`, `.h-screen` og `.min-h-screen` med panelhøyden (`html[data-testpanel]`); sider med inline `100vh`/`100dvh` dekkes ikke. Et åpent SiteDoc-vindu (`dialog:modal`) får `bottom` = panelhøyden og `max-height` = plassen over panelet, så et høyt vindu ruller inni og Lagre ligger aldri bak panelet (Kenneth 2026-11-27: «modalen er så lang at den ligger bak testpanelet»; `BUNNMARG_CSS` i `Testpanel.tsx`, test `__tests__/testpanel-hoyde.test.tsx`). Overlegg som ikke er `<dialog>`, dekkes ikke. **Høydekontrakt:** panelet setter `--sitedoc-bunn-dekket` på `<html>` til sin synlige høyde i px (260/32, målt med ResizeObserver) og fjerner den når det avmonteres; brukes av `useFlytendeListe` (ordre 2026-11-29 T2; `Testpanel.tsx`, test `__tests__/testpanel-r13.test.tsx`) |
+| **Filer** | `aktiv.json` = `{ "fil": "<runde>.json" }` (kun `[a-z0-9-]+.json` i samme mappe). Runde-fila: `{ runde, hash, steg[], pause?, agentNaa?, fane? }` (`fane`: `[a-z0-9-]+`, agentens fanenøkkel — se **Fane** under); steg: `nr, hvaTestes, handling, forventet, agentSa, agentVurdering (godkjent/avvik/null), status (klar/venter_agent/venter_kenneth/ferdig), kenneth { vurdering, merknad, forbedring, tid } \| null, markering? ({ tekst } \| { selektor } \| null), forbedringer? ([{ tekst, tid }]), startUrl? (sti i appen, `/…`, aldri `//` eller full URL), startMarkering? (som markering), agentLogg? ([{ tekst, tid }])`. Schema: `components/testpanel/schema.ts` (Zod). Panelets POST (`type`: `svar` / `pause` / `forbedring` / `start`) patcher rå JSON og bevarer alle andre felt, også felt utenfor schemaet (`lagring.ts`) |
+| **Plass** | Fast rute nederst (260 px, 32 px minimert). Mens den er montert krympes `body`, `.h-screen` og `.min-h-screen` med panelhøyden (`html[data-testpanel]`); sider med inline `100vh`/`100dvh` dekkes ikke. Et åpent SiteDoc-vindu (`dialog:modal`) får `bottom` = panelhøyden og `max-height` = plassen over panelet, så et høyt vindu ruller inni og Lagre ligger aldri bak panelet (Kenneth 2026-11-27: «modalen er så lang at den ligger bak testpanelet»; `BUNNMARG_CSS` i `Testpanel.tsx`, test `__tests__/testpanel-hoyde.test.tsx`). Fullskjerm-overlegg med `fixed inset-0` (f.eks. bildevisningen) får også `bottom` = panelhøyden, så knapperaden ligger over panelet (runde 39 funn A; samme `BUNNMARG_CSS`, test i `testpanel-hoyde.test.tsx`). Andre overlegg dekkes ikke. **Høydekontrakt:** panelet setter `--sitedoc-bunn-dekket` på `<html>` til sin synlige høyde i px (260/32, målt med ResizeObserver) og fjerner den når det avmonteres; brukes av `useFlytendeListe` (ordre 2026-11-29 T2; `Testpanel.tsx`, test `__tests__/testpanel-r13.test.tsx`) |
 
 **Statusflyt pr. steg:** `klar` (panelet viser «venter på deg» og knappen **Start steg**; vurdering og Neste låst, merknad og forbedring åpne) → Kenneth trykker Start steg (POST `start`, kun aktivt steg og kun fra `klar`, ellers 409; `lagreStart` i `lagring.ts`) → `venter_agent` (panelet viser «Agenten kjører steget …», Godkjent/Avvik og Neste låst) → agenten fyller `agentSa` + `agentVurdering` og setter `venter_kenneth` → Kenneth velger Godkjent/Avvik, skriver merknad (påkrevd ved Avvik) og ev. forbedring (valgfri) → **Neste** (grå til kravene er oppfylt) lagrer `kenneth` og setter `ferdig` → agenten ser `ferdig` og tar neste steg. Aktivt steg = laveste `nr` som ikke er `ferdig`. Panelet poller hvert 500 ms.
 
@@ -219,12 +233,14 @@ Kenneth 2026-11-27: «under vinduet til sitedoc lager vi et testvindu … Knappe
 - **Lagre forbedring** kan brukes når som helst, også mens agenten kjører. Teksten legges i `steg.forbedringer[]`, og status endres ikke.
 - Det som står i forbedring-feltet når du trykker Neste, går som før til `kenneth.forbedring`.
 - Linjen «Agenten: …» viser `agentNaa`.
+- **Bla i stegene** (Kenneth 2026-12-02: «bla frem og tilbake i agentens teststeg for å analysere hva som skjedde. pil frem og pil tilbake»): ‹ › ved «steg X av N» viser et annet steg kun til lesing — hva agenten testet, forventet, «Agenten så», agentens kommentarer i steget (`agentLogg`), ditt svar og lagrede forbedringer. Ingen POST: status, aktivt steg og kladden står urørt. «Tilbake til aktivt steg» (eller › forbi siste) gir aktivt steg igjen; i ferdig runde kan hele runden gås gjennom. Markering og «Åpne stegets startside» følger aktivt steg. Runder fra før 2026-12-02 har ingen `agentLogg` og viser steget uten kommentarer (`Testpanel.tsx` `StegVisning`, test `__tests__/testpanel-bla.test.tsx`).
 - **Merknad og forbedring kan alltid skrives**, også under pause, før Start steg og mens agenten kjører (Kenneth 2026-11-29: «merknadvinduet er ikke aktivt. jeg kan ikke skrive der»). Bare Godkjent/Avvik og Neste låses til agenten er ferdig. Teksten står som kladd til Neste er lagret (`Testpanel.tsx` `låst`, test `__tests__/testpanel-r13.test.tsx`).
 - `handling` (selve testen agenten utfører) og `forventet` står i **fet** tekst; `hvaTestes` og «Agenten så» er normal tekst (Kenneth 2026-11-27 og 2026-11-28: «sette forventet tekst med bold skrift for å utheve forventet utfall», `Testpanel.tsx`, `data-testid="testpanel-forventet"`).
 - **Kladden står til den er lagret** (Kenneth 2026-11-28: «Mine kommentarer som jeg legger inn i merknad forsvinner mens jeg driver å tester forskjellige ting»).
   - Det som er valgt og skrevet (vurdering, merknad, forbedring), lagres i nettleserens localStorage under `sitedoc-testpanel-kladd:<runde>:<hash>:<nr>` og leses inn igjen etter omlasting.
   - Målt rotårsak: feltene lå bare i React-tilstand. En full omlasting tømte dem, for eksempel bytte av bruker (impersonering start og stopp setter `window.location.href`), Cmd+Shift+R eller dev-serverens omlasting. Et øyeblikk uten aktivt steg i pollingen tømte dem også.
   - Kladden slettes når Neste er lagret. Står `aktiv.json` tom et øyeblikk, står feltene urørt (`Testpanel.tsx`, test `__tests__/testpanel-kladd.test.tsx`).
+- **Fane** (Kenneth 2026-12-06: «det er et problem at testpanelet vises på andre sider enn der agenten jobber. nå skeddde akkurat det -> agenten åpnet et annet vindu enn der jeg startet testpanelet»): har runden `fane`, viser bare fanen der sessionStorage `sitedoc-testpanel-fane` har samme verdi panelet, og tittelen der får «▶ TEST » foran (legges på igjen når Next bytter tittel; `MutationObserver` på `<head>`). Andre faner med lokaltest viser én linje i minimert høyde, «Testen kjører i fanen merket ▶ TEST», uten knapper, markering og tegnelag, og sender ingen POST. Nøkkelen leses ved hver henting (500 ms), så den kan settes etter at siden er lastet. Runder uten `fane` virker som før i alle faner (`Testpanel.tsx` `FANE_NØKKEL`/`useTittelPrefiks`, test `__tests__/testpanel-fane.test.tsx`). Tekstene er faste norske strenger som resten av panelet (ordre 2026-11-27 pkt 5: utviklerverktøy, aldri i prod-bygget).
 - `markering` tegnes som en amber ramme rundt elementet. Rammen er et eget overlegg med `pointer-events: none` (`components/testpanel/Markering.tsx`), så siden under test endres ikke.
 - Oppslag skjer på synlig tekst, `aria-label` eller input-verdi blant knapper, lenker, faner og etiketter. `selektor` er reserve.
 - Finnes ikke elementet, viser panelet «Fant ikke «…»».
@@ -253,7 +269,7 @@ Kenneth 2026-11-27: «under vinduet til sitedoc lager vi et testvindu … Knappe
   - Rør aldri `kenneth`, `pause` eller `forbedringer`, fordi de eies av panelet.
 - **For hver handling, også veien inn til testen:**
   1. Les fila. Står `pause` på, vent og les på nytt.
-  2. Sett `agentNaa` (f.eks. «går til Timer → Mine timer») og `markering` til elementet du skal klikke.
+  2. Sett `agentNaa` (f.eks. «går til Timer → Mine timer») og `markering` til elementet du skal klikke. **Legg samme tekst til i `steg[aktivt].agentLogg`** (`{ tekst, tid }`, ISO-tid) — `agentNaa` overskrives, loggen står på steget så Kenneth kan bla tilbake (2026-12-02). Gjelder all `agentNaa`-skriving, også «Steg N besvart …».
   3. **Vent 2 s.**
   4. Klikk.
   5. Tøm `markering`.
@@ -263,6 +279,32 @@ Kenneth 2026-11-27: «under vinduet til sitedoc lager vi et testvindu … Knappe
 - Rapporten går til orkestrator.
 - Avvik + merknad blir retur.
 - Forbedring blir backlog-kandidat, som måles mot koden før noe bestilles.
+
+### 🔴 Fane-regelen — testen kjører i fanen Kenneth ser (Kenneth 2026-12-06)
+
+Kenneth, ordrett: «det opprettes sider som jeg ikke ser, der testen kjører» og «lag tydelige regler som gjentas hver gang som fungerer slik at fanen som benyttes er en aktiv fane som er valgt».
+
+**Teknisk grense (målt 2026-12-06):** Claude in Chrome kan bare styre faner i agentens egen fanegruppe, ikke Kenneths egne Chrome-faner. Derfor gjelder dette ved **rundestart, én gang**: agenten åpner én fane i sin gruppe med lokaltest og panelet, og skriver «Testfanen er åpnet i Chrome-gruppen «Claude» — bytt til den» i `agentNaa`. Kenneth går til den fanen. Det er Testfanen, og den brukes for hele runden. **Fanenøkkel:** agenten setter `fane` i runde-fila (f.eks. rundenavnet) og samme verdi i Testfanen med javascript: `sessionStorage.setItem("sitedoc-testpanel-fane", "<fane>")`. Da viser bare Testfanen panelet, og tittelen får «▶ TEST »; andre lokaltest-faner viser bare «Testen kjører i fanen merket ▶ TEST». Er den lukket, åpner agenten en ny på samme måte.
+
+Agenten gjør dette **ved Start steg i hvert steg**, ikke bare én gang pr. runde:
+1. Agenten kjører `tabs_context` i nettleseren der Kenneth har testpanelet.
+2. **Den aktive og valgte fanen** er den eneste fanen agenten bruker: den som står fremst og har lokaltest (`localhost:3100`) med testpanelet åpent.
+3. Agenten skriver fanen i `agentNaa` før første handling, for eksempel «Kjører i aktiv fane <tabId> · <sti>».
+4. Agenten sender denne `tabId` **eksplisitt** med på hvert kall. Den stoler aldri på at verktøyet velger fanen.
+5. Før agenten setter `venter_kenneth`, kjører den `tabs_context` igjen. Er en annen fane blitt aktiv, eller er det åpnet en ny, er steget **ikke kjørt**. Steget går da tilbake til `klar`, og det skrives i `agentNaa`.
+
+Forbud:
+- Utover Testfanen åpner agenten aldri en ny fane, et nytt vindu, en ny fanegruppe eller en egen nettleser.
+- Agenten navigerer aldri i en fane som ikke er aktiv.
+- Agenten måler aldri et steg på forhånd. `agentSa` skrives først etter at Kenneth har trykket Start steg, og etter kjøring i Testfanen.
+
+**Finnes ingen aktiv fane med testpanelet,** stopper agenten. Den skriver «Finner ikke aktiv fane med testpanelet — velg fanen og trykk Start steg på nytt» i `agentNaa` og setter steget til `klar`.
+
+**Unntak, for eksempel å lese en PDF:** agenten melder det i `agentNaa` før den åpner noe. Den lukker fanen etterpå, og Kenneths fane er aktiv igjen før steget meldes ferdig.
+
+**Vakt (Kenneth 2026-12-06, «hvorfor går ikke trykk i testpanel til testagenten?»):** Start steg skriver bare `venter_agent` i runde-fila, og en inaktiv agentsesjon ser det ikke. Hver gang agenten setter `venter_kenneth`, starter den derfor en vakt i bakgrunnen (Bash `run_in_background`, løkke på runde-fila) som avslutter seg selv og vekker agenten når et steg står `venter_agent`. Det går alltid én vakt mens runden er aktiv, og `agentNaa` sier «Venter på Start steg (vakt kjører)».
+
+Regelen gjentas i hver ordre og nudge til testagenten (fast linje «Fane-regelen: lokal-dev.md § 7 — kun aktiv, valgt fane»).
 
 ## Historikk
 

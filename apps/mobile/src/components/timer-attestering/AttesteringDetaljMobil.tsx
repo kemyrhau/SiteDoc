@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo } from "react";
 import { View, Text, Pressable, ScrollView, ActivityIndicator } from "react-native";
 import { Check, RotateCcw, AlertCircle, AlertTriangle } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import { formaterMengde, formaterTimer } from "../../lib/tallformat";
 import { useRouter } from "expo-router";
 import { trpc } from "../../lib/trpc";
 import { RadCheckbox } from "./RadCheckbox";
@@ -9,6 +10,7 @@ import { ReturnerModal } from "./ReturnerModal";
 import { isoTidspunktTilHHMM, formatNorskDato } from "../../utils/dato";
 import { prosjektVisningsnavn } from "../../utils/prosjektNavn";
 import { KnappMedForklaring } from "../KnappMedForklaring";
+import { attesteringBanner } from "../../utils/attesteringBanner";
 
 type RadBase = {
   id: string;
@@ -121,6 +123,10 @@ export function AttesteringDetaljMobil({
 
   const antallValgt = valgteTimer.size + valgteTillegg.size + valgteMaskin.size;
   const kanHandle = sheet?.status === "sent" && antallValgt > 0;
+  // R33-L del B: retur gjelder hele dagen og avhenger ikke av avkryssingen — serveren krever
+  // minst én ventende linje (og attestrett på minst én av dem).
+  const kanReturnere = sheet?.status === "sent" && counters.pending > 0;
+  const banner = attesteringBanner(sheet?.status, counters);
   // Sedelen kan attesteres, men ingen rad er huket av → forklar det under raden.
   const ingenRadValgt = sheet?.status === "sent" && antallValgt === 0;
   const totaltimer = timerRader.reduce((acc, r) => acc + tilTall(r.timer), 0);
@@ -205,41 +211,23 @@ export function AttesteringDetaljMobil({
           </View>
         )}
 
-        {/* Container-status-banner */}
+        {/* Container-status-banner — R33-L: returnert dag sier «til retting» (`attesteringBanner`). */}
         {counters.total > 0 && (
           <View
             className={`mx-4 mt-4 rounded-lg border p-3 ${
-              counters.pending === 0
+              banner.tone === "gronn"
                 ? "border-green-200 bg-green-50"
-                : counters.attestert > 0 || counters.returnert > 0
+                : banner.tone === "gul"
                   ? "border-amber-200 bg-amber-50"
                   : "border-gray-200 bg-gray-50"
             }`}
           >
             <Text
               className={`text-sm ${
-                counters.pending === 0
-                  ? "text-green-900"
-                  : counters.attestert > 0 || counters.returnert > 0
-                    ? "text-amber-900"
-                    : "text-gray-700"
+                banner.tone === "gronn" ? "text-green-900" : banner.tone === "gul" ? "text-amber-900" : "text-gray-700"
               }`}
             >
-              {counters.pending === 0
-                ? t("timer.attestering.container.alleBehandlet", {
-                    attestert: counters.attestert,
-                    returnert: counters.returnert,
-                  })
-                : counters.attestert > 0 || counters.returnert > 0
-                  ? t("timer.attestering.container.delvis", {
-                      attestert: counters.attestert,
-                      returnert: counters.returnert,
-                      pending: counters.pending,
-                      total: counters.total,
-                    })
-                  : t("timer.attestering.container.pending", {
-                      total: counters.total,
-                    })}
+              {t(banner.nokkel, banner.verdier)}
             </Text>
           </View>
         )}
@@ -287,7 +275,7 @@ export function AttesteringDetaljMobil({
             <AlertTriangle size={14} color="#b91c1c" />
             <Text className="flex-1 text-xs text-red-900">
               {t("timer.attestering.arbeidstidVarsel", {
-                timer: totaltimer.toFixed(2),
+                timer: formaterTimer(totaltimer),
                 terskel: sheet.arbeidstidVarselTimer ?? 13,
               })}
             </Text>
@@ -297,7 +285,7 @@ export function AttesteringDetaljMobil({
         {/* Timer-rader */}
         <Seksjon
           tittel={t("timer.detalj.timerRader")}
-          undertittel={`${totaltimer.toFixed(2)} ${t("timer.timerEnhet")}`}
+          undertittel={`${formaterTimer(totaltimer)} ${t("timer.timerEnhet")}`}
           tom={timerRader.length === 0}
         >
           {timerRader.map((rad) => (
@@ -306,7 +294,7 @@ export function AttesteringDetaljMobil({
               valgt={valgteTimer.has(rad.id)}
               tilgjengelig={radKanVelges(rad)}
               status={rad.attestertStatus}
-              hovedtekst={`${tilTall(rad.timer).toFixed(2)} ${t("timer.timerEnhet")}`}
+              hovedtekst={`${formaterTimer(tilTall(rad.timer))} ${t("timer.timerEnhet")}`}
               // V20 TILLEGG 2: bæreren viser matpausen skrivebeskyttet (parité med web).
               undertekst={
                 rad.pauseMin && rad.pauseMin > 0
@@ -330,7 +318,7 @@ export function AttesteringDetaljMobil({
               valgt={valgteTillegg.has(rad.id)}
               tilgjengelig={radKanVelges(rad)}
               status={rad.attestertStatus}
-              hovedtekst={`${tilTall(rad.antall).toFixed(2)}`}
+              hovedtekst={formaterMengde(tilTall(rad.antall))}
               undertekst={rad.kommentar ?? null}
               hoyreVerdi={undefined}
               onTrykk={() => toggle(valgteTillegg, rad.id, setValgteTillegg)}
@@ -349,7 +337,7 @@ export function AttesteringDetaljMobil({
               valgt={valgteMaskin.has(rad.id)}
               tilgjengelig={radKanVelges(rad)}
               status={rad.attestertStatus}
-              hovedtekst={`${tilTall(rad.timer).toFixed(2)} ${t("timer.timerEnhet")}`}
+              hovedtekst={`${formaterTimer(tilTall(rad.timer))} ${t("timer.timerEnhet")}`}
               undertekst={
                 rad.mengde !== null
                   ? `${tilTall(rad.mengde)} ${rad.enhet ?? ""}`
@@ -386,13 +374,13 @@ export function AttesteringDetaljMobil({
         <View className="flex-row gap-2">
           <Pressable
             onPress={() => setReturnerVises(true)}
-            disabled={!kanHandle}
+            disabled={!kanReturnere}
             className="flex-1 flex-row items-center justify-center gap-2 rounded-lg border border-red-300 bg-white py-3 active:bg-red-50 disabled:opacity-40"
-            style={!kanHandle ? { opacity: 0.4 } : undefined}
+            style={!kanReturnere ? { opacity: 0.4 } : undefined}
           >
             <RotateCcw size={16} color="#dc2626" />
             <Text className="text-base font-medium text-red-600">
-              {t("timer.attestering.radValg.returnerValgte")}
+              {t("timer.attestering.returnerDag")}
             </Text>
           </Pressable>
           <Pressable
@@ -417,11 +405,7 @@ export function AttesteringDetaljMobil({
 
       {returnerVises && (
         <ReturnerModal
-          radIder={{
-            timerIder: Array.from(valgteTimer),
-            tilleggIder: Array.from(valgteTillegg),
-            maskinIder: Array.from(valgteMaskin),
-          }}
+          sheetId={sheetId}
           onLukket={() => {
             setReturnerVises(false);
             router.replace(tilbakeRute);

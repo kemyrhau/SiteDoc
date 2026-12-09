@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Button, Modal } from "@sitedoc/ui";
 import { trpc } from "@/lib/trpc";
 import { klokkeTilMin, minTilKlokke } from "@sitedoc/shared";
-import { byggeplasserForProsjekt, velgStandardByggeplass, type ByggeplassValg } from "@/lib/timerByggeplass";
+import { byggeplasserForProsjekt, velgStandardByggeplass, type TimerByggeplassValg as ByggeplassValg } from "@sitedoc/shared";
 import { SokbarNedtrekk } from "@/components/timer/SokbarNedtrekk";
 
 /** O12 pkt 18: en reise i jobben (reisetid, eller arbeidstid merket som reise). */

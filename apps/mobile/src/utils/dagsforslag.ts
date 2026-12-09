@@ -60,6 +60,7 @@ import {
   type DagsforslagOverforingOppslag,
   OVERTID_NIVAA_50,
   klassifiserArbeidstid,
+  vurderOvertidSplitt,
   sekvenserReisekjede,
   type KjedeKort,
 } from "@sitedoc/shared";
@@ -85,6 +86,11 @@ function formatIsoDato(d: Date): string {
   const dag = String(d.getDate()).padStart(2, "0");
   return `${aar}-${maaned}-${dag}`;
 }
+/** Kantene som er lagt mot en reise fra reisevinduet (`DagsforslagRettingDato.arbeidFraMotReise`). */
+function motReiseFor(r: DagsforslagRettingDato | undefined): { start: boolean; slutt: boolean } {
+  return { start: !!r?.arbeidFra && r.arbeidFraMotReise === true, slutt: !!r?.arbeidTil && r.arbeidTilMotReise === true };
+}
+
 function tilHHMM(iso: string): string {
   const d = new Date(iso);
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
@@ -93,7 +99,8 @@ function tilHHMM(iso: string): string {
 /**
  * Arbeidsvinduet (ms) i et segment: ut-reisen skyver start fram, retur-reisen
  * skyver slutt tilbake, og hver kant rundes for seg til tidsrunding-grid. En
- * kant som berører en reise-etappe rundes ikke (reisen må møte arbeidet).
+ * kant som berører en reise-etappe rundes ikke (reisen må møte arbeidet) — heller ikke en kant lagt
+ * mot en reise fra reisevinduet (`motReise`, `DagsforslagRettingDato.arbeidFraMotReise`).
  * Én kilde for pause-avgjørelsen (`beregnDagsforslag`) og radene (`beregnSegment`).
  */
 function arbeidsvinduMs(
@@ -101,14 +108,15 @@ function arbeidsvinduMs(
   utReise: { kjoretidMin: number } | null,
   returReise: { kjoretidMin: number } | null,
   tidsrundingMinutter: number | null,
+  motReise: { start: boolean; slutt: boolean } = { start: false, slutt: false },
 ): { startMs: number; sluttMs: number } {
   const raaStartMs =
     new Date(segment.startIso).getTime() + (utReise ? utReise.kjoretidMin : 0) * 60_000;
   const raaSluttMs =
     new Date(segment.sluttIso).getTime() - (returReise ? returReise.kjoretidMin : 0) * 60_000;
   return {
-    startMs: utReise ? raaStartMs : rundTidspunktTilNarmeste(raaStartMs, tidsrundingMinutter),
-    sluttMs: returReise ? raaSluttMs : rundTidspunktTilNarmeste(raaSluttMs, tidsrundingMinutter),
+    startMs: utReise || motReise.start ? raaStartMs : rundTidspunktTilNarmeste(raaStartMs, tidsrundingMinutter),
+    sluttMs: returReise || motReise.slutt ? raaSluttMs : rundTidspunktTilNarmeste(raaSluttMs, tidsrundingMinutter),
   };
 }
 
@@ -305,6 +313,11 @@ export type DagsforslagRad = {
   // LAG 2 (B1) — reise-sporet. Null på arbeidsrader. På reise-rader (kilde
   // "matrise") settes alle av `beregnSegment` fra `Etappe` + regelen.
   reiseRetning: "ut" | "retur" | null;
+  /**
+   * Reise under terskel (Kenneth 2026-12-08): merket «Reise» på en arbeidstid-reise (erReise false).
+   * Udefinert/null på alle andre rader. Raden er et fast punkt i kjeden, inne i arbeidsrammen.
+   */
+  arbeidReiseRetning?: "ut" | "retur" | null;
   reiseOppmotestedId: string | null;
   /** Destinasjonen (reise-rad). null på arbeidsrader → arver sedel-nivå. */
   byggeplassId: string | null;
@@ -551,6 +564,11 @@ export type DagsforslagKortDeling = {
 
 /** Én manuelt ført reise-rad (fra `TimerRadModal` i reise-modus). */
 export type DagsforslagManuellReise = {
+  /**
+   * RETUR (Kontrollør 2026-12-07, hull 3): reisens identitet — festet tid (`perDato.reiseTid`) nøkles
+   * på den, så den følger reisen når en annen fjernes. Eldre utkast uten id nøkles på indeks.
+   */
+  id?: string;
   projectId: string;
   byggeplassId: string | null;
   lonnsartId: string;
@@ -564,6 +582,8 @@ export type DagsforslagManuellReise = {
    * Udefinert (regelsett ikke synket / eldre utkast) → reise-rad som før.
    */
   reiseSpor?: ManuellReiseSpor;
+  /** Reise under terskel (Kenneth 2026-12-08): «ut»/«retur» når reisen føres som arbeidstid. */
+  arbeidReiseRetning?: "ut" | "retur" | null;
 };
 
 /**
@@ -599,7 +619,11 @@ export function leggTilManuellReise(
     reiseKilde: r.reiseSpor ? r.reiseSpor.reiseKilde : "manuell",
     reiseRegel: r.reiseSpor ? r.reiseSpor.reiseRegel : null,
     tidKilde: "manuell",
-    kjedeNokkel: `manuell-${i}`,
+    kjedeNokkel: manuellReiseNokkel(r, i),
+    // Reise under terskel (Kenneth 2026-12-08): merket bare på arbeidstid-reisen.
+    ...(r.reiseSpor && !r.reiseSpor.erReise && r.arbeidReiseRetning
+      ? { arbeidReiseRetning: r.arbeidReiseRetning }
+      : {}),
   }));
   return datoer.map((d, i) => (i === idx ? { ...d, rader: [...d.rader, ...rader] } : d));
 }
@@ -609,7 +633,16 @@ export type DagsforslagRettingDato = {
   arbeidFra?: string;
   /** Arbeidsvinduets slutt "HH:MM". Reise retur forankres her (A1). */
   arbeidTil?: string;
-  /** Erstatter fordelt pause for datoen (0–120). */
+  /**
+   * Reise under terskel (Kenneth 2026-12-08: «Reisen starter kl. 07:00: 07:00–07:04, arbeid
+   * 07:04–15:00»): `arbeidFra`/`arbeidTil` er lagt mot en reise fra reisevinduet (kjeden eller
+   * kantflytten), ikke skrevet av arbeideren. Kanten rundes da ikke til firmaets tidsrunding — reisen
+   * må møte arbeidet, som for GPS-reisen (`arbeidsvinduMs`). Arbeiderens egen retting tar flagget bort
+   * (`rettDatoEndring`). Simulator steg 1 (2026-12-08): med 15-min runding gikk 07:05 tilbake til 07:00.
+   */
+  arbeidFraMotReise?: boolean;
+  arbeidTilMotReise?: boolean;
+  /** Erstatter fordelt pause for datoen (minutter, ≥ 0 — tallfelt som web, F1). */
   pauseMin?: number;
   /** Fjerner datoens arbeidsrader. Reiseradene står (K12 a). */
   fjernArbeid?: boolean;
@@ -639,6 +672,12 @@ export type DagsforslagRettingDato = {
   lonnsartPerLinje?: Partial<Record<ArbeidLinje, string>>;
   /** POST (13) L2: overføringsrader arbeideren har fjernet for datoen. */
   fjernOverforing?: Array<"ut" | "retur">;
+  /**
+   * F1 (vedtak-timer-web.md § Telefonplanen pkt 6): GPS-foreslåtte reiser
+   * (matrise) arbeideren har fjernet for datoen. Bare reisekortet forsvinner —
+   * arbeidsvinduet står (arbeideren retter Fra/Til selv).
+   */
+  fjernReise?: Array<"ut" | "retur">;
   /**
    * Kenneth-vedtak 2026-11-15: reisekort arbeideren har rettet, pr.
    * `kjedeNokkel`. Rettet kort er fast punkt; beregnede naboer flytter seg
@@ -1304,6 +1343,7 @@ function beregnDagsforslagKjerne(input: BeregnDagsforslagInput): Dagsforslag {
       segUt,
       segRetur,
       regel?.tidsrundingMinutter ?? null,
+      motReiseFor(rettDato),
     );
     if (v.sluttMs <= v.startMs) return null;
     const fraMin = hhmmTilMin(tilHHMM(new Date(v.startMs).toISOString()));
@@ -1393,6 +1433,12 @@ function beregnDagsforslagKjerne(input: BeregnDagsforslagInput): Dagsforslag {
           ? input.kontekstByggeplassId
           : null));
 
+  // ORDRE 2026-12-08: manuell reise legges på første dato som ikke er blokkert (`leggTilManuellReise`).
+  const arbeidReise = (retting?.manuellReise ?? []).filter(erArbeidReise);
+  const manuellReiseDato = segmenter.find(
+    (seg) => !erBlokkertSedel(input.eksisterendeSedelPerDato[seg.dato] ?? { finnes: false, status: null }),
+  )?.dato;
+
   const sisteIdx = segmenter.length - 1;
   const datoer = segmenter.map((seg, i) => {
     const erSiste = i === sisteIdx;
@@ -1416,14 +1462,17 @@ function beregnDagsforslagKjerne(input: BeregnDagsforslagInput): Dagsforslag {
       pauseMin: rettDato?.pauseMin ?? pauseFordelt[i]!,
       pauseFra: pauseFraPerSeg[i] ?? null,
       fjernArbeid: rettDato?.fjernArbeid === true,
+      fjernReise: rettDato?.fjernReise ?? [],
       overtidFra: rettDato?.overtidFra ?? null,
       overtidLonnsartId: rettDato?.overtidLonnsartId ?? null,
       overtidAv: rettDato?.overtidAv === true,
+      arbeidReise: seg.dato === manuellReiseDato ? arbeidReise : [],
       lonnsartPerLinje: rettDato?.lonnsartPerLinje,
       reiseLonnsartIder: reiseIder,
       utReise: segUt,
       returReise: segRetur,
       tidsrundingMinutter: regel?.tidsrundingMinutter ?? null,
+      motReise: motReiseFor(rettDato),
       deltVedMidnatt,
       sluttTidKilde,
       effektiv: input.effektivPerDato[seg.dato],
@@ -1455,7 +1504,7 @@ function beregnDagsforslagKjerne(input: BeregnDagsforslagInput): Dagsforslag {
     reiseAarsak,
     destinasjonAarsak,
     normStatus: effektivStartDag.normStatus ?? null,
-    datoer: leggTilManuellReise(medOverforing.datoer, retting?.manuellReise),
+    datoer: arbeidReiseEtterNormen(leggTilManuellReise(medOverforing.datoer, retting?.manuellReise), input),
     ...(retting?.beskrivelse ? { beskrivelsePerKort: retting.beskrivelse } : {}),
   };
 }
@@ -1484,8 +1533,8 @@ export function beregnDagsforslag(input: BeregnDagsforslagInput): Dagsforslag {
     if (nyFra || nyTil) {
       injisert[d.dato] = {
         ...rett,
-        ...(nyFra ? { arbeidFra: nyFra } : {}),
-        ...(nyTil ? { arbeidTil: nyTil } : {}),
+        ...(nyFra ? { arbeidFra: nyFra, arbeidFraMotReise: true } : {}),
+        ...(nyTil ? { arbeidTil: nyTil, arbeidTilMotReise: true } : {}),
       };
     }
   }
@@ -1538,7 +1587,15 @@ function planleggKjede(
   const tilMin = Math.max(...arbeidIdx.map((i) => hhmmTilMin(d.rader[i]!.tilTid!)));
   const midt = (fraMin + tilMin) / 2;
 
-  type Kandidat = { nokkel: string; side: "ut" | "retur"; ytterst: boolean; fra: number; til: number };
+  type Kandidat = {
+    nokkel: string;
+    side: "ut" | "retur";
+    ytterst: boolean;
+    fra: number;
+    til: number;
+    /** Reise under terskel: arbeidstid-reisen står fast der reisevinduet la den (inne i rammen). */
+    fast: boolean;
+  };
   const kandidater: Kandidat[] = [];
   const rader = new Map<string, number[]>();
   for (const i of kjedeIdx) {
@@ -1546,7 +1603,10 @@ function planleggKjede(
     const fra = hhmmTilMin(r.fraTid!);
     const til = hhmmTilMin(r.tilTid!);
     const side: "ut" | "retur" =
-      r.overforing?.retning ?? r.reiseRetning ?? ((fra + til) / 2 <= midt ? "ut" : "retur");
+      r.overforing?.retning ??
+      r.reiseRetning ??
+      r.arbeidReiseRetning ??
+      ((fra + til) / 2 <= midt ? "ut" : "retur");
     const nokkel = r.kjedeNokkel ?? `reise-${side}`;
     const fins = rader.get(nokkel);
     if (fins) {
@@ -1554,7 +1614,7 @@ function planleggKjede(
       continue;
     }
     rader.set(nokkel, [i]);
-    kandidater.push({ nokkel, side, ytterst: r.overforing != null, fra, til });
+    kandidater.push({ nokkel, side, ytterst: r.overforing != null, fra, til, fast: r.arbeidReiseRetning != null });
   }
   // Ut-siden: overføring ytterst, så reisene i tidsrekkefølge. Retur speilet.
   const ut = kandidater
@@ -1564,7 +1624,9 @@ function planleggKjede(
     .filter((k) => k.side === "retur")
     .sort((a, b) => Number(a.ytterst) - Number(b.ytterst) || a.fra - b.fra);
   const tilKort = (k: Kandidat): KjedeKort => {
-    const rettet = rett?.reiseTid?.[k.nokkel];
+    // Kenneth 2026-12-08: «Reisen starter kl. 07:00: 07:00–07:04, arbeid 07:04–15:00» — arbeidstid-
+    // reisen er et fast punkt (som rettet tid), så det beregnede arbeidet viker inne i rammen.
+    const rettet = rett?.reiseTid?.[k.nokkel] ?? (k.fast ? { fraTid: minTilHhmm(k.fra), tilTid: minTilHhmm(k.til) } : undefined);
     return rettet
       ? {
           nokkel: k.nokkel,
@@ -1716,6 +1778,79 @@ export function bruktAvNormUtenforVindu(
   return Math.max(0, Math.round((brukt - inne) * 100) / 100);
 }
 
+/** UF-1: sendt/godkjent → kan ikke appende ny økt (ville gi server-konflikt). */
+function erBlokkertSedel(e: Pick<DagsforslagEksisterendeSedel, "finnes" | "status">): boolean {
+  return e.finnes && e.status !== "draft" && e.status !== "returned";
+}
+
+/** Arbeidstid-reisen (reise under terskel): manuell reise som føres som arbeid, ikke reise. */
+function erArbeidReise(r: DagsforslagManuellReise): r is DagsforslagManuellReise & { fraTid: string; tilTid: string } {
+  return !!r.reiseSpor && !r.reiseSpor.erReise && !!r.fraTid && !!r.tilTid;
+}
+
+/**
+ * ORDRE 2026-12-08 (normsplitt som web): klassifiseringen gir timer i hundredeler, så en
+ * norm som ikke er hele minutter (7,5 − 4 min = 7,43) ga overtid 0,94 for 56 minutter. Siste
+ * del regnes fra minuttene som er igjen — delene summerer til arbeidsminuttene, som webens
+ * `vurderOvertidSplitt` (delingspunkt i hele minutter).
+ */
+function segmenterIMinutter(segmenter: ArbeidstidSegment[], arbeidMin: number): ArbeidstidSegment[] {
+  if (segmenter.length < 2) return segmenter;
+  const forMin = segmenter.slice(0, -1).reduce((s, x) => s + Math.round(x.timer * 60), 0);
+  const restMin = arbeidMin - forMin;
+  if (restMin <= 0) return segmenter;
+  const siste = segmenter[segmenter.length - 1]!;
+  return [...segmenter.slice(0, -1), { ...siste, timer: Math.round((restMin / 60) * 100) / 100 }];
+}
+
+/**
+ * ORDRE 2026-12-08 punkt 2 (som web): arbeidstid-reisen etter normen står på overtidsart.
+ * Regelen er webens `vurderOvertidSplitt` over dagens rader i tidsrekkefølge — forslagsradene
+ * (normaltid fyller, overtid er alt ført) og sedelens lagrede rader med `normTimer`. Raden får
+ * dagens valgte overtidsart (`overtidLonnsartId`) eller artens forslag. En reise som krysser
+ * normen deles ikke (reise-kortet er ett kort i kjeden) og står på normaltid.
+ */
+function arbeidReiseEtterNormen(
+  datoer: DagsforslagDag[],
+  input: Pick<BeregnDagsforslagInput, "alleLonnsarter" | "effektivPerDato" | "eksisterendeSedelPerDato" | "retting">,
+): DagsforslagDag[] {
+  return datoer.map((d) => {
+    if (d.blokkert || !d.rader.some((r) => r.arbeidReiseRetning && !r.erReise)) return d;
+    const rett = input.retting?.perDato?.[d.dato];
+    if (rett?.overtidAv) return d;
+    const norm = input.effektivPerDato[d.dato]?.dagsnorm ?? 0;
+    if (norm <= 0) return d;
+    const nivaaFor = (id: string | null) =>
+      input.alleLonnsarter.find((l) => l.id === id)?.overtidsnivaa ?? null;
+    // `pauseMin` = spenn − radens timer med pausen fra radens start: forslaget ser radens timer.
+    const rad = (id: string, fraTid: string, tilTid: string, timer: number, erReise: boolean, nivaa: number | null) => {
+      const spenn = hhmmTilMin(tilTid) - hhmmTilMin(fraTid);
+      return { id, fraTid, tilTid, erReise, overtidsnivaa: nivaa, pauseMin: Math.max(0, spenn - Math.round(timer * 60)) };
+    };
+    const rader = [
+      ...d.rader.flatMap((r, i) =>
+        r.fraTid && r.tilTid ? [rad(`f${i}`, r.fraTid, r.tilTid, r.timer, r.erReise, nivaaFor(r.lonnsartId))] : [],
+      ),
+      ...(input.eksisterendeSedelPerDato[d.dato]?.eksisterendeRader ?? []).flatMap((r, i) =>
+        r.fraTid && r.tilTid && r.normTimer && r.normTimer > 0 && !r.erReise
+          ? [rad(`e${i}`, r.fraTid, r.tilTid, r.normTimer, false, null)]
+          : [],
+      ),
+    ];
+    const forslag = vurderOvertidSplitt(rader, norm, input.alleLonnsarter, { pauseFra: (r) => r.fraTid ?? "00:00" }).forslag;
+    const valgt = godtattOvertidLonnsart(input.alleLonnsarter, rett?.overtidLonnsartId ?? null);
+    let endret = false;
+    const nye = d.rader.map((r, i) => {
+      if (!r.arbeidReiseRetning || r.erReise) return r;
+      const f = forslag.find((x) => x.radId === `f${i}`);
+      if (!f || f.normal !== null) return r;
+      endret = true;
+      return { ...r, lonnsartId: valgt?.id ?? f.overtidLonnsart.id };
+    });
+    return endret ? { ...d, rader: nye } : d;
+  });
+}
+
 /** Utregning av ett dag-segments rader — ren speiling av rad-genereringen i
  *  det gamle `opprettDagsseddelForSegment` (uten find-or-create og DB-insert). */
 function beregnSegment(a: {
@@ -1731,14 +1866,21 @@ function beregnSegment(a: {
   pauseMin: number;
   /** ORDRE 2026-11-13: pausepunktet (`pauseFraForRad`) for segmentets arbeid. */
   pauseFra: string | null;
-  /** L3-A: arbeideren fjernet datoens arbeidsrader (K12 a — reisen står). */
+  /** L3-A: arbeideren fjernet datoens arbeidsrader (reisen står). */
   fjernArbeid: boolean;
+  /** F1: GPS-reiser arbeideren har fjernet (bare raden; vinduet står). */
+  fjernReise?: ReadonlyArray<"ut" | "retur">;
   /** ORDRE 34 pkt 4: rettet overtid-start "HH:MM" — null = split ved dagsnorm. */
   overtidFra: string | null;
   /** ORDRE 34 pkt 4: valgt overtid-lønnsart — null = `velgOvertidLonnsart`. */
   overtidLonnsartId: string | null;
   /** ORDRE (27b) V5a: overtiden slått av — alt arbeid er normaltid. */
   overtidAv?: boolean;
+  /**
+   * ORDRE 2026-12-08: arbeidstid-reisene (reise under terskel) arbeideren fører på datoen. De som
+   * ligger før arbeidet bruker normen først, som webens `vurderOvertidSplitt` (tidsrekkefølge).
+   */
+  arbeidReise?: ReadonlyArray<{ fraTid: string; tilTid: string }>;
   /** ORDRE (28) V7: arbeiderens lønnsart pr. linje. */
   lonnsartPerLinje?: Partial<Record<ArbeidLinje, string>>;
   /** RETUR (28) A1: reise-arter — aldri en linjes lønnsart. */
@@ -1748,6 +1890,8 @@ function beregnSegment(a: {
   /** Retur-reise (reisetid) på slutt-segmentet — forskyver arbeidsslutt + egen rad. null ellers. */
   returReise: ReiseRadResolvert | null;
   tidsrundingMinutter: number | null;
+  /** Kant lagt mot en reise fra reisevinduet — rundes ikke (`arbeidsvinduMs`). */
+  motReise?: { start: boolean; slutt: boolean };
   deltVedMidnatt: boolean;
   sluttTidKilde: "bruker" | "midnatt" | "system";
   effektiv: DagsforslagEffektiv | undefined;
@@ -1757,11 +1901,7 @@ function beregnSegment(a: {
 }): DagsforslagDag {
   const { segment, eksisterende } = a;
   const erNy = !eksisterende.finnes;
-  // UF-1: sendt/godkjent → kan ikke appende ny økt (ville gi server-konflikt).
-  const blokkert =
-    eksisterende.finnes &&
-    eksisterende.status !== "draft" &&
-    eksisterende.status !== "returned";
+  const blokkert = erBlokkertSedel(eksisterende);
   // F-g: sedelen HADDE rader før denne økta (kun i append-grenen, som i dag).
   const harEksisterendeRader =
     eksisterende.finnes && !blokkert && eksisterende.eksisterendeRader.length > 0;
@@ -1808,6 +1948,7 @@ function beregnSegment(a: {
     a.utReise,
     a.returReise,
     a.tidsrundingMinutter,
+    a.motReise,
   );
   const arbeidsstartIso = new Date(arbeidsstartMs).toISOString();
   const bruttoVinduTimer = Math.max(0, (arbeidssluttMs - arbeidsstartMs) / 3_600_000);
@@ -1846,12 +1987,22 @@ function beregnSegment(a: {
     // RETUR (29) A1: registrerte timer INNE i arbeidsvinduet ligger alt i
     // `arbeidstimer` (play-radene viker for dem, 1b) — bare timene utenfor
     // vinduet bruker normen. Ellers telles de to ganger mot normen.
-    const bruktNorm = bruktAvNormUtenforVindu(
-      eksisterende,
-      hhmmTilMin(arbeidsstartHHMM),
-      Math.round((arbeidssluttMs - arbeidsstartMs) / 60_000),
-    );
-    const vanlige: ArbeidstidSegment[] = a.overtidAv
+    const arbeidsstartMin = hhmmTilMin(arbeidsstartHHMM);
+    // ORDRE 2026-12-08: arbeidstid-reisen før arbeidet er arbeid i tidsrekkefølge — den bruker
+    // normen før arbeidsvinduet, som på web og som når turen alt er lagret (`bruktAvNorm`).
+    const reiseForMin = (a.arbeidReise ?? []).reduce((s, r) => {
+      const fra = hhmmTilMin(r.fraTid);
+      const til = hhmmTilMin(r.tilTid);
+      return til > fra && fra < arbeidsstartMin ? s + Math.min(til, arbeidsstartMin) - fra : s;
+    }, 0);
+    const bruktNorm =
+      bruktAvNormUtenforVindu(
+        eksisterende,
+        arbeidsstartMin,
+        Math.round((arbeidssluttMs - arbeidsstartMs) / 60_000),
+      ) + reiseForMin / 60;
+    const arbeidMin = Math.round((arbeidssluttMs - arbeidsstartMs) / 60_000) - a.pauseMin;
+    const vanlige: ArbeidstidSegment[] = segmenterIMinutter(a.overtidAv
       ? [{ overtidsnivaa: null, timer: arbeidstimer }]
       : a.overtidFra
       ? segmenterVedOvertidFra({
@@ -1865,7 +2016,7 @@ function beregnSegment(a: {
           arbeidstimer,
           dagsnorm: effektivDagsnorm,
           bruktAvNorm: bruktNorm,
-        });
+        }), arbeidMin);
     // ORDRE (33) F12 = A (Kenneth 2026-11-16): «Fravær til» og delingen av ett
     // kort i fravær + arbeid (RETUR (28) B9) er fjernet. Fravær føres bare i
     // fraværskortet («+ Fravær»), og fravær-arter tilbys ikke på linjene (F5).
@@ -1962,7 +2113,7 @@ function beregnSegment(a: {
   //   ut:    fraTid = segment-start,        tilTid = segment-start + kjøretid
   //   retur: fraTid = segment-slutt − kjøretid, tilTid = segment-slutt
   for (const r of [a.utReise, a.returReise]) {
-    if (!r) continue;
+    if (!r || a.fjernReise?.includes(r.retning)) continue;
     const kjoretidMs = r.kjoretidMin * 60_000;
     let fraIso: string;
     let tilIso: string;
@@ -2131,4 +2282,9 @@ export function avgjorSluttDagHandling(
     return { type: "forKort", sheetId, preFylt: resultat.harEksisterendeRader };
   }
   return { type: "suksess", sheetId };
+}
+
+/** Kjedenøkkelen til en manuell reise: `manuell-<id>`, eller `manuell-<indeks>` for eldre utkast uten id. */
+export function manuellReiseNokkel(r: Pick<DagsforslagManuellReise, "id">, i: number): string {
+  return r.id ? `manuell-${r.id}` : `manuell-${i}`;
 }

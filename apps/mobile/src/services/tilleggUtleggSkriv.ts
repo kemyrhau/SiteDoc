@@ -1,3 +1,4 @@
+import { erKvitteringPdf } from "@sitedoc/shared";
 import type { UtleggOrdning } from "@sitedoc/shared";
 import { sheetTilleggLocal, sheetUtleggLocal, sheetUtleggVedleggLocal } from "../db/schema";
 import type { LokalDb } from "./dagsforslagInput";
@@ -11,6 +12,8 @@ export type PendingKvittering = {
   filstorrelse?: number;
   gpsLat?: number;
   gpsLng?: number;
+  /** Utelatt = "image/jpeg" (utkast fra før PDF-kvittering). PDF: Kenneth 2026-12-05 «Ja». */
+  mimeType?: string;
 };
 
 /**
@@ -84,7 +87,7 @@ export function skrivUtlegg(
       lokalSti: k.lokalSti,
       serverUrl: null,
       filnavn: k.filnavn,
-      mimeType: "image/jpeg",
+      mimeType: k.mimeType ?? "image/jpeg",
       filstorrelse: k.filstorrelse,
       sistEndretLokalt: u.foertVed,
     })
@@ -95,11 +98,11 @@ export function skrivUtlegg(
     vedleggId,
     lokalSti: k.lokalSti,
     filnavn: k.filnavn,
-    mimeType: "image/jpeg",
+    mimeType: k.mimeType ?? "image/jpeg",
     filstorrelse: k.filstorrelse,
     gpsLat: k.gpsLat,
     gpsLng: k.gpsLng,
-    gpsAktivert: true,
+    gpsAktivert: !erKvitteringPdf(k.mimeType),
   };
 }
 
@@ -127,6 +130,11 @@ export type NyttLonnstillegg = {
    * Skrives på raden; utelatt = regel 3 (`sikreLokalKortId`), som før.
    */
   kortId?: string;
+  /**
+   * Kenneth 2026-12-06 («Et tillegg som hører til et prosjekt, kan ikke stå uten jobb»): timeraden
+   * tillegget føres mot (dagskort). Utelatt = ingen kobling, som før.
+   */
+  sheetTimerId?: string | null;
 };
 
 /** Skriver lønnstillegget på `sheetId` — samme verdier som prosjektkortets `leggTil`. */
@@ -142,6 +150,7 @@ export function skrivLonnstillegg(db: LokalDb, sheetId: string, l: NyttLonnstill
       byggeplassId: l.byggeplassId ?? null,
       externalCostObjectId: l.externalCostObjectId ?? null,
       kortId: l.kortId ?? null,
+      sheetTimerId: l.sheetTimerId ?? null,
       sistEndretLokalt: naa,
     })
     .run();

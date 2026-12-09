@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
 import { createRequire } from "node:module";
 import * as path from "node:path";
+import * as fs from "node:fs";
+import { feilmeldingTekst } from "../utils/synkFeil";
 
 /**
  * Ordre timersync-conflict-vakt — pull-guarden mot datatap på conflict-sedler.
@@ -51,6 +53,8 @@ import { eq } from "drizzle-orm";
 import * as schema from "../db/schema";
 import { kjorMigreringer } from "../db/migreringer";
 import { syncTimer, bekreftConflict, pushEnSedel } from "./timerSync";
+import { skrivLonnstillegg } from "./tilleggUtleggSkriv";
+import { settSedelKladdLokalt } from "../utils/sendtDag";
 import { planleggVaresending } from "./vareforbrukSync";
 import {
   anvendForsonetLokalt,
@@ -913,6 +917,53 @@ describe("V19.9-B — versjonssjekk pr. rad (§ 9.6 test 10 + 11)", () => {
     expect(hoppet?.sistEndretLokalt).not.toBe(1000);
   });
 
+  // Kontrollør RETUR V2 (mutant MB3, reise under terskel Kenneth 2026-12-08): hoppet-speilet tar med
+  // serverens reisemerke — «Telefonen får et nytt felt lokalt», synk begge veier.
+  it("🔴 V2: hoppet rad med merket «retur» fra serveren → lokal rad bærer «retur»", async () => {
+    seedSedel({ id: "sheet-v4", dato: "2026-10-05", status: "draft", syncStatus: "pending" });
+    seedTimerRad("rad-hoppet-ar", "sheet-v4", 0.07, { serverVersjon: "V_hoppet", sistEndretLokalt: 1000 });
+    const { klient } = lagKlientFanger(
+      [
+        {
+          clientUuid: "sheet-v4",
+          resultat: "ok",
+          serverData: {
+            id: "sheet-v4",
+            status: "draft",
+            lederKommentar: null,
+            attestertVed: null,
+            updatedAt: "2026-10-06T10:00:00.000Z",
+            rader: [],
+            hoppetOver: ["rad-hoppet-ar"],
+          },
+        } as unknown as PushResultat,
+      ],
+      tomtPull,
+      async () => ({
+        timer: [
+          {
+            id: "rad-hoppet-ar",
+            projectId: "p1",
+            lonnsartId: "l1",
+            aktivitetId: "a1",
+            timer: 0.07,
+            fraTid: "14:56",
+            tilTid: "15:00",
+            beskrivelse: null,
+            pauseMin: 0,
+            erReise: false,
+            arbeidReiseRetning: "retur",
+            updatedAt: "V_server_hoppet",
+          },
+        ],
+      }),
+    );
+    await syncTimer(klient, "u1");
+    const hoppet = timerRad("rad-hoppet-ar");
+    expect(hoppet?.serverVersjon).toBe("V_server_hoppet");
+    expect(hoppet?.arbeidReiseRetning).toBe("retur");
+  });
+
   // RETUR 1 vilkår 3 — henting feiler: de hoppede radene restemples til
   // sistEndretLokalt = naa (neste push → endretLokalt = false → R3), server_versjon
   // URØRT, og innholdet står (speiles på nytt ved neste ok med hoppetOver).
@@ -1168,6 +1219,27 @@ describe("FUNN 2026-10-06 — transient push-feil skriver feilmelding på ALLE s
     expect(s2.feilmelding).toBe("Nettverksfeil");
     expect(res.push.feilet).toBe(2);
   });
+
+  it("🔴 SVAR RETUR 3: «Network request failed» lagres som nøkkel og vises på norsk, ikke rått", async () => {
+    seedSedel({ id: "n1", dato: "2026-10-07", status: "draft", syncStatus: "pending" });
+    seedTimerRad("rn1", "n1", 7.5);
+    const k = {
+      timer: {
+        dagsseddel: {
+          syncBatch: { mutate: async () => { throw new Error("Network request failed"); } },
+          hentEndringerSiden: { query: async () => tomtPull },
+        },
+      },
+    } as unknown as Parameters<typeof syncTimer>[0];
+
+    await syncTimer(k, "u1", 50);
+
+    const s = sedelFor("n1");
+    expect(s.syncStatus).toBe("pending");
+    const nb = (n: string) => (n === "timer.sync.nettFeil" ? "ingen nettforbindelse" : n);
+    expect(feilmeldingTekst(nb, s.feilmelding)).toBe("ingen nettforbindelse");
+    expect(s.feilmelding).not.toContain("Network request failed");
+  });
 });
 
 describe("syncTimer — firma følger «Mitt firma» (Kenneth-vedtak 2026-10-09)", () => {
@@ -1393,6 +1465,240 @@ describe("ORDRE 36e — skriving under push tapes ikke", () => {
 
     expect(timerRaderFor("s2").map((r) => r.id)).toEqual(["r-glemt"]);
     expect(sedelFor("s2").syncStatus).toBe("pending");
+  });
+
+  /** Tillegg + utlegg skrevet lokalt (aldri sendt: paaServer NULL) — som prosjektkortets lagring. */
+  function seedTilleggOgUtlegg(sedelId: string, stempel: number, paaServer: boolean | null = null) {
+    db()
+      .insert(schema.sheetTilleggLocal)
+      .values({ id: `tl-${sedelId}`, dagsseddelId: sedelId, projectId: "p1", tilleggId: "t1", antall: 1, paaServer, sistEndretLokalt: stempel })
+      .run();
+    db()
+      .insert(schema.sheetUtleggLocal)
+      .values({
+        id: `ut-${sedelId}`,
+        dagsseddelId: sedelId,
+        projectId: "p1",
+        expenseCategoryId: "k1",
+        belop: 250,
+        ordningVedFoering: "utlegg",
+        foertVed: stempel,
+        paaServer,
+        sistEndretLokalt: stempel,
+      })
+      .run();
+  }
+  const tilleggFor = (id: string) =>
+    db().select().from(schema.sheetTilleggLocal).where(eq(schema.sheetTilleggLocal.dagsseddelId, id)).all().map((r) => r.id);
+  const utleggFor = (id: string) =>
+    db().select().from(schema.sheetUtleggLocal).where(eq(schema.sheetUtleggLocal.dagsseddelId, id)).all().map((r) => r.id);
+
+  // Kenneth 2026-12-05: «Bildet ble lastet opp men plutselig så ble tillegget borte i kortet».
+  // Én test pr. tabell (GATE H): nettet må slå til på tillegg alene og på utlegg alene.
+  it("🔴 pull-nett (o13): synced sedel med BARE usendt tillegg skrevet under kjøringen erstattes ikke", async () => {
+    seedSedel({ id: "s1", dato: "2026-11-08", status: "draft", syncStatus: "pending" });
+    seedSedel({ id: "s2", dato: "2026-11-09", status: "draft", syncStatus: "synced" });
+    const klient = klientMedSkrivingUnderPush([okSvar("s1")], pullUtenRader("s2"), () => {
+      seedTilleggOgUtlegg("s2", Date.now());
+      db().delete(schema.sheetUtleggLocal).run();
+    });
+
+    await syncTimer(klient, "u1");
+
+    expect(tilleggFor("s2")).toEqual(["tl-s2"]);
+    expect(sedelFor("s2").syncStatus).toBe("pending");
+  });
+
+  it("🔴 pull-nett (o13): synced sedel med BARE usendt utlegg skrevet under kjøringen erstattes ikke", async () => {
+    seedSedel({ id: "s1", dato: "2026-11-08", status: "draft", syncStatus: "pending" });
+    seedSedel({ id: "s2", dato: "2026-11-09", status: "draft", syncStatus: "synced" });
+    const klient = klientMedSkrivingUnderPush([okSvar("s1")], pullUtenRader("s2"), () => {
+      seedTilleggOgUtlegg("s2", Date.now());
+      db().delete(schema.sheetTilleggLocal).run();
+    });
+
+    await syncTimer(klient, "u1");
+
+    expect(utleggFor("s2")).toEqual(["ut-s2"]);
+    expect(sedelFor("s2").syncStatus).toBe("pending");
+  });
+
+  it("🔴 pull-nett (o13): bare sedelen med den ferske usendte linja beskyttes — nabosedelen erstattes", async () => {
+    seedSedel({ id: "s1", dato: "2026-11-08", status: "draft", syncStatus: "pending" });
+    seedSedel({ id: "s2", dato: "2026-11-09", status: "draft", syncStatus: "synced" });
+    seedSedel({ id: "s3", dato: "2026-11-10", status: "draft", syncStatus: "synced" });
+    seedTilleggOgUtlegg("s3", 1000); // gammel, usendt — utenfor vinduet
+    const pull = pullUtenRader("s2");
+    pull.sedler.push(serverSedel({ id: "s3", dato: "2026-11-10", status: "draft" }));
+    pull.levendeSedler.push({ id: "s3", clientUuid: "s3" });
+    const klient = klientMedSkrivingUnderPush([okSvar("s1")], pull, () => seedTilleggOgUtlegg("s2", Date.now()));
+
+    await syncTimer(klient, "u1");
+
+    expect(sedelFor("s2").syncStatus).toBe("pending");
+    expect(tilleggFor("s2")).toEqual(["tl-s2"]);
+    expect(sedelFor("s3").syncStatus).toBe("synced");
+    expect(tilleggFor("s3")).toEqual([]);
+    expect(utleggFor("s3")).toEqual([]);
+  });
+
+  // o13 punkt 1 (Kenneth 2026-12-05, «bildet til diett forsvant»): nettet gjelder også en usendt
+  // linje skrevet FØR kjøringen — etter sedelens siste godtatte synk (`sistSynkronisert`), som
+  // `harUsendteLinjer` (forsoningSpeil.ts). Én test pr. tabell.
+  const synketSedelMedLinje = (id: string, tabell: "tillegg" | "utlegg") => {
+    seedSedel({ id, dato: "2026-11-09", status: "draft", syncStatus: "synced" }); // sistSynkronisert 1000
+    seedTilleggOgUtlegg(id, 5000); // usendt, skrevet etter siste synk, før kjøringen
+    if (tabell === "tillegg") db().delete(schema.sheetUtleggLocal).run();
+    else db().delete(schema.sheetTilleggLocal).run();
+  };
+
+  it("🔴 pull-nett (o13 p1): usendt TILLEGG skrevet etter siste synk, før kjøringen, erstattes ikke", async () => {
+    synketSedelMedLinje("s-tl", "tillegg");
+    await syncTimer(lagKlient(pullUtenRader("s-tl")), "u1");
+    expect(tilleggFor("s-tl")).toEqual(["tl-s-tl"]);
+    expect(sedelFor("s-tl").syncStatus).toBe("pending");
+  });
+
+  it("🔴 pull-nett (o13 p1): usendt UTLEGG skrevet etter siste synk, før kjøringen, erstattes ikke", async () => {
+    synketSedelMedLinje("s-ut", "utlegg");
+    await syncTimer(lagKlient(pullUtenRader("s-ut")), "u1");
+    expect(utleggFor("s-ut")).toEqual(["ut-s-ut"]);
+    expect(sedelFor("s-ut").syncStatus).toBe("pending");
+  });
+
+  it("vakt (o13 p1): linje serveren alt har i pullen holder ikke sedelen pending", async () => {
+    seedSedel({ id: "s-har", dato: "2026-11-09", status: "draft", syncStatus: "synced" });
+    seedTilleggOgUtlegg("s-har", 5000);
+    const pull = pullUtenRader("s-har");
+    const ss = pull.sedler[0] as unknown as { tillegg: unknown[]; utlegg: unknown[] };
+    ss.tillegg = [{ id: "tl-s-har", projectId: "p1", tilleggId: "t1", antall: 1, kommentar: null }];
+    ss.utlegg = [{ id: "ut-s-har", projectId: "p1", expenseCategoryId: "k1", belop: 250, kommentar: null, ordningVedFoering: "utlegg", foertVed: "2026-11-09T10:00:00.000Z" }];
+    await syncTimer(lagKlient(pull), "u1");
+    expect(sedelFor("s-har").syncStatus).toBe("synced");
+    expect(tilleggFor("s-har")).toEqual(["tl-s-har"]);
+    expect(utleggFor("s-har")).toEqual(["ut-s-har"]);
+  });
+
+  it("vakt (o13 p1): linje serveren avviste for godt holder ikke sedelen pending for evig — neste runde erstattes den", async () => {
+    // Linja ble sendt, men serveren skrev den ikke (B118: `paaServer` = false, speilingen fjernet den
+    // ikke). Push-ok-en etter at linja ble skrevet, stemplet sistSynkronisert (9000) > linjas stempel
+    // (5000) → nettet slipper, pullen erstatter som før, sedelen står ikke pending runde etter runde.
+    seedSedel({ id: "s-avv", dato: "2026-11-09", status: "draft", syncStatus: "synced" });
+    db().update(dagsseddelLocal).set({ sistSynkronisert: 9000 }).where(eq(dagsseddelLocal.id, "s-avv")).run();
+    seedTilleggOgUtlegg("s-avv", 5000, false);
+    await syncTimer(lagKlient(pullUtenRader("s-avv")), "u1");
+    expect(sedelFor("s-avv").syncStatus).toBe("synced");
+    expect(tilleggFor("s-avv")).toEqual([]);
+    expect(utleggFor("s-avv")).toEqual([]);
+    // Og en andre runde endrer ingenting.
+    await syncTimer(lagKlient(pullUtenRader("s-avv")), "u1");
+    expect(sedelFor("s-avv").syncStatus).toBe("synced");
+  });
+
+  // o13 (Kenneth 2026-12-05, «Hele utlegget og tillegget ble borte»): rekkefølgen fra telefonen 04.12.
+  // Dagen er sendt og synket. Kenneth legger til timer, tillegg + bilde og utlegg + bilde (sedelen
+  // settes pending, linjene er usendte). Så Gjenåpne. Før skrev alle Gjenåpne-veiene «synced» over
+  // «pending», og neste pull erstattet linjene med serverens (uten dem). Rød på develop.
+  it("🔴 sendt → Gjenåpne → linjer + bilde → pull: timer, tillegg, utlegg og bildene står", async () => {
+    seedSedel({ id: "s-gj", dato: "2026-11-09", status: "sent", syncStatus: "synced" });
+    // Etter siste synk (1000): linjene skrives, sedelen merkes pending (markerEndretOgLes).
+    seedTimerRad("tr-gj", "s-gj", 2, { sistEndretLokalt: 5000 });
+    seedTilleggOgUtlegg("s-gj", 5000);
+    db().insert(schema.sheetTilleggVedleggLocal).values({ id: "tv-gj", sheetTilleggId: "tl-s-gj", lokalSti: "/b1.jpg", filnavn: "b1.jpg", mimeType: "image/jpeg", sistEndretLokalt: 5000 }).run();
+    db().insert(schema.sheetUtleggVedleggLocal).values({ id: "uv-gj", sheetUtleggId: "ut-s-gj", lokalSti: "/b2.jpg", filnavn: "b2.jpg", mimeType: "image/jpeg", sistEndretLokalt: 5000 }).run();
+    db().update(dagsseddelLocal).set({ syncStatus: "pending", sistEndretLokalt: 5000 }).where(eq(dagsseddelLocal.id, "s-gj")).run();
+
+    // Gjenåpne (server ok) → lokal kopi. Alle tre veiene går gjennom settSedelKladdLokalt.
+    settSedelKladdLokalt(db() as unknown as Parameters<typeof settSedelKladdLokalt>[0], "s-gj");
+    expect(sedelFor("s-gj")).toMatchObject({ status: "draft", syncStatus: "pending" });
+
+    // Pull: serverens dag er kladd uten linjene (de ble aldri sendt).
+    await syncTimer(lagKlient(pullUtenRader("s-gj")), "u1");
+
+    expect(db().select().from(sheetTimerLocal).where(eq(sheetTimerLocal.dagsseddelId, "s-gj")).all().map((r) => r.id)).toEqual(["tr-gj"]);
+    expect(tilleggFor("s-gj")).toEqual(["tl-s-gj"]);
+    expect(utleggFor("s-gj")).toEqual(["ut-s-gj"]);
+    expect(db().select().from(schema.sheetTilleggVedleggLocal).all().map((r) => r.id)).toEqual(["tv-gj"]);
+    expect(db().select().from(schema.sheetUtleggVedleggLocal).all().map((r) => r.id)).toEqual(["uv-gj"]);
+    expect(sedelFor("s-gj").syncStatus).toBe("pending");
+  });
+
+  it("vakt (o13): Gjenåpne på en synket sedel lar den stå synket", () => {
+    seedSedel({ id: "s-gs", dato: "2026-11-09", status: "sent", syncStatus: "synced" });
+    settSedelKladdLokalt(db() as unknown as Parameters<typeof settSedelKladdLokalt>[0], "s-gs");
+    expect(sedelFor("s-gs")).toMatchObject({ status: "draft", syncStatus: "synced" });
+  });
+
+  it("vakt (o13): det andre nettet alene (04b26063) holder tillegg/utlegg om sedelen likevel står synced", async () => {
+    seedSedel({ id: "s-n2", dato: "2026-11-09", status: "draft", syncStatus: "synced" });
+    seedTilleggOgUtlegg("s-n2", 5000);
+    await syncTimer(lagKlient(pullUtenRader("s-n2")), "u1");
+    expect(tilleggFor("s-n2")).toEqual(["tl-s-n2"]);
+    expect(utleggFor("s-n2")).toEqual(["ut-s-n2"]);
+  });
+
+  // o13 klokkeskjevhet (Kontrollør gate J): pullen stempler sistSynkronisert med SERVERENS klokke
+  // (serverTidMs), linjene med TELEFONENS. Går telefonen bak, ligger en fersk linje under
+  // sistSynkronisert, og nettets sistSynk-ledd ser den ikke. Kjøringsvinduet (telefonens klokke i
+  // begge ender) fanger linja skrevet under kjøringen; for linja skrevet før kjøringen er det roten
+  // som bærer: en skrevet linje setter sedelen pending, og pullen hopper over pending sedler helt.
+  const SERVER_FORAN = () => Date.now() + 10 * 60_000;
+
+  it("🔴 klokkeskjevhet (o13): linje skrevet under kjøringen, sistSynkronisert foran telefonen — vinduet holder den", async () => {
+    seedSedel({ id: "s1", dato: "2026-11-08", status: "draft", syncStatus: "pending" });
+    seedSedel({ id: "s-sk", dato: "2026-11-09", status: "draft", syncStatus: "synced" });
+    db().update(dagsseddelLocal).set({ sistSynkronisert: SERVER_FORAN() }).where(eq(dagsseddelLocal.id, "s-sk")).run();
+    const klient = klientMedSkrivingUnderPush([okSvar("s1")], pullUtenRader("s-sk"), () =>
+      seedTilleggOgUtlegg("s-sk", Date.now()),
+    );
+
+    await syncTimer(klient, "u1");
+
+    expect(tilleggFor("s-sk")).toEqual(["tl-s-sk"]);
+    expect(utleggFor("s-sk")).toEqual(["ut-s-sk"]);
+    expect(sedelFor("s-sk").syncStatus).toBe("pending");
+  });
+
+  it("🔴 klokkeskjevhet (o13): linje skrevet før kjøringen på pending sedel står, uansett klokkene", async () => {
+    seedSedel({ id: "s-sk2", dato: "2026-11-09", status: "draft", syncStatus: "synced" });
+    // Linja skrevet med telefonens klokke, langt under serverens sistSynkronisert; skriveveien
+    // (markerEndretOgLes) setter sedelen pending — det Gjenåpne ikke lenger skriver over.
+    db().update(dagsseddelLocal).set({ sistSynkronisert: SERVER_FORAN(), syncStatus: "pending" }).where(eq(dagsseddelLocal.id, "s-sk2")).run();
+    seedTilleggOgUtlegg("s-sk2", 5000);
+
+    await syncTimer(lagKlient(pullUtenRader("s-sk2")), "u1");
+
+    expect(tilleggFor("s-sk2")).toEqual(["tl-s-sk2"]);
+    expect(utleggFor("s-sk2")).toEqual(["ut-s-sk2"]);
+  });
+
+  it("vakt (o13): uten roten (sedel synced) ser nettet ikke en linje under serverens klokke — derfor bærer roten", async () => {
+    seedSedel({ id: "s-sk3", dato: "2026-11-09", status: "draft", syncStatus: "synced" });
+    db().update(dagsseddelLocal).set({ sistSynkronisert: SERVER_FORAN() }).where(eq(dagsseddelLocal.id, "s-sk3")).run();
+    seedTilleggOgUtlegg("s-sk3", 5000);
+    await syncTimer(lagKlient(pullUtenRader("s-sk3")), "u1");
+    expect(tilleggFor("s-sk3")).toEqual([]);
+  });
+
+  it("vakt (o13): tillegg/utlegg serveren har (paaServer) eller fra før kjøringen erstattes fortsatt", async () => {
+    seedSedel({ id: "s-paa", dato: "2026-11-09", status: "draft", syncStatus: "synced" });
+    seedSedel({ id: "s-gml2", dato: "2026-11-10", status: "draft", syncStatus: "synced" });
+    seedTilleggOgUtlegg("s-gml2", 1000);
+    const pull = pullUtenRader("s-paa");
+    pull.sedler.push(serverSedel({ id: "s-gml2", dato: "2026-11-10", status: "draft" }));
+    pull.levendeSedler.push({ id: "s-gml2", clientUuid: "s-gml2" });
+    seedSedel({ id: "s1", dato: "2026-11-08", status: "draft", syncStatus: "pending" });
+    const klient = klientMedSkrivingUnderPush([okSvar("s1")], pull, () =>
+      seedTilleggOgUtlegg("s-paa", Date.now(), true),
+    );
+
+    await syncTimer(klient, "u1");
+
+    expect(tilleggFor("s-paa")).toEqual([]);
+    expect(utleggFor("s-paa")).toEqual([]);
+    expect(sedelFor("s-paa").syncStatus).toBe("synced");
+    expect(tilleggFor("s-gml2")).toEqual([]);
+    expect(sedelFor("s-gml2").syncStatus).toBe("synced");
   });
 
   it("vakt: vanlig sync uten endring under push → synced som før, tombstones ryddet", async () => {
@@ -2012,5 +2318,300 @@ describe("Telefontest A funn 2 — kvitteringen står til serveren har bekreftet
       await pushEnSedel(klientMedVedlegg(kall), "u1", "s-e");
       expect(kall).toEqual([]);
     });
+  });
+});
+
+describe("M2 RETUR 2 D — ny linje stoppet på stengt kort forsvinner aldri stille (B118)", () => {
+  const okMedHopp = (sheetId: string, timer: string[], tillegg: string[], maskin: string[]) =>
+    ({
+      clientUuid: sheetId,
+      resultat: "ok",
+      serverData: {
+        id: sheetId, status: "returned", lederKommentar: null, attestertVed: null,
+        updatedAt: "2026-12-03T10:00:00.000Z", rader: [], hoppetOver: timer,
+        hoppetOverRader: { tillegg, maskin },
+      },
+    }) as unknown as PushResultat;
+  const seedTillegg = (id: string, sheetId: string, paaServer: boolean | null) =>
+    db().insert(schema.sheetTilleggLocal)
+      .values({ id, dagsseddelId: sheetId, projectId: "p1", tilleggId: "t1", antall: 1, paaServer, sistEndretLokalt: 1000 })
+      .run();
+  const seedMaskin = (id: string, sheetId: string, paaServer: boolean | null) =>
+    db().insert(schema.sheetMachineLocal)
+      .values({ id, dagsseddelId: sheetId, projectId: "p1", vehicleId: "v1", timer: 1, paaServer, sistEndretLokalt: 1000 })
+      .run();
+  const tillegg = (id: string) => db().select().from(schema.sheetTilleggLocal).where(eq(schema.sheetTilleggLocal.id, id)).all()[0];
+  const maskin = (id: string) => db().select().from(schema.sheetMachineLocal).where(eq(schema.sheetMachineLocal.id, id)).all()[0];
+
+  it("ny timer-, tillegg- og maskinlinje som serveren ikke har → linjene borte, dagen viser PC-ens melding", async () => {
+    seedSedel({ id: "sheet-d1", dato: "2026-12-01", status: "returned", syncStatus: "pending" });
+    seedTimerRad("ny-timer", "sheet-d1", 1, { serverVersjon: null });
+    seedTillegg("ny-tl", "sheet-d1", null);
+    seedMaskin("ny-ma", "sheet-d1", null);
+    const { klient } = lagKlientFanger([okMedHopp("sheet-d1", ["ny-timer"], ["ny-tl"], ["ny-ma"])]);
+    await syncTimer(klient, "u1");
+    expect(timerRad("ny-timer")).toBeUndefined();
+    expect(tillegg("ny-tl")).toBeUndefined();
+    expect(maskin("ny-ma")).toBeUndefined();
+    const s = sedelFor("sheet-d1");
+    expect(s.syncStatus).toBe("synced");
+    expect(feilmeldingTekst((k) => k, s.feilmelding)).toBe("timer.feil.harAttestertLinje");
+  });
+
+  it("bare tillegg stoppet → samme melding (paaServer settes ikke på en hoppet linje)", async () => {
+    seedSedel({ id: "sheet-d2", dato: "2026-12-02", status: "returned", syncStatus: "pending" });
+    seedTillegg("ny-tl2", "sheet-d2", null);
+    const { klient } = lagKlientFanger([okMedHopp("sheet-d2", [], ["ny-tl2"], [])]);
+    await syncTimer(klient, "u1");
+    expect(tillegg("ny-tl2")).toBeUndefined();
+    expect(feilmeldingTekst((k) => k, sedelFor("sheet-d2").feilmelding)).toBe("timer.feil.harAttestertLinje");
+  });
+
+  it("bare ny timerlinje stoppet → samme melding", async () => {
+    seedSedel({ id: "sheet-d4", dato: "2026-12-04", status: "returned", syncStatus: "pending" });
+    seedTimerRad("ny-timer4", "sheet-d4", 1, { serverVersjon: null });
+    const { klient } = lagKlientFanger([okMedHopp("sheet-d4", ["ny-timer4"], [], [])]);
+    await syncTimer(klient, "u1");
+    expect(timerRad("ny-timer4")).toBeUndefined();
+    expect(feilmeldingTekst((k) => k, sedelFor("sheet-d4").feilmelding)).toBe("timer.feil.harAttestertLinje");
+  });
+
+  it("R8: linje slettet på PC (var på serveren) → slettes lokalt uten melding", async () => {
+    seedSedel({ id: "sheet-d3", dato: "2026-12-03", status: "returned", syncStatus: "pending" });
+    seedTimerRad("gml-timer", "sheet-d3", 1, { serverVersjon: "V1" });
+    seedTillegg("gml-tl", "sheet-d3", true);
+    seedMaskin("gml-ma", "sheet-d3", true);
+    const { klient } = lagKlientFanger([okMedHopp("sheet-d3", ["gml-timer"], ["gml-tl"], ["gml-ma"])]);
+    await syncTimer(klient, "u1");
+    expect(timerRad("gml-timer")).toBeUndefined();
+    expect(tillegg("gml-tl")).toBeUndefined();
+    expect(maskin("gml-ma")).toBeUndefined();
+    expect(sedelFor("sheet-d3").feilmelding).toBeNull();
+  });
+
+  it("meldingen vises i prosjektkortets gule banner (synket dag med feilmelding)", () => {
+    const k = fs
+      .readFileSync(path.join(__dirname, "..", "..", "app/timer/[id]/prosjektkort.tsx"), "utf8")
+      .replace(/\s+/g, " ");
+    expect(k).toContain('{sedel.syncStatus === "synced" && sedel.feilmelding && (');
+  });
+});
+
+describe("M2 DIAGNOSE — «Returnert» henger ikke igjen etter ny sending (regel 5 på telefonen)", () => {
+  // Rot: push-ok setter sistSynkronisert = nå, så delta-pullen henter aldri dagen telefonen selv sendte;
+  // serverens `nullstillReturnerte` (returnert → pending) nådde aldri de lokale kolonnene.
+  const okSvar = (sheetId: string, status: string, rader: string[]) =>
+    ({
+      clientUuid: sheetId,
+      resultat: "ok",
+      serverData: {
+        id: sheetId, status, lederKommentar: null, attestertVed: null, updatedAt: "2026-12-03T10:00:00.000Z",
+        rader: rader.map((id) => ({ id, updatedAt: "V_ny" })), hoppetOver: [],
+      },
+    }) as unknown as PushResultat;
+  const settStatus = (id: string, sheetId: string, status: string) => {
+    db().update(sheetTimerLocal).set({ attestertStatus: status }).where(eq(sheetTimerLocal.id, id)).run();
+    void sheetId;
+  };
+  const seedTl = (id: string, sheetId: string, status: string) =>
+    db().insert(schema.sheetTilleggLocal)
+      .values({ id, dagsseddelId: sheetId, projectId: "p1", tilleggId: "t1", antall: 1, attestertStatus: status, sistEndretLokalt: 1000 })
+      .run();
+  const seedMa = (id: string, sheetId: string, status: string) =>
+    db().insert(schema.sheetMachineLocal)
+      .values({ id, dagsseddelId: sheetId, projectId: "p1", vehicleId: "v1", timer: 1, attestertStatus: status, sistEndretLokalt: 1000 })
+      .run();
+  const status = (tabell: typeof schema.sheetTilleggLocal | typeof schema.sheetMachineLocal, id: string) =>
+    db().select().from(tabell).where(eq(tabell.id, id)).all()[0]?.attestertStatus;
+
+  it("dagen sendt på nytt (server «sent») → returnerte linjer står som «pending» lokalt; attestert urørt", async () => {
+    seedSedel({ id: "sheet-r1", dato: "2026-11-30", status: "sent", syncStatus: "pending" });
+    seedTimerRad("r1-ret", "sheet-r1", 2, { serverVersjon: "V1" });
+    seedTimerRad("r1-att", "sheet-r1", 4, { serverVersjon: "V2" });
+    settStatus("r1-ret", "sheet-r1", "returnert");
+    settStatus("r1-att", "sheet-r1", "attestert");
+    seedTl("r1-tl", "sheet-r1", "returnert");
+    seedMa("r1-ma", "sheet-r1", "returnert");
+    const { klient } = lagKlientFanger([okSvar("sheet-r1", "sent", ["r1-ret"])]);
+    await syncTimer(klient, "u1");
+    expect(timerRad("r1-ret")?.attestertStatus).toBe("pending");
+    expect(timerRad("r1-att")?.attestertStatus).toBe("attestert");
+    expect(status(schema.sheetTilleggLocal, "r1-tl")).toBe("pending");
+    expect(status(schema.sheetMachineLocal, "r1-ma")).toBe("pending");
+  });
+
+  it("dagen lagret som returnert (server «returned») → «returnert» står", async () => {
+    seedSedel({ id: "sheet-r2", dato: "2026-11-29", status: "returned", syncStatus: "pending" });
+    seedTimerRad("r2-ret", "sheet-r2", 2, { serverVersjon: "V1" });
+    settStatus("r2-ret", "sheet-r2", "returnert");
+    seedTl("r2-tl", "sheet-r2", "returnert");
+    const { klient } = lagKlientFanger([okSvar("sheet-r2", "returned", ["r2-ret"])]);
+    await syncTimer(klient, "u1");
+    expect(timerRad("r2-ret")?.attestertStatus).toBe("returnert");
+    expect(status(schema.sheetTilleggLocal, "r2-tl")).toBe("returnert");
+  });
+});
+
+describe("M2 + M1 RETUR 3 — pullen bruker markøren fra før pushen (delta-pull henter dagen telefonen sendte)", () => {
+  // Rot (DIAGNOSE): push-ok stempler sedelen med telefonens `Date.now()`; markøren (høyeste
+  // `sistSynkronisert`) ble lest etter pushen og gikk forbi serverens `updatedAt`.
+  const SERVER_ENDRET = "2020-01-01T00:00:00.000Z"; // før Date.now() — et telefonstempel ville hoppet over
+  const SERVER_TID = "2020-01-01T00:00:05.000Z";
+  const serverRad = (id: string, attestertStatus: string) => ({
+    id, projectId: "p1", lonnsartId: "l1", aktivitetId: "a1", externalCostObjectId: null, timer: 4,
+    fraTid: "07:00", tilTid: "11:00", beskrivelse: null, byggeplassId: null, pauseMin: 0,
+    attestertStatus, updatedAt: SERVER_ENDRET,
+  });
+  /** Pull som serveren: bare sedler med `updatedAt > sistSynkronisert`. */
+  function klientMedMarkor(sheetId: string) {
+    const siden: Array<string | undefined> = [];
+    const klient = {
+      timer: {
+        dagsseddel: {
+          syncBatch: {
+            mutate: async () => ({
+              resultater: [{
+                clientUuid: sheetId, resultat: "ok",
+                serverData: { id: sheetId, status: "sent", lederKommentar: null, attestertVed: null, updatedAt: SERVER_ENDRET,
+                  rader: [{ id: "m-ny", updatedAt: SERVER_ENDRET }], hoppetOver: [] },
+              }],
+            }),
+          },
+          hentEndringerSiden: {
+            query: async (inp: { sistSynkronisert?: string }) => {
+              siden.push(inp.sistSynkronisert);
+              const med = !inp.sistSynkronisert || Date.parse(inp.sistSynkronisert) < Date.parse(SERVER_ENDRET);
+              return {
+                ...tomtPull,
+                serverTid: SERVER_TID,
+                sedler: med
+                  ? [serverSedel({ id: sheetId, dato: "2026-12-02", status: "sent",
+                      timer: [serverRad("m-att", "attestert"), serverRad("m-ny", "pending")] })]
+                  : [],
+              };
+            },
+          },
+          hentMedId: { query: async () => ({ timer: [] }) },
+        },
+      },
+    } as unknown as Parameters<typeof syncTimer>[0];
+    return { klient, siden };
+  }
+
+  it("🔴 status serveren satte (attestert før pushen, ukjent for telefonen) kommer ned i samme synk", async () => {
+    seedSedel({ id: "sheet-m1", dato: "2026-12-02", status: "sent", syncStatus: "pending" });
+    seedTimerRad("m-att", "sheet-m1", 4, { serverVersjon: "V1" });
+    seedTimerRad("m-ny", "sheet-m1", 2);
+    const { klient, siden } = klientMedMarkor("sheet-m1");
+    await syncTimer(klient, "u1");
+    // Markøren pullen fikk, er den fra FØR pushen (seedet 1000), ikke push-stempelet.
+    expect(siden).toEqual([new Date(1000).toISOString()]);
+    expect(timerRad("m-att")?.attestertStatus).toBe("attestert");
+    // Etter pullen står markøren på serverens tid — neste delta-pull henter ikke dagen på nytt.
+    expect(sedelFor("sheet-m1")?.sistSynkronisert).toBe(Date.parse(SERVER_TID));
+    expect(sedelFor("sheet-m1")?.syncStatus).toBe("synced");
+  });
+
+  it("kontroll: push-ok stempler fortsatt med telefonens tid («siste godtatte push», harUsendteLinjer)", async () => {
+    seedSedel({ id: "sheet-m2", dato: "2026-12-01", status: "sent", syncStatus: "pending" });
+    seedTimerRad("m-ny", "sheet-m2", 2);
+    const foer = Date.now();
+    const { klient } = lagKlientFanger([
+      { clientUuid: "sheet-m2", resultat: "ok",
+        serverData: { id: "sheet-m2", status: "sent", lederKommentar: null, attestertVed: null, updatedAt: SERVER_ENDRET } } as PushResultat,
+    ]);
+    await syncTimer(klient, "u1");
+    expect(sedelFor("sheet-m2")?.sistSynkronisert ?? 0).toBeGreaterThanOrEqual(foer);
+  });
+});
+
+// ORDRE 2026-12-08 «MÅL OG RETT: tillegg forsvinner ved pull før det er synket». FASIT: «jeg slettet
+// ingen kort» (Kenneth 2026-12-08). Hypotesen: pullen (radstatningen) sletter et lokalt tillegg som
+// ikke er sendt. Rekkefølgene under bruker prosjektkortets skrivevei: `skrivLonnstillegg` + det
+// `markerEndretOgLes` gjør (sedelen pending, sistEndretLokalt = nå) i samme synkrone tikk.
+describe("ORDRE 2026-12-08 — lokalt tillegg, ikke sendt → pull", () => {
+  const SERVER_FORAN = Date.now() + 10 * 60_000; // verste klokke: serveren 10 min foran telefonen
+  const pullUten = (id: string) => ({
+    serverTid: new Date(SERVER_FORAN).toISOString(),
+    sedler: [serverSedel({ id, dato: "2026-12-08", status: "draft" })],
+    levendeSedler: [{ id, clientUuid: id }],
+    slettevindu: { fraDato: "2026-01-01", tilDato: null },
+  });
+  const okSvar = (id: string): PushResultat =>
+    ({
+      clientUuid: id,
+      resultat: "ok",
+      serverData: { id, status: "draft", lederKommentar: null, attestertVed: null, updatedAt: "2026-12-08T10:00:00.000Z", rader: [] },
+    }) as unknown as PushResultat;
+  const synketSedel = (id: string) => {
+    seedSedel({ id, dato: "2026-12-08", status: "draft", syncStatus: "synced" });
+    db().update(dagsseddelLocal).set({ sistSynkronisert: SERVER_FORAN }).where(eq(dagsseddelLocal.id, id)).run();
+  };
+  /** Prosjektkortets «+ Tillegg»: linja skrives, sedelen merkes endret (markerEndretOgLes). */
+  const lagreTillegg = (sheetId: string, lokalId: string, merk = true) => {
+    skrivLonnstillegg(db() as unknown as Parameters<typeof skrivLonnstillegg>[0], sheetId, { lokalId, projectId: "p1", tilleggId: "t1", antall: 1, kommentar: null }, Date.now());
+    if (merk) {
+      db().update(dagsseddelLocal).set({ sistEndretLokalt: Date.now(), syncStatus: "pending" }).where(eq(dagsseddelLocal.id, sheetId)).run();
+    }
+  };
+  const lagreMaskin = (sheetId: string, id: string) => {
+    db().insert(schema.sheetMachineLocal).values({ id, dagsseddelId: sheetId, projectId: "p1", vehicleId: "v1", timer: 1, sistEndretLokalt: Date.now() }).run();
+    db().update(dagsseddelLocal).set({ sistEndretLokalt: Date.now(), syncStatus: "pending" }).where(eq(dagsseddelLocal.id, sheetId)).run();
+  };
+  const tilleggFor = (id: string) =>
+    db().select().from(schema.sheetTilleggLocal).where(eq(schema.sheetTilleggLocal.dagsseddelId, id)).all().map((r) => r.id);
+  const maskinFor = (id: string) =>
+    db().select().from(schema.sheetMachineLocal).where(eq(schema.sheetMachineLocal.dagsseddelId, id)).all().map((r) => r.id);
+
+  it("lagret før synken (klokka bak serveren) → pull uten tillegget: det står, sedelen pending", async () => {
+    synketSedel("s-a");
+    lagreTillegg("s-a", "tl-a");
+    lagreMaskin("s-a", "m-a");
+    // Pushen feiler (nett) → pullen kjører med sedelen fortsatt pending.
+    const klient = lagKlient(pullUten("s-a"), [{ clientUuid: "s-a", resultat: "feilet" } as unknown as PushResultat]);
+    await syncTimer(klient, "u1");
+    expect(tilleggFor("s-a")).toEqual(["tl-a"]);
+    expect(maskinFor("s-a")).toEqual(["m-a"]);
+    expect(sedelFor("s-a").syncStatus).toBe("pending");
+  });
+
+  it("lagret mens pull-svaret er i luften (svaret uten tillegget) → det står", async () => {
+    synketSedel("s-b");
+    const klient = lagKlient(pullUten("s-b"));
+    const pull = (klient as unknown as { timer: { dagsseddel: { hentEndringerSiden: { query: () => Promise<unknown> } } } }).timer.dagsseddel.hentEndringerSiden;
+    const svar = pullUten("s-b");
+    pull.query = async () => {
+      lagreTillegg("s-b", "tl-b");
+      lagreMaskin("s-b", "m-b");
+      return svar;
+    };
+    await syncTimer(klient, "u1");
+    expect(tilleggFor("s-b")).toEqual(["tl-b"]);
+    expect(maskinFor("s-b")).toEqual(["m-b"]);
+    expect(sedelFor("s-b").syncStatus).toBe("pending");
+  });
+
+  it("lagret mens pushen er i luften → push-ok lar sedelen stå pending, pullen etterpå sletter ikke", async () => {
+    seedSedel({ id: "s-c", dato: "2026-12-08", status: "draft", syncStatus: "pending" });
+    const klient = lagKlient(pullUten("s-c"));
+    (klient as unknown as { timer: { dagsseddel: { syncBatch: { mutate: () => Promise<unknown> } } } }).timer.dagsseddel.syncBatch.mutate =
+      async () => {
+        lagreTillegg("s-c", "tl-c");
+        lagreMaskin("s-c", "m-c");
+        return { resultater: [okSvar("s-c")] };
+      };
+    await syncTimer(klient, "u1");
+    expect(tilleggFor("s-c")).toEqual(["tl-c"]);
+    expect(maskinFor("s-c")).toEqual(["m-c"]);
+    expect(sedelFor("s-c").syncStatus).toBe("pending");
+  });
+
+  it("negativkontroll: samme linje uten markeringen (sedelen står synced) → pullen sletter den", async () => {
+    // Viser at testene over kan bli røde: det er `pending` som bærer, ikke nettet (klokka bak serveren).
+    synketSedel("s-n");
+    lagreTillegg("s-n", "tl-n", false);
+    db().update(schema.sheetTilleggLocal).set({ sistEndretLokalt: 5000 }).where(eq(schema.sheetTilleggLocal.id, "tl-n")).run();
+    await syncTimer(lagKlient(pullUten("s-n")), "u1");
+    expect(tilleggFor("s-n")).toEqual([]);
   });
 });

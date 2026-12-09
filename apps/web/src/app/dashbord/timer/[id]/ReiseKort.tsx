@@ -1,5 +1,6 @@
 "use client";
 
+import { SperreGrunn } from "@/components/timer/SperreGrunn";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
@@ -17,8 +18,10 @@ import {
   lesMidnattDel,
   finnReiseSomEnderPaaKontor,
   finnKantFlytt,
-  sluttEtterStartIJobb,
-  startEtterSluttIJobb,
+  reiseFeltEndret,
+  fastEndeFor,
+  type ReiseFelt,
+  type ReiseFeltEndring,
   finnJobbTid,
   jobbManglerBeskrivelse,
   erEgenOverforing,
@@ -34,7 +37,7 @@ import { trpc } from "@/lib/trpc";
 import { formaterTimer } from "@/lib/tallformat";
 import { KnappMedForklaring } from "@/components/KnappMedForklaring";
 import { RadByggeplassFelt, useRadByggeplass } from "@/components/timer/RadByggeplassFelt";
-import { byggeplasserForProsjekt, velgStandardByggeplass, type ByggeplassValg } from "@/lib/timerByggeplass";
+import { byggeplasserForProsjekt, velgStandardByggeplass, type TimerByggeplassValg as ByggeplassValg } from "@sitedoc/shared";
 import {
   reiseHavnerI,
   useManuellReiseWeb,
@@ -45,6 +48,7 @@ import {
 import { SokbarNedtrekk } from "@/components/timer/SokbarNedtrekk";
 import { dagensProsjekterForst } from "@/lib/reiseProsjekt";
 import { lesTallFelt } from "@/lib/tallFelt";
+import { useFokusEtterAapning } from "@/hooks/useFokusEtterAapning";
 
 /* ============================================================================
  *  POST 2026-11-15 (13) L2 § 7 C: reise-kortet («+ Reise») på web.
@@ -225,6 +229,7 @@ export function ReiseKort({
   tillatUtenProsjekt = false,
   rad,
   onAapneSted,
+  fokuserBeskrivelse = false,
   onLukk,
 }: {
   sheetId: string;
@@ -280,6 +285,8 @@ export function ReiseKort({
   rad?: ReiseKortRedigerRad;
   /** O19 pkt 25: åpner «Sted og aktivitet» for kortet vinduet ble åpnet fra. Utelatt = ingen lenke. */
   onAapneSted?: () => void;
+  /** Runde 45: åpnet av «Fyll inn «Hva gjorde du?»» — markøren i feltet. */
+  fokuserBeskrivelse?: boolean;
   onLukk: () => void;
 }) {
   const { t } = useTranslation();
@@ -308,6 +315,8 @@ export function ReiseKort({
   const [feil, setFeil] = useState<string | null>(null);
   // O14 pkt 4 (R5): «Hva gjorde du?» — påkrevd når reisen står alene i kortet.
   const [beskrivelse, setBeskrivelse] = useState(redigering?.beskrivelse ?? "");
+  // Runde 45: lenken «Fyll inn «Hva gjorde du?»» → markøren i feltet etter `showModal` (ikke `autoFocus`).
+  const beskrivelseRef = useFokusEtterAapning<HTMLTextAreaElement>(fokuserBeskrivelse);
   // w15b: «Hvor kjørte du til?» — fylt ut fra jobben, kan byttes.
   // Dagskort-modus punkt 4: null = «Uten prosjekt». Åpnet fra et prosjekt → prosjektet foreslås.
   const [prosjektId, setProsjektId] = useState<string | null>(projectId);
@@ -343,10 +352,18 @@ export function ReiseKort({
   // w15b: arbeiderens rettede tider. null = forslaget.
   const [rettetStart, setRettetStart] = useState<string | null>(redigering?.fraTid ?? null);
   const [rettetSlutt, setRettetSlutt] = useState<string | null>(redigering?.tilTid ?? null);
-  // O21 (pkt 27): Slutt er satt av «Start inne i jobben» og ikke rettet av arbeideren siden.
-  const [sluttFolger, setSluttFolger] = useState(false);
-  // O23 (pkt 29): Start er satt av «Slutt inne i jobben» (Fra byggeplass) og ikke rettet siden.
-  const [startFolger, setStartFolger] = useState(false);
+  // Q2 (Kenneth 2026-12-08, «Ja»): «Tidene står som de er når du bytter.» Et bytte av «Føres som» på
+  // en ny reise fryser tidene i vinduet, og jobbens kant flyttes som for arbeidstid («jobben står på 07:04»).
+  const [byttetFrosset, setByttetFrosset] = useState(false);
+  // Feltregelen (Kenneth 2026-12-08): feltene arbeideren har rørt i vinduet, eldst først.
+  // O19 (B2): en delt rad i redigering — midnattsgrensen (24:00 / 00:00) står som et rettet felt,
+  // så feltregelen regner aldri den om.
+  const [feltRekke, setFeltRekke] = useState<ReiseFelt[]>(() => {
+    const del = redigering ? lesMidnattDel(redigering.reiseRegel) : null;
+    if (del?.del === 1 || redigering?.tilTid === "24:00") return ["slutt"];
+    if (del?.del === 2) return ["start"];
+    return [];
+  });
   // O1 TILLEGG: arbeiderens valg reisetid/arbeidstid (null = terskelen foreslår) og
   // «Antall timer» slik han skrev det (null = vises fra start og slutt).
   const [kategoriValg, setKategoriValg] = useState<ReiseKategori | null>(
@@ -367,11 +384,11 @@ export function ReiseKort({
   const nullstillTider = () => {
     setRettetStart(null);
     setRettetSlutt(null);
-    setSluttFolger(false);
-    setStartFolger(false);
+    setFeltRekke([]);
     setAntallTekst(null);
     setKategoriValg(null);
     setKmAvhuket(null);
+    setByttetFrosset(false);
   };
   const reiseProsjektId = prosjektId;
 
@@ -461,6 +478,15 @@ export function ReiseKort({
     annetSted: erAnnetSted && !redigering ? { ...(annetFraId !== undefined ? { fraOppmotestedId: annetFraId } : {}), sted: annetSted } : null,
   });
   const { aktivtValg, resultat, regelStatus } = reise;
+  // FASIT Kenneth 2026-12-07 («… alt inne i rammen»), også uten kjøretid: flyttet `løsReiseKort`
+  // reisen inn i (eller ut av) rammen, tar feltene de flyttede tidene — feltene viser `rettetStart`
+  // først. Etter synken flytter ikke resolveren mer. En lagret reise (redigering) bruker ikke resultatet.
+  const { flyttetTilRamme, fraTid: flyttetFra, tilTid: flyttetTil } = resultat;
+  useEffect(() => {
+    if (!flyttetTilRamme || redigering) return;
+    setRettetStart(flyttetFra);
+    setRettetSlutt(flyttetTil);
+  }, [flyttetTilRamme, flyttetFra, flyttetTil, redigering]);
   const { kontorOppsett, kontorKall, kontorKonflikt, apenOverforing, bytte, gjeldende, dagensKontorId, valgtKontor } = reise;
   const erKontorValg = aktivtValg.type === "kontor";
   // O16 pkt 4: «Til annet oppmøtested» legges før dagens første arbeid (hjemreisen til fast: etter siste).
@@ -496,6 +522,37 @@ export function ReiseKort({
   // gjelder ikke en reise som finnes.
   const tid = redigering ? tidFraStartSlutt(rettetStart, rettetSlutt) : resultat;
   const kategoriEndret = !!redigering && kategoriValg !== (redigering.erReise ? "reisetid" : "arbeidstid");
+
+  // Feltregelen (Kenneth 2026-12-08, `reiseFeltEndret`): feltet arbeideren ikke har rørt, regnes fra
+  // de to andre — Start endret → Slutt = Start + kjøretid, Slutt endret → Start = Slutt − kjøretid,
+  // begge → ingenting. Erstatter O6/O7 (retningen avgjorde) og O21/O23 (bare inne i jobben).
+  const endreFelt = (e: ReiseFeltEndring) => {
+    const antallSkrevet = tolkAntall(antallTekst);
+    const ny = reiseFeltEndret(
+      {
+        rekke: feltRekke,
+        start: rettetStart ?? tid.fraTid ?? null,
+        slutt: rettetSlutt ?? tid.tilTid ?? null,
+        antallMin: e.felt === "antall" ? null : antallSkrevet == null ? null : Math.round(antallSkrevet * 60),
+        // En lagret reise: kjøretiden er radens varighet — Start flyttes, Slutt følger (og omvendt).
+        kjoretidMin: redigering
+          ? tid.fraTid && tid.tilTid
+            ? Math.round(tid.timer * 60)
+            : null
+          : resultat.utenKjoretid
+            ? null
+            : resultat.kjoretidMin,
+        fastEnde: fastEndeFor(tidRetning, redigering ? null : resultat.naar),
+      },
+      e,
+    );
+    setFeltRekke([...ny.rekke]);
+    setRettetStart(ny.start);
+    setRettetSlutt(ny.slutt);
+    // «Antall timer» vises av Start og Slutt når det ikke er ett av feltene som står.
+    if (e.felt !== "antall" && !ny.rekke.slice(-2).includes("antall")) setAntallTekst(null);
+    return ny;
+  };
 
   // O19 pkt 23–24: en ny reise over midnatt deles ved 24:00. `dagensDel` er delen som står på
   // vinduets sedel — den overlapp, «havner i» og kontorsjekken (pkt 25) regnes på.
@@ -677,9 +734,13 @@ export function ReiseKort({
     : kmFirma
       ? manuellReiseTerskelTekst(t, { type: "over", enhet: "km", terskelM: regel.reiseTerskelM! })
       : manuellReiseTerskelTekst(t, { type: "over", enhet: "minutter", terskelMin: regel.reiseTerskelMin });
-  // O18 (pkt 20, S3): firmaets regel sier arbeidstid → turen føres ikke som reise. Vinduet viser
-  // teksten og knappen «Før som reisetid likevel» i stedet for «Lagre».
+  // Kenneth 2026-12-08 (reise under terskel, erstatter O18 pkt 20): en ny tur som føres som
+  // arbeidstid (regelen eller «Føres som») lagres som egen rad merket «Reise» (`arbeidReiseRetning`),
+  // inne i arbeidsdagen — jobbens kant flyttes med (07:00–07:04, arbeid 07:04–15:00).
   const underTerskel = !redigering && regelStatus === "klar" && kl?.kategori === "arbeidstid";
+  // Kenneth 2026-12-08: arbeidstid-reisen inne i rammen flytter jobbens kant uten knapp. «Annet sted»
+  // flytter jobben i et annet kort — det gjør bare reisetid (serveren), så der står knappen som før.
+  const autoFlytt = (underTerskel || byttetFrosset) && !!kantFlytt && !erAnnetSted;
   // O18 S4: minuttfirma — tiden i vinduet er over terskelen, men firmaets kjøretid under.
   const vinduOverTerskel =
     underTerskel &&
@@ -781,8 +842,12 @@ export function ReiseKort({
     attestertStatus: r.attestertStatus ?? null,
     beskrivelse: r.beskrivelse ?? null,
   }));
+  // Runde 45: en lagret reise står i sitt kort også når den er fra «Annet sted» (`iKort` gjelder ny
+  // reise) — kravet følger kortet, som merket og `send`.
+  // Retur (2): også en ny «Annet sted»-reise (`iKort` er false, ingen kort-id) står alene og bærer
+  // kravet på serveren — i prosjektkort-visning følger kravet reisens gruppe, ny som lagret.
   const beskrivelsePakrevd =
-    iKort &&
+    kortModus &&
     reiseAlene &&
     jobbManglerBeskrivelse([...kortRaderBeskrivelse, somRad("")]) &&
     !jobbManglerBeskrivelse([...kortRaderBeskrivelse, somRad("x")]);
@@ -801,7 +866,10 @@ export function ReiseKort({
     (!kategoriEndret || (regelStatus === "klar" && !!resultat.klassifisering?.lonnsartId));
   // O20: med flyttingen er overlappen med jobbens kant ikke en sperre. `tidOk` er tidssperren
   // slik den gjelder for knappen som lagrer.
-  const tidOk = tidSperre == null || (medFlytt && !!kantFlytt);
+  const tidOk = tidSperre == null || ((medFlytt || autoFlytt) && !!kantFlytt);
+  // Kenneth 2026-12-08: kantoverlappen som auto-flyttingen løser, er ingen sperre — den skal ikke skygge
+  // for en annen grunn (O16 R8: kontorsperren) i teksten under knappen.
+  const tidSperreVist = autoFlytt ? null : tidSperre;
   const kanLagreNy = (tidOkHer: boolean) =>
     !beskrivelseMangler &&
     regelStatus === "klar" &&
@@ -821,27 +889,9 @@ export function ReiseKort({
     // O19: en delt reise lagres alltid med spor.
     (!deling || !!resultat.spor.reiseKilde);
   const kanLagre = redigering ? kanLagreRedigering : kanLagreNy(tidOk);
-  // O18: «Før som reisetid likevel» — samme sperrer som «Lagre» i dag (pkt 13). Lønnsarten
-  // regnes etter byttet til Reisetid.
-  const kanForeLikevelNy = (tidOkHer: boolean) =>
-    underTerskel &&
-    !beskrivelseMangler &&
-    sperre == null &&
-    tidOkHer &&
-    tid.timer > 0 &&
-    !kontorKonflikt &&
-    !manglerKontor &&
-    !manglerSted &&
-    !utenProsjektMidnatt &&
-    !overforingMut.isPending &&
-    !!aktivitetId &&
-    !!resultat.spor &&
-    !!tid.fraTid &&
-    !!tid.tilTid;
-  const kanForeLikevel = kanForeLikevelNy(tidOk);
-  // O20: «Flytt jobbens start/slutt» — samme sperrer som knappen den erstatter, uten kantoverlappen.
-  // Under terskel lagres reisen som Reisetid (som «Før som reisetid likevel»); over terskel som «Lagre».
-  const kanFlytt = !!kantFlytt && (underTerskel ? kanForeLikevelNy(true) : kanLagreNy(true));
+  // O20: «Flytt jobbens start/slutt» — samme sperrer som «Lagre», uten kantoverlappen. Arbeidstid-
+  // reisen til «Annet sted» flytter ikke jobben i et annet kort (bare reisetid gjør det).
+  const kanFlytt = !!kantFlytt && kanLagreNy(true) && !(underTerskel && erAnnetSted);
   // RETUR 1 R2-1: hvorfor «Flytt jobbens start/slutt» er grå (overlappen er ikke årsaken).
   const flyttGrunn = manglerKontor
     ? t("timer.reiseKort.sperre.velgKontor")
@@ -878,8 +928,8 @@ export function ReiseKort({
           ? t("timer.reiseTerskel.manglerStandardArt")
           : sperre
           ? t(SPERRE_NOKKEL[sperre])
-          : tidSperre
-          ? tidSperre
+          : tidSperreVist
+          ? tidSperreVist
           : manglerKontor
             ? t("timer.reiseKort.sperre.velgKontor")
           : manglerSted
@@ -888,11 +938,33 @@ export function ReiseKort({
             ? t("timer.reiseKort.sperre.utenProsjektMidnatt")
           : kontorKonflikt && kontorSperreTekst
             ? kontorSperreTekst
+            // Runde 43 steg 2: uten kjøretid («Annet sted») regnes ingen tid — si hva som mangler.
+            : !tid.fraTid || !tid.tilTid
+            ? t("timer.reiseKort.sperre.fyllStartSlutt")
             : !aktivitetId
             ? t("timer.feil.aktivitetPaakrevd")
             : beskrivelseMangler
             ? t("sperret.beskrivelse")
             : "";
+
+  // RETUR runde 44 steg 4: primærknappen «Lagre» er sperret.
+  const primaerSperret = !kanLagre && !lagrerNy && !oppdater.isPending;
+  // Kenneth 2026-12-06 (grunnregel 7: «forklare hva som mangler i utfyllingen»): sperrene uten egen
+  // tekst over (ingen tid, reisen ikke regnet ut, delt reise uten spor) får likevel en grunn.
+  const restGrunn = t(
+    reiseRestGrunnNokkel({ fraTid: tid.fraTid, tilTid: tid.tilTid, timer: tid.timer, utenProsjektMidnatt, regelStatus }),
+  );
+  const forklaringVist = vistSperreGrunn(forklaring, primaerSperret && !overforingMut.isPending, restGrunn);
+  const flyttGrunnVist = flyttGrunn ?? restGrunn;
+  // «Lagre oppmøtested» grå: grunnen står ved knappen.
+  const oppmoteGrunn = oppmoteSperreGrunn({
+    kontorKall: !!kontorKall,
+    kanLagre: kanLagreOppmotested,
+    lagrer: overforingMut.isPending,
+    sperret: !!(sperre || tidSperreVist),
+    velgKontor: manglerKontor ? t("timer.reiseKort.sperre.velgKontor") : null,
+    kontorSperreTekst: kontorSperreTekst ?? null,
+  });
 
   // O19: felt som gjelder hele reisen — endres de på en delt rad, spør «Lagre» om den andre delen.
   const beskrivelseEndret = !!redigering && (beskrivelse.trim() || null) !== (redigering.beskrivelse?.trim() || null);
@@ -939,9 +1011,10 @@ export function ReiseKort({
 
   async function lagre() {
     if (!kanLagre || !aktivitetId || !resultat.spor || !resultat.klassifisering?.lonnsartId) return;
-    // O18 (pkt 20): en ny rad fra vinduet er alltid reise — under terskel lagres ingenting her.
-    if (!resultat.spor.erReise) return;
     setFeil(null);
+    // Kenneth 2026-12-08: ført som arbeidstid → arbeidsrad med reisemerket (retningen).
+    const arbeidRetning = aktivtValg.type === "retur" || erHjemreise ? ("retur" as const) : ("ut" as const);
+    const flytter = (medFlytt || autoFlytt) && kantFlytt;
     let s = resultat.spor;
     if (kontorKall) {
       // Perioden skrives FØR raden. Bare «Til annet oppmøtested» (O16 R6) bærer periodens id i
@@ -989,8 +1062,10 @@ export function ReiseKort({
     }
     tilfoy.mutate({
       sheetId,
-      // O25: en ny rad fra reisevinduet er reise — også når lønnsarten er en arbeids-lønnsart.
-      erReise: true,
+      // O25: en ny rad fra reisevinduet er reise — også når lønnsarten er en arbeids-lønnsart. Ført som
+      // arbeidstid (2026-12-08): arbeidsrad med merket «Reise».
+      erReise: s.erReise,
+      ...(s.erReise ? {} : { arbeidReiseRetning: arbeidRetning }),
       projectId: reiseProsjektId,
       // Dagskort-modus punkt 4: «Uten prosjekt» — serveren håndhever regelen (ingen prosjekt,
       // byggeplass, underprosjekt eller maskin; ingen kort).
@@ -1010,18 +1085,18 @@ export function ReiseKort({
       byggeplassId: erKontorValg || erAnnetSted ? null : lagretByggeplassId,
       // Runde 2 (b): med flyttingen fra dagskort står reisen i jobbens kort (serveren krever det).
       // RETUR 1 R2-3: «Annet sted» står på sitt eget kort; jobben i et annet kort flyttes (`flyttKortId`).
-      ...(medFlytt && kantFlytt && erAnnetSted
-        ? { flyttKortId: kantFlytt.kortId }
-        : medFlytt && kantFlytt
-        ? { kortId: kantFlytt.kortId, reiseIKort: true }
+      ...(flytter && erAnnetSted
+        ? { flyttKortId: flytter.kortId }
+        : flytter
+        ? { kortId: flytter.kortId, reiseIKort: true }
         : {
             ...(reiseKortId ? { kortId: reiseKortId } : {}),
             // O12 pkt 3: Reisetid lagres også i kortet vinduet ble åpnet fra.
             ...(iKort ? { reiseIKort: true } : {}),
           }),
       // O20: jobbens kant flyttes i samme transaksjon som reisen lagres.
-      ...(medFlytt && kantFlytt
-        ? { flyttRad: kantFlytt.kant === "start" ? { radId: kantFlytt.radId, nyFra: kantFlytt.tid } : { radId: kantFlytt.radId, nyTil: kantFlytt.tid } }
+      ...(flytter
+        ? { flyttRad: flytter.kant === "start" ? { radId: flytter.radId, nyFra: flytter.tid } : { radId: flytter.radId, nyTil: flytter.tid } }
         : {}),
       // Sporet når regelen gir det (reiseKilde null → serveren nuller sporet).
       ...(s.reiseKilde
@@ -1050,28 +1125,15 @@ export function ReiseKort({
   }
   function jaLagreIKortet() {
     setDialog(null);
-    if (underTerskel) forSomReisetid();
-    else void lagre();
-  }
-  function forSomReisetid() {
-    setKategoriValg("reisetid");
-    // Lagres når resultatet er regnet på nytt med «Reisetid» (neste render).
-    setLagreSignal((n) => n + 1);
-  }
-  // O18 (pkt 20): «Før som reisetid likevel» — kortsjekken (pkt 12) gjelder som for «Lagre».
-  function trykkForeLikevel() {
-    if (!kanForeLikevel) return;
-    if (kortSjekk) setDialog("kort");
-    else forSomReisetid();
+    void lagre();
   }
   // O20 (pkt 26): «Flytt jobbens start/slutt» — lagrer reisen og flytter kanten i ett kall.
   // Kortsjekken (pkt 12) gjelder som for «Lagre». Lagringen skjer i neste render, når
-  // `medFlytt` er satt (og under terskel: når «Reisetid» er regnet).
+  // `medFlytt` er satt.
   function trykkFlytt() {
     if (!kanFlytt) return;
     setMedFlytt(true);
     if (kortSjekk) setDialog("kort");
-    else if (underTerskel) forSomReisetid();
     else setLagreSignal((n) => n + 1);
   }
   // O18 S1: bare stedsbyttet (perioden), ingen rad — tiden føres i jobbens Fra–til.
@@ -1599,7 +1661,10 @@ export function ReiseKort({
             {t(resultat.utenKjoretid === "utenByggeplass" ? "timer.reiseKort.utenByggeplass" : "timer.reiseKort.utenKjoretid")}
           </p>
         )}
+        {/* RETUR runde 44 steg 4: «Annet sted» har ingen kjøretid å vente på — arbeideren skriver
+            tiden selv, så feltene står også mens reiseregelen laster eller har feilet (sperren sier hvorfor). */}
         {(redigering ||
+          erAnnetSted ||
           (regelStatus === "klar" &&
             sperre !== "byggeplassPeriode" &&
             sperre !== "manglerKjoretid")) && (
@@ -1618,44 +1683,7 @@ export function ReiseKort({
                   id="reise-start"
                   type="time"
                   value={rettetStart ?? tid.fraTid ?? ""}
-                  onChange={(e) => {
-                    const start = e.target.value || null;
-                    setRettetStart(start);
-                    // O7 (§ 8.22 punkt 4): «Til byggeplass» — slutten (ankomsten, jobbstart)
-                    // står fast, og antall timer regnes på nytt som Slutt − Start (fra
-                    // `resultat.timer`, altså det som lagres).
-                    // O14 pkt 2: i redigering står slutten også ved «Fra byggeplass» (som O7 i
-                    // «Rediger reise»): antall timer regnes av start og slutt.
-                    if (tidRetning === "tur" || redigering) {
-                      // O21 (pkt 27): «Til byggeplass», ny reise fra kortet — Start inne i jobben
-                      // flytter Slutt til Start + kjøretiden, så O20-knappen kommer. Før jobben
-                      // (pkt 6), etter jobben (pkt 24), uten jobb eller kjøretid: Slutt står.
-                      // Runde 2 (b): også fra dagskort (dagens jobb i prosjektet) og for «Til annet
-                      // oppmøtested» (kjøretiden mellom kontorene).
-                      const fulgt =
-                        !redigering && aktivtValg.type !== "retur" && regelStatus === "klar"
-                          ? forsteKort((k) =>
-                              sluttEtterStartIJobb({
-                                startTid: start,
-                                sluttTid: rettetSlutt ?? tid.tilTid ?? null,
-                                kjoretidMin: resultat.utenKjoretid ? null : resultat.kjoretidMin,
-                                folger: sluttFolger,
-                                kortId: k,
-                                rader: kantRader,
-                              }),
-                            )
-                          : null;
-                      setSluttFolger(fulgt != null);
-                      setRettetSlutt(fulgt ?? rettetSlutt ?? tid.tilTid ?? null);
-                      setAntallTekst(null);
-                      return;
-                    }
-                    // «Fra byggeplass»: slutten følger starten — start + skrevet antall timer,
-                    // ellers start + kjøretid, til den rettes igjen.
-                    setStartFolger(false);
-                    const antall = tolkAntall(antallTekst);
-                    setRettetSlutt(start && antall != null ? flyttKlokke(start, Math.round(antall * 60)) : null);
-                  }}
+                  onChange={(e) => endreFelt({ felt: "start", verdi: e.target.value || null })}
                   className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
                 />
                 )}
@@ -1675,38 +1703,13 @@ export function ReiseKort({
                   id="reise-slutt"
                   type="time"
                   value={rettetSlutt ?? tid.tilTid ?? ""}
-                  onChange={(e) => {
-                    const slutt = e.target.value || null;
-                    setRettetSlutt(slutt);
-                    setSluttFolger(false);
-                    // O23 (pkt 29): «Fra byggeplass», ny reise fra kortet — Slutt inne i jobben
-                    // flytter Start til Slutt − kjøretiden, så O20-knappen kan komme. Slutt før eller
-                    // etter jobben, uten jobb, kjøretid eller oppmøtested: Start står.
-                    // Runde 2 (b): også fra dagskort (dagens jobb i prosjektet).
-                    const fulgt =
-                      !redigering && !erAnnetSted && tidRetning === "retur" && regelStatus === "klar"
-                        ? forsteKort((k) =>
-                            startEtterSluttIJobb({
-                              startTid: rettetStart ?? tid.fraTid ?? null,
-                              sluttTid: slutt,
-                              kjoretidMin: resultat.utenKjoretid ? null : resultat.kjoretidMin,
-                              folger: startFolger,
-                              kortId: k,
-                              rader: kantRader,
-                            }),
-                          )
-                        : null;
-                    setStartFolger(fulgt != null);
-                    if (fulgt) setRettetStart(fulgt);
-                    // Rettet slutt → antall timer regnes av start og slutt.
-                    setAntallTekst(null);
-                  }}
+                  onChange={(e) => endreFelt({ felt: "slutt", verdi: e.target.value || null })}
                   className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
                 />
                 )}
               </div>
-              {/* O1 TILLEGG: antall timer regner tiden ut (og omvendt). O6: retningen avgjør
-                  hvilken ende som står fast — se `reiseTiderFraAntall`. */}
+              {/* O1 TILLEGG: antall timer regner tiden ut (og omvendt). Feltregelen (2026-12-08):
+                  rettet Start eller Slutt står; ellers enden reisen henger på arbeidet med. */}
               <div className="col-span-2">
                 <label className="mb-1 block text-sm font-medium text-gray-700" htmlFor="reise-antall">
                   {t("timer.felt.antallTimer")}
@@ -1723,23 +1726,18 @@ export function ReiseKort({
                     const tekst = lesTallFelt(e);
                     setAntallTekst(tekst);
                     const antall = tolkAntall(tekst);
-                    const tider =
-                      antall != null
-                        ? reiseTiderFraAntall(tidRetning, tid.fraTid, tid.tilTid, antall)
-                        : null;
-                    if (tider && antall != null) {
-                      // O6: «Til byggeplass» flytter Start; «Fra byggeplass» flytter Slutt.
-                      if (tidRetning === "tur") setRettetStart(tider.start);
-                      setRettetSlutt(tider.slutt);
-                      setSluttFolger(false);
-                      setStartFolger(false);
-                      // Gate (136) vilkår 1: viser feltet det som faktisk lagres (`resultat.timer`).
-                      // O19: klokka går rundt midnatt — 24 timer gir start = slutt (0 timer).
-                      const startMin = klokkeTilMin(tider.start);
-                      const sluttMin = klokkeTilMin(tider.slutt);
-                      if (startMin != null && sluttMin != null && Math.abs((((sluttMin - startMin) % 1440) + 1440) % 1440 - antall * 60) > 0.5) {
-                        setAntallTekst(null);
-                      }
+                    const ny = endreFelt({ felt: "antall", verdi: antall == null ? null : Math.round(antall * 60) });
+                    // Gate (136) vilkår 1: viser feltet det som faktisk lagres (`resultat.timer`).
+                    // O19: klokka går rundt midnatt — 24 timer gir start = slutt (0 timer).
+                    const startMin = klokkeTilMin(ny.start);
+                    const sluttMin = klokkeTilMin(ny.slutt);
+                    if (
+                      antall != null &&
+                      startMin != null &&
+                      sluttMin != null &&
+                      Math.abs((((sluttMin - startMin) % 1440) + 1440) % 1440 - antall * 60) > 0.5
+                    ) {
+                      setAntallTekst(null);
                     }
                   }}
                   className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
@@ -1771,19 +1769,29 @@ export function ReiseKort({
           </p>
         )}
 
-        {/* O1 TILLEGG / O18 S5 A: «Føres som» står bare når pennen åpner en lagret arbeidstid-reise —
-            byttet går først når arbeideren trykker. Ny reise og lagret Reisetid har ingen «Arbeidstid». */}
-        {redigering && !redigering.erReise && !redigertRute && (
+        {/* Kenneth 2026-12-08 (FASIT 3: «endre reisetiden til forskjellige varianter etter brukerens
+            eget behov»): «Føres som» står på ny og lagret reise. Ny reise: regelen er valgt på forhånd.
+            Byttet rører ikke tidene, heller ikke forslaget (Q2, Kenneth 2026-12-08 «Ja»). Kontoroverføring (O16 R5) og km-firma (avhukingen
+            under er bryteren) har den ikke. */}
+        {!redigertRute && (redigering || (regelStatus === "klar" && !!kl && !kmFirma)) && (
           <div>
             <p className="mb-2 text-sm font-medium text-gray-900">{t("timer.reiseKort.foresSom")}</p>
             <div className="flex flex-wrap gap-2">
               {(["reisetid", "arbeidstid"] as const).map((k) => {
-                const aktiv = kategoriValg === k;
+                const aktiv = (kategoriValg ?? (redigering ? null : kl?.kategori)) === k;
                 return (
                   <button
                     key={k}
                     type="button"
-                    onClick={() => setKategoriValg(k)}
+                    onClick={() => {
+                      // Q2: tidene står — også forslaget — når en ny reise bytter føringsmåte.
+                      if (!redigering && !aktiv) {
+                        if (rettetStart == null) setRettetStart(tid.fraTid ?? null);
+                        if (rettetSlutt == null) setRettetSlutt(tid.tilTid ?? null);
+                        setByttetFrosset(true);
+                      }
+                      setKategoriValg(k);
+                    }}
                     aria-pressed={aktiv}
                     className={`rounded-lg border px-3 py-2 text-sm ${
                       aktiv
@@ -1862,7 +1870,7 @@ export function ReiseKort({
         {!redigering && sperre && sperre !== "manglerArt" && forklaring && (
           <p className="text-xs font-medium text-red-700">{forklaring}</p>
         )}
-        {!redigering && !sperre && tidSperre && (
+        {!redigering && !sperre && tidSperre && !autoFlytt && (
           <p data-testid={paaKontor ? "reise-paa-kontor" : undefined} className="text-xs font-medium text-red-700">
             {tidSperre}
             {/* O19 pkt 25: byggeplassen byttes i kortet, ikke her. */}
@@ -1877,11 +1885,14 @@ export function ReiseKort({
           </p>
         )}
         {/* O20 (pkt 26): reisen overlapper bare kanten av jobben i dette kortet — knappen flytter den. */}
+        {/* Kenneth 2026-12-08: arbeidstid-reisen flytter kanten selv — bare linja om hva jobben blir. */}
         {!redigering && !sperre && tidSperre && kantFlytt && (
-          <div data-testid="reise-flytt-jobb" className="flex flex-col items-start gap-1">
-            <Button type="button" variant="secondary" size="sm" onClick={trykkFlytt} disabled={!kanFlytt || lagrerNy}>
-              {t(kantFlytt.kant === "start" ? "timer.reiseKort.flyttJobb.start" : "timer.reiseKort.flyttJobb.slutt", { tid: kantFlytt.tid })}
-            </Button>
+          <div data-testid={autoFlytt ? "reise-flytt-auto" : "reise-flytt-jobb"} className="flex flex-col items-start gap-1">
+            {!autoFlytt && (
+              <Button type="button" variant="secondary" size="sm" onClick={trykkFlytt} disabled={!kanFlytt || lagrerNy}>
+                {t(kantFlytt.kant === "start" ? "timer.reiseKort.flyttJobb.start" : "timer.reiseKort.flyttJobb.slutt", { tid: kantFlytt.tid })}
+              </Button>
+            )}
             <p className="text-xs text-gray-600">
               {flyttFordeling && flyttFordeling.overtid > 0
                 ? t("timer.reiseKort.flyttJobb.blirOvertid", {
@@ -1907,12 +1918,12 @@ export function ReiseKort({
           </div>
         )}
         {/* RETUR 1 R2-1: flytt-knappen er grå — årsaken står under den. */}
-        {!redigering && !sperre && tidSperre && kantFlytt && !kanFlytt && flyttGrunn && (
+        {!redigering && !sperre && tidSperre && kantFlytt && !kanFlytt && !autoFlytt && (
           <p data-testid="reise-flytt-sperre" className="text-xs font-medium text-red-700">
-            {flyttGrunn}
+            {flyttGrunnVist}
           </p>
         )}
-        {!redigering && !sperre && !tidSperre && (kontorSperreTekst || manglerKontor) && (
+        {!redigering && !sperre && !tidSperreVist && (kontorSperreTekst || manglerKontor) && (
           <p data-testid="reise-oppmote-sperre" className="text-xs font-medium text-red-700">
             {kontorSperreTekst ?? t("timer.reiseKort.sperre.velgKontor")}
           </p>
@@ -1956,6 +1967,8 @@ export function ReiseKort({
             onChange={(e) => setBeskrivelse(e.target.value)}
             placeholder={t("timer.radBeskrivelsePlaceholder")}
             rows={2}
+            ref={beskrivelseRef}
+            required={beskrivelsePakrevd}
             aria-invalid={beskrivelseMangler || undefined}
             className={`w-full rounded border px-3 py-2 text-sm ${beskrivelseMangler ? "border-red-400" : "border-gray-300"}`}
           />
@@ -1967,31 +1980,30 @@ export function ReiseKort({
         )}
 
         {feil && <p className="text-sm text-red-600">{feil}</p>}
+        {/* RETUR runde 44 steg 4 (Kenneth: grå knapp uten forklaring er et hull): grunnen står i
+            vinduet, ikke bare i knappens tooltip. Grå, ikke rød: O22 krever at «oppmøtested ikke valgt»
+            aldri gir rød sperre. */}
+        {primaerSperret && forklaringVist && (
+          <p data-testid="reise-lagre-sperre" className="text-right text-xs text-gray-600">
+            {forklaringVist}
+          </p>
+        )}
+        <SperreGrunn testId="oppmote-lagre-sperre" grunn={oppmoteGrunn} />
         <div className="flex justify-end gap-3 pt-2">
           <Button type="button" variant="secondary" onClick={onLukk}>
             {t("handling.avbryt")}
           </Button>
-          {underTerskel ? (
-            <>
-              {/* O18 S1: stedsbyttet alene, uten reiserad. */}
-              {kontorKall && (
-                <Button type="button" variant="secondary" onClick={() => void lagreOppmotested()} disabled={!kanLagreOppmotested}>
-                  {t("timer.reiseKort.lagreOppmotested")}
-                </Button>
-              )}
-              <KnappMedForklaring sperret={!kanForeLikevel && !lagrerNy} forklaring={forklaring}>
-                <Button type="button" onClick={trykkForeLikevel} disabled={!kanForeLikevel || tilfoy.isPending}>
-                  {lagrerNy || overforingMut.isPending ? t("handling.lagrer") : t("timer.reiseKort.forSomReisetidLikevel")}
-                </Button>
-              </KnappMedForklaring>
-            </>
-          ) : (
-            <KnappMedForklaring sperret={!kanLagre && !lagrerNy && !oppdater.isPending} forklaring={forklaring}>
-              <Button type="button" onClick={trykkLagre} disabled={!kanLagre || lagrerNy || oppdater.isPending}>
-                {lagrerNy || overforingMut.isPending || oppdater.isPending ? t("handling.lagrer") : t("handling.lagre")}
-              </Button>
-            </KnappMedForklaring>
+          {/* O18 S1: under terskel kan stedsbyttet lagres alene, uten reiserad. */}
+          {underTerskel && kontorKall && (
+            <Button type="button" variant="secondary" onClick={() => void lagreOppmotested()} disabled={!kanLagreOppmotested}>
+              {t("timer.reiseKort.lagreOppmotested")}
+            </Button>
           )}
+          <KnappMedForklaring sperret={!kanLagre && !lagrerNy && !oppdater.isPending} forklaring={forklaringVist}>
+            <Button type="button" onClick={trykkLagre} disabled={!kanLagre || lagrerNy || oppdater.isPending}>
+              {lagrerNy || overforingMut.isPending || oppdater.isPending ? t("handling.lagrer") : t("handling.lagre")}
+            </Button>
+          </KnappMedForklaring>
         </div>
       </div>
       {/* O19: delt rad — skal underprosjekt/beskrivelse/«Føres som» rettes på den andre delen også? */}
@@ -2045,4 +2057,40 @@ export function ReiseKort({
       )}
     </Modal>
   );
+}
+
+/**
+ * Kenneth 2026-12-06 (grunnregel 7: «forklare hva som mangler i utfyllingen»): sperrene i
+ * reisevinduet uten egen tekst (ingen tid, reisen ikke regnet ut) får likevel en grunn.
+ */
+export function reiseRestGrunnNokkel(o: {
+  fraTid: string | null | undefined;
+  tilTid: string | null | undefined;
+  timer: number;
+  utenProsjektMidnatt: boolean;
+  regelStatus: string;
+}): string {
+  if (o.fraTid && o.tilTid && o.timer <= 0) return "timer.sperre.reiseNullTimer";
+  if (o.utenProsjektMidnatt) return "timer.reiseKort.sperre.utenProsjektMidnatt";
+  if (o.regelStatus === "feilet") return "sperret.reiseRegelFeilet";
+  if (o.regelStatus === "laster") return "sperret.reiseRegelLaster";
+  return "timer.sperre.reiseIkkeBeregnet";
+}
+
+/** En grå knapp viser alltid en grunn: den spesifikke, ellers restgrunnen. Aktiv knapp: ingen. */
+export function vistSperreGrunn(forklaring: string, sperret: boolean, restGrunn: string): string {
+  return forklaring || (sperret ? restGrunn : "");
+}
+
+/** «Lagre oppmøtested» grå → grunnen ved knappen (velg kontor, ellers kontorets sperretekst). */
+export function oppmoteSperreGrunn(o: {
+  kontorKall: boolean;
+  kanLagre: boolean;
+  lagrer: boolean;
+  sperret: boolean;
+  velgKontor: string | null;
+  kontorSperreTekst: string | null;
+}): string | null {
+  if (!o.kontorKall || o.kanLagre || o.lagrer || !o.sperret) return null;
+  return o.velgKontor ?? o.kontorSperreTekst;
 }

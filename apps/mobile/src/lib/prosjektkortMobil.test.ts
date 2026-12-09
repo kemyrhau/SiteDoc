@@ -12,7 +12,6 @@ import {
   tilKortMaskinRader,
   tilKortTimerRader,
   tilKortVarer,
-  formatKortTall,
   kortModusVisning,
   telteKortVarer,
   arvetByggeplassVisning,
@@ -116,12 +115,6 @@ describe("sendKnappTekst", () => {
   });
   it("returnert med reise → fortsatt «Send på nytt»", () => {
     expect(sendKnappTekst("returned", 7.5, 2)).toEqual({ nokkel: "timer.detalj.sendPaaNytt" });
-  });
-});
-
-describe("formatKortTall — som web (1–2 desimaler, komma)", () => {
-  it("formaterer", () => {
-    expect([5, 7.5, 2.25, 1 / 3, 0].map(formatKortTall)).toEqual(["5,0", "7,5", "2,25", "0,33", "0,0"]);
   });
 });
 

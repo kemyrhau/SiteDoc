@@ -22,10 +22,26 @@ export function erServerVedleggUrl(u: unknown): boolean {
   return typeof u === "string" && (u.startsWith("/uploads/") || u.startsWith("http"));
 }
 
-/** Samle (id, filnavn) for ETHVERT vedlegg-lignende objekt (har `id` + `url`-streng) hvor enn
+/** JSON med nøklene sortert på alle nivåer: jsonb lagrer nøklene i egen rekkefølge, så samme
+ *  lag kan komme tilbake fra databasen med annen rekkefølge enn klienten sendte. */
+function stabilJson(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(stabilJson).join(",")}]`;
+  if (v !== null && typeof v === "object") {
+    const o = v as Record<string, unknown>;
+    return `{${Object.keys(o)
+      .filter((k) => o[k] !== undefined)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${stabilJson(o[k])}`)
+      .join(",")}}`;
+  }
+  return JSON.stringify(v) ?? "null";
+}
+
+/** Samle (id, filnavn, lag) for ETHVERT vedlegg-lignende objekt (har `id` + `url`-streng) hvor enn
  *  det ligger i et felt-tre — topp-nivå ELLER repeater-/attachments-nestet. Samme node-deteksjon
- *  som serverens `settUrlPaaVedlegg`. */
-function samleVedleggIdFilnavn(node: unknown, ut: Array<[string, string]>): void {
+ *  som serverens `settUrlPaaVedlegg`. Laget (`annotering`) er med fordi en annotering i ny modell
+ *  (A6) ikke bytter fil eller filnavn — bare laget endres. Laget leses ikke rekursivt som vedlegg. */
+function samleVedleggIdFilnavn(node: unknown, ut: Array<[string, string, string]>): void {
   if (Array.isArray(node)) {
     for (const n of node) samleVedleggIdFilnavn(n, ut);
     return;
@@ -33,28 +49,29 @@ function samleVedleggIdFilnavn(node: unknown, ut: Array<[string, string]>): void
   if (node !== null && typeof node === "object") {
     const o = node as Record<string, unknown>;
     if (typeof o.id === "string" && typeof o.url === "string") {
-      ut.push([o.id, typeof o.filnavn === "string" ? o.filnavn : ""]);
+      ut.push([o.id, typeof o.filnavn === "string" ? o.filnavn : "", o.annotering == null ? "" : stabilJson(o.annotering)]);
     }
-    for (const v of Object.values(o)) samleVedleggIdFilnavn(v, ut);
+    for (const [k, v] of Object.entries(o)) if (k !== "annotering") samleVedleggIdFilnavn(v, ut);
   }
 }
 
 /**
  * Stabil signatur for alle vedlegg i et felt (eller en vedleggsliste) — SETTET av (`id`,
- * `filnavn`), sortert. IKKE `url`: en server-URL får/mister sin `?sig=`-signatur ved re-henting
+ * `filnavn`, laget), sortert. IKKE `url`: en server-URL får/mister sin `?sig=`-signatur ved re-henting
  * uten at vedlegget er endret, så URL ville gitt falske «endret»-utslag. Rekkefølge ignoreres
- * (sortert) så en ren omstokking ikke slår ut. Annotering bytter alltid `filnavn` (`annotert_…`),
- * sletting fjerner en id, tillegg gir en ny id — alle fanges av id+filnavn-settet. Rekursiv, så
+ * (sortert) så en ren omstokking ikke slår ut. En annotering endrer laget (ny modell, A6) eller
+ * `filnavn` (`annotert_…`, gammel modell), sletting fjerner en id, tillegg gir en ny id — alle
+ * fanges av settet. Rekursiv, så
  * den dekker både topp-nivå-vedlegg og repeater-nestede.
  */
 export function vedleggSignatur(felt: unknown): string {
-  const ut: Array<[string, string]> = [];
+  const ut: Array<[string, string, string]> = [];
   samleVedleggIdFilnavn(felt, ut);
-  ut.sort((a, b) => (a[0] + " " + a[1]).localeCompare(b[0] + " " + b[1]));
+  ut.sort((a, b) => (a[0] + " " + a[1] + " " + a[2]).localeCompare(b[0] + " " + b[1] + " " + b[2]));
   return JSON.stringify(ut);
 }
 
-/** Er vedleggene i to felt (eller vedleggslister) forskjellige i identitet/filnavn (tillegg,
+/** Er vedleggene i to felt (eller vedleggslister) forskjellige i identitet/filnavn/lag (tillegg,
  *  sletting eller erstatning/annotering)? Brukes server-side til å avvise vedlegg-endring på en
  *  godkjent rapport (Kenneth-vedtak 2026-10-21) uten å slå ut på ren URL-resignering eller
  *  omstokking. */

@@ -33,6 +33,20 @@ import {
   prosjektTilhørerFirmaWhere,
 } from "../../trpc/tilgangskontroll";
 import { krevTimerAktivert, hentEffektivArbeidstid } from "../../services/timer";
+
+/**
+ * H1a (B79/B86): dagens norm og om den er kjent. Svaret fra `hentEffektivArbeidstid` bærer
+ * `dagensNorm`; mangler feltet (eldre mock/svar) brukes hverdagsnormen og 0 er ukjent som før.
+ */
+export function dagensNormAv(eff: { dagsnorm: number; dagensNorm?: number; dagtype?: string }): {
+  norm: number;
+  kjent: boolean;
+  dagtype: string;
+} {
+  return eff.dagensNorm === undefined
+    ? { norm: eff.dagsnorm, kjent: false, dagtype: "hverdag" }
+    : { norm: eff.dagensNorm, kjent: true, dagtype: eff.dagtype ?? "hverdag" };
+}
 import {
   JOBBRAD,
   kortIdForSkriving,
@@ -41,6 +55,15 @@ import {
   sikreKortId,
   validerOppgittKortId,
 } from "../../services/timer/kortId";
+import { erDagskortFirma, krevIngenVarePaaTimerad } from "../../services/timer/vareTimerad";
+import {
+  krevIngenTilleggPaaTimerad,
+  krevTimeradForNyeSynkTillegg,
+  krevTimeradForTillegg,
+  koblingUgyldig,
+  krevTimeradVedTilleggOppdatering,
+  tilleggPaaTimerader,
+} from "../../services/timer/tilleggTimerad";
 import {
   byggHistorikkPost,
   byggSlettePost,
@@ -86,6 +109,7 @@ import {
   type SedelVare,
   type UtstyrOppslag,
   hentKorrigeringer,
+  hentKorrigeringerForSedler,
   hentLagtTil,
   hentKorrigertAvPrDag,
   korrigerbareVerdier,
@@ -120,6 +144,7 @@ import {
   harGyldigMaskinforerbevisBatch,
 } from "../../services/kompetanse/maskinforerbevis";
 import {
+  dagssumFraMinutter,
   tilErEtterFra,
   finnOverlappendeTidsrom,
   finnKantFlytt,
@@ -185,6 +210,7 @@ import {
   fastPauseFraFor,
   type JobbTidLinje,
   jobberSomManglerBeskrivelse,
+  dagskortRaderSomManglerBeskrivelse,
   leggTilDager,
   lesMidnattDel,
   annetStedTekst,
@@ -206,6 +232,9 @@ import {
   JOBB_DELING_FEILNOKKEL,
   delMengde,
   fordelVedDelJobb,
+  erGyldigDagsseddelOvergang,
+  kvitteringPdfInnenforGrense,
+  KVITTERING_PDF_MAKS_MB,
 } from "@sitedoc/shared";
 import {
   klassifiserSyncRader,
@@ -951,6 +980,130 @@ async function krevIkkeEgenSedelPaaId(
 }
 
 /**
+ * R33-L del B (Kenneth 2026-12-03: «det er ikke lov å sende en enkeltlinje … Kun hele dager kan
+ * sendes i retur», «Hvem kan returnere hele dagen: a», «Attesterte linjer ved retur -> åpne alle
+ * linjer slik at arbeideren kan rette opp et dagskort som er feil»): den ene returveien.
+ * - Dagen må være `sent` og ha minst én ventende linje.
+ * - Rett (svar a): attestanten må ha attesteringsrett på MINST ÉN ventende linje — prosjektlederen
+ *   returnerer da hele dagen, også linjene på andre prosjekter. Firmagrensen holdes av
+ *   `krevAttesteringsrett`.
+ * - Alle attesterte linjer åpnes (`pending`, attestant og tidspunkt nullstilles). Sporet står:
+ *   hver åpnet linje får en historikkpost (`hendelse: gjenaapnet`, `aarsak: retur`) med
+ *   attestant og tidspunkt i snapshotet, og dagen får en Activity `returner_dag`.
+ * - Ventende linjer står `pending`; dagen får `returned` og lederens kommentar.
+ */
+async function returnerHeleDagen(ctx: InnloggetCtx, sheetId: string, kommentar: string) {
+  const pt = ctx.prismaTimer;
+  const sheet = await pt.dailySheet.findUnique({
+    where: { id: sheetId },
+    select: { id: true, userId: true, organizationId: true, status: true },
+  });
+  if (!sheet) throw new TRPCError({ code: "NOT_FOUND" });
+  if (sheet.status !== "sent") {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: `Kun innsendte dagssedler kan returneres (status: ${sheet.status})`,
+    });
+  }
+  const iDagen = { sheetId, attestertStatus: { not: "erstattet" } };
+  const [timer, tillegg, maskin] = await Promise.all([
+    pt.sheetTimer.findMany({ where: iDagen }),
+    pt.sheetTillegg.findMany({ where: iDagen }),
+    pt.sheetMachine.findMany({ where: iDagen }),
+  ]);
+  const venter = (r: { attestertStatus: string | null }) => r.attestertStatus === "pending";
+  const ventende = [
+    ...timer.filter(venter).map((r) => ({ sheetId, projectId: r.projectId, erReise: r.erReise })),
+    ...tillegg.filter(venter).map((r) => ({ sheetId, projectId: r.projectId, tilleggUtenProsjekt: r.projectId === null })),
+    ...maskin.filter(venter).map((r) => ({ sheetId, projectId: r.projectId })),
+  ];
+  if (ventende.length === 0) {
+    throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Dagen har ingen linjer som venter på attestering" });
+  }
+  // Svar a: rett på minst én ventende linje holder.
+  let nektet: unknown = null;
+  let harRett = false;
+  for (const rad of ventende) {
+    try {
+      await krevAttesteringsrettForRader(pt, ctx.userId, [rad]);
+      harRett = true;
+      break;
+    } catch (e) {
+      if (!(e instanceof TRPCError) || e.code !== "FORBIDDEN") throw e;
+      nektet = e;
+    }
+  }
+  if (!harRett) throw nektet;
+  await krevIkkeEgenSedel(ctx.userId, [sheet]);
+
+  const attestert = (r: { attestertStatus: string | null }) => r.attestertStatus === "attestert";
+  const aapnes = { timer: timer.filter(attestert), tillegg: tillegg.filter(attestert), maskin: maskin.filter(attestert) };
+  const naa = new Date();
+  const spor = (radType: "timer" | "tillegg" | "maskin", rad: { id: string; sheetId: string; parentRadId: string | null }) => {
+    const post = byggHistorikkPost(radType, rad, ctx.userId, naa);
+    return { ...post, snapshot: { ...(post.snapshot as Prisma.JsonObject), hendelse: HISTORIKK_HENDELSE_GJENAAPNET, aarsak: "retur" } };
+  };
+  const ider = (l: { id: string }[]) => ({ id: { in: l.map((r) => r.id) } });
+  const tilbake = { attestertStatus: "pending", attestertAvUserId: null, attestertVed: null };
+  await pt.$transaction(async (tx) => {
+    const poster = [
+      ...aapnes.timer.map((r) => spor("timer", r)),
+      ...aapnes.tillegg.map((r) => spor("tillegg", r)),
+      ...aapnes.maskin.map((r) => spor("maskin", r)),
+    ];
+    if (poster.length > 0) await tx.sheetRadHistorikk.createMany({ data: poster });
+    await tx.sheetTimer.updateMany({ where: ider(aapnes.timer), data: tilbake });
+    await tx.sheetTillegg.updateMany({ where: ider(aapnes.tillegg), data: tilbake });
+    await tx.sheetMachine.updateMany({ where: ider(aapnes.maskin), data: tilbake });
+    await tx.dailySheet.update({
+      where: { id: sheetId },
+      data: { status: "returned", lederKommentar: kommentar.trim(), attestertAvUserId: null, attestertVed: null },
+    });
+  });
+  await prisma.activity.create({
+    data: {
+      actorUserId: ctx.userId,
+      organizationId: sheet.organizationId,
+      targetType: "DailySheet",
+      targetId: sheetId,
+      action: "returner_dag",
+      payload: {
+        sedelEier: sheet.userId,
+        aapnedeTimerIder: aapnes.timer.map((r) => r.id),
+        aapnedeTilleggIder: aapnes.tillegg.map((r) => r.id),
+        aapnedeMaskinIder: aapnes.maskin.map((r) => r.id),
+      },
+    },
+  });
+  return pt.dailySheet.findUniqueOrThrow({ where: { id: sheetId } });
+}
+
+/**
+ * R33-L del A (Kenneth 2026-12-03: «hvis en attestant har sendt en dag tilbake til arbeideren. da
+ * er timeraden kun tilgjengelig for arbeideren for redigering på web og telefon»): attestantens
+ * linjehandlinger (`attesterRader`, `returnerRader`, `gjenaapneRader`) virker bare på en dag som
+ * ligger hos attestanten. `attester`/`returner` og rettingene (`utforRedigerSedelRader`,
+ * `krevDelJobbTilgang`, `splittRad`, `flyttTimerRadEco`) krever `sent` fra før.
+ */
+async function krevDagHosAttestant(
+  prismaTimer: PrismaTimerKlient,
+  sheetIder: readonly string[],
+  tillatt: readonly string[],
+): Promise<void> {
+  const sedler = await prismaTimer.dailySheet.findMany({
+    where: { id: { in: Array.from(new Set(sheetIder)) } },
+    select: { status: true },
+  });
+  if (sedler.some((s) => !tillatt.includes(s.status))) {
+    throw nokkelFeil(
+      "PRECONDITION_FAILED",
+      "Dagen er sendt tilbake til arbeideren. Den kan ikke attesteres før arbeideren har sendt den på nytt.",
+      "timer.feil.dagHosArbeider",
+    );
+  }
+}
+
+/**
  * «Del opp» for arbeideren (Kenneth 2026-11-30: «Personlig liker bedre oppdelingen i attestering
  * vininduet»): porten til `delJobb`, `flyttLinjeTilKort` og `angreDelJobb`. Eieren deler eget
  * utkast eller returnerte dag uten attesteringskrav (som `splittRadEier`); alle andre — også en
@@ -1280,6 +1433,32 @@ export function arbeidReiseRetningEtter(
 }
 
 /**
+ * Funn 5 (Kenneth 2026-12-07; ORDRE «RETT HULLENE» pkt 5): `syncBatch` skriver telefonens timerrader
+ * på nytt (deleteMany + createMany). Telefonen bærer ikke `arbeidReiseRetning`, så et reisemerke web
+ * satte på en arbeidstid-reise ble null ved neste push. Utelatt felt = bevar serverens verdi, etter
+ * samme regel som `oppdaterTimerRad` (`arbeidReiseRetningEtter`). Ny rad (intet lagret) → null.
+ *
+ * Reise under terskel (Kenneth 2026-12-08: «Telefonen får et nytt felt lokalt»): ny app sender
+ * feltet. Sendt «ut»/«retur» vinner; reise har aldri merket. Sendt `null` og utelatt (eldre app)
+ * → regelen over: rader hentet før OTA har tom lokal kolonne, og `null` fra dem skal ikke ta bort
+ * merket web satte (RETUR V1, Kontrollør 2026-12-08). Telefonen har ingen sti som fjerner et merke
+ * på en arbeidsrad — bytte til reisetid gir `erReise:true`, som nuller merket her.
+ */
+export function arbeidReiseRetningVedSync(
+  lagret: { erReise: boolean; reiseRetning: string | null; arbeidReiseRetning: string | null } | undefined,
+  postErReise: boolean,
+  sendt?: "ut" | "retur" | null,
+  postReiseRetning?: string | null,
+): string | null {
+  if (sendt != null) return postErReise ? null : sendt;
+  if (lagret) return arbeidReiseRetningEtter(lagret, postErReise, undefined);
+  // RETUR 2 steg 2 (simulator 2026-12-08): ny rad som er arbeid, men kommer med reisens retning — en
+  // reise byttet til Arbeidstid — får merket fra retningen (samme regel som `arbeidReiseRetningEtter`).
+  if (!postErReise && (postReiseRetning === "ut" || postReiseRetning === "retur")) return postReiseRetning;
+  return null;
+}
+
+/**
  * O14 pkt 5 (R4): kortets jobblinjer for `lagreJobbTid` — `JOBBRAD` i JS (ikke reise, ikke
  * arbeidstid-reise) og ikke fravær uten prosjekt. Rekkefølgen er radenes.
  */
@@ -1365,6 +1544,12 @@ async function flyttJobbTilSted(
     ) {
       throw new TRPCError({ code: "BAD_REQUEST", message: FLYTT_JOBB_FEIL.reiseOverlapp });
     }
+  }
+  // GATE O3 vilkår 5 (Kenneth 2026-12-06 «kost -> ingen timerad -> skal ikke være lov»): reisen som
+  // slettes, tar ikke koblingen fra et tillegg stille — «Flytt tillegget først». Attestantens
+  // «Flytt jobb» gjelder også i dagskort-firma.
+  if (reiseValg?.valg === "slett") {
+    await krevIngenTilleggPaaTimerad(pt, sheet.organizationId, sheet.id, reise.map((r) => r.id));
   }
   if (nyttProsjekt) {
     await krevLikUtleggOrdning(ctx, utlegg, { organizationId: sheet.organizationId, projectId: til.projectId });
@@ -2608,7 +2793,8 @@ async function krevJobbIkkeLaast(
 /**
  * W-B93 RETUR runde 28 (B118: «vi kan ikke redigere et kort uten at vi risikerer å måtte røre et
  * attestert kort»): eieren legger ikke ny linje på et kort som har en låst linje. Gjelder bare en
- * OPPGITT kort-id (web «+» på kortet); uten id står regel 3 uendret (kjent rest, M1). Attestantens
+ * OPPGITT kort-id (web «+» på kortet); uten id står regel 3 uendret (kjent rest, M1). Vare er
+ * unntaket: `vareforbruk.opprett` sender kortet varen havner i (også regel 3, M2 + M1 RETUR 3). Attestantens
  * vei på en annens sendte dag (`sedelForNyLinje`/`krevAttestantNyLinje`) er uendret.
  */
 export async function krevNyLinjeKortAapen(
@@ -2621,6 +2807,58 @@ export async function krevNyLinjeKortAapen(
   for (const kortId of new Set(kortIder.filter((k): k is string => !!k))) {
     await krevJobbIkkeLaast(tx, sheet.id, kortId);
   }
+}
+
+/**
+ * M2 RETUR vilkår 3 (B118; Kenneth 2026-12-02 «Vi mangler dette på telefon»): synken legger aldri
+ * en NY linje på et kort med en attestert linje — samme regel som web-mutasjonene
+ * (`krevNyLinjeKortAapen`). Ny = id-en finnes ikke på serveren. Kortet regnes som `hentKortInnhold`
+ * (timer, maskin, tillegg, vare). Maskin og tillegg uten egen kort-id følger timeradens kort (fra
+ * payloaden, ellers serverens rad).
+ * Linjene som stoppes, meldes i `hoppetOver` (timer) og `hoppetOverRader` (tillegg, maskin), så
+ * telefonen speiler serverens dag — aldri stille tap. Utlegg har ingen slik kanal og er ikke med.
+ * En kladd kan ikke ha attesterte linjer (B118 sperrer gjenåpning), så den slås ikke opp.
+ */
+export async function nyeLinjerPaaStengtKort(
+  tx: Prisma.TransactionClient,
+  sheet: { id: string; status: string } | null,
+  lokal: {
+    timer: { id: string; kortId?: string | null }[];
+    tillegg: { id: string; kortId?: string | null; sheetTimerId?: string | null }[];
+    maskiner: { id: string; kortId?: string | null; sheetTimerId?: string | null }[];
+  },
+): Promise<{ timer: Set<string>; tillegg: Set<string>; maskin: Set<string> }> {
+  const ut = { timer: new Set<string>(), tillegg: new Set<string>(), maskin: new Set<string>() };
+  if (!sheet || sheet.status === "draft") return ut;
+  const timerKort = new Map(lokal.timer.map((t) => [t.id, t.kortId ?? null]));
+  // Timeraden tillegget/maskinen henger på kan stå bare på serveren (ikke i payloaden).
+  const mangler = [...lokal.tillegg, ...lokal.maskiner]
+    .filter((r) => !r.kortId && r.sheetTimerId && !timerKort.has(r.sheetTimerId))
+    .map((r) => r.sheetTimerId!);
+  if (mangler.length) {
+    const rader = await tx.sheetTimer.findMany({ where: { sheetId: sheet.id, id: { in: mangler } }, select: { id: true, kortId: true } });
+    for (const r of rader) timerKort.set(r.id, r.kortId);
+  }
+  const kortFor = (r: { kortId?: string | null; sheetTimerId?: string | null }) =>
+    r.kortId ?? (r.sheetTimerId ? timerKort.get(r.sheetTimerId) ?? null : null);
+  const ider = (rader: { id: string }[]) => ({ sheetId: sheet.id, id: { in: rader.map((r) => r.id) } });
+  const [finnesT, finnesTl, finnesM] = await Promise.all([
+    lokal.timer.length ? tx.sheetTimer.findMany({ where: ider(lokal.timer), select: { id: true } }) : [],
+    lokal.tillegg.length ? tx.sheetTillegg.findMany({ where: ider(lokal.tillegg), select: { id: true } }) : [],
+    lokal.maskiner.length ? tx.sheetMachine.findMany({ where: ider(lokal.maskiner), select: { id: true } }) : [],
+  ]);
+  const finnes = new Set([...finnesT, ...finnesTl, ...finnesM].map((r) => r.id));
+  const nye: { type: "timer" | "tillegg" | "maskin"; id: string; kort: string | null }[] = [
+    ...lokal.timer.map((t) => ({ type: "timer" as const, id: t.id, kort: t.kortId ?? null })),
+    ...lokal.tillegg.map((t) => ({ type: "tillegg" as const, id: t.id, kort: kortFor(t) })),
+    ...lokal.maskiner.map((m) => ({ type: "maskin" as const, id: m.id, kort: kortFor(m) })),
+  ].filter((n) => !finnes.has(n.id) && n.kort);
+  const stengte = new Set<string>();
+  for (const kortId of new Set(nye.map((n) => n.kort!))) {
+    if ((await hentKortInnhold(tx, sheet.id, kortId)).attestert) stengte.add(kortId);
+  }
+  for (const n of nye) if (stengte.has(n.kort!)) ut[n.type].add(n.id);
+  return ut;
 }
 
 /**
@@ -2892,11 +3130,110 @@ async function sjekkAldersgrense(
   const naa = new Date();
   const dagerSiden = Math.floor((naa.getTime() - dato.getTime()) / (1000 * 60 * 60 * 24));
   if (dagerSiden > grense) {
-    throw new TRPCError({
-      code: "PRECONDITION_FAILED",
-      message: `Dagsseddel er låst — eldre enn ${grense} dager (firma-policy)`,
-    });
+    // M1 regel 1: samme tekst som før, nå med i18n-nøkkel (telefonens synk viser den).
+    throw nokkelFeil(
+      "PRECONDITION_FAILED",
+      `Dagsseddel er låst — eldre enn ${grense} dager (firma-policy)`,
+      "timer.feil.eldreEnnGrense",
+      { grense },
+    );
   }
+}
+
+/**
+ * M1 regel 2 (B90 ja; Kenneth 2026-12-02 «Vi mangler dette på telefon»): ÉN kontroll før dagen
+ * sendes — `send` (PC) og `syncBatch` (telefonen). Minst én timerrad; i prosjektkort-modus har
+ * hver jobb «Hva gjorde du?» (`jobberSomManglerBeskrivelse`). Leser serverens rader (i synken:
+ * etter skrivingen, inni tx-en → avvisning ruller tilbake).
+ */
+async function kontrollerSending(
+  pt: PrismaTimerKlient,
+  sheet: { id: string; organizationId: string },
+): Promise<void> {
+  const antallTimerRader = await pt.sheetTimer.count({ where: { sheetId: sheet.id } });
+  if (antallTimerRader === 0) {
+    throw nokkelFeil(
+      "BAD_REQUEST",
+      "Dagsseddel må ha minst én timer-rad før den kan sendes",
+      "timer.feil.minstEnTimerRad",
+    );
+  }
+  // Plan § 8.22 L2 (Kenneth 2026-11-21): i prosjektkort-modus sendes ikke dagen før hver
+  // jobb har «Hva gjorde du?». R33-B (Kenneth 2026-12-03): kravet gjelder pr. kombinasjon
+  // (prosjekt + effektiv byggeplass + underprosjekt) — et kort som arver den førende teksten
+  // sperrer ikke. Dagskort-modus (Kenneth 2026-12-06 «Web og server krever ikke beskrivelse i
+  // dagskort-modus, mens telefonen gjør det. -> krev beskrivelse»): telefonens regel for hele
+  // dagen (`dagskortRaderSomManglerBeskrivelse`) — én tekst pr. kombinasjon, aldri reise. Gjelder
+  // også rader fra før kravet; klientene åpner raden som mangler.
+  const modus = await prisma.organizationSetting.findUnique({
+    where: { organizationId: sheet.organizationId },
+    select: { timerRegistreringsmodus: true },
+  });
+  const rader = await pt.sheetTimer.findMany({
+    where: { sheetId: sheet.id },
+    select: {
+      id: true,
+      kortId: true,
+      projectId: true,
+      erReise: true,
+      attestertStatus: true,
+      beskrivelse: true,
+      byggeplassId: true,
+      externalCostObjectId: true,
+      fraTid: true,
+    },
+    orderBy: { createdAt: "asc" },
+  });
+  const { byggeplass: sedelByggeplass } = await lastSedelKortKontekst(pt, sheet.id);
+  const antall =
+    lesTimerModus(modus?.timerRegistreringsmodus) === "prosjektkort"
+      ? jobberSomManglerBeskrivelse(rader, sedelByggeplass).length
+      : dagskortRaderSomManglerBeskrivelse(rader, sedelByggeplass).length;
+  if (antall > 0) {
+    throw nokkelFeil(
+      "BAD_REQUEST",
+      `Mangler beskrivelse på ${antall} jobb(er) — fyll inn «Hva gjorde du?» før dagen sendes`,
+      "timer.feil.manglerBeskrivelseSend",
+      { antall },
+    );
+  }
+}
+
+/**
+ * M1 regel 5: ny sending etter retur — returnerte linjer går til «venter» (pending) så lederen
+ * kan attestere på nytt; attesterte beholdes. Audit-feltene nullstilles (sporet står i Activity).
+ * Felles for `send` og `syncBatch`.
+ */
+/** Har synken latt attestert tillegg eller maskin stå? (Feltet sendes bare da.) */
+function harHoppedeRader(h: { tillegg: string[]; maskin: string[] } | undefined): h is { tillegg: string[]; maskin: string[] } {
+  return !!h && h.tillegg.length + h.maskin.length > 0;
+}
+
+async function nullstillReturnerte(pt: PrismaTimerKlient, sheetId: string): Promise<void> {
+  const data = { attestertStatus: "pending", attestertAvUserId: null, attestertVed: null };
+  await pt.sheetTimer.updateMany({ where: { sheetId, attestertStatus: "returnert" }, data });
+  await pt.sheetTillegg.updateMany({ where: { sheetId, attestertStatus: "returnert" }, data });
+  await pt.sheetMachine.updateMany({ where: { sheetId, attestertStatus: "returnert" }, data });
+}
+
+/**
+ * M1 regel 3 (B90 ja) for synken: samme regel som `krevFravaerInnenforTak` — en synk som ØKER
+ * fravær med tak og etterlater dagen over taket, avvises (tx rulles tilbake). En synk som
+ * senker fraværet, eller en dag uten fravær med tak, godtas.
+ */
+async function krevSynkFravaerInnenforTak(
+  pt: PrismaTimerKlient,
+  sheet: { id: string; organizationId: string; dato: Date },
+  foerRader: NormtakGrunnlagRad[],
+): Promise<void> {
+  const { dagsnorm } = await hentEffektivArbeidstid(sheet.organizationId, sheet.dato);
+  if (!(dagsnorm > 0)) return;
+  const foer = vurderFravaerNormtak({ dagsnorm, rader: foerRader });
+  const etterRader = await lastNormtakRader(pt, sheet.id, sheet.organizationId);
+  const v = vurderFravaerNormtak({ dagsnorm, rader: etterRader });
+  if (!erNormtakBrudd(v) || v.fravaerMedTak <= foer.fravaerMedTak + 0.001) return;
+  const tekst = normtakBruddTekst(v, dagsnorm, normtakArtNavn(etterRader));
+  throw nokkelFeil("BAD_REQUEST", `Fraværet er over dagsnormen: ${tekst}`, "timer.feil.fravaerOverNorm", { tekst });
 }
 
 // T7-2c1: snapshot-helpers for audit-log ved rediger og splitt.
@@ -3076,7 +3413,7 @@ function idagOslo(): string {
  * dager som er sendt eller attestert — samme dager attesteringen viser. Ukeregnestykket
  * (`beregnUkeregnestykke`) er det samme skjermen viser og snapshotet fryser.
  */
-async function lastUkeOvertid(
+export async function lastUkeOvertid(
   prismaTimer: PrismaTimerKlient,
   organizationId: string,
   userId: string,
@@ -3090,8 +3427,9 @@ async function lastUkeOvertid(
   const ukestart = mandagIso(dato);
   const ukeslutt = leggTilDagerIso(ukestart, 6); // søndag
 
-  // Effektiv (sommertid-bevisst) dagsnorm for ukens sju dager. Helg/helligdag leses
-  // ikke her (H1a); ukenormen er fortsatt firmaets man–fre (B52 A).
+  // H1a (B79/B86): dagens norm for ukens sju dager — lørdag/søndag 0 uten firmaets norm,
+  // helligdag og firma-fri 0, halvdag timene sine. Ukenormen summerer bare man–fre
+  // (Kenneth 2026-12-06: «en uke kan ikke øke»); helgenormen virker bare på dagen.
   const dagsnormMap = new Map<string, number>();
   await Promise.all(
     [0, 1, 2, 3, 4, 5, 6].map(async (i) => {
@@ -3100,7 +3438,7 @@ async function lastUkeOvertid(
         organizationId,
         new Date(`${iso}T00:00:00.000Z`),
       );
-      dagsnormMap.set(iso, eff.dagsnorm);
+      dagsnormMap.set(iso, dagensNormAv(eff).norm);
     }),
   );
   const uke = beregnUkenorm(ukestart, (iso) => dagsnormMap.get(iso) ?? 0);
@@ -3759,6 +4097,9 @@ async function tilfoyTilleggUtenProsjekt(
     sheetTimerId: input.sheetTimerId,
     sheetId: input.sheetId,
   });
+  // Kenneth 2026-12-06 («Hvert tillegg står på en timerad» · «ja»): også uten prosjekt står tillegget
+  // på en timerad — kursreisen (validert over). Ingen timerad avvises i dagskort-firma.
+  await krevTimeradForTillegg(sheet.organizationId, input);
   const kortKontekst = await lastSedelKortKontekst(ctx.prismaTimer, input.sheetId);
   const [rad] = await ctx.prismaTimer.$transaction([
     ctx.prismaTimer.sheetTillegg.create({
@@ -3769,7 +4110,7 @@ async function tilfoyTilleggUtenProsjekt(
         tilleggId: input.tilleggId,
         antall: input.antall,
         kommentar: input.kommentar ?? null,
-        // KØ V5: koblet til en reise uten prosjekt (validert over), ellers ingen timerad.
+        // KØ V5 + 2026-12-06: koblet til en timerad uten prosjekt (validert over).
         sheetTimerId: input.sheetTimerId ?? null,
       },
     }),
@@ -3900,12 +4241,9 @@ async function sikreTimeradKoblingEtterSync(
     select: { id: true, projectId: true, erReise: true, utenProsjekt: true },
   });
   const timerFor = new Map(timer.map((t) => [t.id, t]));
-  // RETUR 4 R9: et utlegg uten prosjekt er gyldig bare på en reise uten prosjekt (ikke fravær).
-  const ugyldig = (r: { sheetTimerId: string | null; projectId: string | null }) => {
-    const t = r.sheetTimerId ? timerFor.get(r.sheetTimerId) : undefined;
-    if (!t || t.projectId !== r.projectId) return true;
-    return r.projectId === null && !(t.erReise && t.utenProsjekt);
-  };
+  // RETUR 4 R9 / KØ V5: uten prosjekt er tillegg og utlegg gyldige bare på en reise uten prosjekt.
+  const ugyldig = (r: { sheetTimerId: string | null; projectId: string | null }) =>
+    koblingUgyldig(r, r.sheetTimerId ? timerFor.get(r.sheetTimerId) : undefined);
   const oppgitt = new Set(oppgitte);
   if ([...tillegg, ...utlegg].some((r) => oppgitt.has(r.id) && ugyldig(r))) {
     throw new TRPCError({
@@ -4146,7 +4484,11 @@ async function regnJobbTidPaaSedel<L extends JobbLonnsart>(
         erReise: r.erReise,
         overtidsnivaa: artFor(r.lonnsartId)?.overtidsnivaa ?? null,
       })),
-    norm: eff.dagsnorm > 0 ? eff.dagsnorm : null,
+    // H1a (HO9): dagens norm; kjent 0 (helg/helligdag) gir hele jobben som overtid.
+    ...(() => {
+      const d = dagensNormAv(eff);
+      return d.kjent ? { norm: d.norm, normKjent: true } : { norm: d.norm > 0 ? d.norm : null };
+    })(),
     lonnsarter: [...a.lonnsarter],
     pauseEtterTimer: eff.pauseEtterTimer,
     fastPauseFra: fastPauseFraFor(eff),
@@ -4317,6 +4659,7 @@ async function planleggKantFlytt(
     reiseIKort?: boolean;
     flyttRad?: { radId: string; nyFra?: string; nyTil?: string };
     flyttKortId?: string;
+    arbeidReiseRetning?: "ut" | "retur" | null;
   },
   erReise: boolean,
   sporRetning: string | null,
@@ -4351,13 +4694,18 @@ async function planleggKantFlytt(
   if (input.flyttKortId !== undefined && (!erReise || !annetSted)) {
     return avvis("Jobben i et annet kort flyttes bare for en reise til «Annet sted»");
   }
-  const jobbKortId = input.flyttKortId ?? (erReise && input.reiseIKort ? input.kortId : null);
-  if (!erReise || !jobbKortId) {
+  // Kenneth 2026-12-08 (reise under terskel): en reise ført som arbeidstid (merket «Reise»,
+  // `arbeidReiseRetning`) står i jobbens kort og flytter kanten som reisetid gjør — 07:00–07:04,
+  // arbeid 07:04–15:00. En arbeidsrad uten merket flytter aldri jobben.
+  const arbeidReise = !erReise && input.arbeidReiseRetning != null;
+  const jobbKortId = input.flyttKortId ?? ((erReise && input.reiseIKort) || arbeidReise ? input.kortId : null);
+  if (!(erReise || arbeidReise) || !jobbKortId) {
     return avvis("Jobben flyttes bare for en reise ført i jobbens kort");
   }
   // Kanten gir retningen: start = «Til byggeplass» (ut), slutt = «Fra byggeplass» (retur).
   const retning = f.nyFra !== undefined ? "ut" : "retur";
-  if (!friKant && sporRetning != null && sporRetning !== retning) {
+  const radRetning = erReise ? sporRetning : (input.arbeidReiseRetning ?? null);
+  if (!friKant && radRetning != null && radRetning !== retning) {
     return avvis("Flyttingen gjelder ikke jobbens start eller slutt i dette kortet");
   }
   const rader = await prismaTimer.sheetTimer.findMany({
@@ -5826,6 +6174,17 @@ async function utforRedigerSedelRader(
     }
   }
   const slettedeTimerIder = plan.timer.slett.map((r) => r.id);
+  // Svar 3 (2026-12-06): timerad med vare slettes ikke i dagskort-modus — «Flytt varen først».
+  await krevIngenVarePaaTimerad(sheet.organizationId, sheet.id, slettedeTimerIder);
+  // Kenneth 2026-12-06: tillegg på en timerad som slettes — med mindre tillegget
+  // slettes i samme plan.
+  await krevIngenTilleggPaaTimerad(
+    ctx.prismaTimer,
+    sheet.organizationId,
+    sheet.id,
+    slettedeTimerIder,
+    plan.tillegg.slett.map((r) => r.id),
+  );
   await ctx.prismaTimer.$transaction(async (tx) => {
     const maskinFoer = await lesMaskinJobbTilstand(tx, ctx.prismaMaskin, sheet.id);
     // F4-1d: oppdater sedelen ALLTID (ikke bare ved pause-endring) — ellers
@@ -6334,6 +6693,15 @@ export async function slettKortMedAlt(
   });
 }
 
+/**
+ * PDF-kvittering (Kenneth 2026-12-05 «Ja»): sendes urørt, men over grensen avvises den også
+ * her (`kvitteringPdfInnenforGrense`) — samme regel som web og telefon.
+ */
+const KVITTERING_PDF_FOR_STOR = {
+  message: `PDF-kvitteringen er større enn ${KVITTERING_PDF_MAKS_MB} MB.`,
+  path: ["fileSize"],
+};
+
 export const dagsseddelRouter = router({
   // List dagssedler for innlogget bruker, eller for et prosjekt (admin-perspektiv senere).
   list: protectedProcedure
@@ -6421,7 +6789,8 @@ export const dagsseddelRouter = router({
         return {
           ...s,
           prosjektIder,
-          totaltimer: s.timer.reduce((acc, t) => acc + Number(t.timer), 0),
+          // Dagssum fra minutter (Kenneth 2026-12-08): bare visning — lista viser det dagen viser.
+          totaltimer: dagssumFraMinutter(s.timer),
           antallRader: s.timer.length + s.tillegg.length + s.maskiner.length,
           korrigertAv: korrigertAv.get(s.id) ?? null,
         };
@@ -7469,6 +7838,10 @@ export const dagsseddelRouter = router({
           { dato: kort },
         );
       }
+      // GATE O3 vilkår 5 (Kenneth 2026-12-06 «kost -> ingen timerad -> skal ikke være lov»): en del
+      // med tillegg (f.eks. losji på kursreisen over midnatt) slettes ikke stille — «Flytt tillegget først».
+      await krevIngenTilleggPaaTimerad(ctx.prismaTimer, sheet.organizationId, rad.sheetId, [rad.id]);
+      await krevIngenTilleggPaaTimerad(ctx.prismaTimer, sheet.organizationId, partner.sheetId, [partner.id]);
       await ctx.prismaTimer.$transaction(async (tx) => {
         for (const r of [
           { id: rad.id, sheetId: rad.sheetId, status: sheet.status },
@@ -7527,6 +7900,9 @@ export const dagsseddelRouter = router({
         // O25: «Føres som» i reisevinduet — reisetid (true) eller arbeidstid (false).
         // Utelatt = radens flagg står, også ved bytte av lønnsart.
         erReise: z.boolean().optional(),
+        // W-B116 (Kenneth 2026-12-02, SPØRSMÅL 1 ja): dagskortets nye kort-id for en arbeidsrad
+        // som får ny nøkkel. Brukes bare når nøkkelen er endret (ellers står kortet); uten id → regel 3.
+        kortId: z.string().uuid().optional(),
       }).superRefine(refineFraForTil),
     )
     .mutation(async ({ ctx, input }) => {
@@ -7841,7 +8217,7 @@ export const dagsseddelRouter = router({
         const postErReise = typeof data.erReise === "boolean" ? data.erReise : rad.erReise;
         // O14 pkt 1 (vedtak Reisevinduet pkt 16, R1): en reise forblir en reise. Reisetid nuller
         // reisemerket; Arbeidstid setter det (oppgitt, ellers fra reisens retning). Ingen CHECK
-        // binder kolonnene, så regelen står her.
+        // binder `arbeidReiseRetning`, så regelen står her.
         const retningEtter = arbeidReiseRetningEtter(rad, postErReise, input.arbeidReiseRetning);
         if (retningEtter !== rad.arbeidReiseRetning) data.arbeidReiseRetning = retningEtter;
         // Arbeidstid → Reisetid: reisen beholder retningen sin. O14 pkt 2 (R2): retningen
@@ -7851,19 +8227,38 @@ export const dagsseddelRouter = router({
         } else if (postErReise && !rad.erReise && rad.arbeidReiseRetning) {
           data.reiseRetning = rad.arbeidReiseRetning;
         }
+        // RETUR 5 (testpanel runde 46 steg 5, 2026-12-08): Reisetid → Arbeidstid. CHECK-en
+        // `sheet_timer_er_reise_tom_naar_false` tillater ikke retning/kjøretid/avstand på en
+        // arbeidsrad (23514 → 500). Feltene nullstilles som på telefonen (`nyTimerRad.ts`);
+        // retningen bæres videre i `arbeidReiseRetning`. Kilde og regel står (sporet).
+        if (!postErReise && rad.erReise) {
+          data.reiseRetning = null;
+          data.reiseKjoretidMin = null;
+          data.reiseAvstandM = null;
+          data.reiseOppmotestedId = null;
+        }
         const reiseFoer = rad.erReise || rad.arbeidReiseRetning != null;
         const reiseEtter = postErReise || retningEtter != null;
-        data.kortId = kortIdForSkriving(await lastSedelKortKontekst(tx, rad.sheetId), {
+        const radKortKontekst = await lastSedelKortKontekst(tx, rad.sheetId);
+        const nyNokkel = {
+          projectId: prosjektEtter,
+          byggeplassId: input.byggeplassId !== undefined ? input.byggeplassId : rad.byggeplassId,
+          externalCostObjectId:
+            input.externalCostObjectId !== undefined ? input.externalCostObjectId : rad.externalCostObjectId,
+        };
+        data.kortId = kortIdForSkriving(radKortKontekst, {
           // Kortet står når raden er reise før og etter (Reisetid ↔ Arbeidstid), eller ved
           // uendret arbeid/reise. Ny nøkkel (underprosjekt) gir fortsatt eget kort.
           lagret: rad.erReise === postErReise || (reiseFoer && reiseEtter) ? rad : null,
-          ny: {
-            projectId: prosjektEtter,
-            byggeplassId: input.byggeplassId !== undefined ? input.byggeplassId : rad.byggeplassId,
-            externalCostObjectId:
-              input.externalCostObjectId !== undefined ? input.externalCostObjectId : rad.externalCostObjectId,
-          },
+          ny: nyNokkel,
         });
+        // W-B116: arbeidsrad med ny nøkkel og oppgitt kort-id (dagskortet) → det kortet, ikke
+        // regel 3. K1–K4 og låst kort sjekkes før skrivingen. Reise velger kort som før.
+        if (data.kortId === null && input.kortId && !reiseEtter && prosjektEtter !== null) {
+          await validerOppgittKortId(tx, radKortKontekst, input.kortId, nyNokkel);
+          await krevNyLinjeKortAapen(tx, ctx.userId, sheet, [input.kortId]);
+          data.kortId = input.kortId;
+        }
         // A7-vakt (Kenneth 2026-11-27: «La den følge»): ukoblet førermaskin i radens kort
         // kobles til raden før den skrives, så updateMany under tar den med. Erstatter S4
         // («ukoblet maskin står») for førermaskin.
@@ -7948,6 +8343,12 @@ export const dagsseddelRouter = router({
         // Ordre d2c-1: arbeideren har bekreftet at maskinene som krever raden
         // (navngitt i bekreftelsen), slettes sammen med den.
         slettMaskiner: z.boolean().optional(),
+        // Kenneth 2026-12-06 («nå slettes varen som er registrert -> ja/nei -> flytt varen først»):
+        // arbeideren har svart «Ja, slett» på kontrollspørsmålet som lister varene på raden.
+        slettVarer: z.boolean().optional(),
+        // Kenneth 2026-12-06 («ja»: «Sletter du jobben, spør modalen om tillegget skal slettes eller
+        // flyttes, som for vare»): arbeideren har svart «Ja, slett» på spørsmålet som lister tilleggene.
+        slettTillegg: z.boolean().optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -7964,6 +8365,30 @@ export const dagsseddelRouter = router({
         });
       }
       krevIkkeLaast([rad]); // W-B93
+      // Kenneth 2026-12-06: timerad med vare slettes bare når arbeideren har bekreftet at varen
+      // slettes med den (`slettVarer`). Uten bekreftelse avvises slettingen — ingen vare forsvinner
+      // i stillhet. Attestert vare slettes aldri (W-B93).
+      const varerSomSlettes = input.slettVarer
+        ? await ctx.prismaVarelager.vareforbruk.findMany({
+            where: { dagsseddelId: rad.sheetId, sheetTimerId: rad.id },
+            select: { id: true, attestertSnapshot: true },
+          })
+        : [];
+      if (varerSomSlettes.some((v) => v.attestertSnapshot != null)) {
+        throw nokkelFeil(
+          "PRECONDITION_FAILED",
+          "Linja er attestert. Be attestanten sende dagen tilbake for redigering.",
+          "timer.feil.linjeAttestert",
+        );
+      }
+      if (!input.slettVarer) await krevIngenVarePaaTimerad(sheet.organizationId, rad.sheetId, [rad.id]);
+      const vareIder = varerSomSlettes.map((v) => v.id);
+      // Kenneth 2026-12-06: tillegg med prosjekt på raden slettes bare med bekreftelse (`slettTillegg`);
+      // uten avvises slettingen i dagskort-firma. Attestert tillegg slettes aldri (W-B93).
+      const tilleggSomSlettes = input.slettTillegg ? await tilleggPaaTimerader(ctx.prismaTimer, rad.sheetId, [rad.id]) : [];
+      krevIkkeLaast(tilleggSomSlettes);
+      if (!input.slettTillegg) await krevIngenTilleggPaaTimerad(ctx.prismaTimer, sheet.organizationId, rad.sheetId, [rad.id]);
+      const tilleggIder = tilleggSomSlettes.map((x) => x.id);
 
       // Ordre d2c-1 (R24): maskiner som krever raden, slettes bare etter bekreftelse
       // som navngir dem. Døgn-maskiner og varer blir stående uten kobling.
@@ -7991,6 +8416,7 @@ export const dagsseddelRouter = router({
             data: [
               byggSlettePost("timer", rad, ctx.userId, ved),
               ...slettesMaskin.map((m) => byggSlettePost("maskin", m, ctx.userId, ved)),
+              ...tilleggSomSlettes.map((x) => byggSlettePost("tillegg", x, ctx.userId, ved)),
             ],
           });
         }
@@ -8001,7 +8427,21 @@ export const dagsseddelRouter = router({
             data: { sheetTimerId: null },
           });
         }
-        // Runde 6: tillegg og utlegg på raden står, uten kobling.
+        // Bekreftet vare slettes i samme transaksjon (rå SQL mot varelager-skjemaet, som
+        // `slettKortMedAlt`); på en returnert dag med innholdet i sporet (SL1).
+        if (vareIder.length > 0) {
+          if (sporet) {
+            const v = await lesVarerForSpor(tx, vareIder);
+            await skrivSlettespor(tx, v.map((rad) => ({ radType: "vare" as const, rad })), ctx.userId);
+          }
+          await tx.$executeRaw`DELETE FROM "varelager"."vareforbruk" WHERE "id" = ANY(${vareIder})`;
+        }
+        // Bekreftede tillegg slettes med raden (vedlegg først, som `fjernTilleggRad`).
+        if (tilleggIder.length > 0) {
+          await tx.sheetTilleggVedlegg.deleteMany({ where: { sheetTilleggId: { in: tilleggIder } } });
+          await tx.sheetTillegg.deleteMany({ where: { id: { in: tilleggIder } } });
+        }
+        // Runde 6: tillegg og utlegg på raden står, uten kobling (prosjektkort-modus, tillegg uten prosjekt).
         await nullTilleggUtleggKobling(tx, rad.sheetId, [input.id]);
         const s = await tx.sheetTimer.delete({ where: { id: input.id } });
         await synkroniserHodePause(tx, rad.sheetId);
@@ -8752,6 +9192,9 @@ export const dagsseddelRouter = router({
             });
             await skrivSlettespor(tx, rader.map((rad) => ({ radType: "timer" as const, rad })), ctx.userId);
           }
+          // Svar 3 (2026-12-06): timerad med vare slettes ikke i dagskort-modus — «Flytt varen først».
+          await krevIngenVarePaaTimerad(sheet.organizationId, input.sheetId, input.slettinger);
+          await krevIngenTilleggPaaTimerad(tx, sheet.organizationId, input.sheetId, input.slettinger);
           await nullTilleggUtleggKobling(tx, input.sheetId, input.slettinger);
           await tx.sheetTimer.deleteMany({
             where: { sheetId: input.sheetId, id: { in: input.slettinger } },
@@ -8901,7 +9344,7 @@ export const dagsseddelRouter = router({
         fileSize: z.number().int().min(0),
         gpsLat: z.number().nullable().optional(),
         gpsLng: z.number().nullable().optional(),
-      }),
+      }).refine(kvitteringPdfInnenforGrense, KVITTERING_PDF_FOR_STOR),
     )
     .mutation(async ({ ctx, input }) => {
       const rad = await ctx.prismaTimer.sheetTillegg.findUnique({
@@ -9068,6 +9511,9 @@ export const dagsseddelRouter = router({
       await krevByggeplasserIProsjekt([input]);
       await krevEcoerIProsjekt([input], sheet.organizationId);
       await krevTimeradVedFoering(ctx.prismaTimer, input, "Tillegget");
+      // Kenneth 2026-12-06 («kost -> ingen timerad -> skal ikke være lov» · «kurs er også en
+      // timerad» · «ja»): i dagskort-firma står hvert tillegg på en timerad.
+      await krevTimeradForTillegg(sheet.organizationId, input);
       // V2 (vedtak punkt 10): «Prosjekt og timerad» står på timeradens byggeplass, ikke klientens.
       // Timeraden er validert i samme prosjekt over, så byggeplassen hører til prosjektet.
       const arvetBp = await byggeplassForTimeradTillegg(ctx.prismaTimer, input.tilleggId, input.sheetTimerId);
@@ -9247,6 +9693,13 @@ export const dagsseddelRouter = router({
         sheetTimerId: input.sheetTimerId !== undefined ? input.sheetTimerId : rad.sheetTimerId,
         fraDagskort: input.fraDagskort,
       });
+      // Kenneth 2026-12-06: et tillegg (med eller uten prosjekt) kobles ikke fra timeraden og bytter
+      // ikke prosjekt uten ny timerad i dagskort-firma. Et eldre tillegg uten timerad kan fortsatt rettes.
+      await krevTimeradVedTilleggOppdatering(sheet.organizationId, {
+        sheetTimerId: input.sheetTimerId !== undefined ? input.sheetTimerId : rad.sheetTimerId,
+        varKoblet: rad.sheetTimerId != null,
+        prosjektEndres,
+      });
       // V2 (vedtak punkt 10): «Prosjekt og timerad» står på timeradens byggeplass, ikke klientens.
       const arvetBp = await byggeplassForTimeradTillegg(
         ctx.prismaTimer,
@@ -9299,7 +9752,9 @@ export const dagsseddelRouter = router({
 
       // F4-1d: rad-write + touchSedel atomisk. SL1: på returnert dag skrives sporet i samme
       // transaksjon.
-      const [slettet] = await ctx.prismaTimer.$transaction([
+      // RETUR (Kontrollør 2026-12-07): vedlegget (svak FK) slettes i samme transaksjon, først.
+      const [, slettet] = await ctx.prismaTimer.$transaction([
+        ctx.prismaTimer.sheetTilleggVedlegg.deleteMany({ where: { sheetTilleggId: input.id } }),
         ctx.prismaTimer.sheetTillegg.delete({ where: { id: input.id } }),
         touchSedel(ctx.prismaTimer, rad.sheetId),
         ...(sheet.status === "returned"
@@ -9324,7 +9779,7 @@ export const dagsseddelRouter = router({
         fileSize: z.number().int().min(0),
         gpsLat: z.number().nullable().optional(),
         gpsLng: z.number().nullable().optional(),
-      }),
+      }).refine(kvitteringPdfInnenforGrense, KVITTERING_PDF_FOR_STOR),
     )
     .mutation(async ({ ctx, input }) => {
       const rad = await ctx.prismaTimer.sheetUtlegg.findUnique({
@@ -9702,75 +10157,19 @@ export const dagsseddelRouter = router({
         });
       }
 
-      const antallTimerRader = await ctx.prismaTimer.sheetTimer.count({
-        where: { sheetId: sheet.id },
-      });
-      if (antallTimerRader === 0) {
+      // M1 (B90): samme kontroll og samme statustabell som telefonens synk (`syncBatch`).
+      if (!erGyldigDagsseddelOvergang(sheet.status, "sent", "arbeider")) {
         throw new TRPCError({
-          code: "BAD_REQUEST",
-          message: "Dagsseddel må ha minst én timer-rad før den kan sendes",
+          code: "PRECONDITION_FAILED",
+          message: `Kan ikke sende dagsseddel med status «${sheet.status}»`,
         });
       }
+      await kontrollerSending(ctx.prismaTimer, sheet);
 
-      // Plan § 8.22 L2 (Kenneth 2026-11-21): i prosjektkort-modus sendes ikke dagen før hver
-      // jobb har «Hva gjorde du?» (delt regel `jobberSomManglerBeskrivelse`). Firmavalget
-      // dagskort-modus røres ikke. Mobil sender dagen via `syncBatch`, ikke her, og har sin egen
-      // sperre i «Bekreft dag».
-      const modus = await ctx.prisma.organizationSetting.findUnique({
-        where: { organizationId: sheet.organizationId },
-        select: { timerRegistreringsmodus: true },
-      });
-      if (lesTimerModus(modus?.timerRegistreringsmodus) === "prosjektkort") {
-        const rader = await ctx.prismaTimer.sheetTimer.findMany({
-          where: { sheetId: sheet.id },
-          select: { id: true, kortId: true, projectId: true, erReise: true, attestertStatus: true, beskrivelse: true },
-          orderBy: { createdAt: "asc" },
-        });
-        const mangler = jobberSomManglerBeskrivelse(rader);
-        if (mangler.length > 0) {
-          throw new TRPCError({
-            code: "BAD_REQUEST",
-            message: `Mangler beskrivelse på ${mangler.length} jobb(er) — fyll inn «Hva gjorde du?» før dagen sendes`,
-          });
-        }
-      }
-
-      // Re-send etter returnering (2026-05-27): nullstill returnerte rader
-      // til pending så leder kan attestere på nytt. Uten dette ville rader
-      // med attestertStatus="returnert" blokkere attester-mutationen
-      // («Kun rader med status «pending» kan attesteres»).
-      //
-      // Audit-felter (attestertAvUserId, attestertVed) nullstilles også —
-      // permanent audit-spor hører hjemme i Activity-tabellen (T7-2b3),
-      // ikke i status-feltene. Når raden senere attesteres, settes feltene
-      // med nye verdier.
+      // Re-send etter returnering (2026-05-27; M1 regel 5): returnerte rader → pending så
+      // leder kan attestere på nytt; attesterte beholdes.
       if (sheet.status === "returned") {
-        await ctx.prismaTimer.$transaction([
-          ctx.prismaTimer.sheetTimer.updateMany({
-            where: { sheetId: sheet.id, attestertStatus: "returnert" },
-            data: {
-              attestertStatus: "pending",
-              attestertAvUserId: null,
-              attestertVed: null,
-            },
-          }),
-          ctx.prismaTimer.sheetTillegg.updateMany({
-            where: { sheetId: sheet.id, attestertStatus: "returnert" },
-            data: {
-              attestertStatus: "pending",
-              attestertAvUserId: null,
-              attestertVed: null,
-            },
-          }),
-          ctx.prismaTimer.sheetMachine.updateMany({
-            where: { sheetId: sheet.id, attestertStatus: "returnert" },
-            data: {
-              attestertStatus: "pending",
-              attestertAvUserId: null,
-              attestertVed: null,
-            },
-          }),
-        ]);
+        await ctx.prismaTimer.$transaction((tx) => nullstillReturnerte(tx, sheet.id));
       }
 
       return ctx.prismaTimer.dailySheet.update({
@@ -9814,6 +10213,10 @@ export const dagsseddelRouter = router({
           code: "BAD_REQUEST",
           message: `Kan ikke gjenåpne dagsseddel med status «${sheet.status}»`,
         });
+      }
+      // M1: samme statustabell som `send` og synken (packages/shared). Vaktene over gir meldingene.
+      if (!erGyldigDagsseddelOvergang(sheet.status, "draft", "arbeider")) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: `Kan ikke gjenåpne dagsseddel med status «${sheet.status}»` });
       }
 
       // Attestert-vakt (2026-07-09): har leder attestert minst én rad, kan ikke
@@ -9961,10 +10364,12 @@ export const dagsseddelRouter = router({
         // (multi-status i ett kall — aggregat-visningene trenger sent+accepted
         // for komplett uke). Enkelt-string beholdt → eksisterende web-kallere
         // (fane-filteret) er uendret.
+        // R33-R (Kenneth 2026-12-03 «Ja, egen gruppe «Til retting»»): "returned" leses til
+        // fanen «Til retting» — ren lesing, samme firma- og prosjektisolering som de andre.
         status: z
           .union([
-            z.enum(["sent", "accepted"]),
-            z.array(z.enum(["sent", "accepted"])).min(1),
+            z.enum(["sent", "accepted", "returned"]),
+            z.array(z.enum(["sent", "accepted", "returned"])).min(1),
           ])
           .optional()
           .default("sent"),
@@ -10167,9 +10572,13 @@ export const dagsseddelRouter = router({
       const datoBehov = new Set<string>();
       for (const s of sedler) datoBehov.add(s.dato.toISOString().slice(0, 10));
       for (const uke of unikeUker) {
-        for (let i = 0; i < 5; i++) datoBehov.add(leggTilDagerIso(uke, i));
+        // H1a: ukens sju dager (man–søn) med dagens norm; ukenormen summerer man–fre.
+        for (let i = 0; i < 7; i++) datoBehov.add(leggTilDagerIso(uke, i));
       }
+      // `effektivDagsnormMap` = hverdagsnormen (fraværstaket/normtaket, uendret);
+      // `dagensNormMap` = dagens norm (normmerket, overtidsgrunnlaget, ukenormen — H1a).
       const effektivDagsnormMap = new Map<string, number>();
+      const dagensNormMap = new Map<string, { norm: number; kjent: boolean; dagtype: string }>();
       await Promise.all(
         Array.from(datoBehov).map(async (iso) => {
           const eff = await hentEffektivArbeidstid(
@@ -10177,13 +10586,14 @@ export const dagsseddelRouter = router({
             new Date(`${iso}T00:00:00.000Z`),
           );
           effektivDagsnormMap.set(iso, eff.dagsnorm);
+          dagensNormMap.set(iso, dagensNormAv(eff));
         }),
       );
       const ukenormMap = new Map<string, number>();
       for (const uke of unikeUker) {
         ukenormMap.set(
           uke,
-          beregnUkenorm(uke, (iso) => effektivDagsnormMap.get(iso) ?? 0).norm,
+          beregnUkenorm(uke, (iso) => dagensNormMap.get(iso)?.norm ?? 0).norm,
         );
       }
 
@@ -10233,6 +10643,7 @@ export const dagsseddelRouter = router({
         // Første rad MED prosjekt (fravær uten prosjekt bærer ikke sedelens prosjekt).
         const projectId = s.timer.find((r) => r.projectId)?.projectId ?? null;
         const isoDato = s.dato.toISOString().slice(0, 10);
+        const dagens = dagensNormMap.get(isoDato);
         const overtidsgrunnlag: Overtidsgrunnlag = beregnOvertidsgrunnlag(
           s.timer.map((r) => ({
             timer: Number(r.timer),
@@ -10242,7 +10653,8 @@ export const dagsseddelRouter = router({
             // F-F1: fravær holdes utenfor arbeidstimer og overtid.
             erFravaer: erFravaerArt(r.lonnsart),
           })),
-          effektivDagsnormMap.get(isoDato) ?? 0,
+          dagens?.norm ?? 0,
+          { normKjent: dagens?.kjent ?? false },
         );
         // B10 (§ 11.10.4): taket pr. dato — attestanten ser bruddet, attester sperres.
         const normtak = vurderSedelNormtak(
@@ -10309,6 +10721,10 @@ export const dagsseddelRouter = router({
           // B6 v3 (H22): sedelens norm fra servicen pr. dato (sommertid +
           // normKilde), ikke den flate kolonnen. Flat `dagsnorm` er kun fallback.
           dagsnorm: effektivDagsnormMap.get(isoDato) ?? dagsnorm,
+          // H1a: normmerket måles mot dagens norm; merket «Helg»/«Helligdag» leser dagtypen.
+          // null = ukjent (eldre svar uten feltet) → klienten faller tilbake til `dagsnorm`.
+          dagensNorm: dagens?.kjent ? dagens.norm : null,
+          dagtype: dagens?.dagtype ?? "hverdag",
           redigerTillatt,
           // w10b: firmaets tidsrunding og prosjektene brukeren attesterer (null = alle).
           tidsrundingMinutter,
@@ -10635,7 +11051,10 @@ export const dagsseddelRouter = router({
       );
       // Ordre d2b-3 (c): dagsnormen fra firmaets innstillinger — samme kilde som listene
       // (`hentEffektivArbeidstid` pr. dato i `hentTilAttesteringFirma`).
-      const { dagsnorm } = await hentEffektivArbeidstid(sheet.organizationId, sheet.dato);
+      const effDag = await hentEffektivArbeidstid(sheet.organizationId, sheet.dato);
+      const { dagsnorm } = effDag;
+      // H1a: normmerket mot dagens norm, merket «Helg»/«Helligdag» fra dagtypen.
+      const dagensDag = dagensNormAv(effDag);
 
       const ansatt = brukerData
         ? { ...brukerData, ansattnummer: ansattMedlem?.ansattnummer ?? null }
@@ -10707,6 +11126,9 @@ export const dagsseddelRouter = router({
         prosjekt: prosjekt && navnSynlig(prosjekt.id) ? prosjekt : null,
         // Ordre d2b-3 (c): effektiv dagsnorm for datoen; 0 = ukjent (klienten viser ingen norm).
         dagsnorm,
+        // H1a: dagens norm (null = ukjent → klienten bruker `dagsnorm`) og dagtypen.
+        dagensNorm: dagensDag.kjent ? dagensDag.norm : null,
+        dagtype: dagensDag.dagtype,
         tilleggHarKrav: tillegg.length > 0,
         ansatt,
         redigerTillatt,
@@ -11497,6 +11919,10 @@ export const dagsseddelRouter = router({
       const etterPrRad: Record<string, Record<string, string | number | null>> = {};
       const slettet: { radType: string; snapshot: unknown }[] = [];
       const ikkeErstattet = { attestertStatus: { not: "erstattet" } } as const;
+      // GATE O3 vilkår 5 (Kenneth 2026-12-06 «kost -> ingen timerad -> skal ikke være lov»): et
+      // tillegg på B-delen mister ikke timeraden når delen slås sammen igjen — det følger A-raden,
+      // som maskin og vare (`radIA`). Ingenting slettes, så modalen har ingenting å spørre om.
+      let tilleggPaaB: string[] = [];
       await pt.$transaction(async (tx) => {
         const maskinFoer = await lesMaskinJobbTilstand(tx, ctx.prismaMaskin, sheet.id);
         const hist = (type: "timer" | "maskin" | "tillegg", rad: { id: string; sheetId: string; parentRadId?: string | null }) =>
@@ -11529,6 +11955,7 @@ export const dagsseddelRouter = router({
         if (v.plan.bDeler.length > 0) {
           const bRader = await tx.sheetTimer.findMany({ where: { id: { in: v.plan.bDeler } } });
           slettet.push(...bRader.map((r) => ({ radType: "timer", snapshot: JSON.parse(JSON.stringify(r)) as unknown })));
+          tilleggPaaB = (await tilleggPaaTimerader(tx, sheet.id, v.plan.bDeler)).map((t) => t.id);
           await nullTilleggUtleggKobling(tx, sheet.id, v.plan.bDeler);
           await tx.sheetTimer.deleteMany({ where: { id: { in: v.plan.bDeler } } });
         }
@@ -11639,6 +12066,22 @@ export const dagsseddelRouter = router({
           if (!l.fraSheetTimerId || !aIder.has(l.fraSheetTimerId)) continue;
           await tx.sheetUtlegg.updateMany({ where: { id: l.id, sheetId: sheet.id, kortId: o.kortIdA }, data: { sheetTimerId: l.fraSheetTimerId } });
         }
+        // Prosjektkort-modus: uendret (koblingen nulles som før).
+        if (tilleggPaaB.length > 0 && (await erDagskortFirma(sheet.organizationId))) {
+          const aRad = radIA({});
+          if (!aRad) {
+            throw nokkelFeil(
+              "PRECONDITION_FAILED",
+              `Timeraden har ${tilleggPaaB.length} tillegg — flytt tillegget til en annen timerad først`,
+              "timer.feil.timeradHarTillegg",
+              { antall: tilleggPaaB.length },
+            );
+          }
+          await tx.sheetTillegg.updateMany({
+            where: { id: { in: tilleggPaaB }, sheetId: sheet.id, sheetTimerId: null },
+            data: { ...aMal, sheetTimerId: aRad },
+          });
+        }
         await synkroniserHodePause(tx, sheet.id);
         await sikreKortId(tx, sheet.id);
         await krevIngenNyeMaskinBrudd(tx, ctx.prismaMaskin, sheet.id, maskinFoer);
@@ -11703,9 +12146,10 @@ export const dagsseddelRouter = router({
   // ============================================================================
   //  T7-2b1 — Per-rad-attestering (2026-05-14)
   //
-  //  attesterRader / returnerRader er primær-mutations. attester / returner
-  //  beholdes som thin wrappers for bakoverkompatibilitet (eldre mobil-app
-  //  fortsetter å fungere) — fjernes ~1 uke etter klient-migrering.
+  //  attesterRader er primær-mutation for attestering; `attester` beholdes som tynn wrapper.
+  //  R33-L del B: retur gjelder alltid hele dagen. `returner` (sheetId) er den ene returveien;
+  //  `returnerRader` står for eldre apper og godtar bare et utvalg som dekker alle ventende
+  //  linjer på dagene det berører (ellers `timer.feil.returHeleDagen`).
   //
   //  Per-rad-status lever på SheetTimer/SheetTillegg/SheetMachine.attestertStatus
   //  ("pending" | "attestert" | "returnert"). Sedel-status på DailySheet.status
@@ -11778,6 +12222,7 @@ export const dagsseddelRouter = router({
       // Auth: attesteringsrett per (sedel-firma, prosjekt) — H1.
       await krevAttesteringsrettForRader(ctx.prismaTimer, ctx.userId, alle);
       await krevIkkeEgenSedelPaaId(ctx.prismaTimer, ctx.userId, alle.map((r) => r.sheetId));
+      await krevDagHosAttestant(ctx.prismaTimer, alle.map((r) => r.sheetId), ["sent"]);
 
       const naa = new Date();
       const uniqueSheetIds = Array.from(new Set(alle.map((r) => r.sheetId)));
@@ -11881,6 +12326,13 @@ export const dagsseddelRouter = router({
             },
           }),
         ),
+        // M2 RETUR 3 (Kenneth 2026-12-02 «Vi mangler dette på telefon»): delvis attestering
+        // rører ellers ikke sedelen, og telefonens delta-pull (`updatedAt > sistSynk`) henter
+        // da aldri «Attestert». Samme bump som `touchSedel`/`gjenaapneRader`.
+        ctx.prismaTimer.dailySheet.updateMany({
+          where: { id: { in: uniqueSheetIds } },
+          data: { updatedAt: naa },
+        }),
       ];
 
       await ctx.prismaTimer.$transaction(operations);
@@ -11973,46 +12425,30 @@ export const dagsseddelRouter = router({
         ...maskinRader,
       ]);
       await krevIkkeEgenSedelPaaId(ctx.prismaTimer, ctx.userId, alle.map((r) => r.sheetId));
+      await krevDagHosAttestant(ctx.prismaTimer, alle.map((r) => r.sheetId), ["sent"]);
 
-      const naa = new Date();
+      // R33-L del B: bare hele dager returneres. Eldre apper sender de avkryssede linjene (som
+      // standard alle ventende). Mangler én ventende linje på dagen, avvises kallet.
       const uniqueSheetIds = Array.from(new Set(alle.map((r) => r.sheetId)));
-
-      await ctx.prismaTimer.$transaction([
-        ctx.prismaTimer.sheetTimer.updateMany({
-          where: { id: { in: timerIder } },
-          data: {
-            attestertStatus: "returnert",
-            attestertAvUserId: ctx.userId,
-            attestertVed: naa,
-          },
-        }),
-        ctx.prismaTimer.sheetTillegg.updateMany({
-          where: { id: { in: tilleggIder } },
-          data: {
-            attestertStatus: "returnert",
-            attestertAvUserId: ctx.userId,
-            attestertVed: naa,
-          },
-        }),
-        ctx.prismaTimer.sheetMachine.updateMany({
-          where: { id: { in: maskinIder } },
-          data: {
-            attestertStatus: "returnert",
-            attestertAvUserId: ctx.userId,
-            attestertVed: naa,
-          },
-        }),
-        // En returnert rad = sedelen må tilbake til arbeider for rettelse.
-        // Pending-rader på samme sedel forblir pending — håndteres ved
-        // re-attestering etter at arbeider sender på nytt.
-        ctx.prismaTimer.dailySheet.updateMany({
-          where: { id: { in: uniqueSheetIds } },
-          data: {
-            status: "returned",
-            lederKommentar: input.kommentar.trim(),
-          },
-        }),
-      ]);
+      const valgt = new Set(alle.map((r) => r.id));
+      const iDagene = { where: { sheetId: { in: uniqueSheetIds }, attestertStatus: "pending" }, select: { id: true } };
+      const ventendeIDagene = (
+        await Promise.all([
+          ctx.prismaTimer.sheetTimer.findMany(iDagene),
+          ctx.prismaTimer.sheetTillegg.findMany(iDagene),
+          ctx.prismaTimer.sheetMachine.findMany(iDagene),
+        ])
+      ).flat();
+      if (ventendeIDagene.some((r) => !valgt.has(r.id))) {
+        throw nokkelFeil(
+          "PRECONDITION_FAILED",
+          "Bare hele dager kan sendes tilbake. Velg alle linjene, eller oppdater appen.",
+          "timer.feil.returHeleDagen",
+        );
+      }
+      for (const sheetId of uniqueSheetIds) {
+        await returnerHeleDagen(ctx, sheetId, input.kommentar);
+      }
 
       return { antallReturnert: alle.length, returnerSedler: uniqueSheetIds };
     }),
@@ -12407,6 +12843,8 @@ export const dagsseddelRouter = router({
         ],
       );
       await krevIkkeEgenSedelPaaId(ctx.prismaTimer, ctx.userId, alle.map((r) => r.sheetId));
+      // En attestert linje på en returnert dag gjenåpnes ikke: dagen er arbeiderens (R33-L).
+      await krevDagHosAttestant(ctx.prismaTimer, alle.map((r) => r.sheetId), ["sent", "accepted"]);
 
       const naa = new Date();
       const sheetIder = [...new Set(alle.map((r) => r.sheetId))];
@@ -13234,8 +13672,7 @@ export const dagsseddelRouter = router({
       });
     }),
 
-  // @deprecated Thin wrapper — kaller returnerRader for alle pending-rader.
-  // Fjernes 1 uke etter klient-migrering.
+  // R33-L del B: den ene returveien — hele dagen, attesterte linjer åpnes (`returnerHeleDagen`).
   returner: protectedProcedure
     .input(
       z.object({
@@ -13243,51 +13680,7 @@ export const dagsseddelRouter = router({
         kommentar: z.string().min(1).max(2000),
       }),
     )
-    .mutation(async ({ ctx, input }) => {
-      const sheet = await ctx.prismaTimer.dailySheet.findUnique({
-        where: { id: input.id },
-        // § 11.4: sortert, ikke-erstattede rader — første rad MED prosjekt autoriserer;
-        // en sedel med bare fravær uten prosjekt autoriseres på F1 (firma-admin).
-        include: {
-          timer: {
-            where: { attestertStatus: { not: "erstattet" } },
-            orderBy: { createdAt: "asc" },
-            select: { projectId: true, erReise: true },
-          },
-        },
-      });
-      if (!sheet) throw new TRPCError({ code: "NOT_FOUND" });
-      if (sheet.status !== "sent") {
-        throw new TRPCError({
-          code: "PRECONDITION_FAILED",
-          message: `Kun innsendte dagssedler kan returneres (status: ${sheet.status})`,
-        });
-      }
-      if (sheet.timer.length === 0) {
-        throw new TRPCError({
-          code: "PRECONDITION_FAILED",
-          message: "Dagsseddel har ingen rader — kan ikke autorisere",
-        });
-      }
-      const projectId = sheet.timer.find((t) => t.projectId)?.projectId ?? null;
-      await krevAttesteringsrett(ctx.userId, [
-        {
-          organizationId: sheet.organizationId,
-          projectId,
-          prosjekterPaaSedel: projectId ? [projectId] : [],
-          erReise: projectId === null ? utenProsjektArtForRader(sheet.timer) === "reise" : undefined,
-        },
-      ]);
-      await krevIkkeEgenSedel(ctx.userId, [sheet]);
-
-      return ctx.prismaTimer.dailySheet.update({
-        where: { id: input.id },
-        data: {
-          status: "returned",
-          lederKommentar: input.kommentar.trim(),
-        },
-      });
-    }),
+    .mutation(({ ctx, input }) => returnerHeleDagen(ctx, input.id, input.kommentar)),
 
   // ============================================================================
   //  Mobil offline-sync (Runde 2)
@@ -13411,6 +13804,27 @@ export const dagsseddelRouter = router({
         }
       }
 
+      // M2 (Kenneth 2026-12-02 «Vi mangler dette på telefon»): «Korrigert av» pr. linje, som PC-ens
+      // merke (B73). Bare egne sedler (where over: userId = ctx.userId) → isolasjon som `hentMedId`.
+      // Batchet: et fast antall spørringer uansett antall dager.
+      const korrigeringerPrSedel = await hentKorrigeringerForSedler(
+        { prisma: ctx.prisma, prismaTimer: ctx.prismaTimer, prismaMaskin: ctx.prismaMaskin },
+        orgId,
+        sedler.map((s) => ({
+          id: s.id,
+          userId: s.userId,
+          organizationId: s.organizationId,
+          timer: s.timer,
+          tillegg: s.tillegg,
+          maskiner: s.maskiner,
+        })),
+      );
+      // Nytt felt på linjen; eldre app leser det ikke. Navn + tidspunkt, aldri e-post.
+      const korrigertAv = (sedelId: string, radType: "timer" | "tillegg" | "maskin", radId: string) => {
+        const k = korrigeringerPrSedel.get(sedelId)?.get(`${radType}:${radId}`);
+        return k ? { navn: k.avNavn, ved: k.ved.toISOString() } : null;
+      };
+
       return {
         serverTid: new Date().toISOString(),
         // ORDRE 1a: intervallet id-settet gjelder for + de levende sedlene i det.
@@ -13455,6 +13869,9 @@ export const dagsseddelRouter = router({
           timer: s.timer.map((t) => ({
             id: t.id,
             projectId: t.projectId,
+            // Fraværskortet (spec § 11.3): uten feltet faller telefonen tilbake til sedelens
+            // prosjekt (`""`) og lagrer en rad uten prosjekt som prosjektrad (målt 2026-12-06).
+            utenProsjekt: t.utenProsjekt,
             // V19.9.1 (A'-6): radversjonen (ISO-ms) så mobilen lagrer server_versjon
             // og sender den tilbake i syncBatch. Forslagsrader tas ALDRI med (M15).
             updatedAt: t.updatedAt.toISOString(),
@@ -13485,6 +13902,9 @@ export const dagsseddelRouter = router({
             reiseAvvik: t.reiseAvvik,
             // Kort-id (spec § 4.1): telefonen får serverens id på rader ført på web.
             kortId: t.kortId,
+            // M2: linjas status (pending|attestert|returnert) og «Korrigert av» til telefonen.
+            attestertStatus: t.attestertStatus,
+            korrigertAv: korrigertAv(s.id, "timer", t.id),
           })),
           tillegg: s.tillegg.map((tl) => ({
             id: tl.id,
@@ -13497,6 +13917,9 @@ export const dagsseddelRouter = router({
             externalCostObjectId: tl.externalCostObjectId,
             // Kort-id (spec § 4.1): telefonen får serverens id på rader ført på web.
             kortId: tl.kortId,
+            // M2: linjas status og «Korrigert av».
+            attestertStatus: tl.attestertStatus,
+            korrigertAv: korrigertAv(s.id, "tillegg", tl.id),
             // Funn #2: kvittering-vedlegg per tillegg-rad (metadata).
             vedlegg: (vedleggPerRad.get(tl.id) ?? []).map((v) => ({
               id: v.id,
@@ -13522,6 +13945,9 @@ export const dagsseddelRouter = router({
             tilTid: m.tilTid,
             // Kort-id (spec § 4.1): telefonen får serverens id på rader ført på web.
             kortId: m.kortId,
+            // M2: linjas status og «Korrigert av».
+            attestertStatus: m.attestertStatus,
+            korrigertAv: korrigertAv(s.id, "maskin", m.id),
           })),
           // U4: utlegg-rader + kvittering-vedlegg. `foertVed` = createdAt (radens
           // føringstidspunkt, ikke synk-tid) så mobil beholder det reviderbare
@@ -13636,6 +14062,9 @@ export const dagsseddelRouter = router({
                 // utledes flagget i handleren (presisering 2, overgangsperioden).
                 erReise: z.boolean().optional(),
                 reiseRetning: z.enum(["ut", "retur"]).nullable().optional(),
+                // Reise under terskel (Kenneth 2026-12-08): arbeidstid-reise merket «Reise».
+                // Utelatt (eldre app) → serverens lagrede merke står (Funn 5).
+                arbeidReiseRetning: z.enum(["ut", "retur"]).nullable().optional(),
                 reiseOppmotestedId: z.string().uuid().nullable().optional(),
                 reiseKjoretidMin: z.number().int().nullable().optional(),
                 reiseAvstandM: z.number().int().nullable().optional(),
@@ -13824,6 +14253,10 @@ export const dagsseddelRouter = router({
           // Kort-id (spec § 4.1): serverens løste id pr. skrevet rad. Valgfritt.
           rader?: { id: string; updatedAt: string; kortId?: string | null }[];
           hoppetOver?: string[];
+          // M2 (regel 4): attestert/erstattet tillegg og maskin telefonen sendte, som serveren
+          // lot stå. Egen kanal (ikke `hoppetOver`, som eldre app speiler som timerrader).
+          // Valgfritt → eldre klient ignorerer det.
+          hoppetOverRader?: { tillegg: string[]; maskin: string[] };
           // Telefontest A funn 1: false = serveren skrev INGENTING fra pushen (tidlig
           // V19-A-overlapp, A-1a, laast) — heller ikke tillegg/utlegg/maskin. true =
           // avvik-veien skrev hode, uomstridte rader, tillegg og utlegg. Mobilen lar da
@@ -13836,6 +14269,10 @@ export const dagsseddelRouter = router({
         // `NokkelFeil` (S1). Valgfritt → eldre klient viser `feilmelding` som før.
         feilNokkel?: string;
         feilParam?: FeilParam;
+        // M1: serverens status på dagen ved `avvist` (null = dagen finnes ikke der). Telefonen
+        // setter dagen tilbake til den (en avvist sending står som kladd/returnert, ikke «sendt»).
+        // Valgfritt → eldre app ignorerer det.
+        serverStatus?: DagsseddelStatus | null;
         // Kort-id-spec § 11.3: maskinlesbar grunn på avvisning. Valgfritt → eldre
         // klient ignorerer feltet.
         grunn?: "utenProsjektKreverFravaer";
@@ -13847,6 +14284,8 @@ export const dagsseddelRouter = router({
       const resultater: ResultatRad[] = [];
 
       for (const lokal of input.sedler) {
+        // M1: status på serveren før synken — følger `avvist` tilbake (se `serverStatus`).
+        let serverStatusFoer: DagsseddelStatus | null = null;
         try {
           // Sjekk eksisterende — verifiser eierskap + om låst
           const eksisterende = await ctx.prismaTimer.dailySheet.findUnique({
@@ -13870,6 +14309,10 @@ export const dagsseddelRouter = router({
               });
               continue;
             }
+            // ORDRE mobil synk (a) (Kenneth 2026-12-06 «dersom vi har begrensede valg på et timekort, da
+            // må vi forklare hva som mangler»): serverens status er kjent fra her — også avvisningene
+            // før statusovergangen (prosjekt) bærer den, så telefonen ikke står med «Sendt».
+            serverStatusFoer = eksisterende.status as DagsseddelStatus;
             // Server-wins: hvis server har accepted, klient kan ikke endre
             if (eksisterende.status === "accepted") {
               resultater.push({
@@ -14227,6 +14670,7 @@ export const dagsseddelRouter = router({
               resultat: "avvist",
               feilmelding:
                 "En rad mangler prosjekt — velg prosjekt på hver rad før innsending",
+              serverStatus: serverStatusFoer,
             });
             continue;
           }
@@ -14385,6 +14829,24 @@ export const dagsseddelRouter = router({
           // Klient kan sette draft, sent (etter "send"-knapp), eller behold returned
           const innkommendeStatus =
             lokal.status === "accepted" ? "sent" : lokal.status;
+          // M1 (B90 ja; Kenneth 2026-12-02 «Vi mangler dette på telefon»): samme statustabell
+          // som `send` (packages/shared `erGyldigDagsseddelOvergang`). Ny sedel = kladd.
+          const statusFoer = eksisterende?.status ?? "draft";
+          serverStatusFoer = eksisterende ? (eksisterende.status as DagsseddelStatus) : null;
+          if (!erGyldigDagsseddelOvergang(statusFoer, innkommendeStatus, "arbeider")) {
+            resultater.push({
+              clientUuid: lokal.clientUuid,
+              resultat: "avvist",
+              feilmelding: `Kan ikke endre dagsseddel fra «${statusFoer}» til «${innkommendeStatus}»`,
+              feilNokkel: "timer.feil.ugyldigStatusovergang",
+              feilParam: { fra: statusFoer, til: innkommendeStatus },
+              serverStatus: serverStatusFoer,
+            });
+            continue;
+          }
+          // M1 regel 1: dagen eldre enn firmaets grense for etterføring (som PC: bare kladd).
+          // Kaster nokkelFeil → `avvist` i catch-en under; ingenting skrives.
+          await sjekkAldersgrense(orgId, statusFoer, dato);
 
           // SYNC-2 (2026-07-10): fra<til + overlapp-vakt på timer-radene FØR
           // createMany. Web-mutasjonene (tilfoyTimerRad/oppdaterTimerRad) hadde
@@ -14466,12 +14928,14 @@ export const dagsseddelRouter = router({
                 sedel: Awaited<ReturnType<typeof ctx.prismaTimer.dailySheet.findUniqueOrThrow>>;
                 skrevneRader: { id: string; updatedAt: string }[];
                 hoppetOver: string[];
+                hoppetOverRader?: { tillegg: string[]; maskin: string[] };
               }
             | {
                 slag: "overlapp";
                 aarsak: "overlapp" | "laast";
                 skrevneRader: { id: string; updatedAt: string }[];
                 hoppetOver: string[];
+                hoppetOverRader?: { tillegg: string[]; maskin: string[] };
                 skrevet: boolean;
               };
           const txResultat: SyncTxResultat = await ctx.prismaTimer.$transaction(async (tx) => {
@@ -14492,6 +14956,11 @@ export const dagsseddelRouter = router({
             const maskinFoer: MaskinJobbTilstand = eksisterendeITx
               ? await lesMaskinJobbTilstand(tx, ctx.prismaMaskin, eksisterendeITx.id)
               : { timer: [], maskin: [], pauseMin: 0 };
+            // M1 regel 3: fraværet med tak FØR synken (ny sedel: ingenting). Bare når payloaden
+            // har en art med tak — en vanlig synk koster ingen ekstra spørring.
+            const harTak = lonnsartTreff.some((l) => harNormtak(l));
+            const normtakFoer =
+              harTak && eksisterendeITx ? await lastNormtakRader(tx, eksisterendeITx.id, orgId) : [];
 
             // V19.9 (A-1b) — klassifiser payload-radene og tombstones mot
             // serverradene FØR noe skrives (spec § 9.3, inni tx-en). Resultatet
@@ -14741,6 +15210,13 @@ export const dagsseddelRouter = router({
             // V19.9: KUN «skriv»-radene erstattes (deleteMany deres id + createMany
             // under). Hoppede/avvikende serverrader står urørt. tillegg/maskin/utlegg
             // er IKKE versjonert → full payload-replace som før.
+            // M2 RETUR vilkår 3 (B118): ny linje på et kort med attestert linje skrives ikke.
+            const paaStengtKort = await nyeLinjerPaaStengtKort(tx, eksisterendeITx ?? null, lokal);
+            if (paaStengtKort.timer.size > 0) {
+              skrivTimerIder = new Set([...skrivTimerIder].filter((id) => !paaStengtKort.timer.has(id)));
+              avvikForslag = avvikForslag.filter((a) => !paaStengtKort.timer.has(a.id));
+              hoppetOverIder = [...new Set([...hoppetOverIder, ...paaStengtKort.timer])];
+            }
             const skrivTimerListe = lokal.timer.filter((t) => skrivTimerIder.has(t.id));
             // V0: attestert/erstattet tillegg og maskin står urørt (verken payload-replace eller
             // sletting). Ingen `hoppetOver`-kanal for disse ennå → telefonen får `ok`, serveren beholder raden.
@@ -14769,6 +15245,8 @@ export const dagsseddelRouter = router({
               ...lokal.maskiner.map((m) => m.id),
               ...(lokal.slettedeIder?.maskiner ?? []),
             ]);
+            for (const id of paaStengtKort.tillegg) laastTillegg.add(id);
+            for (const id of paaStengtKort.maskin) laastMaskin.add(id);
             const skrivTillegg = lokal.tillegg.filter((tl) => !laastTillegg.has(tl.id));
             const skrivMaskiner = lokal.maskiner.filter((m) => !laastMaskin.has(m.id));
             const tilleggIder = skrivTillegg.map((tl) => tl.id);
@@ -14788,18 +15266,49 @@ export const dagsseddelRouter = router({
               oppgitt: string | null | undefined,
               ny: { projectId: string | null; byggeplassId: string | null; externalCostObjectId: string | null },
             ) => kortIdForSkriving(kortKontekst, { oppgittKortId: oppgitt, lagret: lagretKort.get(id) ?? null, ny });
-            // Reisens id fra klienten brukes ikke og K1-sjekkes ikke. Reisen beholder sin LAGREDE id
-            // når nøkkelen er uendret (§ 8.22 punkt 3); ny eller flyttet reise → regelen i sikreKortId.
+            // Reisen beholder sin LAGREDE id når nøkkelen er uendret (§ 8.22 punkt 3); ny eller flyttet
+            // reise → regelen i sikreKortId. R33-T (Kenneth 2026-12-03, A — «ført i kortet = står i
+            // kortet»): en ny eller annen id fra telefonen brukes når et arbeidskort i samme skriving har
+            // den med samme prosjekt (K1/K2 — arbeidsradens id K1-sjekkes under). Ellers som før.
+            const arbeidKortProsjekt = new Map<string, string | null>();
+            for (const t of skrivTimerListe) {
+              if (reiseFelterMap.get(t.id)?.erReise || !t.kortId) continue;
+              if (!arbeidKortProsjekt.has(t.kortId)) arbeidKortProsjekt.set(t.kortId, timerProsjekt(t));
+            }
             const reiseKortVedSync = (
               id: string,
+              oppgitt: string | null | undefined,
               ny: { projectId: string | null; byggeplassId: string | null; externalCostObjectId: string | null },
             ) => {
               const lagret = lagretKort.get(id) ?? null;
-              return kortIdForSkriving(kortKontekst, { lagret: lagret?.erReise === true ? lagret : null, ny });
+              const lagretReise = lagret?.erReise === true ? lagret : null;
+              if (
+                oppgitt &&
+                oppgitt !== lagretReise?.kortId &&
+                arbeidKortProsjekt.has(oppgitt) &&
+                arbeidKortProsjekt.get(oppgitt) === ny.projectId
+              ) {
+                return oppgitt;
+              }
+              return kortIdForSkriving(kortKontekst, { lagret: lagretReise, ny });
             };
             // Runde 6: telefonen sender ikke timerad-koblingen ennå (runde C). Utelatt felt =
             // behold koblingen web satte — les den før payload-replace sletter radene.
             const lagretTimerad = await lesLagretTimerad(tx, sedel.id, tilleggIder, utleggIderPayload);
+            // Funn 5: reisemerket (`arbeidReiseRetning`) telefonen ikke bærer — les før payload-replace.
+            const lagretArbeidReise = new Map(
+              skrivTimerListe.length > 0
+                ? (
+                    await tx.sheetTimer.findMany({
+                      where: { sheetId: sedel.id, id: { in: skrivTimerListe.map((t) => t.id) } },
+                      select: { id: true, erReise: true, reiseRetning: true, arbeidReiseRetning: true },
+                    })
+                  ).map((r) => [r.id, r] as const)
+                : [],
+            );
+            // GATE O3 vilkår 6 (Kenneth 2026-12-06 «kost -> ingen timerad -> skal ikke være lov»):
+            // nytt tillegg fra køen uten timerad avvises i dagskort-firma, som vare.
+            await krevTimeradForNyeSynkTillegg(orgId, skrivTillegg, lagretTimerad);
             const oppgitteKortIder = [
               ...skrivTimerListe.filter((t) => !reiseFelterMap.get(t.id)?.erReise),
               ...skrivTillegg,
@@ -14868,12 +15377,28 @@ export const dagsseddelRouter = router({
                 );
               }
               if (slettTimer.length > 0) {
+                // Svar 3 (2026-12-06): timerad med vare slettes ikke i dagskort-modus — «Flytt varen først».
+                await krevIngenVarePaaTimerad(orgId, sedel.id, slettTimer);
+                // Kenneth 2026-12-06: telefonen sletter tillegget i samme batch, ellers avvises det.
+                await krevIngenTilleggPaaTimerad(tx, orgId, sedel.id, slettTimer, slettTillegg);
                 await nullTilleggUtleggKobling(tx, sedel.id, slettTimer);
                 await tx.sheetTimer.deleteMany({
                   where: { sheetId: sedel.id, id: { in: slettTimer } },
                 });
               }
               if (slettTillegg.length > 0) {
+                // RETUR (Kontrollør 2026-12-07): vedlegget har svak FK — ryddes først, som
+                // `fjernTimerRad`/`slettKortMedAlt`, ellers blir det foreldreløst. Bare tillegg som
+                // faktisk står på sedelen (scopet som slettingen under).
+                const paaSedel = await tx.sheetTillegg.findMany({
+                  where: { sheetId: sedel.id, id: { in: slettTillegg } },
+                  select: { id: true },
+                });
+                if (paaSedel.length > 0) {
+                  await tx.sheetTilleggVedlegg.deleteMany({
+                    where: { sheetTilleggId: { in: paaSedel.map((r) => r.id) } },
+                  });
+                }
                 await tx.sheetTillegg.deleteMany({
                   where: { sheetId: sedel.id, id: { in: slettTillegg } },
                 });
@@ -14938,9 +15463,10 @@ export const dagsseddelRouter = router({
                     reiseRegel: jsonEllerNull(rf.reiseRegel),
                     tidKilde: rf.tidKilde,
                     reiseAvvik: rf.reiseAvvik,
+                    arbeidReiseRetning: arbeidReiseRetningVedSync(lagretArbeidReise.get(t.id), rf.erReise, t.arbeidReiseRetning, rf.reiseRetning),
                     // Kort-id regel 1/2; ny eller flyttet reise får kortet av sikreKortId.
                     kortId: rf.erReise
-                      ? reiseKortVedSync(t.id, {
+                      ? reiseKortVedSync(t.id, t.kortId, {
                           projectId: timerProsjekt(t),
                           byggeplassId: syncTimerByggeplass.get(t.id) ?? null,
                           externalCostObjectId: t.externalCostObjectId ?? null,
@@ -15079,6 +15605,20 @@ export const dagsseddelRouter = router({
             // w9 (B22 A): ny regel fra første dag også ved synk.
             await krevIngenNyeMaskinBrudd(tx, ctx.prismaMaskin, sedel.id, maskinFoer);
 
+            // M1 (B90 ja): reglene 3, 2 og 5 på serverens tilstand ETTER skrivingen — samme
+            // funksjoner som PC-veien. Brudd → nokkelFeil → tx rulles tilbake → `avvist`.
+            const statusFoerITx = eksisterendeITx?.status ?? "draft";
+            if (harTak) {
+              await krevSynkFravaerInnenforTak(tx, { id: sedel.id, organizationId: orgId, dato }, normtakFoer);
+            }
+            if (innkommendeStatus === "sent" && statusFoerITx !== "sent") {
+              await kontrollerSending(tx, { id: sedel.id, organizationId: orgId });
+              if (statusFoerITx === "returned") await nullstillReturnerte(tx, sedel.id);
+            }
+            // M2 / regel 4: attestert tillegg og maskin som telefonen sendte, står urørt — meld
+            // dem så telefonen speiler serverens linje (som `hoppetOver` for timerrader).
+            const hoppetOverRader = { tillegg: [...laastTillegg], maskin: [...laastMaskin] };
+
             // V19.9.8 (A'-5): les tilbake versjonene for radene som FAKTISK ble
             // skrevet (etter createMany → updatedAt er satt). Mobilen skriver dem
             // som server_versjon; hoppede rader røres ALDRI (stale innhold, hentes
@@ -15105,10 +15645,17 @@ export const dagsseddelRouter = router({
                 avvikForslag,
                 lokal.projectId ?? null,
               );
-              return { slag: "overlapp", aarsak, skrevneRader, hoppetOver: hoppetOverIder, skrevet: true };
+              return {
+                slag: "overlapp",
+                aarsak,
+                skrevneRader,
+                hoppetOver: hoppetOverIder,
+                hoppetOverRader,
+                skrevet: true,
+              };
             }
 
-            return { slag: "ok", sedel, skrevneRader, hoppetOver: hoppetOverIder };
+            return { slag: "ok", sedel, skrevneRader, hoppetOver: hoppetOverIder, hoppetOverRader };
           });
 
           // A-1b overlapp: forslaget er lagret (eller sedelen var låst → "laast").
@@ -15135,6 +15682,9 @@ export const dagsseddelRouter = router({
                   updatedAt: serverSedel.updatedAt.toISOString(),
                   rader: txResultat.skrevneRader,
                   hoppetOver: txResultat.hoppetOver,
+                  ...(harHoppedeRader(txResultat.hoppetOverRader)
+                    ? { hoppetOverRader: txResultat.hoppetOverRader }
+                    : {}),
                   skrevet: txResultat.skrevet,
                 },
               });
@@ -15176,6 +15726,9 @@ export const dagsseddelRouter = router({
               // V19.9.8 (A'-5): versjonene for skrevne rader + hoppede rad-id-er.
               rader: txResultat.skrevneRader,
               hoppetOver: txResultat.hoppetOver,
+              ...(harHoppedeRader(txResultat.hoppetOverRader)
+                ? { hoppetOverRader: txResultat.hoppetOverRader }
+                : {}),
             },
           });
         } catch (e) {
@@ -15222,6 +15775,7 @@ export const dagsseddelRouter = router({
               ...(e.cause instanceof NokkelFeil
                 ? { feilNokkel: e.cause.feilNokkel, feilParam: e.cause.feilParam }
                 : {}),
+              serverStatus: serverStatusFoer,
             });
             continue;
           }

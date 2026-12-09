@@ -4,6 +4,9 @@ import { hentDatabase } from "../db/database";
 import { dagsseddelLocal, sheetTimerLocal, vareforbrukLocal } from "../db/schema";
 import type { trpc } from "../lib/trpc";
 import { sikreLokalKortId } from "./kortIdLokal";
+import { STOPPET_NOKKEL } from "./speilLaasteRader";
+import { kodSynkFeil } from "../utils/synkFeil";
+import i18n from "../lib/i18n";
 
 /* ============================================================================
  *  Vareforbruk fra prosjektkortet — offline-kø (Prosjektkort L3, 2026-11-06)
@@ -22,7 +25,12 @@ type TrpcKlient = ReturnType<typeof trpc.useUtils>["client"];
 type VareLinjeLokal = typeof vareforbrukLocal.$inferSelect;
 type SedelLokal = { id: string; projectId: string; syncStatus: string };
 
-export type Varesending = { handling: "vent" } | { handling: "send"; input: KortVareforbrukInput };
+/**
+ * M8 (MK5): `kortId` legges på utenfor den delte byggeren (som web, `KortVareforbrukModal`),
+ * kun for ukoblet vare på en synket sedel. Serveren godtar feltet (`vareforbruk.opprett`).
+ */
+export type VaresendingInput = KortVareforbrukInput & { kortId?: string };
+export type Varesending = { handling: "vent" } | { handling: "send"; input: VaresendingInput };
 
 /**
  * Ren beslutning: send nå eller vent på sedelen.
@@ -34,7 +42,7 @@ export function planleggVaresending(
   linje: Pick<
     VareLinjeLokal,
     "id" | "sheetId" | "projectId" | "dato" | "vareId" | "antall" | "byggeplassId" | "externalCostObjectId"
-  > & { sheetTimerId?: string | null },
+  > & { sheetTimerId?: string | null; kortId?: string | null },
   sedel: SedelLokal | null,
   timerRader: readonly { id?: string; projectId: string | null }[],
 ): Varesending {
@@ -58,13 +66,16 @@ export function planleggVaresending(
   const rad = linje.sheetTimerId
     ? timer.find((r) => r.id === linje.sheetTimerId && r.projectId === linje.projectId)
     : undefined;
+  const dagsseddelId = kortDagsseddelId(sedel.id, timer, linje.projectId);
+  // M8 (MK5): ukoblet vare bærer kortets id, så den står i DETTE kortet og ikke i eldste kort
+  // med samme nøkkel. Koblet vare følger timerraden (K6, serveren); uten sedel blir id NULL.
+  const kortId = !rad && dagsseddelId && linje.kortId ? linje.kortId : null;
   return {
     handling: "send",
-    input: kortVareforbrukInput({
-      ...basis,
-      dagsseddelId: kortDagsseddelId(sedel.id, timer, linje.projectId),
-      sheetTimerId: rad?.id ?? null,
-    }),
+    input: {
+      ...kortVareforbrukInput({ ...basis, dagsseddelId, sheetTimerId: rad?.id ?? null }),
+      ...(kortId ? { kortId } : {}),
+    },
   };
 }
 
@@ -81,7 +92,19 @@ export function erPermanentAvvisning(e: unknown): boolean {
   );
 }
 
-/** Send brukerens ventende varelinjer. Nettfeil lar linjen stå pending. */
+/** Serverens i18n-nøkkel på en avvisning (`nokkelFeil`), om den har en. */
+function feilNokkel(e: unknown): string | undefined {
+  return (e as { data?: { feilNokkel?: string } })?.data?.feilNokkel;
+}
+
+/**
+ * Send brukerens ventende varelinjer. Nettfeil lar linjen stå pending.
+ *
+ * M2 + M1 RETUR 3 (Kenneth 2026-12-02 «Vi mangler dette på telefon»; B118): en ny vare på et kort
+ * som ble stengt mens telefonen var uten nett, avvises av serveren (`timer.feil.harAttestertLinje`).
+ * Linja står som avvist med grunnen under seg, og dagen får samme gule banner som timer, tillegg
+ * og maskin synken stoppet (RETUR 2 D) — aldri stille tap.
+ */
 export async function syncVareforbruk(
   klient: TrpcKlient,
   userId: string,
@@ -131,10 +154,17 @@ export async function syncVareforbruk(
     } catch (e) {
       const melding = e instanceof Error ? e.message : String(e);
       if (erPermanentAvvisning(e)) {
+        const stengt = feilNokkel(e) === STOPPET_NOKKEL;
         db.update(vareforbrukLocal)
-          .set({ syncStatus: "avvist", feilmelding: melding })
+          .set({ syncStatus: "avvist", feilmelding: stengt ? STOPPET_NOKKEL : melding })
           .where(eq(vareforbrukLocal.id, linje.id))
           .run();
+        if (stengt && sedel) {
+          db.update(dagsseddelLocal)
+            .set({ feilmelding: kodSynkFeil({ feilNokkel: STOPPET_NOKKEL }, i18n.t(STOPPET_NOKKEL)) })
+            .where(eq(dagsseddelLocal.id, sedel.id))
+            .run();
+        }
         res.avvist++;
       } else {
         db.update(vareforbrukLocal)
@@ -205,6 +235,8 @@ export function lagreLokalVarelinje(args: {
   externalCostObjectId?: string | null;
   /** Radform: timerraden varen føres fra (null = ikke koblet). */
   sheetTimerId?: string | null;
+  /** M8 (MK5): kortet varen føres i. Utelatt = regel 3 (eldste kort med samme nøkkel). */
+  kortId?: string | null;
 }): void {
   const db = hentDatabase();
   if (!db) throw new Error("Database ikke tilgjengelig");
@@ -213,6 +245,7 @@ export function lagreLokalVarelinje(args: {
       ...args,
       externalCostObjectId: args.externalCostObjectId ?? null,
       sheetTimerId: args.sheetTimerId ?? null,
+      kortId: args.kortId ?? null,
       syncStatus: "pending",
       feilmelding: null,
       sistEndretLokalt: Date.now(),

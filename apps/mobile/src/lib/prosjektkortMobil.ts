@@ -131,13 +131,6 @@ export function telteKortVarer<V extends { projectId: string; syncStatus?: strin
   return varer.filter((v) => v.projectId === projectId && v.syncStatus !== "avvist");
 }
 
-/** Timetall som web-samlesiden (nb-NO, 1–2 desimaler): 5 → «5,0», 2.25 → «2,25». */
-export function formatKortTall(n: number): string {
-  const rundet = Math.round(n * 100) / 100;
-  const tekst = Number.isInteger(rundet) ? rundet.toFixed(1) : String(rundet);
-  return tekst.replace(".", ",");
-}
-
 /**
  * Prosjektkort L2: hva rad-modalen viser pr. modus. Kortskjermen låser
  * prosjektet (raden hører til kortet) og kaller arv-kilden «dagen»; dagskortet

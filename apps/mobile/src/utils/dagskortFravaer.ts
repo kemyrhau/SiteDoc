@@ -22,3 +22,25 @@ export function delDagskortRader<T extends { utenProsjekt?: boolean | null }>(
 export function dagskortStandardProsjekt(sedelProjectId: string): string[] {
   return sedelProjectId ? [sedelProjectId] : [];
 }
+
+/**
+ * Runde 45 mobil (orkestrator 2026-12-06, «mobil følger web»): gruppen uten prosjekt heter som på
+ * web (`utenProsjektNavn` i `apps/web/src/app/dashbord/timer/[id]/page.tsx`) — «Uten prosjekt» når
+ * den har en reise uten prosjekt eller et tillegg uten prosjekt, ellers «Fravær». Erstattede rader
+ * teller ikke. Returnerer i18n-nøkkelen.
+ */
+export function utenProsjektTittelNokkel(
+  timerRader: readonly {
+    utenProsjekt?: boolean | null;
+    erReise?: boolean | null;
+    reiseKilde?: string | null;
+    attestertStatus?: string | null;
+  }[],
+  tilleggRader: readonly { projectId?: string | null; attestertStatus?: string | null }[],
+): "timer.detalj.utenProsjekt" | "timer.fravaerKort.tittel" {
+  const reise = timerRader.some(
+    (r) => r.utenProsjekt === true && (r.erReise ?? r.reiseKilde != null) && r.attestertStatus !== "erstattet",
+  );
+  const tillegg = tilleggRader.some((r) => !r.projectId && r.attestertStatus !== "erstattet");
+  return reise || tillegg ? "timer.detalj.utenProsjekt" : "timer.fravaerKort.tittel";
+}

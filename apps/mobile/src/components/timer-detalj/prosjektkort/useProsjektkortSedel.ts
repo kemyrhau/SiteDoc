@@ -49,8 +49,7 @@ import type { ForsonRad as DeltForsonRad } from "@sitedoc/shared";
 import {
   slaaSammenVarelinjer,
   forsokInnsending,
-  svarPaaPauseSporsmaal,
-} from "@sitedoc/shared";
+  svarPaaPauseSporsmaal, erGyldigDagsseddelOvergang } from "@sitedoc/shared";
 import { hentLokaleVarelinjer } from "../../../services/vareforbrukSync";
 import type {
   Sedel,
@@ -652,6 +651,8 @@ export function useProsjektkortSedel(sheetId: string) {
 
   function utforSendTilAttestering() {
     if (!sedel) return;
+    // M1: samme statustabell som serveren (packages/shared) — sending bare fra kladd/returnert.
+    if (!erGyldigDagsseddelOvergang(sedel.status, "sent", "arbeider")) return;
     const db = hentDatabase();
     if (!db) return;
     db.update(dagsseddelLocal)

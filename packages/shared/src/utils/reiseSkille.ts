@@ -10,6 +10,7 @@
 // ============================================================================
 
 import { REISE_LONNSART_REGEX } from "./reise";
+import { timerFraMinutter, type MinuttRad } from "./timerFraMinutter";
 
 /** Minste lønnsart-form resolveren trenger (Prisma, tRPC og mobil-SQLite). */
 export interface ReiseKnappLonnsart {
@@ -98,6 +99,19 @@ export function arbeidOgReise(rader: readonly ArbeidReiseRad[]): {
     else arbeid += tilTall(r.timer);
   }
   return { arbeid, reise };
+}
+
+/**
+ * Dagssum fra minutter (Kenneth 2026-12-08): som `arbeidOgReise`, men rader med fra/til (og kjent
+ * pause) regnes fra minuttene (`timerFraMinutter`), uten avrunding pr. rad — summen avrundes én
+ * gang der den vises. BARE visning (banner, «Send dagen», kortet); lønn, attestering og
+ * maskinregelen bruker `arbeidOgReise`/`arbeidUtenReise` med lagret `timer`.
+ */
+export function arbeidOgReiseVisning(rader: readonly (ArbeidReiseRad & MinuttRad)[]): {
+  arbeid: number;
+  reise: number;
+} {
+  return arbeidOgReise(rader.map((r) => ({ ...r, timer: timerFraMinutter(r) })));
 }
 
 /**

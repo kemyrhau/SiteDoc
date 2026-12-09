@@ -222,6 +222,9 @@ export function useManuellReise({
       avstandFor: (o, b) => hentMatriseRadLokalt(o, b)?.avstandM ?? null,
       // O22: uten oppmøtested skriver arbeideren tiden selv (manuell modus, offline).
       ...manuellReiseInput(oppmote, manuellValg),
+      // Funn 6 (Kenneth 2026-12-07, «Reise kan ikke sendes»): som web (`useManuellReiseWeb.ts`, O12 pkt 14) —
+      // mangler kjøretiden eller byggeplassen, skriver arbeideren tiden selv i stedet for sperre.
+      tillatUtenKjoretid: true,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- aktivtValg er avledet av valg + overforinger
   }, [valg, forsteOverforing, overforinger, kontorOppsett, apenOverforing, ramme, regel, grensepunkter, resolverLonnsartId, standardLonnsartId, oppmote, byggeplassId, manuellValg]);

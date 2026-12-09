@@ -18,6 +18,13 @@ describe("miniatyrKilde", () => {
     expect(miniatyrKilde(v, API, RESERVE)).toBe(`${API}/uploads/privat/annotert.jpg`);
   });
 
+  it("ny modell i rå-vinduet (url = originalUrl, A4): lokalfila som et vanlig foto — laget legges oppå", () => {
+    const v = { url: "/uploads/privat/original.jpg", originalUrl: "/uploads/privat/original.jpg" };
+    expect(miniatyrKilde(v, API, RESERVE)).toBe(RESERVE);
+    const signertOriginal = { url: "/uploads/privat/original.jpg", originalUrl: "/uploads/privat/original.jpg?exp=1&sig=x" };
+    expect(miniatyrKilde(signertOriginal, API, RESERVE)).toBe(RESERVE);
+  });
+
   it("uten annotering i rå-vinduet: lokalfila som før", () => {
     expect(miniatyrKilde({ url: "/uploads/privat/b.jpg" }, API, RESERVE)).toBe(RESERVE);
   });

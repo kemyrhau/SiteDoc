@@ -24,7 +24,7 @@ function vakter(kilde: string, idn: string) {
   // Flush: nuller ventende timer og skriver den synkrone delen (usynket).
   vakt(
     new RegExp(
-      String.raw`const flushVentende = \(\): boolean => \{\s*if \(!lagreTimerRef\.current\) return false;\s*clearTimeout\(lagreTimerRef\.current\);\s*lagreTimerRef\.current = null;[\s\S]{0,80}?skrivTilSQLite\(${idn}, lagreUtvalg\(feltVerdierRef\.current, basisRef\.current\)\.data, false\);`,
+      String.raw`const flushVentende = \(\): boolean => \{\s*if \(!lagreTimerRef\.current\) return false;\s*clearTimeout\(lagreTimerRef\.current\);\s*lagreTimerRef\.current = null;[\s\S]{0,80}?skrivTilSQLite\(${idn}, lagreUtvalg\(feltVerdierRef\.current, basisRef\.current, vedleggBasisRef\.current\.ider\)\.data, false, vedleggBasisRef\.current\);`,
     ),
     ["lagreTimerRef.current = null;\n      if (!", "if (!"],
   );

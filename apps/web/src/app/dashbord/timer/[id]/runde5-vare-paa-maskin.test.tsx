@@ -186,8 +186,12 @@ describe(
         get: (m, k: string) =>
           k === "vareforbruk.opprett" && h.kall.at(-1)?.input.vareId === "va2" && forsok++ === 0 ? "Feil fra server" : m[k],
       });
+      // Kenneth 2026-12-06 (grunnregel 7): negativkontroll — før lagring er ingenting låst, ingen grunn.
+      expect(within(vindu).queryByTestId("maskin-lagret-sperre")).toBeNull();
       fireEvent.submit(vindu.querySelector("form")!);
       await waitFor(() => expect(vindu.textContent).toContain("timer.maskinVare.vareFeilet"));
+      // De låste feltene (maskinen og pukken med hake) sier hvorfor.
+      expect(within(vindu).getByTestId("maskin-lagret-sperre").textContent).toBe("timer.sperre.maskinLagret");
       // Pukken er lagret (låst), bærelaget står med feilen.
       expect((linjer(vindu)[0]!.querySelector("select") as HTMLSelectElement).disabled).toBe(true);
       expect(linjer(vindu)[1]!.textContent).toContain("Feil fra server");

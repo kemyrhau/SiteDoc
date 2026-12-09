@@ -87,6 +87,42 @@ describe("byggSjekklisteArkivHtml — orkestrator", () => {
     expect(r.html).not.toContain("dokument-id");
   });
 
+  it("A3: ny modell (url = originalUrl + lag) → laget brent inn; gammel modell → url som før", async () => {
+    const grå = await sharp({ create: { width: 400, height: 300, channels: 3, background: { r: 128, g: 128, b: 128 } } }).jpeg().toBuffer();
+    const lag = { fabricVersion: "5.3.1", bredde: 400, hoyde: 300, objekter: [{ type: "rect", left: 150, top: 100, width: 100, height: 100, fill: "#ef4444", strokeWidth: 0 }] };
+    const prisma = fakePrisma();
+    const opprinnelig = prisma.checklist.findUniqueOrThrow as unknown as () => Promise<Record<string, unknown>>;
+    (prisma.checklist as unknown as { findUniqueOrThrow: unknown }).findUniqueOrThrow = async () => ({
+      ...(await opprinnelig()),
+      data: {
+        f1: {
+          verdi: [
+            { url: "/u/o.jpg", filnavn: "uten.jpg", type: "bilde" },
+            { url: "/u/o.jpg", originalUrl: "/u/o.jpg", annotering: lag, filnavn: "ny.jpg", type: "bilde" },
+            // Gammel modell: url = utflatet kopi (her: grå) — laget legges IKKE oppå (ingen dobbel pil).
+            { url: "/u/flat.jpg", originalUrl: "/u/o.jpg", annotering: lag, filnavn: "gammel.jpg", type: "bilde" },
+          ],
+          kommentar: "",
+          vedlegg: [],
+        },
+      },
+    });
+    const hentet: string[] = [];
+    const r = await byggSjekklisteArkivHtml(prisma, "c1", {
+      hentBildeBytes: async (url: string) => (hentet.push(url), grå),
+      generertTekst: "x",
+    });
+    const bilder = [...r.html.matchAll(/data:image\/jpeg;base64,([A-Za-z0-9+/=]+)/g)].map((m) => Buffer.from(m[1]!, "base64"));
+    expect(bilder).toHaveLength(3);
+    const midtRød = async (jpg: Buffer) => {
+      const { data, info } = await sharp(jpg).raw().toBuffer({ resolveWithObject: true });
+      const i = (150 * info.width + 200) * info.channels;
+      return data[i]! > 180 && data[i + 1]! < 110;
+    };
+    expect(await Promise.all(bilder.map(midtRød))).toEqual([false, true, false]);
+    expect(hentet.sort()).toEqual(["/u/flat.jpg", "/u/o.jpg", "/u/o.jpg"]);
+  });
+
   it("samler bilder nestet i repeater-rader (celle-vedlegg) → manglendeVedlegg", async () => {
     // Repeater med ett bilde nestet i en celle-vedlegg. Uten rekursjon i
     // bilderIFelt ble dette aldri samlet → underrapportert (BEF-001: 14 av 18).

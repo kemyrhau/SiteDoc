@@ -17,6 +17,9 @@ export const sjekklisteFeltdata = sqliteTable("sjekkliste_feltdata", {
   erSynkronisert: integer("er_synkronisert", { mode: "boolean" }).notNull().default(false),
   sistEndretLokalt: integer("sist_endret_lokalt").notNull(), // Unix timestamp ms
   sistSynkronisert: integer("sist_synkronisert"), // Unix timestamp ms, null hvis aldri synkronisert
+  // Vedlegg-id-ene telefonen kjente pr. felt da kladden ble skrevet (JSON `Record<feltId, id[]>`).
+  // «Slett bilde» sender disse som `baseVedlegg` (lib/vedleggBasis.ts). NULL = kladd fra før kolonnen.
+  basisVedlegg: text("basis_vedlegg"),
 });
 
 /**
@@ -34,6 +37,9 @@ export const oppgaveFeltdata = sqliteTable("oppgave_feltdata", {
   erSynkronisert: integer("er_synkronisert", { mode: "boolean" }).notNull().default(false),
   sistEndretLokalt: integer("sist_endret_lokalt").notNull(), // Unix timestamp ms
   sistSynkronisert: integer("sist_synkronisert"), // Unix timestamp ms, null hvis aldri synkronisert
+  // Vedlegg-id-ene telefonen kjente pr. felt da kladden ble skrevet (JSON `Record<feltId, id[]>`).
+  // «Slett bilde» sender disse som `baseVedlegg` (lib/vedleggBasis.ts). NULL = kladd fra før kolonnen.
+  basisVedlegg: text("basis_vedlegg"),
 });
 
 export const opplastingsKo = sqliteTable("opplastings_ko", {
@@ -60,6 +66,9 @@ export const opplastingsKo = sqliteTable("opplastings_ko", {
   serverUrl: text("server_url"),
   feilmelding: text("feilmelding"),
   opprettet: integer("opprettet").notNull(), // Unix timestamp ms
+  // Rydd pil-kopi (2026-12-05): forrige utflatede kopi en annotering erstatter. Sendes med
+  // `settVedleggUrl`, som rydder den når serveren fortsatt har den. NULL = ingenting å rydde.
+  forrigeUrl: text("forrige_url"),
 });
 
 /* ============================================================================
@@ -141,6 +150,11 @@ export const dagsseddelLocal = sqliteTable("dagsseddel_local", {
 
 export const sheetTimerLocal = sqliteTable("sheet_timer_local", {
   id: text("id").primaryKey(),
+  // M2 (Kenneth 2026-12-02 «Vi mangler dette på telefon»): linjas status fra serveren
+  // (pending|attestert|returnert) og «Korrigert av» som JSON `{navn, ved}` — skrevet av pull, vist
+  // uten nett fra siste synk. NULL = ukjent (eldre server / ikke pullet ennå). Via RAD_STATUS_KOLONNER.
+  attestertStatus: text("attestert_status"),
+  korrigertAv: text("korrigert_av"),
   // Kort-id (prosjektkort-kortid-spec § 2–3, 2026-11-16): prosjektkortet raden hører til. Intern,
   // vises aldri. Lagt til + backfilt via KORTID_LOCAL_KOLONNER; satt av services/kortIdLokal.ts.
   kortId: text("kort_id"),
@@ -197,6 +211,10 @@ export const sheetTimerLocal = sqliteTable("sheet_timer_local", {
   // ble laget. Lagres som TEXT (JSON.stringify); server tar imot som Json.
   reiseRegel: text("reise_regel"),
   tidKilde: text("tid_kilde"), // V8: "stempel" | "utledet" | "manuell" | null
+  // Reise under terskel (Kenneth 2026-12-08: «Telefonen får et nytt felt lokalt»): reise ført som
+  // arbeidstid — egen rad merket «Reise» (`erReise` false). "ut" | "retur" | null. Speil av server
+  // SheetTimer.arbeidReiseRetning; nullable, additiv, idempotent ALTER.
+  arbeidReiseRetning: text("arbeid_reise_retning"),
   // V19.9.1 (B'-1) — radversjonen (`SheetTimer.updatedAt`, ISO-ms) telefonen fikk
   // ved pull/push-`ok`. Sendes tilbake som `serverVersjon` i syncBatch →
   // versjonssjekk pr. rad (R1–R12). NULL = «ikke hentet» (trygt ved konstruksjon:
@@ -214,6 +232,11 @@ export const sheetTimerLocal = sqliteTable("sheet_timer_local", {
  */
 export const sheetMachineLocal = sqliteTable("sheet_machine_local", {
   id: text("id").primaryKey(),
+  // M2 (Kenneth 2026-12-02 «Vi mangler dette på telefon»): linjas status fra serveren
+  // (pending|attestert|returnert) og «Korrigert av» som JSON `{navn, ved}` — skrevet av pull, vist
+  // uten nett fra siste synk. NULL = ukjent (eldre server / ikke pullet ennå). Via RAD_STATUS_KOLONNER.
+  attestertStatus: text("attestert_status"),
+  korrigertAv: text("korrigert_av"),
   // Kort-id (prosjektkort-kortid-spec § 2–3, 2026-11-16): prosjektkortet raden hører til. Intern,
   // vises aldri. Lagt til + backfilt via KORTID_LOCAL_KOLONNER; satt av services/kortIdLokal.ts.
   kortId: text("kort_id"),
@@ -253,6 +276,11 @@ export const sheetMachineLocal = sqliteTable("sheet_machine_local", {
 
 export const sheetTilleggLocal = sqliteTable("sheet_tillegg_local", {
   id: text("id").primaryKey(),
+  // M2 (Kenneth 2026-12-02 «Vi mangler dette på telefon»): linjas status fra serveren
+  // (pending|attestert|returnert) og «Korrigert av» som JSON `{navn, ved}` — skrevet av pull, vist
+  // uten nett fra siste synk. NULL = ukjent (eldre server / ikke pullet ennå). Via RAD_STATUS_KOLONNER.
+  attestertStatus: text("attestert_status"),
+  korrigertAv: text("korrigert_av"),
   // Kort-id (prosjektkort-kortid-spec § 2–3, 2026-11-16): prosjektkortet raden hører til. Intern,
   // vises aldri. Lagt til + backfilt via KORTID_LOCAL_KOLONNER; satt av services/kortIdLokal.ts.
   kortId: text("kort_id"),
@@ -587,6 +615,9 @@ export const prosjektLocal = sqliteTable("prosjekt_local", {
   lng: real("lng"),
   aktiv: integer("aktiv", { mode: "boolean" }).notNull().default(true),
   sistOppdatert: integer("sist_oppdatert").notNull(),
+  // Kenneth 2026-12-06 (Hjem offline = Hjem på nett): prosjekttypen, så «Internt arbeid» kan stå i
+  // timerkatalogen uten å komme i Hjem-lista. ALTER ADD COLUMN, nullable; NULL = vanlig prosjekt.
+  type: text("type"),
 });
 
 /**

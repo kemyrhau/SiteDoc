@@ -1359,10 +1359,16 @@ export function lagAnnoteringsHtml(opts?: { anker?: AnnoteringsAnker }): string 
     return Math.floor(b64.length * 3 / 4) - padding;
   }
 
-  window.lagre = function() {
+  // Én fil pr. annotert bilde (A6, annotering-ett-bilde-plan.md): «Ferdig» sender bare laget;
+  // originalen er bildet, og laget tegnes oppå der det vises. medJpeg (verten avgjør med
+  // trengerUtflatetKopi) gjelder bare et innbrent bilde uten lag (gammel modell, planen § 3):
+  // der finnes ingen original å tegne laget på, så det får en utflatet JPEG som før.
+  window.lagre = function(medJpeg) {
     canvas.discardActiveObject();
-    // Hvit bakgrunn fordi JPEG mangler alpha. Settes FØR eksport.
-    canvas.backgroundColor = '#ffffff';
+    if (medJpeg) {
+      // Hvit bakgrunn fordi JPEG mangler alpha. Settes FØR eksport.
+      canvas.backgroundColor = '#ffffff';
+    }
     canvas.renderAll();
     // requestAnimationFrame: la WebView tegne ferdig — og RN rekke å vise «Lagrer …» og
     // deaktivere knappen — FØR den SYNKRONE toDataURL som re-renderer hele canvaset i full
@@ -1375,7 +1381,7 @@ export function lagAnnoteringsHtml(opts?: { anker?: AnnoteringsAnker }): string 
       var dataUrl = '';
       var bytes = 0;
       var kvalitet = 0;
-      for (var qi = 0; qi < EKSPORT_KVALITETER.length; qi++) {
+      for (var qi = 0; medJpeg && qi < EKSPORT_KVALITETER.length; qi++) {
         kvalitet = EKSPORT_KVALITETER[qi];
         dataUrl = canvas.toDataURL({ format: 'jpeg', quality: kvalitet, multiplier: multiplier });
         bytes = base64Bytes(dataUrl);
@@ -1393,16 +1399,30 @@ export function lagAnnoteringsHtml(opts?: { anker?: AnnoteringsAnker }): string 
       function erTomTekst(o) {
         return (o.type === 'i-text' || o.type === 'text' || o.type === 'textbox') && (!o.text || !o.text.trim());
       }
-      // Annotasjonslaget UT sammen med den utflatede JPEG-en (tre-artefakt-modellen):
-      // objektene som DATA (uten bakgrunnsbildet — det er originalen, lagret separat),
+      // Tekst får linjene Fabric selv brøt den til (\`textLines\`), så SVG-tegneren (\`lagSvg.ts\`,
+      // én fil pr. annotert bilde) viser samme ombryting uten å måle fonten. Fabric regner linjene
+      // på nytt ved gjenåpning, så feltet påvirker ikke redigering.
+      function serialiser(o) {
+        var d = o.toObject();
+        if ((o.type === 'textbox' || o.type === 'i-text' || o.type === 'text') && Array.isArray(o.textLines)) {
+          d.textLines = o.textLines.map(function(l) { return Array.isArray(l) ? l.join('') : String(l); });
+        }
+        return d;
+      }
+      // Annotasjonslaget UT: objektene som DATA (uten bakgrunnsbildet — det er originalen),
       // pluss canvas-dimensjonene og Fabric-versjonen (redigerbarhet + framtidssikring).
       var lag = {
         fabricVersion: fabric.version,
         bredde: canvas.width,
         hoyde: canvas.height,
-        objekter: objekter.filter(function(o) { return !erTomTekst(o); }).map(function(o) { return o.toObject(); }),
+        objekter: objekter.filter(function(o) { return !erTomTekst(o); }).map(serialiser),
       };
-      // bytes/kvalitet/eksportMs følger med så RN kan logge størrelse+tid i dev (orkestrator iv).
+      // Uten JPEG: bare laget. Med: bytes/kvalitet/eksportMs følger med så RN kan logge
+      // størrelse+tid i dev (orkestrator iv).
+      if (!medJpeg) {
+        postTilVert({ type: 'ferdig', lag: lag });
+        return;
+      }
       postTilVert({ type: 'ferdig', dataUrl: dataUrl, lag: lag, bytes: bytes, kvalitet: kvalitet, eksportMs: Math.round(eksportMs) });
     });
   };
@@ -1415,7 +1435,7 @@ export function lagAnnoteringsHtml(opts?: { anker?: AnnoteringsAnker }): string 
         case 'velgVerktoy': velgVerktoy(data.verktoy); break;
         case 'angre': angre(); break;
         case 'slettValgt': slettValgt(); break;
-        case 'lagre': lagre(); break;
+        case 'lagre': lagre(data.medJpeg === true); break;
       }
     } catch(err) {}
   }

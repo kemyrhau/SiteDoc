@@ -2,14 +2,16 @@
 
 import { useState, useRef, useCallback } from "react";
 import { useTranslation } from "react-i18next";
-import { Paperclip, Upload, Clipboard, Trash2, Map, X, ChevronLeft, ChevronRight, Pencil } from "lucide-react";
+import { Paperclip, Upload, Clipboard, Trash2, Map, Pencil } from "lucide-react";
 import { formaterDatoTidPunkt } from "@sitedoc/pdf";
-import type { AnnoteringsLag } from "@sitedoc/shared";
+import { indeksEtterSletting, visningsBilde, type AnnoteringsLag } from "@sitedoc/shared";
 import type { Vedlegg } from "./typer";
 import { TegningsModal } from "./TegningsModal";
+import { komprimerBilde } from "@/lib/komprimerBilde";
 import { BildeAnnotering } from "./BildeAnnotering";
-import { annoteringsKilde, erAnnotert, byggAnnoteringsPatch, dataUrlTilBlob } from "./annotering-lag";
-import { SignertBilde } from "@/components/SignertBilde";
+import { annoteringsKilde, erAnnotert, byggAnnoteringsPatch, byggUtflatetPatch, dataUrlTilBlob, trengerUtflatetKopi } from "./annotering-lag";
+import { AnnotertBilde } from "@/components/AnnotertBilde";
+import { BildeVisning } from "@/components/BildeVisning";
 
 interface FeltDokumentasjonProps {
   kommentar: string;
@@ -61,14 +63,20 @@ export function FeltDokumentasjon({
   const annoterbart = !leseModus && !!onOppdaterVedlegg;
 
   const håndterAnnoteringFerdig = useCallback(
-    async (dataUrl: string, lag: AnnoteringsLag) => {
+    async (lag: AnnoteringsLag, dataUrl?: string) => {
       const v = vedlegg.find((x) => x.id === annoteringVedleggId);
       if (!annoteringVedleggId || !v || !onOppdaterVedlegg) {
         settAnnoteringVedleggId(null);
         return;
       }
       try {
-        // Utflatet JPEG lastes opp som en NY fil (originalfila overskrives aldri).
+        if (!trengerUtflatetKopi(v)) {
+          // Én fil pr. annotert bilde (A6): ingen opplasting — url = originalen, laget lagres.
+          onOppdaterVedlegg(annoteringVedleggId, byggAnnoteringsPatch(v, lag));
+          return;
+        }
+        // Innbrent bilde uten lag (gammel modell, planen § 3): utflatet JPEG som en NY fil, som før.
+        if (!dataUrl) return;
         const fil = new File([dataUrlTilBlob(dataUrl)], `annotert-${Date.now()}.jpg`, {
           type: "image/jpeg",
         });
@@ -79,17 +87,16 @@ export function FeltDokumentasjon({
           console.error("Annotering: opplasting feilet:", respons.statusText);
           return;
         }
-        const data = (await respons.json()) as { fileUrl: string; fileName: string };
-        // url → ny JPEG, originalUrl bevart (én gang), annotering = laget.
-        onOppdaterVedlegg(annoteringVedleggId, byggAnnoteringsPatch(v, data.fileUrl, lag));
+        const data = (await respons.json()) as { fileUrl: string; visningsUrl?: string; fileName: string };
+        onOppdaterVedlegg(annoteringVedleggId, byggUtflatetPatch(v, data.visningsUrl ?? data.fileUrl));
       } catch (feil) {
         console.error("Annotering: opplasting feilet:", feil);
       } finally {
-        // Funn 2: annoteringen ble åpnet FRA lightboxen, som fortsatt ligger under.
-        // Etter lagring skal brukeren tilbake til utfyllingen, ikke til lightboxen (som
-        // dessuten viste det ferske bildet før re-hydreringen rakk å signere URL-en).
+        // Runde 40 steg 2 (Kenneth 2026-12-05): «bare lukke anoterinen og gå tilbake til
+        // bildevisningen» — visningen under står på samme bilde, nå med laget. Erstatter funn 2
+        // (2026-09-29, lukket også visningen): grunnen der, en rå URL i visningen, finnes ikke
+        // lenger — A6 beholder originalens URL, og JPEG-veien får signert `visningsUrl`.
         settAnnoteringVedleggId(null);
-        setLightboxIdx(null);
       }
     },
     [annoteringVedleggId, vedlegg, onOppdaterVedlegg],
@@ -97,7 +104,7 @@ export function FeltDokumentasjon({
 
   const lastOppFil = useCallback(async (fil: File) => {
     const formData = new FormData();
-    formData.append("file", fil);
+    formData.append("file", await komprimerBilde(fil));
 
     try {
       // S1 Fase 1b: felt-vedlegg (bilder/filer på sjekkliste/oppgave) lastes opp
@@ -112,12 +119,13 @@ export function FeltDokumentasjon({
         return;
       }
 
-      const data = await respons.json() as { fileUrl: string; fileName: string };
+      const data = await respons.json() as { fileUrl: string; visningsUrl?: string; fileName: string };
 
       onLeggTilVedlegg({
         id: genererVedleggId(),
         type: erBildeType(data.fileName) ? "bilde" : "fil",
-        url: data.fileUrl,
+        // Signert visningsUrl kun i lokal skjemastate; skjema-hookene stripper (raaVedleggIData) før lagring.
+        url: data.visningsUrl ?? data.fileUrl,
         filnavn: data.fileName,
         opprettet: new Date().toISOString(),
       });
@@ -221,9 +229,10 @@ export function FeltDokumentasjon({
                 style={{ width: 72, height: 72 }}
               >
                 {v.type === "bilde" ? (
-                  <SignertBilde
-                    url={v.url}
+                  <AnnotertBilde
+                    {...visningsBilde(v)}
                     alt={v.filnavn}
+                    rammeKlasse="block h-full w-full"
                     className="h-full w-full object-cover"
                   />
                 ) : (
@@ -275,73 +284,53 @@ export function FeltDokumentasjon({
         </div>
       )}
 
-      {/* Lightbox */}
+      {/* Fullskjerm-bildevisning (ORDRE 2026-12-04): zoom, ←/→, Esc, «n / N», går rundt.
+          Annoter/Slett som før (ikke i lesemodus). Tastaturet er av mens annoteringen ligger over. */}
       {(() => {
         const lbBilde = lightboxIdx !== null ? bildeVedlegg[lightboxIdx] : null;
         if (!lbBilde || lightboxIdx === null) return null;
         return (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80"
-            onClick={() => setLightboxIdx(null)}
-          >
-            <button
-              onClick={(e) => { e.stopPropagation(); setLightboxIdx(null); }}
-              className="absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white hover:bg-white/20"
-            >
-              <X size={24} />
-            </button>
-            {bildeVedlegg.length > 1 && (
-              <>
-                <button
-                  onClick={(e) => { e.stopPropagation(); setLightboxIdx((lightboxIdx - 1 + bildeVedlegg.length) % bildeVedlegg.length); }}
-                  className="absolute left-4 rounded-full bg-white/10 p-2 text-white hover:bg-white/20"
-                >
-                  <ChevronLeft size={24} />
-                </button>
-                <button
-                  onClick={(e) => { e.stopPropagation(); setLightboxIdx((lightboxIdx + 1) % bildeVedlegg.length); }}
-                  className="absolute right-16 rounded-full bg-white/10 p-2 text-white hover:bg-white/20"
-                >
-                  <ChevronRight size={24} />
-                </button>
-              </>
-            )}
-            <SignertBilde
-              url={lbBilde.url}
-              alt={lbBilde.filnavn}
-              className="max-h-[90vh] max-w-[90vw] rounded object-contain"
-              onClick={(e) => e.stopPropagation()}
-            />
-            {!leseModus && (
-              <div className="absolute bottom-6 flex items-center gap-3" onClick={(e) => e.stopPropagation()}>
-                {annoterbart && (
+          <BildeVisning
+            {...visningsBilde(lbBilde)}
+            alt={lbBilde.filnavn}
+            antall={bildeVedlegg.length}
+            indeks={lightboxIdx}
+            onEndreIndeks={setLightboxIdx}
+            onLukk={() => setLightboxIdx(null)}
+            rundt
+            storrelse="felt"
+            tastatur={annoteringVedleggId === null}
+            handlinger={
+              leseModus ? undefined : (
+                <>
+                  {annoterbart && (
+                    <button
+                      onClick={() => settAnnoteringVedleggId(lbBilde.id)}
+                      className="flex items-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                    >
+                      <Pencil size={14} className="mr-1.5 inline" />
+                      {t("felt.annoter")}
+                      {erAnnotert(lbBilde) && (
+                        <span className="ml-2 text-xs font-normal text-blue-100">
+                          {t("annotering.kanRedigeres")}
+                        </span>
+                      )}
+                    </button>
+                  )}
                   <button
-                    onClick={() => settAnnoteringVedleggId(lbBilde.id)}
-                    className="flex items-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                    onClick={() => {
+                      onFjernVedlegg(lbBilde.id);
+                      setLightboxIdx(indeksEtterSletting(lightboxIdx, bildeVedlegg.length));
+                    }}
+                    className="flex items-center rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
                   >
-                    <Pencil size={14} className="mr-1.5 inline" />
-                    {t("felt.annoter")}
-                    {erAnnotert(lbBilde) && (
-                      <span className="ml-2 text-xs font-normal text-blue-100">
-                        {t("annotering.kanRedigeres")}
-                      </span>
-                    )}
+                    <Trash2 size={14} className="mr-1.5 inline" />
+                    {t("rapportobjekt.dokumentasjon.slettBilde")}
                   </button>
-                )}
-                <button
-                  onClick={() => {
-                    onFjernVedlegg(lbBilde.id);
-                    if (bildeVedlegg.length <= 1) setLightboxIdx(null);
-                    else setLightboxIdx(Math.min(lightboxIdx, bildeVedlegg.length - 2));
-                  }}
-                  className="flex items-center rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
-                >
-                  <Trash2 size={14} className="mr-1.5 inline" />
-                  {t("rapportobjekt.dokumentasjon.slettBilde")}
-                </button>
-              </div>
-            )}
-          </div>
+                </>
+              )
+            }
+          />
         );
       })()}
 
@@ -357,10 +346,11 @@ export function FeltDokumentasjon({
                   <div className="grid grid-cols-2 gap-3">
                     {bildeVedlegg.map((v) => (
                       <div key={v.id}>
-                        <SignertBilde
-                          url={v.url}
+                        <AnnotertBilde
+                          {...visningsBilde(v)}
                           alt={v.filnavn}
-                          className="w-full rounded border border-gray-200 object-cover"
+                          rammeKlasse="block w-full"
+                          className="w-full rounded border border-gray-200 bg-gray-50 object-contain"
                           style={{ aspectRatio: "5/4" }}
                         />
                         {v.opprettet && (
@@ -449,6 +439,7 @@ export function FeltDokumentasjon({
           <BildeAnnotering
             bildeUrl={annoteringsKilde(v)}
             lag={v.annotering}
+            medJpeg={trengerUtflatetKopi(v)}
             onFerdig={håndterAnnoteringFerdig}
             onAvbryt={() => settAnnoteringVedleggId(null)}
           />

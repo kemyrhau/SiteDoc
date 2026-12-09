@@ -292,7 +292,9 @@ describe("V2 — tillegget følger timeraden når den flyttes (alle stier)", () 
   it("ukoblet tillegg av typen (prosjektkort, eldre data) står med egen byggeplass når en timerad flyttes", async () => {
     const sid = await nySedel();
     const a = await raArbeid(sid);
-    const tl = await dag().tilfoyTilleggRad({ sheetId: sid, projectId: P1, tilleggId: T_KREV, antall: 1, byggeplassId: B2 });
+    // Eldre data: fra 2026-12-06 føres intet nytt tillegg uten timerad i dagskort-firma (Kenneth: «kost ->
+    // ingen timerad -> skal ikke være lov»), så det ukoblede tillegget legges rett i databasen.
+    const tl = await prismaTimer.sheetTillegg.create({ data: { sheetId: sid, projectId: P1, tilleggId: T_KREV, antall: 1, byggeplassId: B2 } });
     await dag().oppdaterTimerRad({ id: a, fraTid: "07:00", tilTid: "11:00", byggeplassId: B2 });
     await dag().oppdaterTimerRad({ id: a, fraTid: "07:00", tilTid: "11:00", byggeplassId: B1 });
     expect((await tillegg(tl.id)).byggeplassId).toBe(B2);

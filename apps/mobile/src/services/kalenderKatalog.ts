@@ -139,8 +139,9 @@ export function hentKalenderForAarLokalt(organizationId: string, aar: number) {
  *      overstyr fra sommertid_start-raden.
  *   3) Dagsnorm = (sluttTid - startTid) - pauseMin, i timer.
  *
- * Halvdag håndteres ikke her — det er per-rad-overstyring på timerOverstyr
- * og registreres direkte i UI (T4-e).
+ * Halvdag og firma-fri håndteres ikke her: timene på raden (`timerOverstyr`)
+ * leses bare av serverens `hentEffektivArbeidstid` → `dagensNorm` (H1a). Appen
+ * regner ikke normen (HO14).
  */
 export function hentArbeidsdagTiderLokalt(
   organizationId: string,

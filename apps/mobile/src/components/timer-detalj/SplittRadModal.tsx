@@ -13,7 +13,6 @@ import {
   View,
   Text,
   Pressable,
-  TextInput,
   Modal,
 } from "react-native";
 import { TastaturScrollView } from "./TastaturScrollView";
@@ -52,7 +51,7 @@ import { splittDelVerdier, splittNormtakBrudd } from "../../utils/splittFravaer"
 import type { TimerRad, MaskinRad, TilleggRad } from "../../types/timer-detalj";
 import { VelgerFelt } from "./VelgerFelt";
 import { enhetLokalt, hentKobledeMaskiner, maskinerOverRad } from "../../services/kobledeMaskiner";
-import { TastaturFerdig, TASTATUR_FERDIG_ID } from "./TastaturFerdig";
+import { TastaturTekstInput, type TastaturLagre } from "./TastaturFerdig";
 import {
   LonnsartVelgerModal,
   AktivitetVelgerModal,
@@ -581,6 +580,12 @@ export function SplittRadModal(props: Props) {
       ? t("timer.felt.antall")
       : t("timer.kol.timer");
 
+  // R33-T: skjemaets Lagre i linja over hvert tekstfelts tastatur (TastaturTekstInput).
+  const tastaturLagre: TastaturLagre | undefined = {
+    onPress: () => void handleLagre(),
+    deaktivert: !balansert || radTeller < 2 || folgerMedSperret || lagrer,
+    tekst: t("timer.splitt.lagre"),
+  };
   return (
     <Modal
       visible={true}
@@ -619,6 +624,7 @@ export function SplittRadModal(props: Props) {
             {props.radType === "timer" &&
               timerDeler.map((del, i) => (
                 <TimerDelRad
+                  tastaturLagre={tastaturLagre}
                   key={del.key}
                   del={del}
                   indeks={i}
@@ -634,6 +640,7 @@ export function SplittRadModal(props: Props) {
             {props.radType === "maskin" &&
               maskinDeler.map((del, i) => (
                 <MaskinDelRad
+                  tastaturLagre={tastaturLagre}
                   key={del.key}
                   del={del}
                   indeks={i}
@@ -648,6 +655,7 @@ export function SplittRadModal(props: Props) {
             {props.radType === "tillegg" &&
               tilleggDeler.map((del, i) => (
                 <TilleggDelRad
+                  tastaturLagre={tastaturLagre}
                   key={del.key}
                   del={del}
                   indeks={i}
@@ -669,6 +677,7 @@ export function SplittRadModal(props: Props) {
 
             {folgerMed && folgerMedBeregnet && (
               <FolgerMedSeksjon
+                tastaturLagre={tastaturLagre}
                 antallDeler={timerDeler.length}
                 data={folgerMed.data}
                 fordeling={folgerMedBeregnet.fordeling}
@@ -713,7 +722,6 @@ export function SplittRadModal(props: Props) {
             </Pressable>
             </KnappMedForklaring>
           </TastaturScrollView>
-        <TastaturFerdig />
       </SafeAreaView>
     </Modal>
   );
@@ -730,7 +738,7 @@ type LokalDb = NonNullable<ReturnType<typeof hentDatabase>>;
  * og reisene — samme regel som serveren: i dagskort-modus de åpne reisene i timeradens prosjekt
  * uansett kort og byggeplass, ut bare under prosjektets første timerad og hjem under den siste
  * (`reiserForDelOpp`, testfunn steg 2 2026-11-28); i prosjektkort-modus reisene i samme kort.
- * Telefonen har ingen `arbeidReiseRetning` — arbeidsreiser er vanlige timerader her.
+ * Arbeidstid-reisen (`arbeidReiseRetning`, Kenneth 2026-12-08) følger som reise.
  * En reiserad har ingen «Følger med».
  */
 function lesFolgerMedLokalt(o: TimerRad): {
@@ -902,6 +910,7 @@ function DelHeader({
 }
 
 function TimerDelRad({
+  tastaturLagre,
   del,
   indeks,
   organizationId,
@@ -911,6 +920,7 @@ function TimerDelRad({
   onChange,
   onSlett,
 }: {
+  tastaturLagre?: TastaturLagre;
   del: TimerDel;
   indeks: number;
   /** ORDRE (28) F-L2: velgeren viser bare innlogget firmas arter. */
@@ -1008,12 +1018,12 @@ function TimerDelRad({
         <Text className="mb-1 text-sm font-medium text-gray-700">
           {t("timer.felt.antallTimer")} *
         </Text>
-        <TextInput
+        <TastaturTekstInput
           value={del.timerTekst}
           onChangeText={(v) => onChange({ timerTekst: v })}
           placeholder="0,00"
           keyboardType="decimal-pad"
-          inputAccessoryViewID={TASTATUR_FERDIG_ID}
+          tastaturLagre={tastaturLagre}
           className="rounded-lg border border-gray-300 bg-white px-3 py-3 text-base text-gray-900"
         />
       </View>
@@ -1056,6 +1066,7 @@ function TimerDelRad({
 }
 
 function MaskinDelRad({
+  tastaturLagre,
   del,
   indeks,
   organizationId,
@@ -1064,6 +1075,7 @@ function MaskinDelRad({
   onChange,
   onSlett,
 }: {
+  tastaturLagre?: TastaturLagre;
   del: MaskinDel;
   indeks: number;
   organizationId: string;
@@ -1129,12 +1141,12 @@ function MaskinDelRad({
         <Text className="mb-1 text-sm font-medium text-gray-700">
           {t("timer.felt.antallTimer")} *
         </Text>
-        <TextInput
+        <TastaturTekstInput
           value={del.timerTekst}
           onChangeText={(v) => onChange({ timerTekst: v })}
           placeholder="0,00"
           keyboardType="decimal-pad"
-          inputAccessoryViewID={TASTATUR_FERDIG_ID}
+          tastaturLagre={tastaturLagre}
           className="rounded-lg border border-gray-300 bg-white px-3 py-3 text-base text-gray-900"
         />
       </View>
@@ -1143,12 +1155,12 @@ function MaskinDelRad({
           {t("timer.felt.mengde")}
         </Text>
         <View className="flex-row items-center gap-2">
-          <TextInput
+          <TastaturTekstInput
             value={del.mengdeTekst}
             onChangeText={(v) => onChange({ mengdeTekst: v })}
             placeholder="0,00"
             keyboardType="decimal-pad"
-            inputAccessoryViewID={TASTATUR_FERDIG_ID}
+            tastaturLagre={tastaturLagre}
             className="flex-1 rounded-lg border border-gray-300 bg-white px-3 py-3 text-base text-gray-900"
           />
           <VelgerFelt
@@ -1207,12 +1219,14 @@ function MaskinDelRad({
 }
 
 function TilleggDelRad({
+  tastaturLagre,
   del,
   indeks,
   kanSlett,
   onChange,
   onSlett,
 }: {
+  tastaturLagre?: TastaturLagre;
   del: TilleggDel;
   indeks: number;
   kanSlett: boolean;
@@ -1227,12 +1241,12 @@ function TilleggDelRad({
         <Text className="mb-1 text-sm font-medium text-gray-700">
           {t("timer.felt.antall")} *
         </Text>
-        <TextInput
+        <TastaturTekstInput
           value={del.antallTekst}
           onChangeText={(v) => onChange({ antallTekst: v })}
           placeholder="0,00"
           keyboardType="decimal-pad"
-          inputAccessoryViewID={TASTATUR_FERDIG_ID}
+          tastaturLagre={tastaturLagre}
           className="rounded-lg border border-gray-300 bg-white px-3 py-3 text-base text-gray-900"
         />
       </View>

@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useState, type ReactNode } from "react";
 import { View, Text, Pressable, TextInput, Keyboard, Platform, type LayoutChangeEvent } from "react-native";
 import { useTranslation } from "react-i18next";
 import { harForslag, vekslForslag } from "../../utils/forslagVeksling";
+import { TastaturTekstInput } from "./TastaturFerdig";
 
 /**
  * ORDRE 36a (spec § 3) «Hva gjorde du i dag?» — ett felt pr. prosjekt med
@@ -9,7 +10,7 @@ import { harForslag, vekslForslag } from "../../utils/forslagVeksling";
  * forsøkt å bekrefte med tomt felt (`visFeil`), da rød ramme + mikrotekst.
  * RETUR 36c: chip legges til / fjernes igjen (`vekslForslag`) — skrevet tekst
  * overskrives aldri. Tastaturet lukkes med «Ferdig»: iOS via skjermens
- * `InputAccessoryView` (`tastaturId`), Android via knappen under feltet mens
+ * `InputAccessoryView` (egen linje pr. felt, `TastaturTekstInput`), Android via knappen under feltet mens
  * tastaturet er oppe. Ingenting skrives herfra — teksten holdes i
  * skjermens retting til [Bekreft og lagre].
  * RETUR 36c-2 (D4): feltet har makshøyde med intern scroll, så markøren aldri
@@ -28,8 +29,14 @@ export const BekreftDagBeskrivelse = forwardRef<
     visFeil: boolean;
     onEndre: (tekst: string) => void;
     onLayout?: (e: LayoutChangeEvent) => void;
-    /** iOS: nativeID til skjermens «Ferdig»-linje over tastaturet. */
-    tastaturId?: string;
+    /**
+     * iOS: innholdet i linja over tastaturet («Ferdig» + «Bekreft»). RETUR R33-T: hvert
+     * korts felt har sin egen linje (`TastaturTekstInput`) — Fabric kobler en linje til
+     * bare ett felt, så én delt id ga linje bare på første kort.
+     */
+    tastaturInnhold?: ReactNode;
+    /** RETUR R33-T: førende tekst arvet fra lagrede rader samme dag — vises som plassholder. */
+    arvetTekst?: string | null;
     /** Feltet fikk fokus — skjermen ruller det over tastaturet. */
     onFokus?: () => void;
     /** Tekstfeltets y innenfor kortet — rullemålet er feltet, ikke kortets topp. */
@@ -52,7 +59,8 @@ export const BekreftDagBeskrivelse = forwardRef<
     visFeil,
     onEndre,
     onLayout,
-    tastaturId,
+    tastaturInnhold,
+    arvetTekst,
     onFokus,
     onFeltY,
     onInnholdEndret,
@@ -86,19 +94,22 @@ export const BekreftDagBeskrivelse = forwardRef<
               <Pressable
                 key={c}
                 onPress={() => onEndre(vekslForslag(verdi, c))}
-                className={`rounded-full border px-3 py-1 ${valgt ? "border-blue-600 bg-blue-50" : "border-gray-300"}`}
+                // Funn 4 (Kenneth 2026-12-07): lang tidligere tekst rant ut av pillen — én linje, maks bredde.
+                className={`max-w-full rounded-full border px-3 py-1 ${valgt ? "border-blue-600 bg-blue-50" : "border-gray-300"}`}
               >
-                <Text className={`text-sm ${valgt ? "text-blue-700" : "text-gray-700"}`}>{c}</Text>
+                <Text numberOfLines={1} ellipsizeMode="tail" className={`text-sm ${valgt ? "text-blue-700" : "text-gray-700"}`}>
+                  {c}
+                </Text>
               </Pressable>
             );
           })}
         </View>
       ) : null}
-      <TextInput
+      <TastaturTekstInput
         ref={ref}
         value={verdi}
         onChangeText={onEndre}
-        inputAccessoryViewID={Platform.OS === "ios" ? tastaturId : undefined}
+        tastaturInnhold={tastaturInnhold}
         onFocus={() => {
           setHarFokus(true);
           onFokus?.();
@@ -109,7 +120,7 @@ export const BekreftDagBeskrivelse = forwardRef<
           if (harFokus) onInnholdEndret?.();
         }}
         scrollEnabled
-        placeholder={t("timer.bekreftDag.beskrivelse.placeholder")}
+        placeholder={arvetTekst ?? t("timer.bekreftDag.beskrivelse.placeholder")}
         multiline
         textAlignVertical="top"
         className={`max-h-[140px] min-h-[56px] rounded-lg border px-3 py-3 text-base text-gray-900 ${

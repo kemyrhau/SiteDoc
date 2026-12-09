@@ -3,11 +3,13 @@ import { hentDatabase } from "../db/database";
 import { prosjektLocal } from "../db/schema";
 import type { trpc } from "../lib/trpc";
 import { lokaleGjesteprosjekter } from "../utils/gjesteprosjektListe";
+import { medInterneProsjekter, timerFirmaIder, utenInterneProsjekter } from "../utils/interneProsjekter";
 
 /* ============================================================================
  *  Prosjekt-katalog-cache (T7-3b1 2026-05-14)
  *
- *  Speiler brukerens prosjekter (medlemskap via ProjectMember) lokalt for
+ *  Speiler brukerens prosjekter (medlemskap via ProjectMember, pluss firmaets interne
+ *  prosjekter — samme regel som web, Kenneth 2026-12-06) lokalt for
  *  offline rad-velger på dagsseddel. Lat/lng brukes av T7-3c for geo-forslag.
  *
  *  Refresh ved login + nett-gjenkomst. Full overskriving — typisk < 100
@@ -39,7 +41,19 @@ export async function refreshProsjektKatalog(klient: TrpcKlient): Promise<{
   // → null) fordi cachen var slettet.
   // Timer er utenfor prosjekt-frysen: en ansatt skal kunne føre glemte timer selv om
   // prosjektet ble arkivert. inkluderFrosne henter derfor også frosne prosjekter.
-  const prosjekter = await klient.prosjekt.hentMine.query({ inkluderFrosne: true });
+  const mine = await klient.prosjekt.hentMine.query({ inkluderFrosne: true });
+  // Kenneth 2026-12-06 («Internt arbeid kan være så mye … arbeid med å rydde på et verksted»):
+  // telefonen får samme regel som web og serveren (`arbeiderProsjektWhere`: medlem ELLER internt
+  // prosjekt i firmaet). Interne prosjekter har ingen ProjectMember, så `hentMine` gir dem ikke.
+  const firmaer = await klient.organisasjon.hentMineMedlemskap.query();
+  // TS2589 (api.md § TS/tRPC-fallgruver): hentForTimer-typen er for dyp — cast via unknown til
+  // feltene katalogen lagrer, samme som hentMine gir.
+  type KatalogProsjekt = (typeof mine)[number] & { type: string };
+  const hentForTimer = klient.prosjekt.hentForTimer.query as unknown as (input: {
+    organizationId: string;
+  }) => Promise<KatalogProsjekt[]>;
+  const interne = (await Promise.all(timerFirmaIder(firmaer).map((organizationId) => hentForTimer({ organizationId })))).flat();
+  const prosjekter = medInterneProsjekter(mine, interne);
 
   const naa = Date.now();
 
@@ -56,6 +70,7 @@ export async function refreshProsjektKatalog(klient: TrpcKlient): Promise<{
         lng: p.longitude ?? null,
         aktiv: p.status === "active",
         sistOppdatert: naa,
+        type: (p as { type?: string | null }).type ?? null,
       })
       .run();
   }
@@ -140,10 +155,12 @@ export function hentUnikeFirmaIderLokalt(): string[] {
 export function hentAktiveProsjektIderLokalt(): string[] {
   const db = hentDatabase();
   if (!db) return [];
-  return db
-    .select({ id: prosjektLocal.id })
-    .from(prosjektLocal)
-    .where(eq(prosjektLocal.aktiv, true))
-    .all()
-    .map((r) => r.id);
+  // «Internt arbeid» tas ut: feien speiler prosjektene brukeren er medlem av (Hjem), som før.
+  return utenInterneProsjekter(
+    db
+      .select({ id: prosjektLocal.id, type: prosjektLocal.type })
+      .from(prosjektLocal)
+      .where(eq(prosjektLocal.aktiv, true))
+      .all(),
+  ).map((r) => r.id);
 }

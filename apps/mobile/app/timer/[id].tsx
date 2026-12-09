@@ -66,6 +66,8 @@ import { ProsjektVelgerModal } from "../../src/components/timer-detalj/ProsjektV
 import { ByggeplassVelgerModal } from "../../src/components/timer-detalj/ByggeplassVelger";
 import { BekreftSendUtenPauseModal } from "../../src/components/timer-detalj/BekreftSendUtenPauseModal";
 import { ProsjektGruppe } from "../../src/components/timer-detalj/ProsjektGruppe";
+import { hentSedelByggeplass } from "../../src/components/timer-detalj/TimerSeksjon";
+import { dagskortRaderUtenTekst } from "../../src/utils/beskrivelseRegel";
 import type { VisVarelinje } from "../../src/components/timer-detalj/VareforbrukLesListe";
 import { finnProsjektLokalt } from "../../src/services/prosjektKatalog";
 import { prosjektVisningsnavn } from "../../src/utils/prosjektNavn";
@@ -84,13 +86,16 @@ import {
   harOvertidLonnsartLokalt,
   finnLonnsartLokalt,
 } from "../../src/services/timerKatalog";
-import { dagskortStandardProsjekt, delDagskortRader } from "../../src/utils/dagskortFravaer";
+import { dagskortStandardProsjekt, delDagskortRader, utenProsjektTittelNokkel } from "../../src/utils/dagskortFravaer";
 import { harMaskinforerbevisLokalt } from "../../src/services/maskinKatalog";
 import { formatNorskDato, formatTidspunkt, isoTidspunktTilHHMM } from "../../src/utils/dato";
 import { feilmeldingTekst } from "../../src/utils/synkFeil";
-import { kanGjenaapneDagsseddel } from "../../src/utils/gjenaapne-tilgang";
+import { harAttestertRad } from "../../src/utils/gjenaapne-tilgang";
+import { settSedelKladdLokalt } from "../../src/utils/sendtDag";
+import { GjenaapneKnapp } from "../../src/components/timer-detalj/GjenaapneKnapp";
+import { kanSletteDagsseddel } from "../../src/utils/slett-tilgang";
 import type { ForsonRad as DeltForsonRad } from "@sitedoc/shared";
-import { arbeidOgReise, forsokInnsending, svarPaaPauseSporsmaal } from "@sitedoc/shared";
+import { arbeidOgReiseVisning, forsokInnsending, svarPaaPauseSporsmaal, erGyldigDagsseddelOvergang } from "@sitedoc/shared";
 import { hentLokaleVarelinjer } from "../../src/services/vareforbrukSync";
 import type {
   Sedel,
@@ -107,6 +112,8 @@ import {
 } from "../../src/lib/forsoningSpeil";
 import { useReLesVedSynk } from "../../src/hooks/useReLesVedSynk";
 import { useFirma } from "../../src/kontekst/FirmaKontekst";
+import { formaterTimer } from "../../src/lib/tallformat";
+import { toppboksDagskort } from "../../src/utils/toppboksDagskort";
 
 /** Felt-settet `forsonDagskort` tar for en rad (uten id = ny rad). */
 type ForsonRad = {
@@ -214,6 +221,8 @@ export default function DagsseddelDetalj() {
   // T.11: default true så arbeider ikke får falsk-flagg før status er synket.
   const [harMaskinforerbevis, setHarMaskinforerbevis] = useState(true);
   const [feil, setFeil] = useState<string | null>(null);
+  // Dagskort (Kenneth 2026-12-06 «krev beskrivelse»): send-sperren åpner raden uten tekst.
+  const [aapneRad, setAapneRad] = useState<{ id: string; n: number } | null>(null);
   // Tomme prosjekt-grupper som brukeren har lagt til via «+ Legg til prosjekt».
   // Gruppen blir varig så snart første rad er lagt til i den.
   const [ekstraProsjektIder, setEkstraProsjektIder] = useState<string[]>([]);
@@ -565,7 +574,8 @@ export default function DagsseddelDetalj() {
   );
   // Post 2026-11-14 (7) punkt 6: kun topp-banneret måler dekning på arbeid
   // uten reise; reise vises separat. `totaltimer` er uendret for resten.
-  const bannerArbeidReise = useMemo(() => arbeidOgReise(timerRader), [timerRader]);
+  // Dagssum fra minutter (Kenneth 2026-12-08): bare visning.
+  const bannerArbeidReise = useMemo(() => arbeidOgReiseVisning(timerRader), [timerRader]);
 
   // ③a fallback: auto-utkast der dagen nådde normaltid (overtid var aktuelt)
   // men firmaet mangler overtid-lønnsart → auto-gen kunne ikke føre overtid.
@@ -633,16 +643,25 @@ export default function DagsseddelDetalj() {
   const lokaleVarer = useMemo(() => (sedel ? hentLokaleVarelinjer(sedel.id) : []), [sedel]);
 
   // L1 / B6: aktivt prosjekt-navn (sedelens primærprosjekt) for blå topp-oversikt.
+  // Runde 45 mobil (som web `utenProsjektNavn`): gruppen uten prosjekt heter «Uten prosjekt» når den
+  // har en reise eller et tillegg uten prosjekt, ellers «Fravær».
+  const utenProsjektTittel = t(utenProsjektTittelNokkel(timerRader, tilleggRader));
   const sedelProsjektNavn = useMemo(() => {
     if (!sedel) return "";
+    // Sedel uten prosjekt (serveren gir første rads prosjekt — her en rad uten): samme navn som
+    // gruppen, aldri «Ukjent prosjekt».
+    if (!sedel.projectId) return utenProsjektTittel;
     return prosjektVisningsnavn(finnProsjektLokalt(sedel.projectId), t("timer.detalj.ukjentProsjekt"));
-  }, [sedel, t]);
+  }, [sedel, t, utenProsjektTittel]);
 
   // L1 / B6 sedel-nivå byggeplass: navn til topp-oversikten + mismatch-deteksjon.
   // 1) Eksplisitt sedel-byggeplass (GPS ved «Start dag», eller valgt i velgeren)
   //    → navn via id. Mismatch = byggeplassens prosjekt ≠ sedelens prosjekt
   //    (GPS plasserte arbeider på en byggeplass under et annet prosjekt enn valgt).
   // 2) Ellers: entydig byggeplass for sedelens prosjekt (nøyaktig én i cache).
+  // Toppboksen: uten prosjekt ingen byggeplass-linje (Kenneth 2026-12-06).
+  const toppboks = toppboksDagskort(sedel?.projectId);
+
   const byggeplassInfo = useMemo(() => {
     const db = hentDatabase();
     if (!db || !sedel) return { navn: null as string | null, mismatch: null as
@@ -770,6 +789,22 @@ export default function DagsseddelDetalj() {
       setFeil(t("timer.feil.minstEnTimerRad"));
       return;
     }
+    // Dagskort (Kenneth 2026-12-06 «krev beskrivelse», svar 1): alle arbeidsrader — samme regel
+    // som serverens sperre. Første rad uten tekst åpnes med påkrevd felt.
+    if (!kortModus) {
+      const bp = hentSedelByggeplass(sedel.byggeplassId);
+      const mangler = dagskortRaderUtenTekst(
+        timerRader,
+        sedel.projectId,
+        bp && sedel.byggeplassId ? { id: sedel.byggeplassId, projectId: bp.projectId } : null,
+      );
+      const forste = mangler[0];
+      if (forste) {
+        setFeil(t("timer.feil.manglerBeskrivelseSend", { antall: mangler.length }));
+        setAapneRad((a) => ({ id: forste.id, n: (a?.n ?? 0) + 1 }));
+        return;
+      }
+    }
     forsokInnsending(timerRader, {
       send: utforSendTilAttestering,
       spor: () => setVisPauseSporsmaal(true),
@@ -783,6 +818,8 @@ export default function DagsseddelDetalj() {
 
   function utforSendTilAttestering() {
     if (!sedel) return;
+    // M1: samme statustabell som serveren (packages/shared) — sending bare fra kladd/returnert.
+    if (!erGyldigDagsseddelOvergang(sedel.status, "sent", "arbeider")) return;
     const db = hentDatabase();
     if (!db) return;
     db.update(dagsseddelLocal)
@@ -827,17 +864,9 @@ export default function DagsseddelDetalj() {
       { id: sheetId },
       {
         onSuccess: () => {
+          // o13: syncStatus røres ikke — pending forblir pending (se settSedelKladdLokalt).
           const db = hentDatabase();
-          if (db) {
-            db.update(dagsseddelLocal)
-              .set({
-                status: "draft",
-                syncStatus: "synced",
-                sistEndretLokalt: Date.now(),
-              })
-              .where(eq(dagsseddelLocal.id, sheetId))
-              .run();
-          }
+          if (db) settSedelKladdLokalt(db, sheetId);
           oppdaterTellere();
           lesData();
         },
@@ -1009,7 +1038,7 @@ export default function DagsseddelDetalj() {
             Pil-til-høyre åpner byggeplass-velger (kun redigerbar). Byggeplass er
             sedel-nivå (én/dag); per-rad/«splitt dagen» er Beslutning 6-oppfølger. */}
         <Pressable
-          disabled={!erRedigerbar}
+          disabled={!erRedigerbar || !toppboks.visByggeplassLinje}
           onPress={() => setVisByggeplassVelger(true)}
           className="mx-4 mt-4 flex-row items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3"
         >
@@ -1018,11 +1047,14 @@ export default function DagsseddelDetalj() {
             <Text className="text-sm font-semibold text-sitedoc-primary">
               {sedelProsjektNavn}
             </Text>
-            <Text className="text-xs text-gray-600">
-              {byggeplassInfo.navn ?? t("timer.byggeplass.velg")}
-            </Text>
+            {/* Kenneth 2026-12-06 «Ja, fjern den»: uten prosjekt ingen byggeplass-linje. */}
+            {toppboks.visByggeplassLinje && (
+              <Text className="text-xs text-gray-600">
+                {byggeplassInfo.navn ?? t("timer.byggeplass.velg")}
+              </Text>
+            )}
           </View>
-          {erRedigerbar && <ChevronRight size={18} color="#1e40af" />}
+          {erRedigerbar && toppboks.visByggeplassLinje && <ChevronRight size={18} color="#1e40af" />}
         </Pressable>
 
         {/* Del 3: myk, ikke-blokkerende advisory — GPS-byggeplassen tilhører et
@@ -1190,7 +1222,7 @@ export default function DagsseddelDetalj() {
             <Text className="mt-1 text-xs text-amber-800">
               {t("timer.glemtDag.hjelp", {
                 sluttTid: isoTidspunktTilHHMM(sedel.endAt),
-                timer: totaltimer.toFixed(1),
+                timer: formaterTimer(totaltimer),
                 antall: timerRader.length,
               })}
             </Text>
@@ -1308,6 +1340,7 @@ export default function DagsseddelDetalj() {
             maskinRader={maskinRader.filter((r) => (r.projectId ?? sedel.projectId) === pid)}
             utleggRader={utleggRader.filter((r) => (r.projectId ?? sedel.projectId) === pid)}
             varer={varerForProsjekt<VisVarelinje>(serverVarer, lokaleVarer, pid)}
+            aapneRad={aapneRad}
             onEndret={markerEndretOgLes}
           />
         ))}
@@ -1315,7 +1348,7 @@ export default function DagsseddelDetalj() {
         {/* F6 (TILLEGG (33) pkt 4.2): fravær uten prosjekt vises, oppretting kommer senere. */}
         {fravaerTimerRader.length > 0 && (
           <View className="mx-4 mt-4 rounded-lg border border-gray-200 bg-white px-4 py-3">
-            <Text className="text-base font-semibold text-gray-900">{t("timer.fravaerKort.tittel")}</Text>
+            <Text className="text-base font-semibold text-gray-900">{utenProsjektTittel}</Text>
             {fravaerTimerRader.map((r) => (
               <Text key={r.id} className="py-1 text-sm text-gray-700" style={{ fontVariant: ["tabular-nums"] }}>
                 {t("timer.fravaerKort.linje", {
@@ -1357,7 +1390,7 @@ export default function DagsseddelDetalj() {
             >
               <Send size={16} color="#ffffff" />
               <Text className="text-base font-semibold text-white">
-                {t("timer.sendMedSum", { timer: totaltimer.toFixed(2) })}
+                {t("timer.sendMedSum", { timer: formaterTimer(totaltimer) })}
               </Text>
             </Pressable>
           )}
@@ -1366,49 +1399,18 @@ export default function DagsseddelDetalj() {
               {t("timer.sendGodkjennHint")}
             </Text>
           )}
-          {/* UF-4: recall — kun på SENDT sedel (ikke godkjent). */}
-          {sedel.status === "sent" &&
-            (kanGjenaapneDagsseddel(sedel.status, sedel.syncStatus) ? (
-              <>
-                <Pressable
-                  onPress={gjenaapne}
-                  disabled={gjenaapneMutation.isPending}
-                  className="flex-row items-center justify-center gap-2 rounded-lg border border-blue-300 bg-white py-3 active:bg-blue-50 disabled:opacity-50"
-                >
-                  <RotateCcw size={16} color="#1e40af" />
-                  <Text className="text-base font-medium text-sitedoc-primary">
-                    {t("timer.gjenaapne.knapp")}
-                  </Text>
-                </Pressable>
-                <Text className="text-center text-xs text-gray-500">
-                  {t("timer.gjenaapne.hjelp")}
-                </Text>
-              </>
-            ) : (
-              /* Datatap-ordre 2026-09-30: Gjenåpne er DEAKTIVERT i conflict.
-                 Å gjenåpne ville bumpe server-updatedAt → neste pull sletter de
-                 lokale radene (som kun finnes her). Knappen står synlig men grå
-                 så flaten ikke blir en ny stille tomhet, med tekst som sier at
-                 timene er bevart og at lederen kan returnere sedelen. */
-              <>
-                <Pressable
-                  disabled
-                  className="flex-row items-center justify-center gap-2 rounded-lg border border-gray-200 bg-gray-50 py-3 opacity-50"
-                >
-                  <RotateCcw size={16} color="#9ca3af" />
-                  <Text className="text-base font-medium text-gray-400">
-                    {t("timer.gjenaapne.knapp")}
-                  </Text>
-                </Pressable>
-                <Text className="text-center text-xs text-gray-500">
-                  {t("timer.gjenaapne.sperretKonflikt")}
-                </Text>
-              </>
-            ))}
-          {/* Kenneth-vedtak 2026-10-09 (2): slett draft ELLER returnert-ikke-attestert.
-              attestertVed=null gjelder alltid for returned i mobil-cachen (en attestert
-              sedel har status accepted, ikke returned). */}
-          {(sedel.status === "draft" || sedel.status === "returned") && (
+          {/* UF-4: recall — kun på SENDT sedel (ikke godkjent). F3: samme knapp
+              som prosjektkort-modus; sperret ved konflikt (datatap-ordre
+              2026-09-30) og ved attestert rad (som web). */}
+          <GjenaapneKnapp
+            status={sedel.status}
+            syncStatus={sedel.syncStatus}
+            pending={gjenaapneMutation.isPending}
+            harAttestertRad={harAttestertRad(timerRader, tilleggRader, maskinRader)}
+            onGjenaapne={gjenaapne}
+          />
+          {/* F2: «Slett» bare på utkast, som web og serveren (`SLETT_BARE_UTKAST`). */}
+          {kanSletteDagsseddel(sedel.status) && (
             <Pressable
               onPress={slettSedel}
               className="flex-row items-center justify-center gap-2 rounded-lg border border-red-300 bg-white py-3 active:bg-red-50"

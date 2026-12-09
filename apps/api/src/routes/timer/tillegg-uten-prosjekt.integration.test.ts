@@ -88,14 +88,33 @@ async function raUten(sheetId: string, tilleggId = T_INGEN) {
   return r.id;
 }
 
+/** Kursreisen: reise uten prosjekt (KØ V5) — timeraden et tillegg uten prosjekt står på fra 2026-12-06. */
+async function raKursreise(sheetId: string) {
+  const r = await prismaTimer.sheetTimer.create({
+    data: {
+      sheetId, projectId: null, utenProsjekt: true, erReise: true, reiseKilde: "manuell", lonnsartId: ORD,
+      aktivitetId: AKT, fraTid: "06:00", tilTid: "06:30", timer: 0.5, attestertStatus: "pending",
+    },
+  });
+  return r.id;
+}
+const avvistUtenTimerad = { code: "BAD_REQUEST", cause: { feilNokkel: "timer.tillegg.timeradPaakrevd" } };
+const prosjektNytt = async (sheetId: string) =>
+  dag().tilfoyTilleggRad({ sheetId, projectId: P1, tilleggId: T_PROSJEKT, antall: 1, fraDagskort: true, sheetTimerId: await raArbeid(sheetId) });
+
 const tillegg = (rid: string) => prismaTimer.sheetTillegg.findUniqueOrThrow({ where: { id: rid } });
-const utenNytt = (sheetId: string, tilleggId = T_INGEN) =>
-  dag().tilfoyTilleggRad({ sheetId, projectId: null, utenProsjekt: true, tilleggId, antall: 1, fraDagskort: true });
+const utenNytt = (sheetId: string, tilleggId = T_INGEN, sheetTimerId?: string) =>
+  dag().tilfoyTilleggRad({ sheetId, projectId: null, utenProsjekt: true, tilleggId, antall: 1, fraDagskort: true, ...(sheetTimerId ? { sheetTimerId } : {}) });
 
 async function ryddOpp() {
   const sedler = await prismaTimer.dailySheet.findMany({ where: { userId: { in: BRUKERE } }, select: { id: true } });
   const sids = sedler.map((s) => s.id);
   if (sids.length > 0) {
+    // RETUR 2 (V2): vedlegg har svak FK — ryddes før tilleggene.
+    await prismaTimer.$executeRawUnsafe(
+      `DELETE FROM "timer"."sheet_tillegg_vedlegg" WHERE sheet_tillegg_id IN (SELECT id FROM "timer"."sheet_tillegg" WHERE sheet_id = ANY($1::text[]))`,
+      sids,
+    );
     for (const t of ["sheet_timer_forslag", "sheet_rad_historikk", "sheet_machines", "sheet_tillegg", "sheet_utlegg", "sheet_timer"]) {
       await prismaTimer.$executeRawUnsafe(`DELETE FROM "timer"."${t}" WHERE sheet_id = ANY($1::text[])`, sids);
     }
@@ -183,12 +202,15 @@ const BAD = { code: "BAD_REQUEST" };
 const FORBUDT = { code: "FORBIDDEN" };
 
 describe("VAKTTEST 2026-11-29 (Kenneth: «direkte valg, som for reise») — føring uten prosjekt", () => {
-  it("typen «Ingen» føres uten prosjekt: ingen prosjekt, byggeplass, underprosjekt eller timerad", async () => {
+  // Omskrevet med hjemmel (Kenneth 2026-12-06: «kost -> ingen timerad -> skal ikke være lov», «Hvert tillegg står på en timerad … begge uten prosjekt»): uten timerad avvises; på kursreisen føres det uten prosjekt.
+  it("typen «Ingen» føres uten prosjekt på kursreisen: ingen prosjekt, byggeplass eller underprosjekt; uten timerad avvist (2026-12-06)", async () => {
     const sid = await nySedel();
-    const tl = await utenNytt(sid);
-    const lagret = await tillegg(tl.id);
-    expect(lagret).toMatchObject({
-      projectId: null, utenProsjekt: true, byggeplassId: null, externalCostObjectId: null, sheetTimerId: null,
+    await expect(utenNytt(sid)).rejects.toMatchObject(avvistUtenTimerad);
+    expect(await prismaTimer.sheetTillegg.count({ where: { sheetId: sid } })).toBe(0);
+    const reise = await raKursreise(sid);
+    const tl = await utenNytt(sid, T_INGEN, reise);
+    expect(await tillegg(tl.id)).toMatchObject({
+      projectId: null, utenProsjekt: true, byggeplassId: null, externalCostObjectId: null, sheetTimerId: reise,
     });
   });
 
@@ -235,57 +257,66 @@ describe("VAKTTEST 2026-11-29 (Kenneth: «direkte valg, som for reise») — fø
     ).rejects.toThrow();
   });
 
-  it("«Prosjekt»-typen med prosjekt føres som før", async () => {
+  // Omskrevet med hjemmel (Kenneth 2026-12-06: «kost -> ingen timerad -> skal ikke være lov», «Hvert tillegg står på en timerad … begge uten prosjekt»): føres som før, nå på en timerad.
+  it("«Prosjekt»-typen med prosjekt føres som før, på en timerad (2026-12-06)", async () => {
     const sid = await nySedel();
-    const tl = await dag().tilfoyTilleggRad({ sheetId: sid, projectId: P1, tilleggId: T_PROSJEKT, antall: 1, fraDagskort: true });
+    const tl = await prosjektNytt(sid);
     expect(await tillegg(tl.id)).toMatchObject({ projectId: P1, utenProsjekt: false });
   });
 });
 
 describe("VAKTTEST 2026-11-29 (Kenneth: «direkte valg, som for reise») — prosjektet velges direkte i redigeringen", () => {
-  it("uten prosjekt → prosjekt: får prosjekt, byggeplass og flagget av", async () => {
+  // Omskrevet med hjemmel (Kenneth 2026-12-06: «kost -> ingen timerad -> skal ikke være lov», «Hvert tillegg står på en timerad … begge uten prosjekt»): prosjektbytte krever en timerad i det nye prosjektet.
+  it("uten prosjekt → prosjekt: får prosjekt, timerad og flagget av; uten timerad avvist (2026-12-06)", async () => {
     const sid = await nySedel();
-    const tl = await utenNytt(sid);
-    await dag().oppdaterTilleggRad({ id: tl.id, projectId: P1, byggeplassId: B1, fraDagskort: true });
-    expect(await tillegg(tl.id)).toMatchObject({ projectId: P1, utenProsjekt: false, byggeplassId: B1 });
+    const tl = await raUten(sid);
+    await expect(dag().oppdaterTilleggRad({ id: tl, projectId: P1, byggeplassId: B1, fraDagskort: true })).rejects.toMatchObject(avvistUtenTimerad);
+    expect(await tillegg(tl)).toMatchObject({ projectId: null, utenProsjekt: true });
+    const a = await raArbeid(sid);
+    await dag().oppdaterTilleggRad({ id: tl, projectId: P1, byggeplassId: B1, sheetTimerId: a, fraDagskort: true });
+    expect(await tillegg(tl)).toMatchObject({ projectId: P1, utenProsjekt: false, byggeplassId: B1, sheetTimerId: a });
   });
 
-  it("prosjekt → uten prosjekt («Ingen»-type): byggeplass og timerad nulles", async () => {
+  // Omskrevet med hjemmel (Kenneth 2026-12-06: «kost -> ingen timerad -> skal ikke være lov», «Hvert tillegg står på en timerad … begge uten prosjekt»): uten prosjekt flyttes tillegget til kursreisen; uten timerad avvist.
+  it("prosjekt → uten prosjekt («Ingen»-type): byggeplass nulles, timeraden blir kursreisen; uten timerad avvist (2026-12-06)", async () => {
     const sid = await nySedel();
     const a = await raArbeid(sid);
     const tl = await dag().tilfoyTilleggRad({
       sheetId: sid, projectId: P1, tilleggId: T_INGEN, antall: 1, byggeplassId: B1, sheetTimerId: a, fraDagskort: true,
     });
-    await dag().oppdaterTilleggRad({ id: tl.id, projectId: null, fraDagskort: true });
+    await expect(dag().oppdaterTilleggRad({ id: tl.id, projectId: null, fraDagskort: true })).rejects.toMatchObject(avvistUtenTimerad);
+    expect(await tillegg(tl.id)).toMatchObject({ projectId: P1, sheetTimerId: a });
+    const reise = await raKursreise(sid);
+    await dag().oppdaterTilleggRad({ id: tl.id, projectId: null, sheetTimerId: reise, fraDagskort: true });
     expect(await tillegg(tl.id)).toMatchObject({
-      projectId: null, utenProsjekt: true, byggeplassId: null, externalCostObjectId: null, sheetTimerId: null,
+      projectId: null, utenProsjekt: true, byggeplassId: null, externalCostObjectId: null, sheetTimerId: reise,
     });
   });
 
   it("«Prosjekt»-typen kan ikke settes uten prosjekt eller bytte prosjekt her", async () => {
     const sid = await nySedel();
-    const tl = await dag().tilfoyTilleggRad({ sheetId: sid, projectId: P1, tilleggId: T_PROSJEKT, antall: 1, fraDagskort: true });
+    const tl = await prosjektNytt(sid); // 2026-12-06: på en timerad
     await expect(dag().oppdaterTilleggRad({ id: tl.id, projectId: null, fraDagskort: true })).rejects.toMatchObject(BAD);
     expect(await tillegg(tl.id)).toMatchObject({ projectId: P1, utenProsjekt: false });
   });
 
   it("«Prosjekt»-typen kan ikke bytte prosjekt P1 → P2 i dagskortet", async () => {
     const sid = await nySedel();
-    const tl = await dag().tilfoyTilleggRad({ sheetId: sid, projectId: P1, tilleggId: T_PROSJEKT, antall: 1, fraDagskort: true });
+    const tl = await prosjektNytt(sid); // 2026-12-06: på en timerad
     await expect(dag().oppdaterTilleggRad({ id: tl.id, projectId: P2, fraDagskort: true })).rejects.toMatchObject(BAD);
     expect(await tillegg(tl.id)).toMatchObject({ projectId: P1, utenProsjekt: false });
   });
 
   it("prosjektkort-veien (uten fraDagskort) kan ikke bytte prosjekt", async () => {
     const sid = await nySedel();
-    const tl = await utenNytt(sid);
+    const tl = { id: await raUten(sid) }; // 2026-12-06: eldre tillegg uten timerad
     await expect(dag().oppdaterTilleggRad({ id: tl.id, projectId: P1 })).rejects.toMatchObject(BAD);
     expect(await tillegg(tl.id)).toMatchObject({ projectId: null, utenProsjekt: true });
   });
 
-  it("vanlig endring (antall) på et tillegg uten prosjekt står uten prosjekt", async () => {
+  it("vanlig endring (antall) på et eldre tillegg uten prosjekt og uten timerad står uten prosjekt", async () => {
     const sid = await nySedel();
-    const tl = await utenNytt(sid);
+    const tl = { id: await raUten(sid) }; // 2026-12-06: eldre tillegg kan rettes uten å kobles
     await dag().oppdaterTilleggRad({ id: tl.id, antall: 1, kommentar: "bom", fraDagskort: true });
     expect(await tillegg(tl.id)).toMatchObject({ projectId: null, utenProsjekt: true, kommentar: "bom" });
   });
@@ -371,9 +402,32 @@ describe("VAKTTEST 2026-11-29 (vedtak punkt 10: attesteres av sedelens attestant
 });
 
 describe("VAKTTEST 2026-11-29 (Kenneth: «direkte valg, som for reise») — andre veier beholder raden uten prosjekt", () => {
+  // VAKTTEST ORDRE mobil synk (a) (Kenneth 2026-12-06 «dersom vi har begrensede valg på et timekort, da
+  // må vi forklare hva som mangler»): testagenten (Kari 06.12) — en sending med en rad uten prosjekt
+  // (og uten `utenProsjekt`) ble avvist uten serverens status, så telefonen sto med «Sendt» mens
+  // serveren hadde kladd. Avvisningen bærer nå `serverStatus`, som de andre avvisningene (M1).
+  it("syncBatch: sending med rad uten prosjekt avvises med serverens status (kladd), ikke uten", async () => {
+    const sid = await nySedel();
+    const sedel = await prismaTimer.dailySheet.findUniqueOrThrow({ where: { id: sid } });
+    const svar = await dag().syncBatch({
+      sedler: [{
+        clientUuid: sedel.clientUuid, aktivitetId: AKT, dato: sedel.dato.toISOString().slice(0, 10),
+        status: "sent", pauseMin: 0,
+        timer: [{ id: randomUUID(), lonnsartId: ORD, aktivitetId: AKT, timer: 1, fraTid: "08:00", tilTid: "09:00", pauseMin: 0 }],
+        tillegg: [], maskiner: [], utlegg: [],
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      } as any],
+    });
+    const r = svar.resultater[0] as { resultat: string; feilmelding?: string; serverStatus?: string | null };
+    expect(r.resultat).toBe("avvist");
+    expect(r.feilmelding).toContain("mangler prosjekt");
+    expect(r.serverStatus).toBe("draft");
+    expect((await prismaTimer.dailySheet.findUniqueOrThrow({ where: { id: sid } })).status).toBe("draft");
+  });
+
   it("syncBatch: telefonen sender tillegget tilbake med sedelens prosjekt → står uten prosjekt", async () => {
     const sid = await nySedel();
-    const tl = await utenNytt(sid);
+    const tl = { id: await raUten(sid) }; // 2026-12-06: lagret tillegg (eldre, uten timerad) står ved synk
     const sedel = await prismaTimer.dailySheet.findUniqueOrThrow({ where: { id: sid } });
     const svar = await dag().syncBatch({
       sedler: [{
@@ -391,7 +445,7 @@ describe("VAKTTEST 2026-11-29 (Kenneth: «direkte valg, som for reise») — and
 
   it("syncBatch: telefonen sender tillegget uten prosjekt på en sedel uten prosjekt → godtas, ikke avvist", async () => {
     const sid = await nySedel();
-    const tl = await utenNytt(sid);
+    const tl = { id: await raUten(sid) }; // 2026-12-06: lagret tillegg (eldre, uten timerad) står ved synk
     const sedel = await prismaTimer.dailySheet.findUniqueOrThrow({ where: { id: sid } });
     const svar = await dag().syncBatch({
       sedler: [{
@@ -456,5 +510,40 @@ describe("VAKTTEST 2026-11-29 (Kenneth: «direkte valg, som for reise») — and
     });
     const rad = rapport.tillegg.find((r) => r.id === tl);
     expect(rad?.prosjekt).toBe("Uten prosjekt");
+  });
+});
+
+describe("RETUR 2 V2 (Kontrollør 2026-12-07) — syncBatch-gravsteinen rydder tilleggets vedlegg", () => {
+  // FASIT: «Det skal være mulig å endre reisetiden til forskjellige varianter etter bruker ens eget behov»
+  // (Kenneth 2026-12-07). Hull 4: `sheet_tillegg_vedlegg.sheet_tillegg_id` er svak FK — gravsteinen
+  // slettet tillegget og etterlot vedlegget. Mutant G2 (`if (paaSedel.length > 0)` → `if (false)`) gir rødt.
+  const vedlegg = (sheetTilleggId: string) =>
+    prismaTimer.sheetTilleggVedlegg.create({
+      data: { sheetTilleggId, fileUrl: "/uploads/v2.jpg", fileName: "v2.jpg", mimeType: "image/jpeg", fileSize: 1 },
+    });
+
+  it("tillegg med vedlegg slettet fra telefonen → tillegg og vedlegg borte; tillegg på annen sedel beholder sitt", async () => {
+    const sid = await nySedel();
+    const annen = await nySedel();
+    const ta = await raUten(sid);
+    const tb = await raUten(annen);
+    const va = await vedlegg(ta);
+    const vb = await vedlegg(tb);
+    const sedel = await prismaTimer.dailySheet.findUniqueOrThrow({ where: { id: sid } });
+    const svar = await dag().syncBatch({
+      sedler: [{
+        clientUuid: sedel.clientUuid, aktivitetId: AKT, dato: sedel.dato.toISOString().slice(0, 10),
+        status: "draft", pauseMin: 0,
+        timer: [], tillegg: [], maskiner: [], utlegg: [],
+        // Negativkontroll: tb står på en annen sedel — scopet bort, vedlegget står.
+        slettedeIder: { timer: [], tillegg: [ta, tb], maskiner: [], utlegg: [] },
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      } as any],
+    });
+    expect(svar.resultater[0]!.resultat).toBe("ok");
+    expect(await prismaTimer.sheetTillegg.findUnique({ where: { id: ta } })).toBeNull();
+    expect(await prismaTimer.sheetTilleggVedlegg.findUnique({ where: { id: va.id } })).toBeNull();
+    expect(await prismaTimer.sheetTillegg.findUnique({ where: { id: tb } })).not.toBeNull();
+    expect(await prismaTimer.sheetTilleggVedlegg.findUnique({ where: { id: vb.id } })).not.toBeNull();
   });
 });

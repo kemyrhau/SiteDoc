@@ -10,6 +10,11 @@
  *
  * Desimalregelen (2026-12-02) oppdaterte snapshotet med Kenneths hjemmel «la timer stå med to
  * desimaler, en regel er bedre enn to»: bare tallene endret seg (timer «7,5» → «7,50», mengde «5» → «5,0»).
+ *
+ * Runde 45 steg 2 (2026-12-06) oppdaterte snapshotet med Kenneths hjemmel «dersom vi har begrensede
+ * valg på et timekort, da må vi forklare hva som mangler» (TILLEGG: «Knappen skal være grå før
+ * trykk»): dag #7 har en rad uten «Hva gjorde du?», så «Send til leder» får `opacity-50`. Lenkene
+ * under knappen er `data-sperre-grunn` og tas ut før sammenligningen.
  */
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -61,6 +66,7 @@ vi.mock("@/lib/trpc", () => {
 import Side from "./page";
 import { dag7Data } from "./testdata-dag7";
 import { fjernRunde3 } from "./fjern-runde3";
+import { fjernSperreGrunn } from "@/components/timer/SperreGrunn";
 
 function rendre(modus: string | undefined) {
   h.data = dag7Data(modus);
@@ -71,7 +77,8 @@ describe("w3a — vakt: dagskort-modus er uendret", () => {
   it("dagen fra #7 i dagskort-modus gir samme markup som før w3a", () => {
     // Runde 3 timer (variant A, 2026-11-27): «+ Maskin»/«+ Vare» og vare-blokken (`data-runde3`)
     // fjernes før sammenligningen — snapshotet står urørt, resten av dagskortet er byte-likt.
-    const html = fjernRunde3(rendre("dagskort"));
+    // Omskrevet med hjemmel (Kenneth 2026-12-06: «dersom vi har begrensede valg på et timekort, da må vi forklare hva som mangler»): grunnlinjene (`SperreGrunn`) tas ut før sammenligningen — snapshotet står urørt.
+    const html = fjernSperreGrunn(fjernRunde3(rendre("dagskort")));
     // Fornuftssjekk: snapshotet er av dagskortet med innhold, ikke en tom side.
     expect(html).toContain("timer.detalj.sendTilLeder");
     expect(html).toContain("Skole");

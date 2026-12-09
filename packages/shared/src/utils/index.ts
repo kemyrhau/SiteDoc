@@ -5,6 +5,7 @@ export type { RettighetsOverrides, AdminNiva } from "./statusHandlinger";
 export { vaerkodeTilTekst, finnVaerTimeIndeks, byggVaerSnapshot } from "./vaer";
 export type { VaerHourly, VaerSnapshot } from "./vaer";
 export { nesteBildeNr, nummererRepeaterBilder, leggTilVedleggIRad } from "./bildeNr";
+export { kanBla, blaIndeks, klemIndeks, indeksEtterSletting, type BlaRetning } from "./bildeBla";
 export { erLokalVedleggUrl, erServerVedleggUrl, bevarOriginalUrl, vedleggSignatur, vedleggEndret, harLokaltVedlegg, sammenstillMedLokaleVedlegg, utelatFeltMedLokaleVedlegg } from "./vedleggLokal";
 export { feltKartFraRad, medFeltKart, settVedleggUrlIDokument, settOriginalUrlIDokument, flatUtOriginaler } from "./repeaterRad";
 export { beregnSynligeMapper } from "./mappeTilgang";
@@ -82,9 +83,11 @@ export {
   løsReiseKnappLonnsart,
   reiseLonnsartKandidater,
   arbeidOgReise,
+  arbeidOgReiseVisning,
   arbeidUtenReise,
   sendDagenTekst,
 } from "./reiseSkille";
+export { dagssumFraMinutter, timerFraMinutter, type MinuttRad } from "./timerFraMinutter";
 export type {
   ReiseKnappLonnsart,
   ReiseKnappResultat,
@@ -279,6 +282,7 @@ export {
   pauseMinForDag,
   pauseVinduForDag,
   utledArbeidstidFraRader,
+  dagensRammeVisning,
   avgjorRadPauseMin,
   avgjorRadPause,
   pauseFraForRad,
@@ -323,6 +327,14 @@ export type { Slettevindu, LokalSedelUtsnitt } from "./timerSyncSletting";
 export { carveArbeidstider } from "./carveArbeidstid";
 export type { CarveSegment, CarvetVindu } from "./carveArbeidstid";
 export { beregnUkenorm, mandagIso } from "./ukenorm";
+export {
+  DAGTYPER,
+  HELG_DAGTYPER,
+  KALENDERTYPER_FOR_NORM,
+  bestemDagtype,
+  beregnDagensNorm,
+} from "./dagNorm";
+export type { Dagtype, HelgDagtype, HelgNormer, KalenderNormRad } from "./dagNorm";
 export {
   harNormtak,
   erFravaerArt,
@@ -467,7 +479,16 @@ export type {
   UkeRef,
 } from "./kontrollplanFremdrift";
 export { perspektivEtikett, utledPerspektiv, kvitteringEtikett, noeytralEtikett } from "./perspektivEtikett";
-export { timerStatusEtikett } from "./timerStatus";
+export {
+  timerStatusEtikett,
+  DAGSSEDDEL_STATUSER,
+  DAGSSEDDEL_OVERGANGER,
+  erGyldigDagsseddelOvergang,
+  LAASTE_RAD_STATUSER,
+  erLaastRadStatus,
+  type DagsseddelStatus,
+  type DagsseddelRolle,
+} from "./timerStatus";
 export type {
   BadgeVariant,
   Perspektiv,
@@ -648,6 +669,8 @@ export {
 } from "./sokMatch";
 
 export { UPLOADS_PREFIKS, UPLOADS_PRIVAT_PREFIKS, erRaaUploadsUrl, erForgiftetUploadsUrl, raaUploadsSti, raaVedleggIData } from "./uploadsSti";
+export { vedleggIder, byggBaseVedlegg, vedleggUrler, byggBaseVedleggUrl } from "./vedleggIder";
+export { taInnNyeVedlegg } from "./taInnNyeVedlegg";
 
 export {
   SIGNERT_BILDE_DEBOUNCE_MS,
@@ -680,7 +703,12 @@ export {
   jobbManglerBeskrivelse,
   radGirJobbBeskrivelse,
   jobberSomManglerBeskrivelse,
+  reiseSomBaererBeskrivelse,
+  dagskortRaderSomManglerBeskrivelse,
+  forendeBeskrivelse,
+  beskrivelseKombinasjon,
   type BeskrivelseRad,
+  type BeskrivelseSedelByggeplass,
   trafikklysSone,
   sumlinjeMotNorm,
   sumlinjeDag,
@@ -791,6 +819,7 @@ export { erMeldbarHmsMal, type MeldHmsSubdomain } from "./meldHmsMal";
 export { SUBDOMAIN_FORM, formForSubdomain, type MalForm, type FormSubdomain } from "./subdomainForm";
 // A3 (web-timeforing-plan § 4.17 del D, B55): «Reise under terskel» i attesteringen.
 export { reiseUnderTerskel, type ReiseUnderTerskel, type ReiseUnderTerskelRad } from "./reiseUnderTerskel";
+export { reiseFeltEndret, fastEndeFor, Q1_ALLE_TRE, type ReiseFelt, type ReiseFeltTilstand, type ReiseFeltEndring, type Q1Valg } from "./reiseFeltRegel";
 // Runde 8 timer: arbeideren deler opp en timerad — forslag og summvakt for koblede rader.
 export {
   foreslaDelOppFordeling,
@@ -816,3 +845,27 @@ export type { TilleggUtenProsjektGrunn } from "./tilleggProsjektkrav";
 export type { TilleggProsjektkrav } from "./tilleggProsjektkrav";
 export { sisteTimerad } from "./sisteTimerad";
 export type { SisteTimeradRad } from "./sisteTimerad";
+// S0 (Kenneth 2026-12-02 «B117. ja»): timerlogikk flyttet fra web, så telefonen kan bruke samme regler.
+export { tallLokale, formaterTimer, formaterMengde, formaterBelop, tallICelle } from "./tallformat";
+export {
+  standardAktivitetId,
+  byggeplassForRegistrering,
+  standardRegistrerDato,
+  gyldigRegistrerDato,
+  senesteTilTid,
+  nyJobbForslag,
+} from "./timerForvalg";
+export type { SkjemaKilde } from "./timerForvalg";
+export {
+  byggeplasserForProsjekt,
+  velgStandardByggeplass,
+  byggeplassErEndret,
+  byggeplassPayload,
+  radByggeplassLinje,
+  foreslaByggeplassVedProsjektbytte,
+} from "./timerByggeplass";
+export type { TimerByggeplassValg } from "./timerByggeplass";
+export { fordelPaaTimerad, botteNokkel, harInnhold } from "./fordelPaaTimerad";
+export type { TimeradInnhold, TimeradFordeling } from "./fordelPaaTimerad";
+export { KORT_RADER, KORT_RAD_NOKKEL, kortLinjerPerRad } from "./kortMal";
+export type { KortRadNavn, KortLinjeAv } from "./kortMal";

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it, expect } from "vitest";
+import { toppStartIso } from "./fraTilRetting";
 import {
   beregnDagsforslag,
   klemPauseInnIArbeid,
@@ -512,3 +513,46 @@ describe("ORDRE (33) TF21 (A-vakt) — fravær på normallinja deler ikke kortet
   });
 });
 
+
+describe("F1 pkt 6 (vedtak-timer-web.md § Telefonplanen pkt 6) — GPS-reise kan fjernes", () => {
+  const DATO0 = () => beregnDagsforslag(lagInput()).datoer[0]!.dato;
+  it("🔴 fjernReise ut fjerner bare ut-reisen; arbeidet og retur står", () => {
+    const uten = beregnDagsforslag(lagInput());
+    const f = beregnDagsforslag(lagInput({ retting: { perDato: { [DATO0()]: { fjernReise: ["ut"] } } } }));
+    expect(reise(uten, "ut")).toBeDefined();
+    expect(reise(f, "ut")).toBeUndefined();
+    expect(reise(f, "retur")).toEqual(reise(uten, "retur"));
+    expect(arbeid(f)).toEqual(arbeid(uten));
+  });
+  it("angre (tom liste) gir samme forslag som uten retting", () => {
+    const uten = beregnDagsforslag(lagInput());
+    expect(beregnDagsforslag(lagInput({ retting: { perDato: { [DATO0()]: { fjernReise: [] } } } }))).toEqual(uten);
+  });
+});
+
+describe("ORDRE 2026-12-08 pkt 3a — toppen i Bekreft dag etter at GPS-reisen er fjernet", () => {
+  const DATO0 = () => beregnDagsforslag(lagInput()).datoer[0]!.dato;
+  const hhmm = (iso: string) => {
+    const d = new Date(iso);
+    return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  };
+  it("🔴 reprodusert: arbeid rettet til 07:00, ut-reisen (120 min) fjernet → segmentet sier 05:00, toppen 07:00", () => {
+    const f = beregnDagsforslag(
+      lagInput({ retting: { perDato: { [DATO0()]: { arbeidFra: "07:00", fjernReise: ["ut"] } } } }),
+    );
+    const d = f.datoer[0]!;
+    expect(reise(f, "ut")).toBeUndefined();
+    // Feilen Kenneth så («03:35–15:00»): segmentet holder reisen igjen etter at den er fjernet.
+    expect(hhmm(d.segmentStartIso)).toBe("05:00");
+    expect(hhmm(toppStartIso(d))).toBe("07:00");
+  });
+  it("negativkontroll: med ut-reisen står toppen på reisens start (05:00)", () => {
+    const f = beregnDagsforslag(lagInput({ retting: { perDato: { [DATO0()]: { arbeidFra: "07:00" } } } }));
+    expect(hhmm(toppStartIso(f.datoer[0]!))).toBe("05:00");
+  });
+  it("🔴 kildevakt: topplinja bruker toppStartIso, ikke segmentets start", () => {
+    const kilde = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../../app/timer/bekreft-dag.tsx"), "utf8");
+    expect(kilde).toContain("start: tilHHMM(toppStart),");
+    expect(kilde).toContain("const toppStart = forsteDag ? toppStartIso(forsteDag) : startIso;");
+  });
+});

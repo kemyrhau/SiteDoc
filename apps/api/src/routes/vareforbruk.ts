@@ -2,8 +2,9 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { prisma } from "@sitedoc/db";
 import { router, protectedProcedure } from "../trpc/trpc";
-import { sikreKortId, vareKortIdForSkriving } from "../services/timer/kortId";
+import { nyVareKortId, sikreKortId, vareKortIdForSkriving } from "../services/timer/kortId";
 import { ecoForTimerad } from "../services/timer/arvTimeradEco";
+import { erDagskortFirma, vareTimeradPaakrevdFeil } from "../services/timer/vareTimerad";
 import { nokkelFeil } from "../trpc/feilformat";
 import { lesVarerForSpor, skrivSlettespor } from "../services/timer/slettespor";
 import type { Context } from "../trpc/context";
@@ -604,7 +605,7 @@ export const vareforbrukRouter = router({
         await validerEco(input.externalCostObjectId, organizationId, input.projectId);
       }
 
-      let lagtTilSedel: { id: string; userId: string; organizationId: string } | null = null;
+      let lagtTilSedel: { id: string; userId: string; organizationId: string; status: string } | null = null;
       if (input.dagsseddelId) {
         // T.1 (2026-05-11): DailySheet har ikke lenger projectId. Sjekk i stedet
         // at sedelen tilhører eier-bruker og at minst én rad på sedelen er for
@@ -646,7 +647,8 @@ export const vareforbrukRouter = router({
         }
         lagtTilSedel = sheet;
         // W-B93 runde 28: webens dagskort (`krevTimerad`) legger ikke ny vare på et kort med låst
-        // linje. Telefonens kø sender ikke flagget og er uendret (V0/M1).
+        // linje (oppgitt kort, før valideringene under). Alle eierens veier, også telefonens kø,
+        // sjekkes mot kortet varen havner i før raden skrives (M2 + M1 RETUR 3, under).
         if (input.krevTimerad) await krevNyLinjeKortAapen(ctx.prismaTimer, userId, sheet, [input.kortId]);
       }
 
@@ -657,12 +659,14 @@ export const vareforbrukRouter = router({
         input.projectId,
       );
 
-      if (input.krevTimerad && !sheetTimerId) {
-        throw nokkelFeil(
-          "BAD_REQUEST",
-          "Varen må stå på en timerad med arbeid i samme prosjekt på dagsseddelen.",
-          "vareforbruk.timeradPaakrevd",
-        );
+      // Kenneth 2026-12-06 «Kan vare føres uten timerad?» — «nei»: i et dagskort-firma krever en
+      // vare på en dag alltid en gyldig timerad, også fra telefonens kø (permanent avvisning →
+      // avvist-banner). Prosjektkort-modus og vare uten dag (prosjektets vareside) står som før.
+      if (
+        !sheetTimerId &&
+        (input.krevTimerad || (lagtTilSedel !== null && (await erDagskortFirma(lagtTilSedel.organizationId))))
+      ) {
+        throw vareTimeradPaakrevdFeil();
       }
 
       // Runde 7 (Kenneth: «Ja, arv timeraden»): koblet vare får timeradens underprosjekt —
@@ -688,6 +692,24 @@ export const vareforbrukRouter = router({
           externalCostObjectId,
         },
       });
+
+      // M2 + M1 RETUR 3 (Kenneth 2026-12-02 «Vi mangler dette på telefon»; B118): eieren legger
+      // ingen ny vare på et kort med en attestert linje — heller ikke telefonens kø, som ikke vet
+      // at kortet ble stengt mens den var uten nett. Kortet er det varen faktisk havner i: koblet
+      // vare → timeradens kort, oppgitt id, ellers regel 3 (`nyVareKortId`). Avvisningen
+      // (PRECONDITION_FAILED, `timer.feil.harAttestertLinje`) er permanent for telefonen, som
+      // markerer linja avvist og viser D-banneret (`vareforbrukSync.ts`). Kladd har ingen
+      // attesterte linjer (B118) og slås ikke opp; attestantens vei står som før.
+      if (lagtTilSedel && lagtTilSedel.userId === userId && lagtTilSedel.status !== "draft") {
+        const vareKort =
+          kortId ??
+          (await nyVareKortId(ctx.prismaTimer, lagtTilSedel.id, {
+            projectId: input.projectId,
+            byggeplassId: input.byggeplassId ?? null,
+            externalCostObjectId,
+          }));
+        await krevNyLinjeKortAapen(ctx.prismaTimer, userId, lagtTilSedel, [vareKort]);
+      }
 
       let opprettet;
       try {
@@ -760,6 +782,9 @@ export const vareforbrukRouter = router({
         byggeplassId: z.string().uuid().nullable().optional(),
         externalCostObjectId: z.string().uuid().nullable().optional(),
         kommentar: z.string().max(2000).nullable().optional(),
+        // Vare krever timerad (Kenneth 2026-12-06 «nei»): en linje som står uten timerad kobles
+        // til en arbeidsrad på dagen i samme prosjekt. Kan bare settes, ikke fjernes.
+        sheetTimerId: z.string().uuid().optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -835,6 +860,15 @@ export const vareforbrukRouter = router({
         await validerEco(input.externalCostObjectId, organizationId, maalProsjekt);
       }
 
+      // Vare krever timerad: ny kobling må være en arbeidsrad på linjens dag i (mål)prosjektet.
+      let nyTimerad: string | undefined;
+      if (input.sheetTimerId !== undefined) {
+        const gyldig = await gyldigVareRad(ctx.prismaTimer, input.sheetTimerId, rad.dagsseddelId, maalProsjekt);
+        if (!gyldig) throw vareTimeradPaakrevdFeil();
+        nyTimerad = gyldig;
+      }
+      const effektivTimerad = nyTimerad ?? rad.sheetTimerId ?? null;
+
       const { id, dato, antall, kommentar } = input;
       // Ved prosjektbytte er gammelt prosjekts byggeplass/underprosjekt ugyldig i det
       // nye — uten eksplisitt verdi i input nullstilles de i stedet for å bli stående.
@@ -842,7 +876,12 @@ export const vareforbrukRouter = router({
         input.byggeplassId !== undefined ? input.byggeplassId : byttProsjekt ? null : undefined;
       // Runde 7 (Kenneth: «Ja, arv timeraden»): koblet vare i samme prosjekt har alltid
       // timeradens underprosjekt — oppgitt verdi overskrives (utledes, avvises ikke).
-      const arvetEco = byttProsjekt ? undefined : await ecoForTimerad(ctx.prismaTimer, rad.sheetTimerId);
+      const arvetEco =
+        nyTimerad !== undefined
+          ? await ecoForTimerad(ctx.prismaTimer, nyTimerad)
+          : byttProsjekt
+            ? undefined
+            : await ecoForTimerad(ctx.prismaTimer, rad.sheetTimerId);
       const externalCostObjectId =
         arvetEco !== undefined && (input.externalCostObjectId !== undefined || arvetEco !== (rad.externalCostObjectId ?? null))
           ? arvetEco
@@ -854,7 +893,7 @@ export const vareforbrukRouter = router({
       // Kort-id (§ 4.3): uendret nøkkel → står; ellers koblet rad / regel 3.
       const kortId = await vareKortIdForSkriving(ctx.prismaTimer, {
         dagsseddelId: rad.dagsseddelId,
-        sheetTimerId: rad.sheetTimerId ?? null,
+        sheetTimerId: effektivTimerad,
         lagret: {
           kortId: rad.kortId ?? null,
           projectId: rad.projectId,
@@ -874,6 +913,7 @@ export const vareforbrukRouter = router({
           // Kort-id skrives bare når den endres.
           ...((rad.kortId ?? null) !== kortId ? { kortId } : {}),
           ...(byttProsjekt ? { projectId: maalProsjekt } : {}),
+          ...(nyTimerad !== undefined ? { sheetTimerId: nyTimerad } : {}),
           ...(dato !== undefined ? { dato: new Date(dato) } : {}),
           ...(antall !== undefined ? { antall } : {}),
           ...(byggeplassId !== undefined ? { byggeplassId } : {}),

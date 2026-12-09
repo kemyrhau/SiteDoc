@@ -562,3 +562,74 @@ describe("SL1 test 7 — en bruker i et annet firma kan ikke utløse posten", ()
     expect(await prismaVarelager.vareforbruk.findUnique({ where: { id: d.vare } })).not.toBeNull();
   });
 });
+
+describe("VAKTTEST 2026-12-06 GATE O3 vilkår 5 (Kenneth 2026-12-06: «kost -> ingen timerad -> skal ikke være lov» og «ja» til «Hvert tillegg står på en timerad … Sletter du raden, spør modalen hva som skal skje med tillegget») — ingen stille frakobling", () => {
+  const dagskort = async <T,>(fn: () => Promise<T>) => {
+    await prisma.organizationSetting.update({ where: { organizationId: ORG }, data: { timerRegistreringsmodus: "dagskort" } });
+    try {
+      return await fn();
+    } finally {
+      await prisma.organizationSetting.update({ where: { organizationId: ORG }, data: { timerRegistreringsmodus: "prosjektkort" } });
+    }
+  };
+  const harTillegg = { code: "PRECONDITION_FAILED", cause: { feilNokkel: "timer.feil.timeradHarTillegg" } };
+  // Attestantens «Flytt jobb» krever attesteringsrett også på målprosjektet.
+  beforeAll(async () => {
+    await prisma.projectMember.createMany({ data: [{ userId: ATT, projectId: P2, role: "member", kanAttestere: true }], skipDuplicates: true });
+  });
+  afterAll(async () => {
+    await prisma.projectMember.deleteMany({ where: { userId: ATT, projectId: P2 } });
+  });
+
+  it("attestantens «Flytt jobb» med «slett reisen»: losji på reisen → avvist, reisen og koblingen står", async () =>
+    dagskort(async () => {
+      const d = await nyDag("sent");
+      await prismaTimer.sheetTillegg.update({ where: { id: d.tillegg }, data: { sheetTimerId: d.reise } });
+      await expect(
+        dag(ATT).flyttJobb({ sheetId: d.sheetId, kortId: d.kortId, projectId: P2, byggeplassId: null, reise: { valg: "slett" } }),
+      ).rejects.toMatchObject(harTillegg);
+      expect(await prismaTimer.sheetTimer.count({ where: { id: d.reise } })).toBe(1);
+      expect((await prismaTimer.sheetTillegg.findUniqueOrThrow({ where: { id: d.tillegg } })).sheetTimerId).toBe(d.reise);
+    }));
+
+  it("negativkontroll: tillegget på jobben, ikke reisen → attestantens «slett reisen» går", async () =>
+    dagskort(async () => {
+      const d = await nyDag("sent");
+      await prismaTimer.sheetTillegg.update({ where: { id: d.tillegg }, data: { sheetTimerId: d.rad1 } });
+      await dag(ATT).flyttJobb({ sheetId: d.sheetId, kortId: d.kortId, projectId: P2, byggeplassId: null, reise: { valg: "slett" } });
+      expect(await prismaTimer.sheetTimer.count({ where: { id: d.reise } })).toBe(0);
+      expect((await prismaTimer.sheetTillegg.findUniqueOrThrow({ where: { id: d.tillegg } })).sheetTimerId).toBe(d.rad1);
+    }));
+
+  it("«Slett delt reise»: losji på kursreisen over midnatt → avvist, begge deler og koblingen står", async () =>
+    dagskort(async () => {
+      const d1 = nyDato();
+      const d2 = new Date(d1.getTime() + 86_400_000);
+      datoTeller++;
+      const sedel = async (dato: Date) => {
+        const sid = randomUUID();
+        await prismaTimer.dailySheet.create({
+          data: { id: sid, clientUuid: sid, organizationId: ORG, userId: ARB, registrertAvUserId: ARB, aktivitetId: AKT, dato, status: "draft" },
+        });
+        return sid;
+      };
+      const s1 = await sedel(d1);
+      const s2 = await sedel(d2);
+      const delId = randomUUID();
+      const reiseRad = (sheetId: string, del: 1 | 2, fraTid: string, tilTid: string) =>
+        prismaTimer.sheetTimer.create({
+          data: {
+            sheetId, aktivitetId: AKT, projectId: null, utenProsjekt: true, lonnsartId: REISE, fraTid, tilTid, pauseMin: 0, timer: 1,
+            erReise: true, reiseRetning: "retur", kortId: randomUUID(), reiseRegel: { midnatt: { delId, del } },
+          },
+        });
+      const a = await reiseRad(s1, 1, "23:00", "24:00");
+      const b = await reiseRad(s2, 2, "00:00", "00:53");
+      const losji = await prismaTimer.sheetTillegg.create({
+        data: { sheetId: s2, tilleggId: TILLEGG, projectId: null, utenProsjekt: true, antall: 1, sheetTimerId: b.id, kortId: b.kortId },
+      });
+      await expect(dag().fjernDeltReise({ id: a.id })).rejects.toMatchObject(harTillegg);
+      expect(await prismaTimer.sheetTimer.count({ where: { id: { in: [a.id, b.id] } } })).toBe(2);
+      expect((await prismaTimer.sheetTillegg.findUniqueOrThrow({ where: { id: losji.id } })).sheetTimerId).toBe(b.id);
+    }));
+});

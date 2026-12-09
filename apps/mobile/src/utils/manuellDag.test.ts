@@ -39,7 +39,9 @@ import { drizzle } from "drizzle-orm/sql-js";
 import { eq } from "drizzle-orm";
 import * as schema from "../db/schema";
 import { kjorMigreringer } from "../db/migreringer";
-import { bekreftDag, bekreftSperre, forberedBekreftDag, prosjekterMedArbeid } from "./bekreftDag";
+import { bekreftDag, bekreftSperre, erTomtForslag, forberedBekreftDag, prosjekterMedArbeid } from "./bekreftDag";
+import { arbeidFraTil, datoerMedUgyldigFraTil, flyttPerDato, foreslaaTilFraNorm, fraTilUgyldig, lesPauseMin, utenArbeidTil } from "./fraTilRetting";
+import { tilFraAntall } from "@sitedoc/shared";
 import { grupperLinjeLonnsarter, linjerIDag, lonnsarterForLinje, ryddLonnsartPerLinje, velgLinjeLonnsart } from "./linjeLonnsart";
 import { hentFravaerLonnsartIderLokalt, hentLonnsarterLokalt } from "../services/timerKatalog";
 import { manuellDag, lesManuellGrunnlag, forberedManuellDag } from "./manuellDag";
@@ -498,8 +500,9 @@ describe("RETUR 36c-3 — testhull K10 og K12/P12 (kildevakter)", () => {
 
   it("🔴 K12/P12: «+ Legg til arbeid/maskin» vises bare når sedelen er redigerbar (ikke låst)", () => {
     const kort = les("../components/timer-detalj/prosjektkort/ProsjektkortDagsoversikt.tsx");
-    expect(kort).toContain('leggTil={redigerbar ? t("timer.prosjektkort.leggTilArbeid") : undefined}');
-    expect(kort).toContain('leggTil={redigerbar ? t("timer.prosjektkort.leggTilMaskin") : undefined}');
+    // M2 (S2): kort med attestert linje (`stengt`) mister også «+».
+    expect(kort).toContain('leggTil={redigerbar && !stengt ? t("timer.prosjektkort.leggTilArbeid") : undefined}');
+    expect(kort).toContain('leggTil={redigerbar && !stengt ? t("timer.prosjektkort.leggTilMaskin") : undefined}');
     expect(kort).not.toMatch(/leggTil=\{t\(/);
   });
 });
@@ -519,9 +522,12 @@ describe("RETUR 36c pkt 3 og 4 — kildevakter for Bekreft dag", () => {
   });
 
   it("🔴 pkt 3: «Ferdig» over tastaturet (iOS) og under feltet (Android), tom flate/drag lukker", () => {
-    expect(skjerm()).toContain("<InputAccessoryView nativeID={TASTATUR_ID}>");
-    expect(skjerm()).toContain("tastaturId={TASTATUR_ID}");
-    expect(felt()).toContain('inputAccessoryViewID={Platform.OS === "ios" ? tastaturId : undefined}');
+    // RETUR R33-T: hvert korts felt har egen linje (TastaturTekstInput) — én delt id ga linje
+    // bare på første kort (Fabric).
+    expect(skjerm()).toContain("tastaturInnhold={tastaturInnhold}");
+    expect(felt()).toContain("<TastaturTekstInput");
+    expect(felt()).toContain("tastaturInnhold={tastaturInnhold}");
+    expect(skjerm()).not.toContain("<InputAccessoryView");
     expect(felt()).toContain('Platform.OS === "android" && harFokus && tastaturOppe ? (');
     expect(skjerm()).toContain('keyboardShouldPersistTaps="handled"');
     expect(skjerm()).toContain('keyboardDismissMode="none"');
@@ -545,10 +551,22 @@ describe("RETUR 36c-2 D4 — kildevakter for tastatur i Bekreft dag", () => {
     expect(skjerm()).toContain('{tastaturOppe ? <View className="h-[120px]" /> : null}');
   });
 
-  it("🔴 c: «Ferdig» er fullbredde-knapp ≥ 44 pt på iOS og Android", () => {
+  it("🔴 c: «Ferdig» er en knapp ≥ 44 pt på iOS og Android", () => {
     const knapp = "min-h-[44px] items-center justify-center rounded-lg bg-blue-600";
-    expect(skjerm()).toContain(knapp);
     expect(felt()).toContain(knapp);
+    // R33-T (Kenneth 2026-12-03): over tastaturet deler «Ferdig» linja med Bekreft (flex-1),
+    // og er hel bredde når Bekreft ikke vises.
+    expect(skjerm()).toContain("min-h-[44px] flex-1 items-center justify-center rounded-lg");
+    expect(skjerm()).toMatch(/kanBekrefteFraTastatur \? "border border-gray-300 bg-white" : "bg-blue-600"/);
+  });
+
+  it("🔴 R33-T: Bekreft står over tastaturet bare når bunnlinja viser Bekreft", () => {
+    expect(skjerm()).toContain("const kanBekrefteFraTastatur = !alleSendt && !ikkeAnsatt && !tomt;");
+    const i = skjerm().indexOf("const tastaturInnhold = (");
+    const tilbehor = skjerm().slice(i, skjerm().indexOf("\n  );", i));
+    expect(i).toBeGreaterThan(0);
+    expect(tilbehor).toContain("bekreft();");
+    expect(tilbehor).toContain('t("timer.bekreftDag.bekreft")');
   });
 
   it("🔴 d: scroll lukker ikke tastaturet", () => {
@@ -1076,4 +1094,137 @@ describe("ORDRE (28) — lønnsart pr. linje før lagring, fravær bruker ikke n
     expect([...ider].sort()).toEqual(["L-gammel-fravaer", L_EGEN, L_SYK].sort());
   });
 
+});
+
+/** RETUR R33-T (avvik 2): Bekreft dag arver førende tekst fra lagrede rader samme dag. */
+describe("RETUR R33-T — Bekreft dag arver fra lagrede rader", () => {
+  const skjerm = () => fs.readFileSync(path.join(__dirname, "../../app/timer/bekreft-dag.tsx"), "utf8");
+  const felt = () => fs.readFileSync(path.join(__dirname, "../components/timer-detalj/BekreftDagBeskrivelse.tsx"), "utf8");
+  it("sperren og skrivestien bruker forslaget med arv", () => {
+    const s = skjerm();
+    expect(s).toContain("hentLagredeArbeidsrader(db,");
+    expect(s).toContain("medArvetBeskrivelse(beregnet.forslag.beskrivelsePerKort, arvetTekst)");
+    expect(s).toContain("manglerBeskrivelse(forslagMedArv)");
+    expect(s).toContain("const tomme = manglerBeskrivelse(forslagMedArv ?? beregnet.forslag);");
+    expect(s).toContain("const forslag = forslagMedArv ?? beregnet.forslag;");
+  });
+  it("arvet tekst vises som plassholder i kortets felt", () => {
+    expect(skjerm()).toContain("arvetTekst={arvetTekst[k.nokkel] ?? null}");
+    expect(felt()).toContain('placeholder={arvetTekst ?? t("timer.bekreftDag.beskrivelse.placeholder")}');
+  });
+});
+
+/** R33-A (Kenneth 2026-12-03: «Ja, arv»): Bekreft dag legger arv mellom kort på før sperren. */
+describe("R33-A — arv mellom kort i samme forslag (kildevakt)", () => {
+  it("arvIForslag går inn i arvetTekst; lagrede rader går foran", () => {
+    const s = fs.readFileSync(path.join(__dirname, "../../app/timer/bekreft-dag.tsx"), "utf8");
+    expect(s).toContain("arvIForslag(arbeidKort, beregnet.forslag.beskrivelsePerKort,");
+    expect(s).toContain("return { ...iForslag, ...arvetFraLagret };");
+  });
+});
+
+describe("R33-F — arbeideren bestemmer alltid Fra/Til («vi foreslår bare»)", () => {
+  const rett = (endring: { arbeidFra?: string; arbeidTil?: string }) => ({ perDato: { [DATO]: endring } });
+  const forslagMed = (retting?: ReturnType<typeof rett>) =>
+    forberedManuellDag(lokalDb(), manuellKontekst(), retting).forslag;
+
+  it("🔴 Fra 21:00 på manuell dag (Til 15:00): ikke «Ingen timer å føre», feltet står, Bekreft sperret", () => {
+    const retting = rett({ arbeidFra: "21:00" });
+    const forslag = forslagMed(retting);
+    const dag = forslag.datoer[0]!;
+    expect(dag.rader.filter((r) => !r.erReise)).toHaveLength(0);
+    expect(erTomtForslag(forslag, retting)).toBe(false);
+    expect(arbeidFraTil(dag)).toEqual({ fra: "21:00", til: "15:00" });
+    expect(datoerMedUgyldigFraTil(forslag.datoer, retting)).toEqual([DATO]);
+    const sperre = bekreftSperre({
+      harDb: true, harBeregnet: true, harBruker: true, manuell: true, harArbeidsdagId: false,
+      manglerProsjekt: false, sluttIkkeGodkjent: false,
+      tidUgyldig: datoerMedUgyldigFraTil(forslag.datoer, retting).length > 0,
+    });
+    expect(sperre).toBe("tidUgyldig");
+  });
+
+  it("🔴 negativkontroll: 0 t uten arbeiderens retting er fortsatt «Ingen timer å føre»", () => {
+    const forslag = forslagMed(rett({ arbeidFra: "21:00" }));
+    expect(erTomtForslag(forslag)).toBe(true);
+    expect(erTomtForslag(forslag, { perDato: {} })).toBe(true);
+    expect(datoerMedUgyldigFraTil(forslag.datoer, undefined)).toEqual([]);
+  });
+
+  it("🔴 F1 pkt 2: Til = Fra + dagsnorm + pausen når den faller i tiden — webens tilFraAntall", () => {
+    const p = { dagsnorm: 7.5, pauseMin: 30, pauseEtterTimer: 4 };
+    // 07:00 + 7,5 t, pausen 11:00–11:30 i tiden → 15:00 (samme tall som web).
+    expect(foreslaaTilFraNorm({ fra: "07:00", ...p })).toBe("15:00");
+    expect(foreslaaTilFraNorm({ fra: "07:00", ...p })).toBe(tilFraAntall("07:00", 7.5, "11:00", 30));
+    // Kort norm: pausen faller utenfor tiden → ingen pause.
+    expect(foreslaaTilFraNorm({ fra: "13:00", ...p, dagsnorm: 3 })).toBe("16:00");
+    // Forbi midnatt: 23:59 som web.
+    expect(foreslaaTilFraNorm({ fra: "21:00", ...p })).toBe("23:59");
+    // Ingen dagsnorm → ingen forslag (Til står).
+    expect(foreslaaTilFraNorm({ fra: "07:00", ...p, dagsnorm: null })).toBeNull();
+    expect(foreslaaTilFraNorm({ fra: "07:00", ...p, dagsnorm: 0 })).toBeNull();
+  });
+
+  it("🔴 arbeideren retter Til fritt etter forslaget; rettet Fra/Til lagres", () => {
+    const { handling } = lagreManuelt(rett({ arbeidFra: "21:00", arbeidTil: "23:00" }));
+    expect(handling.type).toBe("suksess");
+    const ny = rader().filter((r) => r.dagsseddelId !== "sedel1");
+    expect(ny.map((r) => [r.fraTid, r.tilTid])).toEqual([["21:00", "23:00"]]);
+  });
+
+  it("fraTilUgyldig: Til ≤ Fra", () => {
+    expect(fraTilUgyldig("21:00", "15:00")).toBe(true);
+    expect(fraTilUgyldig("21:00", "21:00")).toBe(true);
+    expect(fraTilUgyldig("21:00", "23:59")).toBe(false);
+  });
+
+  it("🔴 F1 pkt 5: ±15/±60 beholder rettingene (bare Til faller); datobytte flytter dem", () => {
+    const perDato = {
+      [DATO]: { arbeidFra: "08:00", arbeidTil: "16:00", pauseMin: 45, overtidAv: true, fjernReise: ["ut" as const] },
+    };
+    expect(utenArbeidTil(perDato)).toEqual({
+      [DATO]: { arbeidFra: "08:00", pauseMin: 45, overtidAv: true, fjernReise: ["ut"] },
+    });
+    expect(flyttPerDato(perDato, DATO, "2026-07-02")).toEqual({ "2026-07-02": perDato[DATO] });
+    expect(flyttPerDato(undefined, DATO, "2026-07-02")).toBeUndefined();
+  });
+
+  it("🔴 F1 pkt 4: pausefeltet tar ethvert heltall ≥ 0 (intet tak), ellers ingenting", () => {
+    expect(lesPauseMin("0")).toBe(0);
+    expect(lesPauseMin("45")).toBe(45);
+    expect(lesPauseMin("240")).toBe(240);
+    expect(lesPauseMin("")).toBeNull();
+    expect(lesPauseMin("-5")).toBeNull();
+    expect(lesPauseMin("1,5")).toBeNull();
+  });
+
+  it("🔴 kobling: Bekreft dag bruker rettingen i tomt-grenen, foreslår Til fra normen og viser meldingen", () => {
+    const kilde = fs.readFileSync(path.join(__dirname, "..", "..", "app", "timer", "bekreft-dag.tsx"), "utf-8");
+    expect(kilde).toContain("const tomt = !ikkeAnsatt && erTomtForslag(forslag, retting);");
+    expect(kilde).toMatch(/onFraEndret=\{\(hhmm\) => \{[\s\S]{0,200}const nyTil = foreslaaTil\(hhmm\);[\s\S]{0,120}arbeidTil: nyTil/);
+    expect(kilde).toMatch(/foreslaaTil=\{\(fra\) =>\s*foreslaaTilFraNorm\(\{[\s\S]{0,80}dagsnorm: input\.effektivPerDato\[d\.dato\]\?\.dagsnorm/);
+    expect(kilde).toContain("tidUgyldig={ugyldigFraTil.has(d.dato)}");
+    expect(kilde).toContain("tidUgyldig: beregnet ? datoerMedUgyldigFraTil(beregnet.forslag.datoer, retting).length > 0 : false,");
+    // pkt 3: «Fortsett senere» er ute; [Ikke nå] skriver utkastet.
+    expect(kilde).not.toContain("timer.bekreftDag.fortsettSenere");
+    expect(kilde).toContain('const sekundarKnapp = <Knapp tekst={t("timer.bekreftDag.ikkeNaa")} onPress={ikkeNaa} sekundaer />;');
+    expect(kilde).toMatch(/const ikkeNaa = useCallback\(\(\) => \{[\s\S]{0,400}skrivUtkastNaa\(\)/);
+    // pkt 4: tallfelt, ingen steg/tak.
+    expect(kilde).not.toMatch(/PAUSE_STEG|PAUSE_MAKS/);
+    expect(kilde).toContain('keyboardType="number-pad"');
+    // pkt 5: ingen nullstilling av rettingene.
+    expect(kilde).not.toContain("perDato: undefined");
+    expect(kilde).toContain("perDato: utenArbeidTil(r.perDato)");
+    expect(kilde).toContain("perDato: flyttPerDato(r.perDato, manuellDato, ny)");
+    // pkt 6: søppelkasse på GPS-reisen og «+ Reise» også på GPS-dagen.
+    expect(kilde).toContain('rad.reiseKilde === "matrise" && rad.reiseRetning');
+    expect(kilde).toContain("onRett({ fjernReise: [...fjernetReise, rad.reiseRetning!] })");
+    expect(kilde).toContain("{!alleSendt && !ikkeAnsatt && !tomt && prosjektId ? (");
+    expect(kilde).toContain("() => (orgId ? hentReiseKnappLokalt(orgId) : null)");
+  });
+
+  it("🔴 dagskortet er isolert: TimerSeksjon bruker ikke F1-reglene", () => {
+    const kilde = fs.readFileSync(path.join(__dirname, "..", "components", "timer-detalj", "TimerSeksjon.tsx"), "utf-8");
+    expect(kilde).not.toMatch(/fraTilRetting|foreslaaTilFraNorm|datoerMedUgyldigFraTil|lesPauseMin/);
+  });
 });

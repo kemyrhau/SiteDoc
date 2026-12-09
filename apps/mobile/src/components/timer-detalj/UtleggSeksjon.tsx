@@ -11,7 +11,7 @@ import {
 import { TastaturScrollView } from "./TastaturScrollView";
 // eslint-disable-next-line no-restricted-imports -- pageSheet (2 modaler i fila) — simulator-målt 2026-08-31: SafeAreaView anvender arkets egen topp-inset (~10 pt), header-kontroller truffbare. fullScreen-feilen gjelder ikke pageSheet.
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Plus, Trash2, Pencil, X, Check, Camera, ImagePlus, Clock } from "lucide-react-native";
+import { Plus, Trash2, Pencil, X, Check, Camera, ImagePlus, Clock, FileText } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { eq } from "drizzle-orm";
 import { randomUUID } from "expo-crypto";
@@ -23,9 +23,9 @@ import {
 } from "@sitedoc/shared";
 import { hentDatabase } from "../../db/database";
 import {
+  dagsseddelLocal,
   sheetUtleggLocal,
   sheetUtleggVedleggLocal,
-  slettedeRaderLocal,
 } from "../../db/schema";
 import {
   hentUtleggskategorierLokalt,
@@ -33,7 +33,9 @@ import {
   utledOrdningLokalt,
   utledOrdningOgKildeLokalt,
 } from "../../services/timerKatalog";
-import { taBilde, velgBilde } from "../../services/bilde";
+import { erKvitteringPdf } from "@sitedoc/shared";
+import { hentKvittering, type KvitteringKilde } from "../../services/hentKvittering";
+import { KvitteringPdfIkon } from "./KvitteringPdfIkon";
 import { lagreLokaltBilde, slettLokaltBilde } from "../../services/lokalBilde";
 import { fjernUtleggVedleggServer } from "../../services/bildeRegistrering";
 import { useOpplastingsKo } from "../../providers/OpplastingsKoProvider";
@@ -42,12 +44,24 @@ import { trpc } from "../../lib/trpc";
 import { AutentisertBilde } from "../AutentisertBilde";
 import { BildeFallback } from "../BildeFallback";
 import type { UtleggRad, Utleggskategori } from "../../types/timer-detalj";
-import { TastaturFerdig, TASTATUR_FERDIG_ID } from "./TastaturFerdig";
+import { TastaturTekstInput, type TastaturLagre } from "./TastaturFerdig";
 import { KnappMedForklaring } from "../KnappMedForklaring";
 import { skrivUtlegg, type NyttUtlegg } from "../../services/tilleggUtleggSkriv";
 import { useKortLaas } from "./prosjektkortKontekst";
 import { KortLaasFelt } from "./KortLaasFelt";
 import { vedleggKilde } from "../../lib/vedleggKilde";
+import { formaterBelop } from "../../lib/tallformat";
+import { useBildeLaas } from "./bildeLaas";
+import {
+  fjernUtkastbilde,
+  hentUtkastbilde,
+  lagreUtkastbilde,
+  taUtkastbildeTilRad,
+  utkastNokkelForVindu,
+} from "../../services/utkastbilde";
+import { BehandlerBilde } from "./BehandlerBilde";
+import { slettLinjeLokalt } from "../../services/slettLinjeLokalt";
+import { BekreftSlettModal } from "./prosjektkort/BekreftSlettModal";
 
 /**
  * UtleggSeksjon (U4) — registrering av utlegg/fakturert på mobil, mockup 8c.
@@ -65,6 +79,8 @@ interface UtleggSeksjonProps {
   projectId: string;
   rader: UtleggRad[];
   redigerbar: boolean;
+  /** M2 (S2): kortet har en attestert linje — «+» vises ikke (som web og B118). Standard false. */
+  kortStengt?: boolean;
   onEndret: () => void;
   /**
    * ORDRE 36b (dag-seksjonen): dagens prosjekter. Med flere vises en
@@ -80,8 +96,10 @@ interface UtleggSeksjonProps {
   /**
    * Spec tillegg-utlegg-prosjektkort (B1/T11): kortets lagrede felt på nye rader.
    * Prosjektkortet sender det; dagskortet sender ingenting → `null, null` = arv.
+   * M8 (MK5): `kortId` = kortets id, så linja står i DETTE kortet også når to kort har samme
+   * prosjekt/byggeplass/underprosjekt. Utelatt = regel 3 (eldste kort med samme nøkkel), som før.
    */
-  kortFelt?: { byggeplassId: string | null; externalCostObjectId: string | null };
+  kortFelt?: { byggeplassId: string | null; externalCostObjectId: string | null; kortId?: string | null };
 }
 
 /** Pille-tekst per ordning (undertekst, aldri et valg). */
@@ -108,6 +126,7 @@ export function UtleggSeksjon({
   projectId,
   rader,
   redigerbar,
+  kortStengt = false,
   onEndret,
   prosjektValg,
   hjelpIkon,
@@ -136,20 +155,10 @@ export function UtleggSeksjon({
     (radId: string) => {
       const db = hentDatabase();
       if (!db) return;
-      // S-A: slett lokalt + skriv tombstone ATOMISK (samme tx) — som tillegg.
-      db.transaction((tx) => {
-        tx.delete(sheetUtleggLocal).where(eq(sheetUtleggLocal.id, radId)).run();
-        tx.insert(slettedeRaderLocal)
-          .values({
-            radId,
-            dagsseddelId: sheetId,
-            radType: "utlegg",
-            slettetVed: Date.now(),
-          })
-          .onConflictDoNothing()
-          .run();
-      });
+      // S-A: linje + tombstone atomisk. ORDRE 2026-12-08: vedlegg og kø går med.
+      const filer = slettLinjeLokalt(db, { type: "utlegg", sheetId, radId, naa: Date.now() });
       onEndret();
+      for (const f of filer) void slettLokaltBilde(f);
     },
     [onEndret, sheetId],
   );
@@ -163,7 +172,7 @@ export function UtleggSeksjon({
           </Text>
           {hjelpIkon}
         </View>
-        {redigerbar && (
+        {redigerbar && !kortStengt && (
           <Pressable
             onPress={() => {
               setRedigerRadId(null);
@@ -245,22 +254,28 @@ function UtleggRadVis({
     () => finnUtleggskategoriLokalt(rad.expenseCategoryId),
     [rad.expenseCategoryId],
   );
-  const antallVedlegg = useMemo(() => {
+  const navn = kategori?.navn ?? rad.expenseCategoryId;
+  // ORDRE 2026-12-08 (FASIT «jeg slettet ingen kort»): søppelbøtta spør i modal før sletting, som web.
+  const [bekreftSlett, setBekreftSlett] = useState(false);
+  // o13 (Kenneth 2026-12-05): leses ved hver tegning, ikke memoisert på rad.id — et vedlegg
+  // lagt til i vinduet endrer ikke rad.id, og 📷 viste 0 til kortet ble åpnet på nytt. Raden
+  // tegnes på nytt når vinduet lukkes.
+  const antallVedlegg = (() => {
     const db = hentDatabase();
     if (!db) return 0;
     return db
-      .select()
+      .select({ id: sheetUtleggVedleggLocal.id })
       .from(sheetUtleggVedleggLocal)
       .where(eq(sheetUtleggVedleggLocal.sheetUtleggId, rad.id))
       .all().length;
-  }, [rad.id]);
+  })();
 
   return (
     <View className="flex-row items-center gap-2 border-b border-gray-100 bg-white px-4 py-3">
       <View className="flex-1">
         <View className="flex-row items-center gap-2">
           <Text className="text-base text-gray-900">
-            {kategori?.navn ?? rad.expenseCategoryId}
+            {navn}
           </Text>
           <OrdningPille ordning={ordning} />
         </View>
@@ -280,7 +295,7 @@ function UtleggRadVis({
         </Text>
       ) : (
         <Text className="font-mono text-base text-gray-900">
-          {(rad.belop ?? 0).toFixed(2)}
+          {formaterBelop(rad.belop ?? 0)}
         </Text>
       )}
       {redigerbar && (
@@ -288,11 +303,19 @@ function UtleggRadVis({
           <Pressable onPress={onRediger} hitSlop={8} className="rounded p-1.5 active:bg-gray-100">
             <Pencil size={16} color="#6b7280" />
           </Pressable>
-          <Pressable onPress={onSlett} hitSlop={8} className="rounded p-1.5 active:bg-red-50">
+          <Pressable onPress={() => setBekreftSlett(true)} hitSlop={8} className="rounded p-1.5 active:bg-red-50">
             <Trash2 size={16} color="#dc2626" />
           </Pressable>
         </View>
       )}
+      <BekreftSlettModal
+        synlig={bekreftSlett}
+        tittel={t("timer.slettRad.tittel")}
+        tekst={t("timer.slettRad.tekst", { navn })}
+        bekreftTekst={t("timer.fjernTimerRad.bekreftRad")}
+        onAvbryt={() => setBekreftSlett(false)}
+        onBekreft={() => { setBekreftSlett(false); onSlett(); }}
+      />
     </View>
   );
 }
@@ -324,7 +347,9 @@ function UtleggVedleggBilde({
 
   return (
     <View className="relative">
-      {uri && (
+      {erKvitteringPdf(v.mimeType) ? (
+        <KvitteringPdfIkon uri={uri} className="h-20 w-20" tilgjengelighetsnavn={t("timer.vedlegg.aapnePdf")} />
+      ) : uri && (
         <AutentisertBilde
           fornyKilde="utleggVedlegg"
           uri={uri}
@@ -370,7 +395,8 @@ function UtleggVedleggSeksjon({
   const { t } = useTranslation();
   const { leggIKo, registrerUtleggVedleggCallback } = useOpplastingsKo();
   const [refreshKey, setRefreshKey] = useState(0);
-  const [arbeider, setArbeider] = useState(false);
+  // o13 pkt. 4: synkron lås + «Behandler bildet …» fra trykk til miniatyren ligger i lista.
+  const { behandler: arbeider, kjor } = useBildeLaas();
 
   const vedlegg = useMemo<LokaltUtleggVedlegg[]>(() => {
     const db = hentDatabase();
@@ -389,15 +415,14 @@ function UtleggVedleggSeksjon({
   );
 
   const leggVed = useCallback(
-    async (kilde: "kamera" | "galleri") => {
-      setArbeider(true);
-      try {
-        const res = kilde === "kamera" ? await taBilde() : await velgBilde();
+    (kilde: KvitteringKilde) =>
+      kjor(async () => {
+        const res = await hentKvittering(kilde, t);
         if (!res) return;
         const db = hentDatabase();
         if (!db) return;
         const vedleggId = randomUUID();
-        const filnavn = `kvittering-${vedleggId}.jpg`;
+        const filnavn = `kvittering-${vedleggId}.${erKvitteringPdf(res.mimeType) ? "pdf" : "jpg"}`;
         const lokalSti = await lagreLokaltBilde(res.uri, filnavn);
         db.insert(sheetUtleggVedleggLocal)
           .values({
@@ -406,7 +431,7 @@ function UtleggVedleggSeksjon({
             lokalSti,
             serverUrl: null,
             filnavn,
-            mimeType: "image/jpeg",
+            mimeType: res.mimeType,
             filstorrelse: res.filstorrelse,
             sistEndretLokalt: Date.now(),
           })
@@ -417,18 +442,15 @@ function UtleggVedleggSeksjon({
           vedleggId,
           lokalSti,
           filnavn,
-          mimeType: "image/jpeg",
+          mimeType: res.mimeType,
           filstorrelse: res.filstorrelse,
           gpsLat: res.gpsLat,
           gpsLng: res.gpsLng,
-          gpsAktivert: true,
+          gpsAktivert: !erKvitteringPdf(res.mimeType),
         });
         setRefreshKey((k) => k + 1);
-      } finally {
-        setArbeider(false);
-      }
-    },
-    [sheetUtleggId, leggIKo],
+      }),
+    [sheetUtleggId, leggIKo, t, kjor],
   );
 
   const fjern = useCallback(async (v: LokaltUtleggVedlegg) => {
@@ -446,8 +468,9 @@ function UtleggVedleggSeksjon({
         {t("timer.vedlegg.tittel")}
         {paakrevd ? " *" : ""}
       </Text>
+      {arbeider && <BehandlerBilde />}
       {vedlegg.length === 0 ? (
-        <Text className="mb-2 text-xs text-gray-400">{t("timer.vedlegg.ingen")}</Text>
+        !arbeider && <Text className="mb-2 text-xs text-gray-400">{t("timer.vedlegg.ingen")}</Text>
       ) : (
         <View className="mb-2 flex-row flex-wrap gap-2">
           {vedlegg.map((v) => (
@@ -479,6 +502,15 @@ function UtleggVedleggSeksjon({
           >
             <ImagePlus size={18} color="#1e40af" />
           </Pressable>
+          <Pressable
+            onPress={() => leggVed("pdf")}
+            disabled={arbeider}
+            accessibilityLabel={t("timer.vedlegg.leggTilPdf")}
+            className="items-center justify-center rounded-lg border border-dashed border-gray-300 bg-white px-4 active:bg-gray-50"
+            style={{ minHeight: 44 }}
+          >
+            <FileText size={18} color="#1e40af" />
+          </Pressable>
         </View>
       )}
     </View>
@@ -505,7 +537,7 @@ export function UtleggRadModal({
    * Spec tillegg-utlegg-prosjektkort (B1/T11): kortets lagrede felt på nye rader.
    * Prosjektkortet sender det; dagskortet sender ingenting → `null, null` = arv.
    */
-  kortFelt?: { byggeplassId: string | null; externalCostObjectId: string | null };
+  kortFelt?: { byggeplassId: string | null; externalCostObjectId: string | null; kortId?: string | null };
   /** Sedelen raden skrives på. Ubrukt når `onOpprett` er satt. */
   sheetId: string;
   onLagreEndring: (belop: number | null, kommentar: string | null) => void;
@@ -536,7 +568,8 @@ export function UtleggRadModal({
   const [kommentar, setKommentar] = useState<string>(eksisterendeRad?.kommentar ?? "");
   const [feil, setFeil] = useState<string | null>(null);
   const [visVelger, setVisVelger] = useState(false);
-  const [arbeider, setArbeider] = useState(false);
+  // o13 pkt. 4: synkron lås + «Behandler bildet …» rundt kvitteringsvalget (ny rad).
+  const { behandler: arbeider, kjor: kjorBildevalg } = useBildeLaas();
 
   // Pending kvittering (kun ny rad) — bilde tas FØR lagring (kamera-primær).
   const [pendingFoto, setPendingFoto] = useState<{
@@ -545,7 +578,40 @@ export function UtleggRadModal({
     filstorrelse?: number;
     gpsLat?: number;
     gpsLng?: number;
+    mimeType?: string;
   } | null>(null);
+
+  // o13 vedtak A (Kenneth 2026-12-05): bildet i «nytt utlegg» på en sedel holdes som utkast pr.
+  // (dag, kort) — X/sveip/avmontering sletter det ikke, neste åpning på samme kort viser det.
+  // Dagen = (bruker, dato), så utkastet følger sedelen når synken gir den ny id.
+  // Bekreft dag (`onOpprett`, ingen sedel ennå) og redigering bruker ikke utkastet.
+  const utkastDag = useMemo(() => {
+    if (!sheetId) return null;
+    const r = hentDatabase()
+      ?.select({ userId: dagsseddelLocal.userId, dato: dagsseddelLocal.dato })
+      .from(dagsseddelLocal)
+      .where(eq(dagsseddelLocal.id, sheetId))
+      .all()[0];
+    return r ?? null;
+  }, [sheetId]);
+  const utkastNokkel = utkastNokkelForVindu({
+    erRedigering,
+    bekreftDag: !!onOpprett,
+    dag: utkastDag,
+    kort: kortFelt,
+  });
+  useEffect(() => {
+    if (!utkastNokkel) return;
+    let aktiv = true;
+    hentUtkastbilde(utkastNokkel)
+      .then((b) => {
+        if (aktiv && b) setPendingFoto((naa) => naa ?? b);
+      })
+      .catch(() => {});
+    return () => {
+      aktiv = false;
+    };
+  }, [utkastNokkel]);
 
   // Ordning: for eksisterende rad er den IMMUTABEL (radens stempel). For ny rad
   // utledes den on-device fra prosjekt + kategori (aldri valgt).
@@ -567,14 +633,26 @@ export function UtleggRadModal({
     [valgtKategoriId],
   );
 
-  async function taKvittering(kilde: "kamera" | "galleri") {
-    setArbeider(true);
-    try {
-      const res = kilde === "kamera" ? await taBilde() : await velgBilde();
+  function taKvittering(kilde: KvitteringKilde) {
+    return kjorBildevalg(async () => {
+      const res = await hentKvittering(kilde, t);
       if (!res) return;
+      const filnavn = `kvittering-${randomUUID()}.${erKvitteringPdf(res.mimeType) ? "pdf" : "jpg"}`;
+      if (utkastNokkel) {
+        // Utkastet erstatter et eldre utkastbilde på samme kort (lagreUtkastbilde sletter det).
+        setPendingFoto(
+          await lagreUtkastbilde(utkastNokkel, utkastDag!, res.uri, {
+            filnavn,
+            filstorrelse: res.filstorrelse,
+            gpsLat: res.gpsLat,
+            gpsLng: res.gpsLng,
+            mimeType: res.mimeType,
+          }),
+        );
+        return;
+      }
       // Erstatt evt. tidligere pending-bilde (rydd den gamle lokale fila).
       if (pendingFoto?.lokalSti) await slettLokaltBilde(pendingFoto.lokalSti);
-      const filnavn = `kvittering-${randomUUID()}.jpg`;
       const lokalSti = await lagreLokaltBilde(res.uri, filnavn);
       setPendingFoto({
         lokalSti,
@@ -582,15 +660,15 @@ export function UtleggRadModal({
         filstorrelse: res.filstorrelse,
         gpsLat: res.gpsLat,
         gpsLng: res.gpsLng,
+        mimeType: res.mimeType,
       });
-    } finally {
-      setArbeider(false);
-    }
+    });
   }
 
   async function lukkOgRyddPending() {
-    // Forkast: rydd pending-bildet så det ikke blir foreldreløst.
-    if (pendingFoto?.lokalSti) await slettLokaltBilde(pendingFoto.lokalSti);
+    // Vedtak A: utkastbildet blir liggende (vises igjen neste gang). Uten utkast (Bekreft dag):
+    // rydd pending-bildet så det ikke blir foreldreløst.
+    if (!utkastNokkel && pendingFoto?.lokalSti) await slettLokaltBilde(pendingFoto.lokalSti);
     onLukk();
   }
 
@@ -645,6 +723,9 @@ export function UtleggRadModal({
 
     // Ny rad: stemple ordning + foertVed ved føring (offline, uten server).
     if (!ordning) return;
+    // Vedtak A: utkastbildet flyttes til raden (vanlig bildemappe), utkastet slettes.
+    const kvittering =
+      utkastNokkel && pendingFoto ? await taUtkastbildeTilRad(utkastNokkel, pendingFoto) : pendingFoto;
     const nytt: NyttUtlegg = {
       id: nyRadId,
       projectId,
@@ -653,9 +734,11 @@ export function UtleggRadModal({
       kommentar: kommentar.trim() || null,
       ordningVedFoering: ordning,
       foertVed: Date.now(),
-      kvittering: pendingFoto,
+      kvittering,
       byggeplassId: kortFelt?.byggeplassId ?? null,
       externalCostObjectId: kortFelt?.externalCostObjectId ?? null,
+      // M8: kortets id når utlegget føres på kortets eget prosjekt; utelatt = regel 3.
+      ...(kortFelt?.kortId && projectId === startProjectId ? { kortId: kortFelt.kortId } : {}),
     };
     if (onOpprett) {
       onOpprett(nytt);
@@ -670,6 +753,8 @@ export function UtleggRadModal({
   const visBelopFelt = ordning ? krevesBelop(ordning) : false;
   const visKamera = ordning ? baeresAvSheetUtlegg(ordning) : false;
 
+  // R33-T: skjemaets Lagre i linja over hvert tekstfelts tastatur (TastaturTekstInput).
+  const tastaturLagre: TastaturLagre | undefined = { onPress: lagre, deaktivert: !!lagreGatetAv || arbeider };
   return (
     <Modal
       visible={true}
@@ -759,11 +844,11 @@ export function UtleggRadModal({
                 <Text className="mb-1 text-sm font-medium text-gray-700">
                   {t("timer.felt.belop")} *
                 </Text>
-                <TextInput
+                <TastaturTekstInput
                   value={belop}
                   onChangeText={setBelop}
                   keyboardType="decimal-pad"
-                  inputAccessoryViewID={TASTATUR_FERDIG_ID}
+                  tastaturLagre={tastaturLagre}
                   placeholder="0,00"
                   className="rounded-lg border border-gray-300 bg-white px-3 py-3 text-lg font-bold text-gray-900"
                 />
@@ -796,13 +881,22 @@ export function UtleggRadModal({
                   </Text>
                   {pendingFoto ? (
                     <View className="relative self-start">
-                      <Image
-                        source={{ uri: pendingFoto.lokalSti }}
-                        className="h-24 w-24 rounded-lg bg-gray-100"
-                      />
+                      {erKvitteringPdf(pendingFoto.mimeType) ? (
+                        <KvitteringPdfIkon
+                          uri={pendingFoto.lokalSti}
+                          className="h-24 w-24"
+                          tilgjengelighetsnavn={t("timer.vedlegg.aapnePdf")}
+                        />
+                      ) : (
+                        <Image
+                          source={{ uri: pendingFoto.lokalSti }}
+                          className="h-24 w-24 rounded-lg bg-gray-100"
+                        />
+                      )}
                       <Pressable
                         onPress={async () => {
-                          if (pendingFoto.lokalSti) await slettLokaltBilde(pendingFoto.lokalSti);
+                          if (utkastNokkel) await fjernUtkastbilde(utkastNokkel);
+                          else if (pendingFoto.lokalSti) await slettLokaltBilde(pendingFoto.lokalSti);
                           setPendingFoto(null);
                         }}
                         hitSlop={8}
@@ -811,6 +905,8 @@ export function UtleggRadModal({
                         <X size={12} color="#ffffff" />
                       </Pressable>
                     </View>
+                  ) : arbeider ? (
+                    <BehandlerBilde />
                   ) : (
                     <View className="flex-row gap-2">
                       <Pressable
@@ -835,6 +931,15 @@ export function UtleggRadModal({
                       >
                         <ImagePlus size={18} color="#1e40af" />
                       </Pressable>
+                      <Pressable
+                        onPress={() => taKvittering("pdf")}
+                        disabled={arbeider}
+                        accessibilityLabel={t("timer.vedlegg.leggTilPdf")}
+                        className="items-center justify-center rounded-lg border border-dashed border-gray-300 bg-white px-4 active:bg-gray-50"
+                        style={{ minHeight: 44 }}
+                      >
+                        <FileText size={18} color="#1e40af" />
+                      </Pressable>
                     </View>
                   )}
                 </View>
@@ -845,9 +950,10 @@ export function UtleggRadModal({
               <Text className="mb-1 text-sm font-medium text-gray-700">
                 {t("timer.felt.kommentar")}
               </Text>
-              <TextInput
+              <TastaturTekstInput
                 value={kommentar}
                 onChangeText={setKommentar}
+                tastaturLagre={tastaturLagre}
                 multiline
                 numberOfLines={3}
                 className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-base text-gray-900"
@@ -878,7 +984,6 @@ export function UtleggRadModal({
               </Text>
             )}
           </TastaturScrollView>
-        <TastaturFerdig />
 
         {visVelger && (
           <UtleggVelgerModal

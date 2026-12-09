@@ -1,5 +1,6 @@
 import { View, Text } from "react-native";
 import { useTranslation } from "react-i18next";
+import { formaterTimer } from "../../lib/tallformat";
 
 interface SummeringsBannerProps {
   totaltimer: number;
@@ -60,17 +61,17 @@ export function SummeringsBanner({
     <View className={`rounded-lg border p-3 ${stil}`}>
       <Text className={`text-sm ${tekstFarge}`}>
         {t("timer.summering", {
-          registrert: totaltimer.toFixed(2),
-          total: normTimer === null ? "?" : normTimer.toFixed(2),
+          registrert: formaterTimer(totaltimer),
+          total: normTimer === null ? "?" : formaterTimer(normTimer),
         })}
         {reiseTimer !== undefined && reiseTimer > 0
-          ? ` · ${t("timer.summeringReise", { reise: reiseTimer.toFixed(2) })}`
+          ? ` · ${t("timer.summeringReise", { reise: formaterTimer(reiseTimer) })}`
           : null}
       </Text>
       {maskinTimer !== undefined && maskinTimer > 0 && (
         <Text className={`mt-0.5 text-xs ${tekstFarge}`}>
           {t("timer.gruppe.maskin", {
-            maskin: maskinTimer.toFixed(2),
+            maskin: formaterTimer(maskinTimer),
           })}
         </Text>
       )}

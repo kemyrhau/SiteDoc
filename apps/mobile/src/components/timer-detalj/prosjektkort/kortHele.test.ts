@@ -591,7 +591,8 @@ describe("kildevakter — kortskjermen", () => {
   const kort = fs.readFileSync(path.join(app, "[id]/kort/[projectId].tsx"), "utf8");
 
   it("knappene vises bare når sedelen er redigerbar", () => {
-    const i = kort.indexOf("{erRedigerbar && !tomt && (");
+    // M2 (S2): kort med attestert linje mister «Endre/Slett jobben».
+    const i = kort.indexOf("{erRedigerbar && !tomt && !kortStengt && (");
     expect(i).toBeGreaterThan(-1);
     const blokk = kort.slice(i, kort.indexOf("</ScrollView>", i));
     expect(blokk).toContain('t("timer.kort.endre")');

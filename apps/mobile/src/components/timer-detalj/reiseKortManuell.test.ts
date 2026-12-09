@@ -34,7 +34,7 @@ const MIN_REGEL = {
 } as const;
 const KM_REGEL = { ...MIN_REGEL, reiseTerskelEnhet: "km", reiseTerskelM: 30000 } as const;
 
-/** Som mobilens `useManuellReise`: ingen `tillatUtenKjoretid`, ingen `tillatDeling`. */
+/** Som mobilens `useManuellReise`: `tillatUtenKjoretid` (funn 6, som web), ingen `tillatDeling`. */
 function mobilKort(oppmote: OppmoteResultat, valg: ReiseKortManuellValg = TOMT_MANUELL_VALG, over: Partial<ReiseKortInput> = {}) {
   return løsReiseKort({
     retning: "tur",
@@ -49,6 +49,7 @@ function mobilKort(oppmote: OppmoteResultat, valg: ReiseKortManuellValg = TOMT_M
     resolverLonnsartId: "lr",
     standardLonnsartId: "l1",
     ...manuellReiseInput(oppmote, valg),
+    tillatUtenKjoretid: true,
     ...over,
   });
 }
@@ -112,15 +113,70 @@ describe("O22 — mobil reise-kort uten oppmøtested (offline, manuell modus)", 
     expect(reiseKortKanLagre({ resultat: ok, kontorKonflikt: false, aktivitetId: null })).toBe(false);
   });
 
-  it("regresjon: med valgt oppmøtested er reisen uendret, og arbeiderens tider blandes ikke inn", () => {
-    expect(manuellReiseInput(FAST, { startTid: "05:00", sluttTid: "05:10", kategoriValg: "reisetid" })).toEqual({});
-    const r = mobilKort(FAST, { startTid: "05:00", sluttTid: "05:10", kategoriValg: "reisetid" });
+  // Omskrevet med hjemmel (Kenneth 2026-12-07, «Det skal være mulig å endre reisetiden til
+  // forskjellige varianter etter brukerens eget behov»; ORDRE «RETT HULLENE» pkt 1): før sa
+  // vakten at arbeiderens tider ble forkastet med valgt oppmøtested — det var låsen.
+  it("med valgt oppmøtested: uten valg er forslaget uendret (kjøretid og terskel)", () => {
+    const r = mobilKort(FAST);
     expect(r).toMatchObject({ fraTid: "06:15", tilTid: "07:00", kjoretidMin: 45, sperre: null });
     expect(erUtenOppmote(r)).toBe(false);
   });
 
-  it("regresjon: mangler kjøretid med valgt sted sperrer fortsatt på mobil (manglerKjoretid)", () => {
-    expect(mobilKort(FAST, TOMT_MANUELL_VALG, { byggeplassId: "b2" }).sperre).toBe("manglerKjoretid");
+  it("🔴 funn 1: med valgt oppmøtested går arbeiderens tid og føringsvalg foran forslaget", () => {
+    expect(manuellReiseInput(FAST, { startTid: "05:00", sluttTid: "05:10", kategoriValg: "reisetid" })).toEqual({
+      startTid: "05:00",
+      sluttTid: "05:10",
+      kategoriValg: "reisetid",
+    });
+    const r = mobilKort(FAST, { startTid: "06:30", sluttTid: "07:00", kategoriValg: null });
+    expect(r).toMatchObject({ fraTid: "06:30", tilTid: "07:00", kjoretidMin: 45, sperre: null });
+    expect(erUtenOppmote(r)).toBe(false);
+  });
+
+  it("🔴 funn 1: under terskel kan føres som reisetid likevel (kategoriValg)", () => {
+    const kort = (k: ReiseKortManuellValg["kategoriValg"]) =>
+      løsReiseKort({
+        retning: "tur",
+        oppmote: FAST,
+        dagStart: "07:00",
+        dagSlutt: "15:00",
+        byggeplassId: "b1",
+        kjoretidFor: () => 4,
+        avstandFor: () => 2000,
+        regel: { ...MIN_REGEL },
+        grensepunkter: [],
+        resolverLonnsartId: "lr",
+        standardLonnsartId: "l1",
+        ...manuellReiseInput(FAST, { ...TOMT_MANUELL_VALG, kategoriValg: k }),
+      });
+    expect(kort(null).klassifisering).toMatchObject({ kategori: "arbeidstid", regelKategori: "arbeidstid" });
+    expect(kort("reisetid").klassifisering).toMatchObject({ kategori: "reisetid", regelKategori: "arbeidstid" });
+    expect(kort("reisetid").spor?.erReise).toBe(true);
+  });
+
+  // Omskrevet med hjemmel (Kenneth 2026-12-07, «Reise kan ikke sendes. Se bilde.», funn 6): mobil følger web
+  // (O12 pkt 14) — mangler kjøretiden eller byggeplassen, skriver arbeideren tiden selv. Var: `manglerKjoretid`.
+  it("🔴 funn 6: mangler kjøretid — ingen sperre, arbeideren skriver Start og kan lagre", () => {
+    const uten = mobilKort(FAST, TOMT_MANUELL_VALG, { byggeplassId: "b2" });
+    expect(uten.sperre).toBeNull();
+    expect(uten.utenKjoretid).toBe("mangler");
+    expect(uten.tilTid).toBe("07:00");
+    expect(kan(uten)).toBe(false);
+    const med = mobilKort(FAST, { ...TOMT_MANUELL_VALG, startTid: "06:00" }, { byggeplassId: "b2" });
+    expect(med).toMatchObject({ fraTid: "06:00", tilTid: "07:00", timer: 1, sperre: null });
+    expect(kan(med)).toBe(true);
+  });
+
+  it("🔴 funn 6: kortet uten byggeplass («Ingen byggeplass») kan føre reise med egne tider", () => {
+    const r = mobilKort(FAST, { ...TOMT_MANUELL_VALG, startTid: "06:30" }, { byggeplassId: null });
+    expect(r.utenKjoretid).toBe("utenByggeplass");
+    expect(r).toMatchObject({ fraTid: "06:30", tilTid: "07:00", sperre: null });
+    expect(kan(r)).toBe(true);
+  });
+
+  it("🔴 funn 6: hooken sender tillatUtenKjoretid som web (kildevakt)", () => {
+    expect(les("useManuellReise.ts")).toContain("tillatUtenKjoretid: true,");
+    expect(les("ReiseKort.tsx")).toContain('"timer.reiseKort.utenByggeplass" : "timer.reiseKort.utenKjoretid"');
   });
 });
 
@@ -153,6 +209,9 @@ describe("O22 — kortet og hooken (kildevakt)", () => {
   it("raden går til onLagre, og DagSeksjon skriver den lokalt", () => {
     expect(KORT).toContain("const rad = reiseKortRad(");
     const DAG = les("prosjektkort/DagSeksjon.tsx").replace(/\s+/g, " ");
-    expect(DAG).toMatch(/onLagre=\{\(l\) => \{ leggTilTimerRad\( db\(\),/);
+    // Endret av vedtak Kenneth 2026-12-08 (reise under terskel): lagringen går via `lagreReise`
+    // (kantflytt for arbeidstid-reisen), som skriver raden lokalt med `leggTilTimerRad`.
+    expect(DAG).toContain("onLagre={(l) => lagreReise(l, null)}");
+    expect(DAG).toMatch(/function lagreReise\([\s\S]*leggTilTimerRad\( db\(\),/);
   });
 });

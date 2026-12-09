@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<title>Skisser — B126 én rad pr. dag</title>
+<!--
+  FORSLAG (Fabel 2026-12-06, web-timeforing/8-apne-sporsmal.md § 8.32, B126), ikke bygget. Kilde for b126-en-rad-pr-dag.png.
+  Tegnet med Chrome uten vindu: --headless --screenshot --window-size=1840,<høyde> --force-device-scale-factor=2.
+  «I dag» er tegnet etter koden (develop @ 630f0cae): «Bare oversiktsrader» på; en dag med to kort får dagsrad + én jobbrad pr. kort
+  (AttesteringTabell.tsx:1044, 1093-1120); dagsraden med flere kort har ingen pil og åpner ingenting (AT:1071); avviksmerkene står
+  på dagsraden bare ved ett kort (AT:1054); tillegg, vare og utlegg har ingen oppsummering på dagsraden (AT:1086-1088). Ikke skjermbilde.
+  Navn, prosjekter og timer er EKSEMPLER. Uke 49 = 30.11.–06.12.2026. Hver dag: jobben på 2301 Skolen + reisen i eget kort (reise uten prosjekt).
+-->
+<style>
+  :root { --kant:#e5e7eb; --tekst:#111827; --demp:#6b7280; --primar:#1e40af; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#e5e7eb; color:var(--tekst); font:14px/20px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing:antialiased; width:1840px; }
+  .ark { width:1840px; padding:18px 20px 22px; }
+  .rad { display:flex; gap:20px; align-items:flex-start; }
+  .panel { width:890px; flex:none; background:#f9fafb; border:1px solid #d1d5db; border-radius:10px; padding:12px 14px 14px; position:relative; }
+  .hode { display:flex; align-items:center; gap:12px; margin-bottom:10px; }
+  .nr { background:#4b5563; color:#fff; font-weight:800; font-size:14px; padding:5px 12px; border-radius:999px; }
+  .nr.ja { background:#047857; }
+  .tittel { font-size:19px; font-weight:700; }
+  .valg { font-size:12.5px; color:#374151; margin-bottom:8px; display:flex; align-items:center; gap:6px; }
+  .cb { display:inline-block; width:13px; height:13px; border:1.5px solid #9ca3af; border-radius:3px; background:#fff; flex:none; vertical-align:middle; }
+  .cb.pa { background:var(--primar); border-color:var(--primar); position:relative; }
+  .cb.pa::after { content:"✓"; color:#fff; font-size:10px; position:absolute; left:1px; top:-4px; }
+  .t { background:#fff; border:1px solid var(--kant); border-radius:8px; overflow:visible; }
+  .uke { background:#1e3a8a; color:#fff; font-weight:600; padding:7px 10px; display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; border-radius:8px 8px 0 0; }
+  .uke .lys { color:#bfdbfe; font-weight:400; }
+  .uke .cb { border-color:#93c5fd; background:transparent; }
+  .hd, .d { display:grid; grid-template-columns:44px 80px 128px 164px 44px 46px 50px 48px 56px 120px 80px; align-items:center; }
+  .hd { font-size:11.5px; color:var(--demp); font-weight:600; border-bottom:1px solid var(--kant); background:#f9fafb; }
+  .hd > div { padding:4px 5px; }
+  .d { border-bottom:1px solid var(--kant); min-height:34px; font-size:13px; }
+  .d > div { padding:4px 5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .d .n { text-align:right; font-variant-numeric:tabular-nums; }
+  .d.dag { background:#eff6ff; font-weight:600; }
+  .d.jobb { background:#fff; font-weight:400; }
+  .d.jobb > div:nth-child(3) { padding-left:16px; }
+  .d.jobb > div:first-child { border-left:4px solid #60a5fa; align-self:stretch; display:flex; align-items:center; }
+  .d.jobb.k2 > div:first-child { border-left-color:#f59e0b; }
+  .d.ring { outline:2px solid #f87171; outline-offset:-2px; }
+  .pil { color:#374151; font-size:11px; margin-left:3px; }
+  .kap { display:inline-flex; border-radius:999px; font-size:11px; font-weight:600; padding:0 7px; line-height:18px; margin-right:3px; }
+  .kap.gul { background:#fef3c7; border:1px solid #fcd34d; color:#92400e; }
+  .kap.gra { background:#f3f4f6; border:1px solid #d1d5db; color:#374151; }
+  .kap.bla { background:#e0e7ff; border:1px solid #c7d2fe; color:#3730a3; }
+  .knapp { display:inline-flex; align-items:center; height:22px; border-radius:5px; background:var(--primar); color:#fff; font-size:11.5px; font-weight:600; padding:0 8px; }
+  .hover { position:absolute; background:#111827; color:#f9fafb; font-size:12px; line-height:17px; border-radius:6px; padding:7px 10px; box-shadow:0 4px 12px rgba(0,0,0,.25); z-index:5; white-space:nowrap; font-weight:400; }
+  .hover b { font-weight:700; color:#fff; }
+  .hover .pil-ned { position:absolute; left:92px; top:-6px; width:12px; height:12px; background:#111827; transform:rotate(45deg); }
+  .mark { outline:2px dashed #047857; outline-offset:1px; border-radius:3px; }
+  .note { margin-top:10px; font-size:13px; color:#374151; line-height:19px; }
+</style>
+</head>
+<body>
+<div class="ark">
+  <div class="rad">
+    <!-- I DAG -->
+    <div class="panel">
+      <div class="hode"><span class="nr">I DAG</span><span class="tittel">Tre rader pr. dag når reisen står i eget kort</span></div>
+      <div class="valg"><span class="cb pa"></span>Bare oversiktsrader (standard) · «Etter ansatt» · «Venter»</div>
+      <div class="t">
+        <div class="uke"><span class="cb"></span><span>Ola Nordmann (1001)</span><span class="lys">Uke 49</span><span>37,5 av 37,5 t</span><span class="lys">Ordinært 37,5 t · Reise 10,0 t</span></div>
+        <div class="hd"><div></div><div>Dato</div><div>Prosjekt</div><div>Betegnelse</div><div class="n">Timer</div><div class="n">Reise</div><div class="n">Overtid</div><div class="n">Mask.t</div><div>Vare</div><div>Avvik</div><div></div></div>
+        <!-- 5 dager, hver: dagsrad + 2 jobbrader -->
+        <div class="d dag ring"><div><span class="cb"></span></div><div>ma. 30.11.</div><div>1 jobb · 1 reise</div><div><span class="kap bla">Timelønn 7,5</span></div><div class="n">9,5</div><div class="n">2,0</div><div class="n"></div><div class="n">3,0</div><div></div><div></div><div><span class="knapp">Attester</span></div></div>
+        <div class="d jobb ring"><div><span class="cb"></span><span class="pil">▸</span></div><div></div><div>2301 Skolen</div><div>Timelønn · Kost</div><div class="n">7,5</div><div class="n"></div><div class="n"></div><div class="n">3,0</div><div>2 varer</div><div></div><div></div></div>
+        <div class="d jobb k2 ring"><div><span class="cb"></span><span class="pil">▸</span></div><div></div><div>Reise uten prosjekt</div><div>Reise</div><div class="n">2,0</div><div class="n">2,0</div><div class="n"></div><div class="n"></div><div></div><div><span class="kap gul">Reise under terskel</span></div><div></div></div>
+        <div class="d dag"><div><span class="cb"></span></div><div>ti. 01.12.</div><div>1 jobb · 1 reise</div><div><span class="kap bla">Timelønn 7,5</span></div><div class="n">9,5</div><div class="n">2,0</div><div class="n"></div><div class="n"></div><div></div><div></div><div><span class="knapp">Attester</span></div></div>
+        <div class="d jobb"><div><span class="cb"></span><span class="pil">▸</span></div><div></div><div>2301 Skolen</div><div>Timelønn</div><div class="n">7,5</div><div class="n"></div><div class="n"></div><div class="n"></div><div></div><div></div><div></div></div>
+        <div class="d jobb k2"><div><span class="cb"></span><span class="pil">▸</span></div><div></div><div>Reise uten prosjekt</div><div>Reise</div><div class="n">2,0</div><div class="n">2,0</div><div class="n"></div><div class="n"></div><div></div><div></div><div></div></div>
+        <div class="d dag"><div><span class="cb"></span></div><div>on. 02.12.</div><div>1 jobb · 1 reise</div><div><span class="kap bla">Timelønn 7,5</span></div><div class="n">9,5</div><div class="n">2,0</div><div class="n"></div><div class="n"></div><div></div><div></div><div><span class="knapp">Attester</span></div></div>
+        <div class="d jobb"><div><span class="cb"></span><span class="pil">▸</span></div><div></div><div>2301 Skolen</div><div>Timelønn</div><div class="n">7,5</div><div class="n"></div><div class="n"></div><div class="n"></div><div></div><div></div><div></div></div>
+        <div class="d jobb k2"><div><span class="cb"></span><span class="pil">▸</span></div><div></div><div>Reise uten prosjekt</div><div>Reise</div><div class="n">2,0</div><div class="n">2,0</div><div class="n"></div><div class="n"></div><div></div><div></div><div></div></div>
+        <div class="d dag"><div><span class="cb"></span></div><div>to. 03.12.</div><div>1 jobb · 1 reise</div><div><span class="kap bla">Timelønn 7,5</span></div><div class="n">9,5</div><div class="n">2,0</div><div class="n"></div><div class="n"></div><div></div><div></div><div><span class="knapp">Attester</span></div></div>
+        <div class="d jobb"><div><span class="cb"></span><span class="pil">▸</span></div><div></div><div>2301 Skolen</div><div>Timelønn</div><div class="n">7,5</div><div class="n"></div><div class="n"></div><div class="n"></div><div></div><div></div><div></div></div>
+        <div class="d jobb k2"><div><span class="cb"></span><span class="pil">▸</span></div><div></div><div>Reise uten prosjekt</div><div>Reise</div><div class="n">2,0</div><div class="n">2,0</div><div class="n"></div><div class="n"></div><div></div><div></div><div></div></div>
+        <div class="d dag"><div><span class="cb"></span></div><div>fr. 04.12.</div><div>1 jobb · 1 reise</div><div><span class="kap bla">Timelønn 7,5</span></div><div class="n">9,5</div><div class="n">2,0</div><div class="n"></div><div class="n"></div><div></div><div></div><div><span class="knapp">Attester</span></div></div>
+        <div class="d jobb"><div><span class="cb"></span><span class="pil">▸</span></div><div></div><div>2301 Skolen</div><div>Timelønn</div><div class="n">7,5</div><div class="n"></div><div class="n"></div><div class="n"></div><div></div><div></div><div></div></div>
+        <div class="d jobb k2"><div><span class="cb"></span><span class="pil">▸</span></div><div></div><div>Reise uten prosjekt</div><div>Reise</div><div class="n">2,0</div><div class="n">2,0</div><div class="n"></div><div class="n"></div><div></div><div></div><div></div></div>
+      </div>
+      <div class="note">16 rader for én ansatt-uke. Rødt omriss: én dag = dagsrad + to jobbrader. Dagsraden har ingen pil og åpner ingenting. Avviket «Reise under terskel» står bare på jobbraden, og Kost, varene og maskinen vises ikke på dagsraden.</div>
+    </div>
+    <!-- SVARER DU JA -->
+    <div class="panel">
+      <div class="hode"><span class="nr ja">SVARER DU JA</span><span class="tittel">Én rad pr. dag, lukket — åpnes med ▸</span></div>
+      <div class="valg"><span class="cb pa"></span>Bare oversiktsrader (standard) · «Etter ansatt» · «Venter»</div>
+      <div class="t">
+        <div class="uke"><span class="cb"></span><span>Ola Nordmann (1001)</span><span class="lys">Uke 49</span><span>37,5 av 37,5 t</span><span class="lys">Ordinært 37,5 t · Reise 10,0 t</span></div>
+        <div class="hd"><div></div><div>Dato</div><div>Prosjekt</div><div>Betegnelse</div><div class="n">Timer</div><div class="n">Reise</div><div class="n">Overtid</div><div class="n">Mask.t</div><div>Vare</div><div>Avvik</div><div></div></div>
+        <div class="d dag"><div><span class="cb"></span><span class="pil">▸</span></div><div>ma. 30.11.</div><div>1 jobb · 1 reise</div><div><span class="kap bla">Timelønn 7,5</span><span class="kap gra">Kost</span></div><div class="n">9,5</div><div class="n"><span class="mark">2,0</span></div><div class="n"></div><div class="n">3,0</div><div>2 varer</div><div><span class="kap gul">Reise under terskel</span></div><div><span class="knapp">Attester</span></div></div>
+        <div class="d dag"><div><span class="cb"></span><span class="pil">▸</span></div><div>ti. 01.12.</div><div>1 jobb · 1 reise</div><div><span class="kap bla">Timelønn 7,5</span></div><div class="n">9,5</div><div class="n">2,0</div><div class="n"></div><div class="n"></div><div></div><div></div><div><span class="knapp">Attester</span></div></div>
+        <div class="d dag"><div><span class="cb"></span><span class="pil">▸</span></div><div>on. 02.12.</div><div>1 jobb · 1 reise</div><div><span class="kap bla">Timelønn 7,5</span></div><div class="n">9,5</div><div class="n">2,0</div><div class="n"></div><div class="n"></div><div></div><div></div><div><span class="knapp">Attester</span></div></div>
+        <div class="d dag"><div><span class="cb"></span><span class="pil">▾</span></div><div>to. 03.12.</div><div>1 jobb · 1 reise</div><div><span class="kap bla">Timelønn 7,5</span></div><div class="n">9,5</div><div class="n">2,0</div><div class="n"></div><div class="n"></div><div></div><div></div><div><span class="knapp">Attester</span></div></div>
+        <div class="d jobb"><div><span class="cb"></span><span class="pil">▸</span></div><div></div><div>2301 Skolen</div><div>Timelønn</div><div class="n">7,5</div><div class="n"></div><div class="n"></div><div class="n"></div><div></div><div></div><div></div></div>
+        <div class="d jobb k2"><div><span class="cb"></span><span class="pil">▸</span></div><div></div><div>Reise uten prosjekt</div><div>Reise</div><div class="n">2,0</div><div class="n">2,0</div><div class="n"></div><div class="n"></div><div></div><div></div><div></div></div>
+        <div class="d dag"><div><span class="cb"></span><span class="pil">▸</span></div><div>fr. 04.12.</div><div>1 jobb · 1 reise</div><div><span class="kap bla">Timelønn 7,5</span></div><div class="n">9,5</div><div class="n">2,0</div><div class="n"></div><div class="n"></div><div></div><div></div><div><span class="knapp">Attester</span></div></div>
+      </div>
+      <div class="hover" style="left:400px; top:184px;"><b>Reise mandag 30.11.</b><br>Reise ut 06:30–07:30 · 1,0 t · til 2301 Skolen<br>Reise retur 15:30–16:30 · 1,0 t · uten prosjekt<br>Reise under terskel: reisen er kortere enn firmaets terskel<span class="pil-ned"></span></div>
+      <div class="note">6 rader for én ansatt-uke (torsdag er åpnet: +2). Mandag er lukket: avviket, Kost, maskintimene og «2 varer» står på dagsraden, og hover på hver del sier mer (grønn stiplet = hoveren som vises). Åpnet dag ser ut som i dag, og pennen i panelet retter som før.</div>
+    </div>
+  </div>
+</div>
+<script>document.title = "h=" + document.documentElement.scrollHeight;</script>
+</body>
+</html>

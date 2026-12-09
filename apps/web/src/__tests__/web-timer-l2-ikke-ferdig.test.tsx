@@ -147,10 +147,12 @@ describe("§ 8.22 L2 — «Send dagen»", () => {
     expect(h.kall).toContain("timer.dagsseddel.send");
   });
 
-  it("vakt dagskort-modus: sendes uten beskrivelse som før", () => {
+  // Kenneth 2026-12-06: «Web og server krever ikke beskrivelse i dagskort-modus, mens telefonen
+  // gjør det. -> krev beskrivelse». Den gamle vakten («sendes uten beskrivelse som før») er snudd.
+  it("dagskort-modus: sperres også uten beskrivelse (Kenneth 2026-12-06)", () => {
     vis({ modus: "dagskort" });
     fireEvent.click(sendKnapp());
-    expect(h.kall).toContain("timer.dagsseddel.send");
+    expect(h.kall).not.toContain("timer.dagsseddel.send");
   });
 });
 

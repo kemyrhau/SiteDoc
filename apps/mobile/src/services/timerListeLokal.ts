@@ -1,4 +1,5 @@
 import { and, desc, eq, gte, lte } from "drizzle-orm";
+import { dagssumFraMinutter } from "@sitedoc/shared";
 import { hentDatabase } from "../db/database";
 import {
   dagsseddelLocal,
@@ -43,7 +44,7 @@ export function lesDagssedlerLokalt(
 
   const rader = sedler.map((s) => {
     const timer = db
-      .select({ timer: sheetTimerLocal.timer })
+      .select({ timer: sheetTimerLocal.timer, fraTid: sheetTimerLocal.fraTid, tilTid: sheetTimerLocal.tilTid, pauseMin: sheetTimerLocal.pauseMin })
       .from(sheetTimerLocal)
       .where(eq(sheetTimerLocal.dagsseddelId, s.id))
       .all();
@@ -65,7 +66,8 @@ export function lesDagssedlerLokalt(
       status: s.status,
       syncStatus: s.syncStatus,
       beskrivelse: s.beskrivelse,
-      totaltimer: timer.reduce((acc, t) => acc + t.timer, 0),
+      // Dagssum fra minutter (Kenneth 2026-12-08): lista viser det dagen viser (7,50, ikke 7,49).
+      totaltimer: dagssumFraMinutter(timer),
       antallRader: timer.length,
       harInnhold: timer.length > 0 || antallTillegg > 0 || antallMaskin > 0,
     };
@@ -129,11 +131,11 @@ export function lesUkeTotalLokalt(
   let totalt = 0;
   for (const s of sedler) {
     const timer = db
-      .select({ timer: sheetTimerLocal.timer })
+      .select({ timer: sheetTimerLocal.timer, fraTid: sheetTimerLocal.fraTid, tilTid: sheetTimerLocal.tilTid, pauseMin: sheetTimerLocal.pauseMin })
       .from(sheetTimerLocal)
       .where(eq(sheetTimerLocal.dagsseddelId, s.id))
       .all();
-    totalt += timer.reduce((acc, t) => acc + t.timer, 0);
+    totalt += dagssumFraMinutter(timer);
   }
   return { totalt, antall: sedler.length, ukeNr };
 }

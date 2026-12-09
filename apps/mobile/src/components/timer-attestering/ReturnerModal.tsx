@@ -8,14 +8,15 @@ import { trpc } from "../../lib/trpc";
 
 /**
  * Returner-modal — speil av webs ReturnerDialog.
- * Kommentar er obligatorisk. Ved suksess: invalider relevant cache + lukk.
+ * R33-L del B: en retur gjelder alltid hele dagen (`returner`) — også attesterte linjer åpnes,
+ * så modalen har ingen avkryssing. Kommentar er obligatorisk. Ved suksess: invalider cache + lukk.
  */
 export function ReturnerModal({
-  radIder,
+  sheetId,
   onLukket,
   onLukk,
 }: {
-  radIder: { timerIder: string[]; tilleggIder: string[]; maskinIder: string[] };
+  sheetId: string;
   /** Kalles ved vellykket retur — typisk for å navigere tilbake. */
   onLukket: () => void;
   onLukk: () => void;
@@ -25,7 +26,7 @@ export function ReturnerModal({
   const [kommentar, setKommentar] = useState("");
   const [feil, setFeil] = useState<string | null>(null);
 
-  const returner = trpc.timer.dagsseddel.returnerRader.useMutation({
+  const returner = trpc.timer.dagsseddel.returner.useMutation({
     onSuccess: () => {
       void utils.timer.dagsseddel.hentForAttestering.invalidate();
       void utils.timer.dagsseddel.hentTilAttesteringFirma.invalidate();
@@ -40,11 +41,8 @@ export function ReturnerModal({
       setFeil(t("timer.attestering.kommentarPaakrevd"));
       return;
     }
-    returner.mutate({ radIder, kommentar: kommentar.trim() });
+    returner.mutate({ id: sheetId, kommentar: kommentar.trim() });
   }
-
-  const antall =
-    radIder.timerIder.length + radIder.tilleggIder.length + radIder.maskinIder.length;
 
   return (
     <Modal
@@ -65,10 +63,7 @@ export function ReturnerModal({
 
         <View className="gap-4 p-4">
           <Text className="text-sm text-gray-600">
-            {t("timer.attestering.returnerBeskrivelse")}
-          </Text>
-          <Text className="text-sm font-medium text-gray-800">
-            {t("timer.attestering.radValg.returnererAntall", { antall })}
+            {t("timer.attestering.returnerDagBeskrivelse")}
           </Text>
 
           <View>
@@ -109,7 +104,7 @@ export function ReturnerModal({
               <Text className="text-base font-semibold text-white">
                 {returner.isPending
                   ? t("handling.lagrer")
-                  : t("timer.attestering.returner")}
+                  : t("timer.attestering.returnerDag")}
               </Text>
             </Pressable>
           </View>

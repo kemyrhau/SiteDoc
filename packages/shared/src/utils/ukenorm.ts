@@ -2,14 +2,19 @@
 //  Ukenorm — avledet, ALDRI lagret verdi (ORDRE 2 STEG 1, designnotat § D1).
 //
 //  37,5 t (vinter) / 40 t (sommer) forekommer ALDRI som literal. Ukenormen er
-//  emergent: summen av EFFEKTIV dagsnorm for ukens arbeidsdager (man–fre).
-//  Sesong, halvdager og helligdager virker automatisk fordi de allerede bor i
-//  ArbeidstidsKalender og reflekteres i dagsnorm-oppslaget.
+//  emergent: summen av DAGENS NORM for ukens arbeidsdager (man–fre). Helligdag
+//  og firma-fri på en hverdag gir 0, halvdag timene på kalenderraden (B86), så
+//  ukenormen kan bare synke — regelen bor i `dagNorm.ts`, og serverens injektor
+//  leser `hentEffektivArbeidstid(...).dagensNorm`.
+//  🔴 Lørdag og søndag legges ALDRI til ukenormen, heller ikke når firmaet har
+//  gjort dem til arbeidsdag (Kenneth 2026-12-06: «nei. en uke kan ikke øke. men
+//  lørdag og søndag kan regnes som vanlig dag dersom en eller to hverdag ikke er
+//  arbeidet»). Helgenormen virker bare på dagen; ordinære helgetimer teller i
+//  ukesummen og fyller ukenormen.
 //
 //  Dagsnorm-oppslaget er en INJISERT avhengighet — samme regnestykke, to
 //  datakilder:
-//    · server: hentEffektivArbeidstid(orgId, dato).dagsnorm
-//    · mobil:  hentEffektivArbeidstidLokal(orgId, dato).dagsnorm
+//    · server: hentEffektivArbeidstid(orgId, dato).dagensNorm (eneste kaller i dag)
 //  Injektoren fanger organizationId i en closure og returnerer den effektive
 //  normen for datoen (0 for helligdag/firma_fri, redusert for halvdag). Denne
 //  funksjonen er ren aritmetikk over de per-dag-verdiene — ingen regel-kunnskap,
@@ -28,7 +33,7 @@ export interface UkenormDag {
 }
 
 export interface UkenormResultat {
-  /** Ukenorm i timer = Σ dagsnorm for arbeidsdagene (man–fre). */
+  /** Ukenorm i timer = Σ dagens norm for arbeidsdagene (man–fre). */
   norm: number;
   /** Per-dag-nedbryting for de fem arbeidsdagene (transparens i UI). */
   perDag: UkenormDag[];
@@ -59,8 +64,8 @@ function leggTilDager(isoDato: string, n: number): string {
 }
 
 /**
- * Beregn ukenorm fra ukestart (mandag, YYYY-MM-DD) ved å summere effektiv
- * dagsnorm for man–fre via det injiserte oppslaget.
+ * Beregn ukenorm fra ukestart (mandag, YYYY-MM-DD) ved å summere dagens norm
+ * for man–fre via det injiserte oppslaget.
  *
  * @param ukestart      Mandagens ISO-dato (YYYY-MM-DD).
  * @param hentDagsnorm  Injisert: dato (YYYY-MM-DD) → effektiv dagsnorm i timer.

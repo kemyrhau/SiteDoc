@@ -54,7 +54,7 @@ describe("bevarOriginalUrl — ikke-destruktiv annotering", () => {
 });
 
 // Godkjent-lås (Kenneth-vedtak 2026-10-21): server avviser vedlegg-endring på en avsluttet
-// rapport. Sammenligningen er på id+filnavn, så ren URL-resignering ikke slår ut som endring.
+// rapport. Sammenligningen er på id+filnavn+lag, så ren URL-resignering ikke slår ut som endring.
 describe("vedleggEndret — identitet/filnavn, ikke URL-signatur", () => {
   const v = (id: string, filnavn: string, url: string) => ({ id, filnavn, url, type: "bilde" });
 
@@ -94,6 +94,20 @@ describe("vedleggEndret — identitet/filnavn, ikke URL-signatur", () => {
     const før = { verdi: [{ _radId: "r1", felter: { b: { vedlegg: [v("9", "r.jpg", "/u/r")] } } }] };
     const etter = { verdi: [{ _radId: "r1", felter: { b: { vedlegg: [v("9", "annotert_r.jpg", "/u/r2")] } } }] };
     expect(vedleggEndret(før, etter)).toBe(true);
+  });
+
+  // A6 (én fil pr. annotert bilde): annotering bytter verken fil eller filnavn — bare laget.
+  const lag = (x: number) => ({ fabricVersion: "5.3.0", bredde: 400, hoyde: 300, objekter: [{ type: "circle", left: x }] });
+  const medLag = (l: unknown) => [{ ...v("1", "foto.jpg", "/uploads/privat/o.jpg"), originalUrl: "/uploads/privat/o.jpg", annotering: l }];
+  it("🔴 endret lag uten nytt filnavn ER en endring (ny modell)", () => {
+    expect(vedleggEndret(medLag(lag(10)), medLag(lag(20)))).toBe(true);
+  });
+  it("🔴 lag lagt til et uannotert foto ER en endring", () => {
+    expect(vedleggEndret([v("1", "foto.jpg", "/uploads/privat/o.jpg")], medLag(lag(10)))).toBe(true);
+  });
+  it("samme lag med annen nøkkelrekkefølge (jsonb) er IKKE en endring", () => {
+    const omstokket = { objekter: [{ left: 10, type: "circle" }], hoyde: 300, bredde: 400, fabricVersion: "5.3.0" };
+    expect(vedleggEndret(medLag(lag(10)), medLag(omstokket))).toBe(false);
   });
 });
 

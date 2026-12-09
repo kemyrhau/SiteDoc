@@ -504,12 +504,14 @@ describe("T5 — server-skriveveier fyller kort_id (reise i jobbens kort, w12)",
   it("syncBatch: timer, tillegg, maskin og utlegg uten kort-id får kort-id; reise jobbens (w12)", async () => {
     const clientUuid = randomUUID();
     const reiseId = randomUUID();
+    const jobbId = randomUUID();
     const svar = await sync(
       syncSedel(clientUuid, nyDato(), [
         syncTimer(reiseId, "06:00", "07:00", 1, { lonnsartId: REISE }),
-        syncTimer(randomUUID(), "07:00", "11:00", 4),
+        syncTimer(jobbId, "07:00", "11:00", 4),
       ], {
-        tillegg: [{ id: randomUUID(), projectId: P1, tilleggId: TILLEGG, antall: 1 }],
+        // Kenneth 2026-12-06 («kost -> ingen timerad -> skal ikke være lov»): nytt tillegg fra køen står på en timerad.
+        tillegg: [{ id: randomUUID(), projectId: P1, tilleggId: TILLEGG, antall: 1, sheetTimerId: jobbId }],
         maskiner: [{ id: randomUUID(), projectId: P1, vehicleId: MASKIN, timer: 2 }],
         utlegg: [
           {
@@ -528,8 +530,10 @@ describe("T5 — server-skriveveier fyller kort_id (reise i jobbens kort, w12)",
 
   it("vareforbruk.opprett med sedel: varen får kort-id", async () => {
     const sid = await nySedel();
-    await raTimer(sid);
-    const v = await vare().opprett({ projectId: P1, dato: "2026-10-01", vareId: VARE, antall: 3, dagsseddelId: sid });
+    const t = await raTimer(sid);
+    // Vare står på en timerad (Kenneth 2026-12-06 «nei»; avvisningen uten timerad måles i
+    // `dagskort-beskrivelse-vare.integration.test.ts` — fila her ligger nær rate-grensen 100/min).
+    const v = await vare().opprett({ projectId: P1, dato: "2026-10-01", vareId: VARE, antall: 3, dagsseddelId: sid, sheetTimerId: t });
     const lagret = await prismaVarelager.vareforbruk.findUniqueOrThrow({ where: { id: v.id } });
     expect(lagret.kortId).not.toBeNull();
   });
@@ -1153,9 +1157,12 @@ describe("§ 8.22 — reisen flyttes bare når prosjekt, byggeplass eller underp
     const uten = await arbeid(sid, "07:00", "09:00"); // gammel regel: reisen til «Uten»
     expect(uten.kortId).not.toBe(jobbE.kortId);
     expect(await kort(ut)).toBe(jobbE.kortId);
-    await dag().tilfoyTilleggRad({ sheetId: sid, projectId: P1, tilleggId: TILLEGG, antall: 1, sheetTimerId: jobbE.id });
+    // Tillegget står på en timerad som blir stående (Kenneth 2026-12-06: «kost -> ingen timerad -> skal
+    // ikke være lov» — jobben med tillegg slettes ikke uten svar), som varen under.
+    await dag().tilfoyTilleggRad({ sheetId: sid, projectId: P1, tilleggId: TILLEGG, antall: 1, sheetTimerId: uten.id });
     expect(await kort(ut)).toBe(jobbE.kortId);
-    await vare().opprett({ projectId: P1, dato: "2026-10-01", vareId: VARE, antall: 1, dagsseddelId: sid });
+    // Varen står på en timerad (Kenneth 2026-12-06 «nei»), ikke på jobben som slettes under.
+    await vare().opprett({ projectId: P1, dato: "2026-10-01", vareId: VARE, antall: 1, dagsseddelId: sid, sheetTimerId: uten.id });
     expect(await kort(ut)).toBe(jobbE.kortId);
     await dag().fjernTimerRad({ id: jobbE.id }); // jobben reisen står i, slettes
     expect(await kort(ut)).toBe(jobbE.kortId); // reisen står alene i kortet

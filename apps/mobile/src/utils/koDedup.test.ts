@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  arvForrigeUrl,
   oppforingerAaKansellere,
   skalSkriveVedleggUrl,
   type KoOppforingRef,
@@ -68,5 +69,28 @@ describe("skalSkriveVedleggUrl — nyeste oppføring for vedlegget vinner", () =
   it("annen vedleggId påvirker ikke avgjørelsen", () => {
     const annen: KoOppforingRef = { id: "c", vedleggId: "ANNET", status: "venter", opprettet: 999 };
     expect(skalSkriveVedleggUrl(original, [original, annen])).toBe(true);
+  });
+});
+
+describe("rydd pil-kopi: ny oppføring arver forrige kopi", () => {
+  const U0 = "/uploads/privat/u0.jpg";
+  const ref = (id: string, status: string, opprettet: number, forrigeUrl?: string): KoOppforingRef => ({
+    id, vedleggId: "v", status, opprettet, forrigeUrl,
+  });
+  it("egen forrige kopi vinner", () => {
+    expect(arvForrigeUrl("v", "/uploads/privat/egen.jpg", [ref("a", "venter", 1, U0)])).toBe("/uploads/privat/egen.jpg");
+  });
+  it("annotert på nytt før forrige var oppe: arver fra ventende (kanselleres) og pågående (blir foreldet)", () => {
+    expect(arvForrigeUrl("v", undefined, [ref("a", "venter", 1, U0)])).toBe(U0);
+    expect(arvForrigeUrl("v", undefined, [ref("a", "laster_opp", 1, U0)])).toBe(U0);
+  });
+  it("nyeste ikke-fullførte med forrige kopi velges", () => {
+    expect(arvForrigeUrl("v", undefined, [ref("a", "venter", 1, U0), ref("b", "venter", 2, "/uploads/privat/u1.jpg")])).toBe("/uploads/privat/u1.jpg");
+  });
+  it("negativkontroll: fullført oppføring har skrevet sin url — arves ikke", () => {
+    expect(arvForrigeUrl("v", undefined, [ref("a", "fullfort", 1, U0)])).toBeUndefined();
+  });
+  it("annet vedlegg arves ikke", () => {
+    expect(arvForrigeUrl("v", undefined, [{ ...ref("a", "venter", 1, U0), vedleggId: "w" }])).toBeUndefined();
   });
 });

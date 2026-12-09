@@ -5,6 +5,7 @@ import { mkdir, open, unlink, rename } from "fs/promises";
 import { join, extname } from "path";
 import { pipeline } from "stream/promises";
 import { prisma } from "@sitedoc/db";
+import { signerHvisPrivat } from "../utils/hmac";
 import { sjekkRateLimit, hentKlientIp } from "../utils/rateLimiter";
 import { erTillattOpplasting } from "../utils/uploadsFiltype";
 
@@ -67,6 +68,20 @@ async function bildeEndelseFraMagic(filsti: string): Promise<".png" | ".jpg" | n
   } finally {
     await fh?.close();
   }
+}
+
+/**
+ * `fileUrl` er ALLTID rå (`/uploads/...`): den lagres i DB av alle skrive-veier (web, telefon,
+ * timer) og signert URL i DB er forbudt (`erForgiftetUploadsUrl`). Privat opplasting får i tillegg
+ * `visningsUrl` (signert, kortlevd) til lokal visning før neste refetch signerer ved emisjon.
+ */
+export function byggUploadUrler(
+  lagretFilnavn: string,
+  privat: boolean,
+): { fileUrl: string; visningsUrl?: string } {
+  const rå = `/uploads/${privat ? "privat/" : ""}${lagretFilnavn}`;
+  if (!privat) return { fileUrl: rå };
+  return { fileUrl: rå, visningsUrl: signerHvisPrivat(rå) ?? rå };
 }
 
 export async function uploadRoute(server: FastifyInstance) {
@@ -158,7 +173,7 @@ export async function uploadRoute(server: FastifyInstance) {
     }
 
     return reply.send({
-      fileUrl: `/uploads/${privat ? "privat/" : ""}${lagretFilnavn}`,
+      ...byggUploadUrler(lagretFilnavn, privat),
       fileName: data.filename,
       fileType: lagretExt.replace(".", ""),
       fileSize: data.file.bytesRead,

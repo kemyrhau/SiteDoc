@@ -388,8 +388,10 @@ describe("T3 — hentEndringerSiden returnerer kortfeltene", () => {
     const ctx = {
       userId: USER,
       req: { log: { info: vi.fn(), warn: vi.fn() } },
-      prisma: {},
+      // M2: pull slår opp «Korrigert av» (rad-historikk + aktivitetslogg) — ingen korrigeringer her.
+      prisma: { activity: { findMany: vi.fn().mockResolvedValue([]) } },
       prismaTimer: {
+        sheetRadHistorikk: { findMany: vi.fn().mockResolvedValue([]) },
         dailySheet: {
           findMany: vi.fn()
             .mockResolvedValueOnce([{ id: SHEET, clientUuid: SHEET }])

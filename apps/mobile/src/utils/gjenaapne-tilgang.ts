@@ -23,3 +23,22 @@ export function kanGjenaapneDagsseddel(
   if (syncStatus === "conflict") return false;
   return true;
 }
+
+/**
+ * F3 (som web `harAttestertRad`, `apps/web/src/app/dashbord/timer/[id]/page.tsx`):
+ * har leder attestert minst én rad på sedelen, blokkerer server-vakten
+ * gjenåpning. Knappen grås da ut på forhånd med `timer.gjenaapne.laastAttestert`.
+ */
+export function harAttestertRad(
+  ...lister: ReadonlyArray<ReadonlyArray<{ attestertStatus?: string | null }>>
+): boolean {
+  return lister.some((l) => l.some((r) => r.attestertStatus === "attestert"));
+}
+
+/**
+ * F3: forklaringen under den sperrede knappen. Attestert rad → webens `laastAttestert`;
+ * ellers (konflikt) `sperretKonflikt`. Brukes av `GjenaapneKnapp`.
+ */
+export function gjenaapneSperreNokkel(attestert: boolean): "timer.gjenaapne.laastAttestert" | "timer.gjenaapne.sperretKonflikt" {
+  return attestert ? "timer.gjenaapne.laastAttestert" : "timer.gjenaapne.sperretKonflikt";
+}

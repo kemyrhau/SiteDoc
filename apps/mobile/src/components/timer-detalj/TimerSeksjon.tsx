@@ -8,6 +8,7 @@ import {
   FlatList,
   ActivityIndicator,
   Platform,
+  Alert,
 } from "react-native";
 import { TastaturScrollView } from "./TastaturScrollView";
 import { RadHandlinger, type RadHandlingerProps } from "./prosjektkort/RadHandlinger";
@@ -23,6 +24,7 @@ import {
   ChevronDown,
   ChevronRight,
   Split,
+  Lock,
   Star,
   CheckSquare,
   Square,
@@ -71,7 +73,7 @@ import {
 import { restForRad, normtakGrenseTekst } from "../../utils/fravaerNormtakMobil";
 import { hentOrganizationSettingLokalt } from "../../services/organizationSettingKatalog";
 import { erReiseRadVisning } from "../../utils/reiseRad";
-import { radManglerBeskrivelse } from "../../utils/dagsoversiktRader";
+import { beskrivelseSomLagres, forendeForValg, kombinasjonEndret, kreverBeskrivelse } from "../../utils/beskrivelseRegel";
 import { nyRadTider } from "../../utils/nyRadTider";
 import {
   filtrerVelgerLonnsarter,
@@ -79,6 +81,7 @@ import {
   grupperLinjeLonnsarter,
 } from "../../utils/linjeLonnsart";
 import type {
+  TilleggRad,
   TimerRad,
   Lonnsart,
   Aktivitet,
@@ -95,14 +98,15 @@ import {
   tilFraAntall,
   tilErEtterFra,
   finnOverlappendeTidsrom,
-  foreslaOvertidSplitt,
+  vurderOvertidSplitt,
   type OvertidForslag,
 } from "@sitedoc/shared";
 import { ProsjektFelt } from "./ProsjektVelger";
-import { autoOvertidVedLagring } from "./autoOvertidVedLagring";
+import { autoOvertidVedLagring, radensOvertid } from "./autoOvertidVedLagring";
 import { FraTilTidFelt } from "./FraTilTidFelt";
+import { sporSlettTimeradMedTillegg } from "./slettTimeradMedTillegg";
 import { VelgerFelt } from "./VelgerFelt";
-import { TastaturFerdig, TASTATUR_FERDIG_ID } from "./TastaturFerdig";
+import { TastaturTekstInput, type TastaturLagre } from "./TastaturFerdig";
 import { EquipmentVelgerModal, EnhetVelgerModal } from "./MaskinSeksjon";
 import { SplittRadModal } from "./SplittRadModal";
 import { KnappMedForklaring } from "../KnappMedForklaring";
@@ -130,6 +134,9 @@ import { maskinNavnLokalt, utleieEnhetLokalt } from "../../services/maskinKoblin
 import { DatoVelgerFelt } from "../DatoVelgerFelt";
 import { formatNorskDato } from "../../utils/dato";
 import { prosjektVisningsnavn } from "../../utils/prosjektNavn";
+import { LESEMODUS_STIL, LesemodusMelding, LinjeMerke } from "./prosjektkort/LinjeStatus";
+import { erLinjeStengt } from "../../utils/radStatus";
+import { formaterTimer } from "../../lib/tallformat";
 
 
 interface TimerSeksjonProps {
@@ -170,12 +177,23 @@ interface TimerSeksjonProps {
   onPauseToggle: (radId: string, vilHa: boolean) => void;
   /** V21: dagsnorm for overtidsforslaget i rad-dialogen. Udefinert = ingen linje. */
   dagsnormTimer?: number | null;
+  /** Dagskort (Kenneth 2026-12-06 «krev beskrivelse»): send-sperren åpner raden med påkrevd
+   *  «Hva gjorde du?» (også når bare tiden endres). `n` teller opp ved hvert forsøk. */
+  aapneRad?: { id: string; n: number } | null;
+  /** Dagskort (svar 3, 2026-12-06): antall varer på raden — > 0 sperrer slettingen. Prosjektkortet
+   *  sender den ikke (uendret). */
+  radHarVare?: (radId: string) => number;
+  /** Kenneth 2026-12-06 («Sletter du jobben, spør modalen om tillegget skal slettes eller flyttes,
+   *  som for vare»): tilleggene på raden (dagskortet). Prosjektkortet sender den ikke (uendret). */
+  radHarTillegg?: (radId: string) => TilleggRad[];
+  /** «Flytt tillegget først»: åpner tillegget i tilleggsvinduet. */
+  onFlyttTillegg?: (tilleggRadId: string) => void;
   onEndret: () => void;
 }
 
 // ORDRE 18: dagskortets byggeplass (navn + prosjekt) til arv-visningen i
-// rad-dialogen og byggeplass-velgeren.
-function hentSedelByggeplass(
+// rad-dialogen og byggeplass-velgeren. Dagskortets send-sperre bruker den også.
+export function hentSedelByggeplass(
   id: string | null | undefined,
 ): { navn: string; projectId: string } | null {
   if (!id) return null;
@@ -205,6 +223,10 @@ export function TimerSeksjon({
   redigerbar,
   onPauseToggle,
   dagsnormTimer = null,
+  aapneRad = null,
+  radHarVare,
+  radHarTillegg,
+  onFlyttTillegg,
   onEndret,
 }: TimerSeksjonProps) {
   const { t } = useTranslation();
@@ -221,6 +243,19 @@ export function TimerSeksjon({
   );
   const [visModal, setVisModal] = useState(false);
   const [redigerRadId, setRedigerRadId] = useState<string | null>(null);
+  // Dagskort: raden send-sperren åpnet — teksten er påkrevd til vinduet lukkes.
+  const [kreverTekstRadId, setKreverTekstRadId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!aapneRad || !rader.some((r) => r.id === aapneRad.id)) return;
+    setRedigerRadId(aapneRad.id);
+    setKreverTekstRadId(aapneRad.id);
+    setVisModal(true);
+    // Bare et nytt forsøk (n) åpner raden; radendringer gjør det ikke.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aapneRad?.n]);
+  useEffect(() => {
+    if (!visModal) setKreverTekstRadId(null);
+  }, [visModal]);
   // F3: kombinert prosjekt+byggeplass-velger åpnet fra rad-sekundærlinja
   // (hurtigsti). radId = raden som redigeres; separat fra full rad-modal.
   const [hurtigRadId, setHurtigRadId] = useState<string | null>(null);
@@ -418,6 +453,21 @@ export function TimerSeksjon({
 
   const fjern = useCallback(
     (radId: string) => {
+      // Svar 3 (2026-12-06): timerad med vare slettes ikke i dagskort-modus — «Flytt varen først».
+      // Samme sperre som serveren (`krevIngenVarePaaTimerad`); ingen stille flytting.
+      const antallVarer = radHarVare?.(radId) ?? 0;
+      if (antallVarer > 0) {
+        Alert.alert(t("timer.feil.timeradHarVare", { antall: antallVarer }));
+        return;
+      }
+      // Kenneth 2026-12-06 («Sletter du jobben, spør modalen om tillegget skal slettes eller
+      // flyttes, som for vare»): tilleggene på raden navngis — «Ja, slett» / «Nei» / «Flytt
+      // tillegget først». Ingen stille frakobling. Skrivingen bor i `slettTimeradMedTillegg.ts`.
+      const tillegg = radHarTillegg?.(radId) ?? [];
+      if (tillegg.length > 0) {
+        sporSlettTimeradMedTillegg({ t, sheetId, radId, tillegg, onFlyttTillegg, onEndret });
+        return;
+      }
       const db = hentDatabase();
       if (!db) return;
       // V19.9.1 (B'-3): kopier radens server_versjon inn i tombstonen FØR slettingen
@@ -447,7 +497,7 @@ export function TimerSeksjon({
       });
       onEndret();
     },
-    [onEndret, sheetId],
+    [onEndret, sheetId, radHarVare, radHarTillegg, onFlyttTillegg, t],
   );
 
   return (
@@ -455,7 +505,7 @@ export function TimerSeksjon({
       {visHeader && (
         <View className="flex-row items-center justify-between border-b border-gray-200 bg-white px-4 py-2">
           <Text className="text-sm font-semibold uppercase tracking-wide text-gray-700">
-            {t("timer.kol.timer")} · {totaltimer.toFixed(2)} {t("timer.tEnhet")}
+            {t("timer.kol.timer")} · {formaterTimer(totaltimer)} {t("timer.tEnhet")}
           </Text>
           {redigerbar && (
             <Pressable
@@ -507,7 +557,8 @@ export function TimerSeksjon({
               rad.lonnsartId,
               reiseLonnsartId,
             )}
-            redigerbar={redigerbar}
+            redigerbar={redigerbar && !erLinjeStengt(rad.attestertStatus)}
+            laast={redigerbar && erLinjeStengt(rad.attestertStatus)}
             standardPauseMin={standardPauseMin}
             pauseRegelTrigget={pauseRegelTrigget}
             onPauseToggle={onPauseToggle}
@@ -543,6 +594,7 @@ export function TimerSeksjon({
       {visModal && (
         <TimerRadModal
           sheetId={sheetId}
+          lesemodus={erLinjeStengt(rader.find((r) => r.id === redigerRadId)?.attestertStatus)}
           organizationId={organizationId}
           defaultProjectId={projectId}
           defaultEcoId={defaultEcoId}
@@ -559,6 +611,7 @@ export function TimerSeksjon({
           tvungetValg={tvungetValg}
           sedelByggeplassId={sedelByggeplassId}
           dagsnormTimer={dagsnormTimer}
+          kreverTekst={redigerRadId != null && kreverTekstRadId === redigerRadId}
           // O5 B (Kenneth 2026-11-28 «A, del automatisk»): kun dagskortet deler ved «Lagre».
           // Prosjektkortet sender ikke denne — der står V21-boksen («Ikke rør prosjektkort
           // registreringen»).
@@ -703,6 +756,7 @@ function TimerRadVis({
   sedelByggeplassId,
   erReise,
   redigerbar,
+  laast = false,
   standardPauseMin,
   pauseRegelTrigget,
   onPauseToggle,
@@ -719,6 +773,8 @@ function TimerRadVis({
   sedelByggeplassId: string | null;
   erReise: boolean;
   redigerbar: boolean;
+  /** M2 S3: attestert linje på redigerbar dag i dagskort-modus. Standard av = som før. */
+  laast?: boolean;
   /** F5: pauselengde — raden må være lengre enn pausen for å kunne bære den. */
   standardPauseMin: number;
   /** F5: trigger matpause-regelen for dagen? (dagsbrutto > 5,5t). */
@@ -824,6 +880,7 @@ function TimerRadVis({
             {lonnsart?.navn ?? rad.lonnsartId}
           </Text>
         )}
+        {laast && <LinjeMerke attestertStatus={rad.attestertStatus} korrigertAv={rad.korrigertAv} />}
         <View className="flex-row flex-wrap gap-2">
           {aktivitet && (
             <Text className="text-xs text-gray-500">{aktivitet.navn}</Text>
@@ -851,7 +908,7 @@ function TimerRadVis({
         )}
       </View>
       <Text className="font-mono text-base text-gray-900">
-        {rad.timer.toFixed(2)}
+        {formaterTimer(rad.timer)}
       </Text>
       {redigerbar && (
         <View className="flex-row gap-1">
@@ -877,6 +934,18 @@ function TimerRadVis({
             <Trash2 size={16} color="#dc2626" />
           </Pressable>
         </View>
+      )}
+      {/* M2 S3 (Kenneth 2026-12-02 «ja»): attestert linje på en returnert dag i dagskort-modus —
+          ingen blyant, deling eller søppelkasse; låsen åpner vinduet som lesevindu (B120 A). */}
+      {laast && (
+        <Pressable
+          testID="linje-laast"
+          onPress={onRediger}
+          hitSlop={8}
+          className="rounded p-1.5 active:bg-gray-100"
+        >
+          <Lock size={16} color="#6b7280" />
+        </Pressable>
       )}
       </View>
 
@@ -1020,6 +1089,7 @@ type MaskinLinjeSkjema = {
 };
 
 export function TimerRadModal({
+  lesemodus = false,
   sheetId,
   organizationId,
   defaultProjectId,
@@ -1036,6 +1106,8 @@ export function TimerRadModal({
   opprettelse,
   handlinger,
   fokusBeskrivelse = false,
+  kreverTekst = false,
+  reiseKreverTekst = false,
   reise,
   dagsnormTimer,
   normtakDagsnorm = null,
@@ -1074,6 +1146,10 @@ export function TimerRadModal({
   /** ORDRE 36b: dagsoversiktens «Beskrivelse»/«Mangler» åpner med fokus i
    *  beskrivelsesfeltet. Standard false = som før. */
   fokusBeskrivelse?: boolean;
+  /** Dagskort (2026-12-06): åpnet av send-sperren — teksten kreves også når bare tiden endres. */
+  kreverTekst?: boolean;
+  /** Runde 45: reisen står alene i et kort uten tekst — «Hva gjorde du?» kreves her (som serverens `send`). */
+  reiseKreverTekst?: boolean;
   /** ORDRE 36b: reise fra dag-seksjonen. Ny rad starter på reise-lønnsarten;
    *  byggeplass/underprosjekt vises kun når valgt prosjekt har flere
    *  byggeplasser / underprosjekter (K3), ellers lagres null.
@@ -1119,12 +1195,13 @@ export function TimerRadModal({
     maskiner: MaskinEndringer,
     // w9m (WM108): tekst = lagringen ble stoppet; modalen viser den og blir stående.
   ) => string | void;
+  /** M2 / B120 A: attestert linje — samme vindu med grå felt, uten «Lagre», «Slett» og radhandlinger,
+   *  og serverens melding øverst. Standard false = som før (dagskortet sender den aldri). */
+  lesemodus?: boolean;
   onLukk: () => void;
 }) {
-  const { t, i18n } = useTranslation();
-  // V21: timetall i forslagslinja i brukerens språk (7,5 / 7.5).
-  const formaterTimer = (n: number) =>
-    n.toLocaleString(i18n.language, { maximumFractionDigits: 2 });
+  const { t } = useTranslation();
+  // F4: timetall i forslagslinja med delt `formaterTimer` (lib/tallformat), som web.
   const kortModus = useProsjektkortModus();
   const kortVisning = kortModusVisning(kortModus);
   // T.5 + pause-synk: hent firma-innstillinger fra lokal cache.
@@ -1203,9 +1280,10 @@ export function TimerRadModal({
 
   // Forhåndsvelg lønnsart + aktivitet på ny rad. Prioritetskjede:
   //   - Rediger eksisterende rad: bruk radens egne verdier
-  //   - Ny rad med eksisterende rader: forrige rads lønnsart/aktivitet (Variant A)
-  //   - Ny rad på tom sedel: firma-default lønnsart (Variant B, erStandardvalg)
-  //     → tom hvis ingen er markert. Aktivitet faller til sedelens default.
+  //   - Ny rad: firma-default lønnsart (erStandardvalg) → tom hvis ingen er markert,
+  //     som på web. R33-T (Kenneth 2026-12-03): arven fra forrige rad er fjernet —
+  //     siste rad kunne være reise og ga Reisetid på ny arbeidsrad.
+  //   - Aktivitet: forrige rads, ellers sedelens default.
   const defaultValg = useMemo(() => {
     if (eksisterendeRad) {
       return {
@@ -1229,7 +1307,6 @@ export function TimerRadModal({
         aktivitetId: sisteRad?.aktivitetId ?? defaultAktivitetId ?? "",
       };
     }
-    const forrigeValg = sisteRad?.lonnsartId ?? firmaDefaultLonnsartId;
     // ORDRE (28) V8/T20: ny rad i prosjektkortet — er normen alt brukt av
     // datoens arbeid (ikke reise, ikke fravær), forhåndsvelges overtidsarten.
     // Dagskort-modus (kortModus false) er urørt.
@@ -1238,10 +1315,7 @@ export function TimerRadModal({
       const reiseId = hentReiseLonnsartId(organizationId);
       // Fravær slås opp uten aktiv-filter: en deaktivert fravær-art er fortsatt fravær.
       const fravaerIder = hentFravaerLonnsartIderLokalt();
-      // ORDRE (33) F5: forrige rad på en fravær-art arves ikke — ny rad fra et
-      // prosjektkort tilbyr ikke fravær-arter (fravær føres i fraværskortet).
-      const standardId =
-        sisteRad?.lonnsartId && fravaerIder.has(sisteRad.lonnsartId) ? firmaDefaultLonnsartId : forrigeValg;
+      const standardId = firmaDefaultLonnsartId;
       return {
         lonnsartId: forhaandsvalgNyRad({
           dagsnorm: dagsnormTimer,
@@ -1257,7 +1331,7 @@ export function TimerRadModal({
       };
     }
     return {
-      lonnsartId: forrigeValg,
+      lonnsartId: firmaDefaultLonnsartId,
       aktivitetId: sisteRad?.aktivitetId ?? defaultAktivitetId ?? "",
     };
     // opprettelse leses kun ved åpning (initialverdi); prosjektbytte håndteres i onVelg.
@@ -1335,6 +1409,33 @@ export function TimerRadModal({
   );
   const [beskrivelseFeil, setBeskrivelseFeil] = useState(false);
   const beskrivelseRef = useRef<TextInput>(null);
+  // R33-T (Kenneth 2026-12-03, mobil-timeforing-plan § 3.3): første tekst i kombinasjonen
+  // prosjekt + byggeplass + underprosjekt den dagen er førende — ny rad arver den.
+  // R33-S: kombinasjonen er shared-regelen (effektiv byggeplass: radens, ellers sedelens når
+  // den hører til radens prosjekt) — samme som serverens sperre.
+  const sedelByggeplass = useMemo(() => {
+    const bp = hentSedelByggeplass(sedelByggeplassId);
+    return bp && sedelByggeplassId ? { id: sedelByggeplassId, projectId: bp.projectId } : null;
+  }, [sedelByggeplassId]);
+  const forende = useMemo(() => {
+    const reiseId = hentReiseLonnsartId(organizationId);
+    return forendeForValg(
+      alleTimerRader.map((r) => ({
+        id: r.id,
+        projectId: r.projectId,
+        byggeplassId: r.byggeplassId ?? null,
+        ecoId: r.externalCostObjectId ?? null,
+        fraTid: r.fraTid,
+        beskrivelse: r.beskrivelse,
+        erReise: erReiseRadVisning(r.erReise ?? null, r.lonnsartId, reiseId),
+        attestertStatus: r.attestertStatus ?? null,
+      })),
+      { projectId: valgtProjectId, byggeplassId: valgtByggeplassId, ecoId: valgtEcoId },
+      sedelByggeplass,
+      eksisterendeRad?.id,
+    );
+  }, [alleTimerRader, organizationId, sedelByggeplass, valgtProjectId, valgtByggeplassId, valgtEcoId, eksisterendeRad?.id]);
+  const lagretBeskrivelse = beskrivelseSomLagres(beskrivelse, erReiseFlagg ? null : forende);
   const [feil, setFeil] = useState<string | null>(null);
   const [visDatoVelger, setVisDatoVelger] = useState(false);
   // Opprettelse: ny dato → fra/til/antall forhåndsutfylles på nytt mot den
@@ -1655,11 +1756,13 @@ export function TimerRadModal({
   const dagLaast = !!opprettelse?.laastDagId;
 
   // V21: overtidsforslag for denne raden — sedelens øvrige rader + dialogens
-  // gjeldende verdier, delt regel (`foreslaOvertidSplitt`). Kun et forslag;
-  // ingenting skrives før knappen trykkes.
-  const overtidForslag = useMemo(() => {
-    if (dagsnormTimer == null || !onLeggTilOvertidDel) return null;
-    if (!fraTid || !tilTid || !valgtLonnsartId) return null;
+  // gjeldende verdier, delt regel (`vurderOvertidSplitt`). Kun et forslag;
+  // ingenting skrives før knappen trykkes. F5: over normen uten overtidsart → nivået
+  // (`overtidManglerNivaa`), og vinduet sier fra som web.
+  const overtidRad = useMemo(() => {
+    const ingen = { forslag: null, manglerNivaa: null };
+    if (dagsnormTimer == null || !onLeggTilOvertidDel) return ingen;
+    if (!fraTid || !tilTid || !valgtLonnsartId) return ingen;
     const katalog = hentLonnsarterLokalt(organizationId);
     const nivaaFor = (id: string | null) =>
       katalog.find((l) => l.id === id)?.overtidsnivaa ?? null;
@@ -1684,15 +1787,14 @@ export function TimerRadModal({
         overtidsnivaa: nivaaFor(valgtLonnsartId),
       },
     ];
-    return (
-      foreslaOvertidSplitt(rader, dagsnormTimer, katalog, {
+    return radensOvertid(
+      vurderOvertidSplitt(rader, dagsnormTimer, katalog, {
         pauseFra: (r) =>
           r.fraTid && r.tilTid
             ? pauseKontekst.pauseFraFor({ id: r.id, fraTid: r.fraTid, tilTid: r.tilTid })
             : "00:00",
-      }).find(
-        (f) => f.radId === egenId,
-      ) ?? null
+      }),
+      egenId,
     );
   }, [
     dagsnormTimer,
@@ -1707,6 +1809,8 @@ export function TimerRadModal({
     erReiseFlagg,
     pauseKontekst,
   ]);
+  const overtidForslag = overtidRad.forslag;
+  const overtidManglerNivaa = overtidRad.manglerNivaa;
   // O5 B på mobil (Kenneth 2026-11-28 «A, del automatisk»): i dagskortet (`autoOvertid`)
   // deler «Lagre» raden i normaltid + overtid når dagen går over normen — samme regel som
   // webens raddialog. Ny rad, eller endret Fra, Til eller pause (`autoOvertidVedLagring`);
@@ -1717,8 +1821,35 @@ export function TimerRadModal({
     pauseMin: radPauseMinFor(fraTid || null, tilTid || null),
   });
 
+  // Runde 43 steg 5 (orkestrator 2026-12-06, «Mobil skal følge web»): kravet vises før «Lagre» —
+  // stjerne, rød ramme og melding — og «Lagre» er sperret til teksten er skrevet.
+  // Runde 45 (Kenneth 2026-12-06 «beskrivelse skal fylles ut»): et kort med bare reise får teksten
+  // på reisen — samme regel som web og serverens sperre (shared `jobberSomManglerBeskrivelse`).
+  const reiseKravFor = (tekst: string) => reiseKreverTekst && erReiseFlagg && tekst.trim() === "";
+  const beskrivelseKravFor = (tekst: string) =>
+    kreverBeskrivelse({
+      tekst,
+      erReise: erReiseFlagg,
+      forende,
+      nyRad: !eksisterendeRad || kreverTekst,
+      kombinasjonEndret:
+        !!eksisterendeRad &&
+        kombinasjonEndret(
+          {
+            projectId: eksisterendeRad.projectId,
+            byggeplassId: eksisterendeRad.byggeplassId ?? null,
+            ecoId: eksisterendeRad.externalCostObjectId ?? null,
+          },
+          { projectId: valgtProjectId, byggeplassId: valgtByggeplassId, ecoId: valgtEcoId },
+          sedelByggeplass,
+        ),
+    }) || reiseKravFor(tekst);
+  const beskrivelsePakrevd = beskrivelseKravFor("");
+  const beskrivelseMangler = beskrivelseKravFor(beskrivelse);
+
   const kanLagre =
     !dagLaast &&
+    !beskrivelseMangler &&
     !!valgtProjectId &&
     !!valgtLonnsartId &&
     !!valgtAktivitetId &&
@@ -1741,10 +1872,32 @@ export function TimerRadModal({
       setFeil(t("timer.feil.aktivitetPaakrevd"));
       return;
     }
-    // Kenneth 2026-11-12: arbeidsrad krever beskrivelse (reise unntatt).
-    // Feltmelding under beskrivelsesfeltet; ingenting lagres.
+    // R33-T (Kenneth 2026-12-03, mobil-timeforing-plan § 3.3): beskrivelse kreves bare på
+    // første arbeidsrad i en ny kombinasjon uten tekst den dagen — ikke når bare tiden
+    // endres, aldri for reise. Feltmelding under beskrivelsesfeltet; ingenting lagres.
+    // Runde 45: reise som alene bærer kortets «Hva gjorde du?» — samme feltmelding.
+    if (reiseKravFor(beskrivelse)) {
+      setBeskrivelseFeil(true);
+      return;
+    }
     if (
-      radManglerBeskrivelse(beskrivelse, erReiseFlagg)
+      kreverBeskrivelse({
+        tekst: beskrivelse,
+        erReise: erReiseFlagg,
+        forende,
+        nyRad: !eksisterendeRad || kreverTekst,
+        kombinasjonEndret:
+          !!eksisterendeRad &&
+          kombinasjonEndret(
+            {
+              projectId: eksisterendeRad.projectId,
+              byggeplassId: eksisterendeRad.byggeplassId ?? null,
+              ecoId: eksisterendeRad.externalCostObjectId ?? null,
+            },
+            { projectId: valgtProjectId, byggeplassId: valgtByggeplassId, ecoId: valgtEcoId },
+            sedelByggeplass,
+          ),
+      })
     ) {
       setBeskrivelseFeil(true);
       beskrivelseRef.current?.focus();
@@ -1780,7 +1933,7 @@ export function TimerRadModal({
           valgtEcoId,
           null,
           null,
-          beskrivelse.trim() || null,
+          lagretBeskrivelse,
           0,
           { linjer: [], fjernede: [] },
         );
@@ -1842,7 +1995,7 @@ export function TimerRadModal({
         radPauseMin,
       );
       if (Math.abs(forventet - tall) > 0.01) {
-        setFeil(t("timer.feil.timerAvvik", { forventet: forventet.toFixed(2) }));
+        setFeil(t("timer.feil.timerAvvik", { forventet: formaterTimer(forventet) }));
         return;
       }
     }
@@ -1910,7 +2063,7 @@ export function TimerRadModal({
         valgtEcoId,
         forslag.normal.fraTid,
         forslag.normal.tilTid,
-        beskrivelse.trim() || null,
+        lagretBeskrivelse,
         forslag.normal.pauseMin,
         maskin,
       );
@@ -1927,7 +2080,7 @@ export function TimerRadModal({
         valgtEcoId,
         forslag.overtid.fraTid,
         forslag.overtid.tilTid,
-        beskrivelse.trim() || null,
+        lagretBeskrivelse,
         forslag.overtid.pauseMin,
       );
       return;
@@ -1941,7 +2094,7 @@ export function TimerRadModal({
       valgtEcoId,
       fraTid,
       tilTid,
-      beskrivelse.trim() || null,
+      lagretBeskrivelse,
       // V20 PK2: radens matpause-bærer (0 ellers).
       radPauseMin,
       maskin,
@@ -1949,6 +2102,10 @@ export function TimerRadModal({
     if (avvist) setFeil(avvist);
   }
 
+  // R33-T: skjemaets Lagre i linja over hvert tekstfelts tastatur (TastaturTekstInput).
+  const tastaturLagre: TastaturLagre | undefined = lesemodus
+              ? undefined
+              : { onPress: () => lagre(autoOvertidForslag ?? undefined), deaktivert: !kanLagre };
   return (
     <Modal
       visible={true}
@@ -1970,6 +2127,8 @@ export function TimerRadModal({
           className="flex-1"
           contentContainerClassName="p-4 gap-4"
         >
+          {lesemodus && <LesemodusMelding />}
+          <View pointerEvents={lesemodus ? "none" : "auto"} className="gap-4" style={lesemodus ? LESEMODUS_STIL : undefined}>
           {opprettelse && (
             <View>
               <Text className="mb-1 text-sm font-medium text-gray-700">
@@ -2083,12 +2242,12 @@ export function TimerRadModal({
             <Text className="mb-1 text-sm font-medium text-gray-700">
               {t("timer.felt.antallTimer")} *
             </Text>
-            <TextInput
+            <TastaturTekstInput
               value={timer}
               onChangeText={handterTimerEndret}
               placeholder="0,00"
               keyboardType="decimal-pad"
-              inputAccessoryViewID={TASTATUR_FERDIG_ID}
+              tastaturLagre={tastaturLagre}
               className="rounded-lg border border-gray-300 bg-white px-3 py-3 text-base text-gray-900"
             />
             {normtakGrense && (
@@ -2171,6 +2330,14 @@ export function TimerRadModal({
             </View>
           )}
 
+          {/* F5: over normen, men firmaet har ingen overtidsart med nivået — sies fra
+              som web (`JobbSkjema.tsx`, samme nøkkel). Raden lagres som normaltid. */}
+          {overtidManglerNivaa != null && (
+            <Text className="text-xs text-amber-800" testID="overtid-mangler-art">
+              {t("timer.overtidForslag.manglerArt", { nivaa: overtidManglerNivaa })}
+            </Text>
+          )}
+
           {/* Underprosjekt (valgfritt) — Tilleggsarbeid, Endring m.fl. */}
           {(!reise || reiseVisUnderprosjekt || !!valgtEcoId) && (
           <View>
@@ -2194,8 +2361,9 @@ export function TimerRadModal({
           <View>
             <Text className="mb-1 text-sm font-medium text-gray-700">
               {t("timer.felt.radBeskrivelse")}
+              {beskrivelsePakrevd ? " *" : ""}
             </Text>
-            <TextInput
+            <TastaturTekstInput
               ref={beskrivelseRef}
               value={beskrivelse}
               onChangeText={(v) => {
@@ -2203,13 +2371,15 @@ export function TimerRadModal({
                 if (beskrivelseFeil && v.trim()) setBeskrivelseFeil(false);
               }}
               autoFocus={fokusBeskrivelse}
-              placeholder={t("timer.radBeskrivelsePlaceholder")}
+              tastaturLagre={tastaturLagre}
+              placeholder={!erReiseFlagg && forende ? forende : t("timer.radBeskrivelsePlaceholder")}
               multiline
               numberOfLines={3}
               textAlignVertical="top"
-              className={`min-h-[72px] rounded-lg border bg-white px-3 py-3 text-base text-gray-900 ${beskrivelseFeil ? "border-red-500" : "border-gray-300"}`}
+              className={`min-h-[72px] rounded-lg border bg-white px-3 py-3 text-base text-gray-900 ${beskrivelseFeil || beskrivelseMangler ? "border-red-500" : "border-gray-300"}`}
+              testID="rad-beskrivelse"
             />
-            {beskrivelseFeil && (
+            {(beskrivelseFeil || beskrivelseMangler) && (
               <Text className="mt-1 text-sm text-red-600">
                 {t("timer.feil.beskrivelsePaakrevd")}
               </Text>
@@ -2280,12 +2450,12 @@ export function TimerRadModal({
                           <Text className="mb-1 text-xs text-gray-500">
                             {t("timer.maskinSeksjon.timer")}
                           </Text>
-                          <TextInput
+                          <TastaturTekstInput
                             value={l.timer}
                             onChangeText={(v) => endreMaskinLinje(i, { timer: v })}
                             placeholder="0,00"
                             keyboardType="decimal-pad"
-                            inputAccessoryViewID={TASTATUR_FERDIG_ID}
+                            tastaturLagre={tastaturLagre}
                             className={`rounded-lg border bg-white px-3 py-2 text-base text-gray-900 ${
                               overMaskinHoyst(Number(l.timer.replace(",", ".")) || 0, maskinHoyst[i] ?? null)
                                 ? "border-red-400"
@@ -2302,12 +2472,12 @@ export function TimerRadModal({
                           <Text className="mb-1 text-xs text-gray-500">
                             {t("timer.felt.mengde")}
                           </Text>
-                          <TextInput
+                          <TastaturTekstInput
                             value={l.mengde}
                             onChangeText={(v) => endreMaskinLinje(i, { mengde: v })}
                             placeholder="0,00"
                             keyboardType="decimal-pad"
-                            inputAccessoryViewID={TASTATUR_FERDIG_ID}
+                            tastaturLagre={tastaturLagre}
                             className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-base text-gray-900"
                           />
                         </View>
@@ -2368,7 +2538,8 @@ export function TimerRadModal({
 
           {feil && <Text className="text-sm text-red-600">{feil}</Text>}
 
-          <KnappMedForklaring sperret={!kanLagre} forklaring={t("sperret.timerRad")}>
+          {!lesemodus && (
+          <KnappMedForklaring sperret={!kanLagre} forklaring={beskrivelseMangler ? t("sperret.beskrivelse") : t("sperret.timerRad")}>
             <Pressable
               onPress={() => lagre(autoOvertidForslag ?? undefined)}
               disabled={!kanLagre}
@@ -2381,11 +2552,12 @@ export function TimerRadModal({
               </Text>
             </Pressable>
           </KnappMedForklaring>
-          {handlinger && <RadHandlinger handlinger={handlinger} />}
+          )}
+          {handlinger && !lesemodus && <RadHandlinger handlinger={handlinger} />}
           </>
           )}
+          </View>
         </TastaturScrollView>
-        <TastaturFerdig />
 
         {visLonnsartVelger && (
           <LonnsartVelgerModal

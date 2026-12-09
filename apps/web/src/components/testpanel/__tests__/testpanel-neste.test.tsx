@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Runde } from "../schema";
 import { Testpanel } from "../Testpanel";
+import { minneLagring, renderPanel } from "./panelOppsett";
 
 /** (c) i komponenten: Neste-knappens låsing, og «Agenten kjører steget …» låser feltene. */
 
@@ -28,15 +29,17 @@ function runde(status: "venter_agent" | "venter_kenneth"): Runde {
 async function vis(status: "venter_agent" | "venter_kenneth") {
   const fetchMock = vi.fn(async () => new Response(JSON.stringify({ runde: runde(status) })));
   vi.stubGlobal("fetch", fetchMock);
-  render(<Testpanel />);
-  await act(async () => {
-    await Promise.resolve();
-  });
+  await renderPanel(<Testpanel />);
   await screen.findByText("Reisevinduet åpnes");
   return fetchMock;
 }
 
 const neste = () => screen.getByRole("button", { name: "Neste" });
+
+
+beforeEach(() => {
+  vi.stubGlobal("localStorage", minneLagring());
+});
 
 afterEach(() => {
   cleanup();

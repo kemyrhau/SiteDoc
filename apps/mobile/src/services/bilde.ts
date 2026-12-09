@@ -2,6 +2,21 @@ import * as ImagePicker from "expo-image-picker";
 import * as ImageManipulator from "expo-image-manipulator";
 import * as Location from "expo-location";
 import * as FileSystem from "expo-file-system/legacy";
+import {
+  BILDE_MAKS_BREDDE,
+  BILDE_MAL_MAKS_KB,
+  BILDE_MAL_MIN_KB,
+  BILDE_FORHOLD,
+  BILDE_START_KVALITET,
+  BILDE_TRINN_START,
+  BILDE_KVALITET_STEG,
+  BILDE_MIN_KVALITET,
+  BILDE_MELLOM_TILLEGG,
+  planleggBildeKomprimering,
+  KOMPRIMERING_KAMERA,
+  KOMPRIMERING_FIL,
+  type KomprimeringValg,
+} from "@sitedoc/shared";
 
 export interface BildeResultat {
   uri: string;
@@ -101,10 +116,11 @@ function loggExifDiag(kilde: string, exif: Record<string, unknown> | null | unde
   );
 }
 
-const MAKS_BREDDE = 1920;
-const MAL_MAKS_KB = 400;
-const MAL_MIN_KB = 300;
-const MAL_FORHOLD = 5 / 4; // 1.25 — bredde:høyde
+// Felles med web (`apps/web/src/lib/komprimerBilde.ts`): samme parametere gir samme resultat.
+const MAKS_BREDDE = BILDE_MAKS_BREDDE;
+const MAL_MAKS_KB = BILDE_MAL_MAKS_KB;
+const MAL_MIN_KB = BILDE_MAL_MIN_KB;
+const MAL_FORHOLD = BILDE_FORHOLD; // 1.25 — bredde:høyde
 
 /** Beregn 5:4 senter-crop action basert på bildedimensjoner */
 function beregnCropAction(
@@ -139,19 +155,29 @@ function beregnCropAction(
   }
 }
 
-export async function komprimer(uri: string): Promise<{ uri: string; filstorrelse: number }> {
-  // Steg 0: Hent bildedimensjoner for 5:4 crop
+export async function komprimer(
+  uri: string,
+  valg: KomprimeringValg = KOMPRIMERING_FIL,
+): Promise<{ uri: string; filstorrelse: number }> {
+  // Steg 0: Hent bildedimensjoner
   const dimensjoner = await ImageManipulator.manipulateAsync(uri, [], {});
-  const cropAction = beregnCropAction(dimensjoner.width, dimensjoner.height);
   const actions: ImageManipulator.Action[] = [];
-  if (cropAction) actions.push(cropAction);
-  actions.push({ resize: { width: MAKS_BREDDE } });
+  if (valg.beskjaer === true) {
+    // Appens kamera (KOMPRIMERING_KAMERA): 5:4-utsnitt fra midten, maks 1920 bredde.
+    const cropAction = beregnCropAction(dimensjoner.width, dimensjoner.height);
+    if (cropAction) actions.push(cropAction);
+    actions.push({ resize: { width: MAKS_BREDDE } });
+  } else {
+    // Galleri/bildearkiv og kvitteringer: hele bildet, bare krympet til pikselbudsjettet.
+    const { mal } = planleggBildeKomprimering(dimensjoner.width, dimensjoner.height, valg);
+    if (mal.bredde < dimensjoner.width) actions.push({ resize: { width: mal.bredde, height: mal.hoyde } });
+  }
 
   // Steg 1: Crop til 5:4 + skaler til maks 1920px bredde
   let resultat = await ImageManipulator.manipulateAsync(
     uri,
     actions,
-    { compress: 0.8, format: ImageManipulator.SaveFormat.JPEG },
+    { compress: BILDE_START_KVALITET, format: ImageManipulator.SaveFormat.JPEG },
   );
 
   // Sjekk størrelse
@@ -159,8 +185,8 @@ export async function komprimer(uri: string): Promise<{ uri: string; filstorrels
   let storrelseKB = info.exists && "size" in info ? info.size / 1024 : 0;
 
   // Steg 2: Iterativt reduser kvalitet til innenfor mål
-  let kvalitet = 0.7;
-  while (storrelseKB > MAL_MAKS_KB && kvalitet >= 0.1) {
+  let kvalitet = BILDE_TRINN_START;
+  while (storrelseKB > MAL_MAKS_KB && kvalitet >= BILDE_MIN_KVALITET) {
     resultat = await ImageManipulator.manipulateAsync(
       uri,
       actions,
@@ -168,12 +194,12 @@ export async function komprimer(uri: string): Promise<{ uri: string; filstorrels
     );
     info = await FileSystem.getInfoAsync(resultat.uri);
     storrelseKB = info.exists && "size" in info ? info.size / 1024 : 0;
-    kvalitet -= 0.1;
+    kvalitet -= BILDE_KVALITET_STEG;
   }
 
   // Hvis for liten, prøv litt høyere kvalitet
-  if (storrelseKB < MAL_MIN_KB && kvalitet < 0.7) {
-    const mellomKvalitet = kvalitet + 0.15;
+  if (storrelseKB < MAL_MIN_KB && kvalitet < BILDE_TRINN_START) {
+    const mellomKvalitet = kvalitet + BILDE_MELLOM_TILLEGG;
     const mellomResultat = await ImageManipulator.manipulateAsync(
       uri,
       actions,
@@ -229,7 +255,7 @@ export async function hentGps(): Promise<{ lat: number; lng: number } | null> {
   }
 }
 
-export async function taBilde(gpsAktivert = true): Promise<BildeResultat | null> {
+export async function taBilde(gpsAktivert = true, valg: KomprimeringValg = KOMPRIMERING_KAMERA): Promise<BildeResultat | null> {
   const { status } = await ImagePicker.requestCameraPermissionsAsync();
   if (status !== "granted") return null;
 
@@ -241,7 +267,7 @@ export async function taBilde(gpsAktivert = true): Promise<BildeResultat | null>
 
   if (resultat.canceled || !resultat.assets[0]) return null;
 
-  const komprimert = await komprimer(resultat.assets[0].uri);
+  const komprimert = await komprimer(resultat.assets[0].uri, valg);
   let gps: { lat: number; lng: number } | null = null;
   if (gpsAktivert) {
     gps = await hentGps();
@@ -280,6 +306,7 @@ export async function velgBilder(
   // Fremdrift per ferdig-komprimert bilde — lar UI vise «Behandler bilde i/N»
   // gjennom hele den sekvensielle jobben (10 bilder × ~7 native kall tar tid).
   onFremdrift?: (ferdig: number, total: number) => void,
+  valg: KomprimeringValg = KOMPRIMERING_FIL,
 ): Promise<BildeResultat[]> {
   const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (status !== "granted") return [];
@@ -308,7 +335,7 @@ export async function velgBilder(
       loggExifDiag(`galleri ${i + 1}/${resultat.assets.length}`, exif);
       const opptakTidspunkt = exifOpptakTidspunkt(exif);
       const posisjon = gpsAktivert ? exifOpptakPosisjon(exif) : null;
-      const komprimert = await komprimer(asset.uri);
+      const komprimert = await komprimer(asset.uri, valg);
       resultater.push({
         uri: komprimert.uri,
         filstorrelse: komprimert.filstorrelse,
@@ -329,6 +356,6 @@ export async function velgBilder(
 }
 
 /** Tynn wrapper — ett bilde (TilleggSeksjon/UtleggSeksjon: ett bilde per utlegg). */
-export async function velgBilde(gpsAktivert = true): Promise<BildeResultat | null> {
-  return (await velgBilder(1, gpsAktivert))[0] ?? null;
+export async function velgBilde(gpsAktivert = true, valg: KomprimeringValg = KOMPRIMERING_FIL): Promise<BildeResultat | null> {
+  return (await velgBilder(1, gpsAktivert, undefined, valg))[0] ?? null;
 }

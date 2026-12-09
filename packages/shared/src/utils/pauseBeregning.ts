@@ -195,6 +195,20 @@ export function utledArbeidstidFraRader(
 }
 
 /**
+ * «Dagens ramme» slik web viser den (`rammeVisning`, `dashbord/timer/[id]/page.tsx`): fra–til
+ * regnes av alle radene med tid — også reise og arbeidstid-reise — og uten rader med tid står
+ * sedelens lagrede ramme (`fallback`). Kenneth 2026-12-07: «Reisen starter kl. 07:00: 07:00–07:04,
+ * arbeid 07:04–15:00. Sum 7,5 t, alt inne i rammen.» Mobil følger web (2026-12-08).
+ */
+export function dagensRammeVisning(
+  rader: readonly { fraTid?: string | null; tilTid?: string | null }[],
+  fallback: { fra: string; til: string },
+): { fra: string; til: string } {
+  const r = utledArbeidstidFraRader(rader.map((x) => ({ fraTid: x.fraTid, tilTid: x.tilTid, timer: 0 })));
+  return r.startTid !== null && r.sluttTid !== null ? { fra: r.startTid, til: r.sluttTid } : fallback;
+}
+
+/**
  * ORDRE 2026-11-13 «pausen trekkes etter 4 ARBEIDStimer» — HVOR pausen ligger i
  * raden som bærer den. Kenneth: «Morgen 07:00–10:00 og kveld 16:00–19:00 gir 0
  * pause og 3,0 t. -> dette kan ikke være rett -> dette er totalt 6 timer arbeid

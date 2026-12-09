@@ -12,9 +12,9 @@ import {
   type VarelinjeValg,
 } from "../../services/vareforbrukSync";
 import { TastaturScrollView } from "./TastaturScrollView";
-import { TastaturFerdig, TASTATUR_FERDIG_ID } from "./TastaturFerdig";
+import { TastaturTekstInput, type TastaturLagre } from "./TastaturFerdig";
 import { hentByggeplasserForProsjektLokalt } from "../../services/byggeplassKatalog";
-import { formatKortTall } from "../../lib/prosjektkortMobil";
+import { formaterMengde } from "../../lib/tallformat";
 import { lagVaresokFokus, varesokRullMal } from "../../utils/varesokRulling";
 
 /**
@@ -53,6 +53,7 @@ export function KortVareforbrukModal({
   fortIDag = [],
   kortLaas,
   sheetTimerId,
+  kortId,
 }: {
   synlig: boolean;
   userId: string;
@@ -70,6 +71,8 @@ export function KortVareforbrukModal({
   kortLaas?: { byggeplassId: string | null; ecoId: string | null };
   /** Radform (2026-11-12): timerraden varen føres fra. Mangler = ukoblet («Uten rad»). */
   sheetTimerId?: string | null;
+  /** M8 (MK5): kortets id (prosjektkortet). Mangler = regel 3, som før. */
+  kortId?: string | null;
 }) {
   const { t } = useTranslation();
   const [sok, setSok] = useState("");
@@ -147,6 +150,7 @@ export function KortVareforbrukModal({
             ...v,
             externalCostObjectId: kortLaas?.ecoId ?? null,
             sheetTimerId: sheetTimerId ?? null,
+            kortId: kortId ?? null,
           });
         },
       },
@@ -160,6 +164,8 @@ export function KortVareforbrukModal({
     onLagret();
   }
 
+  // R33-T: skjemaets Lagre i linja over hvert tekstfelts tastatur (TastaturTekstInput).
+  const tastaturLagre: TastaturLagre | undefined = { onPress: () => void lagre(), deaktivert: !kanLagre, tekst: t("timer.prosjektkort.vareLagre") };
   return (
     <Modal visible={synlig} transparent animationType="fade" onRequestClose={onAvbryt}>
       <TastaturScrollView
@@ -187,7 +193,7 @@ export function KortVareforbrukModal({
               </Text>
               {fortIDag.map((l, i) => (
                 <Text key={i} className="text-sm text-gray-900">
-                  {`${l.navn} · ${formatKortTall(l.antall).replace(/,0$/, "")} ${l.enhet}`}
+                  {`${l.navn} · ${formaterMengde(l.antall)} ${l.enhet}`}
                 </Text>
               ))}
             </View>
@@ -263,11 +269,11 @@ export function KortVareforbrukModal({
           <Text className="mb-1 text-xs font-medium text-gray-500">
             {t("vareforbruk.felt.antall") + (valgt ? ` (${valgt.enhet})` : "")}
           </Text>
-          <TextInput
+          <TastaturTekstInput
             value={antall}
             onChangeText={setAntall}
             keyboardType="decimal-pad"
-            inputAccessoryViewID={TASTATUR_FERDIG_ID}
+            tastaturLagre={tastaturLagre}
             className="mb-4 rounded-lg border border-gray-300 px-3 py-2 text-base"
           />
 
@@ -289,7 +295,6 @@ export function KortVareforbrukModal({
           </View>
         </View>
       </TastaturScrollView>
-      <TastaturFerdig />
     </Modal>
   );
 }

@@ -4,6 +4,8 @@
  * «Del opp» i prosjektkortet for arbeideren — samme vindu som attesteringen, kort A og B side om
  * side, flytt mellom kortene og «Angre del opp». Vakt: dagskort-modus viser ingen «Del opp».
  */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { ReactNode } from "react";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { act } from "react";
@@ -790,14 +792,27 @@ describe("runde 23 funn 7 og 9A — dagskortet smalt, bare paret bredt; rullefel
     expect(gamle.filter((b) => b.textContent?.trim() === "timer.detalj.leggTil")).toHaveLength(1);
   });
 
-  it("9A: paret har et eget rullefelt som står fast nederst over testpanelet (alle flatene)", () => {
+  // Runde 47 steg 3 (Kenneth 2026-12-08: «avvik — se bilde», rullefeltet midt i kortene med testpanelet):
+  // rulleflaten er dashbordets `<main>`, som panelet alt krymper — feltet står på `bottom: 0` og
+  // løftes ikke en gang til med `--sitedoc-bunn-dekket`.
+  it("🔴 9A: paret har et eget rullefelt fast nederst i rulleflaten, ikke løftet med panelhøyden (alle flatene)", () => {
     for (const [modus, merke] of [["prosjektkort", "[data-del-par]"], ["dagskort", "[data-kort-par]"]] as const) {
       rendre(modus, "draft", [], true);
       const felt = document.querySelector(merke)!.parentElement!.querySelector("[data-par-rullefelt]") as HTMLElement;
       expect(felt.className).toContain("sticky");
-      expect(felt.getAttribute("style")).toContain("var(--sitedoc-bunn-dekket");
+      expect(felt.style.bottom).toBe("0px");
+      expect(felt.getAttribute("style")).not.toContain("--sitedoc-bunn-dekket");
       cleanup();
     }
+  });
+
+  it("vakt: testpanelets CSS krymper dashbordets høydelåste ramme — derfor trengs ingen ekstra løft", () => {
+    const rot = join(__dirname, "../../../..");
+    const panel = readFileSync(join(rot, "components/testpanel/Testpanel.tsx"), "utf8");
+    expect(panel).toContain("html[data-testpanel] .h-screen { height: calc(100vh - var(--testpanel-h)); }");
+    const layout = readFileSync(join(rot, "app/dashbord/layout.tsx"), "utf8");
+    expect(layout).toContain('<div className="flex h-screen flex-col overflow-hidden">');
+    expect(layout).toContain('<main className="flex-1 overflow-y-auto">');
   });
 });
 
@@ -839,5 +854,24 @@ describe("RETUR (c2) — én mal og dynamisk bredde i prosjektkortet og dagskort
       expect(par.getAttribute("style")).toContain("repeat(2, minmax(632px, 1fr))");
       cleanup();
     }
+  });
+});
+
+describe("VAKTTEST 2026-12-06 (Kenneth: «dersom vi har begrensede valg på et timekort, da må vi forklare hva som mangler») — kort i paret", () => {
+  afterEach(cleanup);
+  it("kort B med bare reise: «+ Maskin»/«+ Vare» forklares der lenkene ville stått", () => {
+    rendre("dagskort", "draft", [], true);
+    cleanup();
+    const s = h.data["timer.dagsseddel.hentMedId"] as { timer: Array<Record<string, unknown>> };
+    s.timer = s.timer.map((r) => (r.kortId === "k3" ? { ...r, erReise: true, reiseKilde: "manuell" } : r));
+    render(<Side />);
+    const boksB = document.querySelector('[data-dagskort-par-kort="k3"]') as HTMLElement;
+    expect(within(boksB).getByTestId("par-maskin-sperre").textContent).toBe("timer.sperre.maskinVareKreverTimer");
+    expect(within(boksB).queryByTestId("maskin")).toBeNull();
+  });
+  it("negativkontroll: kortene i paret har timerad → lenkene tilbys, ingen grunn", () => {
+    rendre("dagskort", "draft", [], true);
+    expect(document.querySelector('[data-testid="par-maskin-sperre"]')).toBeNull();
+    expect(document.querySelector('[data-testid="par-vare-sperre"]')).toBeNull();
   });
 });

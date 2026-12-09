@@ -6,23 +6,26 @@ import {
   TextInput,
   Modal,
   FlatList,
+  Alert,
 } from "react-native";
 import { TastaturScrollView } from "./TastaturScrollView";
 // eslint-disable-next-line no-restricted-imports -- pageSheet (2 modaler i fila) — simulator-målt 2026-08-31: SafeAreaView anvender arkets egen topp-inset (~10 pt), header-kontroller truffbare. fullScreen-feilen gjelder ikke pageSheet.
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Plus, Trash2, Pencil, X, Check, Camera, ImagePlus, Clock, Split } from "lucide-react-native";
+import { Plus, Trash2, Pencil, X, Check, Camera, ImagePlus, Clock, Split, FileText } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { eq } from "drizzle-orm";
 import { randomUUID } from "expo-crypto";
 import { hentDatabase } from "../../db/database";
 import {
   sheetTilleggLocal,
-  slettedeRaderLocal,
   tilleggLocal,
   sheetTilleggVedleggLocal,
 } from "../../db/schema";
 import { finnProsjektLokalt } from "../../services/prosjektKatalog";
 import { taBilde, velgBilde } from "../../services/bilde";
+import { KVITTERING_KOMPRIMERING, KVITTERING_PDF_MAKS_MB, KVITTERING_PDF_MIME, erKvitteringPdf, radProsjektId } from "@sitedoc/shared";
+import { velgKvitteringPdf } from "../../services/kvitteringPdf";
+import { KvitteringPdfIkon } from "./KvitteringPdfIkon";
 import { lagreLokaltBilde, slettLokaltBilde } from "../../services/lokalBilde";
 import { fjernTilleggVedleggServer } from "../../services/bildeRegistrering";
 import { useOpplastingsKo } from "../../providers/OpplastingsKoProvider";
@@ -30,15 +33,22 @@ import { AUTH_CONFIG } from "../../config/auth";
 import { trpc } from "../../lib/trpc";
 import { AutentisertBilde } from "../AutentisertBilde";
 import { BildeFallback } from "../BildeFallback";
-import type { TilleggRad, Tillegg } from "../../types/timer-detalj";
+import type { TilleggRad, Tillegg, TimerRad } from "../../types/timer-detalj";
 import { ProsjektVelgerModal, ProsjektFelt } from "./ProsjektVelger";
 import { VelgerFelt } from "./VelgerFelt";
-import { TastaturFerdig, TASTATUR_FERDIG_ID } from "./TastaturFerdig";
+import { TastaturTekstInput, type TastaturLagre } from "./TastaturFerdig";
 import { SplittRadModal } from "./SplittRadModal";
 import { skrivLonnstillegg } from "../../services/tilleggUtleggSkriv";
-import { useKortLaas } from "./prosjektkortKontekst";
+import { useKortLaas, useProsjektkortModus } from "./prosjektkortKontekst";
 import { KortLaasFelt } from "./KortLaasFelt";
 import { vedleggKilde } from "../../lib/vedleggKilde";
+import { LESEMODUS_STIL, LesemodusMelding, LinjeMerke } from "./prosjektkort/LinjeStatus";
+import { erLinjeStengt } from "../../utils/radStatus";
+import { useBildeLaas } from "./bildeLaas";
+import { BehandlerBilde } from "./BehandlerBilde";
+import { formaterMengde } from "../../lib/tallformat";
+import { slettLinjeLokalt } from "../../services/slettLinjeLokalt";
+import { BekreftSlettModal } from "./prosjektkort/BekreftSlettModal";
 
 interface TilleggSeksjonProps {
   sheetId: string;
@@ -46,6 +56,8 @@ interface TilleggSeksjonProps {
   projectId: string;
   rader: TilleggRad[];
   redigerbar: boolean;
+  /** M2 (S2): kortet har en attestert linje — «+» vises ikke (som web og B118). Standard false. */
+  kortStengt?: boolean;
   onEndret: () => void;
   /**
    * ORDRE Tillegg/Utlegg (B2): ?-ikon ved overskriften. Prosjektkortet sender
@@ -55,8 +67,21 @@ interface TilleggSeksjonProps {
   /**
    * Spec tillegg-utlegg-prosjektkort (B1/T11): kortets lagrede felt på nye rader.
    * Prosjektkortet sender det; dagskortet sender ingenting → `null, null` = arv.
+   * M8 (MK5): `kortId` = kortets id, så linja står i DETTE kortet også når to kort har samme
+   * prosjekt/byggeplass/underprosjekt. Utelatt = regel 3 (eldste kort med samme nøkkel), som før.
    */
-  kortFelt?: { byggeplassId: string | null; externalCostObjectId: string | null };
+  kortFelt?: { byggeplassId: string | null; externalCostObjectId: string | null; kortId?: string | null };
+  /**
+   * Kenneth 2026-12-06 («Et tillegg som hører til et prosjekt, kan ikke stå uten jobb … Telefonen
+   * får samme regel»): sedelens timerader (dagskortet). Gitt = vinduet krever en timerad i
+   * tilleggets prosjekt. Utelatt (prosjektkortet) = som før.
+   */
+  timerader?: TimerRad[];
+  /** Sedelens prosjekt — timerader uten eget prosjekt hører til det. */
+  sedelProjectId?: string | null;
+  /** «Flytt tillegget først» fra slett-spørsmålet: åpner dette tillegget. */
+  aapneRadId?: string | null;
+  onAapnet?: () => void;
 }
 
 export function TilleggSeksjon({
@@ -65,15 +90,27 @@ export function TilleggSeksjon({
   projectId,
   rader,
   redigerbar,
+  kortStengt = false,
   onEndret,
   hjelpIkon,
   kortFelt,
+  timerader,
+  sedelProjectId = null,
+  aapneRadId = null,
+  onAapnet,
 }: TilleggSeksjonProps) {
   const { t } = useTranslation();
+  const kortModus = useProsjektkortModus();
   const [visModal, setVisModal] = useState(false);
   const [redigerRadId, setRedigerRadId] = useState<string | null>(null);
   // P2 (arbeider-splitt): raden som splittes (kun draft/returned via redigerbar).
   const [splittRadId, setSplittRadId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!aapneRadId) return;
+    setRedigerRadId(aapneRadId);
+    setVisModal(true);
+    onAapnet?.();
+  }, [aapneRadId, onAapnet]);
 
   const leggTil = useCallback(
     (
@@ -81,6 +118,7 @@ export function TilleggSeksjon({
       tilleggId: string,
       antall: number,
       kommentar: string | null,
+      sheetTimerId?: string | null,
     ) => {
       const db = hentDatabase();
       if (!db) return;
@@ -95,12 +133,15 @@ export function TilleggSeksjon({
           kommentar,
           byggeplassId: kortFelt?.byggeplassId ?? null,
           externalCostObjectId: kortFelt?.externalCostObjectId ?? null,
+          // M8: kortets id når linja føres på kortets eget prosjekt.
+          ...(kortFelt?.kortId && radProjectId === projectId ? { kortId: kortFelt.kortId } : {}),
+          ...(sheetTimerId ? { sheetTimerId } : {}),
         },
         Date.now(),
       );
       onEndret();
     },
-    [sheetId, onEndret, kortFelt?.byggeplassId, kortFelt?.externalCostObjectId],
+    [sheetId, projectId, onEndret, kortFelt?.byggeplassId, kortFelt?.externalCostObjectId, kortFelt?.kortId],
   );
 
   const oppdater = useCallback(
@@ -110,6 +151,7 @@ export function TilleggSeksjon({
       tilleggId: string,
       antall: number,
       kommentar: string | null,
+      sheetTimerId?: string | null,
     ) => {
       const db = hentDatabase();
       if (!db) return;
@@ -123,6 +165,7 @@ export function TilleggSeksjon({
           antall,
           kommentar,
           ...(prosjektByttet ? { byggeplassId: null, externalCostObjectId: null } : {}),
+          ...(sheetTimerId !== undefined ? { sheetTimerId } : {}),
           sistEndretLokalt: Date.now(),
         })
         .where(eq(sheetTilleggLocal.id, radId))
@@ -136,22 +179,10 @@ export function TilleggSeksjon({
     (radId: string) => {
       const db = hentDatabase();
       if (!db) return;
-      // S-A: slett lokalt + skriv tombstone ATOMISK (samme tx) — se TimerSeksjon.
-      db.transaction((tx) => {
-        tx.delete(sheetTilleggLocal)
-          .where(eq(sheetTilleggLocal.id, radId))
-          .run();
-        tx.insert(slettedeRaderLocal)
-          .values({
-            radId,
-            dagsseddelId: sheetId,
-            radType: "tillegg",
-            slettetVed: Date.now(),
-          })
-          .onConflictDoNothing()
-          .run();
-      });
+      // S-A: linje + tombstone atomisk. ORDRE 2026-12-08: vedlegg og kø går med.
+      const filer = slettLinjeLokalt(db, { type: "tillegg", sheetId, radId, naa: Date.now() });
       onEndret();
+      for (const f of filer) void slettLokaltBilde(f);
     },
     [onEndret, sheetId],
   );
@@ -165,7 +196,7 @@ export function TilleggSeksjon({
           </Text>
           {hjelpIkon}
         </View>
-        {redigerbar && (
+        {redigerbar && !kortStengt && (
           <Pressable
             onPress={() => {
               setRedigerRadId(null);
@@ -190,6 +221,7 @@ export function TilleggSeksjon({
             key={rad.id}
             rad={rad}
             redigerbar={redigerbar}
+            laast={redigerbar && erLinjeStengt(rad.attestertStatus)}
             onRediger={() => {
               setRedigerRadId(rad.id);
               setVisModal(true);
@@ -209,11 +241,14 @@ export function TilleggSeksjon({
           }
           organizationId={organizationId}
           defaultProjectId={projectId}
-          onLagre={(radProjectId, tilleggId, antall, kommentar) => {
+          lesemodus={erLinjeStengt(rader.find((r) => r.id === redigerRadId)?.attestertStatus)}
+          timerader={timerader}
+          sedelProjectId={sedelProjectId}
+          onLagre={(radProjectId, tilleggId, antall, kommentar, sheetTimerId) => {
             if (redigerRadId) {
-              oppdater(redigerRadId, radProjectId, tilleggId, antall, kommentar);
+              oppdater(redigerRadId, radProjectId, tilleggId, antall, kommentar, sheetTimerId);
             } else {
-              leggTil(radProjectId, tilleggId, antall, kommentar);
+              leggTil(radProjectId, tilleggId, antall, kommentar, sheetTimerId);
             }
             setVisModal(false);
             setRedigerRadId(null);
@@ -250,16 +285,22 @@ export function TilleggSeksjon({
 function TilleggRadVis({
   rad,
   redigerbar,
+  laast = false,
   onRediger,
   onSplitt,
   onSlett,
 }: {
   rad: TilleggRad;
   redigerbar: boolean;
+  /** M2 S3: attestert linje på redigerbar dag i dagskort-modus. Standard av = som før. */
+  laast?: boolean;
   onRediger: () => void;
   onSplitt: () => void;
   onSlett: () => void;
 }) {
+  const { t } = useTranslation();
+  // ORDRE 2026-12-08 (FASIT «jeg slettet ingen kort»): søppelbøtta spør i modal før sletting, som web.
+  const [bekreftSlett, setBekreftSlett] = useState(false);
   const tillegg = useMemo(() => {
     const db = hentDatabase();
     if (!db) return null;
@@ -272,22 +313,37 @@ function TilleggRadVis({
   }, [rad.tilleggId]);
 
   // Funn #2: antall kvittering-vedlegg på raden (synlighets-indikator).
-  const antallVedlegg = useMemo(() => {
+  // o13 (Kenneth 2026-12-05): leses ved hver tegning, ikke memoisert på rad.id — et vedlegg
+  // lagt til i vinduet endrer ikke rad.id, og 📷 viste 0 til kortet ble åpnet på nytt. Raden
+  // tegnes på nytt når vinduet lukkes.
+  const antallVedlegg = (() => {
     const db = hentDatabase();
     if (!db) return 0;
     return db
-      .select()
+      .select({ id: sheetTilleggVedleggLocal.id })
       .from(sheetTilleggVedleggLocal)
       .where(eq(sheetTilleggVedleggLocal.sheetTilleggId, rad.id))
       .all().length;
-  }, [rad.id]);
+  })();
 
+  // M2 / B120 A: i prosjektkort-modus er en attestert linje stengt — ingen blyant, deling eller
+  // søppelkasse; et trykk åpner vinduet som lesevindu. S3 (Kenneth 2026-12-02 «ja»): i dagskort-modus
+  // det samme på en returnert dag (`laast`, standard av).
+  const kortModus = useProsjektkortModus();
+  const stengt = (kortModus && erLinjeStengt(rad.attestertStatus)) || laast;
+  const navn = tillegg?.navn ?? rad.tilleggId;
   return (
-    <View className="flex-row items-center gap-2 border-b border-gray-100 bg-white px-4 py-3">
+    <>
+    <Pressable
+      disabled={!stengt}
+      onPress={onRediger}
+      className="flex-row items-center gap-2 border-b border-gray-100 bg-white px-4 py-3"
+    >
       <View className="flex-1">
         <Text className="text-base text-gray-900">
-          {tillegg?.navn ?? rad.tilleggId}
+          {navn}
         </Text>
+        {(kortModus || laast) && <LinjeMerke attestertStatus={rad.attestertStatus} korrigertAv={rad.korrigertAv} />}
         {rad.kommentar && (
           <Text className="text-xs text-gray-500">{rad.kommentar}</Text>
         )}
@@ -298,8 +354,8 @@ function TilleggRadVis({
           </View>
         )}
       </View>
-      <Text className="font-mono text-base text-gray-900">{rad.antall.toFixed(2)}</Text>
-      {redigerbar && (
+      <Text className="font-mono text-base text-gray-900">{formaterMengde(rad.antall)}</Text>
+      {redigerbar && !stengt && (
         <View className="flex-row gap-1">
           <Pressable
             onPress={onRediger}
@@ -316,7 +372,7 @@ function TilleggRadVis({
             <Split size={16} color="#6b7280" />
           </Pressable>
           <Pressable
-            onPress={onSlett}
+            onPress={() => setBekreftSlett(true)}
             hitSlop={8}
             className="rounded p-1.5 active:bg-red-50"
           >
@@ -324,7 +380,16 @@ function TilleggRadVis({
           </Pressable>
         </View>
       )}
-    </View>
+    </Pressable>
+      <BekreftSlettModal
+        synlig={bekreftSlett}
+        tittel={t("timer.slettRad.tittel")}
+        tekst={t("timer.slettRad.tekst", { navn })}
+        bekreftTekst={t("timer.fjernTimerRad.bekreftRad")}
+        onAvbryt={() => setBekreftSlett(false)}
+        onBekreft={() => { setBekreftSlett(false); onSlett(); }}
+      />
+    </>
   );
 }
 
@@ -362,7 +427,9 @@ function VedleggBilde({
 
   return (
     <View className="relative">
-      {uri && (
+      {erKvitteringPdf(v.mimeType) ? (
+        <KvitteringPdfIkon uri={uri} className="h-20 w-20" tilgjengelighetsnavn={t("timer.vedlegg.aapnePdf")} />
+      ) : uri && (
         <AutentisertBilde
           fornyKilde="tilleggVedlegg"
           uri={uri}
@@ -407,7 +474,8 @@ function VedleggSeksjon({
   const { t } = useTranslation();
   const { leggIKo, registrerTilleggVedleggCallback } = useOpplastingsKo();
   const [refreshKey, setRefreshKey] = useState(0);
-  const [arbeider, setArbeider] = useState(false);
+  // o13 pkt. 4: synkron lås + «Behandler bildet …» fra trykk til miniatyren ligger i lista.
+  const { behandler: arbeider, kjor } = useBildeLaas();
 
   const vedlegg = useMemo<LokaltTilleggVedlegg[]>(() => {
     const db = hentDatabase();
@@ -428,15 +496,26 @@ function VedleggSeksjon({
   );
 
   const leggVed = useCallback(
-    async (kilde: "kamera" | "galleri") => {
-      setArbeider(true);
-      try {
-        const res = kilde === "kamera" ? await taBilde() : await velgBilde();
+    (kilde: "kamera" | "galleri" | "pdf") =>
+      kjor(async () => {
+        // PDF (Kenneth 2026-12-05 «Ja»): urørt, under grensen; bilder komprimeres.
+        let res: { uri: string; filstorrelse: number; gpsLat?: number; gpsLng?: number } | null;
+        if (kilde === "pdf") {
+          const pdf = await velgKvitteringPdf();
+          if (pdf && "feil" in pdf) {
+            Alert.alert(t("timer.vedlegg.tittel"), t("timer.vedlegg.pdfForStor", { maks: KVITTERING_PDF_MAKS_MB }));
+            return;
+          }
+          res = pdf;
+        } else {
+          res = kilde === "kamera" ? await taBilde(true, KVITTERING_KOMPRIMERING) : await velgBilde(true, KVITTERING_KOMPRIMERING);
+        }
         if (!res) return;
         const db = hentDatabase();
         if (!db) return;
         const vedleggId = randomUUID();
-        const filnavn = `kvittering-${vedleggId}.jpg`;
+        const mimeType = kilde === "pdf" ? KVITTERING_PDF_MIME : "image/jpeg";
+        const filnavn = `kvittering-${vedleggId}.${kilde === "pdf" ? "pdf" : "jpg"}`;
         const lokalSti = await lagreLokaltBilde(res.uri, filnavn);
         db.insert(sheetTilleggVedleggLocal)
           .values({
@@ -445,7 +524,7 @@ function VedleggSeksjon({
             lokalSti,
             serverUrl: null,
             filnavn,
-            mimeType: "image/jpeg",
+            mimeType,
             filstorrelse: res.filstorrelse,
             sistEndretLokalt: Date.now(),
           })
@@ -456,18 +535,15 @@ function VedleggSeksjon({
           vedleggId,
           lokalSti,
           filnavn,
-          mimeType: "image/jpeg",
+          mimeType,
           filstorrelse: res.filstorrelse,
           gpsLat: res.gpsLat,
           gpsLng: res.gpsLng,
-          gpsAktivert: true,
+          gpsAktivert: kilde !== "pdf",
         });
         setRefreshKey((k) => k + 1);
-      } finally {
-        setArbeider(false);
-      }
-    },
-    [sheetTilleggId, leggIKo],
+      }),
+    [sheetTilleggId, leggIKo, t, kjor],
   );
 
   const fjern = useCallback(async (v: LokaltTilleggVedlegg) => {
@@ -486,10 +562,13 @@ function VedleggSeksjon({
       <Text className="mb-1 text-sm font-medium text-gray-700">
         {t("timer.vedlegg.tittel")}
       </Text>
+      {arbeider && <BehandlerBilde />}
       {vedlegg.length === 0 ? (
-        <Text className="mb-2 text-xs text-gray-400">
-          {t("timer.vedlegg.ingen")}
-        </Text>
+        !arbeider && (
+          <Text className="mb-2 text-xs text-gray-400">
+            {t("timer.vedlegg.ingen")}
+          </Text>
+        )
       ) : (
         <View className="mb-2 flex-row flex-wrap gap-2">
           {vedlegg.map((v) => (
@@ -521,6 +600,14 @@ function VedleggSeksjon({
           >
             <ImagePlus size={18} color="#1e40af" />
           </Pressable>
+          <Pressable
+            onPress={() => leggVed("pdf")}
+            disabled={arbeider}
+            accessibilityLabel={t("timer.vedlegg.leggTilPdf")}
+            className="rounded-lg border border-gray-300 bg-white px-4 py-3 active:bg-gray-50"
+          >
+            <FileText size={18} color="#1e40af" />
+          </Pressable>
         </View>
       )}
     </View>
@@ -528,11 +615,14 @@ function VedleggSeksjon({
 }
 
 export function TilleggRadModal({
+  lesemodus = false,
   eksisterendeRad,
   organizationId,
   defaultProjectId,
   onLagre,
   onLukk,
+  timerader,
+  sedelProjectId = null,
 }: {
   eksisterendeRad: TilleggRad | null;
   organizationId: string;
@@ -542,7 +632,15 @@ export function TilleggRadModal({
     tilleggId: string,
     antall: number,
     kommentar: string | null,
+    /** Valgt timerad (dagskortet); `undefined` = ingen velger (prosjektkortet, Bekreft dag). */
+    sheetTimerId?: string | null,
   ) => void;
+  /** Kenneth 2026-12-06: sedelens timerader — gitt = timerad påkrevd (se TilleggSeksjon). */
+  timerader?: TimerRad[];
+  sedelProjectId?: string | null;
+  /** M2 / B120 A: attestert linje — samme vindu med grå felt, uten «Lagre», «Slett» og radhandlinger,
+   *  og serverens melding øverst. Standard false = som før (dagskortet sender den aldri). */
+  lesemodus?: boolean;
   onLukk: () => void;
 }) {
   const { t } = useTranslation();
@@ -567,6 +665,39 @@ export function TilleggRadModal({
   const valgtProsjekt = useMemo(() => {
     return valgtProjectId ? finnProsjektLokalt(valgtProjectId) : null;
   }, [valgtProjectId]);
+  // Kenneth 2026-12-06 («Et tillegg som hører til et prosjekt, kan ikke stå uten jobb»): i dagskortet
+  // føres tillegget mot en timerad i prosjektet — forvalgt den siste. Et eldre tillegg uten timerad
+  // kan rettes uten å kobles så lenge prosjektet står (serveren håndhever det samme).
+  // KØ V5: et tillegg uten prosjekt (ført på web) står på kursreisen. Telefonen viser det under
+  // sedelens prosjekt; den lagrede reisen uten prosjekt står derfor i lista, så koblingen beholdes
+  // gjennom synken.
+  const lagretTimerad = eksisterendeRad?.sheetTimerId ?? null;
+  const prosjektTimerader = useMemo(
+    () =>
+      (timerader ?? [])
+        .filter(
+          (r) =>
+            r.attestertStatus !== "erstattet" &&
+            (radProsjektId(r, { projectId: sedelProjectId }) === valgtProjectId ||
+              (!!r.utenProsjekt && !!r.erReise && r.id === lagretTimerad)),
+        )
+        .sort((a, b) => (a.fraTid ?? "").localeCompare(b.fraTid ?? "")),
+    [timerader, sedelProjectId, valgtProjectId, lagretTimerad],
+  );
+  const [egenTimerad, setEgenTimerad] = useState<string | null | undefined>(undefined);
+  const valgtTimeradId: string =
+    egenTimerad !== undefined
+      ? (egenTimerad ?? "")
+      : eksisterendeRad
+        ? (lagretTimerad && prosjektTimerader.some((r) => r.id === lagretTimerad) ? lagretTimerad : "")
+        : (prosjektTimerader[prosjektTimerader.length - 1]?.id ?? "");
+  const gammelUtenTimerad =
+    !!eksisterendeRad && !eksisterendeRad.sheetTimerId && (eksisterendeRad.projectId ?? defaultProjectId) === valgtProjectId;
+  const manglerTimerad = !!timerader && !!valgtProjectId && !valgtTimeradId && !gammelUtenTimerad;
+  const tilleggKnapper = useMemo(() => {
+    const liste = hentAktiveTillegg();
+    return liste.length > 0 && liste.length <= TILLEGG_KNAPPER_MAKS ? liste : null;
+  }, []);
 
   const valgtTillegg = useMemo(() => {
     if (!valgtTilleggId) return null;
@@ -596,9 +727,21 @@ export function TilleggRadModal({
       setFeil(t("timer.feil.ugyldigAntall"));
       return;
     }
-    onLagre(valgtProjectId, valgtTilleggId, tall, kommentar.trim() || null);
+    if (manglerTimerad) {
+      setFeil(prosjektTimerader.length > 0 ? t("timer.tillegg.timeradPaakrevd") : t("timer.tillegg.timeradPaakrevdIngen"));
+      return;
+    }
+    onLagre(
+      valgtProjectId,
+      valgtTilleggId,
+      tall,
+      kommentar.trim() || null,
+      timerader ? (valgtTimeradId || null) : undefined,
+    );
   }
 
+  // R33-T: skjemaets Lagre i linja over hvert tekstfelts tastatur (TastaturTekstInput).
+  const tastaturLagre: TastaturLagre | undefined = lesemodus ? undefined : { onPress: lagre };
   return (
     <Modal
       visible={true}
@@ -620,6 +763,8 @@ export function TilleggRadModal({
           className="flex-1"
           contentContainerClassName="p-4 gap-4"
         >
+          {lesemodus && <LesemodusMelding />}
+          <View pointerEvents={lesemodus ? "none" : "auto"} className="gap-4" style={lesemodus ? LESEMODUS_STIL : undefined}>
           <View>
             <Text className="mb-1 text-sm font-medium text-gray-700">
               {t("timer.felt.prosjekt")} *
@@ -636,22 +781,45 @@ export function TilleggRadModal({
             <Text className="mb-1 text-sm font-medium text-gray-700">
               {t("timer.felt.tillegg")} *
             </Text>
-            <VelgerFelt
-              verdi={valgtTillegg?.navn ?? null}
-              placeholder={t("timer.velgTillegg")}
-              onPress={() => setVisVelger(true)}
-            />
+            {tilleggKnapper ? (
+              <View className="flex-row flex-wrap gap-2">
+                {tilleggKnapper.map((tl) => {
+                  const valgt = tl.id === valgtTilleggId;
+                  return (
+                    <Pressable
+                      key={tl.id}
+                      onPress={() => setValgtTilleggId(tl.id)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: valgt }}
+                      className={`min-h-[44px] justify-center rounded-lg border px-4 py-2 ${
+                        valgt ? "border-blue-600 bg-blue-600" : "border-gray-300 bg-white"
+                      }`}
+                    >
+                      <Text className={`text-base ${valgt ? "font-semibold text-white" : "text-gray-900"}`}>
+                        {tl.navn}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : (
+              <VelgerFelt
+                verdi={valgtTillegg?.navn ?? null}
+                placeholder={t("timer.velgTillegg")}
+                onPress={() => setVisVelger(true)}
+              />
+            )}
           </View>
 
           <View>
             <Text className="mb-1 text-sm font-medium text-gray-700">
               {t("timer.felt.antall")} *
             </Text>
-            <TextInput
+            <TastaturTekstInput
               value={antall}
               onChangeText={setAntall}
               keyboardType="decimal-pad"
-              inputAccessoryViewID={TASTATUR_FERDIG_ID}
+              tastaturLagre={tastaturLagre}
               className="rounded-lg border border-gray-300 bg-white px-3 py-3 text-base text-gray-900"
             />
           </View>
@@ -660,9 +828,10 @@ export function TilleggRadModal({
             <Text className="mb-1 text-sm font-medium text-gray-700">
               {t("timer.felt.kommentar")}
             </Text>
-            <TextInput
+            <TastaturTekstInput
               value={kommentar}
               onChangeText={setKommentar}
+              tastaturLagre={tastaturLagre}
               multiline
               numberOfLines={3}
               className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-base text-gray-900"
@@ -685,8 +854,44 @@ export function TilleggRadModal({
             </View>
           )}
 
+          {timerader && (
+            <View testID="tillegg-timerad-felt">
+              <Text className="mb-1 text-sm font-medium text-gray-700">
+                {t("timer.felt.timerad")}{gammelUtenTimerad ? "" : " *"}
+              </Text>
+              {prosjektTimerader.length === 0 ? (
+                <Text className="text-sm text-amber-700">{t("timer.tillegg.timeradPaakrevdIngen")}</Text>
+              ) : (
+                <View className="gap-2">
+                  {gammelUtenTimerad && !valgtTimeradId && (
+                    <Text testID="tillegg-mangler-timerad" className="text-xs font-semibold text-amber-800">
+                      {t("timer.vare.manglerTimerad")}
+                    </Text>
+                  )}
+                  {prosjektTimerader.map((r) => {
+                    const v = { fra: r.fraTid ?? "", til: r.tilTid ?? "", timer: Number(r.timer) };
+                    const valgt = r.id === valgtTimeradId;
+                    return (
+                      <Pressable
+                        key={r.id}
+                        testID={`tillegg-timerad-${r.id}`}
+                        onPress={() => setEgenTimerad(r.id)}
+                        className={`rounded-lg border px-3 py-2 ${valgt ? "border-blue-600 bg-blue-50" : "border-gray-300 bg-white"}`}
+                      >
+                        <Text className={`text-sm ${valgt ? "font-semibold text-blue-700" : "text-gray-900"}`}>
+                          {r.erReise ? t("timer.timeradValg.reise", v) : t("timer.maskinTimerad.valg", v)}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              )}
+            </View>
+          )}
+
           {feil && <Text className="text-sm text-red-600">{feil}</Text>}
 
+          {!lesemodus && (
           <Pressable
             onPress={lagre}
             className="mt-4 items-center rounded-lg bg-blue-600 px-6 py-4 active:bg-blue-700"
@@ -695,8 +900,9 @@ export function TilleggRadModal({
               {t("handling.lagre")}
             </Text>
           </Pressable>
+          )}
+          </View>
         </TastaturScrollView>
-        <TastaturFerdig />
 
         {visVelger && (
           <TilleggVelgerModal
@@ -725,6 +931,20 @@ export function TilleggRadModal({
   );
 }
 
+/** Firmaets aktive tillegg (lokal katalog) — felles for knappene og velgeren. */
+function hentAktiveTillegg(): Tillegg[] {
+  const db = hentDatabase();
+  if (!db) return [];
+  return db.select().from(tilleggLocal).where(eq(tilleggLocal.aktiv, true)).all();
+}
+
+/**
+ * R33-T (Kenneth 2026-12-03, «tillegg velges med knapper»): ved så mange valg står
+ * de som knapper rett i skjemaet — ett trykk, ingen egen velger. Flere valg → velgeren
+ * med søk som før.
+ */
+export const TILLEGG_KNAPPER_MAKS = 7;
+
 function TilleggVelgerModal({
   valgtId,
   onVelg,
@@ -737,15 +957,7 @@ function TilleggVelgerModal({
   const { t } = useTranslation();
   const [sok, setSok] = useState("");
 
-  const tilleggListe = useMemo<Tillegg[]>(() => {
-    const db = hentDatabase();
-    if (!db) return [];
-    return db
-      .select()
-      .from(tilleggLocal)
-      .where(eq(tilleggLocal.aktiv, true))
-      .all();
-  }, []);
+  const tilleggListe = useMemo<Tillegg[]>(hentAktiveTillegg, []);
 
   const filtrert = useMemo(() => {
     if (!sok.trim()) return tilleggListe;
@@ -773,7 +985,7 @@ function TilleggVelgerModal({
             <X size={24} color="#1f2937" />
           </Pressable>
         </View>
-        {tilleggListe.length > 7 && (
+        {tilleggListe.length > TILLEGG_KNAPPER_MAKS && (
           <View className="border-b border-gray-200 px-4 py-2">
             <TextInput
               value={sok}

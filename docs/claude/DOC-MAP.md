@@ -35,9 +35,16 @@ sist_verifisert_mot_kode: 2026-05-16
 | Kundeønske-status endres | `STATUS-AKTUELT.md` § Kundeønsker |
 | Timer-modul spec endres | `timer.md` |
 | Timeradens livsløp (lagring, visning, sletting, synk, overtid, reise) målt — rotårsaker R1–R7 og hva som er rettet | `maaling-timerad-livslop.md` (statusseksjonen øverst føres når en R rettes) |
+| Kenneth vedtar eller snur noe om bilder i rapporter og PDF (5:4-plass, beskjæring, kamera vs fil/bildearkiv) | `vedtak-bilder.md` — bare orkestrator skriver vedtak, med Kenneths ord; teknikken står i `web.md` § Bildekomprimering og `mobil.md` § Komprimering |
 | Kenneth vedtar eller snur noe brukeren ser i timeføringen på web (ført: reisevinduet) | `vedtak-timer-web.md` — bare orkestrator skriver vedtak, med Kenneths ord; koderen endrer bare status. Punktet byttes ut, ikke stables |
 | Timeføring på web — planen endres (§ 3–10) | Fila for seksjonen i `web-timeforing/` — tabellen nederst i `web-timeforing-plan.md` sier hvilken. Indeksen (§ 0–2 og tabellen) i `web-timeforing-plan.md`. Ny seksjon = ny fil + ny rad i tabellen; ingen fil over ~80 000 tegn |
 | Timeføring på telefonen — planen for likhet med web og GPS-veien som lager kort endres | `mobil-timeforing-plan.md` (skisser i `skisser-mobil-timeforing/`; registreringsvinduene § 9). Spørsmål til Kenneth fortsetter B-serien fra `web-timeforing/8-apne-sporsmal.md` |
+| Timer på telefonen — status mot web måles på nytt (vindu for vindu, tapte vedtak, forslag, spørsmål S-serien) | `mobil-timer-status.md` (rettes, ikke tilføyes; planen følger i `mobil-timeforing-plan.md`) |
+| Timer — utfylling av dagen i dag, web og telefon side om side (automatikk, kort, reise, summer/sperrer, offline/synk) måles på nytt | `timer-utfylling-tilstand.md` (målt tilstand mot kode; avvik mot `vedtak-timer-web.md` listes, rettes ikke der) |
+| Bildeannotering — lagringsmodell (original + lag uten utflatet JPEG), visningssteder for piler, overgang | `annotering-ett-bilde-plan.md` (plan; tegnemotoren og lag-formatet står i `shared-pakker.md` § annotering) |
+| Timer — attestering pr. dag, attesteringsrekkefølge (ett/to trinn som firmainnstilling) endres eller bestilles | `timer-attestering-pr-dag-spec.md` (spec B118; skisser `skisser-web-timeforing/skisser-b118.html`) |
+| Timer — samlet analyse plan → Kenneths vedtak → kode (avvik, vurdering står/planlegges om/tilpasses planen) måles på nytt | `timer-analyse-plan-vedtak-kode.md` (analyse; vedtakene står i `vedtak-timer-web.md`, planen i `web-timeforing-plan.md` og `mobil-timeforing-plan.md`) |
+| Kvitteringer (utlegg og tillegg) — skanning, komprimering, PDF-vedlegg | `kvittering-skanning-vurdering.md` (vurdering; komprimeringen står i `apps/mobile/src/services/bilde.ts`) |
 | Lønnsgrupper i Timer (grupper pr. firma, «Gjelder lønnsgrupper», overtid innen gruppa) — spec eller Kenneths svar endres | `spec-lonnsgrupper.md` (🟡 spec, ikke bygget). Når en ordre er merget, føres det bygde i `timer.md` |
 | Timer/GPS/prosjekt-utredning (dag-flyt, T.8 m.fl.) | `timer-gps-prosjekt-utredning.md` |
 | PSI/§15-geofence-håndheving (nivåer, per firma/byggeplass) | `psi-geofence-handhevning-utredning.md` (🟡 parkert grunnlagsdok) |

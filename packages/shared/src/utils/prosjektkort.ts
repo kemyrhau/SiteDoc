@@ -1,3 +1,5 @@
+import { effektivKortByggeplass, kortIdNokkel } from "./kortId";
+import { timerFraMinutter } from "./timerFraMinutter";
 /**
  * Prosjektkort L1/L2 (2026-11-05): rene utledninger for samlesiden i
  * prosjektkort-modus. Kortet er en VISNING over samme `DailySheet` (modell A) —
@@ -22,6 +24,10 @@ export type KortTimerRad = {
   timer: Tall;
   erReise?: boolean;
   attestertStatus: string | null;
+  /** Dagssum fra minutter (Kenneth 2026-12-08): med fra, til og pause regnes summene av minuttene. */
+  fraTid?: string | null;
+  tilTid?: string | null;
+  pauseMin?: number | null;
 };
 
 export type KortMaskinRad = {
@@ -71,8 +77,9 @@ export function beregnKortSummer(
   let reise = 0;
   for (const r of timer) {
     if (!gjelder(r)) continue;
-    if (r.erReise) reise += tilTall(r.timer);
-    else arbeid += tilTall(r.timer);
+    // Dagssum fra minutter (Kenneth 2026-12-08): bare visning — avrundes én gang der den vises.
+    if (r.erReise) reise += timerFraMinutter(r);
+    else arbeid += timerFraMinutter(r);
   }
   const maskinSum = maskin
     .filter(gjelder)
@@ -99,7 +106,7 @@ export function beregnKortSummer(
  * bruker `sumlinjeMotNorm`, ikke denne.
  */
 export function sumIDag(timer: readonly KortTimerRad[]): number {
-  return timer.filter(gjelder).reduce((acc, r) => acc + tilTall(r.timer), 0);
+  return timer.filter(gjelder).reduce((acc, r) => acc + timerFraMinutter(r), 0);
 }
 
 /** Σ maskin- eller reisetimer for hele dagen (bunnlinja). */
@@ -167,11 +174,12 @@ export function kortStatus(
 }
 
 /**
- * Plan § 8.22 L2 «ikke ferdig» (Kenneth 2026-11-21): en jobb er ikke ferdig når arbeidet
- * mangler «Hva gjorde du?». Ett kort = én beskrivelse (som mobilens `manglerBeskrivelse`,
- * ORDRE 24): jobben er ferdig når minst én av arbeidsradene har tekst etter trim — også når
- * overtid deler arbeidet i flere rader. Reise, erstattede rader og fravær (uten prosjekt)
- * teller ikke. En jobb uten arbeidsrader mangler ingenting.
+ * Plan § 8.22 L2 «ikke ferdig» (Kenneth 2026-11-21) + R33-B (Kenneth 2026-12-03, «første
+ * beskrivelse er førende»): «Hva gjorde du?» kreves én gang pr. KOMBINASJON på dagen —
+ * prosjekt + effektiv byggeplass + underprosjekt (`kortIdNokkel`). Første arbeidsrad med tekst
+ * (etter `fraTid`) er førende; et nytt kort i samme kombinasjon arver og er frivillig. Overtid som
+ * deler arbeidet i flere rader trenger ikke ny tekst. Reise, erstattede rader og fravær (uten
+ * prosjekt) teller ikke. En jobb uten arbeidsrader mangler ingenting.
  */
 export type BeskrivelseRad = {
   id: string;
@@ -180,7 +188,16 @@ export type BeskrivelseRad = {
   erReise?: boolean | null;
   attestertStatus: string | null;
   beskrivelse: string | null;
+  /** Radens egen byggeplass (`null` = sedelens, M1). Kombinasjonen leses bare når feltet er med. */
+  byggeplassId?: string | null;
+  /** Underprosjekt. */
+  externalCostObjectId?: string | null;
+  /** `HH:MM` — avgjør hvilken tekst som er førende. */
+  fraTid?: string | null;
 };
+
+/** Sedelens byggeplass, for effektiv byggeplass (M1). */
+export type BeskrivelseSedelByggeplass = { id: string; projectId: string } | null | undefined;
 
 const erArbeid = (r: Omit<BeskrivelseRad, "id" | "kortId">) =>
   gjelder(r) && r.erReise !== true && r.projectId != null;
@@ -190,12 +207,49 @@ export function radGirJobbBeskrivelse(r: Omit<BeskrivelseRad, "id" | "kortId">):
   return erArbeid(r) && (r.beskrivelse ?? "").trim() !== "";
 }
 
+/**
+ * R33-B: radens beskrivelses-kombinasjon (`kortIdNokkel`, effektiv byggeplass). `null` for en rad
+ * uten prosjekt (fravær). Samme nøkkel som kortet, så rader i samme kort har samme kombinasjon.
+ */
+export function beskrivelseKombinasjon(
+  r: { projectId: string | null; byggeplassId?: string | null; externalCostObjectId?: string | null },
+  sedelByggeplass?: BeskrivelseSedelByggeplass,
+): string | null {
+  if (r.projectId == null) return null;
+  return kortIdNokkel({
+    projectId: r.projectId,
+    byggeplassId: effektivKortByggeplass(r.projectId, r.byggeplassId ?? null, sedelByggeplass),
+    ecoId: r.externalCostObjectId ?? null,
+  });
+}
+
+const fraTidSort = (a: { fraTid?: string | null }, b: { fraTid?: string | null }) =>
+  a.fraTid && b.fraTid ? a.fraTid.localeCompare(b.fraTid) : a.fraTid ? -1 : b.fraTid ? 1 : 0;
+
+/**
+ * R33-B: kombinasjonens førende tekst — teksten på tidligste arbeidsrad (`fraTid`; rad uten
+ * klokkeslett sist, ellers radenes rekkefølge) med tekst. `null` når kombinasjonen ikke har tekst.
+ * Reise, erstattede rader og fravær teller ikke.
+ */
+export function forendeBeskrivelse(
+  rader: readonly BeskrivelseRad[],
+  kombinasjon: string | null,
+  sedelByggeplass?: BeskrivelseSedelByggeplass,
+): string | null {
+  if (kombinasjon == null) return null;
+  const forste = rader
+    .filter((r) => radGirJobbBeskrivelse(r) && beskrivelseKombinasjon(r, sedelByggeplass) === kombinasjon)
+    .sort(fraTidSort)[0];
+  return forste ? (forste.beskrivelse ?? "").trim() : null;
+}
+
 const erReiseRad = (r: Omit<BeskrivelseRad, "id" | "kortId">) =>
   gjelder(r) && r.erReise === true && r.projectId != null;
 
 /**
  * O14 pkt 4 (R5, vedtak Reisevinduet): et kort med bare reise er også en jobb — det mangler
  * beskrivelse til en av reisene har tekst. Et kort med arbeid er uendret (reisens tekst teller ikke).
+ * Ser bare på kortets egne rader; arv fra kombinasjonen gjøres av `jobberSomManglerBeskrivelse`.
  */
 export function jobbManglerBeskrivelse(
   rader: readonly Omit<BeskrivelseRad, "id" | "kortId">[],
@@ -207,11 +261,30 @@ export function jobbManglerBeskrivelse(
 }
 
 /**
+ * Runde 45 (Kenneth 2026-12-06 «dersom vi har begrensede valg på et timekort, da må vi forklare hva
+ * som mangler»): raden «Hva gjorde du?» skrives på når kortet ikke har arbeid — kortets første
+ * reise (`fraTid`), samme regel som `jobbManglerBeskrivelse` (O14 pkt 4). `null` når kortet har
+ * arbeid (kortets eget felt) eller ingen reise.
+ */
+export function reiseSomBaererBeskrivelse<T extends Omit<BeskrivelseRad, "kortId">>(
+  rader: readonly T[],
+): T | null {
+  if (rader.some(erArbeid)) return null;
+  return [...rader.filter(erReiseRad)].sort(fraTidSort)[0] ?? null;
+}
+
+/**
  * Sedelens jobber som mangler beskrivelse, i radenes rekkefølge. Jobben er kort-id-en; en rad
  * uten kort-id (eldre data) er sin egen jobb med nøkkelen `rad:<id>`. Delt mellom kortets merke,
  * klientens sperre i «Send dagen» og serverens sperre i `send`.
+ *
+ * R33-B: et kort med arbeid mangler ikke når en arbeidsrad i et annet kort i samme kombinasjon
+ * har tekst (arver den førende). Et kort med bare reise er uendret (O14 pkt 4).
  */
-export function jobberSomManglerBeskrivelse(rader: readonly BeskrivelseRad[]): string[] {
+export function jobberSomManglerBeskrivelse(
+  rader: readonly BeskrivelseRad[],
+  sedelByggeplass?: BeskrivelseSedelByggeplass,
+): string[] {
   const jobber = new Map<string, BeskrivelseRad[]>();
   for (const r of rader) {
     const nokkel = r.kortId ?? `rad:${r.id}`;
@@ -219,7 +292,38 @@ export function jobberSomManglerBeskrivelse(rader: readonly BeskrivelseRad[]): s
     if (liste) liste.push(r);
     else jobber.set(nokkel, [r]);
   }
-  return [...jobber].filter(([, liste]) => jobbManglerBeskrivelse(liste)).map(([nokkel]) => nokkel);
+  const medTekst = new Set(
+    rader.filter(radGirJobbBeskrivelse).map((r) => beskrivelseKombinasjon(r, sedelByggeplass)),
+  );
+  const arver = (liste: BeskrivelseRad[]) =>
+    liste.some((r) => erArbeid(r) && medTekst.has(beskrivelseKombinasjon(r, sedelByggeplass)));
+  return [...jobber]
+    .filter(([, liste]) => jobbManglerBeskrivelse(liste) && !arver(liste))
+    .map(([nokkel]) => nokkel);
+}
+
+/**
+ * Dagskort-modus (Kenneth 2026-12-06 «Web og server krever ikke beskrivelse i dagskort-modus, mens
+ * telefonen gjør det. -> krev beskrivelse»): telefonens regel (mobil-timeforing-plan § 3.3) for hele
+ * dagen. Én tekst pr. kombinasjon (prosjekt + effektiv byggeplass + underprosjekt) holder — de andre
+ * radene arver. Gir én rad pr. kombinasjon uten tekst: den tidligste arbeidsraden (`fraTid`), som
+ * sperren åpner. Reise, erstattede rader og fravær (uten prosjekt) krever aldri tekst.
+ * Prosjektkort-modus bruker `jobberSomManglerBeskrivelse` (pr. kort, også reise alene).
+ */
+export function dagskortRaderSomManglerBeskrivelse<T extends BeskrivelseRad>(
+  rader: readonly T[],
+  sedelByggeplass?: BeskrivelseSedelByggeplass,
+): T[] {
+  const medTekst = new Set(
+    rader.filter(radGirJobbBeskrivelse).map((r) => beskrivelseKombinasjon(r, sedelByggeplass)),
+  );
+  const forste = new Map<string, T>();
+  for (const r of [...rader].filter(erArbeid).sort(fraTidSort)) {
+    const k = beskrivelseKombinasjon(r, sedelByggeplass);
+    if (k == null || medTekst.has(k) || forste.has(k)) continue;
+    forste.set(k, r);
+  }
+  return [...forste.values()];
 }
 
 /**
@@ -250,7 +354,7 @@ export function sumlinjeMotNorm(
 ): { registrert: number; sone: ReturnType<typeof trafikklysSone> } {
   const registrert = timer
     .filter((r) => gjelder(r) && !r.erReise)
-    .reduce((acc, r) => acc + tilTall(r.timer), 0);
+    .reduce((acc, r) => acc + timerFraMinutter(r), 0);
   return { registrert, sone: trafikklysSone(registrert, norm) };
 }
 

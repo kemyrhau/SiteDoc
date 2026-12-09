@@ -1104,6 +1104,8 @@ export function kjorMigreringer() {
       ["reise_kilde", "TEXT"],
       ["reise_regel", "TEXT"],
       ["tid_kilde", "TEXT"],
+      // Reise under terskel (Kenneth 2026-12-08): arbeidstid-reise merket «Reise».
+      ["arbeid_reise_retning", "TEXT"],
     ];
     for (const [navn, type] of leggTil) {
       if (!kolonner.find((k) => k.name === navn)) {
@@ -1435,6 +1437,19 @@ export function kjorMigreringer() {
     }
   }
 
+  // M2 (2026-12-02): linjas status og «Korrigert av» fra serveren. Additiv, nullable TEXT, INGEN
+  // backfill — neste pull fyller dem (til da vises ingen merker). Idempotent via PRAGMA.
+  for (const [tabell, kol] of RAD_STATUS_KOLONNER) {
+    try {
+      const kolonner = db.getAllSync(`PRAGMA table_info(${tabell})`) as Array<{ name: string }>;
+      if (!kolonner.find((k) => k.name === kol)) {
+        db.execSync(`ALTER TABLE ${tabell} ADD COLUMN ${kol} TEXT`);
+      }
+    } catch (e) {
+      console.warn(`[MIG] ${kol} på ${tabell} feilet`, e);
+    }
+  }
+
   // Kort-id d2c-2 (spec § 12.2 R24): maskinens utleieenhet i den lokale maskinlista.
   // Additiv, nullable TEXT, INGEN backfill — `refreshMaskinKatalog` fyller den ved neste
   // henting (full overskriving). Til da er enheten ukjent og maskinen krever timerad
@@ -1589,7 +1604,37 @@ export function kjorMigreringer() {
   } catch (e) {
     console.warn("[MIG] kort_id-backfill feilet", e);
   }
+
+  // Slett bilde (RETUR 2 2026-12-05): kladdens vedlegg-basis. Additiv, nullable, ingen backfill —
+  // NULL betyr kladd fra før kolonnen, og da brukes kladdens egne id-er (lib/vedleggBasis.ts).
+  // Kladdene (`felt_verdier`) røres ikke. Idempotent via PRAGMA.
+  // Rydd pil-kopi (2026-12-05): `opplastings_ko.forrige_url` på samme måte — ventende køer røres ikke.
+  // Hjem offline (Kenneth 2026-12-06): `prosjekt_local.type` skiller «Internt arbeid» (timerkatalogen)
+  // fra prosjektene Hjem viser. Additiv, nullable, ingen backfill — neste katalog-refresh skriver typen.
+  for (const [tabell, kol] of [...KLADD_BASIS_KOLONNER, ...KO_FORRIGE_URL_KOLONNER, ...PROSJEKT_TYPE_KOLONNER]) {
+    try {
+      const kolonner = db.getAllSync(`PRAGMA table_info(${tabell})`) as Array<{ name: string }>;
+      if (!kolonner.find((k) => k.name === kol)) {
+        db.execSync(`ALTER TABLE ${tabell} ADD COLUMN ${kol} TEXT`);
+      }
+    } catch (e) {
+      console.warn(`[MIG] ${kol} på ${tabell} feilet`, e);
+    }
+  }
 }
+
+/** Slett bilde: vedlegg-basis lagret sammen med skjemakladden (tabell, kolonne). */
+export const KLADD_BASIS_KOLONNER = [
+  ["sjekkliste_feltdata", "basis_vedlegg"],
+  ["oppgave_feltdata", "basis_vedlegg"],
+] as const;
+
+/** Rydd pil-kopi på telefonen: køraden husker forrige utflatede kopi (tabell, kolonne). NULL = rad fra
+ *  før kolonnen eller ingen forrige kopi — da ryddes ingenting. */
+export const KO_FORRIGE_URL_KOLONNER = [["opplastings_ko", "forrige_url"]] as const;
+
+/** Hjem offline: prosjekttypen i katalog-cachen (tabell, kolonne). NULL = vanlig prosjekt. */
+export const PROSJEKT_TYPE_KOLONNER = [["prosjekt_local", "type"]] as const;
 
 /** POST (13) del B: periode-cachens kilde-kolonne (tabell, kolonne). */
 export const OPPMOTE_KILDE_KOLONNER = [["oppmote_periode_local", "kilde"]] as const;
@@ -1645,6 +1690,16 @@ export const PAA_SERVER_KOLONNER = [
   ["sheet_machine_local", "paa_server"],
   ["sheet_tillegg_local", "paa_server"],
   ["sheet_utlegg_local", "paa_server"],
+] as const;
+
+/** M2: linjas status og «Korrigert av» fra serveren (tabell, kolonne). */
+export const RAD_STATUS_KOLONNER = [
+  ["sheet_timer_local", "attestert_status"],
+  ["sheet_timer_local", "korrigert_av"],
+  ["sheet_machine_local", "attestert_status"],
+  ["sheet_machine_local", "korrigert_av"],
+  ["sheet_tillegg_local", "attestert_status"],
+  ["sheet_tillegg_local", "korrigert_av"],
 ] as const;
 
 /** Kort-id d2c-2 (R24): maskinens utleieenhet i den lokale maskinlista (tabell, kolonne). */

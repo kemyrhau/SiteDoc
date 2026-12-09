@@ -349,3 +349,19 @@ describe("L4-A § 2.2 — Slutt dag lukker besøkene sammen med dagen", () => {
     expect(besok[0]!.avreiseAt).toBe(SLUTT);
   });
 });
+
+describe("ORDRE 2026-12-08 pkt 3b — «Dagen er fylt ut automatisk» bare på GPS-dagen", () => {
+  it("🔴 manuell Bekreft dag (arbeidsdagId null) gir sedel med autoGenerert false", () => {
+    const { forslag } = forberedBekreftDag(lokalDb(), kontekst());
+    const { handling } = bekreftDag(lokalDb(), medBeskrivelse(forslag), { ...skriveCtx(), arbeidsdagId: null });
+    expect(handling.type).toBe("suksess");
+    const sedel = db().select().from(dagsseddelLocal).all()[0]!;
+    expect(sedel.autoGenerert).toBe(false);
+  });
+  it("negativkontroll: GPS-dagen (arbeidsdagId satt) står som automatisk utfylt", () => {
+    const { forslag } = forberedBekreftDag(lokalDb(), kontekst());
+    bekreftDag(lokalDb(), medBeskrivelse(forslag), skriveCtx());
+    const sedel = db().select().from(dagsseddelLocal).all()[0]!;
+    expect(sedel.autoGenerert).toBe(true);
+  });
+});

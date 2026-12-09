@@ -1,7 +1,7 @@
 // Rene hjelpere for web-annoteringens tre-artefakt-modell, testbare uten React/iframe.
 // Reglene for kilde/patch bor i `@sitedoc/shared` (`annotering/vedlegg.ts`) — mobil bruker de
 // samme fra 2026-10-28, så et lag laget på den ene flaten åpnes likt på den andre.
-export { annoteringsKilde, erAnnotert, byggAnnoteringsPatch } from "@sitedoc/shared";
+export { annoteringsKilde, erAnnotert, byggAnnoteringsPatch, byggUtflatetPatch, trengerUtflatetKopi } from "@sitedoc/shared";
 
 /**
  * Konverter en data-URL (HTML-en eksporterer `data:image/jpeg;base64,...`) til Blob

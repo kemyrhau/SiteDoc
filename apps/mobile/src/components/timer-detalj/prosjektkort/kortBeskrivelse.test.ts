@@ -98,7 +98,8 @@ describe("K5 — tekst endret på én arbeidsrad skrives på kortets øvrige arb
     rad("b1", "k2", "Annet kort");
     rad("r1", "k1", "Reise", { erReise: true });
     rad("f1", "k1", "Syk", { utenProsjekt: true, projectId: null });
-    expect(skrivKortBeskrivelse(db(), { sheetId: "s1", radId: "a1", beskrivelse: "Ny tekst" })).toBe(2);
+    // R33-T: a2 har forrige tekst («Gammel») → får ny; a3 er tom → får ny.
+    expect(skrivKortBeskrivelse(db(), { sheetId: "s1", radId: "a1", beskrivelse: "Ny tekst", forrigeTekst: "Gammel" })).toBe(2);
     expect([tekst("a2"), tekst("a3")]).toEqual(["Ny tekst", "Ny tekst"]);
     expect([tekst("b1"), tekst("r1"), tekst("f1")]).toEqual(["Annet kort", "Reise", "Syk"]);
   });
@@ -115,5 +116,24 @@ describe("K5 — tekst endret på én arbeidsrad skrives på kortets øvrige arb
     rad("a1", "k1", "Grøft");
     expect(skrivKortBeskrivelse(db(), { sheetId: "s1", radId: "r1", beskrivelse: "Reise" })).toBe(0);
     expect(tekst("a1")).toBe("Grøft");
+  });
+});
+
+describe("R33-T — K5 bevarer radens egen tekst (Kenneth 2026-12-03)", () => {
+  it("rad med egen tekst bevares; tom rad og rad med gammel førende tekst får ny", () => {
+    rad("a1", "k1", "Ny");
+    rad("a2", "k1", "Gammel");
+    rad("a3", "k1", "Egen tekst");
+    rad("a4", "k1", null);
+    expect(skrivKortBeskrivelse(db(), { sheetId: "s1", radId: "a1", beskrivelse: "Ny", forrigeTekst: "Gammel" })).toBe(2);
+    expect([tekst("a2"), tekst("a3"), tekst("a4")]).toEqual(["Ny", "Egen tekst", "Ny"]);
+  });
+
+  it("ny rad (ingen forrige tekst) fyller bare tomme rader", () => {
+    rad("a1", "k1", "Ny");
+    rad("a2", "k1", "Annen");
+    rad("a3", "k1", "  ");
+    expect(skrivKortBeskrivelse(db(), { sheetId: "s1", radId: "a1", beskrivelse: "Ny" })).toBe(1);
+    expect([tekst("a2"), tekst("a3")]).toEqual(["Annen", "Ny"]);
   });
 });

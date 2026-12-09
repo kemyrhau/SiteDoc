@@ -1,9 +1,12 @@
 // Annoteringslaget — delt kontrakt mellom web og mobil (og den delte HTML-en).
 //
-// Modellen (Kenneth-vedtak 2026-09-29) er TRE artefakter:
-//   1. Originalfoto  — røres aldri (bevis). Bevares i vedleggets `originalUrl`.
-//   2. Annotasjonslag — Fabric-objektene som DATA (dette formatet). Noen få kB.
-//   3. Utflatet JPEG  — det som vises i lista/PDF/hos mottaker (vedleggets `url`).
+// Modellen (A6, Kenneth 2026-12-05 «2 ja», `docs/claude/annotering-ett-bilde-plan.md`) er ÉN fil
+// pr. annotert bilde:
+//   1. Originalfoto  — røres aldri (bevis). Vedleggets `url` = `originalUrl`.
+//   2. Annotasjonslag — Fabric-objektene som DATA (dette formatet). Noen få kB. Tegnes oppå
+//      originalen der bildet vises (`lagTilSvg` på web/mobil, brent inn i kopien i PDF og zip).
+// Vedtaket 2026-09-29 hadde i tillegg en utflatet JPEG i `url`. Vedlegg lagret slik vises som
+// før (`visningsBilde`), og et innbrent bilde uten lag får fortsatt JPEG (`trengerUtflatetKopi`).
 //
 // Åpnes en annotering på nytt, lastes original + lag → pilene er OBJEKTER som kan
 // flyttes, ikke et flatt bilde som må tegnes på nytt.

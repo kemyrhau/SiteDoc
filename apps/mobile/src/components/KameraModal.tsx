@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import type { AnnoteringsLag } from "@sitedoc/shared";
 import { bekreftOpptak, kanAnnoteres, leggTilVentende, type OktBilde } from "../lib/kameraStripe";
 import { BildeAnnotering } from "./BildeAnnotering";
+import { AnnoteringsLagOverlegg } from "./AnnoteringsLagOverlegg";
 
 interface KameraModalProps {
   synlig: boolean;
@@ -15,7 +16,8 @@ interface KameraModalProps {
    *  eller null hvis noe feilet. */
   onBilde: (uri: string) => Promise<{ vedleggId: string; uri: string } | null>;
   /** Annoterer et bilde tatt i økta — erstatter vedlegget ikke-destruktivt (samme vedleggId). */
-  onAnnoterBilde: (vedleggId: string, annotertUri: string, lag?: AnnoteringsLag) => Promise<void>;
+  /** `annotertUri` bare når en utflatet JPEG ble laget (gammel modell); ellers bare laget (A6). */
+  onAnnoterBilde: (vedleggId: string, lag: AnnoteringsLag, annotertUri?: string) => Promise<void>;
   onLukk: () => void;
 }
 
@@ -192,17 +194,18 @@ export function KameraModal({ synlig, onBilde, onAnnoterBilde, onLukk }: KameraM
   // Del 2: «Ferdig» i annoteringen → erstatt vedlegget ikke-destruktivt, oppdater miniatyren
   // til den annoterte versjonen og gå tilbake til kameraet.
   const håndterAnnoterFerdig = useCallback(
-    async (annotertUri: string, lag: AnnoteringsLag) => {
+    async (lag: AnnoteringsLag, annotertUri?: string) => {
       const mål = annoterMål;
       settAnnoterMål(null);
       if (!mål || !kanAnnoteres(mål)) return;
       settØktBilder((prev) =>
         prev.map((b) =>
-          b.nokkel === mål.nokkel ? { ...b, uri: annotertUri, annotert: true, lag } : b,
+          // Ny modell (A6): miniatyren beholder originalen og laget tegnes oppå.
+          b.nokkel === mål.nokkel ? { ...b, uri: annotertUri ?? b.uri, annotert: true, lag } : b,
         ),
       );
       try {
-        await onAnnoterBilde(mål.vedleggId, annotertUri, lag);
+        await onAnnoterBilde(mål.vedleggId, lag, annotertUri);
       } catch (e) {
         console.error("Annoter kamerabilde feilet:", e);
       }
@@ -381,6 +384,8 @@ export function KameraModal({ synlig, onBilde, onAnnoterBilde, onLukk }: KameraM
                   hitSlop={4}
                 >
                   <Image source={{ uri: b.uri }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
+                  {/* Ny modell (A4): miniatyren er originalen, laget tegnes oppå. Gammel: den annoterte fila. */}
+                  {b.lag && b.uri === b.originalUri && <AnnoteringsLagOverlegg lag={b.lag} tilpasning="cover" />}
                   {/* Rediger-markør: trykk åpner annotering (på nytt hvis alt annotert). */}
                   <View className={`absolute bottom-0 right-0 items-center justify-center rounded-tl-md p-0.5 ${b.annotert ? "bg-blue-600" : "bg-black/60"}`}>
                     <Pencil size={11} color="#ffffff" />

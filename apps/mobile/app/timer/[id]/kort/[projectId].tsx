@@ -45,7 +45,6 @@ import { useMiniToast, MiniToast } from "../../../../src/components/MiniToast";
 import { useReLesVedSynk } from "../../../../src/hooks/useReLesVedSynk";
 import { formatNorskDato, isoTidspunktTilHHMM } from "../../../../src/utils/dato";
 import {
-  formatKortTall,
   fraRuteParam,
   erProsjektKort,
   utledetKortNokkel,
@@ -62,6 +61,7 @@ import {
   utenIdTilKort,
   varerForProsjekt,
 } from "../../../../src/lib/prosjektkortMobil";
+import { formaterTimer } from "../../../../src/lib/tallformat";
 import { KortValgModal } from "../../../../src/components/timer-detalj/prosjektkort/KortValgModal";
 import { BekreftSlettModal } from "../../../../src/components/timer-detalj/prosjektkort/BekreftSlettModal";
 import {
@@ -75,7 +75,8 @@ import {
   type KortUtfall,
 } from "../../../../src/components/timer-detalj/prosjektkort/kortRadFlytt";
 import { KortHode } from "../../../../src/components/timer-detalj/prosjektkort/ProsjektkortSamleside";
-import { GjenaapneKnapp } from "../../../../src/components/timer-detalj/prosjektkort/GjenaapneKnapp";
+import { GjenaapneKnapp } from "../../../../src/components/timer-detalj/GjenaapneKnapp";
+import { harAttestertRad } from "../../../../src/utils/gjenaapne-tilgang";
 import { useGjenaapneDagsseddel } from "../../../../src/components/timer-detalj/prosjektkort/useGjenaapneDagsseddel";
 import { visSeHeleDagen } from "../../../../src/components/timer-detalj/prosjektkort/gjenaapne";
 import type {
@@ -85,6 +86,7 @@ import type {
   TilleggRad,
   UtleggRad,
 } from "../../../../src/types/timer-detalj";
+import { kortHarLaastLinje } from "../../../../src/utils/radStatus";
 
 /**
  * Prosjektkort L2 (spec § 4.3): ett prosjekts del av dagen. Samme DailySheet
@@ -376,6 +378,10 @@ export default function ProsjektkortSkjerm() {
   const kTillegg = raderPaaKort(tilleggRader, kontekst, valg, utenId);
   const kUtlegg = raderPaaKort(utleggRader, kontekst, valg, utenId);
   const tomt = kTimer.length + kMaskin.length + kVarer.length + kTillegg.length + kUtlegg.length === 0;
+  // M2 (S2): kortet har en attestert linje → ingen «+», «Del opp» eller «Slett jobben» (som web, B118).
+  // M2 RETUR vilkår 3: samme fire linjetyper som web og serveren (`hentKortInnhold`): timer, maskin,
+  // tillegg og vare (varen er attestert når serveren har snapshot, `attestert`).
+  const kortStengt = kortHarLaastLinje({ timer: kTimer, maskin: kMaskin, tillegg: kTillegg, varer: kVarer });
 
   // ORDRE 36c-kort: kortets innhold (arbeid uten reise, maskin + koblet, varer,
   // tillegg og utlegg — B4: Endre/Slett kort tar dem med).
@@ -479,7 +485,7 @@ export default function ProsjektkortSkjerm() {
   };
   const slettTekst = [
     t("timer.kort.slettTekst", {
-      timer: formatKortTall(innhold.timer.reduce((a, r) => a + r.timer, 0)),
+      timer: formaterTimer(innhold.timer.reduce((a, r) => a + r.timer, 0)),
       kort: kortNavn(valg),
       dato: formatNorskDato(sedel.dato),
     }),
@@ -580,9 +586,15 @@ export default function ProsjektkortSkjerm() {
             projectId={projectId}
             rader={kTillegg}
             redigerbar={erRedigerbar}
+            kortStengt={kortStengt}
             onEndret={markerEndretOgLes}
             hjelpIkon={<HjelpIkon tittel={t("hjelp.tillegg.tittel")} tekst={t("hjelp.tillegg.tekst")} />}
-            kortFelt={{ byggeplassId: lagretByggeplassForKort(valg, kontekst), externalCostObjectId: valg.ecoId }}
+            kortFelt={{
+              byggeplassId: lagretByggeplassForKort(valg, kontekst),
+              externalCostObjectId: valg.ecoId,
+              // M8 (MK5): linja står i DETTE kortet, ikke eldste kort med samme nøkkel.
+              kortId: valg.kortId ?? null,
+            }}
           />
           <UtleggSeksjon
             sheetId={sheetId}
@@ -590,14 +602,20 @@ export default function ProsjektkortSkjerm() {
             projectId={projectId}
             rader={kUtlegg}
             redigerbar={erRedigerbar}
+            kortStengt={kortStengt}
             onEndret={markerEndretOgLes}
             hjelpIkon={<HjelpIkon tittel={t("hjelp.utlegg.tittel")} tekst={t("hjelp.utlegg.tekst")} />}
-            kortFelt={{ byggeplassId: lagretByggeplassForKort(valg, kontekst), externalCostObjectId: valg.ecoId }}
+            kortFelt={{
+              byggeplassId: lagretByggeplassForKort(valg, kontekst),
+              externalCostObjectId: valg.ecoId,
+              // M8 (MK5): linja står i DETTE kortet, ikke eldste kort med samme nøkkel.
+              kortId: valg.kortId ?? null,
+            }}
           />
         </ProsjektkortKontekst.Provider>
 
         {/* ORDRE 36c-kort: hele kortet — kun når sedelen er redigerbar. */}
-        {erRedigerbar && !tomt && (
+        {erRedigerbar && !tomt && !kortStengt && (
           <View className="mx-4 mt-6">
             <View className="flex-row gap-3">
               <Pressable
@@ -643,6 +661,7 @@ export default function ProsjektkortSkjerm() {
           <GjenaapneKnapp
             status={sedel.status}
             syncStatus={sedel.syncStatus}
+            harAttestertRad={harAttestertRad(timerRader, tilleggRader, maskinRader)}
             pending={gjenaapnerPending}
             onGjenaapne={gjenaapne}
           />

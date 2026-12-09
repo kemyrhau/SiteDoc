@@ -40,6 +40,7 @@ import { refreshVareKatalog } from "../services/vareKatalog";
 import { syncVareforbruk } from "../services/vareforbrukSync";
 import { sendOverforingKo } from "../services/oppmoteOverforing";
 import { hentLagretFirmaId } from "../kontekst/FirmaKontekst";
+import { ryddUtkastbilderMotDb } from "../services/utkastbildeRydd";
 
 interface TimerSyncKontekst {
   pendingAntall: number;
@@ -215,6 +216,8 @@ export function TimerSyncProvider({ children }: { children: ReactNode }) {
       await syncVareforbruk(utils.client, bruker.id).catch((e) =>
         console.warn("[VAREFORBRUK-SYNC] feilet:", e),
       );
+      // o13 rydderegel 1 + 3: utkastbilder fra «nytt utlegg» på slettede dager / eldre enn 30 dager.
+      await ryddUtkastbilderMotDb().catch((e) => console.warn("[UTKASTBILDE-RYDD] feilet:", e));
       // POST (13) del B: overføring fra reise-kortet. Etter sedlene; egen catch.
       await sendOverforingKo(utils.client, bruker.id).catch((e) =>
         console.warn("[OPPMOTE-OVERFORING] feilet:", e),
@@ -292,13 +295,30 @@ export function TimerSyncProvider({ children }: { children: ReactNode }) {
   // alt er aktiv — kommer brukeren tilbake fra bakgrunn med en ventende endring, måtte
   // de før vente opp til 30s. Her trigges en synk straks appen blir `active`.
   // triggerSync vokter selv på nett + reentrancy, så kallet er trygt uansett tilstand.
+  //
+  // Synk-ordre (c) 2026-12-06: firmainnstillingen (registreringsmodus m.m.) fornyes også her.
+  // Før ble den bare hentet ved innlogging/nettskifte, så en telefon som sto åpen viste gammel
+  // firmamodus etter at firmaet byttet. Bare ved retur til appen — 30s-intervallet over kaller
+  // aldri API-et for innstillingen.
+  const fornyFirmainnstilling = useCallback(() => {
+    if (!erPaaNettet) return;
+    for (const orgId of hentUnikeFirmaIderLokalt()) {
+      void refreshOrganizationSettingKatalog(utils.client, orgId).catch((e) =>
+        console.warn("[ORG-SETTING-KATALOG] Fornying ved aktiv feilet for firma", orgId, e),
+      );
+    }
+  }, [erPaaNettet, utils.client]);
+
   useEffect(() => {
     if (!bruker?.id) return;
     const sub = AppState.addEventListener("change", (state) => {
-      if (state === "active") void triggerSync();
+      if (state === "active") {
+        fornyFirmainnstilling();
+        void triggerSync();
+      }
     });
     return () => sub.remove();
-  }, [bruker?.id, triggerSync]);
+  }, [bruker?.id, triggerSync, fornyFirmainnstilling]);
 
   return (
     <TimerSyncContext.Provider

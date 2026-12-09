@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import {
   beregnKortSummer,
   dagSummer,
-  arbeidOgReise,
+  arbeidOgReiseVisning,
   kortStatus,
   sumIDag,
   utledKortByggeplass,
@@ -13,11 +13,11 @@ import {
   type KortVareLinje,
 } from "@sitedoc/shared";
 import {
-  formatKortTall,
   telteKortVarer,
   pauseBaererProsjekt,
   sendKnappTekst,
 } from "../../../lib/prosjektkortMobil";
+import { formaterTimer, formaterMengde } from "../../../lib/tallformat";
 
 /**
  * Prosjektkort L2 (spec § 4.2/§ 7): samlesiden for dagen i prosjektkort-modus.
@@ -70,7 +70,7 @@ export function ProsjektkortSamleside({
   const dag = dagSummer(timer, maskin);
   const pauseKort = pauseBaererProsjekt(timer);
   // Ordre (6): Send-knappen viser arbeid uten reise, og reise separat.
-  const sendArbeidReise = arbeidOgReise(timer);
+  const sendArbeidReise = arbeidOgReiseVisning(timer);
   const send = sendKnappTekst(sedelStatus, sendArbeidReise.arbeid, sendArbeidReise.reise);
 
   return (
@@ -79,7 +79,7 @@ export function ProsjektkortSamleside({
         <Text className="text-sm text-gray-700">
           {t("timer.prosjektkort.toppTekst", {
             antall: prosjektIder.length,
-            timer: formatKortTall(dagSum),
+            timer: formaterTimer(dagSum),
           })}
         </Text>
       </View>
@@ -162,13 +162,13 @@ export function ProsjektkortSamleside({
       <View className="rounded-lg bg-blue-50 px-4 py-2.5">
         <Text className="text-sm text-sitedoc-primary">
           {t("timer.prosjektkort.sumIDag", {
-            registrert: formatKortTall(dagSum),
-            total: normTimer === null ? "?" : formatKortTall(normTimer),
+            registrert: formaterTimer(dagSum),
+            total: normTimer === null ? "?" : formaterTimer(normTimer),
           })}
           {dag.maskin > 0 &&
-            ` · ${t("timer.prosjektkort.sumMaskin", { timer: formatKortTall(dag.maskin) })}`}
+            ` · ${t("timer.prosjektkort.sumMaskin", { timer: formaterTimer(dag.maskin) })}`}
           {dag.reise > 0 &&
-            ` · ${t("timer.prosjektkort.sumReise", { timer: formatKortTall(dag.reise) })}`}
+            ` · ${t("timer.prosjektkort.sumReise", { timer: formaterTimer(dag.reise) })}`}
         </Text>
       </View>
 
@@ -184,10 +184,10 @@ export function ProsjektkortSamleside({
                 ? t(send.nokkel)
                 : send.nokkel === "timer.prosjektkort.sendDagenMedReise"
                   ? t(send.nokkel, {
-                      timer: formatKortTall(send.timer),
-                      reise: formatKortTall(send.reise),
+                      timer: formaterTimer(send.timer),
+                      reise: formaterTimer(send.reise),
                     })
-                  : t(send.nokkel, { timer: formatKortTall(send.timer) })}
+                  : t(send.nokkel, { timer: formaterTimer(send.timer) })}
             </Text>
           </Pressable>
           <Text className="text-center text-xs text-gray-500">
@@ -248,21 +248,21 @@ export function KortHode({
   );
   const status = kortStatus([...kTimer, ...kMaskin]);
   const chips: [string, string][] = [
-    [t("timer.prosjektkort.kolonne.arbeid"), `${formatKortTall(summer.arbeid)} ${enhet}`],
+    [t("timer.prosjektkort.kolonne.arbeid"), `${formaterTimer(summer.arbeid)} ${enhet}`],
   ];
   if (summer.maskin > 0) {
-    chips.push([t("timer.prosjektkort.kolonne.maskin"), `${formatKortTall(summer.maskin)} ${enhet}`]);
+    chips.push([t("timer.prosjektkort.kolonne.maskin"), `${formaterTimer(summer.maskin)} ${enhet}`]);
   }
   if (summer.varer) {
     chips.push([
       t("timer.prosjektkort.kolonne.varer"),
       summer.varer.type === "mengde"
-        ? `${formatKortTall(summer.varer.antall).replace(/,0$/, "")} ${summer.varer.enhet}`
+        ? `${formaterMengde(summer.varer.antall)} ${summer.varer.enhet}`
         : t("timer.prosjektkort.varelinjer", { antall: summer.varer.antall }),
     ]);
   }
   if (summer.reise > 0) {
-    chips.push([t("timer.prosjektkort.kolonne.reise"), `${formatKortTall(summer.reise)} ${enhet}`]);
+    chips.push([t("timer.prosjektkort.kolonne.reise"), `${formaterTimer(summer.reise)} ${enhet}`]);
   }
   if (tillegg > 0) {
     chips.push([t("timer.prosjektkort.kolonne.tillegg"), String(tillegg)]);

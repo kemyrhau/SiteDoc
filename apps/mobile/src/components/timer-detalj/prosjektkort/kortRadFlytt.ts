@@ -24,6 +24,7 @@ import { erReiseRadVisning } from "../../../utils/reiseRad";
 import type { MaskinRad, TimerRad } from "../../../types/timer-detalj";
 import { fjernTimerRad, skrivTimerRadUtenVakt, type RadKontekst } from "./radLagring";
 import { sikreLokalKortId } from "../../../services/kortIdLokal";
+import { ryddVedleggOgKo } from "../../../services/slettLinjeLokalt";
 import { utleieEnhetLokalt } from "../../../services/maskinKoblingLokal";
 import {
   bruddParam,
@@ -606,6 +607,9 @@ export function slettKortLokalt(db: LokalDb, sheetId: string, innhold: KortInnho
         .onConflictDoNothing()
         .run();
     }
+    // ORDRE 2026-12-08: vedlegg og køoppføringer går med linjene (ingen opplasting til en slettet linje).
+    ryddVedleggOgKo(tx, "tillegg", (innhold.tillegg ?? []).map((r) => r.id));
+    ryddVedleggOgKo(tx, "utlegg", (innhold.utlegg ?? []).map((r) => r.id));
   });
 }
 

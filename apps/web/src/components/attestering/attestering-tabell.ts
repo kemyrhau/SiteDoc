@@ -89,6 +89,10 @@ export type AttSedel = {
   totaltimer: number;
   /** Dagsnormen; null der kilden ikke har den (detaljsiden) — da står ingen «av norm»-tekst. */
   dagsnorm: number | null;
+  /** H1a (B79/B86): dagens norm fra serveren (0 helg/helligdag); null/mangler = bruk `dagsnorm`. */
+  dagensNorm?: number | null;
+  /** H1a: hverdag | lordag | sondag | helligdag — merket «Helg»/«Helligdag». */
+  dagtype?: string;
   pauseMin: number;
   tilleggHarKrav: boolean;
   redigerTillatt: boolean;
@@ -110,6 +114,8 @@ export type AttSedel = {
    * Dagen er låst som på fanen «Attestert» og har ↺.
    */
   attestertVisning?: boolean;
+  /** Dagens status fra serveren (`DailySheet.status`); `returned` = hos arbeideren til retting. */
+  status?: string;
   fravaerKanAttesteres?: boolean;
   /**
    * RETUR 6 punkt 3 (alternativ A): serverens rett for «Ingen»-tillegget — sedelens attestant
@@ -722,6 +728,18 @@ export interface DagensTimer {
   sum: number;
   norm: number | null;
   avvik: number | null;
+}
+
+/** H1a: normen normmerket måles mot — dagens norm når serveren har den, ellers dagsnormen. */
+export function normForMerke(s: { dagsnorm: number | null; dagensNorm?: number | null }): number | null {
+  return s.dagensNorm != null ? s.dagensNorm : s.dagsnorm;
+}
+
+/** H1a: «Helg» eller «Helligdag» for dagen; null på en hverdag (eller uten dagtype). */
+export function dagtypeMerkeNokkel(dagtype: string | undefined): "helg" | "helligdag" | null {
+  if (dagtype === "lordag" || dagtype === "sondag") return "helg";
+  if (dagtype === "helligdag") return "helligdag";
+  return null;
 }
 
 export function dagensTimer(

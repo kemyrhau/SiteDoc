@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Runde } from "../schema";
 import { Testpanel } from "../Testpanel";
+import { minneLagring, renderPanel } from "./panelOppsett";
 
 /**
  * Ordre 2026-11-29 TESTPANEL-RETTING (runde 13 steg 6).
@@ -34,8 +35,9 @@ const lagRunde = (status: Status, pause = false): Runde => ({
 });
 
 async function vis(runde: Runde) {
+  vi.stubGlobal("localStorage", minneLagring());
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ runde }))));
-  const r = render(<Testpanel />);
+  const r = await renderPanel(<Testpanel />);
   await screen.findByText("Steg 1");
   return r;
 }
@@ -44,11 +46,6 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
-  try {
-    for (const k of Object.keys(window.localStorage)) window.localStorage.removeItem(k);
-  } catch {
-    // jsdom uten lagring
-  }
   document.documentElement.removeAttribute("data-testpanel");
 });
 

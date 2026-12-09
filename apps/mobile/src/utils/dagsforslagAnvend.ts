@@ -92,6 +92,12 @@ export function anvendDagsforslag(
      * arvet A. Utelatt (GPS-veien) = som før.
      */
     utenByggeplassValgt?: boolean;
+    /**
+     * ORDRE 2026-12-08 pkt 3b: manuell Bekreft dag («+», «+ Nytt prosjektkort») — arbeideren
+     * førte dagen selv, så sedelen er ikke «fylt ut automatisk» (`autoGenerert` false).
+     * Utelatt (GPS-veien) = automatisk, som før.
+     */
+    manuell?: boolean;
   },
   /**
    * L3-D + PRESISERING TILLEGG: maskin og varer pr. arbeidsrad fra bekreft-dag
@@ -189,6 +195,7 @@ export function anvendDagsforslag(
   };
 
   for (const d of forslag.datoer) {
+    const ramme = sedelRammeIso(d);
     // UF-0/UF-1: sedel-opprettelse + idempotens via delt helper (org-backfill
     // følger med). Skriver KUN sedel-nivå-felt på NY draft; eksisterende røres ikke.
     const resultat = finnEllerOpprettDagsseddel(db, {
@@ -198,10 +205,10 @@ export function anvendDagsforslag(
       prosjektId: forslag.prosjektId,
       aktivitetId: forslag.aktivitetId,
       byggeplassId: d.byggeplassId,
-      startAt: d.segmentStartIso,
-      endAt: d.segmentSluttIso,
+      startAt: ramme.startIso,
+      endAt: ramme.sluttIso,
       pauseMin: d.pauseMin,
-      autoGenerert: true,
+      autoGenerert: !ctx.manuell,
       deltVedMidnatt: d.deltVedMidnatt,
       sluttTidKilde: d.sluttTidKilde,
       // B5: norm-kilde/-snapshot skrives på NY draft (sedel-nivå); eksisterende
@@ -256,17 +263,31 @@ export function anvendDagsforslag(
       utvidArbeidstidsvindu(
         db,
         resultat.id,
-        d.segmentStartIso,
-        d.segmentSluttIso,
+        ramme.startIso,
+        ramme.sluttIso,
         d.sluttTidKilde,
       );
     }
 
+    // R33-T (Kenneth 2026-12-03, A — «ført i kortet = står i kortet»): reisen bærer kortet
+    // den føres i. Har datoen ett kort for reisens prosjekt, får reisen det kortets id;
+    // flere kort (delt kort) → ingen id, serverens regel (`velgReiseKort`) avgjør som før.
+    const arbeidsKortId = (rad: (typeof d.rader)[number]) =>
+      kortIdForSkriving(resultat.id, rad.kortId, rad.projectId, ecoForKort(kortForRad(forslag, rad, d)));
+    const reiseKortId = (projectId: string): string | null => {
+      const ider = new Set(
+        d.rader.filter((r) => !r.erReise && r.projectId === projectId).map(arbeidsKortId),
+      );
+      const [eneste] = [...ider];
+      return ider.size === 1 && eneste ? eneste : null;
+    };
     for (const rad of d.rader) {
       const radId = ctx.nyId();
       const radKort = rad.erReise ? undefined : kortForRad(forslag, rad, d);
       const radEco = rad.erReise ? null : ecoForKort(radKort);
-      const radKortId = rad.erReise ? null : kortIdForSkriving(resultat.id, rad.kortId, rad.projectId, radEco);
+      const radKortId = rad.erReise
+        ? reiseKortId(rad.projectId)
+        : kortIdForSkriving(resultat.id, rad.kortId, rad.projectId, radEco);
       const radByggeplass = rad.erReise ? rad.byggeplassId : (rad.byggeplassId ?? eksplisittByggeplassId);
       db.insert(sheetTimerLocal)
         .values({
@@ -289,6 +310,8 @@ export function anvendDagsforslag(
           // eksisterende sedels — RETUR 36c pkt 1). reiseRegel JSON-stringifies (TEXT-kolonne).
           erReise: rad.erReise,
           reiseRetning: rad.reiseRetning,
+          // Reise under terskel (Kenneth 2026-12-08): merket «Reise» på arbeidstid-reisen; aldri på reise.
+          arbeidReiseRetning: rad.erReise ? null : (rad.arbeidReiseRetning ?? null),
           reiseOppmotestedId: rad.reiseOppmotestedId,
           byggeplassId: radByggeplass,
           reiseKjoretidMin: rad.reiseKjoretidMin,
@@ -296,7 +319,7 @@ export function anvendDagsforslag(
           reiseKilde: rad.reiseKilde,
           reiseRegel: rad.reiseRegel ? JSON.stringify(rad.reiseRegel) : null,
           tidKilde: rad.tidKilde,
-          // Ordre c (spec § 5.1): kortets id; reise har ikke kort (§ 2.2).
+          // Ordre c (spec § 5.1): kortets id; reise: datoens eneste kort for prosjektet (R33-T A).
           kortId: radKortId,
           sistEndretLokalt: ctx.naa(),
         })
@@ -357,9 +380,23 @@ export function anvendDagsforslag(
         },
       };
     };
+    // Kenneth 2026-12-06 («Et tillegg som hører til et prosjekt, kan ikke stå uten jobb»): lønns-
+    // tillegget føres mot en timerad i prosjektet på dagen — kortets, arbeid før reise, den siste.
+    // Uten timerad på prosjektet (bare tillegg den dagen) lagres det som før, uten kobling.
+    const timeradFor = (sheetId: string, projectId: string, kortId: string | undefined): string | null => {
+      const rader = db
+        .select({ id: sheetTimerLocal.id, projectId: sheetTimerLocal.projectId, kortId: sheetTimerLocal.kortId, erReise: sheetTimerLocal.erReise, fraTid: sheetTimerLocal.fraTid })
+        .from(sheetTimerLocal)
+        .where(eq(sheetTimerLocal.dagsseddelId, sheetId))
+        .all()
+        .filter((r) => r.projectId === projectId)
+        .sort((a, b) => Number(!!a.erReise) - Number(!!b.erReise) || (b.fraTid ?? "").localeCompare(a.fraTid ?? ""));
+      return (kortId ? rader.find((r) => r.kortId === kortId) : undefined)?.id ?? rader[0]?.id ?? null;
+    };
     for (const l of lonnUtlegg.tillegg) {
       const { sheetId, felt } = plassering(l);
-      skrivLonnstillegg(db, sheetId, { ...l, ...felt }, ctx.naa());
+      const sheetTimerId = timeradFor(sheetId, l.projectId, "kortId" in felt ? felt.kortId : undefined);
+      skrivLonnstillegg(db, sheetId, { ...l, ...felt, ...(sheetTimerId ? { sheetTimerId } : {}) }, ctx.naa());
     }
     for (const u of lonnUtlegg.utlegg) {
       const { sheetId, felt } = plassering(u);
@@ -421,6 +458,29 @@ export function synkHodePauseLokalt(db: LokalDb, sheetId: string): void {
     .set({ pauseMin: sum, syncStatus: "pending", sistEndretLokalt: Date.now() })
     .where(eq(dagsseddelLocal.id, sheetId))
     .run();
+}
+
+/**
+ * Sedelens ramme (ORDRE 2026-12-08 «mobil lagrer dagens start som web»; Kenneth 07.12 «… alt inne
+ * i rammen»): segmentets vindu, utvidet med reisen som ligger inne i rammen (`arbeidReiseRetning`,
+ * arbeidstid). Web lagrer 07:00–15:00 når turen 07:00–07:04 ligger i rammen; segmentet starter på
+ * arbeidet (07:04). Reisetid-rader (`erReise`) ligger utenfor rammen og flytter den ikke. Rader over
+ * midnatt (til ≤ fra) hoppes over.
+ */
+export function sedelRammeIso(
+  d: Pick<Dagsforslag["datoer"][number], "dato" | "rader" | "segmentStartIso" | "segmentSluttIso">,
+): { startIso: string; sluttIso: string } {
+  const iso = (hhmm: string) => new Date(`${d.dato}T${hhmm}:00`).toISOString();
+  let startIso = d.segmentStartIso;
+  let sluttIso = d.segmentSluttIso;
+  for (const r of d.rader) {
+    if (!r.arbeidReiseRetning || r.erReise || !r.fraTid || !r.tilTid || r.tilTid <= r.fraTid) continue;
+    const fra = iso(r.fraTid);
+    const til = iso(r.tilTid);
+    if (new Date(fra).getTime() < new Date(startIso).getTime()) startIso = fra;
+    if (new Date(til).getTime() > new Date(sluttIso).getTime()) sluttIso = til;
+  }
+  return { startIso, sluttIso };
 }
 
 /**

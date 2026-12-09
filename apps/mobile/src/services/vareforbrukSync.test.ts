@@ -67,6 +67,7 @@ import {
   hentVarerLokalt,
 } from "./vareKatalog";
 import { slaaSammenVarelinjer, visVareforbrukKnapp } from "@sitedoc/shared";
+import { feilmeldingTekst } from "../utils/synkFeil";
 
 const { dagsseddelLocal, sheetTimerLocal, vareforbrukLocal } = schema;
 
@@ -279,6 +280,32 @@ describe("vareforbruk fra kortet — synk", () => {
     expect(linje("l1")).toMatchObject({ syncStatus: "avvist", feilmelding: "Varelager er ikke aktivt" });
     await syncVareforbruk(server.klient, "u1");
     expect(server.kall()).toBe(1);
+  });
+
+  it("🔴 RETUR 3: vare på kort stengt mens telefonen var uten nett → avvist med nøkkel og D-banner på dagen", async () => {
+    seedSedel("s1", "synced");
+    seedTimerRad("t1", "s1");
+    nyLinje("l1", "s1");
+    const feil = Object.assign(new Error("Dagen eller jobben har en attestert linje."), {
+      data: { code: "PRECONDITION_FAILED", feilNokkel: "timer.feil.harAttestertLinje" },
+    });
+    const server = lagServer({ feil });
+    await syncVareforbruk(server.klient, "u1");
+    expect(linje("l1")).toMatchObject({ syncStatus: "avvist", feilmelding: "timer.feil.harAttestertLinje" });
+    const dag = db().select().from(dagsseddelLocal).where(eq(dagsseddelLocal.id, "s1")).all()[0]!;
+    expect(dag.syncStatus).toBe("synced");
+    expect(feilmeldingTekst((k) => k, dag.feilmelding)).toBe("timer.feil.harAttestertLinje");
+    await syncVareforbruk(server.klient, "u1");
+    expect(server.kall()).toBe(1);
+  });
+
+  it("RETUR 3 kontroll: annen permanent avvisning gir ikke D-banner på dagen", async () => {
+    seedSedel("s1", "synced");
+    seedTimerRad("t1", "s1");
+    nyLinje("l1", "s1");
+    const feil = Object.assign(new Error("Varelager er ikke aktivt"), { data: { code: "PRECONDITION_FAILED" } });
+    await syncVareforbruk(lagServer({ feil }).klient, "u1");
+    expect(db().select().from(dagsseddelLocal).where(eq(dagsseddelLocal.id, "s1")).all()[0]!.feilmelding).toBeNull();
   });
 
   it("dato_kollisjon: forsoning nøkler om sheet_id → linjen kobles til server-sedelen", async () => {
@@ -533,5 +560,38 @@ describe("Radform (2026-11-12) — varelinjen husker timerraden", () => {
       [],
     );
     expect(flett[0]).toMatchObject({ sheetTimerId: "t9" });
+  });
+});
+
+describe("M8 (MK5) — ukoblet vare sendes med kortets id", () => {
+  const linjeData = { id: "l1", sheetId: "s1", projectId: "p1", dato: "2026-11-06", vareId: "v1", antall: 1, byggeplassId: null, externalCostObjectId: null };
+  const synket = { id: "s1", projectId: "p1", syncStatus: "synced" };
+
+  it("🔴 synket sedel, ingen timerrad-kobling → kortId sendes", () => {
+    const plan = planleggVaresending({ ...linjeData, sheetTimerId: null, kortId: "k2" }, synket, [{ id: "t1", projectId: "p1" }]);
+    expect(plan.handling).toBe("send");
+    if (plan.handling === "send") expect(plan.input).toMatchObject({ dagsseddelId: "s1", kortId: "k2" });
+  });
+
+  it("koblet vare følger timerraden (K6) — ingen kortId", () => {
+    const plan = planleggVaresending({ ...linjeData, sheetTimerId: "t1", kortId: "k2" }, synket, [{ id: "t1", projectId: "p1" }]);
+    if (plan.handling === "send") {
+      expect(plan.input).toMatchObject({ sheetTimerId: "t1" });
+      expect(plan.input).not.toHaveProperty("kortId");
+    } else throw new Error("forventet send");
+  });
+
+  it("uten sedel / avvist sedel / ingen dagsseddelId → ingen kortId", () => {
+    for (const sedel of [null, { ...synket, syncStatus: "avvist" }]) {
+      const plan = planleggVaresending({ ...linjeData, kortId: "k2" }, sedel, []);
+      if (plan.handling === "send") expect(plan.input).not.toHaveProperty("kortId");
+    }
+    const utenRad = planleggVaresending({ ...linjeData, kortId: "k2" }, synket, []);
+    if (utenRad.handling === "send") expect(utenRad.input).not.toHaveProperty("kortId");
+  });
+
+  it("linje uten kortId (eldre linje / dagskort) → som før", () => {
+    const plan = planleggVaresending({ ...linjeData, kortId: null }, synket, [{ id: "t1", projectId: "p1" }]);
+    if (plan.handling === "send") expect(plan.input).not.toHaveProperty("kortId");
   });
 });

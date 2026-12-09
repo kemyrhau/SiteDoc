@@ -10,8 +10,7 @@ import {
   Platform,
   Keyboard,
   AppState,
-  InputAccessoryView,
-  type TextInput,
+  TextInput,
 } from "react-native";
 import { useRouter, useLocalSearchParams, useNavigation } from "expo-router";
 import { AlertTriangle, ArrowLeft, Calendar, Car, ChevronRight, Minus, Plus, Trash2, Undo2 } from "lucide-react-native";
@@ -43,6 +42,7 @@ import {
   hentReiseKnappLokalt,
   hentLonnsarterLokalt,
   finnLonnsartLokalt,
+  hentReiseLonnsartId,
 } from "../../src/services/timerKatalog";
 import { FravaerKortModal } from "../../src/components/timer-detalj/prosjektkort/FravaerKortModal";
 import {
@@ -60,7 +60,7 @@ import {
   utenLinje,
   velgLinjeLonnsart,
 } from "../../src/utils/linjeLonnsart";
-import { ReiseKort } from "../../src/components/timer-detalj/ReiseKort";
+import { ReiseKort, type ReiseKortStart } from "../../src/components/timer-detalj/ReiseKort";
 import { hentWebUrl } from "../../src/config/auth";
 import { apnLenke } from "../../src/lib/apnLenke";
 import { FraTilTidFelt } from "../../src/components/timer-detalj/FraTilTidFelt";
@@ -68,7 +68,7 @@ import { hentBesok } from "../../src/services/arbeidsdagBesok";
 import { hentOppmotederLokalt } from "../../src/services/oppmotestedKatalog";
 import { useOppmotePeriodeVersjon } from "../../src/services/oppmotePeriodeKatalog";
 import { maaltAnkomst, type MaaltTidspunkt } from "../../src/utils/maaltArbeidstid";
-import { hhmmTilMin, minTilHhmm } from "@sitedoc/shared";
+import { DEFAULT_PAUSE_ETTER_TIMER, hhmmTilMin, minTilHhmm } from "@sitedoc/shared";
 import { ModalFlate } from "../../src/components/ModalFlate";
 import { OppmoteSporsmaalArk, useOppmoteSporsmaal } from "../../src/components/OppmoteSporsmaal";
 import { useModalInnsetter } from "../../src/components/ModalInnsetter";
@@ -87,6 +87,16 @@ import {
   flyttBeskrivelse,
   flyttBeskrivelseVedProsjektbytte,
 } from "../../src/utils/bekreftDag";
+import {
+  arbeidFraTil,
+  toppStartIso,
+  rettDatoEndring,
+  datoerMedUgyldigFraTil,
+  flyttPerDato,
+  foreslaaTilFraNorm,
+  lesPauseMin,
+  utenArbeidTil,
+} from "../../src/utils/fraTilRetting";
 import { BekreftDagLonnUtlegg } from "../../src/components/timer-detalj/BekreftDagLonnUtlegg";
 import type { LonnUtlegg } from "../../src/utils/dagsforslagAnvend";
 import { slettLokaltBilde } from "../../src/services/lokalBilde";
@@ -108,9 +118,12 @@ import { trpc } from "../../src/lib/trpc";
 import { DatoVelgerFelt } from "../../src/components/DatoVelgerFelt";
 import { formatNorskDato, lokalIsoDato } from "../../src/utils/dato";
 import { BekreftDagBeskrivelse } from "../../src/components/timer-detalj/BekreftDagBeskrivelse";
+import { arvIForslag, arvetKortBeskrivelse, medArvetBeskrivelse } from "../../src/utils/beskrivelseRegel";
+import { hentLagredeArbeidsrader } from "../../src/services/lagredeBeskrivelser";
 import { kortMedArbeid, kortMedFlestTimer, arbeidsraderPerKort, foreldreloseBeskrivelser, type BeskrivelseKort } from "../../src/utils/beskrivelseKort";
 import { angreKortDeling, delTilEgetKort, delingsVindu, nyttKortFroe as nyttKortFroeRegel } from "../../src/utils/kortIdForslag";
 import { DelKortModal } from "../../src/components/timer-detalj/DelKortModal";
+import { finnSendtSedel, gjenaapneSendtSedel, sendtGrenHandlinger, settSedelKladdLokalt } from "../../src/utils/sendtDag";
 import { knyttLonnUtleggTilKort } from "../../src/utils/lonnUtleggKort";
 import { kortNokkel } from "../../src/lib/prosjektkortMobil";
 import { sisteBeskrivelser, beskrivelseChips } from "../../src/services/beskrivelseForslag";
@@ -130,8 +143,10 @@ import {
 } from "../../src/components/timer-detalj/BekreftDagRadTillegg";
 import { bruddTekst } from "../../src/services/maskinJobbLokalt";
 import { kortArbeidstimer, settTilleggPaaKort, tilleggPaaKort } from "../../src/utils/tilleggPaaKort";
+import { fjernManuellReise, lagreManuellReise } from "../../src/utils/manuellReiseRetting";
 import {
   leggTilOvertidRetting,
+  manuellReiseNokkel,
   overtidEditorFra,
   stegOvertidFra,
   vekslOvertidNivaa,
@@ -176,16 +191,12 @@ function formatTimer(n: number): string {
   return n.toLocaleString("nb-NO", { maximumFractionDigits: 2 });
 }
 
-const PAUSE_STEG = 15;
 const UTKAST_DEBOUNCE_MS = 2000;
 
 function formaterKlokke(d: Date): string {
   return d.toLocaleTimeString("nb-NO", { hour: "2-digit", minute: "2-digit" });
 }
-const PAUSE_MAKS = 120;
 
-/** RETUR 36c pkt 3: iOS «Ferdig»-linje over tastaturet for «Hva gjorde du i dag?». */
-const TASTATUR_ID = "bekreftDagTastatur";
 
 export default function BekreftDagSkjerm() {
   const { t } = useTranslation();
@@ -248,12 +259,12 @@ export default function BekreftDagSkjerm() {
       avbrutt = true;
     };
   }, [manuell, orgId, manuellDato, normUtils.client]);
-  // POST 2026-11-14 (8) punkt 1: «+ Reise» i Nytt prosjektkort — samme knapp,
-  // resolver og skjuleregel som det lagrede kortet (`DagSeksjon`). Kun manuell
-  // modus; GPS-dagen foreslår reisen selv.
+  // POST 2026-11-14 (8) punkt 1: «+ Reise» i Bekreft dag — samme knapp,
+  // resolver og skjuleregel som det lagrede kortet (`DagSeksjon`). F1
+  // (vedtak-timer-web.md § Telefonplanen pkt 6): også på GPS-dagen.
   const reiseKnapp = useMemo(
-    () => (manuell && orgId ? hentReiseKnappLokalt(orgId) : null),
-    [manuell, orgId],
+    () => (orgId ? hentReiseKnappLokalt(orgId) : null),
+    [orgId],
   );
   const reiseKnappLonnsartId =
     reiseKnapp?.status === "valgt" || reiseKnapp?.status === "automatisk"
@@ -262,7 +273,7 @@ export default function BekreftDagSkjerm() {
   // Firmaadmin-signal som i `DagSeksjon`: hentSetting krever firma-admin.
   const reiseAdminSetting = trpc.organisasjon.hentSetting.useQuery(
     { organizationId: orgId },
-    { enabled: manuell && !!orgId && reiseKnapp != null && reiseKnappLonnsartId == null, retry: false },
+    { enabled: !!orgId && reiseKnapp != null && reiseKnappLonnsartId == null, retry: false },
   );
   const visReiseHint =
     reiseKnapp != null && reiseKnappLonnsartId == null && !!reiseAdminSetting.data
@@ -271,6 +282,8 @@ export default function BekreftDagSkjerm() {
         : "ingen"
       : null;
   const [reiseModalApen, setReiseModalApen] = useState(false);
+  // Funn 1 (Kenneth 2026-12-07, mobil følger web-pennen): ført manuell reise åpnes i reisevinduet.
+  const [redigerReiseIndeks, setRedigerReiseIndeks] = useState<number | null>(null);
   // A2: byggeplassvalget kjører lese-fasen på nytt (kun select).
   const [valgtByggeplassId, setValgtByggeplassId] = useState<
     string | null | undefined
@@ -529,10 +542,6 @@ export default function BekreftDagSkjerm() {
     (projectId: string) => (beregnet ? kortMedFlestTimer(beregnet.forslag, projectId) : null),
     [beregnet],
   );
-  const manglerNokler = useMemo(
-    () => (beregnet ? manglerBeskrivelse(beregnet.forslag) : []),
-    [beregnet],
-  );
   const raderPerKort = useMemo(
     () => (beregnet ? arbeidsraderPerKort(beregnet.forslag) : new Map<string, never[]>()),
     [beregnet],
@@ -704,6 +713,50 @@ export default function BekreftDagSkjerm() {
     },
     [retting.ecoPerKort, manuell, prosjektId, ecoId],
   );
+  // RETUR R33-T (avvik 2, Kenneth 2026-12-03: «første beskrivelse er førende» gjelder hele
+  // dagen): et kort uten tekst arver den førende teksten fra rader som alt er lagret på
+  // datoen i samme prosjekt + byggeplass + underprosjekt. Teksten vises i feltet som
+  // plassholder, kortet sperrer ikke Bekreft, og den skrives på kortets rader.
+  const arvetFraLagret = useMemo(() => {
+    const db = hentDatabase();
+    if (!db || !bruker?.id || !orgId || arbeidKort.length === 0) return {} as Record<string, string>;
+    const lagrede = hentLagredeArbeidsrader(db, {
+      userId: bruker.id,
+      datoer: [...new Set(arbeidKort.map((k) => k.dato))],
+      reiseLonnsartId: hentReiseLonnsartId(orgId),
+    });
+    return arvetKortBeskrivelse(arbeidKort, lagrede, (nokkel) => {
+      const k = arbeidKort.find((x) => x.nokkel === nokkel);
+      return k ? ecoForKort(k) : null;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sendtNonce: les datoen på nytt etter lagring/sending
+  }, [bruker?.id, orgId, arbeidKort, ecoForKort, sendtNonce]);
+  // R33-A + vedtak § Beskrivelse pkt 2: et kort uten tekst arver kombinasjonens førende tekst
+  // (shared `forendeBeskrivelse`) — første kort med tekst, også et senere; tomt kort 1 dekkes av
+  // kort 2. Lagrede rader på datoen går foran. Arvet tekst kan overskrives og sperrer ikke.
+  const arvetTekst = useMemo(() => {
+    const iForslag = beregnet
+      ? arvIForslag(arbeidKort, beregnet.forslag.beskrivelsePerKort, (nokkel) => {
+          const k = arbeidKort.find((x) => x.nokkel === nokkel);
+          return k ? ecoForKort(k) : null;
+        })
+      : {};
+    return { ...iForslag, ...arvetFraLagret };
+  }, [beregnet, arbeidKort, ecoForKort, arvetFraLagret]);
+  const forslagMedArv = useMemo(
+    () =>
+      beregnet
+        ? {
+            ...beregnet.forslag,
+            beskrivelsePerKort: medArvetBeskrivelse(beregnet.forslag.beskrivelsePerKort, arvetTekst),
+          }
+        : null,
+    [beregnet, arvetTekst],
+  );
+  const manglerNokler = useMemo(
+    () => (forslagMedArv ? manglerBeskrivelse(forslagMedArv) : []),
+    [forslagMedArv],
+  );
   // Prosjektbytte nullstiller underprosjektet — men ikke et valg gjenopprettet
   // fra utkastet: grunnlinjen settes først når utkastet er lest.
   const ecoProsjektRef = useRef<string | null | undefined>(undefined);
@@ -823,7 +876,8 @@ export default function BekreftDagSkjerm() {
     (dato: string, endring: DagsforslagRettingDato) => {
       setRetting((r) => ({
         ...r,
-        perDato: { ...r.perDato, [dato]: { ...r.perDato?.[dato], ...endring } },
+        // Simulator steg 1 (RETUR 2): arbeiderens egen Fra/Til tar bort «lagt mot reise»-flagget.
+        perDato: { ...r.perDato, [dato]: rettDatoEndring(r.perDato?.[dato], endring) },
       }));
       endret();
     },
@@ -986,6 +1040,8 @@ export default function BekreftDagSkjerm() {
         beregnet?.forslag.datoer.some(
           (d) => !d.blokkert && !retting.perDato?.[d.dato]?.fjernArbeid && (d.linjerUtenLonnsart?.length ?? 0) > 0,
         ) ?? false,
+      // R33-F: Til ≤ Fra etter arbeiderens retting — meldingen står under feltet.
+      tidUgyldig: beregnet ? datoerMedUgyldigFraTil(beregnet.forslag.datoer, retting).length > 0 : false,
     });
     if (sperre || !db || !beregnet || !bruker?.id) {
       Alert.alert(
@@ -995,14 +1051,15 @@ export default function BekreftDagSkjerm() {
       return;
     }
     // ORDRE 36a: påkrevd beskrivelse — sperren står FØR noe skrives.
-    const tomme = manglerBeskrivelse(beregnet.forslag);
+    const tomme = manglerBeskrivelse(forslagMedArv ?? beregnet.forslag);
     if (tomme.length > 0) {
       visTomBeskrivelse(tomme);
       return;
     }
     setLagrer(true);
     try {
-      const { forslag } = beregnet;
+      // RETUR R33-T: kort uten tekst får den arvede (forslagMedArv).
+      const forslag = forslagMedArv ?? beregnet.forslag;
       // UTKAST: debounce nulles FØR Bekreft (en sen lagring skal ikke gjenskape
       // utkastet etter slettingen), og siste retting skrives — stopper Bekreft,
       // står utkastet med det arbeideren så.
@@ -1157,26 +1214,44 @@ export default function BekreftDagSkjerm() {
     } finally {
       setLagrer(false);
     }
-  }, [beregnet, bruker?.id, manuell, laastDato, ecoId, params.arbeidsdagId, lagrer, orgId, erAnsatt, effSluttIso, endLat, endLng, oppdaterTellere, triggerSync, router, t, valgtFirma?.name, tilleggPerRad, visTomBeskrivelse, retting.byggeplassId, sluttIkkeGodkjent, lonnUtlegg, arbeidKort, leggIKo, skrivUtkastNaa, utkastNokkel, fravaerDag]);
+  }, [beregnet, forslagMedArv, bruker?.id, manuell, laastDato, ecoId, params.arbeidsdagId, lagrer, orgId, erAnsatt, effSluttIso, endLat, endLng, oppdaterTellere, triggerSync, router, t, valgtFirma?.name, tilleggPerRad, visTomBeskrivelse, retting.byggeplassId, sluttIkkeGodkjent, lonnUtlegg, arbeidKort, leggIKo, skrivUtkastNaa, utkastNokkel, fravaerDag]);
 
-  // A4-grenen (isolert): sedelen for den sendte datoen, for lenken.
-  const sendtSedelId = useMemo(() => {
+  // R33-P (b): sedelen for den sendte datoen — gjenåpnes herfra, og lenken peker dit.
+  const sendtSedel = useMemo(() => {
     if (!beregnet || !bruker?.id || !erAlleDatoerSendt(beregnet.forslag)) return null;
     const db = hentDatabase();
     if (!db) return null;
-    return (
-      db
-        .select({ id: dagsseddelLocal.id })
-        .from(dagsseddelLocal)
-        .where(
-          and(
-            eq(dagsseddelLocal.userId, bruker.id),
-            eq(dagsseddelLocal.dato, beregnet.forslag.datoer[0]!.dato),
-          ),
-        )
-        .all()[0]?.id ?? null
-    );
+    return finnSendtSedel(db, bruker.id, beregnet.forslag.datoer[0]!.dato);
   }, [beregnet, bruker?.id]);
+  const sendtSedelId = sendtSedel?.id ?? null;
+
+  // R33-P (b): «Gjenåpne og lagre timene». Lykkes det, regnes forslaget på nytt
+  // (sendtNonce) og arbeideren bekrefter som vanlig. Nekter serveren, vises
+  // teksten og valgene [Vent på retur] / [Avslutt uten timer].
+  const [gjenaapneNektet, settGjenaapneNektet] = useState<string | null>(null);
+  const [gjenaapner, settGjenaapner] = useState(false);
+  const gjenaapneOgLagre = useCallback(async () => {
+    const db = hentDatabase();
+    if (!sendtSedel || !db || gjenaapner) return;
+    settGjenaapner(true);
+    try {
+      const utfall = await gjenaapneSendtSedel({
+        sedel: sendtSedel,
+        gjenaapne: (id) => normUtils.client.timer.dagsseddel.gjenaapneDagsseddel.mutate({ id }),
+        settKladdLokalt: (id) => settSedelKladdLokalt(db, id),
+        t,
+      });
+      if (utfall.ok) {
+        settGjenaapneNektet(null);
+        oppdaterTellere();
+        settSendtNonce((n) => n + 1);
+      } else {
+        settGjenaapneNektet(utfall.melding);
+      }
+    } finally {
+      settGjenaapner(false);
+    }
+  }, [sendtSedel, gjenaapner, normUtils, t, oppdaterTellere]);
 
   const topp = (
     <View className="flex-row items-center gap-3 border-b border-gray-200 bg-white px-4 py-3">
@@ -1210,6 +1285,29 @@ export default function BekreftDagSkjerm() {
   const alleRader = forslag.datoer.flatMap((d) => d.rader);
   const sum = alleRader.reduce((s, r) => s + r.timer, 0);
   const forsteDag = forslag.datoer[0];
+  // Funn 1: datoen reisekjeden la manuell reise i på (fest av rettet tid skrives der).
+  const reiseDato = (i: number): string | null =>
+    forslag.datoer.find((d) =>
+      d.rader.some((x) => x.kjedeNokkel === manuellReiseNokkel(retting.manuellReise?.[i] ?? {}, i)),
+    )?.dato ?? null;
+  // Funn 1: ført reise → startvalg for reisevinduet. Tid tas bare med når arbeideren har festet den.
+  const reiseKortStartFor = (i: number): ReiseKortStart | undefined => {
+    const m = retting.manuellReise?.[i];
+    if (!m) return undefined;
+    const nokkel = manuellReiseNokkel(m, i);
+    const rad = forslag.datoer.flatMap((d) => d.rader).find((x) => x.kjedeNokkel === nokkel);
+    const dato = reiseDato(i);
+    const festet = dato ? retting.perDato?.[dato]?.reiseTid?.[nokkel] : undefined;
+    return {
+      retning: rad?.kjedeSide === "retur" ? "retur" : "tur",
+      startTid: festet?.fraTid ?? null,
+      sluttTid: festet?.tilTid ?? null,
+      // Reise under terskel (Kenneth 2026-12-08): arbeidstid-reisen åpnes som arbeidstid.
+      kategoriValg: m.reiseSpor?.erReise ? "reisetid" : m.arbeidReiseRetning ? "arbeidstid" : null,
+      byggeplassId: m.byggeplassId,
+      externalCostObjectId: null,
+    };
+  };
   const sisteDag = forslag.datoer[forslag.datoer.length - 1];
   const anslaatt = !manuell && (sisteSegmentKilde === "system" || forslag.kappet);
   const norm = forsteDag ? input.effektivPerDato[forsteDag.dato]?.dagsnorm : undefined;
@@ -1236,16 +1334,20 @@ export default function BekreftDagSkjerm() {
   const aktivitetNavn =
     aktiviteter.find((a) => a.id === forslag.aktivitetId)?.navn ?? null;
 
-  // Grenene (§ 3.1). A4 venter Kenneth: sendt dag → lesemodus, [Lukk], dagen åpen.
+  // Grenene (§ 3.1). Sendt dag (R33-P, endrer A4): lesemodus + [Gjenåpne og lagre timene].
   const alleSendt = erAlleDatoerSendt(forslag);
   const ikkeAnsatt = erAnsatt === false;
-  const tomt = !ikkeAnsatt && erTomtForslag(forslag);
+  const tomt = !ikkeAnsatt && erTomtForslag(forslag, retting);
+  const ugyldigFraTil = new Set(datoerMedUgyldigFraTil(forslag.datoer, retting));
+  const kanBekrefteFraTastatur = !alleSendt && !ikkeAnsatt && !tomt;
   const manglerProsjekt = prosjektId == null;
   // DEL 5 a: datoer med sendt sedel vises FØR lagring — timene der lagres ikke.
   const sendte = sendteDatoer(forslag);
   // DEL 5 d-tillegg: hver dato med timer blir et eget prosjektkort (egen sedel, egen rad).
   const kortPrDato = forslag.datoer.filter((d) => !d.blokkert && d.rader.length > 0).length;
   const startIso = forsteDag?.segmentStartIso ?? dag?.startAt ?? "";
+  // Pkt 3a (2026-12-08): toppens start regnes av radene — en fjernet reise står ikke igjen der.
+  const toppStart = forsteDag ? toppStartIso(forsteDag) : startIso;
   const slutt = visSluttTid(startIso, sisteDag?.segmentSluttIso ?? effSluttIso ?? startIso);
   const sluttTekst = slutt.dato ? `${kortDato(slutt.dato)} ${slutt.tid}` : slutt.tid;
   const flyttSlutt = (stegMin: number) => {
@@ -1253,19 +1355,47 @@ export default function BekreftDagSkjerm() {
     setRettetSluttIso(
       stegSluttIso(sisteDag?.segmentSluttIso ?? effSluttIso ?? dag.startAt, dag.startAt, stegMin),
     );
-    // Tidsrettingene hørte til forrige slutt.
-    setRetting((r) => ({ ...r, perDato: undefined }));
+    // F1 pkt 5 (grunnregel 2): arbeiderens rettinger står; bare Til hørte til forrige slutt.
+    setRetting((r) => ({ ...r, perDato: utenArbeidTil(r.perDato) }));
     endret();
   };
 
-  // «Fortsett senere» når et utkast finnes — teksten lover at kortet ligger der.
-  const sekundarKnapp = utkastInnhold ? (
-    <View className="gap-1">
-      <Knapp tekst={t("timer.bekreftDag.fortsettSenere")} onPress={ikkeNaa} sekundaer />
-      <Text className="text-center text-xs text-gray-500">{t("timer.bekreftDag.fortsettSenereHint")}</Text>
+  // F1 (§ Fra og Til i Bekreft dag pkt 2): «Fortsett senere» og hinten er fjernet.
+  // [Ikke nå] (og pila) skriver utkastet som før (`ikkeNaa` → `skrivUtkastNaa`).
+  const sekundarKnapp = <Knapp tekst={t("timer.bekreftDag.ikkeNaa")} onPress={ikkeNaa} sekundaer />;
+
+  // iOS-linja over tastaturet i hvert korts beskrivelsesfelt (egen linje pr. felt, TastaturTekstInput).
+  // R33-T (Kenneth 2026-12-03, «Tastaturet skal ikke skjule felt eller Lagre»): bunnlinjas
+  // Bekreft står også over tastaturet, ved siden av «Ferdig».
+  const tastaturInnhold = (
+    <View className="flex-row gap-2 border-t border-gray-200 bg-gray-100 px-4 py-2">
+      <Pressable
+        onPress={() => Keyboard.dismiss()}
+        className={`min-h-[44px] flex-1 items-center justify-center rounded-lg ${
+          kanBekrefteFraTastatur ? "border border-gray-300 bg-white" : "bg-blue-600"
+        }`}
+      >
+        <Text
+          className={`text-base font-semibold ${kanBekrefteFraTastatur ? "text-gray-800" : "text-white"}`}
+        >
+          {t("handling.ferdig")}
+        </Text>
+      </Pressable>
+      {kanBekrefteFraTastatur ? (
+        <Pressable
+          onPress={() => {
+            Keyboard.dismiss();
+            bekreft();
+          }}
+          disabled={lagrer}
+          className={`min-h-[44px] flex-1 items-center justify-center rounded-lg ${
+            lagrer ? "bg-blue-300" : "bg-blue-600"
+          }`}
+        >
+          <Text className="text-base font-semibold text-white">{t("timer.bekreftDag.bekreft")}</Text>
+        </Pressable>
+      ) : null}
     </View>
-  ) : (
-    <Knapp tekst={t("timer.bekreftDag.ikkeNaa")} onPress={ikkeNaa} sekundaer />
   );
 
   return (
@@ -1336,8 +1466,8 @@ export default function BekreftDagSkjerm() {
                     return;
                   }
                   setManuellDato(ny);
-                  // Tidsrettingene hørte til forrige dato; prosjekt og beskrivelse følger med.
-                  setRetting((r) => ({ ...r, perDato: undefined }));
+                  // F1 pkt 5 (grunnregel 2): rettingene følger med til ny dato, som web.
+                  setRetting((r) => ({ ...r, perDato: flyttPerDato(r.perDato, manuellDato, ny) }));
                   // Utkastet flytter med (fra lagret nøkkel til ny dato).
                   endret();
                 }}
@@ -1352,7 +1482,7 @@ export default function BekreftDagSkjerm() {
           <Text className="text-sm font-semibold text-gray-900">
             {t("timer.bekreftDag.topplinje", {
               dato: forsteDag?.dato ?? "",
-              start: tilHHMM(startIso),
+              start: tilHHMM(toppStart),
               slutt: sluttTekst,
               sum: formatTimer(sum),
             })}
@@ -1419,6 +1549,9 @@ export default function BekreftDagSkjerm() {
                 {t("timer.bekreftDag.datoSendt", { dato: kortDato(dato) })}
               </Text>
             ))}
+            {gjenaapneNektet ? (
+              <Text className="mt-2 text-sm font-medium text-amber-900">{gjenaapneNektet}</Text>
+            ) : null}
             {sendtSedelId ? (
               <Pressable onPress={() => router.replace(`/timer/${sendtSedelId}`)} className="mt-2">
                 <Text className="text-sm font-medium text-blue-700">
@@ -1531,6 +1664,7 @@ export default function BekreftDagSkjerm() {
                 visDato={forslag.datoer.length > 1}
                 fjernet={retting.perDato?.[d.dato]?.fjernArbeid === true}
                 fjernetOverforing={retting.perDato?.[d.dato]?.fjernOverforing ?? []}
+                fjernetReise={retting.perDato?.[d.dato]?.fjernReise ?? []}
                 otNivaa={otNivaa}
                 overtidValg={overtidValg}
                 alleLonnsarter={input.alleLonnsarter}
@@ -1539,6 +1673,21 @@ export default function BekreftDagSkjerm() {
                 lonnsartPerLinje={retting.perDato?.[d.dato]?.lonnsartPerLinje}
                 linjeArter={linjeArter}
                 rettetArbeidFra={retting.perDato?.[d.dato]?.arbeidFra}
+                tidUgyldig={ugyldigFraTil.has(d.dato)}
+                foreslaaTil={(fra) =>
+                  foreslaaTilFraNorm({
+                    fra,
+                    dagsnorm: input.effektivPerDato[d.dato]?.dagsnorm,
+                    pauseMin:
+                      retting.perDato?.[d.dato]?.pauseMin ??
+                      input.effektivPerDato[d.dato]?.pauseMin ??
+                      d.pauseMin,
+                    pauseEtterTimer:
+                      input.effektivPerDato[d.dato]?.pauseEtterTimer ??
+                      input.regel?.standardPauseEtterTimer ??
+                      DEFAULT_PAUSE_ETTER_TIMER,
+                  })
+                }
                 rettetReiseTid={retting.perDato?.[d.dato]?.reiseTid ?? {}}
                 maaltAnkomst={maaltAnkomst(besok, d.dato)}
                 stedNavn={stedNavn}
@@ -1556,7 +1705,8 @@ export default function BekreftDagSkjerm() {
                   else beskrivelseFelt.current.delete(k.nokkel);
                 }}
                 onLayout={(e) => beskrivelseY.current.set(k.nokkel, e.nativeEvent.layout.y)}
-                tastaturId={TASTATUR_ID}
+                tastaturInnhold={tastaturInnhold}
+                arvetTekst={arvetTekst[k.nokkel] ?? null}
                 onFokus={() => rullTilBeskrivelse(k.nokkel)}
                 onFeltY={(y) => beskrivelseFeltY.current.set(k.nokkel, y)}
                 onInnholdEndret={() => rullTilBeskrivelse(k.nokkel)}
@@ -1685,43 +1835,40 @@ export default function BekreftDagSkjerm() {
               </View>
             ) : null}
 
-            {/* POST (8) punkt 1: «+ Reise» — manuell modus. Radene legges i rettingen
-                (utkastet) og skrives som erReise ved Bekreft. */}
-            {manuell && !alleSendt && !ikkeAnsatt && !tomt && prosjektId ? (
+            {/* POST (8) punkt 1: «+ Reise». F1 (§ Telefonplanen pkt 6): også på GPS-dagen.
+                Radene legges i rettingen (utkastet) og skrives som erReise ved Bekreft. */}
+            {!alleSendt && !ikkeAnsatt && !tomt && prosjektId ? (
               <View className="rounded-lg border border-gray-200 bg-white">
                 {(retting.manuellReise ?? []).map((r0, i) => {
                   // Ordre (17): vis tidene slik reisekjeden har lagt dem.
                   const sekvensert = forslag.datoer
                     .flatMap((d) => d.rader)
-                    .find((x) => x.kjedeNokkel === `manuell-${i}`);
+                    .find((x) => x.kjedeNokkel === manuellReiseNokkel(r0, i));
                   const r = { ...r0, fraTid: sekvensert?.fraTid ?? r0.fraTid, tilTid: sekvensert?.tilTid ?? r0.tilTid };
                   return (
                   <View
                     key={`${i}-${r.fraTid ?? ""}`}
                     className="min-h-[44px] flex-row items-center gap-3 border-b border-gray-100 px-4 py-2"
                   >
+                    {/* Funn 1: raden er trykkbar — åpner reisevinduet med reisen (som pennen på web). */}
+                    <Pressable
+                      onPress={() => setRedigerReiseIndeks(i)}
+                      accessibilityRole="button"
+                      className="flex-1 flex-row items-center gap-3 active:opacity-60"
+                    >
                     <Car size={14} color="#6b7280" />
-                    {/* Ordre (9): under terskel føres raden som arbeidstid. */}
-                    <Text className="text-sm text-gray-500">
-                      {t(
-                        r.reiseSpor && !r.reiseSpor.erReise
-                          ? "timer.prosjektkort.kolonne.arbeid"
-                          : "timer.prosjektkort.kolonne.reise",
-                      )}
-                    </Text>
+                    {/* Kenneth 2026-12-08: «Reisen blir en egen rad med merket «Reise», men føres som
+                        arbeidstid» — merket er «Reise» også under terskel. */}
+                    <Text className="text-sm text-gray-500">{t("timer.prosjektkort.kolonne.reise")}</Text>
                     <Text className="flex-1 text-sm text-gray-900">
                       {r.fraTid && r.tilTid ? `${r.fraTid}–${r.tilTid} · ` : ""}
                       {formatTimer(r.timer)} {t("timer.timerEnhet")}
                     </Text>
+                    </Pressable>
                     <Pressable
                       hitSlop={8}
                       accessibilityLabel={t("timer.bekreftDag.fjernReise")}
-                      onPress={() =>
-                        setRetting((x) => ({
-                          ...x,
-                          manuellReise: (x.manuellReise ?? []).filter((_, j) => j !== i),
-                        }))
-                      }
+                      onPress={() => setRetting((x) => fjernManuellReise(x, i))}
                     >
                       <Trash2 size={16} color="#6b7280" />
                     </Pressable>
@@ -1761,7 +1908,11 @@ export default function BekreftDagSkjerm() {
             ) : null}
             {/* POST (13) L2 § 7 C: «+ Reise» → reise-kortet. Overføringen er alt en
                 forslagsrad her (Fjern/Angre), så kortet tilbyr bare Tur/Retur. */}
-            {reiseModalApen && reiseKnappLonnsartId != null && prosjektId && forsteDag && bruker?.id ? (
+            {(reiseModalApen || redigerReiseIndeks != null) &&
+            reiseKnappLonnsartId != null &&
+            prosjektId &&
+            forsteDag &&
+            bruker?.id ? (
               <ReiseKort
                 organizationId={orgId}
                 userId={bruker.id}
@@ -1777,26 +1928,35 @@ export default function BekreftDagSkjerm() {
                 }))}
                 resolverLonnsartId={reiseKnappLonnsartId}
                 medOverforing={false}
+                start={redigerReiseIndeks != null ? reiseKortStartFor(redigerReiseIndeks) : undefined}
                 onLagre={(l) => {
-                  setRetting((x) => ({
-                    ...x,
-                    manuellReise: [
-                      ...(x.manuellReise ?? []),
-                      {
-                        projectId: l.projectId,
-                        byggeplassId: l.byggeplassId,
-                        lonnsartId: l.lonnsartId,
-                        aktivitetId: l.aktivitetId,
-                        timer: l.timer,
-                        fraTid: l.fraTid,
-                        tilTid: l.tilTid,
-                        reiseSpor: l.reiseSpor,
-                      },
-                    ],
-                  }));
+                  const indeks = redigerReiseIndeks;
+                  const ny = {
+                    // RETUR hull 3: reisens identitet — beholdes ved redigering.
+                    id: (indeks != null ? retting.manuellReise?.[indeks]?.id : undefined) ?? randomUUID(),
+                    projectId: l.projectId,
+                    byggeplassId: l.byggeplassId,
+                    lonnsartId: l.lonnsartId,
+                    aktivitetId: l.aktivitetId,
+                    timer: l.timer,
+                    fraTid: l.fraTid,
+                    tilTid: l.tilTid,
+                    reiseSpor: l.reiseSpor,
+                    arbeidReiseRetning: l.arbeidReiseRetning,
+                  };
+                  const dato = (indeks != null ? reiseDato(indeks) : null) ?? forsteDag.dato;
+                  // Funn 1: rettet Start/Slutt festes i reisekjeden, ellers legger kjeden reisen selv.
+                  // Simulator steg 1 (2026-12-08): rettet arbeid viker for reisen inne i jobben (kantflytt).
+                  const kantDag = forslag.datoer.find((d) => d.dato === dato);
+                  const kant = l.kantRetning && kantDag ? { retning: l.kantRetning, arbeid: arbeidFraTil(kantDag) } : null;
+                  setRetting((x) => lagreManuellReise(x, { indeks, reise: ny, tidRettet: l.tidRettet, dato, kant }));
                   setReiseModalApen(false);
+                  setRedigerReiseIndeks(null);
                 }}
-                onLukk={() => setReiseModalApen(false)}
+                onLukk={() => {
+                  setReiseModalApen(false);
+                  setRedigerReiseIndeks(null);
+                }}
               />
             ) : null}
 
@@ -1918,18 +2078,6 @@ export default function BekreftDagSkjerm() {
         {tastaturOppe ? <View className="h-[120px]" /> : null}
       </ScrollView>
 
-      {Platform.OS === "ios" ? (
-        <InputAccessoryView nativeID={TASTATUR_ID}>
-          <View className="border-t border-gray-200 bg-gray-100 px-4 py-2">
-            <Pressable
-              onPress={() => Keyboard.dismiss()}
-              className="min-h-[44px] items-center justify-center rounded-lg bg-blue-600"
-            >
-              <Text className="text-base font-semibold text-white">{t("handling.ferdig")}</Text>
-            </Pressable>
-          </View>
-        </InputAccessoryView>
-      ) : null}
 
       {/* Handlinger */}
       <View className="gap-2 border-t border-gray-200 bg-white p-4">
@@ -1939,7 +2087,27 @@ export default function BekreftDagSkjerm() {
           </Text>
         ) : null}
         {alleSendt ? (
-          <Knapp tekst={t("handling.lukk")} onPress={ikkeNaa} sekundaer />
+          // R33-P (b): endrer A4 — gjenåpne er hovedveien; nektelse gir valget.
+          sendtGrenHandlinger(gjenaapneNektet != null, !manuell && !!params.arbeidsdagId).map((h) =>
+            h === "gjenaapne" ? (
+              <Knapp
+                key={h}
+                tekst={t("timer.sendtDag.gjenaapneOgLagre")}
+                onPress={() => void gjenaapneOgLagre()}
+                deaktivert={!sendtSedel}
+                laster={gjenaapner}
+              />
+            ) : h === "avsluttUtenTimer" ? (
+              <Knapp key={h} tekst={t("timer.bekreftDag.avsluttUtenTimer")} onPress={avsluttUtenTimer} sekundaer />
+            ) : (
+              <Knapp
+                key={h}
+                tekst={t(h === "ventRetur" ? "timer.sendtDag.ventRetur" : "handling.lukk")}
+                onPress={ikkeNaa}
+                sekundaer
+              />
+            ),
+          )
         ) : manuell && (ikkeAnsatt || tomt) ? (
           // Ingen arbeidsdag å avslutte i manuell modus.
           sekundarKnapp
@@ -2145,6 +2313,7 @@ function DatoKort({
   visDato,
   fjernet,
   fjernetOverforing,
+  fjernetReise,
   otNivaa,
   overtidValg,
   alleLonnsarter,
@@ -2153,6 +2322,8 @@ function DatoKort({
   lonnsartPerLinje,
   linjeArter,
   rettetArbeidFra,
+  tidUgyldig,
+  foreslaaTil,
   rettetReiseTid,
   maaltAnkomst: maalt,
   stedNavn,
@@ -2163,6 +2334,8 @@ function DatoKort({
   visDato: boolean;
   fjernet: boolean;
   fjernetOverforing: Array<"ut" | "retur">;
+  /** F1 (§ Telefonplanen pkt 6): GPS-foreslåtte reiser arbeideren har fjernet. */
+  fjernetReise: Array<"ut" | "retur">;
   otNivaa: Map<string, number | null>;
   overtidValg: Array<{ id: string; navn: string }>;
   alleLonnsarter: DagsforslagLonnsart[];
@@ -2175,6 +2348,10 @@ function DatoKort({
   linjeArter: DagsforslagLonnsart[];
   /** Ordre (17): arbeiderens rettede arbeidsstart (ankomst). */
   rettetArbeidFra: string | undefined;
+  /** R33-F: Til ≤ Fra etter arbeiderens retting → melding under feltet. */
+  tidUgyldig: boolean;
+  /** F1: Til-forslaget for en ny Fra (webens `tilFraAntall`); null = Til står. */
+  foreslaaTil: (fra: string) => string | null;
   /** Ordre (17): rettede kjedekort pr. nøkkel — fast punkt i kjeden. */
   rettetReiseTid: Record<string, { fraTid: string; tilTid: string }>;
   /** Ordre (17) punkt 3: målt ankomst fra dagens besøk, ellers null. */
@@ -2185,6 +2362,11 @@ function DatoKort({
 }) {
   const { t } = useTranslation();
   const [redigerOvertid, setRedigerOvertid] = useState(false);
+  // F1 pkt 4: feltets tekst mens arbeideren skriver; forslaget følger forslaget ellers.
+  const [pauseTekst, setPauseTekst] = useState(String(dag.pauseMin));
+  useEffect(() => {
+    setPauseTekst((t0) => (lesPauseMin(t0) === dag.pauseMin ? t0 : String(dag.pauseMin)));
+  }, [dag.pauseMin]);
   // Ordre (17): kjedens kort pr. side, i tidsrekkefølge (overføring + reiser).
   const kjede = (side: "ut" | "retur") =>
     dag.rader
@@ -2210,15 +2392,16 @@ function DatoKort({
         onFjernOverforing={
           rad.overforing
             ? () => onRett({ fjernOverforing: [...fjernetOverforing, rad.overforing!.retning] })
-            : undefined
+            : rad.reiseKilde === "matrise" && rad.reiseRetning
+              ? () => onRett({ fjernReise: [...fjernetReise, rad.reiseRetning!] })
+              : undefined
         }
+        fjernEtikett={rad.overforing ? undefined : t("timer.bekreftDag.reiseFjern")}
       />
     ));
   // POST (13) L2: overføringsrader vises på egen linje, ikke som arbeid/reise.
   const vanlige = dag.rader.filter((r) => !r.overforing);
   const arbeid = vanlige.filter((r) => !r.erReise);
-  const ut = vanlige.find((r) => r.erReise && r.reiseRetning === "ut");
-  const retur = vanlige.find((r) => r.erReise && r.reiseRetning === "retur");
   // POST (13) L2: fjernet overføring kan angres.
   const overforingFjernetLinje = (retning: "ut" | "retur") =>
     fjernetOverforing.includes(retning) ? (
@@ -2234,6 +2417,21 @@ function DatoKort({
         </Pressable>
       </View>
     ) : null;
+  // F1: fjernet GPS-reise kan angres.
+  const reiseFjernetLinje = (retning: "ut" | "retur") =>
+    fjernetReise.includes(retning) ? (
+      <View className="flex-row items-center justify-between px-1">
+        <Text className="flex-1 text-xs text-gray-500">{t("timer.bekreftDag.reiseFjernet")}</Text>
+        <Pressable
+          onPress={() => onRett({ fjernReise: fjernetReise.filter((x) => x !== retning) })}
+          hitSlop={8}
+          className="flex-row items-center gap-1"
+        >
+          <Undo2 size={14} color="#1d4ed8" />
+          <Text className="text-xs font-medium text-blue-700">{t("timer.bekreftDag.angre")}</Text>
+        </Pressable>
+      </View>
+    ) : null;
   const arbeidTimer = arbeid.reduce((s, r) => s + r.timer, 0);
   // ORDRE (28) V5: overtidslinja er linja etter normen / «Overtid fra» — også
   // når arbeideren har valgt en ordinær art på den (V6), så editoren står.
@@ -2241,8 +2439,8 @@ function DatoKort({
   const forsteOtNivaa = forsteOt ? otNivaa.get(forsteOt.lonnsartId) ?? null : null;
   const otFra = overtidEditorFra(forsteOt?.fraTid, rettetOvertidFra);
   // Fra/til vises fra radene; ved «fjernet» fra arbeidsvinduet mellom reisene.
-  const fra = arbeid[0]?.fraTid ?? ut?.tilTid ?? tilHHMM(dag.segmentStartIso);
-  const til = arbeid[arbeid.length - 1]?.tilTid ?? retur?.fraTid ?? tilHHMM(dag.segmentSluttIso);
+  // Funn 3 (2026-12-07): samme regel som sperren (`arbeidFraTil`) — reiser i kjeden er ikke arbeidet.
+  const { fra, til } = arbeidFraTil(dag);
   // Ordre (17) punkt 3: beregnet ankomst huskes mens arbeidsstart ikke er rettet,
   // så valget «Beregnet» kan vises etter at «Målt» er valgt.
   const beregnetFraRef = useRef<string | null>(null);
@@ -2263,6 +2461,7 @@ function DatoKort({
         />
       ) : null}
       {overforingFjernetLinje("ut")}
+      {reiseFjernetLinje("ut")}
       {kjedeLinjer("ut")}
 
       {fjernet ? (
@@ -2287,9 +2486,16 @@ function DatoKort({
             fraTid={fra}
             tilTid={til}
             tidsrundingMinutter={tidsrunding}
-            onFraEndret={(hhmm) => onRett({ arbeidFra: hhmm })}
+            onFraEndret={(hhmm) => {
+              // F1: hver ny Fra foreslår Til = Fra + dagsnorm (+ pause); arbeideren retter fritt.
+              const nyTil = foreslaaTil(hhmm);
+              onRett(nyTil ? { arbeidFra: hhmm, arbeidTil: nyTil } : { arbeidFra: hhmm });
+            }}
             onTilEndret={(hhmm) => onRett({ arbeidTil: hhmm })}
           />
+          {tidUgyldig ? (
+            <Text className="text-xs text-red-700">{t("timer.bekreftDag.tilEtterFra")}</Text>
+          ) : null}
           {/* ORDRE (28) V1: hver arbeidslinje med lønnsart, valgbar før lagring. */}
           <ArbeidLinjer
             arbeid={arbeid}
@@ -2433,26 +2639,23 @@ function DatoKort({
           ) : null}
           <View className="flex-row items-center justify-between">
             <Text className="text-sm text-gray-700">{t("timer.bekreftDag.pause")}</Text>
-            <View className="flex-row items-center gap-3">
-              <Pressable
-                onPress={() => onRett({ pauseMin: Math.max(0, dag.pauseMin - PAUSE_STEG) })}
-                disabled={dag.pauseMin <= 0}
-                hitSlop={8}
-                className="rounded-full border border-gray-300 p-1 disabled:opacity-40"
-              >
-                <Minus size={16} color="#374151" />
-              </Pressable>
-              <Text className="w-16 text-center text-sm text-gray-900">
-                {t("timer.bekreftDag.minutter", { min: dag.pauseMin })}
-              </Text>
-              <Pressable
-                onPress={() => onRett({ pauseMin: Math.min(PAUSE_MAKS, dag.pauseMin + PAUSE_STEG) })}
-                disabled={dag.pauseMin >= PAUSE_MAKS}
-                hitSlop={8}
-                className="rounded-full border border-gray-300 p-1 disabled:opacity-40"
-              >
-                <Plus size={16} color="#374151" />
-              </Pressable>
+            {/* F1 pkt 4: tallfelt i minutter som web (`Input type="number" min={0}`);
+                forslaget står i feltet, ingen steg og intet tak. */}
+            <View className="flex-row items-center gap-2">
+              <TextInput
+                value={pauseTekst}
+                onChangeText={(tekst) => {
+                  setPauseTekst(tekst);
+                  const min = lesPauseMin(tekst);
+                  if (min != null) onRett({ pauseMin: min });
+                }}
+                onEndEditing={() => setPauseTekst(String(dag.pauseMin))}
+                keyboardType="number-pad"
+                selectTextOnFocus
+                accessibilityLabel={t("timer.bekreftDag.pause")}
+                className="w-16 rounded-md border border-gray-300 px-2 py-1 text-center text-sm text-gray-900"
+              />
+              <Text className="text-sm text-gray-700">{t("timer.bekreftDag.pauseEnhet")}</Text>
             </View>
           </View>
         </View>
@@ -2460,6 +2663,7 @@ function DatoKort({
 
       {kjedeLinjer("retur")}
       {overforingFjernetLinje("retur")}
+      {reiseFjernetLinje("retur")}
     </View>
   );
 }
@@ -2478,6 +2682,7 @@ function KjedeLinje({
   onRett,
   onAngre,
   onFjernOverforing,
+  fjernEtikett,
 }: {
   rad: DagsforslagRad;
   side: "ut" | "retur";
@@ -2487,6 +2692,8 @@ function KjedeLinje({
   onRett: (fraTid: string, tilTid: string) => void;
   onAngre: () => void;
   onFjernOverforing?: () => void;
+  /** Etiketten på søppelkassen; utelatt = overføringen. */
+  fjernEtikett?: string;
 }) {
   const { t } = useTranslation();
   const fra = rad.fraTid ?? "";
@@ -2533,7 +2740,7 @@ function KjedeLinje({
       ) : null}
       <View className="flex-1" />
       {onFjernOverforing ? (
-        <Pressable onPress={onFjernOverforing} hitSlop={8} accessibilityLabel={t("timer.bekreftDag.overforingFjern")}>
+        <Pressable onPress={onFjernOverforing} hitSlop={8} accessibilityLabel={fjernEtikett ?? t("timer.bekreftDag.overforingFjern")}>
           <Trash2 size={16} color="#dc2626" />
         </Pressable>
       ) : null}
