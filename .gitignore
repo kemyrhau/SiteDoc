@@ -63,6 +63,9 @@ Lønnsarter til sortering.txt
 apps/web/public/workers/
 
 .claude/settings.local.json
+# Agentenes arbeidstrær — EAS leser bare .gitignore (ikke .git/info/exclude);
+# uten denne linja pakkes de med i EAS-arkivet (1,9 GB) og opplastingen avvises.
+.claude/worktrees/
 CLAUDE.local.md
 
 # Fabel-leveranser (staging-inbox; kanoniske docs ligger i docs/claude/)
