@@ -400,7 +400,7 @@ Avkrysning i lønnsart-skjemaet når typen er Fravær (`apps/web/src/app/dashbor
 
 ## Firmainnstillinger → «Helg som arbeidsdag» (H1a, B79, ✅ merget `e0fb0358`, på `main`; tekstene og «følg kalenderen» 🟡 `fix/helg-tekst`, ikke merget)
 
-`HelgNormSeksjon` (`apps/web/src/app/dashbord/firma/innstillinger/page.tsx`). Ordet «norm» står ikke i tekstene (Kenneth 2026-12-09: «norm 0 er ikke et begrep»):
+`HelgNormSeksjon` (`apps/web/src/components/firma/HelgNormSeksjon.tsx`, brukt i `firma/innstillinger/page.tsx`). Ordet «norm» står ikke i tekstene (Kenneth 2026-12-09: «norm 0 er ikke et begrep»):
 
 - **Beskrivelse** (`firma.innstillinger.helgNorm.beskrivelse`): «Lørdag og søndag er fridager. Timer som føres på en fridag, foreslås som overtid. Krysser du av for en dag, blir den en arbeidsdag med samme ordinære tid som hverdagene i firmakalenderen. Timer ut over det foreslås som overtid.» Kortet har bare avkrysning, ingen tallfelter (Kenneth 2026-12-09: «ja, følg kalenderen»).
 - **?-ikon** (`firma.innstillinger.helgNorm.hjelpIkon`): «Helgetimer gjør ikke uka lengre. De kan dekke en hverdag som ikke ble arbeidet. Helligdager, halvdager og fridager i firmakalenderen går foran. Alt er forslag som arbeideren kan rette.»
