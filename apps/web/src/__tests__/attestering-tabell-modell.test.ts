@@ -112,8 +112,8 @@ describe("T23/T27 — kort pr. prosjekt, og timeraden er én linje med maskin og
   it("hver linje har prosjektnummer, prosjekt, byggeplass, ansatt og dato; kortId står ikke i teksten", () => {
     const l = dag!.kort[1]!.linjer[0]!.linje;
     expect(l).toMatchObject({ prosjekt: "Prosjekt B", byggeplass: "Tomta", ansatt: "Kari Nordmann", dato: "2026-11-16", avdeling: "Anlegg" });
-    // T63: uten internnummer vises SD-nummeret.
-    expect(l.prosjektnummer).toBe("SD-pB");
+    // T63, Kenneth 2026-12-10 «ja, fjern SD-nummeret»: uten internnummer er feltet tomt.
+    expect(l.prosjektnummer).toBeNull();
     expect(dag!.kort[0]!.linjer[0]!.linje.prosjektnummer).toBe("1001");
     expect(JSON.stringify(dag!.kort.map((k) => k.linjer.map((x) => x.linje)))).not.toContain("kA");
   });
@@ -295,7 +295,7 @@ describe("T28 — «Etter prosjekt» grupperer på radens prosjekt", () => {
 
   it("én gruppe pr. prosjekt, bare prosjektets rader, og gruppesummen er summen av radene", () => {
     const g = grupperModell(m, "prosjekt")!;
-    expect(g.map((x) => x.tittel)).toEqual(["1001 Prosjekt A", "SD-pB Prosjekt B"]);
+    expect(g.map((x) => x.tittel)).toEqual(["1001 Prosjekt A", "Prosjekt B"]);
     const linjerA = g[0]!.dager.flatMap((d) => d.kort.flatMap((k) => k.linjer));
     expect(linjerA.map((l) => l.projectId)).toEqual(["pA"]);
     expect(sumLinjer(linjerA).timer).toBe(7.5);
@@ -327,7 +327,7 @@ describe("T45 — ukeoversikten er summen av tabellens timerlinjer pr. dag", () 
       expect(kari!.perDag[d.dato]).toBe(tabell);
     }
     expect(kari!.sum).toBe(19);
-    expect(kari!.under.map((u) => [u.navn, u.sum])).toEqual([["1001 Prosjekt A", 11.5], ["SD-pB Prosjekt B", 7.5]]);
+    expect(kari!.under.map((u) => [u.navn, u.sum])).toEqual([["1001 Prosjekt A", 11.5], ["Prosjekt B", 7.5]]);
   });
 
   it("prosjektaksen: timene føres på radens prosjekt (HM12), med de ansatte under", () => {

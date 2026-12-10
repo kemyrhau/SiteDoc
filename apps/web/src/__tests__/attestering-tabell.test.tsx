@@ -518,9 +518,11 @@ describe("T30/R13 — prosjektlederen er låst til sine prosjekter", () => {
 
 describe("R12 — «Etter prosjekt» og «Etter ansatt» er grupperinger av samme rader", () => {
   it("«Etter prosjekt» har én grupperad pr. prosjekt med prosjektets sum, og ingen dagsumrad (T28)", () => {
-    const { getByText, queryByText, container } = visMed([toProsjekter()], { gruppering: "prosjekt" });
+    const { getByText, getAllByText, queryByText, container } = visMed([toProsjekter()], { gruppering: "prosjekt" });
     expect(getByText("1001 Prosjekt A")).toBeTruthy();
-    expect(getByText("SD-2 Prosjekt B")).toBeTruthy();
+    // Kenneth 2026-12-10 «ja, fjern SD-nummeret»: prosjekt uten internnummer har bare navnet.
+    expect(getAllByText("Prosjekt B").length).toBeGreaterThan(0);
+    expect(container.textContent).not.toContain("SD-2");
     expect(queryByText(/timer\.attestering\.tabell\.dagsum/)).toBeNull();
     expect(linje(container, "s1:timer:t1")).toBeTruthy();
     expect(linje(container, "s1:timer:t2")).toBeTruthy();
