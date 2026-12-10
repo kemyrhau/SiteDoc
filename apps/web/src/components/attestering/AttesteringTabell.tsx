@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useTranslation } from "react-i18next";
@@ -128,9 +128,11 @@ const ATTESTERING_BREDDE: Partial<Record<TimerTabellKolKey, number>> = {
   ansatt: 104,
   // A2: Prosjekt erstatter Pr.nr. og Underprosjekt i standardoppsettet og får plassen deres (66 + 88).
   prosjekt: 154,
-  prosjektnummer: 66,
-  eksterntProsjektnr: 66,
-  sitedocNr: 140,
+  // RETUR 4 (målt med sidens font, 14 px + 16 px celleluft): «SD-20260101-0001» = 144 px, «2026-104» = 80 px,
+  // «BH-2026-0815» = 115 px. 66/66/140 kuttet numrene med «…».
+  prosjektnummer: 80,
+  eksterntProsjektnr: 116,
+  sitedocNr: 150,
   underprosjekt: 88,
   betegnelse: 74,
   // O15 pkt 6 (R11): «06:56–07:00» står helt (94 kuttet siste siffer). Bare attesteringen.
@@ -221,6 +223,7 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
   const { data: session } = useSession();
   const [bareOversikt, setBareOversikt] = useBareOversikt(session?.user?.id);
   const [visVelger, setVisVelger] = useState(false);
+  const velgerKnapp = useRef<HTMLButtonElement>(null);
   const [visUke, setVisUke] = useState(false);
   const [valgte, setValgte] = useState<Set<string>>(new Set());
   const [melding, setMelding] = useState<string | null>(null);
@@ -1190,7 +1193,7 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
       {/* Én verktøylinje (R17) */}
       <div className="flex flex-wrap items-center gap-2">
         {verktoy}
-        <button type="button" onClick={() => setVisVelger(true)} className="inline-flex items-center gap-1.5 rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">
+        <button ref={velgerKnapp} type="button" onClick={() => setVisVelger(true)} className="inline-flex items-center gap-1.5 rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">
           <SlidersHorizontal className="h-3.5 w-3.5" />
           {t("timer.attestering.tabell.velgParameter")}
         </button>
@@ -1282,6 +1285,8 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
         onRekkefolgeEndring={oppsett.handleRekkefolgeEndring}
         flyttTekst={(navn) => t("kolonne.flytt", { navn })}
         fjernTekst={(navn) => t("kolonne.fjern", { navn })}
+        // RETUR 4: velgeren står ikke ved knappen i DOM-en, så knappen er ankeret.
+        anker={velgerKnapp}
         sokPlaceholder={t("handling.sok")}
         nullstillTekst={t("timer.attestering.tabell.tilbakestillStandard")}
         okTekst={t("handling.ok")}
