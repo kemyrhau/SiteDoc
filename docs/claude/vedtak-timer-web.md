@@ -349,6 +349,12 @@ Svar på avvik mellom [mobil-timeforing-plan.md](mobil-timeforing-plan.md) og we
     Kenneth 2026-12-10: «Kunden vil aldri benytte SD- nummeret- det er et nummer i db for sitedoc. Kunden kommer til å opprette sitt prosjektnavn basert på nummer og navn i proadm.»
     🟡 Vedtatt, bestilt hos o13. I dag viser modalen byggeplassens `number` foran navnet (`Byggeplass.number`, HMSREG-nummeret), ikke SD-nummeret. Andre steder: overskrifter og tekster i attesteringen viser bare prosjektnavnet; numrene er tre valgfrie kolonner — Internt prosjektnr, Eksternt prosjektnr og SiteDoc-nr — av som standard, valgt pr. bruker i attesteringen og pr. mal i rapporten (Kenneth 2026-12-10: «kan vi gjøre det valgfritt å vise prosjektnummer, eksternt/internt sd-», «det holder med prosjektnavnet», «som en instilling pr bruker»; `PROSJEKTNUMMER_KOLONNER` i `packages/shared/src/utils/timerDetaljRader.ts`; 🟡 `fix/prosjektnr-uten-sd`, ikke merget).
 
+## Rapportsiden
+
+1. Det som vises i rapportvinduet, er det som eksporteres. «Ta med uattesterte» er et filter på rapportsiden, av som standard, og styrer både skjermen og eksporten: uten avkrysning viser skjermen bare attesterte rader, og eksporten tar med det samme. Malen endrer ikke filteret.
+    Kenneth 2026-12-10: «jeg mener at det som vises i vinduet -> skal med i eksport. dersom ta med uattesterte ikke er huket av, skal de heller ikke vises i skjermbildet»
+    🟡 Vedtatt, ikke bygget. I dag står avkrysningen i Eksporter-menyen, over CSV/Excel/PDF, og gjelder bare eksporten. Skjermen viser alle rader (`detaljEksport` med `taMedUattesterte: true`, kommentaren «Skjermen viser alle rader» i `apps/web/src/app/dashbord/firma/timer/rapport/page.tsx`). Valget lagres i malen (`MalConfig.taMedUattesterte`, config v4), og en mal eksporterer med sitt lagrede valg (`cfg.taMedUattesterte` i `håndterEksport`-kallene). Serverens utvalg: `RAD_ATTESTERT`/`SEDEL_ATTESTERT` i `apps/api/src/routes/timer/rapport.ts`.
+
 ## Fakturagrunnlag
 
 1. I fakturagrunnlaget kan mannskap og maskin på samme jobb stå på to linjer, men de leses som én post. Dato, ansatt og prosjekt står bare på første linje, maskinen er en underlinje, og det er ingen skillelinje mellom dem. Skillelinja kommer først når posten er ferdig. I Excel er hver linje en rad: underraden har tom dato og ansatt, og kantlinja står under posten.
