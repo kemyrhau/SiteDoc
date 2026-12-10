@@ -50,7 +50,7 @@ const h = vi.hoisted(() => {
           return (input: unknown) => {
             state.queryInput.push({ navn, input });
             if (state.rapportTom && navn === "timer.rapport.firmaPeriodeRapport" && (input as { kunEksporterbare?: boolean }).kunEksporterbare) {
-              return { data: { ...rapport, ansatte: [], totalTimer: 0, antallSedler: 0 }, isLoading: false };
+              return { data: { ...rapport, ansatte: [], totalTimer: 0, antallSedler: 0, statusFordeling: { kladd: 0, sent: 0, attestert: 0 } }, isLoading: false };
             }
             return { data: data[navn], isLoading: false };
           };
@@ -335,5 +335,38 @@ describe("Skjerm = eksport (Kenneth 2026-12-10: «det som vises i vinduet -> ska
     } finally {
       h.state.rapportTom = false;
     }
+  });
+});
+
+describe("RETUR 1 (skjerm-branchen) — statuskort og eksportkall", () => {
+  it("🔴 V1: uten kryss og med en uattestert sedel teller «Sent til attestering» den (ufiltrert spørring)", () => {
+    h.state.rapportTom = true;
+    try {
+      render(<TimerRapportSide />);
+      const etikett = screen.getByText("firma.timer.rapport.sammendrag.sent");
+      expect(etikett.parentElement?.textContent).toContain("4");
+      expect(etikett.parentElement?.textContent).not.toMatch(/\b0\b/);
+    } finally {
+      h.state.rapportTom = false;
+    }
+  });
+
+  it("🔴 V2: med krysset på får pdfEksport taMedUattesterte: true", async () => {
+    render(<TimerRapportSide />);
+    fireEvent.click(screen.getByLabelText(MENY_KRYSS));
+    åpneMeny();
+    fireEvent.click(screen.getByText("firma.timer.rapport.eksport.pdf"));
+    await waitFor(() => expect(h.state.pdfInput).toHaveLength(1));
+    expect(h.state.pdfInput[0]).toMatchObject({ taMedUattesterte: true });
+  });
+
+  it("🔴 V3: aggregatkallet i eksportveien (firmaPeriodeRapport) får krysset", async () => {
+    h.state.detaljSvar = { ...h.tomDetalj, timerader: [EN_RAD] };
+    render(<TimerRapportSide />);
+    fireEvent.click(screen.getByLabelText(MENY_KRYSS));
+    åpneMeny();
+    fireEvent.click(screen.getByText("firma.timer.rapport.eksport.excel"));
+    await waitFor(() => expect(h.eksport.xlsx).toHaveBeenCalledTimes(1));
+    expect(h.state.rapportFetch.at(-1)).toMatchObject({ kunEksporterbare: true, taMedUattesterte: true });
   });
 });
