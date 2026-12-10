@@ -5,6 +5,7 @@ import { ChevronDown, ChevronRight, GripVertical, Search, X } from "lucide-react
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy, arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { lesBunnDekket } from "@/hooks/useFlytendeListe";
 
 /**
  * Delt kolonnevelger-panel. PRESENTASJON — ingen persistens. Tre flater wirer den til
@@ -42,12 +43,14 @@ export type VelgerPlass = {
  */
 export function beregnVelgerPlass(
   anker: { top: number; bottom: number; left: number },
-  vindu: { bredde: number; hoyde: number },
+  /** `bunnDekket`: px nederst i vinduet som er dekket (testpanelet, `--sitedoc-bunn-dekket`); 0 = ingen. */
+  vindu: { bredde: number; hoyde: number; bunnDekket?: number },
   bredde = VELGER_BREDDE,
   marg = VELGER_MARG,
 ): VelgerPlass {
   const left = Math.max(marg, Math.min(anker.left, vindu.bredde - bredde - marg));
-  const under = vindu.hoyde - anker.bottom - 2 * marg;
+  // Testpanelet (runde 55/56): plassen under knappen slutter der panelet begynner.
+  const under = vindu.hoyde - (vindu.bunnDekket ?? 0) - anker.bottom - 2 * marg;
   const over = anker.top - 2 * marg;
   if (over > under) {
     return { left, bottom: vindu.hoyde - anker.top + marg, maxHeight: Math.max(0, over), retning: "opp" };
@@ -174,7 +177,7 @@ export function KolonneVelger({
       const a = anker?.current ?? ref.current?.parentElement;
       if (!a) return;
       const r = a.getBoundingClientRect();
-      setPlass(beregnVelgerPlass(r, { bredde: window.innerWidth, hoyde: window.innerHeight }));
+      setPlass(beregnVelgerPlass(r, { bredde: window.innerWidth, hoyde: window.innerHeight, bunnDekket: lesBunnDekket() }));
     };
     mal();
     window.addEventListener("resize", mal);

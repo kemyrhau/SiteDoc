@@ -92,3 +92,53 @@ describe("RETUR 4 — nummerkolonnene er brede nok til et helt nummer", () => {
     expect(b("prosjektnummer")).toBeGreaterThanOrEqual(80);
   });
 });
+
+/**
+ * Testpanelet (Kenneth 2026-12-10, runde 55: «flere av parametermodalene ble skult nederst av testpanelet»;
+ * runde 56, testagentens måling: «Med testpanelet synlig er de åtte nederste valgene og OK-knappen skjult,
+ * selv når lista er rullet til bunnen. Med panelet minimert nås alle valg»). Panelet melder høyden sin i
+ * `--sitedoc-bunn-dekket`; velgeren regner plassen under knappen uten den dekkede bunnen.
+ */
+describe("beregnVelgerPlass — testpanelet dekker bunnen", () => {
+  afterEach(() => {
+    cleanup();
+    document.documentElement.style.removeProperty("--sitedoc-bunn-dekket");
+  });
+
+  it("uten dekket bunn: samme svar som før (0 endrer ingenting)", () => {
+    const anker = { top: 100, bottom: 130, left: 300 };
+    expect(beregnVelgerPlass(anker, { ...vindu(768), bunnDekket: 0 })).toEqual(beregnVelgerPlass(anker, vindu(768)));
+  });
+
+  it("🔴 panelet åpent (260 px): bunnen av velgeren står over panelet", () => {
+    const p = beregnVelgerPlass({ top: 100, bottom: 130, left: 300 }, { ...vindu(768), bunnDekket: 260 });
+    expect(p.retning).toBe("ned");
+    expect(p.top! + p.maxHeight).toBeLessThanOrEqual(768 - 260);
+  });
+
+  it("🔴 panelet åpent: knapp midt på siden åpner oppover når plassen over panelet er mindre", () => {
+    const p = beregnVelgerPlass({ top: 300, bottom: 330, left: 300 }, { ...vindu(768), bunnDekket: 260 });
+    expect(p.retning).toBe("opp");
+    expect(768 - p.bottom! - p.maxHeight).toBeGreaterThanOrEqual(0);
+  });
+
+  it("🔴 KolonneVelger leser `--sitedoc-bunn-dekket`: høyden stopper over panelet", () => {
+    Object.defineProperty(window, "innerHeight", { value: 768, configurable: true });
+    document.documentElement.style.setProperty("--sitedoc-bunn-dekket", "260px");
+    const grupper = [{ id: "g", navn: "G", felter: [{ id: "k", navn: "K" }] }];
+    function Side() {
+      const knapp = useRef<HTMLButtonElement>(null);
+      return (
+        <div>
+          <button ref={knapp}>Velg parameter</button>
+          <KolonneVelger apen onLukk={() => {}} aktive={new Set()} onToggle={() => {}} grupper={grupper}
+            sokPlaceholder="Søk" nullstillTekst="Nullstill" okTekst="OK" anker={knapp} />
+        </div>
+      );
+    }
+    const { container } = render(<Side />);
+    const panel = container.querySelector<HTMLElement>("[data-kolonnevelger]")!;
+    // jsdom: knappen står på 0–0, så velgeren åpner nedover fra 8 px.
+    expect(parseFloat(panel.style.maxHeight)).toBe(768 - 260 - 0 - 16);
+  });
+});
