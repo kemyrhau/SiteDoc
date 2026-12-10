@@ -22,6 +22,7 @@ const h = vi.hoisted(() => {
     detaljFetch: [] as unknown[],
     detaljSvar: tomDetalj as unknown,
     pdfSvar: { tomtUtvalg: true } as unknown,
+    maler: [] as unknown[],
   };
   const fetchers: Record<string, (input: unknown) => Promise<unknown>> = {
     "timer.rapport.detaljEksport": async (input) => { state.detaljFetch.push(input); return state.detaljSvar; },
@@ -37,7 +38,7 @@ const h = vi.hoisted(() => {
           const data: Record<string, unknown> = {
             "timer.rapport.firmaPeriodeRapport": rapport,
             "timer.rapport.detaljEksport": tomDetalj,
-            "timer.eksportOppsett.list": [],
+            "timer.eksportOppsett.list": state.maler,
             "timer.rapport.hentFirmaProsjekterMedTimer": [],
             "timer.rapport.hentFirmaAnsatteMedTimer": [],
           };
@@ -93,6 +94,7 @@ beforeEach(() => {
   h.eksport.xlsx.mockClear();
   h.eksport.csv.mockClear();
   h.eksport.pdf.mockClear();
+  h.state.maler = [];
 });
 afterEach(cleanup);
 
@@ -105,6 +107,17 @@ describe("H1 — valg av mal lukker ikke Eksporter-menyen", () => {
     render(<TimerRapportSide />);
     åpneMeny();
     fireEvent.click(screen.getByText((tekst) => tekst.startsWith(mal)));
+    expect(menyÅpen()).toBe(true);
+    const kryss = screen.getByLabelText(MENY_KRYSS) as HTMLInputElement;
+    fireEvent.click(kryss);
+    expect(kryss.checked).toBe(true);
+  });
+
+  it("🔴 RETUR 2 V1: en lagret mal lukker heller ikke menyen", () => {
+    h.state.maler = [{ id: "m1", name: "Min mal", eierId: "u-leder", config: { radTyper: ["timer"], format: "xlsx", mottaker: "intern" } }];
+    render(<TimerRapportSide />);
+    åpneMeny();
+    fireEvent.click(screen.getByText((tekst) => tekst.startsWith("Min mal")));
     expect(menyÅpen()).toBe(true);
     const kryss = screen.getByLabelText(MENY_KRYSS) as HTMLInputElement;
     fireEvent.click(kryss);
@@ -154,6 +167,22 @@ describe("H2 — ingen rader i utvalget: ingen fil, samme melding for alle forma
     await waitFor(() => expect(screen.getByText("firma.timer.rapport.eksport.tomtUtvalg")).toBeTruthy());
     expect(h.eksport.xlsx).not.toHaveBeenCalled();
   });
+
+  it.each(["firma.timer.rapport.eksport.excel", "firma.timer.rapport.eksport.csv"])(
+    "🔴 RETUR 2 V2: %s — rader finnes bare av en radtype malen har valgt bort: ingen fil, meldingen vises",
+    async (knapp) => {
+      h.state.detaljSvar = { ...h.tomDetalj, timerader: [EN_RAD] };
+      h.state.maler = [{ id: "m2", name: "Bare maskin", eierId: "u-leder", config: { radTyper: ["maskin"], format: "xlsx", mottaker: "intern" } }];
+      render(<TimerRapportSide />);
+      åpneMeny();
+      fireEvent.click(screen.getByText((tekst) => tekst.startsWith("Bare maskin")));
+      fireEvent.click(screen.getByText(knapp));
+      await waitFor(() => expect(screen.getByText("firma.timer.rapport.eksport.tomtUtvalgAttesterte")).toBeTruthy());
+      expect(h.state.detaljFetch).toHaveLength(1);
+      expect(h.eksport.xlsx).not.toHaveBeenCalled();
+      expect(h.eksport.csv).not.toHaveBeenCalled();
+    },
+  );
 
   it("med rader lages Excel- og CSV-fila som før", async () => {
     h.state.detaljSvar = { ...h.tomDetalj, timerader: [EN_RAD] };
