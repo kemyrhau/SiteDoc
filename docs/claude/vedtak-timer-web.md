@@ -347,7 +347,7 @@ Svar på avvik mellom [mobil-timeforing-plan.md](mobil-timeforing-plan.md) og we
     🟡 Vedtatt, bestilt hos o13. I dag har `hentByggeplasserForFirmaLokalt` ingen sortering (ingen `orderBy`), og modalen har ingen sorteringsknapp.
 3. SD-nummeret vises aldri for kunden. Prosjektnavnet bærer kundens nummer, som i ProAdm.
     Kenneth 2026-12-10: «Kunden vil aldri benytte SD- nummeret- det er et nummer i db for sitedoc. Kunden kommer til å opprette sitt prosjektnavn basert på nummer og navn i proadm.»
-    🟡 Vedtatt, bestilt hos o13. I dag viser modalen byggeplassens `number` foran navnet (`Byggeplass.number`, HMSREG-nummeret), ikke SD-nummeret. Andre steder: `visProsjektnummer` (`packages/shared/src/utils/prosjektnummer.ts`) gir firmaets interne nummer og ellers tomt i attesteringen, oversiktsraden og attesteringseksporten — aldri SD-nummeret (Kenneth 2026-12-10: «ja, fjern SD-nummeret»; 🟡 `fix/prosjektnr-uten-sd`, ikke merget).
+    🟡 Vedtatt, bestilt hos o13. I dag viser modalen byggeplassens `number` foran navnet (`Byggeplass.number`, HMSREG-nummeret), ikke SD-nummeret. Andre steder: overskrifter og tekster i attesteringen viser bare prosjektnavnet; numrene er tre valgfrie kolonner — Internt prosjektnr, Eksternt prosjektnr og SiteDoc-nr — av som standard, valgt pr. bruker i attesteringen og pr. mal i rapporten (Kenneth 2026-12-10: «kan vi gjøre det valgfritt å vise prosjektnummer, eksternt/internt sd-», «det holder med prosjektnavnet», «som en instilling pr bruker»; `PROSJEKTNUMMER_KOLONNER` i `packages/shared/src/utils/timerDetaljRader.ts`; 🟡 `fix/prosjektnr-uten-sd`, ikke merget).
 
 ## Dagssummen
 

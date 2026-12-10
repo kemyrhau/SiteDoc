@@ -37,7 +37,7 @@ allerede har.**
 **Finnes i dag (målt 2026-12-10):**
 - `OrganizationIntegration` (`packages/db/prisma/schema.prisma`): `type` «proadm», `url`, `apiKey` (kryptert), `config`, `aktiv`, unik pr. firma og type. Firma → Innstillinger → Integrasjoner: `apps/web/src/app/dashbord/firma/innstillinger/integrasjoner/page.tsx`, router `apps/api/src/routes/firma-integrasjon.ts`.
 - `ExternalCostObject` med `proAdmId`, `proAdmIdAtImport` og `kilde` «proadm_import» | «manuell» | «felt_opprettet», unik på `[organizationId, proAdmId]`.
-- `Project.internalProjectNumber` og `externalProjectNumber`; `Project.projectNumber` er SD-nummeret (`SD-YYYYMMDD-XXXX`, `packages/shared/src/utils/index.ts`). `visProsjektnummer` (`packages/shared/src/utils/prosjektnummer.ts`) viser internt nummer, ellers tomt — aldri SD-nummeret (Kenneth 2026-12-10: «ja, fjern SD-nummeret»; 🟡 `fix/prosjektnr-uten-sd`).
+- `Project.internalProjectNumber` og `externalProjectNumber`; `Project.projectNumber` er SD-nummeret (`SD-YYYYMMDD-XXXX`, `packages/shared/src/utils/index.ts`). I timer-attestering og -rapport er de tre numrene valgfrie kolonner, av som standard (Internt prosjektnr, Eksternt prosjektnr, SiteDoc-nr; Kenneth 2026-12-10: «kan vi gjøre det valgfritt å vise prosjektnummer, eksternt/internt sd-», «det holder med prosjektnavnet», «som en instilling pr bruker»; 🟡 `fix/prosjektnr-uten-sd`).
 - Integrasjonsnøkkelen kan ikke lagres uten `SITEDOC_INTEGRATION_KEY`: `packages/db/src/encryption.ts` (`hentMasterKey`) kaster ved kall (egen post i denne fila, søk `encryption.ts:23`).
 
 **Mangler:**

@@ -12,7 +12,9 @@ import {
   byggDetaljRader,
   grupperDetaljRader,
   losTimerKolonner,
-  TIMER_KOL_KEYS,
+  TIMER_KOL_KEYS_UTEN_PROSJEKTNUMMER,
+  TIMER_KOL_I18N,
+  PROSJEKTNUMMER_KOLONNER,
   TIMER_KOL_BREDDE,
   INTERNE_TIMER_KOLONNER,
   ALLE_RADTYPER,
@@ -22,6 +24,7 @@ import {
   type Gruppering,
   type TimerKolKey,
   timerStatusEtikett,
+  type ProsjektNumre,
 } from "@sitedoc/shared";
 
 /** Fase 4-akser som styrer eksport-utformingen (mottaker + gruppering). Radvalget
@@ -49,9 +52,11 @@ export type AnsattRapportRad = {
   perProsjekt: Array<{
     prosjektId: string | null; // null = fravær uten prosjekt (kort-id-spec § 11.4)
     prosjektNavn: string;
-    // SD (unik nøkkel til regnskap) + internt (nummeret menneskene kjenner igjen).
-    prosjektNummer: string | null;
+    // RETUR 2 (Kenneth 2026-12-10: «kan vi gjøre det valgfritt å vise prosjektnummer, eksternt/internt sd-»): prosjektets tre numre. Arket
+    // «Etter prosjekt» tar med dem brukerens mal har valgt; ellers bare prosjektnavnet.
     internProsjektNummer: string | null;
+    eksternProsjektNummer: string | null;
+    sitedocNummer: string | null;
     timer: number;
   }>;
   perDag: Array<{ dato: string; timer: number }>;
@@ -74,7 +79,8 @@ export type OversettFn = (nøkkel: string, opts?: Record<string, string>) => str
 
 /** Maskin-rad uten (gyldig eller eksporterbar) timerad — samme form i begge
  *  «løse» bøttene (uten timerad · på ikke-eksporterbar timerad). */
-type LøsMaskinRad = {
+// RETUR 2: hver rad bærer prosjektets tre numre (de valgfrie kolonnene).
+type LøsMaskinRad = ProsjektNumre & {
   id: string;
   dato: string;
   ansatt: string;
@@ -97,7 +103,7 @@ type LøsMaskinRad = {
  * tillegg/utlegg. Feeder detalj-arkene (Timerader/Tillegg/Utlegg).
  */
 export type DetaljEksport = {
-  timerader: Array<{
+  timerader: Array<ProsjektNumre & {
     id: string;
     dato: string;
     ansatt: string;
@@ -142,7 +148,7 @@ export type DetaljEksport = {
   // Maskin på en timerad som ble ekskludert av skalEksporteres — EGEN linje,
   // ikke «uten timerad» (den bøtta er anomali-signal «maskin uten arbeid»).
   maskinIkkeEksporterbar: LøsMaskinRad[];
-  tillegg: Array<{
+  tillegg: Array<ProsjektNumre & {
     id: string;
     dato: string;
     ansatt: string;
@@ -155,7 +161,7 @@ export type DetaljEksport = {
     byggeplass?: string | null;
     underprosjekt?: string | null;
   }>;
-  utlegg: Array<{
+  utlegg: Array<ProsjektNumre & {
     id: string;
     dato: string;
     ansatt: string;
@@ -264,14 +270,49 @@ function sammendragKol(ekstern: boolean): string[] {
   ];
 }
 
-const PER_PROSJEKT_KOL = [
-  "kolAnsatt",
-  "kolAnsattnr",
-  "kolProsjekt",
-  "kolProsjektnummer",
-  "kolInternProsjektnummer",
-  "kolTimer",
-] as const;
+/**
+ * Arket «Etter prosjekt» (RETUR 2, fix/prosjektnr-uten-sd): ansatt · ansattnr · prosjekt · de av de tre
+ * nummerkolonnene malen har valgt (i malens rekkefølge) · timer. Uten valg: bare prosjektnavnet.
+ * Erstatter de faste kolonnene SD-nummer + internt nummer (Kenneth 2026-12-10: «kan vi gjøre det valgfritt å vise prosjektnummer, eksternt/internt sd-»).
+ */
+type PerProsjektRad = AnsattRapportRad["perProsjekt"][number];
+const PER_PROSJEKT_NUMMER: Record<(typeof PROSJEKTNUMMER_KOLONNER)[number], (p: PerProsjektRad) => string | null> = {
+  prosjektnummer: (p) => p.internProsjektNummer,
+  eksterntProsjektnr: (p) => p.eksternProsjektNummer,
+  sitedocNr: (p) => p.sitedocNummer,
+};
+
+export function perProsjektNummerKolonner(valgteKolonner?: readonly string[]): (typeof PROSJEKTNUMMER_KOLONNER)[number][] {
+  return (valgteKolonner ?? []).filter((k): k is (typeof PROSJEKTNUMMER_KOLONNER)[number] =>
+    (PROSJEKTNUMMER_KOLONNER as readonly string[]).includes(k),
+  );
+}
+
+export function perProsjektOverskrifter(valgteKolonner?: readonly string[]): string[] {
+  return [
+    "kolAnsatt",
+    "kolAnsattnr",
+    "kolProsjekt",
+    ...perProsjektNummerKolonner(valgteKolonner).map((k) => TIMER_KOL_I18N[k]),
+    "kolTimer",
+  ];
+}
+
+export function perProsjektRader(ansatte: readonly AnsattRapportRad[], valgteKolonner?: readonly string[]): string[][] {
+  const nummer = perProsjektNummerKolonner(valgteKolonner);
+  return ansatte.flatMap((a) =>
+    a.perProsjekt
+      .slice()
+      .sort((x, y) => y.timer - x.timer)
+      .map((p) => [
+        a.navn ?? a.email,
+        a.ansattnummer ?? "",
+        p.prosjektNavn,
+        ...nummer.map((k) => PER_PROSJEKT_NUMMER[k](p) ?? ""),
+        formaterNorsk(p.timer),
+      ]),
+  );
+}
 
 const PER_DAG_KOL = ["kolAnsatt", "kolAnsattnr", "kolDato", "kolTimer"] as const;
 
@@ -465,6 +506,10 @@ const EXCEL_KOL: Record<TimerKolKey, ExcelKolDesc> = {
   ansatt: { i18n: "kolAnsatt", verdi: (r) => r.ansatt },
   ansattnr: { i18n: "kolAnsattnr", verdi: (r) => r.ansattnr ?? "" },
   prosjekt: { i18n: "kolProsjekt", verdi: (r) => r.prosjekt },
+  // RETUR 2: de tre valgfrie nummerkolonnene (bare når malen har valgt dem).
+  prosjektnummer: { i18n: TIMER_KOL_I18N.prosjektnummer, verdi: (r) => r.internProsjektnr ?? "" },
+  eksterntProsjektnr: { i18n: TIMER_KOL_I18N.eksterntProsjektnr, verdi: (r) => r.eksternProsjektnr ?? "" },
+  sitedocNr: { i18n: TIMER_KOL_I18N.sitedocNr, verdi: (r) => r.sitedocNr ?? "" },
   byggeplass: { i18n: "kolByggeplass", verdi: (r) => r.byggeplass ?? "" },
   underprosjekt: { i18n: "kolUnderprosjekt", verdi: (r) => r.underprosjekt ?? "" },
   type: { i18n: "kolType", verdi: (r, t) => typeEtikett(t, r.type) },
@@ -537,7 +582,8 @@ function byggDetaljerArk(
   const harValg = !!(valgteKolonner && valgteKolonner.length > 0);
   const koler: TimerKolKey[] = harValg
     ? losTimerKolonner(alleRader, mottaker, valgteKolonner)
-    : TIMER_KOL_KEYS.filter((k) => !(ekstern && INTERNE_TIMER_KOLONNER.includes(k)));
+    : // RETUR 2: uten kolonnevalg er de tre nummerkolonnene av (standard), resten som før.
+      TIMER_KOL_KEYS_UTEN_PROSJEKTNUMMER.filter((k) => !(ekstern && INTERNE_TIMER_KOLONNER.includes(k)));
 
   // ID-kolonnen (tynn koblingsnøkkel) er Excel-only og aldri valgbar — kun i legacy
   // intern-modus. Ved eksplisitt kolonnevalg finnes den ikke (skjerm/PDF har ingen ID).
@@ -635,20 +681,9 @@ export async function eksporterXlsx(
 
   // Ark 2: Per prosjekt (aggregat, uendret — én rad per ansatt × prosjekt)
   const wsPro = wb.addWorksheet(t("timer.eksport.ark.etterProsjekt"));
-  wsPro.addRow(PER_PROSJEKT_KOL.map(kol));
+  wsPro.addRow(perProsjektOverskrifter(opts.valgteKolonner).map(kol));
   wsPro.getRow(1).font = { bold: true };
-  for (const a of input.ansatte) {
-    for (const p of a.perProsjekt.slice().sort((x, y) => y.timer - x.timer)) {
-      wsPro.addRow([
-        a.navn ?? a.email,
-        a.ansattnummer ?? "",
-        p.prosjektNavn,
-        p.prosjektNummer ?? "",
-        p.internProsjektNummer ?? "",
-        formaterNorsk(p.timer),
-      ]);
-    }
-  }
+  for (const rad of perProsjektRader(input.ansatte, opts.valgteKolonner)) wsPro.addRow(rad);
   wsPro.columns.forEach((col) => {
     col.width = 22;
   });

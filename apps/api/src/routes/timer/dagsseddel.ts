@@ -10389,7 +10389,7 @@ export const dagsseddelRouter = router({
           omfang.type === "prosjekter"
             ? { id: { in: omfang.prosjektIder } }
             : prosjektTilhørerFirmaWhere(input.organizationId),
-        select: { id: true, name: true, projectNumber: true, internalProjectNumber: true },
+        select: { id: true, name: true, projectNumber: true, internalProjectNumber: true, externalProjectNumber: true },
       });
       const prosjektIder = prosjekter.map((p) => p.id);
       // Firma-admin uten prosjekter har likevel sedler med bare «uten prosjekt» (fravær, tillegg).
@@ -10502,7 +10502,7 @@ export const dagsseddelRouter = router({
         radProjectIder.size > 0
           ? prisma.project.findMany({
               where: { id: { in: Array.from(radProjectIder) } },
-              select: { id: true, name: true, projectNumber: true, internalProjectNumber: true },
+              select: { id: true, name: true, projectNumber: true, internalProjectNumber: true, externalProjectNumber: true },
             })
           : Promise.resolve([]),
         prisma.organizationSetting.findUnique({
@@ -10941,14 +10941,14 @@ export const dagsseddelRouter = router({
           projectId
             ? ctx.prisma.project.findUnique({
                 where: { id: projectId },
-                select: { id: true, name: true, projectNumber: true, internalProjectNumber: true },
+                select: { id: true, name: true, projectNumber: true, internalProjectNumber: true, externalProjectNumber: true },
               })
             : Promise.resolve(null),
           // T7-2d: per-rad prosjekt-lookup
           alleProjectIds.length > 0
             ? ctx.prisma.project.findMany({
                 where: { id: { in: alleProjectIds } },
-                select: { id: true, name: true, projectNumber: true, internalProjectNumber: true },
+                select: { id: true, name: true, projectNumber: true, internalProjectNumber: true, externalProjectNumber: true },
               })
             : Promise.resolve([]),
           prisma.user.findUnique({
@@ -11018,7 +11018,7 @@ export const dagsseddelRouter = router({
         (utleggProsjektIder.length > 0
           ? await ctx.prisma.project.findMany({
               where: { id: { in: utleggProsjektIder } },
-              select: { id: true, name: true, projectNumber: true, internalProjectNumber: true },
+              select: { id: true, name: true, projectNumber: true, internalProjectNumber: true, externalProjectNumber: true },
             })
           : []
         ).map((p) => [p.id, p]),

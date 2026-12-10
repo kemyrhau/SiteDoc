@@ -668,7 +668,8 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
               // «Rett reisen» bak ✎ — bare på en reise som venter, der attestanten kan attestere.
               // Lønnsarten rettes i «✎ Rediger jobben».
               const kanRetteReise = kanAttestere && l.ventende && l.harHandling && !sedel.egneTimer;
-              const prosjekt = r.project ? [r.project.internalProjectNumber, r.project.name].filter(Boolean).join(" ") : kort.prosjekt;
+              // RETUR 2 (Kenneth 2026-12-10: «det holder med prosjektnavnet»): bare prosjektnavnet.
+              const prosjekt = r.project ? r.project.name : kort.prosjekt;
               const tekst = [
                 l.linje.fraTid && l.linje.tilTid ? `${l.linje.fraTid}–${l.linje.tilTid}` : t("timer.attestering.registrering.timer", { timer: formaterTimer(l.linje.timer ?? 0) }),
                 l.linje.betegnelse,
@@ -743,8 +744,9 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
   );
 }
 
-function tittelTekst(kort: Pick<AttKort, "prosjektnummer" | "prosjekt">): string {
-  return [kort.prosjektnummer, kort.prosjekt].filter(Boolean).join(" · ");
+/** RETUR 2 (Kenneth 2026-12-10: «det holder med prosjektnavnet»): bare prosjektnavnet. */
+function tittelTekst(kort: Pick<AttKort, "prosjekt">): string {
+  return kort.prosjekt;
 }
 
 

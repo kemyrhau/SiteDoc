@@ -107,7 +107,7 @@ describe("H9 / w5 — standardkolonnene", () => {
 
 const linje: TimerTabellLinje = {
   id: "t1", type: "timer", dato: "2026-11-16", ansatt: "Kari", ansattnr: "12",
-  prosjektnummer: "P-1", prosjekt: "Bygg", avdeling: null, byggeplass: "Tomt", underprosjekt: null,
+  prosjektnummer: "P-1", eksterntProsjektnr: "BH-7", sitedocNr: "SD-20260101-0001", prosjekt: "Bygg", avdeling: null, byggeplass: "Tomt", underprosjekt: null,
   kort: null, betegnelse: "Ordinær", aktivitet: null, fraTid: "07:00", tilTid: "15:00",
   timer: 7.5, pauseMin: 30,
   maskiner: [

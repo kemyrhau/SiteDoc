@@ -70,7 +70,7 @@ vi.mock("@/components/SignertBilde", () => ({
   SignertBilde: ({ url, alt }: { url: string; alt?: string }) => <img data-url={url} alt={alt} />,
 }));
 
-import { TIMER_TABELL_KOL_KEYS } from "@sitedoc/shared";
+import { TIMER_TABELL_KOL, TIMER_TABELL_KOL_KEYS } from "@sitedoc/shared";
 import { AttesteringTabell } from "@/components/attestering/AttesteringTabell";
 import { byggAttesteringModell, filtrerModell, jobbStatus, AVVIK_FILTER, type AttDeps, type AttSedel, type AttTimer } from "@/components/attestering/attestering-tabell";
 import { statusTekst } from "@/components/attestering/StatusIkon";
@@ -518,9 +518,10 @@ describe("T30/R13 — prosjektlederen er låst til sine prosjekter", () => {
 
 describe("R12 — «Etter prosjekt» og «Etter ansatt» er grupperinger av samme rader", () => {
   it("«Etter prosjekt» har én grupperad pr. prosjekt med prosjektets sum, og ingen dagsumrad (T28)", () => {
-    const { getByText, getAllByText, queryByText, container } = visMed([toProsjekter()], { gruppering: "prosjekt" });
-    expect(getByText("1001 Prosjekt A")).toBeTruthy();
-    // Kenneth 2026-12-10 «ja, fjern SD-nummeret»: prosjekt uten internnummer har bare navnet.
+    const { getAllByText, queryByText, container } = visMed([toProsjekter()], { gruppering: "prosjekt" });
+    // RETUR 2 (Kenneth 2026-12-10: «det holder med prosjektnavnet»): gruppeoverskriften er bare navnet.
+    expect(getAllByText("Prosjekt A").length).toBeGreaterThan(0);
+    expect(queryByText("1001 Prosjekt A")).toBeNull();
     expect(getAllByText("Prosjekt B").length).toBeGreaterThan(0);
     expect(container.textContent).not.toContain("SD-2");
     expect(queryByText(/timer\.attestering\.tabell\.dagsum/)).toBeNull();
@@ -1406,7 +1407,7 @@ describe("w15f — reiselinja i del 8 og «Rett reisen»", () => {
     const { container } = visMed([sedel({ timer: [timer("t1"), reise()] })]);
     const p = aapne(container);
     const d8 = del8(p);
-    expect(d8.querySelector("[data-reise-tekst]")!.textContent).toBe("06:25–07:00 · Ordinær · 1001 Prosjekt A · A sør · timer.prosjektkort.utenUnderprosjekt");
+    expect(d8.querySelector("[data-reise-tekst]")!.textContent).toBe("06:25–07:00 · Ordinær · Prosjekt A · A sør · timer.prosjektkort.utenUnderprosjekt"); // RETUR 2: bare navnet
     expect(d8.querySelectorAll("input, select")).toHaveLength(0);
     expect(d8.querySelector("[data-fores-paa]")).toBeNull();
     expect(penn(p)).toBeTruthy();
@@ -1892,7 +1893,10 @@ describe("O13 — attesteringen etter vedtaksfila § Dagsvisningen pkt 2 og 3", 
       medOppsett(["dato", "ansatt", "prosjektnummer", "underprosjekt", "timer", "betegnelse", "fraTil"]);
       const { container } = vis([sedel()]);
       const dag = dagsrad(container);
-      expect((dag.querySelector("[data-navnefelt]") as HTMLElement).style.gridColumn).toBe("span 2");
+      // RETUR 2 (Kenneth 2026-12-10: «kan vi gjøre det valgfritt å vise prosjektnummer, eksternt/internt sd-»): Internt prosjektnr står utenfor feltet med
+      // jobbens nummer; feltet dekker bare Underprosjekt.
+      expect((dag.querySelector("[data-navnefelt]") as HTMLElement).style.gridColumn).toBe("span 1");
+      expect(celle(dag, "prosjektnummer")!.textContent).toBe("1001");
       const lf = dag.querySelector("[data-lonnsartfelt]") as HTMLElement;
       expect(lf.style.gridColumn).toBe("span 2");
       expect(lf.textContent).toBe("Ordinær 7,50");
@@ -1919,7 +1923,8 @@ describe("O13 — attesteringen etter vedtaksfila § Dagsvisningen pkt 2 og 3", 
       medOppsett(["dato", "ansatt", "prosjektnummer", "underprosjekt", "betegnelse", "fraTil", "timer"]);
       const en = vis([sedel({ id: "sperret", dagsnorm: 7.5, timer: [timer("t1", { timer: "8" })] })]);
       const dag = dagsrad(en.container);
-      expect((dag.querySelector("[data-navnefelt]") as HTMLElement).style.gridColumn).toBe("span 2");
+      // RETUR 2: Internt prosjektnr står utenfor feltet (nummeret), feltet dekker Underprosjekt.
+      expect((dag.querySelector("[data-navnefelt]") as HTMLElement).style.gridColumn).toBe("span 1");
       expect(dag.querySelector("[data-prosjektnavn]")!.textContent).toBe("Prosjekt A");
       // A1: Betegnelse og Fra–til er lønnsartfeltet; avviket står etter lønnsartmerkene.
       const b = dag.querySelector("[data-lonnsartfelt]") as HTMLElement;
@@ -1927,10 +1932,10 @@ describe("O13 — attesteringen etter vedtaksfila § Dagsvisningen pkt 2 og 3", 
       expect(b.textContent).toContain("Fravær over dagsnorm");
       expect(b.textContent).toContain('normMerke{"avvik":"+0,50"}');
       cleanup();
-      // Flere jobber: Betegnelse er cella rett etter feltet (span 2 over Pr.nr. og Underprosjekt).
+      // Flere jobber: Betegnelse er cella rett etter feltet (RETUR 2: span 1 over Underprosjekt).
       const etterFeltet = (rad: HTMLElement) => {
         const felt = rad.querySelector("[data-navnefelt]") as HTMLElement;
-        expect(felt.style.gridColumn).toBe("span 2");
+        expect(felt.style.gridColumn).toBe("span 1");
         return felt.nextElementSibling as HTMLElement;
       };
       const to = vis([{ ...toProsjekter(), id: "sperret" }]);
@@ -1952,14 +1957,18 @@ describe("O13 — attesteringen etter vedtaksfila § Dagsvisningen pkt 2 og 3", 
       expect(celle(dag, "betegnelse")!.textContent).toContain("Fravær over dagsnorm");
     });
 
-    it("A2: Prosjekt bærer navnefeltet; Byggeplass og Pr.nr. utenfor feltet står tomme i dagsrad og jobbrad", () => {
+    it("A2: Prosjekt bærer navnefeltet; Byggeplass står tom i dagsrad og jobbrad; Internt prosjektnr viser jobbens nummer (RETUR 2)", () => {
       medOppsett(["dato", "ansatt", "prosjekt", "byggeplass", "prosjektnummer", "betegnelse", "timer"]);
       const { container } = vis([toProsjekter()]);
-      for (const rad of [dagsrad(container), ...Array.from(container.querySelectorAll<HTMLElement>('[data-rad="jobb"]'))]) {
+      const jobber = Array.from(container.querySelectorAll<HTMLElement>('[data-rad="jobb"]'));
+      for (const rad of [dagsrad(container), ...jobber]) {
         expect(celle(rad, "prosjekt")!.hasAttribute("data-navnefelt")).toBe(true);
         expect(celle(rad, "byggeplass")?.textContent ?? "").toBe("");
-        expect(celle(rad, "prosjektnummer")?.textContent ?? "").toBe("");
       }
+      // RETUR 2 (Kenneth 2026-12-10: «kan vi gjøre det valgfritt å vise prosjektnummer, eksternt/internt sd-»): dagsraden med to jobber står tom; jobbradene
+      // viser sitt interne nummer (Prosjekt B har ikke noe).
+      expect(celle(dagsrad(container), "prosjektnummer")?.textContent ?? "").toBe("");
+      expect(jobber.map((j) => celle(j, "prosjektnummer")?.textContent ?? "")).toEqual(["1001", ""]);
     });
   });
 
@@ -3084,5 +3093,60 @@ describe("R33-L — en returnert dag har ingen gjenåpning (serveren avviser den
   it("negativkontroll: sendt dag har fortsatt ↺ på den attesterte jobben", () => {
     const { getAllByRole } = visMed([paaRetting("sent")]);
     expect(getAllByRole("button", { name: "timer.attestering.tabell.gjenaapneKort" }).length).toBeGreaterThan(0);
+  });
+});
+
+/**
+ * RETUR 2 fix/prosjektnr-uten-sd (Kenneth 2026-12-10: «kan vi gjøre det valgfritt å vise prosjektnummer,
+ * eksternt/internt sd-», «det holder med prosjektnavnet», «som en instilling pr bruker»). Tre valgfrie
+ * kolonner i «Velg parameter»: Internt prosjektnr (nøkkelen `prosjektnummer`), Eksternt prosjektnr og
+ * SiteDoc-nr. Av som standard; valget lagres pr. bruker i `tabelloppsett` som andre kolonner.
+ */
+describe("RETUR 2 — prosjektnumrene er valgfrie kolonner i attesteringen", () => {
+  const hode = (c: HTMLElement) =>
+    [...new Set(Array.from(c.querySelectorAll("[data-kolonne]")).map((e) => e.getAttribute("data-kolonne")))];
+  const PN = { ...P, externalProjectNumber: "BH-9" };
+  const medNumre = () => sedel({ timer: [timer("t1", { project: PN })] });
+  afterEach(() => { delete h.data["bruker.hentTabelloppsett"]; });
+
+  it("🔴 standard: ingen av de tre kolonnene, og ingen av numrene i tabellen", () => {
+    const { container } = vis([medNumre()]);
+    const k = hode(container);
+    for (const n of ["prosjektnummer", "eksterntProsjektnr", "sitedocNr"]) expect(k).not.toContain(n);
+    expect(container.textContent).not.toContain("BH-9");
+    expect(container.textContent).not.toContain("SD-1");
+  });
+
+  it("🔴 slått på: hver kolonne viser sitt felt (internt · eksternt · SiteDoc)", () => {
+    h.data["bruker.hentTabelloppsett"] = {
+      kolonner: ["dato", "ansatt", "prosjektnummer", "eksterntProsjektnr", "sitedocNr", "betegnelse", "timer"],
+      rekkefolge: true, bredder: {}, sortering: null,
+    };
+    const { container } = vis([medNumre()]);
+    expect(hode(container)).toEqual(expect.arrayContaining(["prosjektnummer", "eksterntProsjektnr", "sitedocNr"]));
+    const tekst = container.textContent ?? "";
+    expect(tekst).toContain("1001");
+    expect(tekst).toContain("BH-9");
+    expect(tekst).toContain("SD-1");
+  });
+
+  it("🔴 «Velg parameter»: de tre har navnene Internt prosjektnr, Eksternt prosjektnr og SiteDoc-nr", () => {
+    expect(TIMER_TABELL_KOL.prosjektnummer.i18n).toBe("kolInterntProsjektnr");
+    expect(TIMER_TABELL_KOL.eksterntProsjektnr.i18n).toBe("kolEksterntProsjektnr");
+    expect(TIMER_TABELL_KOL.sitedocNr.i18n).toBe("kolSitedocNr");
+    const nb = JSON.parse(readFileSync(resolve(__dirname, "../../../../packages/shared/src/i18n/nb.json"), "utf8")) as Record<string, string>;
+    expect(nb["timer.eksport.kolInterntProsjektnr"]).toBe("Internt prosjektnr");
+    expect(nb["timer.eksport.kolEksterntProsjektnr"]).toBe("Eksternt prosjektnr");
+    expect(nb["timer.eksport.kolSitedocNr"]).toBe("SiteDoc-nr");
+  });
+
+  it("🔴 gammelt lagret oppsett med `prosjektnummer` på gir «Internt prosjektnr» — det interne nummeret, ikke SD", () => {
+    h.data["bruker.hentTabelloppsett"] = { kolonner: ["dato", "ansatt", "prosjektnummer", "betegnelse", "timer"], rekkefolge: true, bredder: {}, sortering: null };
+    const { container } = vis([medNumre()]);
+    expect(hode(container)).toContain("prosjektnummer");
+    expect(hode(container)).not.toContain("sitedocNr");
+    expect(container.textContent).toContain("1001");
+    expect(container.textContent).not.toContain("SD-1");
+    expect(container.textContent).not.toContain("BH-9");
   });
 });

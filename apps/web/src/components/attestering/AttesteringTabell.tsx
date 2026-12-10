@@ -8,6 +8,7 @@ import { Check, CornerUpLeft, RotateCcw, X, SlidersHorizontal, ExternalLink, Ale
 import { Button, Modal, Tooltip } from "@sitedoc/ui";
 import {
   TIMER_TABELL_KOL,
+  PROSJEKTNUMMER_KOLONNER,
   TIMER_TABELL_KOL_KEYS,
   TIMER_TABELL_STANDARD,
   TIMER_TABELL_TILLAGT,
@@ -128,6 +129,8 @@ const ATTESTERING_BREDDE: Partial<Record<TimerTabellKolKey, number>> = {
   // A2: Prosjekt erstatter Pr.nr. og Underprosjekt i standardoppsettet og får plassen deres (66 + 88).
   prosjekt: 154,
   prosjektnummer: 66,
+  eksterntProsjektnr: 66,
+  sitedocNr: 140,
   underprosjekt: 88,
   betegnelse: 74,
   // O15 pkt 6 (R11): «06:56–07:00» står helt (94 kuttet siste siffer). Bare attesteringen.
@@ -162,7 +165,7 @@ const MERKE_FARGE = { reise: "border-sky-300 bg-sky-50 text-sky-800", overtid: "
 const TALL_FARGE = { reise: "text-sky-700", overtid: "text-violet-700" } as const;
 
 /** Kolonner med kortere overskrift i hodet; full tittel ved hover. */
-const HODE_KORT: ReadonlySet<TimerTabellKolKey> = new Set<TimerTabellKolKey>(["prosjektnummer", "underprosjekt", "betegnelse", "maskintimer"]);
+const HODE_KORT: ReadonlySet<TimerTabellKolKey> = new Set<TimerTabellKolKey>(["prosjektnummer", "eksterntProsjektnr", "underprosjekt", "betegnelse", "maskintimer"]);
 
 interface Props {
   dager: AttDag[];
@@ -776,14 +779,24 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
   /** Kortets felt slik raden over viser dem — linja skriver dem ikke på nytt når de er like. */
   function kortVerdi(k: TimerTabellKolKey, kort: AttKort): string | null {
     if (k === "prosjektnummer") return kort.prosjektnummer;
+    if (k === "eksterntProsjektnr") return kort.eksterntProsjektnr;
+    if (k === "sitedocNr") return kort.sitedocNr;
     if (k === "prosjekt") return kort.prosjekt;
     if (k === "underprosjekt") return kort.underprosjekt ?? "";
     if (k === "byggeplass") return kort.byggeplass ?? "";
     return null;
   }
+  /**
+   * RETUR 2: de tre valgfrie nummerkolonnene viser jobbens nummer i jobbraden (og i dagsraden når dagen
+   * har én jobb); dagsraden med flere jobber står tom. Linja skriver dem ikke på nytt når de er like.
+   */
+  function nummerCelle(k: TimerTabellKolKey, kort: AttKort | null): string | undefined {
+    if (!(PROSJEKTNUMMER_KOLONNER as readonly string[]).includes(k)) return undefined;
+    return kort ? (kortVerdi(k, kort) ?? "") : "";
+  }
   function skjulPaaLinje(l: AttLinje, kort: AttKort): TimerTabellKolKey[] {
     const ut: TimerTabellKolKey[] = ["dato", "ansatt", "ansattnr"];
-    for (const k of ["prosjektnummer", "prosjekt", "underprosjekt", "byggeplass"] as const) {
+    for (const k of ["prosjektnummer", "eksterntProsjektnr", "sitedocNr", "prosjekt", "underprosjekt", "byggeplass"] as const) {
       const v = timerTabellVerdi(k, l.linje, 0);
       if ((v == null ? "" : String(v)) === kortVerdi(k, kort)) ut.push(k);
     }
@@ -1020,6 +1033,8 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
             celle: (k) => {
               const nc = nf.navnCelle(k, dag.ansatt);
               if (nc !== undefined) return nc;
+              const pn = nummerCelle(k, kort);
+              if (pn !== undefined) return pn;
               const ro = reiseOvertidCelle(k, sum.reise, overtid);
               if (ro !== undefined) return ro;
               switch (k) {
@@ -1075,6 +1090,8 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
         celle: (k) => {
           const nc = dagNf.navnCelle(k, dag.ansatt);
           if (nc !== undefined) return nc;
+          const pn = nummerCelle(k, enKort ?? null);
+          if (pn !== undefined) return pn;
           const ro = reiseOvertidCelle(k, dagSum.reise, dagOvertid);
           if (ro !== undefined) return ro;
           switch (k) {
@@ -1109,6 +1126,8 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
             celle: (k) => {
               const nc = nf.navnCelle(k, "");
               if (nc !== undefined) return nc;
+              const pn = nummerCelle(k, kort);
+              if (pn !== undefined) return pn;
               const ro = reiseOvertidCelle(k, sum.reise, overtid);
               if (ro !== undefined) return ro;
               if (k === "timer") return jobbTimer(sum, kort);

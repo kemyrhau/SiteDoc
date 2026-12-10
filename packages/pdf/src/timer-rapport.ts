@@ -54,6 +54,10 @@ export type TimerRapportDetaljRad = {
   ansatt: string;
   ansattnr: string | null;
   prosjekt: string;
+  /** RETUR 2 (fix/prosjektnr-uten-sd): prosjektets tre numre — valgfrie kolonner, bare når malen velger dem. */
+  internProsjektnr?: string | null;
+  eksternProsjektnr?: string | null;
+  sitedocNr?: string | null;
   /** B8: effektiv byggeplass + underprosjekt (navn). Valgfritt = bakoverkompatibelt. */
   byggeplass?: string | null;
   underprosjekt?: string | null;
@@ -148,6 +152,10 @@ export type TimerRapportTekster = {
   kolDato: string;
   kolByggeplass: string;
   kolUnderprosjekt: string;
+  /** RETUR 2: overskriftene for de tre nummerkolonnene. Valgfrie = bakoverkompatibelt. */
+  kolInterntProsjektnr?: string;
+  kolEksterntProsjektnr?: string;
+  kolSitedocNr?: string;
   kolType: string;
   kolBetegnelse: string;
   kolAktivitet: string;
@@ -284,6 +292,8 @@ type KolDef = {
    *  hvilken subtotal-størrelse gruppens subtotal-rad henter (fase 4). */
   felt?: keyof TimerRapportSubtotal;
   sum?: (rader: TimerRapportDetaljRad[]) => number;
+  /** RETUR 2: kolonnen vises bare når malen har valgt den — aldri i det dynamiske standardsettet. */
+  kunValgt?: boolean;
 };
 
 function typeEtikett(r: TimerRapportDetaljRad, t: TimerRapportTekster): string {
@@ -345,6 +355,23 @@ function kolonner(t: TimerRapportTekster, mottaker: TimerRapportMottaker): KolDe
       ? []
       : [{ id: "ansattnr", header: t.kolAnsattnr, num: false, alltid: true, tilstede: () => true, celle: (r: TimerRapportDetaljRad) => esc(r.ansattnr ?? "") } as KolDef]),
     { id: "prosjekt", header: t.prosjekt, num: false, alltid: true, tilstede: () => true, celle: (r) => esc(r.prosjekt) },
+    // RETUR 2 (Kenneth 2026-12-10: «kan vi gjøre det valgfritt å vise prosjektnummer, eksternt/internt sd-»):
+    // de tre numrene er av som standard og vises bare når malen har valgt dem.
+    {
+      id: "prosjektnummer", header: t.kolInterntProsjektnr ?? "", num: false, alltid: false, kunValgt: true,
+      tilstede: (rader) => rader.some((r) => harTekst(r.internProsjektnr ?? null)),
+      celle: (r) => esc(r.internProsjektnr ?? ""),
+    },
+    {
+      id: "eksterntProsjektnr", header: t.kolEksterntProsjektnr ?? "", num: false, alltid: false, kunValgt: true,
+      tilstede: (rader) => rader.some((r) => harTekst(r.eksternProsjektnr ?? null)),
+      celle: (r) => esc(r.eksternProsjektnr ?? ""),
+    },
+    {
+      id: "sitedocNr", header: t.kolSitedocNr ?? "", num: false, alltid: false, kunValgt: true,
+      tilstede: (rader) => rader.some((r) => harTekst(r.sitedocNr ?? null)),
+      celle: (r) => esc(r.sitedocNr ?? ""),
+    },
     // B8 (tillegg-utlegg-prosjektkort-spec § 6): sted-dimensjonen, kun når radene bærer den.
     {
       id: "byggeplass", header: t.kolByggeplass, num: false, alltid: false,
@@ -472,7 +499,7 @@ function detaljerTabell(d: TimerRapportData, t: TimerRapportTekster): string {
     ? valgteMedVerdi.length > 0
       ? valgteMedVerdi
       : valgteKols
-    : alle.filter((k) => k.alltid || k.tilstede(alleRader));
+    : alle.filter((k) => !k.kunValgt && (k.alltid || k.tilstede(alleRader)));
 
 
   // Kolonnebredder (flateparitet, ORDRE (36)): delt bredde-intensjon fra
