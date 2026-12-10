@@ -45,6 +45,14 @@ const forbedringSchema = z.object({ tekst: z.string().min(1), tid: z.string().da
  */
 const agentLoggSchema = z.object({ tekst: z.string().min(1), tid: z.string().datetime() });
 
+/**
+ * Det Kenneth skal sjekke i steget, skrevet på forhånd av agenten (Kenneth 2026-12-10: «be agenten
+ * stoppe opp og be meg sjekke der det skal kontrolleres og hva som kontrolleres»). `hva` = hva som
+ * kontrolleres, `side` = hvor i appen. Valgfri.
+ */
+const kontrollpunktSchema = z.object({ hva: z.string().min(1), side: z.string() });
+export type Kontrollpunkt = z.infer<typeof kontrollpunktSchema>;
+
 export const stegSchema = z
   .object({
     nr: z.number().int().positive(),
@@ -60,6 +68,7 @@ export const stegSchema = z
     startUrl: startUrlSchema.nullable().optional(),
     startMarkering: markeringSchema.nullable().optional(),
     agentLogg: z.array(agentLoggSchema).optional(),
+    kontrollpunkter: z.array(kontrollpunktSchema).optional(),
   })
   .superRefine((s, ctx) => {
     if ((s.status === "ferdig") !== (s.kenneth !== null)) {
@@ -136,6 +145,39 @@ export function kanNeste(vurdering: Vurdering | null, merknad: string): boolean 
 /** Aktivt steg = laveste nr som ikke er ferdig; null når runden er ferdig. */
 export function aktivtSteg(runde: Runde): Steg | null {
   return [...runde.steg].sort((a, b) => a.nr - b.nr).find((s) => s.status !== "ferdig") ?? null;
+}
+
+/** Agentens tekst ved et kontrollpunkt begynner med dette (lokal-dev.md § 7, kontrollpunkt-regelen). */
+export const SJEKK_PREFIKS = "SJEKK:";
+
+const tekstEtterSjekk = (t: string | null | undefined): string | null =>
+  t && t.trimStart().startsWith(SJEKK_PREFIKS) ? t.trimStart().slice(SJEKK_PREFIKS.length).trim() : null;
+
+/** «Sjekk nå»: teksten etter «SJEKK:» når agenten har satt pause ved et kontrollpunkt, ellers null. */
+export function sjekkNå(runde: Pick<Runde, "pause" | "agentNaa"> | null): string | null {
+  if (runde?.pause !== true) return null;
+  return tekstEtterSjekk(runde.agentNaa) || null;
+}
+
+const norm = (t: string) => t.trim().replace(/\s+/g, " ").toLowerCase();
+
+/**
+ * Aktivt kontrollpunkt (indeks i `steg.kontrollpunkter`): det siste «SJEKK:» i stegets `agentLogg`
+ * (og `agentNaa`, for det aktive steget) som samsvarer med et punkt. Samsvar = samme tekst, eller at
+ * SJEKK-teksten begynner med punktets `hva` (store/små bokstaver og mellomrom ignoreres). Null uten treff.
+ */
+export function aktivtKontrollpunkt(steg: Pick<Steg, "kontrollpunkter" | "agentLogg">, agentNaa?: string | null): number | null {
+  const punkter = steg.kontrollpunkter ?? [];
+  if (punkter.length === 0) return null;
+  const tekster = [...(steg.agentLogg ?? []).map((l) => l.tekst), agentNaa ?? null];
+  for (let i = tekster.length - 1; i >= 0; i--) {
+    const sjekk = tekstEtterSjekk(tekster[i]);
+    if (!sjekk) continue;
+    const n = norm(sjekk);
+    const treff = punkter.findIndex((p) => n === norm(p.hva) || n.startsWith(norm(p.hva)));
+    if (treff >= 0) return treff;
+  }
+  return null;
 }
 
 /** Felles vilkår for panel og rute. Leses på kjøretid i ruten, inlines ved bygg i klienten. */

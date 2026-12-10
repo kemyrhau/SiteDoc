@@ -1,0 +1,165 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { aktivtKontrollpunkt, rundeSchema, sjekkNå, type Runde } from "../schema";
+import { Testpanel } from "../Testpanel";
+import { minneLagring, renderPanel } from "./panelOppsett";
+
+/**
+ * ORDRE 2026-12-10 «testpanelet: tydelig «Sjekk nå» ved kontrollpunkt». FASIT (Kenneth): «be agenten
+ * stoppe opp og be meg sjekke der det skal kontrolleres og hva som kontrolleres … la meg klikke
+ * fortsett når jeg fikk se og analysert det jeg trenger å se».
+ * 1 — pause + «SJEKK: …» gir en stor boks med teksten og «Fortsett» inne i boksen.
+ * 2 — `kontrollpunkter[]` vises som nummerert liste, det aktive uthevet.
+ * 3 — minimert panel: toppstripa viser «Sjekk nå: …» og «Fortsett».
+ * 4 — uten «SJEKK:» oppfører panelet seg som før.
+ */
+
+vi.mock("next/navigation", () => ({ usePathname: () => "/dashbord/timer/mine" }));
+
+const TID = "2026-12-10T10:00:00.000Z";
+const lagRunde = (o: { pause?: boolean; agentNaa?: string | null; logg?: string[]; punkter?: boolean } = {}): Runde => ({
+  runde: "r40",
+  hash: "be6160d1",
+  pause: o.pause ?? false,
+  agentNaa: o.agentNaa ?? null,
+  steg: [
+    {
+      nr: 1,
+      hvaTestes: "Steg 1",
+      handling: "Åpne attesteringen",
+      forventet: "Normen vises",
+      agentSa: null,
+      agentVurdering: null,
+      status: "venter_agent",
+      kenneth: null,
+      agentLogg: (o.logg ?? []).map((tekst) => ({ tekst, tid: TID })),
+      ...(o.punkter === false
+        ? {}
+        : {
+            kontrollpunkter: [
+              { hva: "Normen for lørdag", side: "Timer → Attestering" },
+              { hva: "Overtid i uka", side: "Timer → Attestering" },
+            ],
+          }),
+    },
+  ],
+});
+
+let fetchMock: ReturnType<typeof vi.fn>;
+async function vis(runde: Runde, minimert = false) {
+  const lagring = minneLagring();
+  if (minimert) lagring.setItem("sitedoc-testpanel-minimert", "1");
+  vi.stubGlobal("localStorage", lagring);
+  fetchMock = vi.fn(async () => new Response(JSON.stringify({ runde })));
+  vi.stubGlobal("fetch", fetchMock);
+  const r = await renderPanel(<Testpanel />);
+  await screen.findByText(/r40/);
+  return r;
+}
+const poster = () =>
+  fetchMock.mock.calls
+    .map((k) => k[1] as RequestInit | undefined)
+    .filter((i) => i?.method === "POST")
+    .map((i) => JSON.parse(String(i?.body)) as unknown);
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  document.documentElement.removeAttribute("data-testpanel");
+});
+
+describe("1 — «Sjekk nå»-boks ved kontrollpunkt", () => {
+  it("viser teksten etter «SJEKK:» i boksen, med «Fortsett» inne i boksen og ikke i toppstripa", async () => {
+    await vis(lagRunde({ pause: true, agentNaa: "SJEKK: Normen for lørdag er 7,50 t" }));
+    const boks = screen.getByTestId("testpanel-sjekk");
+    expect(within(boks).getByText("Sjekk nå")).toBeTruthy();
+    expect(within(boks).getByText("Normen for lørdag er 7,50 t")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Fortsett" })).toHaveLength(1);
+    fireEvent.click(within(boks).getByRole("button", { name: "Fortsett" }));
+    await vi.waitFor(() => expect(poster()).toEqual([{ type: "pause", pause: false }]));
+    // Den lille «Pause — agenten venter»-linjen og «Agenten: SJEKK: …» gjentas ikke.
+    expect(screen.queryByText("Pause — agenten venter")).toBeNull();
+    expect(screen.queryByText(/Agenten: SJEKK/)).toBeNull();
+  });
+
+  it("«SJEKK:» uten pause gir ingen boks (agenten har ikke stoppet)", async () => {
+    await vis(lagRunde({ pause: false, agentNaa: "SJEKK: Normen for lørdag" }));
+    expect(screen.queryByTestId("testpanel-sjekk")).toBeNull();
+  });
+});
+
+describe("2 — kontrollpunkter som nummerert liste, det aktive uthevet", () => {
+  it("aktivt = siste «SJEKK:» som samsvarer med et punkt", async () => {
+    await vis(
+      lagRunde({
+        pause: true,
+        agentNaa: "SJEKK: Overtid i uka — 2,50 t",
+        logg: ["går til Attestering", "SJEKK: Normen for lørdag", "SJEKK: Overtid i uka — 2,50 t"],
+      }),
+    );
+    const liste = screen.getByTestId("testpanel-kontrollpunkter");
+    expect(liste.tagName).toBe("OL");
+    const punkter = within(liste).getAllByRole("listitem");
+    expect(punkter.map((p) => p.textContent)).toEqual([
+      "Normen for lørdag · Timer → Attestering",
+      "Overtid i uka · Timer → Attestering",
+    ]);
+    expect(punkter[0]!.getAttribute("aria-current")).toBeNull();
+    expect(punkter[1]!.getAttribute("aria-current")).toBe("step");
+  });
+
+  it("aktivt punkt står etter «Fortsett» (leses fra agentLogg)", () => {
+    const steg = lagRunde({ logg: ["SJEKK: normen  FOR lørdag", "Fortsetter"] }).steg[0]!;
+    expect(aktivtKontrollpunkt(steg, "Fortsetter")).toBe(0);
+  });
+
+  it("ingen treff gir ingen uthevet linje", () => {
+    const steg = lagRunde({ logg: ["SJEKK: noe annet"] }).steg[0]!;
+    expect(aktivtKontrollpunkt(steg, null)).toBeNull();
+  });
+
+  it("schemaet godtar kontrollpunkter og avviser tomt «hva»", () => {
+    expect(rundeSchema.safeParse(lagRunde()).success).toBe(true);
+    const feil = lagRunde();
+    feil.steg[0]!.kontrollpunkter = [{ hva: "", side: "x" }];
+    expect(rundeSchema.safeParse(feil).success).toBe(false);
+  });
+});
+
+describe("3 — minimert panel", () => {
+  it("toppstripa viser «Sjekk nå: …» og «Fortsett»", async () => {
+    await vis(lagRunde({ pause: true, agentNaa: "SJEKK: Normen for lørdag" }), true);
+    expect(screen.queryByTestId("testpanel-sjekk")).toBeNull();
+    expect(screen.getByTestId("testpanel-sjekk-stripe").textContent).toBe("Sjekk nå: Normen for lørdag");
+    fireEvent.click(screen.getByRole("button", { name: "Fortsett" }));
+    await vi.waitFor(() => expect(poster()).toEqual([{ type: "pause", pause: false }]));
+  });
+});
+
+describe("4 — uten «SJEKK:» som før", () => {
+  it("vanlig pause: «Fortsett» i toppstripa, liten pauselinje, «Agenten: …»", async () => {
+    await vis(lagRunde({ pause: true, agentNaa: "går til Attestering", punkter: false }));
+    expect(screen.queryByTestId("testpanel-sjekk")).toBeNull();
+    expect(screen.queryByTestId("testpanel-kontrollpunkter")).toBeNull();
+    expect(screen.getByText("Pause — agenten venter")).toBeTruthy();
+    expect(screen.getByText("Agenten: går til Attestering")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Fortsett" })).toHaveLength(1);
+  });
+
+  it("minimert uten SJEKK: ingen «Sjekk nå» i stripa", async () => {
+    await vis(lagRunde({ pause: true, agentNaa: "går til Attestering" }), true);
+    expect(screen.queryByTestId("testpanel-sjekk-stripe")).toBeNull();
+    expect(screen.getByRole("button", { name: "Fortsett" })).toBeTruthy();
+  });
+
+  it("sjekkNå: kun med pause og prefiks", () => {
+    expect(sjekkNå({ pause: true, agentNaa: "SJEKK: a" })).toBe("a");
+    expect(sjekkNå({ pause: true, agentNaa: "  SJEKK:a  " })).toBe("a");
+    expect(sjekkNå({ pause: true, agentNaa: "SJEKK:" })).toBeNull();
+    expect(sjekkNå({ pause: false, agentNaa: "SJEKK: a" })).toBeNull();
+    expect(sjekkNå({ pause: true, agentNaa: "sjekk dette" })).toBeNull();
+    expect(sjekkNå(null)).toBeNull();
+  });
+});

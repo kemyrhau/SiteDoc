@@ -6,7 +6,16 @@ import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Markering } from "./Markering";
 import { FARGER, TegneLag, useTegning, VERKTØY, type Farge, type Verktøy } from "./Tegning";
-import { aktivtSteg, kanNeste, type Post, type Runde, type Steg, type Vurdering } from "./schema";
+import {
+  aktivtKontrollpunkt,
+  aktivtSteg,
+  kanNeste,
+  sjekkNå,
+  type Post,
+  type Runde,
+  type Steg,
+  type Vurdering,
+} from "./schema";
 import { useVert } from "./Vert";
 
 /**
@@ -305,6 +314,9 @@ export function Testpanel() {
   }
 
   const pause = runde?.pause === true;
+  // Kontrollpunkt (Kenneth 2026-12-10: «la meg klikke fortsett når jeg fikk se og analysert det jeg
+  // trenger å se»): agenten har satt pause og skrevet «SJEKK: …». Uten «SJEKK:» er pausen som før.
+  const sjekk = sjekkNå(runde);
 
   function veksleMinimert() {
     setMinimert((v) => {
@@ -452,12 +464,18 @@ export function Testpanel() {
               </>
             )}
           </div>
-          {runde && (
+          {sjekk && minimert && (
+            <span data-testid="testpanel-sjekk-stripe" className="ml-auto min-w-0 truncate font-semibold text-amber-900">
+              Sjekk nå: {sjekk}
+            </span>
+          )}
+          {/* Åpent panel ved kontrollpunkt: «Fortsett» står i «Sjekk nå»-boksen, ikke her. */}
+          {runde && !(sjekk && !minimert) && (
             <button
               type="button"
               disabled={sender}
               onClick={() => void send({ type: "pause", pause: !pause })}
-              className={`ml-auto rounded px-2 font-medium ${
+              className={`${sjekk ? "shrink-0" : "ml-auto"} rounded px-2 font-medium ${
                 pause ? "bg-amber-500 text-white" : "text-amber-800 hover:bg-amber-100"
               }`}
             >
@@ -472,6 +490,26 @@ export function Testpanel() {
             {minimert ? "Vis" : "Minimer"}
           </button>
         </div>
+
+        {!minimert && sjekk && (
+          <div
+            data-testid="testpanel-sjekk"
+            className="mx-3 mt-2 flex shrink-0 items-center gap-3 rounded border-2 border-amber-500 bg-amber-100 px-3 py-2"
+          >
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-bold uppercase tracking-wide text-amber-900">Sjekk nå</div>
+              <div className="text-base font-semibold text-gray-900">{sjekk}</div>
+            </div>
+            <button
+              type="button"
+              disabled={sender}
+              onClick={() => void send({ type: "pause", pause: false })}
+              className="shrink-0 rounded bg-amber-600 px-4 py-2 text-base font-semibold text-white disabled:bg-gray-300"
+            >
+              Fortsett
+            </button>
+          </div>
+        )}
 
         {!minimert && (
           <div className="flex min-h-0 flex-1 gap-4 overflow-y-auto p-3">
@@ -490,12 +528,12 @@ export function Testpanel() {
             ) : (
               <>
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
-                  {pause && (
+                  {pause && !sjekk && (
                     <div className="rounded bg-amber-100 px-2 py-1 font-medium text-amber-900">
                       Pause — agenten venter
                     </div>
                   )}
-                  {runde.agentNaa && (
+                  {runde.agentNaa && !sjekk && (
                     <div className="text-amber-800">Agenten: {runde.agentNaa}</div>
                   )}
                   <div>
@@ -536,6 +574,7 @@ export function Testpanel() {
                       {steg.forventet}
                     </div>
                   </div>
+                  <Kontrollpunkter steg={steg} agentNaa={runde.agentNaa} />
                   <div>
                     <div className="text-xs font-semibold uppercase text-gray-500">Agenten så</div>
                     {klar ? (
@@ -658,6 +697,30 @@ export function Testpanel() {
   );
 }
 
+/** Stegets kontrollpunkter som nummerert liste; det aktive er uthevet (se `aktivtKontrollpunkt`). */
+function Kontrollpunkter({ steg, agentNaa }: { steg: Steg; agentNaa?: string | null }) {
+  const punkter = steg.kontrollpunkter ?? [];
+  if (punkter.length === 0) return null;
+  const aktiv = aktivtKontrollpunkt(steg, agentNaa);
+  return (
+    <div>
+      <div className="text-xs font-semibold uppercase text-gray-500">Kontrollpunkter</div>
+      <ol data-testid="testpanel-kontrollpunkter" className="list-decimal pl-5">
+        {punkter.map((p, i) => (
+          <li
+            key={`${i}-${p.hva}`}
+            aria-current={i === aktiv ? "step" : undefined}
+            className={i === aktiv ? "rounded bg-amber-200 px-1 font-semibold text-gray-900" : "text-gray-700"}
+          >
+            {p.hva}
+            {p.side && <span className="text-gray-500"> · {p.side}</span>}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 const KL = { hour: "2-digit", minute: "2-digit" } as const;
 const klokke = (tid: string) => new Date(tid).toLocaleTimeString("nb-NO", KL);
 
@@ -679,6 +742,7 @@ function StegVisning({ steg, tilbakeTekst, onTilbake }: { steg: Steg; tilbakeTek
           <div className="text-xs font-semibold uppercase text-gray-500">Forventet</div>
           <div className="font-bold text-gray-900">{steg.forventet}</div>
         </div>
+        <Kontrollpunkter steg={steg} />
         <div>
           <div className="text-xs font-semibold uppercase text-gray-500">Agenten så</div>
           {steg.agentSa ? (
