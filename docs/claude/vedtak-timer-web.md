@@ -337,6 +337,18 @@ Svar på avvik mellom [mobil-timeforing-plan.md](mobil-timeforing-plan.md) og we
     Kenneth 2026-12-06: «Ja, fjern den», svar på: «Skal «Velg byggeplass» bort fra den blå toppboksen på telefonen når dagen ikke har prosjekt?»
     ✅ `apps/mobile/src/utils/toppboksDagskort.ts` (`visByggeplassLinje: !utenProsjekt`), brukt i `apps/mobile/app/timer/[id].tsx`.
 
+## «Ankommet hvor?» (telefon)
+
+1. «Ankommet hvor?» viser først GPS-forslaget, så stjernemerkede prosjekter som står åpne, og til slutt alle andre prosjekter lukket.
+    Kenneth 2026-12-10: «Hva med å stjernemerke prosjekter man bruker ofte som filter -> etter gps forslaget?»
+    🟡 Vedtatt, bestilt hos o13. I dag viser `apps/mobile/src/components/AnkommetHvorModal.tsx` GPS-treffet øverst (`timer.besok.gpsTreff`), så søkefelt og firmaets byggeplasser i én åpen liste (`hentByggeplasserForFirmaLokalt`, `apps/mobile/src/services/byggeplassKatalog.ts`), uten stjerner og uten gruppering pr. prosjekt. Byggeplassvelgeren på timeraden har stjernemerkede byggeplasser (`favorittIder`, `toggleFavoritt` fra `useByggeplass` i `apps/mobile/src/components/timer-detalj/ByggeplassVelger.tsx`, rekkefølge favoritter → GPS-forslag → resten); den brukes ikke i «Ankommet hvor?».
+2. Prosjektene sorteres på prosjektnavn, stigende eller synkende, med tall som tall.
+    Kenneth 2026-12-10: «Listen med alfabetisk rekkefølge er ok, men da er det lurt å kunne sortere begge veger … størst tall øverst»
+    🟡 Vedtatt, bestilt hos o13. I dag har `hentByggeplasserForFirmaLokalt` ingen sortering (ingen `orderBy`), og modalen har ingen sorteringsknapp.
+3. SD-nummeret vises aldri for kunden. Prosjektnavnet bærer kundens nummer, som i ProAdm.
+    Kenneth 2026-12-10: «Kunden vil aldri benytte SD- nummeret- det er et nummer i db for sitedoc. Kunden kommer til å opprette sitt prosjektnavn basert på nummer og navn i proadm.»
+    🟡 Vedtatt, bestilt hos o13. I dag viser modalen byggeplassens `number` foran navnet (`Byggeplass.number`, HMSREG-nummeret), ikke SD-nummeret. ❓ Andre steder: `visProsjektnummer` (`packages/shared/src/utils/prosjektnummer.ts`) viser SD-nummeret i attesteringen, oversiktsraden og eksporten når firmaets interne nummer mangler og `visSiteDocNummer` er på. Om punktet gjelder der også, er ikke avklart.
+
 ## Dagssummen
 
 1. Dagssummen regnes fra minuttene på radene som har Fra og Til, og avrundes én gang: 450 min vises som 7,50 t, ikke 7,49 t. Rader uten klokkeslett bruker timer som før. Bare visningen endres (banneret, Send dagen-linja og kortet, på web og telefon), ikke lønnsgrunnlaget.

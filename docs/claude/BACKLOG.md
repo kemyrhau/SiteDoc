@@ -28,6 +28,24 @@ Legenda: 🔴 ikke startet · 🟡 delvis · ⏸️ parkert · ❓ trenger avkla
 måle den mot kode først.** ⚠️ **Det gjelder også — særlig — når posten støtter konklusjonen du
 allerede har.**
 
+## 🟢 PROADM — IMPORT AV PROSJEKTER OG UNDERPROSJEKTER (Kenneth 2026-12-10, ikke bestilt)
+
+> **Kenneth 2026-12-10, ordrett:** *«Spørs om det kunne vært en ide å benytte proadm prosjektnummer og prosjektnavn i import av endringer, jeg mistenker dette kan bli en del av api vi må tilrettelegge»* · *«Kanskje vi må lage en tabell som benyttes dersom et firma benytter proadm, slik at vi lager et valg i firmainstillinger?»* · *«Kunden vil aldri benytte SD- nummeret- det er et nummer i db for sitedoc. Kunden kommer til å opprette sitt prosjektnavn basert på nummer og navn i proadm.»* · på spørsmålet om å bestille og legge i BACKLOG: *«Ja til begge»*.
+
+**Retning (Kenneth):** når ProAdm er aktivt under Integrasjoner, styrer ProAdm prosjektnummer og prosjektnavn. Uten ProAdm legges prosjekter inn for hånd som i dag. Utredes før koding: hvilket API ProAdm tilbyr.
+
+**Finnes i dag (målt 2026-12-10):**
+- `OrganizationIntegration` (`packages/db/prisma/schema.prisma`): `type` «proadm», `url`, `apiKey` (kryptert), `config`, `aktiv`, unik pr. firma og type. Firma → Innstillinger → Integrasjoner: `apps/web/src/app/dashbord/firma/innstillinger/integrasjoner/page.tsx`, router `apps/api/src/routes/firma-integrasjon.ts`.
+- `ExternalCostObject` med `proAdmId`, `proAdmIdAtImport` og `kilde` «proadm_import» | «manuell» | «felt_opprettet», unik på `[organizationId, proAdmId]`.
+- `Project.internalProjectNumber` og `externalProjectNumber`; `Project.projectNumber` er SD-nummeret (`SD-YYYYMMDD-XXXX`, `packages/shared/src/utils/index.ts`). `visProsjektnummer` (`packages/shared/src/utils/prosjektnummer.ts`) viser internt nummer, ellers SD-nummeret når `visSiteDocNummer` er på.
+- Integrasjonsnøkkelen kan ikke lagres uten `SITEDOC_INTEGRATION_KEY`: `packages/db/src/encryption.ts` (`hentMasterKey`) kaster ved kall (egen post i denne fila, søk `encryption.ts:23`).
+
+**Mangler:**
+- Import av prosjekter og underprosjekter fra ProAdm.
+- ProAdm-referanse og kilde på `Project` (som `proAdmId`/`kilde` på `ExternalCostObject`).
+- Regler for hva som skjer når et prosjekt endres eller avsluttes i ProAdm.
+- Hvem som eier prosjektnavn og prosjektnummer når ProAdm er aktivt (Kenneths retning: ProAdm).
+
 ## 🟢 TIMER — TIMELISTE TIL KUNDEN: REISE UNDER TERSKEL KAN FORSTYRRE (Kenneth 2026-12-08, ikke bestilt)
 
 > **Kenneth 2026-12-08, ordrett** (svar «nei» på firmavalg om egen «Reise»-linje eller sammenslått med arbeidstiden): *«ok, vi kan vente. men det kan forstyrre timelisten som sendes til kunden. men slik vi har det nå er ikke feil.»*
