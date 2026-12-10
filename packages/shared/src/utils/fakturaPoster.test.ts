@@ -115,3 +115,32 @@ describe("byggFakturaPoster — én post pr. ansatt, dag og jobb", () => {
     expect(g.harMaskin).toBe(false);
   });
 });
+
+describe("RETUR 3 — kanttilfeller", () => {
+  it("🔴 V1: maskin på en ikke-eksporterbar timerad er en egen post og er med i summene", () => {
+    const g = byggFakturaPoster({
+      ...tom,
+      timerader: [timerad({ id: "t1" })],
+      maskinIkkeEksporterbar: [{ ...maskin("Gravemaskin 14 t", 5), kortId: "k1", ansattId: "u1", dato: "2026-12-04", ansatt: "Kenneth Myrhaug", ansattnr: "1", prosjekt: "Sitedoc Boligfelt B12" }],
+    });
+    const poster = g.prosjekter[0]!.poster;
+    expect(poster).toHaveLength(2);
+    expect(poster.find((p) => Object.keys(p.timer).length === 0)).toMatchObject({ maskiner: [{ navn: "Gravemaskin 14 t", timer: 5 }] });
+    expect(g.detteFaktureres.maskiner).toEqual([{ navn: "Gravemaskin 14 t", timer: 5 }]);
+    expect(g.prosjekter[0]!.sum.maskintimer).toBe(5);
+    expect(g.totalt.maskintimer).toBe(5);
+  });
+
+  it("🔴 V3: to ansatte, samme dato, prosjekt og kortId blir to poster", () => {
+    const g = byggFakturaPoster({
+      ...tom,
+      timerader: [
+        timerad({ id: "t1", kortId: "kFelles", ansattId: "uA", ansatt: "Arne" }),
+        timerad({ id: "t2", kortId: "kFelles", ansattId: "uB", ansatt: "Berit" }),
+      ],
+    });
+    const poster = g.prosjekter[0]!.poster;
+    expect(poster.map((p) => p.ansattNavn)).toEqual(["Arne", "Berit"]);
+    expect(poster.map((p) => p.timer.Timelønn)).toEqual([7.5, 7.5]);
+  });
+});

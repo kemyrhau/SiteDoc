@@ -45,3 +45,11 @@ describe("B127/B128 — oppsett og ansattvisning i malen", () => {
     expect(r.success && r.data.oppsett).toBe(undefined);
   });
 });
+
+describe("RETUR 3 V2 — feltene beholdes etter parsing", () => {
+  it("🔴 ansattVisning og oppsett står i resultatet", () => {
+    const r = configSchema.parse({ radTyper: ["timer"], format: "pdf", mottaker: "ekstern", oppsett: "dagbilag", ansattVisning: "nummer" });
+    expect(r.ansattVisning).toBe("nummer");
+    expect(r.oppsett).toBe("dagbilag");
+  });
+});
