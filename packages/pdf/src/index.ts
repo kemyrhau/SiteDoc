@@ -16,6 +16,9 @@ export type {
   TimerRapportRadType,
   TimerRapportMaskinMerke,
 } from "./timer-rapport";
+// Fakturagrunnlag «Poster» (B127/B128)
+export { byggFakturagrunnlagHtml } from "./fakturagrunnlag";
+export type { FakturaPdfData, FakturaPdfTekster, FakturaPdfPost, FakturaPdfSum } from "./fakturagrunnlag";
 
 // Typer
 export { normaliserRad } from "./typer";

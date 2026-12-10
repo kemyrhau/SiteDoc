@@ -252,6 +252,18 @@ export type {
   TimerTabellLinje,
 } from "./timerDetaljRader";
 export {
+  byggFakturaPoster,
+  brukerFakturaPoster,
+  FAKTURA_OPPSETT,
+  FAKTURA_OPPSETT_BYGGET,
+  type FakturaOppsett,
+  type FakturaGrunnlag,
+  type FakturaPost,
+  type FakturaProsjekt,
+  type FakturaSum,
+  type FakturaMaskinLinje,
+} from "./fakturaPoster";
+export {
   OVERTID_NIVAA_50,
   OVERTID_NIVAA_100,
   klassifiserArbeidstid,

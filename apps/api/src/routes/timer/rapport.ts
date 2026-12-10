@@ -18,10 +18,13 @@ import {
   ALLE_RADTYPER,
   TIMER_KOL_BREDDE,
   kontorReiseRute,
+  byggFakturaPoster,
+  brukerFakturaPoster,
+  FAKTURA_OPPSETT,
   type DetaljRadType,
   type Gruppering,
 } from "@sitedoc/shared";
-import { esc, byggTimerRapportHtml, type TimerRapportData } from "@sitedoc/pdf";
+import { esc, byggTimerRapportHtml, byggFakturagrunnlagHtml, type TimerRapportData } from "@sitedoc/pdf";
 import { router, protectedProcedure } from "../../trpc/trpc";
 import { autoriserAdminForFirma } from "../../trpc/tilgangskontroll";
 import { krevTimerAktivert } from "../../services/timer";
@@ -511,6 +514,7 @@ export const rapportRouter = router({
             where: radProsjektFilter,
             select: {
               id: true,
+              kortId: true,
               belop: true,
               kommentar: true,
               projectId: true,
@@ -680,6 +684,9 @@ export const rapportRouter = router({
           );
           return {
           id: r.id,
+          // B127 (Fakturagrunnlag «Poster»): jobben (prosjektkortet) og ansatt-id-en grupperer posten.
+          kortId: r.kortId,
+          ansattId: s.userId,
           dato: iso(s.dato),
           ansatt: ansatt(s.userId),
           ansattnr: ansattnummerMap.get(s.userId) ?? null,
@@ -738,6 +745,8 @@ export const rapportRouter = router({
         m: (typeof sedler)[number]["maskiner"][number],
       ) => ({
         id: m.id,
+        kortId: m.kortId,
+        ansattId: s.userId,
         dato: iso(s.dato),
         ansatt: ansatt(s.userId),
         ansattnr: ansattnummerMap.get(s.userId) ?? null,
@@ -784,6 +793,8 @@ export const rapportRouter = router({
       const tillegg = sedler.flatMap((s) =>
         s.tillegg.map((r) => ({
           id: r.id,
+          kortId: r.kortId,
+          ansattId: s.userId,
           dato: iso(s.dato),
           ansatt: ansatt(s.userId),
           ansattnr: ansattnummerMap.get(s.userId) ?? null,
@@ -808,6 +819,8 @@ export const rapportRouter = router({
         .flatMap((s) =>
           s.utlegg.map((r) => ({
             id: r.id,
+            kortId: r.kortId,
+            ansattId: s.userId,
             dato: iso(s.dato),
             ansatt: ansatt(s.userId),
             ansattnr: ansattnummerMap.get(s.userId) ?? null,
@@ -863,6 +876,21 @@ export const rapportRouter = router({
         mottaker: z.enum(["intern", "ekstern"]).optional(),
         gruppering: z.enum(["ingen", "ansatt", "prosjekt"]).optional(),
         orientering: z.enum(["auto", "staaende", "liggende"]).optional(),
+        // B127/B128 (configVersion 5): fakturagrunnlagets oppsett og visningen av ansatt. Gjelder mottaker
+        // «ekstern»; utelatt oppsett = «poster». `fakturaTekster` er de oversatte strengene for postene.
+        oppsett: z.enum(FAKTURA_OPPSETT).optional(),
+        ansattVisning: z.enum(["navn", "nummer"]).optional(),
+        fakturaTekster: z
+          .object({
+            dokumentTittel: z.string(), periode: z.string(), prosjekt: z.string(), alle: z.string(),
+            detteFaktureres: z.string(), jobber: z.string(), kategori: z.string(), mengde: z.string(),
+            katLonnsart: z.string(), katMaskin: z.string(), katTillegg: z.string(), katUtlegg: z.string(),
+            enhetTimer: z.string(), enhetKr: z.string(), kolDato: z.string(), kolAnsatt: z.string(),
+            kolUnderprosjekt: z.string(), kolAktivitetMaskin: z.string(), kolFraTil: z.string(),
+            kolMaskintimer: z.string(), kolUtlegg: z.string(), kolBeskrivelse: z.string(), sum: z.string(),
+            arbeider: z.string(),
+          })
+          .optional(),
         // Rå topptekst-linjer med flettefelt {firma}/{periode}/{prosjekt} — flettes
         // server-side fra rapportfilteret (én sannhet). Tom/utelatt → standard firmatopp.
         topptekstLinjer: z.array(z.string()).optional(),
@@ -980,6 +1008,36 @@ export const rapportRouter = router({
       const topptekstLinjer = (input.topptekstLinjer ?? [])
         .map((l) => l.replace(/\{firma\}|\{periode\}|\{prosjekt\}/g, (m) => flettefelt[m] ?? m))
         .filter((l) => l.trim().length > 0);
+
+      // B127 A «Poster»: fakturagrunnlaget (mottaker ekstern) er én post pr. ansatt, dag og jobb.
+      // Full eksport og Lønnsgrunnlag (intern) går videre til dagens rader under.
+      const stil0 = "font-family:Arial,Helvetica,sans-serif;font-size:7px;color:#6b7280";
+      if (brukerFakturaPoster({ mottaker, oppsett: input.oppsett }) && input.fakturaTekster) {
+        const g = byggFakturaPoster(detalj, { radTyper: valgteRadTyper });
+        const html = byggFakturagrunnlagHtml(
+          {
+            firmanavn: input.firmanavn,
+            fra: input.fra,
+            til: input.til,
+            prosjektFilter,
+            topptekstLinjer,
+            ansattSomNummer: input.ansattVisning === "nummer",
+            lonnsarter: g.lonnsarter,
+            tillegg: g.tillegg,
+            harUtlegg: g.harUtlegg,
+            harMaskin: g.harMaskin,
+            detteFaktureres: g.detteFaktureres,
+            prosjekter: g.prosjekter,
+            totalt: g.totalt,
+          },
+          input.fakturaTekster,
+        );
+        const header = `<div style="width:100%;box-sizing:border-box;padding:0 16mm;${stil0};text-align:right">${esc(input.firmanavn)} · ${esc(input.fra)}–${esc(input.til)}</div>`;
+        const footer = `<div style="width:100%;box-sizing:border-box;padding:0 16mm;${stil0};display:flex;justify-content:space-between"><span>${esc(input.footerGenerert)}</span><span>${esc(input.footerSide)} <span class="pageNumber"></span> ${esc(input.footerAv)} <span class="totalPages"></span></span></div>`;
+        // Postene har mange tallkolonner: liggende med mindre malen sier stående.
+        const { pdf } = await renderPdfViaContainer(html, header, footer, orientering !== "staaende");
+        return { tomtUtvalg: false as const, pdf: pdf.toString("base64"), filnavn: input.filnavn };
+      }
 
       const data: TimerRapportData = {
         firmanavn: input.firmanavn,

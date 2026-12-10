@@ -32,3 +32,16 @@ describe("eksportOppsett — malens kolonner (RETUR 2/3)", () => {
     expect(configSchema.safeParse({ ...base, kolonner: ["prosjektnr"] }).success).toBe(false);
   });
 });
+
+describe("B127/B128 — oppsett og ansattvisning i malen", () => {
+  const gammel = { radTyper: ["timer"], format: "pdf", mottaker: "ekstern" };
+  it("🔴 alle tre oppsett og begge ansattvisninger godtas", () => {
+    for (const oppsett of ["poster", "dagbilag", "linjer"]) expect(configSchema.safeParse({ ...gammel, oppsett }).success).toBe(true);
+    for (const ansattVisning of ["navn", "nummer"]) expect(configSchema.safeParse({ ...gammel, ansattVisning }).success).toBe(true);
+    expect(configSchema.safeParse({ ...gammel, oppsett: "annet" }).success).toBe(false);
+  });
+  it("gammel mal uten feltene leses fortsatt (oppsett utelatt = poster i eksporten)", () => {
+    const r = configSchema.safeParse(gammel);
+    expect(r.success && r.data.oppsett).toBe(undefined);
+  });
+});

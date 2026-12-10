@@ -22,12 +22,13 @@ const h = vi.hoisted(() => {
     detaljFetch: [] as unknown[],
     detaljSvar: tomDetalj as unknown,
     pdfSvar: { tomtUtvalg: true } as unknown,
+    pdfInput: [] as unknown[],
     maler: [] as unknown[],
   };
   const fetchers: Record<string, (input: unknown) => Promise<unknown>> = {
     "timer.rapport.detaljEksport": async (input) => { state.detaljFetch.push(input); return state.detaljSvar; },
     "timer.rapport.firmaPeriodeRapport": async () => rapport,
-    "timer.rapport.pdfEksport": async () => state.pdfSvar,
+    "timer.rapport.pdfEksport": async (input) => { state.pdfInput.push(input); return state.pdfSvar; },
   };
   const lag = (sti: string[]): unknown =>
     new Proxy(() => {}, {
@@ -51,7 +52,7 @@ const h = vi.hoisted(() => {
         return lag([...sti, p]);
       },
     });
-  const eksport = { xlsx: vi.fn(async () => {}), csv: vi.fn(() => {}), pdf: vi.fn(() => {}) };
+  const eksport = { xlsx: vi.fn(async () => {}), csv: vi.fn(() => {}), pdf: vi.fn(() => {}), faktura: vi.fn(async () => {}) };
   return { trpc: lag([]), state, tomDetalj, eksport };
 });
 
@@ -73,6 +74,8 @@ vi.mock("@/lib/timer-rapport-eksport", () => ({
   byggStatusEtiketter: () => ({}),
   eksporterXlsx: h.eksport.xlsx,
   eksporterCsv: h.eksport.csv,
+  eksporterFakturaXlsx: h.eksport.faktura,
+  byggFakturaTekster: () => ({ detteFaktureres: "Dette faktureres" }),
 }));
 
 import TimerRapportSide from "@/app/dashbord/firma/timer/rapport/page";
@@ -94,6 +97,8 @@ beforeEach(() => {
   h.eksport.xlsx.mockClear();
   h.eksport.csv.mockClear();
   h.eksport.pdf.mockClear();
+  h.eksport.faktura.mockClear();
+  h.state.pdfInput.length = 0;
   h.state.maler = [];
 });
 afterEach(cleanup);
@@ -193,5 +198,41 @@ describe("H2 — ingen rader i utvalget: ingen fil, samme melding for alle forma
     åpneMeny();
     fireEvent.click(screen.getByText("firma.timer.rapport.eksport.csv"));
     await waitFor(() => expect(h.eksport.csv).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe("B127/B128 — fakturagrunnlaget bruker postene", () => {
+  it("🔴 en gammel lagret mal (mottaker ekstern, uten oppsett) leses som «poster»", async () => {
+    h.state.maler = [{ id: "m1", name: "Kundemal", eierId: null, config: { radTyper: ["timer"], format: "pdf", mottaker: "ekstern" } }];
+    render(<TimerRapportSide />);
+    åpneMeny();
+    fireEvent.click(screen.getByText((tekst) => tekst.startsWith("Kundemal")));
+    fireEvent.click(screen.getByText("firma.timer.rapport.eksport.pdf"));
+    await waitFor(() => expect(h.state.pdfInput).toHaveLength(1));
+    expect(h.state.pdfInput[0]).toMatchObject({ mottaker: "ekstern", oppsett: "poster", ansattVisning: "navn", fakturaTekster: expect.any(Object) });
+  });
+
+  it("🔴 innebygd Fakturagrunnlag til Excel: arket med postene, ikke dagens bok", async () => {
+    h.state.detaljSvar = { ...h.tomDetalj, timerader: [EN_RAD] };
+    render(<TimerRapportSide />);
+    åpneMeny();
+    fireEvent.click(screen.getByText((tekst) => tekst.startsWith("firma.timer.rapport.maler.fakturagrunnlag")));
+    fireEvent.click(screen.getByText("firma.timer.rapport.eksport.excel"));
+    await waitFor(() => expect(h.eksport.faktura).toHaveBeenCalledTimes(1));
+    expect(h.eksport.xlsx).not.toHaveBeenCalled();
+  });
+
+  it("Lønnsgrunnlag (intern) er uendret: ingen oppsett i PDF-kallet, dagens Excel", async () => {
+    h.state.detaljSvar = { ...h.tomDetalj, timerader: [EN_RAD] };
+    render(<TimerRapportSide />);
+    åpneMeny();
+    fireEvent.click(screen.getByText((tekst) => tekst.startsWith("firma.timer.rapport.maler.lonnsgrunnlag")));
+    fireEvent.click(screen.getByText("firma.timer.rapport.eksport.pdf"));
+    await waitFor(() => expect(h.state.pdfInput).toHaveLength(1));
+    expect(h.state.pdfInput[0]).not.toHaveProperty("oppsett");
+    åpneMeny();
+    fireEvent.click(screen.getByText("firma.timer.rapport.eksport.excel"));
+    await waitFor(() => expect(h.eksport.xlsx).toHaveBeenCalledTimes(1));
+    expect(h.eksport.faktura).not.toHaveBeenCalled();
   });
 });
