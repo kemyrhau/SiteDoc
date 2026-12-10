@@ -353,7 +353,10 @@ export const rapportRouter = router({
           a.antallSedler += 1;
           antallSedler += 1;
         }
-        if (!a.sistRegistrert || sedel.dato > a.sistRegistrert) {
+        // Skjerm = eksport (RETUR 2): «Sist registrert» følger utvalget, så den siste dagen er den siste
+        // dagen med rader i utvalget (uten kryss: siste attesterte). Uten utvalg: alle sedler, som før.
+        const iUtvalget = !input.kunEksporterbare || harRadIEksporttabellen(sedel);
+        if (iUtvalget && (!a.sistRegistrert || sedel.dato > a.sistRegistrert)) {
           a.sistRegistrert = sedel.dato;
         }
       }

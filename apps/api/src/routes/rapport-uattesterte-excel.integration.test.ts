@@ -160,3 +160,19 @@ describe("Skjerm = eksport (Kenneth 2026-12-10): utvalget bestemmer hvilke ansat
     expect(agg.statusFordeling.sent + agg.statusFordeling.kladd).toBeGreaterThan(0);
   });
 });
+
+describe("RETUR 2 (skjerm = eksport): «Sist registrert» følger krysset", () => {
+  it("🔴 uten kryss: siste attesterte dag, ikke en senere uattestert sedel; med kryss: siste sedel", async () => {
+    const forste = await prismaTimer.dailySheet.findFirst({ where: { userId: USER, dato: new Date(DAGER[0]!) }, select: { id: true } });
+    await prismaTimer.sheetTimer.updateMany({ where: { sheetId: forste!.id }, data: { attestertStatus: "attestert" } });
+    try {
+      const uten = await rapport().firmaPeriodeRapport({ ...periode, kunEksporterbare: true });
+      const a = uten.ansatte.find((x) => x.userId === USER)!;
+      expect(a.sistRegistrert?.toISOString().slice(0, 10)).toBe(DAGER[0]);
+      const med = await rapport().firmaPeriodeRapport({ ...periode, kunEksporterbare: true, taMedUattesterte: true });
+      expect(med.ansatte.find((x) => x.userId === USER)!.sistRegistrert?.toISOString().slice(0, 10)).toBe(DAGER[3]);
+    } finally {
+      await prismaTimer.sheetTimer.updateMany({ where: { sheetId: forste!.id }, data: { attestertStatus: "pending" } });
+    }
+  });
+});
