@@ -349,6 +349,12 @@ Svar på avvik mellom [mobil-timeforing-plan.md](mobil-timeforing-plan.md) og we
     Kenneth 2026-12-10: «Kunden vil aldri benytte SD- nummeret- det er et nummer i db for sitedoc. Kunden kommer til å opprette sitt prosjektnavn basert på nummer og navn i proadm.»
     🟡 Vedtatt, bestilt hos o13. I dag viser modalen byggeplassens `number` foran navnet (`Byggeplass.number`, HMSREG-nummeret), ikke SD-nummeret. Andre steder: overskrifter og tekster i attesteringen viser bare prosjektnavnet; numrene er tre valgfrie kolonner — Internt prosjektnr, Eksternt prosjektnr og SiteDoc-nr — av som standard, valgt pr. bruker i attesteringen og pr. mal i rapporten (Kenneth 2026-12-10: «kan vi gjøre det valgfritt å vise prosjektnummer, eksternt/internt sd-», «det holder med prosjektnavnet», «som en instilling pr bruker»; `PROSJEKTNUMMER_KOLONNER` i `packages/shared/src/utils/timerDetaljRader.ts`; 🟡 `fix/prosjektnr-uten-sd`, ikke merget).
 
+## Fakturagrunnlag
+
+1. I fakturagrunnlaget kan mannskap og maskin på samme jobb stå på to linjer, men de leses som én post. Dato, ansatt og prosjekt står bare på første linje, maskinen er en underlinje, og det er ingen skillelinje mellom dem. Skillelinja kommer først når posten er ferdig. I Excel er hver linje en rad: underraden har tom dato og ansatt, og kantlinja står under posten.
+    Kenneth 2026-12-10: «vi kan benytte to rader for mannskap og maskin -> men vi kan ikke benytte to skillelinjer, og vi kan ikke benytte dato på de to linjene, slik at ddet ser ut som om at det er en egen rad»
+    🟡 Vedtatt, ikke bygget. I dag får maskinlinja timeradens dato, ansatt og prosjekt (`byggDetaljRader`, `dato: id.dato`, `packages/shared/src/utils/timerDetaljRader.ts`), og PDF-en skriver datoen på hver linje (dato-kolonnen `celle: (r) => esc(r.dato)`) med skillelinje under hver rad (CSS `td { border-bottom … }`, `packages/pdf/src/timer-rapport.ts`). Excel-arket «Detaljer» bruker samme radsett (`apps/web/src/lib/timer-rapport-eksport.ts`). Formen på resten av fakturagrunnlaget er åpen: B127–B128 ([web-timeforing/8-apne-sporsmal.md](web-timeforing/8-apne-sporsmal.md) § 8.33).
+
 ## Dagssummen
 
 1. Dagssummen regnes fra minuttene på radene som har Fra og Til, og avrundes én gang: 450 min vises som 7,50 t, ikke 7,49 t. Rader uten klokkeslett bruker timer som før. Bare visningen endres (banneret, Send dagen-linja og kortet, på web og telefon), ikke lønnsgrunnlaget.

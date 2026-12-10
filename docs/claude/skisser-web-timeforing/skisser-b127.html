@@ -41,6 +41,20 @@
   .notat b { color: #111827; }
   .dagblokk { border-left: 3px solid #6366f1; padding: 3px 8px; margin: 6px 0; font-size: 11.5px; }
   .dagblokk .h { font-weight: 700; }
+  tr.post1 td { border-bottom: none; }
+  tr.under td { border-bottom: 1px solid #9ca3af; color: #4b5563; }
+  tr.under td.b { padding-left: 18px; }
+  table.poster tr.post1 + tr.post1 td, table.poster tr.ende td { border-bottom: 1px solid #9ca3af; }
+  table.poster td { border-bottom: none; }
+  table.poster tr.under td { border-bottom: 1px solid #9ca3af; }
+  .xl tr.xforste td { border-bottom-color: #f3f4f6; }
+  .xl tr.xunder td { border-bottom: 1.5px solid #6b7280; }
+  .forin { background: #fef3c7; border: 1px solid #f59e0b; border-radius: 6px; padding: 8px 12px; font-size: 13px; margin: 0 0 16px; max-width: 1530px; }
+  .xl { margin-top: 8px; font-size: 11px; }
+  .xl table td, .xl table th { border: 1px solid #d1d5db; }
+  .xl tr.xunder td { color: #4b5563; }
+  .xl td.rh { background: #f3f4f6; color: #6b7280; text-align: center; width: 18px; }
+  .xl td.ol { background: #f3f4f6; color: #6b7280; text-align: center; width: 14px; }
   .fot { font-size: 11px; color: #6b7280; margin-top: 16px; max-width: 1500px; }
 </style>
 </head>
@@ -48,6 +62,7 @@
 <h1>B127 — Fakturagrunnlag som kunden forstår</h1>
 <p class="lead">Kenneths data på test (SITEDOC MYRHAUG, 30.11–30.12.2026): Kenneth Myrhaug, «Sitedoc Boligfelt B12», 04.12 og 08.12; timelønn og overtid 50 %, Volvo EC220E 3,00 t og 5,00 t, overtidsmat 1 pr. dag. <b>Timene for timelønn og overtid og klokkeslettene er eksempler</b>; maskin og overtidsmat er fra ordren. Skissene er tegnet etter koden (`packages/pdf/src/timer-rapport.ts`, `apps/web/src/lib/timer-rapport-eksport.ts`) og er ikke skjermbilder.</p>
 
+<div class="forin"><b>Kenneths føring 2026-12-10 (vedtak, gjelder alle forslag):</b> «vi kan benytte to rader for mannskap og maskin -&gt; men vi kan ikke benytte to skillelinjer, og vi kan ikke benytte dato på de to linjene, slik at ddet ser ut som om at det er en egen rad». Mannskap og maskin på samme jobb er <b>én post</b>: dato, ansatt og prosjekt bare på første linje, maskinen som underlinje, skillelinje først når posten er ferdig.</div>
 <div class="grid">
 
 <!-- ================= I DAG ================= -->
@@ -64,29 +79,29 @@
     </table>
     <h3>Detaljer</h3>
     <table>
-      <tr><th>Dato</th><th>Type</th><th>Betegnelse</th><th>Aktivitet</th><th class="n">Timer</th><th class="n">Maskintimer</th><th class="n">Antall</th></tr>
-      <tr class="grp"><td colspan="7">Sitedoc Boligfelt B12</td></tr>
-      <tr><td>04.12.2026</td><td>Timer</td><td>Timelønn</td><td>Graving</td><td class="n">7,50</td><td></td><td></td></tr>
-      <tr class="nest"><td></td><td>Maskin</td><td class="b">↳ Volvo EC220E</td><td></td><td></td><td class="n">3,00</td><td></td></tr>
-      <tr><td>04.12.2026</td><td>Timer</td><td>Overtid 50 %</td><td>Graving</td><td class="n">2,00</td><td></td><td></td></tr>
-      <tr><td>04.12.2026</td><td>Tillegg</td><td>Overtidsmat</td><td></td><td></td><td></td><td class="n">1</td></tr>
-      <tr><td>08.12.2026</td><td>Timer</td><td>Timelønn</td><td>Graving</td><td class="n">7,50</td><td></td><td></td></tr>
-      <tr class="nest"><td></td><td>Maskin</td><td class="b">↳ Volvo EC220E</td><td></td><td></td><td class="n">5,00</td><td></td></tr>
-      <tr><td>08.12.2026</td><td>Timer</td><td>Overtid 50 %</td><td>Graving</td><td class="n">3,00</td><td></td><td></td></tr>
-      <tr><td>08.12.2026</td><td>Tillegg</td><td>Overtidsmat</td><td></td><td></td><td></td><td class="n">1</td></tr>
-      <tr class="sum"><td colspan="4">Delsum: Sitedoc Boligfelt B12</td><td class="n">20,00</td><td class="n">8,00</td><td class="n">2</td></tr>
+      <tr><th>Dato</th><th>Prosjekt</th><th>Type</th><th>Betegnelse</th><th>Aktivitet</th><th class="n">Timer</th><th class="n">Maskintimer</th><th class="n">Antall</th></tr>
+      <tr class="grp"><td colspan="8">Sitedoc Boligfelt B12</td></tr>
+      <tr><td>04.12.2026</td><td>Sitedoc Boligfelt B12</td><td>Timer</td><td>Timelønn</td><td>Graving</td><td class="n">7,50</td><td></td><td></td></tr>
+      <tr class="nest"><td>04.12.2026</td><td>Sitedoc Boligfelt B12</td><td>Maskin</td><td class="b">↳ Volvo EC220E</td><td></td><td></td><td class="n">3,00</td><td></td></tr>
+      <tr><td>04.12.2026</td><td>Sitedoc Boligfelt B12</td><td>Timer</td><td>Overtid 50 %</td><td>Graving</td><td class="n">2,00</td><td></td><td></td></tr>
+      <tr><td>04.12.2026</td><td>Sitedoc Boligfelt B12</td><td>Tillegg</td><td>Overtidsmat</td><td></td><td></td><td></td><td class="n">1</td></tr>
+      <tr><td>08.12.2026</td><td>Sitedoc Boligfelt B12</td><td>Timer</td><td>Timelønn</td><td>Graving</td><td class="n">7,50</td><td></td><td></td></tr>
+      <tr class="nest"><td>08.12.2026</td><td>Sitedoc Boligfelt B12</td><td>Maskin</td><td class="b">↳ Volvo EC220E</td><td></td><td></td><td class="n">5,00</td><td></td></tr>
+      <tr><td>08.12.2026</td><td>Sitedoc Boligfelt B12</td><td>Timer</td><td>Overtid 50 %</td><td>Graving</td><td class="n">3,00</td><td></td><td></td></tr>
+      <tr><td>08.12.2026</td><td>Sitedoc Boligfelt B12</td><td>Tillegg</td><td>Overtidsmat</td><td></td><td></td><td></td><td class="n">1</td></tr>
+      <tr class="sum"><td colspan="5">Delsum: Sitedoc Boligfelt B12</td><td class="n">20,00</td><td class="n">8,00</td><td class="n">2</td></tr>
     </table>
   </div>
   <div class="ark"><span class="aktiv">Sammendrag</span><span>Etter prosjekt</span><span>Etter dag</span><span>Detaljer</span></div>
   <div class="arklinje">Excel åpner på «Sammendrag» (første ark; ingen aktiv fane satt). Detaljer = samme rader som PDF-en.</div>
-  <p class="notat"><span class="pil">✗</span> Fire linjer pr. dag for én mann. Med flere arbeidere på samme dag står linjene uten navn, så kunden kan ikke se hvilken maskin og hvilken overtid som hører til hvem.<br>
+  <p class="notat"><span class="pil">✗</span> Maskinlinja har egen dato, prosjekt og skillelinje, så den ser ut som en egen post (bryter føringen).<br><span class="pil">✗</span> Fire linjer pr. dag for én mann. Med flere arbeidere på samme dag står linjene uten navn, så kunden kan ikke se hvilken maskin og hvilken overtid som hører til hvem.<br>
   <span class="pil">✗</span> Ingen sum pr. kategori: «Timer 20,00» blander timelønn og overtid; Sammendraget teller sedler.</p>
 </div>
 
 <!-- ================= A ================= -->
 <div class="panel anbefalt">
-  <h2>A — Én linje pr. jobb <span class="merke anb">anbefalt</span></h2>
-  <p class="sub">Én linje pr. ansatt, dag og jobb (prosjektkortet). Overtid, maskin, tillegg og utlegg er kolonner på samme linje. «Dette faktureres» øverst.</p>
+  <h2>A — Én post pr. jobb <span class="merke anb">anbefalt</span></h2>
+  <p class="sub">Én post pr. ansatt, dag og jobb (prosjektkortet): mannskapslinja med lønnsarter, tillegg og utlegg som kolonner, og én underlinje pr. maskin. «Dette faktureres» øverst.</p>
   <div class="side">
     <div class="topp"><div class="f">SITEDOC MYRHAUG</div><div class="d">Fakturagrunnlag · 30.11.2026–30.12.2026 · Sitedoc Boligfelt B12</div></div>
     <h3>Dette faktureres</h3>
@@ -97,18 +112,27 @@
       <tr><td>Tillegg — overtidsmat</td><td class="n">2 stk</td></tr>
     </table></div>
     <h3>Jobber</h3>
-    <table>
-      <tr><th>Dato</th><th>Ansatt</th><th>Aktivitet</th><th>Fra–til</th><th class="n">Timelønn</th><th class="n">OT 50 %</th><th class="n">Volvo EC220E</th><th class="n">Overtidsmat</th></tr>
+    <table class="poster">
+      <tr><th>Dato</th><th>Mannskap / maskin</th><th>Aktivitet</th><th>Fra–til</th><th class="n">Timelønn</th><th class="n">OT 50 %</th><th class="n">Maskintimer</th><th class="n">Overtidsmat</th></tr>
       <tr class="grp"><td colspan="8">Sitedoc Boligfelt B12</td></tr>
-      <tr><td>04.12.2026</td><td>Kenneth Myrhaug</td><td>Graving</td><td>07:00–17:00</td><td class="n">7,50</td><td class="n">2,00</td><td class="n">3,00</td><td class="n">1</td></tr>
-      <tr><td>08.12.2026</td><td>Kenneth Myrhaug</td><td>Graving</td><td>07:00–18:00</td><td class="n">7,50</td><td class="n">3,00</td><td class="n">5,00</td><td class="n">1</td></tr>
+      <tr class="post1"><td>04.12.2026</td><td>Kenneth Myrhaug</td><td>Graving</td><td>07:00–17:00</td><td class="n">7,50</td><td class="n">2,00</td><td></td><td class="n">1</td></tr>
+      <tr class="under"><td></td><td class="b">↳ Volvo EC220E</td><td></td><td></td><td></td><td></td><td class="n">3,00</td><td></td></tr>
+      <tr class="post1"><td>08.12.2026</td><td>Kenneth Myrhaug</td><td>Graving</td><td>07:00–18:00</td><td class="n">7,50</td><td class="n">3,00</td><td></td><td class="n">1</td></tr>
+      <tr class="under"><td></td><td class="b">↳ Volvo EC220E</td><td></td><td></td><td></td><td></td><td class="n">5,00</td><td></td></tr>
       <tr class="sum"><td colspan="4">Sum: Sitedoc Boligfelt B12</td><td class="n">15,00</td><td class="n">5,00</td><td class="n">8,00</td><td class="n">2</td></tr>
     </table>
   </div>
   <div class="ark"><span class="aktiv">Fakturagrunnlag</span><span>Detaljer</span></div>
-  <div class="arklinje">Excel åpner på «Fakturagrunnlag» (samme jobblinjer, tall som tall, summerbare kolonner). «Detaljer» = én rad pr. post, til kontroll.</div>
-  <p class="notat"><span style="color:#15803d;font-weight:700">✓</span> Én linje pr. jobb: to jobber samme dag for samme arbeider blir to linjer, aldri slått sammen.<br>
-  <span style="color:#15803d;font-weight:700">✓</span> Kolonnene vises bare for det som finnes i perioden (lønnsarter, maskiner, tillegg, utlegg kr).<br>
+  <div class="xl"><table>
+      <tr><td class="ol"></td><td class="rh"></td><th>Post</th><th>Dato</th><th>Mannskap / maskin</th><th>Aktivitet</th><th class="n">Timelønn</th><th class="n">OT 50 %</th><th class="n">Maskintimer</th><th class="n">Overtidsmat</th></tr>
+      <tr class="xforste"><td class="ol"></td><td class="rh">2</td><td>1</td><td>04.12.2026</td><td>Kenneth Myrhaug</td><td>Graving</td><td class="n">7,50</td><td class="n">2,00</td><td></td><td class="n">1</td></tr>
+      <tr class="xunder"><td class="ol">−</td><td class="rh">3</td><td>1</td><td></td><td>↳ Volvo EC220E</td><td></td><td></td><td></td><td class="n">3,00</td><td></td></tr>
+      <tr class="xforste"><td class="ol"></td><td class="rh">4</td><td>2</td><td>08.12.2026</td><td>Kenneth Myrhaug</td><td>Graving</td><td class="n">7,50</td><td class="n">3,00</td><td></td><td class="n">1</td></tr>
+      <tr class="xunder"><td class="ol">−</td><td class="rh">5</td><td>2</td><td></td><td>↳ Volvo EC220E</td><td></td><td></td><td></td><td class="n">5,00</td><td></td></tr>
+  </table></div>
+  <div class="arklinje">Excel: hver linje er en rad. Underraden har tom dato og ansatt som i PDF-en, er gruppert under posten (− / + i margen) og har kantlinje bare under posten. Kolonnen «Post» holder radene sammen ved sortering og filter. Åpner på «Fakturagrunnlag»; «Detaljer» = én rad pr. post som i dag.</div>
+  <p class="notat"><span style="color:#15803d;font-weight:700">✓</span> Én post pr. jobb: to jobber samme dag for samme arbeider blir to linjer, aldri slått sammen.<br>
+  <span style="color:#15803d;font-weight:700">✓</span> Mange maskiner på én jobb gir flere underlinjer, ikke flere kolonner. Lønnsart-, tillegg- og utleggskolonner vises bare når de finnes i perioden.<br>
   <b>Krever:</b> rapporten må lese kortId (finnes på timer-, tillegg- og utleggsraden; maskinen følger timeraden). Ingen migrering.</p>
 </div>
 
@@ -127,9 +151,9 @@
     </table></div>
     <h3>Dagbilag</h3>
     <div class="dagblokk"><div class="h">Fredag 04.12.2026 · Sitedoc Boligfelt B12</div>
-      Kenneth Myrhaug · Graving 07:00–17:00 · timelønn 7,50 t · overtid 50 % 2,00 t · Volvo EC220E 3,00 t · overtidsmat 1</div>
+      Kenneth Myrhaug · Graving 07:00–17:00 · timelønn 7,50 t · overtid 50 % 2,00 t · overtidsmat 1<br><span style="padding-left:16px;color:#4b5563">↳ Volvo EC220E 3,00 t</span></div>
     <div class="dagblokk"><div class="h">Tirsdag 08.12.2026 · Sitedoc Boligfelt B12</div>
-      Kenneth Myrhaug · Graving 07:00–18:00 · timelønn 7,50 t · overtid 50 % 3,00 t · Volvo EC220E 5,00 t · overtidsmat 1</div>
+      Kenneth Myrhaug · Graving 07:00–18:00 · timelønn 7,50 t · overtid 50 % 3,00 t · overtidsmat 1<br><span style="padding-left:16px;color:#4b5563">↳ Volvo EC220E 5,00 t</span></div>
   </div>
   <div class="ark"><span class="aktiv">Fakturagrunnlag</span><span>Detaljer</span></div>
   <div class="arklinje">Excel kan ikke summere setninger: arket blir det samme som i A.</div>
@@ -140,22 +164,22 @@
 <!-- ================= C ================= -->
 <div class="panel">
   <h2>C — Dagens rader, ryddet <span class="merke alt">alternativ</span></h2>
-  <p class="sub">Én rad pr. post som i dag, men med ansatt, gruppert prosjekt → dag → ansatt, og sum pr. kategori.</p>
+  <p class="sub">Én linje pr. timelinje, maskin og tillegg som i dag, men dato og ansatt én gang pr. jobb, ingen skillelinje inne i jobben, og sum pr. kategori.</p>
   <div class="side">
     <div class="topp"><div class="f">SITEDOC MYRHAUG</div><div class="d">Fakturagrunnlag · 30.11.2026–30.12.2026 · Sitedoc Boligfelt B12</div></div>
     <table>
       <tr><th>Betegnelse</th><th>Aktivitet</th><th>Fra–til</th><th class="n">Timer</th><th class="n">Maskintimer</th><th class="n">Antall</th></tr>
       <tr class="grp"><td colspan="6">Sitedoc Boligfelt B12</td></tr>
       <tr class="dag"><td colspan="6">04.12.2026 · Kenneth Myrhaug</td></tr>
-      <tr><td>Timelønn</td><td>Graving</td><td>07:00–15:00</td><td class="n">7,50</td><td></td><td></td></tr>
-      <tr class="nest"><td class="b">↳ Volvo EC220E</td><td></td><td></td><td></td><td class="n">3,00</td><td></td></tr>
-      <tr><td>Overtid 50 %</td><td>Graving</td><td>15:00–17:00</td><td class="n">2,00</td><td></td><td></td></tr>
-      <tr><td>Overtidsmat</td><td></td><td></td><td></td><td></td><td class="n">1</td></tr>
+      <tr class="post1"><td>Timelønn</td><td>Graving</td><td>07:00–15:00</td><td class="n">7,50</td><td></td><td></td></tr>
+      <tr class="post1"><td style="padding-left:18px;color:#4b5563">↳ Volvo EC220E</td><td></td><td></td><td></td><td class="n">3,00</td><td></td></tr>
+      <tr class="post1"><td>Overtid 50 %</td><td>Graving</td><td>15:00–17:00</td><td class="n">2,00</td><td></td><td></td></tr>
+      <tr class="under"><td>Overtidsmat</td><td></td><td></td><td></td><td></td><td class="n">1</td></tr>
       <tr class="dag"><td colspan="6">08.12.2026 · Kenneth Myrhaug</td></tr>
-      <tr><td>Timelønn</td><td>Graving</td><td>07:00–15:00</td><td class="n">7,50</td><td></td><td></td></tr>
-      <tr class="nest"><td class="b">↳ Volvo EC220E</td><td></td><td></td><td></td><td class="n">5,00</td><td></td></tr>
-      <tr><td>Overtid 50 %</td><td>Graving</td><td>15:00–18:00</td><td class="n">3,00</td><td></td><td></td></tr>
-      <tr><td>Overtidsmat</td><td></td><td></td><td></td><td></td><td class="n">1</td></tr>
+      <tr class="post1"><td>Timelønn</td><td>Graving</td><td>07:00–15:00</td><td class="n">7,50</td><td></td><td></td></tr>
+      <tr class="post1"><td style="padding-left:18px;color:#4b5563">↳ Volvo EC220E</td><td></td><td></td><td></td><td class="n">5,00</td><td></td></tr>
+      <tr class="post1"><td>Overtid 50 %</td><td>Graving</td><td>15:00–18:00</td><td class="n">3,00</td><td></td><td></td></tr>
+      <tr class="under"><td>Overtidsmat</td><td></td><td></td><td></td><td></td><td class="n">1</td></tr>
     </table>
     <h3>Sum pr. kategori</h3>
     <div class="boks"><table>
@@ -163,9 +187,9 @@
     </table></div>
   </div>
   <div class="ark"><span class="aktiv">Detaljer</span><span>Sammendrag</span></div>
-  <div class="arklinje">Excel åpner på «Detaljer» med Ansatt-kolonnen.</div>
+  <div class="arklinje">Excel åpner på «Detaljer» med Ansatt-kolonnen; jobbens linjer gruppert under første linje, som i A.</div>
   <p class="notat"><span style="color:#15803d;font-weight:700">✓</span> Minst endring: bare visningen (gruppering og kolonner).<br>
-  <span class="pil">✗</span> Fortsatt fire linjer pr. dag pr. arbeider; kunden må lese en blokk for å se én jobb.</p>
+  <span class="pil">✗</span> Fortsatt fire linjer pr. jobb; timelønn og overtid står under hverandre i stedet for side om side.</p>
 </div>
 
 </div>
