@@ -418,13 +418,13 @@ Avkrysning under Timeføring-hjelpeteksten (`apps/web/src/app/dashbord/firma/inn
 - **?-ikon:** «Gjelder fravær ført uten prosjekt. Valget virker fra neste attestering; attesterte timer endres ikke.» (`…fravaerProsjektlederHjelpIkon`).
 - Serveren avgjør (`krevAttesteringsrett` i `apps/api/src/routes/timer/dagsseddel.ts`) og sender `fravaerKanAttesteres` pr. sedel; attesteringslistene viser fraværsraden nedtonet når den er `false`. Fravær uten prosjekt heter «Fravær» (`timer.detalj.fravaerUtenProsjekt`) overalt på web.
 
-## Firma → Timer → Rapport: «Ta med uattesterte» (ordre (31), 🟡 ikke merget)
+## Firma → Timer → Rapport: «Ta med uattesterte» (ordre (31) merget `ecc2e3c3`; flyttes etter vedtak 2026-12-10, 🟡 ikke bygget)
 
-Avkrysning i eksportmenyen, rett over CSV/Excel/PDF, og i mal-redigereren (`apps/web/src/app/dashbord/firma/timer/rapport/page.tsx`). Av som standard; valget lagres i utskriftsmalen.
+Filter på rapportsiden, av som standard. Det styrer både skjermen og eksporten, og malen endrer det ikke ([vedtak-timer-web.md](vedtak-timer-web.md) § Rapportsiden). I dag står avkrysningen i eksportmenyen, rett over CSV/Excel/PDF, og i mal-redigereren, og valget lagres i utskriftsmalen (`apps/web/src/app/dashbord/firma/timer/rapport/page.tsx`).
 
 - **Ledetekst:** «Ta med uattesterte» (`firma.timer.rapport.eksport.taMedUattesterte`).
-- **Hint** (tooltip i menyen, tekst under i redigereren): «Uten avkrysning tar Excel, CSV og PDF bare med attesterte timer, maskiner og tillegg, og utlegg fra attesterte sedler. Med avkrysning kommer også det som venter på attestering.» (`…taMedUattesterteHint`).
-- Skjermen viser fortsatt alle rader, med status i egen kolonne; bare eksporten filtreres. Eksempel: Ola har 7,5 t attestert og 2 t som venter — Excel uten avkrysning viser 7,5 t, med avkrysning 9,5 t.
+- **Hint** (`…taMedUattesterteHint`) i dag: «Uten avkrysning tar Excel, CSV og PDF bare med attesterte timer, maskiner og tillegg, og utlegg fra attesterte sedler. Med avkrysning kommer også det som venter på attestering.» 🟡 Forslag etter vedtaket: «Uten avkrysning viser rapporten bare attesterte timer, maskiner og tillegg, og utlegg fra attesterte sedler. Eksporten tar med det som vises. Med avkrysning kommer også det som venter på attestering.»
+- Eksempel: Ola har 7,5 t attestert og 2 t som venter. Uten avkrysning viser skjermen og Excel 7,5 t, med avkrysning 9,5 t. (I dag viser skjermen alltid 9,5 t, og bare eksporten filtreres.)
 - Rapportsiden har ennå ikke `HjelpKnapp` (?-ikon); teksten over er vedtatt hjelpetekst for eksportvalget når siden får ikonet.
 
 ## Firma → Timer → Attestering: Sedler som tabell (kort-id-spec d2b-1, § 12.8.5, 🟡 ikke merget)
