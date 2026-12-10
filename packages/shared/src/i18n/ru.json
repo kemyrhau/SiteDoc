@@ -2691,8 +2691,8 @@
   "firma.timer.rapport.eksport.taMedUattesterte": "Включить неодобренные",
   "firma.timer.rapport.eksport.taMedUattesterteHint": "Если флажок снят, Excel, CSV и PDF включают только утвержденные часы, машины и надбавки, а также расходы из утвержденных табелей учета рабочего времени. Проверено, они также включают в себя то, что еще ожидает одобрения.",
   "firma.timer.rapport.eksport.lastetNed": "Загружено: {{filnavn}}. Вы найдете его в папке загрузок.",
-  "firma.timer.rapport.eksport.tomtUtvalgAttesterte": "Нет PDF: за период нет утвержденных строк. Сначала утвердите табели учета рабочего времени или установите флажок «Включить неутвержденные» в меню «Экспорт».",
-  "firma.timer.rapport.eksport.tomtUtvalg": "Нет PDF-файла: для этого периода и фильтра нет строк, которые можно было бы включить.",
+  "firma.timer.rapport.eksport.tomtUtvalgAttesterte": "Нет файла: в данном периоде нет утвержденных строк. Сначала утвердите табели учета рабочего времени или установите флажок «Включить неутвержденные» в меню «Экспорт».",
+  "firma.timer.rapport.eksport.tomtUtvalg": "Нет файла: для этого периода и фильтра нет строк, которые можно было бы включить.",
   "firma.timer.rapport.eksport.pdfFeilet": "PDF-файл не удалось создать ({{melding}}). Попробуйте еще раз или экспортируйте в Excel.",
   "firma.timer.rapport.pdf.dokumentTittel": "Отчет о времени",
   "firma.timer.rapport.pdf.periode": "Период",
@@ -5228,6 +5228,7 @@
   "timer.attestering.tabell.uke.overtid": "Сверхурочная работа {{timer}}",
   "timer.attestering.tabell.uke.fravaer": "Отсутствие {{timer}}",
   "timer.attestering.tabell.uke.reise": "Путешествие {{timer}}",
+  "timer.attestering.tabell.sumMaskin": "Машина {{timer}} ч.",
   "timer.attestering.tabell.uke.underNorm": "По недельной норме {{timer}} ч",
   "timer.attestering.tabell.uke.kanTrekkes": "{{timer}} ч из {{overtid}} ч сверхурочной работы может быть вычтено",
   "timer.attestering.tabell.uke.overNorm": "+{{timer}} ч сверх недельной нормы",
@@ -6414,6 +6415,8 @@
   "firma.innstillinger.helgNorm.feil": "Не удалось сохранить: {{melding}}",
   "timer.attestering.tabell.dagtype.helg": "Выходные",
   "timer.attestering.tabell.dagtype.helligdag": "Праздник",
-  "timer.attestering.tabell.dagtype.forklaring": "Дневная норма — {{norm}} ч.",
+  "timer.attestering.tabell.dagtype.fridagHelg": "Выходной. Часы предлагаются как сверхурочные.",
+  "timer.attestering.tabell.dagtype.fridagKalender": "Выходной день в календаре компании. Часы предлагаются как сверхурочные.",
+  "timer.attestering.tabell.dagtype.ordinaerTid": "Обычное рабочее время в этот день: {{timer}} ч.",
   "timer.attestering.tabell.hjelp.dagtype": "«Выходные» и «Праздничные дни»: в календаре компании это суббота, воскресенье или праздничный день. Значок нормы измеряется по дневной норме — 0, если компания не сделала этот день рабочим днем ​​— поэтому обычные часы в такой день имеют значок. Наведите курсор на значок, чтобы увидеть норму дня."
 }

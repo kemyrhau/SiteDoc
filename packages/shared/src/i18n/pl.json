@@ -2691,8 +2691,8 @@
   "firma.timer.rapport.eksport.taMedUattesterte": "Uwzględnij niezatwierdzone",
   "firma.timer.rapport.eksport.taMedUattesterteHint": "Niezaznaczone, Excel, CSV i PDF uwzględniają tylko zatwierdzone godziny, maszyny i dodatki oraz wydatki z zatwierdzonych grafików. Sprawdzone, obejmują także to, co wciąż oczekuje na zatwierdzenie.",
   "firma.timer.rapport.eksport.lastetNed": "Pobrano: {{filnavn}}. Znajdziesz go w folderze pobranych plików.",
-  "firma.timer.rapport.eksport.tomtUtvalgAttesterte": "Brak pliku PDF: w danym okresie nie ma zatwierdzonych wierszy. Najpierw zatwierdź grafiki lub zaznacz opcję „Uwzględnij niezatwierdzone” w menu Eksportuj.",
-  "firma.timer.rapport.eksport.tomtUtvalg": "Brak pliku PDF: nie ma wierszy do uwzględnienia dla tego okresu i filtra.",
+  "firma.timer.rapport.eksport.tomtUtvalgAttesterte": "Brak pliku: w danym okresie nie ma zatwierdzonych wierszy. Najpierw zatwierdź grafiki lub zaznacz „Uwzględnij niezatwierdzone” w menu Eksportuj.",
+  "firma.timer.rapport.eksport.tomtUtvalg": "Brak pliku: nie ma wierszy do uwzględnienia dla tego okresu i filtra.",
   "firma.timer.rapport.eksport.pdfFeilet": "Nie można utworzyć pliku PDF ({{melding}}). Spróbuj ponownie lub wyeksportuj do Excela.",
   "firma.timer.rapport.pdf.dokumentTittel": "Raport czasowy",
   "firma.timer.rapport.pdf.periode": "Okres",
@@ -5228,6 +5228,7 @@
   "timer.attestering.tabell.uke.overtid": "Nadgodziny {{timer}}",
   "timer.attestering.tabell.uke.fravaer": "Nieobecność {{timer}}",
   "timer.attestering.tabell.uke.reise": "Podróżuj {{timer}}",
+  "timer.attestering.tabell.sumMaskin": "Maszyna {{timer}} godz",
   "timer.attestering.tabell.uke.underNorm": "Poniżej normy tygodniowej {{timer}} godz.",
   "timer.attestering.tabell.uke.kanTrekkes": "Można odliczyć {{timer}} godz. z {{overtid}} godz. nadgodzin",
   "timer.attestering.tabell.uke.overNorm": "+{{timer}} h powyżej normy tygodniowej",
@@ -6414,6 +6415,8 @@
   "firma.innstillinger.helgNorm.feil": "Nie można zapisać: {{melding}}",
   "timer.attestering.tabell.dagtype.helg": "Weekend",
   "timer.attestering.tabell.dagtype.helligdag": "Święto państwowe",
-  "timer.attestering.tabell.dagtype.forklaring": "Norma dnia to {{norm}} godz",
+  "timer.attestering.tabell.dagtype.fridagHelg": "Dzień wolny od pracy. Godziny pracy sugerowane są jako nadgodziny.",
+  "timer.attestering.tabell.dagtype.fridagKalender": "Dzień wolny w kalendarzu firmowym. Godziny pracy sugerowane są jako nadgodziny.",
+  "timer.attestering.tabell.dagtype.ordinaerTid": "Zwykłe godziny pracy w tym dniu: {{timer}} godz.",
   "timer.attestering.tabell.hjelp.dagtype": "„Weekend” i „Święto państwowe”: dniem jest sobota, niedziela lub święto państwowe w kalendarzu zakładowym. Odznakę za normę mierzy się w stosunku do normy dnia — 0, jeśli firma nie uznała tego dnia za dzień roboczy — zatem odznaka jest widoczna w zwykłych godzinach w takim dniu. Najedź kursorem na plakietkę, aby zobaczyć normę dnia."
 }

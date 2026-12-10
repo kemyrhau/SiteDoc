@@ -698,9 +698,18 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
     const nokkel = dagtypeMerkeNokkel(s.dagtype);
     if (!nokkel) return null;
     const norm = normForMerke(s);
+    // ORDRE 10.12 H5 (Kenneth: «sjekk tidligere vedtak om bruk av ordet norm»; vedtaket 2026-12-09
+    // «norm 0 er ikke et begrep»): forklaringen bruker helgekortets språk — fridag eller ordinær tid.
+    // Ukjent tid (ingen norm fra serveren) gir ingen forklaring.
+    const forklaring =
+      norm == null
+        ? null
+        : norm > 0
+          ? t("timer.attestering.tabell.dagtype.ordinaerTid", { timer: formaterTimer(norm) })
+          : t(nokkel === "helg" ? "timer.attestering.tabell.dagtype.fridagHelg" : "timer.attestering.tabell.dagtype.fridagKalender");
     return {
       tekst: t(nokkel === "helg" ? "timer.attestering.tabell.dagtype.helg" : "timer.attestering.tabell.dagtype.helligdag"),
-      forklaring: t("timer.attestering.tabell.dagtype.forklaring", { norm: formaterTimer(norm ?? 0) }),
+      forklaring,
     };
   }
 
@@ -728,7 +737,7 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
    * A4b: linja er mørk blå med hvit tekst (`tone: "uke"`, skissen v22-uke.png); merkene står i
    * lyse kapsler, så det gule leses mot den mørke bakgrunnen.
    */
-  function ukelinje(tittel: string, uke: AttUke, gDager: readonly AttDag[]): ReactNode {
+  function ukelinje(tittel: string, uke: AttUke, gDager: readonly AttDag[], maskintimer: number): ReactNode {
     const r = uke.regnestykke;
     const merker = ukeMerker(uke, ukeTekster, formaterTimer);
     const fordeling = [
@@ -736,6 +745,8 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
       r.sumOvertid > 0 ? t("timer.attestering.tabell.uke.overtid", { timer: formaterTimer(r.sumOvertid) }) : null,
       r.fravaer > 0 ? t("timer.attestering.tabell.uke.fravaer", { timer: formaterTimer(r.fravaer) }) : null,
       r.reise > 0 ? t("timer.attestering.tabell.uke.reise", { timer: formaterTimer(r.reise) }) : null,
+      // Ordre 10.12 F1 (Kenneth: «Sum maskintimer bør vises.»): ukas maskintimer, ikke med i ukesummen.
+      maskintimer > 0 ? t("timer.attestering.tabell.sumMaskin", { timer: formaterTimer(maskintimer) }) : null,
     ].filter((x): x is string => !!x);
     const mangler = uke.manglerDager.map((iso) => ukedagDato(iso)).join(", ");
     const boks = kryss(gDager.flatMap((d) => d.kort), t("timer.attestering.tabell.uke.velgUka"));
@@ -1001,11 +1012,15 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
         nokkel: `g:${gruppe.nokkel}`,
         ...(uke ? { tone: "uke" as const } : {}),
         innhold: uke ? (
-          ukelinje(gruppe.tittel, uke, gruppe.dager)
+          ukelinje(gruppe.tittel, uke, gruppe.dager, gSum.maskintimer)
         ) : (
           <span className="flex items-center justify-between gap-4">
             <span>{gruppe.tittel}</span>
-            <span className="tabular-nums">{t("timer.attestering.tabell.gruppeSum", { timer: formaterTimer(gSum.timer) })}</span>
+            <span data-gruppesum="" className="tabular-nums">
+              {t("timer.attestering.tabell.gruppeSum", { timer: formaterTimer(gSum.timer) })}
+              {/* F1: overskriften med timesum («Etter prosjekt», «Etter dato») får maskinsummen ved siden av. */}
+              {gSum.maskintimer > 0 ? ` · ${t("timer.attestering.tabell.sumMaskin", { timer: formaterTimer(gSum.maskintimer) })}` : ""}
+            </span>
           </span>
         ),
       });

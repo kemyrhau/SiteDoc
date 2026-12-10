@@ -2691,8 +2691,8 @@
   "firma.timer.rapport.eksport.taMedUattesterte": "Nicht genehmigte Daten einbeziehen",
   "firma.timer.rapport.eksport.taMedUattesterteHint": "Ungeprüft enthalten Excel, CSV und PDF nur genehmigte Stunden, Maschinen und Zulagen sowie Ausgaben aus genehmigten Stundenzetteln. Geprüft enthalten sie auch, was noch auf Genehmigung wartet.",
   "firma.timer.rapport.eksport.lastetNed": "Heruntergeladen: {{filnavn}}. Sie finden es in Ihrem Download-Ordner.",
-  "firma.timer.rapport.eksport.tomtUtvalgAttesterte": "Kein PDF: Im Zeitraum sind keine genehmigten Zeilen vorhanden. Genehmigen Sie zuerst die Stundenzettel oder aktivieren Sie im Exportmenü die Option „Nicht genehmigte einbeziehen“.",
-  "firma.timer.rapport.eksport.tomtUtvalg": "Kein PDF: Für diesen Zeitraum und Filter sind keine einzuschließenden Zeilen vorhanden.",
+  "firma.timer.rapport.eksport.tomtUtvalgAttesterte": "Keine Datei: Im Zeitraum sind keine genehmigten Zeilen vorhanden. Genehmigen Sie zuerst die Stundenzettel oder aktivieren Sie im Exportmenü die Option „Nicht genehmigte einbeziehen“.",
+  "firma.timer.rapport.eksport.tomtUtvalg": "Keine Datei: Für diesen Zeitraum und Filter sind keine einzuschließenden Zeilen vorhanden.",
   "firma.timer.rapport.eksport.pdfFeilet": "Das PDF konnte nicht erstellt werden ({{melding}}). Versuchen Sie es erneut oder exportieren Sie es nach Excel.",
   "firma.timer.rapport.pdf.dokumentTittel": "Zeitbericht",
   "firma.timer.rapport.pdf.periode": "Zeitraum",
@@ -5228,6 +5228,7 @@
   "timer.attestering.tabell.uke.overtid": "Überstunden {{timer}}",
   "timer.attestering.tabell.uke.fravaer": "Abwesenheit {{timer}}",
   "timer.attestering.tabell.uke.reise": "Reisen {{timer}}",
+  "timer.attestering.tabell.sumMaskin": "Maschine {{timer}} Std",
   "timer.attestering.tabell.uke.underNorm": "Unter wöchentlicher Norm {{timer}} h",
   "timer.attestering.tabell.uke.kanTrekkes": "{{timer}} h von {{overtid}} h Überstunden können abgezogen werden",
   "timer.attestering.tabell.uke.overNorm": "+{{timer}} h über der wöchentlichen Norm",
@@ -6414,6 +6415,8 @@
   "firma.innstillinger.helgNorm.feil": "Konnte nicht gespeichert werden: {{melding}}",
   "timer.attestering.tabell.dagtype.helg": "Wochenende",
   "timer.attestering.tabell.dagtype.helligdag": "Feiertag",
-  "timer.attestering.tabell.dagtype.forklaring": "Die Tagesnorm beträgt {{norm}} h",
+  "timer.attestering.tabell.dagtype.fridagHelg": "Ruhetag. Die Stunden werden als Überstunden vorgeschlagen.",
+  "timer.attestering.tabell.dagtype.fridagKalender": "Freier Tag im Firmenkalender. Die Stunden werden als Überstunden vorgeschlagen.",
+  "timer.attestering.tabell.dagtype.ordinaerTid": "Gewöhnliche Arbeitszeiten an diesem Tag: {{timer}} h.",
   "timer.attestering.tabell.hjelp.dagtype": "„Wochenende“ und „Gesetzlicher Feiertag“: Der Tag ist im Firmenkalender ein Samstag, ein Sonntag oder ein gesetzlicher Feiertag. Das Normabzeichen wird an der Norm des Tages gemessen – 0, wenn das Unternehmen den Tag nicht zu einem Arbeitstag gemacht hat –, sodass bei normalen Stunden an einem solchen Tag das Abzeichen sichtbar ist. Bewegen Sie den Mauszeiger über das Abzeichen, um die Tagesnorm anzuzeigen."
 }

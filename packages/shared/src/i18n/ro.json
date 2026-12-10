@@ -2691,8 +2691,8 @@
   "firma.timer.rapport.eksport.taMedUattesterte": "Includeți neaprobat",
   "firma.timer.rapport.eksport.taMedUattesterteHint": "Nebifate, Excel, CSV și PDF includ numai orele aprobate, mașinile și alocațiile și cheltuielile din foile de pontaj aprobate. Verificate, includ și ceea ce încă așteaptă aprobarea.",
   "firma.timer.rapport.eksport.lastetNed": "Descărcat: {{filnavn}}. Îl vei găsi în folderul tău de descărcări.",
-  "firma.timer.rapport.eksport.tomtUtvalgAttesterte": "Fără PDF: nu există rânduri aprobate în perioada. Aprobați mai întâi foile de pontaj sau bifați „Includeți neaprobate” în meniul Export.",
-  "firma.timer.rapport.eksport.tomtUtvalg": "Fără PDF: nu există rânduri de inclus pentru această perioadă și filtrare.",
+  "firma.timer.rapport.eksport.tomtUtvalgAttesterte": "Fără fișier: nu există rânduri aprobate în perioada. Aprobați mai întâi foile de pontaj sau bifați „Includeți neaprobate” în meniul Export.",
+  "firma.timer.rapport.eksport.tomtUtvalg": "Fără fișier: nu există rânduri de inclus pentru această perioadă și filtrare.",
   "firma.timer.rapport.eksport.pdfFeilet": "PDF-ul nu a putut fi creat ({{melding}}). Încercați din nou sau exportați în Excel.",
   "firma.timer.rapport.pdf.dokumentTittel": "Raport de timp",
   "firma.timer.rapport.pdf.periode": "Perioadă",
@@ -5228,6 +5228,7 @@
   "timer.attestering.tabell.uke.overtid": "Prelungiri {{timer}}",
   "timer.attestering.tabell.uke.fravaer": "Absență {{timer}}",
   "timer.attestering.tabell.uke.reise": "Călătorie {{timer}}",
+  "timer.attestering.tabell.sumMaskin": "Mașină {{timer}} h",
   "timer.attestering.tabell.uke.underNorm": "În conformitate cu norma săptămânală {{timer}} h",
   "timer.attestering.tabell.uke.kanTrekkes": "{{timer}} ore din {{overtid}} ore suplimentare pot fi deduse",
   "timer.attestering.tabell.uke.overNorm": "+{{timer}} ore peste norma săptămânală",
@@ -6414,6 +6415,8 @@
   "firma.innstillinger.helgNorm.feil": "Could not save: {{melding}}",
   "timer.attestering.tabell.dagtype.helg": "Weekend",
   "timer.attestering.tabell.dagtype.helligdag": "Public holiday",
-  "timer.attestering.tabell.dagtype.forklaring": "The day's norm is {{norm}} h",
+  "timer.attestering.tabell.dagtype.fridagHelg": "Zi liberă. Orele sunt sugerate ca ore suplimentare.",
+  "timer.attestering.tabell.dagtype.fridagKalender": "Zi liberă în calendarul companiei. Orele sunt sugerate ca ore suplimentare.",
+  "timer.attestering.tabell.dagtype.ordinaerTid": "Program obișnuit de lucru în această zi: {{timer}} h.",
   "timer.attestering.tabell.hjelp.dagtype": "„Weekend” și „Sărbătoare publică”: ziua este o sâmbătă, o duminică sau o sărbătoare legală în calendarul companiei. Insigna de normă este măsurată în raport cu norma zilei - 0 atunci când compania nu a făcut ziua în zi lucrătoare - astfel încât orele obișnuite într-o astfel de zi arată ecusonul. Plasați cursorul peste insignă pentru a vedea norma zilei."
 }

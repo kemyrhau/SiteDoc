@@ -2691,8 +2691,8 @@
   "firma.timer.rapport.eksport.taMedUattesterte": "Zahrnout neschválené",
   "firma.timer.rapport.eksport.taMedUattesterteHint": "Nezaškrtnuté, Excel, CSV a PDF obsahují pouze schválené hodiny, stroje a příspěvky a výdaje ze schválených pracovních výkazů. Zkontrolováno, zahrnují také to, co ještě čeká na schválení.",
   "firma.timer.rapport.eksport.lastetNed": "Staženo: {{filnavn}}. Najdete ho ve složce stažených souborů.",
-  "firma.timer.rapport.eksport.tomtUtvalgAttesterte": "Žádné PDF: v období nejsou žádné schválené řádky. Nejprve schvalte časové výkazy nebo zaškrtněte „Zahrnout neschválené“ v nabídce Export.",
-  "firma.timer.rapport.eksport.tomtUtvalg": "Žádné PDF: pro toto období a filtr nejsou žádné řádky k zahrnutí.",
+  "firma.timer.rapport.eksport.tomtUtvalgAttesterte": "Žádný soubor: v období nejsou žádné schválené řádky. Nejprve schvalte časové výkazy nebo zaškrtněte „Zahrnout neschválené“ v nabídce Export.",
+  "firma.timer.rapport.eksport.tomtUtvalg": "Žádný soubor: pro toto období a filtr nejsou žádné řádky k zahrnutí.",
   "firma.timer.rapport.eksport.pdfFeilet": "Soubor PDF nelze vytvořit ({{melding}}). Zkuste to znovu nebo exportujte do Excelu.",
   "firma.timer.rapport.pdf.dokumentTittel": "Zpráva o čase",
   "firma.timer.rapport.pdf.periode": "Období",
@@ -5228,6 +5228,7 @@
   "timer.attestering.tabell.uke.overtid": "Přesčas {{timer}}",
   "timer.attestering.tabell.uke.fravaer": "Absence {{timer}}",
   "timer.attestering.tabell.uke.reise": "Cestování {{timer}}",
+  "timer.attestering.tabell.sumMaskin": "Stroj {{timer}} h",
   "timer.attestering.tabell.uke.underNorm": "Podle týdenní normy {{timer}} h",
   "timer.attestering.tabell.uke.kanTrekkes": "{{timer}} h z {{overtid}} h přesčasů lze odečíst",
   "timer.attestering.tabell.uke.overNorm": "+{{timer}} h nad týdenní normu",
@@ -6414,6 +6415,8 @@
   "firma.innstillinger.helgNorm.feil": "Nelze uložit: {{melding}}",
   "timer.attestering.tabell.dagtype.helg": "Víkend",
   "timer.attestering.tabell.dagtype.helligdag": "Svátek",
-  "timer.attestering.tabell.dagtype.forklaring": "Denní norma je {{norm}} h",
+  "timer.attestering.tabell.dagtype.fridagHelg": "Volno. Hodiny jsou navrženy jako přesčas.",
+  "timer.attestering.tabell.dagtype.fridagKalender": "Den volna ve firemním kalendáři. Hodiny jsou navrženy jako přesčas.",
+  "timer.attestering.tabell.dagtype.ordinaerTid": "Běžná pracovní doba tento den: {{timer}} h.",
   "timer.attestering.tabell.hjelp.dagtype": "„Víkend“ a „Svátek“: v kalendáři společnosti je dnem sobota, neděle nebo státní svátek. Odznak normy se měří podle denní normy – 0, pokud společnost neučinila ze dne pracovní den – takže odznak ukazují běžné hodiny v takový den. Umístěním ukazatele myši na odznak zobrazíte denní normu."
 }

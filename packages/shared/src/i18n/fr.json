@@ -2691,8 +2691,8 @@
   "firma.timer.rapport.eksport.taMedUattesterte": "Inclure non approuvé",
   "firma.timer.rapport.eksport.taMedUattesterteHint": "Non cochés, Excel, CSV et PDF incluent uniquement les heures, les machines et les indemnités approuvées, ainsi que les dépenses des feuilles de temps approuvées. Vérifiés, ils incluent également ce qui est encore en attente d'approbation.",
   "firma.timer.rapport.eksport.lastetNed": "Téléchargé : {{filnavn}}. Vous le trouverez dans votre dossier de téléchargements.",
-  "firma.timer.rapport.eksport.tomtUtvalgAttesterte": "Pas de PDF : il n'y a aucune ligne approuvée dans la période. Approuvez d'abord les feuilles de temps ou cochez « Inclure les feuilles de temps non approuvées » dans le menu Exporter.",
-  "firma.timer.rapport.eksport.tomtUtvalg": "Pas de PDF : il n'y a aucune ligne à inclure pour cette période et ce filtre.",
+  "firma.timer.rapport.eksport.tomtUtvalgAttesterte": "Aucun fichier : il n'y a aucune ligne approuvée dans la période. Approuvez d'abord les feuilles de temps ou cochez « Inclure les feuilles de temps non approuvées » dans le menu Exporter.",
+  "firma.timer.rapport.eksport.tomtUtvalg": "Aucun fichier : il n'y a aucune ligne à inclure pour cette période et ce filtre.",
   "firma.timer.rapport.eksport.pdfFeilet": "Le PDF n'a pas pu être créé ({{melding}}). Réessayez ou exportez vers Excel.",
   "firma.timer.rapport.pdf.dokumentTittel": "Rapport de temps",
   "firma.timer.rapport.pdf.periode": "Période",
@@ -5228,6 +5228,7 @@
   "timer.attestering.tabell.uke.overtid": "Heures supplémentaires {{timer}}",
   "timer.attestering.tabell.uke.fravaer": "Absence {{timer}}",
   "timer.attestering.tabell.uke.reise": "Voyage {{timer}}",
+  "timer.attestering.tabell.sumMaskin": "Machine {{timer}} h",
   "timer.attestering.tabell.uke.underNorm": "Sous la norme hebdomadaire {{timer}} h",
   "timer.attestering.tabell.uke.kanTrekkes": "{{timer}} h sur {{overtid}} h d'heures supplémentaires peuvent être déduites",
   "timer.attestering.tabell.uke.overNorm": "+{{timer}} h au-dessus de la norme hebdomadaire",
@@ -6414,6 +6415,8 @@
   "firma.innstillinger.helgNorm.feil": "Impossible d'enregistrer : {{melding}}",
   "timer.attestering.tabell.dagtype.helg": "Fin de semaine",
   "timer.attestering.tabell.dagtype.helligdag": "Jour férié",
-  "timer.attestering.tabell.dagtype.forklaring": "La norme du jour est {{norm}} h",
+  "timer.attestering.tabell.dagtype.fridagHelg": "Jour de congé. Les heures sont proposées en heures supplémentaires.",
+  "timer.attestering.tabell.dagtype.fridagKalender": "Jour de congé dans le calendrier de l'entreprise. Les heures sont proposées en heures supplémentaires.",
+  "timer.attestering.tabell.dagtype.ordinaerTid": "Horaires habituels de travail ce jour : {{timer}} h.",
   "timer.attestering.tabell.hjelp.dagtype": "« Week-end » et « Jour férié » : le jour est un samedi, un dimanche ou un jour férié dans le calendrier de l'entreprise. Le badge de norme est mesuré par rapport à la norme du jour – 0 lorsque l'entreprise n'a pas fait de ce jour un jour ouvrable – donc les heures ordinaires d'un tel jour montrent le badge. Passez la souris sur le badge pour voir la norme du jour."
 }

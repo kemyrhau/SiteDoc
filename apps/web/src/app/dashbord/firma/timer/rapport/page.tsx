@@ -8,6 +8,7 @@ import { lastNedBase64 } from "@/lib/pdf-eksport-nedlasting";
 import { trpc } from "@/lib/trpc";
 import {
   ALLE_RADTYPER,
+  byggDetaljRader,
   TIMER_KOL_KEYS,
   TIMER_KOL_KEYS_UTEN_PROSJEKTNUMMER,
   PROSJEKTNUMMER_KOLONNER,
@@ -584,6 +585,26 @@ export default function TimerRapportSide() {
         return;
       }
 
+      // Detalj-radene hentes KUN her (ved eksport-klikk), med SAMME filtre som
+      // skjermrapporten. detaljEksport filtrerer alltid på skalEksporteres
+      // (det ER lønnseksporten). .xlsx får detalj-arkene; CSV forblir sammendrag.
+      const detalj = await utils.timer.rapport.detaljEksport.fetch({
+        organizationId: orgId!,
+        fra,
+        til,
+        prosjektId: valgtProsjektId || undefined,
+        ansattId: valgtAnsattId || undefined,
+        fravaerEtikett: t("timer.detalj.fravaerUtenProsjekt"),
+        utenProsjektEtikett: t("timer.detalj.utenProsjekt"),
+        taMedUattesterte: cfg.taMedUattesterte,
+      });
+      // Ordre 10.12 H2: samme regel som PDF-en (rapport.ts pdfEksport) — ingen rader i utvalget
+      // gir meldingen og ingen fil, uansett format. Tidligere laget Excel/CSV en fil med 0,00 t.
+      if (byggDetaljRader(detalj, radTyper).length === 0) {
+        setEksportInfo({ type: "tomtUtvalg", taMedUattesterte: cfg.taMedUattesterte });
+        return;
+      }
+
       const mod = await import("@/lib/timer-rapport-eksport");
       // Aggregatet til eksporten hentes med kunEksporterbare=true — time-summene
       // ekskluderer lønnsarter merket skalEksporteres=false, så aggregat-arkene
@@ -618,19 +639,6 @@ export default function TimerRapportSide() {
       if (utFormat === "csv") {
         mod.eksporterCsv(input, t, { mottaker: cfg.mottaker });
       } else {
-        // Detalj-radene hentes KUN her (ved eksport-klikk), med SAMME filtre som
-        // skjermrapporten. detaljEksport filtrerer alltid på skalEksporteres
-        // (det ER lønnseksporten). .xlsx får detalj-arkene; CSV forblir sammendrag.
-        const detalj = await utils.timer.rapport.detaljEksport.fetch({
-          organizationId: orgId!,
-          fra,
-          til,
-          prosjektId: valgtProsjektId || undefined,
-          ansattId: valgtAnsattId || undefined,
-          fravaerEtikett: t("timer.detalj.fravaerUtenProsjekt"),
-          utenProsjektEtikett: t("timer.detalj.utenProsjekt"),
-          taMedUattesterte: cfg.taMedUattesterte,
-        });
         await mod.eksporterXlsx(input, detalj, t, {
           radTyper,
           mottaker: cfg.mottaker,
@@ -708,17 +716,18 @@ export default function TimerRapportSide() {
    *  styrer detaljvisningen; format/orientering/topptekst huskes til utskrift). Modell-
    *  skifte 2026-08-27: malen er en visningskontroll, ikke en skjult eksport-knapp —
    *  du ser dokumentet på flaten før du skriver det ut. */
+  //  Menyen står åpen etter valget (ordre 10.12 H1, Kenneth: «da lukkes modalen før jeg kan
+  //  trykke eksport eller foreta andre valg»), så «Ta med uattesterte» og formatet kan velges
+  //  etterpå. Den lukkes av et format (håndterEksport) eller et klikk utenfor.
   function brukMal(m: LagretMal) {
     settModalFraConfig(lesConfig(m.config));
     if (orgId) settSistBrukt(eksportMalNøkkel, m.id);
-    setEksportÅpen(false);
   }
 
-  /** Klikk på en innebygd mal-rad = anvend dens config på skjermen (som brukMal). */
+  /** Klikk på en innebygd mal-rad = anvend dens config på skjermen (som brukMal); menyen står åpen. */
   function brukInnebygd(mal: InnebygdMal) {
     settModalFraConfig(mal.config);
     if (orgId) settSistBrukt(eksportMalNøkkel, mal.id);
-    setEksportÅpen(false);
   }
 
   /** Config for «skriv ut det som vises»: skjermens gjeldende akser (radvalg ·

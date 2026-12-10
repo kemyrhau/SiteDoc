@@ -2691,8 +2691,8 @@
   "firma.timer.rapport.eksport.taMedUattesterte": "Kaasa kinnitamata",
   "firma.timer.rapport.eksport.taMedUattesterteHint": "Märkimata sisaldavad Excel, CSV ja PDF ainult heakskiidetud tunde, masinaid ja lisatasusid ning kinnitatud ajatabelite kulusid. Kontrollitud, sisaldavad ka seda, mis veel kinnitamist ootab.",
   "firma.timer.rapport.eksport.lastetNed": "Allalaaditud: {{filnavn}}. Leiate selle oma allalaadimiste kaustast.",
-  "firma.timer.rapport.eksport.tomtUtvalgAttesterte": "PDF puudub: perioodil pole kinnitatud ridu. Kinnitage esmalt ajatabelid või märkige ekspordimenüüs linnuke \"Kaasa kinnitamata\".",
-  "firma.timer.rapport.eksport.tomtUtvalg": "PDF-i pole: selle perioodi ja filtri jaoks pole ridu, mida lisada.",
+  "firma.timer.rapport.eksport.tomtUtvalgAttesterte": "Faili pole: perioodil pole kinnitatud ridu. Kinnitage esmalt ajatabelid või märkige ekspordimenüüs linnuke \"Kaasa kinnitamata\".",
+  "firma.timer.rapport.eksport.tomtUtvalg": "Faili pole: selle perioodi ja filtri jaoks pole ridu, mida lisada.",
   "firma.timer.rapport.eksport.pdfFeilet": "PDF-i ei saanud luua ({{melding}}). Proovige uuesti või eksportige Excelisse.",
   "firma.timer.rapport.pdf.dokumentTittel": "Ajaaruanne",
   "firma.timer.rapport.pdf.periode": "Periood",
@@ -5228,6 +5228,7 @@
   "timer.attestering.tabell.uke.overtid": "Overtime {{timer}}",
   "timer.attestering.tabell.uke.fravaer": "Absence {{timer}}",
   "timer.attestering.tabell.uke.reise": "Travel {{timer}}",
+  "timer.attestering.tabell.sumMaskin": "Masin {{timer}} h",
   "timer.attestering.tabell.uke.underNorm": "Under weekly norm {{timer}} h",
   "timer.attestering.tabell.uke.kanTrekkes": "{{timer}} h of {{overtid}} h overtime can be deducted",
   "timer.attestering.tabell.uke.overNorm": "+{{timer}} h over weekly norm",
@@ -6414,6 +6415,8 @@
   "firma.innstillinger.helgNorm.feil": "Ei saanud salvestada: {{melding}}",
   "timer.attestering.tabell.dagtype.helg": "Nädalavahetus",
   "timer.attestering.tabell.dagtype.helligdag": "Riigipüha",
-  "timer.attestering.tabell.dagtype.forklaring": "Päeva norm on {{norm}} h",
+  "timer.attestering.tabell.dagtype.fridagHelg": "Puhkepäev. Tunnid on soovitatud ületundidena.",
+  "timer.attestering.tabell.dagtype.fridagKalender": "Puhkepäev firma kalendris. Tunnid on soovitatud ületundidena.",
+  "timer.attestering.tabell.dagtype.ordinaerTid": "Tavaline tööaeg sel päeval: {{timer}} h.",
   "timer.attestering.tabell.hjelp.dagtype": "“Nädalalõpp” ja “Riiklik püha”: päevaks on ettevõtte kalendris laupäev, pühapäev või riigipüha. Normimärki mõõdetakse päevanormiga — 0, kui ettevõte ei ole päeva tööpäevaks muutnud —, seega näitavad märki sellisel päeval tavalised tunnid. Päeva normi nägemiseks hõljutage kursorit märgi kohal."
 }

@@ -1,0 +1,150 @@
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { randomUUID } from "node:crypto";
+import { prisma } from "@sitedoc/db";
+import { prismaTimer } from "@sitedoc/db-timer";
+import { prismaMaskin } from "@sitedoc/db-maskin";
+import { prismaVarelager } from "@sitedoc/db-varelager";
+import { rapportRouter } from "./timer/rapport";
+import { byggDetaljRader, ALLE_RADTYPER } from "@sitedoc/shared";
+
+/**
+ * ORDRE 10.12 H3 (måling, Kenneth: «#7 uattesterte med -> hvor er timeradene?»). Excel med «Ta med
+ * uattesterte»: arkene «Sammendrag», «Etter prosjekt» og «Etter dag» kommer fra firmaPeriodeRapport
+ * (kunEksporterbare), «Detaljer» fra detaljEksport → byggDetaljRader. Fire sedler (sendt og kladd) med
+ * uattesterte rader på to prosjekter (internt uten numre + kundeprosjekt) og én maskinrad. Måler at
+ * alle fire arkene får rader, og at timesummen i Detaljer er lik Sammendrag.
+ * Mot EKTE Postgres (lokal sandkasse); faste id-er med prefiks b4e6f8a2, ryddes i afterAll.
+ */
+
+const id = (n: string) => `b4e6f8a2-0000-4000-8000-0000000000${n}`;
+const ORG = id("01");
+const USER = id("02");
+const FADMIN = id("03");
+const PI = id("11");
+const PK = id("12");
+const ORD = id("41");
+const AKT = id("42");
+const BRUKERE = [USER, FADMIN];
+
+function ctx(userId: string) {
+  return {
+    prisma,
+    prismaMaskin,
+    prismaTimer,
+    prismaVarelager,
+    userId,
+    actualUserId: userId,
+    imperseringAktiv: false,
+    sessionToken: null,
+    tokenKilde: null,
+    ipAddress: null,
+    userAgent: null,
+    req: { log: { info: () => {}, warn: () => {}, error: () => {} } },
+    nyttSessionTokenForRespons: { value: null },
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  } as any;
+}
+const rapport = () => rapportRouter.createCaller(ctx(FADMIN));
+
+// Mars 2027 — utenfor periodene de andre integrasjonstestene bruker.
+const DAGER = ["2027-03-01", "2027-03-02", "2027-03-03", "2027-03-04"];
+const periode = { organizationId: ORG, fra: DAGER[0]!, til: DAGER[3]! };
+
+async function ryddOpp() {
+  const sedler = await prismaTimer.dailySheet.findMany({ where: { userId: { in: BRUKERE } }, select: { id: true } });
+  const sids = sedler.map((s) => s.id);
+  if (sids.length > 0) {
+    for (const t of ["sheet_timer_forslag", "sheet_rad_historikk", "sheet_machines", "sheet_tillegg", "sheet_utlegg", "sheet_timer"]) {
+      await prismaTimer.$executeRawUnsafe(`DELETE FROM "timer"."${t}" WHERE sheet_id = ANY($1::text[])`, sids);
+    }
+    await prismaTimer.dailySheet.deleteMany({ where: { id: { in: sids } } });
+  }
+  await prismaTimer.lonnsart.deleteMany({ where: { id: ORD } });
+  await prismaTimer.aktivitet.deleteMany({ where: { id: AKT } });
+  for (const p of [PI, PK]) {
+    await prisma.projectOrganization.deleteMany({ where: { projectId: p } });
+    await prisma.projectModule.deleteMany({ where: { projectId: p } });
+    await prisma.projectMember.deleteMany({ where: { projectId: p } });
+  }
+  await prisma.project.deleteMany({ where: { id: { in: [PI, PK] } } });
+  await prisma.organizationSetting.deleteMany({ where: { organizationId: ORG } });
+  await prisma.organizationModule.deleteMany({ where: { organizationId: ORG } });
+  await prisma.organizationMember.deleteMany({ where: { organizationId: ORG } });
+  await prisma.organization.deleteMany({ where: { id: ORG } });
+  await prisma.user.deleteMany({ where: { id: { in: BRUKERE } } });
+}
+
+async function seed() {
+  await prisma.user.createMany({
+    data: [
+      { id: USER, email: "h3-arbeider@sitedoc.test", name: "Arbeider", role: "user" },
+      { id: FADMIN, email: "h3-fadmin@sitedoc.test", name: "Lønn", role: "user" },
+    ],
+  });
+  await prisma.organization.create({ data: { id: ORG, name: "H3-firma" } });
+  await prisma.organizationMember.createMany({
+    data: [
+      { userId: USER, organizationId: ORG, status: "aktiv" },
+      { userId: FADMIN, organizationId: ORG, status: "aktiv", firmaRoller: ["firma_admin"] },
+    ],
+  });
+  await prisma.organizationModule.create({ data: { organizationId: ORG, moduleSlug: "timer", status: "aktiv" } });
+  await prisma.organizationSetting.create({ data: { organizationId: ORG } });
+  await prisma.project.create({ data: { id: PI, name: "Internt arbeid", type: "internt", primaryOrganizationId: ORG, projectNumber: "SD-20270301-0001" } });
+  await prisma.project.create({ data: { id: PK, name: "Boligfelt B12", primaryOrganizationId: ORG, projectNumber: "SD-20270301-0002" } });
+  for (const p of [PI, PK]) {
+    await prisma.projectOrganization.create({ data: { projectId: p, organizationId: ORG } });
+    await prisma.projectModule.create({ data: { projectId: p, moduleSlug: "timer", organizationId: ORG, status: "aktiv" } });
+    await prisma.projectMember.create({ data: { userId: USER, projectId: p, role: "member" } });
+  }
+  await prismaTimer.lonnsart.create({ data: { id: ORD, organizationId: ORG, type: "ordinaer", navn: "Timelønn", erStandardvalg: true, aktiv: true } });
+  await prismaTimer.aktivitet.create({ data: { id: AKT, organizationId: ORG, navn: "Grunnarbeid" } });
+  const statuser = ["sent", "sent", "draft", "sent"] as const;
+  for (const [i, dato] of DAGER.entries()) {
+    const sid = randomUUID();
+    await prismaTimer.dailySheet.create({
+      data: { id: sid, clientUuid: sid, organizationId: ORG, userId: USER, registrertAvUserId: USER, aktivitetId: AKT, dato: new Date(dato), status: statuser[i]! },
+    });
+    // Standardstatus «pending» = uattestert.
+    await prismaTimer.sheetTimer.create({ data: { sheetId: sid, projectId: i % 2 === 0 ? PI : PK, lonnsartId: ORD, aktivitetId: AKT, timer: 7.5 } });
+    if (i === 1) {
+      await prismaTimer.sheetMachine.create({ data: { sheetId: sid, vehicleId: randomUUID(), projectId: PK, timer: 4 } });
+    }
+  }
+}
+
+beforeAll(async () => {
+  await ryddOpp();
+  await seed();
+});
+afterAll(ryddOpp);
+
+describe("H3 — Excel med «Ta med uattesterte»: alle arkene får rader", () => {
+  it("uten avkryssing: ingen rader i noe ark (bare attesterte)", async () => {
+    const agg = await rapport().firmaPeriodeRapport({ ...periode, kunEksporterbare: true });
+    const d = await rapport().detaljEksport(periode);
+    expect(agg.ansatte.flatMap((a) => a.perProsjekt)).toHaveLength(0);
+    expect(byggDetaljRader(d, ALLE_RADTYPER)).toHaveLength(0);
+  });
+
+  it("med avkryssing: Sammendrag, Etter prosjekt, Etter dag og Detaljer har radene, og timene stemmer", async () => {
+    const agg = await rapport().firmaPeriodeRapport({ ...periode, kunEksporterbare: true, taMedUattesterte: true });
+    const d = await rapport().detaljEksport({ ...periode, taMedUattesterte: true });
+    const a = agg.ansatte.find((x) => x.userId === USER)!;
+    const rader = byggDetaljRader(d, ALLE_RADTYPER);
+    const detaljTimer = rader.reduce((s, r) => s + (r.timer ?? 0), 0);
+    expect({
+      sammendragTimer: a.totalTimer,
+      etterProsjekt: a.perProsjekt.map((p) => p.prosjektNavn).sort(),
+      etterDag: a.perDag.length,
+      detaljer: rader.map((r) => r.type).sort(),
+      detaljTimer,
+    }).toEqual({
+      sammendragTimer: 30,
+      etterProsjekt: ["Boligfelt B12", "Internt arbeid"],
+      etterDag: 4,
+      detaljer: ["maskin", "timer", "timer", "timer", "timer"],
+      detaljTimer: 30,
+    });
+  });
+});
