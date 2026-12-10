@@ -6418,5 +6418,5 @@
   "timer.attestering.tabell.dagtype.fridagHelg": "Jour de congé. Les heures sont proposées en heures supplémentaires.",
   "timer.attestering.tabell.dagtype.fridagKalender": "Jour de congé dans le calendrier de l'entreprise. Les heures sont proposées en heures supplémentaires.",
   "timer.attestering.tabell.dagtype.ordinaerTid": "Horaires habituels de travail ce jour : {{timer}} h.",
-  "timer.attestering.tabell.hjelp.dagtype": "« Week-end » et « Jour férié » : le jour est un samedi, un dimanche ou un jour férié dans le calendrier de l'entreprise. Le badge de norme est mesuré par rapport à la norme du jour – 0 lorsque l'entreprise n'a pas fait de ce jour un jour ouvrable – donc les heures ordinaires d'un tel jour montrent le badge. Passez la souris sur le badge pour voir la norme du jour."
+  "timer.attestering.tabell.hjelp.dagtype": "« Week-end » et « Jour férié » : le jour est un samedi, un dimanche ou un jour férié dans le calendrier de l'entreprise. Lors d'un jour de congé, les heures sont proposées en heures supplémentaires. Si la journée est un jour ouvrable, elle comporte des horaires de travail ordinaires, et les heures au-delà sont suggérées comme heures supplémentaires. Passez la souris sur le badge pour voir si le jour est un jour de congé ou combien d'heures de travail ordinaires il comporte."
 }

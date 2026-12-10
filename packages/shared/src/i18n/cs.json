@@ -6418,5 +6418,5 @@
   "timer.attestering.tabell.dagtype.fridagHelg": "Volno. Hodiny jsou navrženy jako přesčas.",
   "timer.attestering.tabell.dagtype.fridagKalender": "Den volna ve firemním kalendáři. Hodiny jsou navrženy jako přesčas.",
   "timer.attestering.tabell.dagtype.ordinaerTid": "Běžná pracovní doba tento den: {{timer}} h.",
-  "timer.attestering.tabell.hjelp.dagtype": "„Víkend“ a „Svátek“: v kalendáři společnosti je dnem sobota, neděle nebo státní svátek. Odznak normy se měří podle denní normy – 0, pokud společnost neučinila ze dne pracovní den – takže odznak ukazují běžné hodiny v takový den. Umístěním ukazatele myši na odznak zobrazíte denní normu."
+  "timer.attestering.tabell.hjelp.dagtype": "„Víkend“ a „Svátek“: v kalendáři společnosti je dnem sobota, neděle nebo státní svátek. V den volna jsou hodiny navrženy jako přesčas. Pokud je den pracovním dnem, má běžnou pracovní dobu a hodiny po ní jsou navrženy jako přesčas. Umístěním ukazatele myši na odznak zjistíte, zda je den volný nebo kolik má běžných pracovních hodin."
 }

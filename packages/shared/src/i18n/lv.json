@@ -6418,5 +6418,5 @@
   "timer.attestering.tabell.dagtype.fridagHelg": "Brīva diena. Stundas tiek ieteiktas kā virsstundas.",
   "timer.attestering.tabell.dagtype.fridagKalender": "Brīvdiena uzņēmuma kalendārā. Stundas tiek ieteiktas kā virsstundas.",
   "timer.attestering.tabell.dagtype.ordinaerTid": "Parastais darba laiks šajā dienā: {{timer}} h.",
-  "timer.attestering.tabell.hjelp.dagtype": "“Nedēļas nogale” un “Brīvdiena”: diena ir sestdiena, svētdiena vai valsts svētku diena uzņēmuma kalendārā. Normas žetons tiek mērīts pret dienas normu — 0, ja uzņēmums dienu nav padarījis par darba dienu —, tātad parastās stundas šādā dienā parāda žetonu. Virziet kursoru virs emblēmas, lai redzētu dienas normu."
+  "timer.attestering.tabell.hjelp.dagtype": "“Nedēļas nogale” un “Brīvdiena”: diena ir sestdiena, svētdiena vai valsts svētku diena uzņēmuma kalendārā. Brīvdienās stundas tiek ieteiktas kā virsstundas. Ja diena ir darba diena, tai ir parastais darba laiks, un stundas pēc tam tiek ieteiktas kā virsstundas. Virziet kursoru virs emblēmas, lai redzētu, vai diena ir brīvdiena vai parasto darba stundu skaits tai ir."
 }

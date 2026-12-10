@@ -6418,5 +6418,5 @@
   "timer.attestering.tabell.dagtype.fridagHelg": "Puhkepäev. Tunnid on soovitatud ületundidena.",
   "timer.attestering.tabell.dagtype.fridagKalender": "Puhkepäev firma kalendris. Tunnid on soovitatud ületundidena.",
   "timer.attestering.tabell.dagtype.ordinaerTid": "Tavaline tööaeg sel päeval: {{timer}} h.",
-  "timer.attestering.tabell.hjelp.dagtype": "“Nädalalõpp” ja “Riiklik püha”: päevaks on ettevõtte kalendris laupäev, pühapäev või riigipüha. Normimärki mõõdetakse päevanormiga — 0, kui ettevõte ei ole päeva tööpäevaks muutnud —, seega näitavad märki sellisel päeval tavalised tunnid. Päeva normi nägemiseks hõljutage kursorit märgi kohal."
+  "timer.attestering.tabell.hjelp.dagtype": "“Nädalavahetus” ja “Riiklik püha”: päevaks on ettevõtte kalendris laupäev, pühapäev või riigipüha. Puhkepäeval soovitatakse tunnid ületundidena. Kui päev on tööpäev, on sellel tavaline tööaeg ja sellest ületunnitöö on ületunnitöö. Hõljutage kursorit märgi kohal, et näha, kas see päev on puhkepäev või mitu tavalist töötundi sellel on."
 }

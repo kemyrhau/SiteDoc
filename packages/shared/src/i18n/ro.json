@@ -6418,5 +6418,5 @@
   "timer.attestering.tabell.dagtype.fridagHelg": "Zi liberă. Orele sunt sugerate ca ore suplimentare.",
   "timer.attestering.tabell.dagtype.fridagKalender": "Zi liberă în calendarul companiei. Orele sunt sugerate ca ore suplimentare.",
   "timer.attestering.tabell.dagtype.ordinaerTid": "Program obișnuit de lucru în această zi: {{timer}} h.",
-  "timer.attestering.tabell.hjelp.dagtype": "„Weekend” și „Sărbătoare publică”: ziua este o sâmbătă, o duminică sau o sărbătoare legală în calendarul companiei. Insigna de normă este măsurată în raport cu norma zilei - 0 atunci când compania nu a făcut ziua în zi lucrătoare - astfel încât orele obișnuite într-o astfel de zi arată ecusonul. Plasați cursorul peste insignă pentru a vedea norma zilei."
+  "timer.attestering.tabell.hjelp.dagtype": "„Weekend” și „Sărbătoare publică”: ziua este o sâmbătă, o duminică sau o sărbătoare legală în calendarul companiei. Într-o zi liberă, orele sunt sugerate ca ore suplimentare. Dacă ziua este o zi lucrătoare, are program obișnuit de lucru, iar orele dincolo de acesta sunt sugerate ca ore suplimentare. Plasați cursorul peste insignă pentru a vedea dacă ziua este o zi liberă sau câte ore de lucru obișnuite are."
 }

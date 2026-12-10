@@ -6418,5 +6418,5 @@
   "timer.attestering.tabell.dagtype.fridagHelg": "Ruhetag. Die Stunden werden als Überstunden vorgeschlagen.",
   "timer.attestering.tabell.dagtype.fridagKalender": "Freier Tag im Firmenkalender. Die Stunden werden als Überstunden vorgeschlagen.",
   "timer.attestering.tabell.dagtype.ordinaerTid": "Gewöhnliche Arbeitszeiten an diesem Tag: {{timer}} h.",
-  "timer.attestering.tabell.hjelp.dagtype": "„Wochenende“ und „Gesetzlicher Feiertag“: Der Tag ist im Firmenkalender ein Samstag, ein Sonntag oder ein gesetzlicher Feiertag. Das Normabzeichen wird an der Norm des Tages gemessen – 0, wenn das Unternehmen den Tag nicht zu einem Arbeitstag gemacht hat –, sodass bei normalen Stunden an einem solchen Tag das Abzeichen sichtbar ist. Bewegen Sie den Mauszeiger über das Abzeichen, um die Tagesnorm anzuzeigen."
+  "timer.attestering.tabell.hjelp.dagtype": "„Wochenende“ und „Gesetzlicher Feiertag“: Der Tag ist im Firmenkalender ein Samstag, ein Sonntag oder ein gesetzlicher Feiertag. An einem freien Tag werden die Stunden als Überstunden vorgeschlagen. Wenn es sich bei dem Tag um einen Arbeitstag handelt, gilt für ihn die Regelarbeitszeit, darüber hinausgehende Stunden werden als Überstunden vorgeschlagen. Bewegen Sie den Mauszeiger über das Abzeichen, um zu sehen, ob der Tag ein freier Tag ist und wie viele normale Arbeitsstunden er hat."
 }

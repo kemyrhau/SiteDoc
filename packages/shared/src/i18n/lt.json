@@ -6418,5 +6418,5 @@
   "timer.attestering.tabell.dagtype.fridagHelg": "Poilsio diena. Valandos siūlomos kaip viršvalandžiai.",
   "timer.attestering.tabell.dagtype.fridagKalender": "Poilsio diena įmonės kalendoriuje. Valandos siūlomos kaip viršvalandžiai.",
   "timer.attestering.tabell.dagtype.ordinaerTid": "Įprastas darbo laikas šią dieną: {{timer}} val.",
-  "timer.attestering.tabell.hjelp.dagtype": "„Savaitgalis“ ir „Šventinė diena“: diena yra šeštadienis, sekmadienis arba valstybinė šventė įmonės kalendoriuje. Normos ženklelis matuojamas pagal dienos normą – 0, kai įmonė tos dienos nenustatė darbo diena – taigi įprastos tokios dienos valandos rodo ženklelį. Užveskite pelės žymeklį virš ženklelio, kad pamatytumėte dienos normą."
+  "timer.attestering.tabell.hjelp.dagtype": "„Savaitgalis“ ir „Šventinė diena“: diena yra šeštadienis, sekmadienis arba valstybinė šventė įmonės kalendoriuje. Poilsio dienomis siūlomos valandos kaip viršvalandžiai. Jei diena yra darbo diena, ji turi įprastą darbo laiką, o valandos po jo laikomos viršvalandžiais. Užveskite pelės žymeklį virš ženklelio, kad pamatytumėte, ar diena yra poilsio diena arba kiek įprastų darbo valandų ji turi."
 }

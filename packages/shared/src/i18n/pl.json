@@ -6418,5 +6418,5 @@
   "timer.attestering.tabell.dagtype.fridagHelg": "Dzień wolny od pracy. Godziny pracy sugerowane są jako nadgodziny.",
   "timer.attestering.tabell.dagtype.fridagKalender": "Dzień wolny w kalendarzu firmowym. Godziny pracy sugerowane są jako nadgodziny.",
   "timer.attestering.tabell.dagtype.ordinaerTid": "Zwykłe godziny pracy w tym dniu: {{timer}} godz.",
-  "timer.attestering.tabell.hjelp.dagtype": "„Weekend” i „Święto państwowe”: dniem jest sobota, niedziela lub święto państwowe w kalendarzu zakładowym. Odznakę za normę mierzy się w stosunku do normy dnia — 0, jeśli firma nie uznała tego dnia za dzień roboczy — zatem odznaka jest widoczna w zwykłych godzinach w takim dniu. Najedź kursorem na plakietkę, aby zobaczyć normę dnia."
+  "timer.attestering.tabell.hjelp.dagtype": "„Weekend” i „Święto państwowe”: dniem jest sobota, niedziela lub święto państwowe w kalendarzu zakładowym. W dzień wolny sugerowane są godziny pracy w godzinach nadliczbowych. Jeśli dany dzień jest dniem roboczym, obowiązują w nim zwykłe godziny pracy, a godziny wykraczające poza ten dzień są sugerowane jako nadgodziny. Najedź kursorem na plakietkę, aby zobaczyć, czy dany dzień jest dniem wolnym lub ile ma zwykłych godzin pracy."
 }

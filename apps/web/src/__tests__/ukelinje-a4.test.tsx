@@ -278,3 +278,29 @@ describe("ORDRE 10.12 H5 — dagtype-merkets forklaring uten «norm» (Kenneth: 
     expect(tips(container, HELG)).toBeNull();
   });
 });
+
+describe("RETUR 1 (ORDRE 10.12) — hjelpeteksten for dagtype beskriver merket uten «norm»", () => {
+  const les = async (sp: string): Promise<Record<string, string>> => {
+    const { readFileSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    return JSON.parse(readFileSync(resolve(__dirname, `../../../../packages/shared/src/i18n/${sp}.json`), "utf8"));
+  };
+  const NOKKEL = "timer.attestering.tabell.hjelp.dagtype";
+
+  it("🔴 nb: fridag, ordinær tid og overtid — ingen «norm»", async () => {
+    const tekst = (await les("nb"))[NOKKEL]!;
+    expect(tekst).not.toMatch(/norm/i);
+    for (const ord of ["fridag", "ordinær tid", "foreslås som overtid", "Hold pekeren over merket"]) expect(tekst).toContain(ord);
+  });
+
+  it("🔴 en: samme innhold — ingen «norm»", async () => {
+    const tekst = (await les("en"))[NOKKEL]!;
+    expect(tekst).not.toMatch(/norm/i);
+    for (const ord of ["day off", "ordinary working hours", "suggested as overtime"]) expect(tekst).toContain(ord);
+  });
+
+  it("alle 15 språk har teksten", async () => {
+    const sprak = ["nb", "en", "cs", "de", "et", "fi", "fr", "lt", "lv", "pl", "ro", "ru", "sq", "sv", "uk"];
+    for (const sp of sprak) expect((await les(sp))[NOKKEL]?.length ?? 0).toBeGreaterThan(50);
+  });
+});

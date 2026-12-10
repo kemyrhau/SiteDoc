@@ -407,7 +407,7 @@ Avkrysning i lønnsart-skjemaet når typen er Fravær (`apps/web/src/app/dashbor
 - **Lagre-knappen** (`firma.innstillinger.helgNorm.lagre`): «Lagre».
 - **?-ikonene på siden** (Helg som arbeidsdag, selvattestering, Timeføring, «Prosjektleder kan attestere fravær») viser teksten med `Tooltip` fra `@sitedoc/ui` (`apps/web/src/components/HjelpIkon.tsx`, test `components/__tests__/hjelp-ikon.test.tsx`): hover etter 300 ms, tastaturfokus og trykk på touch. Nativ `title=` ble ikke vist på touch (testpanel runde 51: «spørsmålstegnet virker ikke»). Et trykk på ikonet krysser ikke av i avkrysningen det står ved.
 
-Attesteringens hjelp får avsnittet `timer.attestering.tabell.hjelp.dagtype` om merkene «Helg»/«Helligdag».
+Attesteringens hjelp får avsnittet `timer.attestering.tabell.hjelp.dagtype` om merkene «Helg»/«Helligdag». Fra ORDRE 10.12 RETUR 1 (🟡 `fix/eksport-meny-og-maskinsum`, vedtaket 2026-12-09 «norm 0 er ikke et begrep») lyder det: ««Helg» og «Helligdag»: dagen er lørdag, søndag eller en helligdag i firmakalenderen. På en fridag foreslås timene som overtid. Er dagen en arbeidsdag, har den ordinær tid, og timer ut over det foreslås som overtid. Hold pekeren over merket for å se om dagen er fridag eller hvor mye ordinær tid den har.» (før: «Normmerket måles mot dagens norm … Hold pekeren over merket for å se dagens norm.»)
 
 ## Firmainnstillinger → Timeføring: «Prosjektleder kan attestere fravær» (kort-id-spec § 11.9 F1, ordre (30) b2, 🟡 ikke merget)
 

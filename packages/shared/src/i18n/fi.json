@@ -6418,5 +6418,5 @@
   "timer.attestering.tabell.dagtype.fridagHelg": "Vapaapäivä. Tunteja ehdotetaan ylitöiksi.",
   "timer.attestering.tabell.dagtype.fridagKalender": "Vapaapäivä yrityksen kalenterissa. Tunteja ehdotetaan ylitöiksi.",
   "timer.attestering.tabell.dagtype.ordinaerTid": "Normaalit työajat tänä päivänä: {{timer}} h.",
-  "timer.attestering.tabell.hjelp.dagtype": "\"Viikonloppu\" ja \"Yleinen vapaapäivä\": päivä on lauantai, sunnuntai tai yleinen vapaapäivä yrityksen kalenterissa. Normimerkki mitataan päivän normiin - 0, kun yritys ei ole tehnyt päivästä työpäivää - joten normaalit tunnit sellaisina päivänä näyttävät tunnuksen. Vie hiiri merkin päälle nähdäksesi päivän normin."
+  "timer.attestering.tabell.hjelp.dagtype": "\"Viikonloppu\" ja \"Yleinen vapaapäivä\": päivä on lauantai, sunnuntai tai yleinen vapaapäivä yrityksen kalenterissa. Vapaapäivänä tunnit ehdotetaan ylitöiksi. Jos päivä on työpäivä, siinä on normaali työaika ja sen ylittävät tunnit ehdotetaan ylitöiksi. Vie hiiri tunnuksen päälle nähdäksesi, onko päivä vapaapäivä tai kuinka monta normaalia työtuntia sillä on."
 }

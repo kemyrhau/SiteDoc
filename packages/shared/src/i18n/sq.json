@@ -6418,5 +6418,5 @@
   "timer.attestering.tabell.dagtype.fridagHelg": "Ditë pushimi. Orët sugjerohen si jashtë orarit.",
   "timer.attestering.tabell.dagtype.fridagKalender": "Ditë pushimi në kalendarin e kompanisë. Orët sugjerohen si jashtë orarit.",
   "timer.attestering.tabell.dagtype.ordinaerTid": "Orari i zakonshëm i punës këtë ditë: {{timer}} h.",
-  "timer.attestering.tabell.hjelp.dagtype": "\"Fundjavë\" dhe \"Pushe publike\": dita është një e shtunë, e dielë ose një festë publike në kalendarin e kompanisë. Distinktivi i normës matet kundrejt normës së ditës - 0 kur kompania nuk e ka bërë ditën ditë pune - kështu që orët e zakonshme në një ditë të tillë tregojnë distinktivin. Lëviz mbi distinktiv për të parë normën e ditës."
+  "timer.attestering.tabell.hjelp.dagtype": "\"Fundjavë\" dhe \"Pushe publike\": dita është një e shtunë, e dielë ose një festë publike në kalendarin e kompanisë. Në një ditë pushimi, orët sugjerohen si jashtë orarit. Nëse dita është ditë pune, ajo ka orar të zakonshëm pune dhe orët përtej kësaj sugjerohen si jashtë orarit. Lëviz mbi distinktivin për të parë nëse dita është ditë pushimi ose sa orë të zakonshme pune ka."
 }
