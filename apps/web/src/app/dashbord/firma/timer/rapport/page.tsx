@@ -27,6 +27,7 @@ import { KnappMedForklaring } from "@/components/KnappMedForklaring";
 import { useFirma } from "@/kontekst/firma-kontekst";
 import { useSistBrukteMal } from "@/hooks/useSistBrukteMal";
 import { SonetonetSidehode } from "@/components/layout/SonetonetSidehode";
+import { HjelpKnapp, HjelpFane } from "@/components/hjelp/HjelpModal";
 import { TimerRapportDetaljer } from "@/components/timer/TimerRapportDetaljer";
 import { KolonneVelger, type KolonneVelgerGruppe } from "@/components/ui/KolonneVelger";
 import { kolTekst } from "@/lib/timer-rapport-eksport";
@@ -832,9 +833,34 @@ export default function TimerRapportSide() {
     <div>
       <SonetonetSidehode sone="firma" className="mb-4">
         <div className="flex items-center justify-between gap-3">
-          <h1 className="text-xl font-semibold text-gray-900">
-            {t("firma.timer.rapport.tittel")}
-          </h1>
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl font-semibold text-gray-900">
+              {t("firma.timer.rapport.tittel")}
+            </h1>
+            {/* Hjelpeteksten for eksportvalgene (hjelpetekster.md § Firma → Timer → Rapport). */}
+            <HjelpKnapp>
+              <HjelpFane tittel={t("firma.timer.rapport.hjelp.tittel")}>
+                <p data-hjelp="uattesterte">
+                  {t("firma.timer.rapport.eksport.taMedUattesterte")}: {t("firma.timer.rapport.eksport.taMedUattesterteHint")}
+                </p>
+                <p className="mt-2" data-hjelp="oppsett">
+                  {t("firma.timer.rapport.hjelp.oppsett", {
+                    ekstern: t("firma.timer.rapport.tilpasset.mottakerEkstern"),
+                    poster: t("firma.timer.rapport.oppsett.poster"),
+                    detteFaktureres: t("firma.timer.rapport.faktura.detteFaktureres"),
+                    dagbilag: t("firma.timer.rapport.oppsett.dagbilag"),
+                    linjer: t("firma.timer.rapport.oppsett.linjer"),
+                  })}
+                </p>
+                <p className="mt-2" data-hjelp="ansattSomNummer">
+                  {t("firma.timer.rapport.hjelp.ansattSomNummer", {
+                    valg: t("firma.timer.rapport.oppsett.ansattSomNummer"),
+                    detaljer: t("timer.eksport.ark.detaljer"),
+                  })}
+                </p>
+              </HjelpFane>
+            </HjelpKnapp>
+          </div>
           <div className="relative">
             <button
               type="button"

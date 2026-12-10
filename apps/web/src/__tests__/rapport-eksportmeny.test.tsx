@@ -236,3 +236,23 @@ describe("B127/B128 — fakturagrunnlaget bruker postene", () => {
     expect(h.eksport.faktura).not.toHaveBeenCalled();
   });
 });
+
+describe("RETUR 2 — hjelpeteksten (?-ikonet) beskriver Oppsett og «Arbeider 1, 2 …»", () => {
+  it("🔴 ?-ikonet på rapportsiden viser eksportvalgene", () => {
+    render(<TimerRapportSide />);
+    fireEvent.click(screen.getByTitle("hjelp.tittel"));
+    expect(document.querySelector("[data-hjelp='oppsett']")?.textContent).toBe("firma.timer.rapport.hjelp.oppsett");
+    expect(document.querySelector("[data-hjelp='ansattSomNummer']")?.textContent).toBe("firma.timer.rapport.hjelp.ansattSomNummer");
+    expect(document.querySelector("[data-hjelp='uattesterte']")).not.toBeNull();
+  });
+
+  it("🔴 nb/en: teksten nevner valgene med samme navn som knappene (plassholdere, ikke hardkodet)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    for (const sprak of ["nb", "en", "sv", "de"]) {
+      const d = JSON.parse(readFileSync(join(__dirname, `../../../../packages/shared/src/i18n/${sprak}.json`), "utf8")) as Record<string, string>;
+      for (const ph of ["{{ekstern}}", "{{poster}}", "{{detteFaktureres}}", "{{dagbilag}}", "{{linjer}}"]) expect(d["firma.timer.rapport.hjelp.oppsett"]).toContain(ph);
+      for (const ph of ["{{valg}}", "{{detaljer}}"]) expect(d["firma.timer.rapport.hjelp.ansattSomNummer"]).toContain(ph);
+    }
+  });
+});
