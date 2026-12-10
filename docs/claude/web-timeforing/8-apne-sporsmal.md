@@ -15,6 +15,7 @@ B100 (dagvelger også i dagskort-modus) står i § 4.19 D, med bilde. Åpen 2026
 B103 og B107 (§ 4.21 D) er åpne; B105, B106 og B108 er avgjort av punkt 1–6 (endelig vedtak 2026-11-30, malen er kortene A og B).
 B101–B102 (månedsoversikt i attesteringen) står i § 4.20 D, med bilde. Åpne 2026-11-30.
 **B125** (ukelinja i attesteringslista) er besvart med ja 2026-12-06 (§ 8.31). **B126** (én rad pr. dag i attesteringslista) står i § 8.32 under, med bilder. Åpen.
+**B127–B128** (fakturagrunnlag som kunden forstår: én linje pr. jobb, ansatt på linja) står i § 8.33, med bilde. 🔵 Forslag, åpne.
 B88 (sperren mellom to kort attestanten selv kan rette) er besvart med ja 2026-11-24 (§ 8.30).
 B89–B91 (telefonen og GPS-veien) er besvart 2026-11-24 med ja, ja for alle fem regler og ja ([mobil-timeforing-plan.md § 5](../mobil-timeforing-plan.md)).
 **B92–B98 og B111–B118 er besvart 2026-12-02** i [mobil-timeforing-plan.md](../mobil-timeforing-plan.md) (§ 5, § 9.4, § 10). Det som gjelder web: B92 ja (aktivitet i kortets hode, dagens hode summerer kortene), B93 ja (attestert linje stengt; bygget i `20ebb14f`, § 3.1.12), B97 som i dag (uten prosjekt bare i dagskort-modus; «B97 og B111, vi kan beholde slik det nå er på server, ingen endring»), B116 nei (ingen sammenslåing i dagskort), B117 ja og B118 (attestering pr. dag; retting i BACKLOG). B113 ja gjelder telefonen (posisjon i bakgrunnen i nytt app-bygg). B120 A og B121 A gjelder telefonen (lesevindu på attestert linje; én sumlinje i dagens hode som web, [mobil-timeforing-plan.md § 11](../mobil-timeforing-plan.md)). **Åpen: B119** (prod-appen uten OTA til prodbygget, telefonen). Neste nummer er B122.
@@ -185,3 +186,87 @@ oversiktsrader» er av.
 | **Forsvinner** | (1) Jobbradene står ikke lenger åpne under dager med flere kort. De vises når dagen åpnes. (2) Med «Bare oversiktsrader» av vises linjene ikke lenger under alle dager samtidig, bare under dagen som er åpnet. Valget bestemmer da bare hva en åpnet dag viser. Ingenting annet forsvinner. |
 | **Svarer du nei** | Lista står som i dag. B125 (teksten «Uka så langt · … mangler» tas ut) gjelder uansett. |
 | **Anbefaling** | **Ja.** Lista blir 300 rader uansett hvordan dagene er ført, og avviket står på dagsraden også når dagen har flere kort. Det er det Kenneth sier er viktig ved attestering («det er å avdekke avvik», § 8.31). Punkt (2) under «Forsvinner» er det eneste som endrer et valg brukeren har i dag. Fabel anbefaler det, fordi «en rad pr dag» ellers ikke holder når valget er av. Ingen kode er bestilt. |
+
+### 8.33 B127–B128 — fakturagrunnlag som kunden forstår (🔵 forslag, åpen)
+
+**Kenneth 2026-12-10, ordrett:** «svært ugunstig å legge maskinrad på egen linje, da må man virkelig konsentrere seg for å
+skille jobb på samme dag for samme arbeider.» · «dette må forbedres kraftig for at kunden skal forstå hva han betaler for»
+
+**Målt mot develop @ `b9716bf3`** (lest, ikke kjørt). `RP` = `apps/web/src/app/dashbord/firma/timer/rapport/page.tsx`,
+`DR` = `packages/shared/src/utils/timerDetaljRader.ts`, `PDF` = `packages/pdf/src/timer-rapport.ts`,
+`XL` = `apps/web/src/lib/timer-rapport-eksport.ts`.
+
+- **Malen.** «Fakturagrunnlag» er en innebygd mal (`RP` `byggInnebygde`, `innebygd:faktura`): PDF, liggende, mottaker
+  ekstern, gruppert pr. prosjekt. Kolonnene er dato, prosjekt, type, betegnelse, aktivitet, timer, maskintimer, antall,
+  beløp, mengde, enhet og beskrivelse. **Ansatt er tatt ut med vilje**: kommentaren i `RP` viser til Kenneth 2026-09-01
+  («personen skal ofte ikke vises på fakturaen»). PDF-ens Sammendrag viser likevel ansattnavn, totalt timer, sedler og
+  sist registrert også for ekstern mottaker (`PDF` `sammendragTabell`).
+- **Radene.** `DR` `byggDetaljRader` lager én rad pr. timelinje, pr. maskin, pr. tillegg og pr. utlegg. Overtid er en egen
+  timelinje med sin lønnsart. Raden bærer ansatt, underprosjekt, byggeplass, aktivitet, lønnsart, fra–til, timer,
+  maskintimer, antall og beløp (`DR` `DetaljRad`), så alle dataene for en jobblinje finnes allerede.
+- **Maskin på egen linje.** En maskin som er koblet til en timerad, foldes inn på timeraden bare når maskinens
+  `utleieEnhet` er «time» (`DR` `foldMaskiner`, Kenneths regel 2026-09-01, [maskin.md](../maskin.md) § faktureringsenheten).
+  Med «doegn» eller tom enhet står den på egen, innrykket linje under timeraden. At Volvo EC220E står på egen linje i
+  Kenneths data, tyder på at den ikke har `utleieEnhet` «time» på test. Det er ikke målt i databasen.
+- **Jobben finnes i dataene, men ikke i rapporten.** Timer-, tillegg- og utleggsradene har `kortId` (jobben/prosjektkortet,
+  `packages/db-timer/prisma/schema.prisma` `SheetTimer`, `SheetTillegg`, `SheetUtlegg`), og maskinen følger timeraden
+  (`SheetMachine.sheetTimerId`). Rapporten leser ikke `kortId`.
+- **Summer.** PDF og Excel summerer timer, maskintimer, antall og beløp pr. gruppe og totalt (`PDF` `sum`). Det finnes ingen
+  sum pr. lønnsart, pr. maskin eller pr. tillegg: «Timer» blander timelønn og overtid.
+- **Excel.** Arkene er Sammendrag, Etter prosjekt, Etter dag og Detaljer, i den rekkefølgen (`XL`, `addWorksheet`). Ingen
+  aktiv fane settes, så Excel åpner på Sammendrag.
+- **Priser.** `prisMotKunde` finnes på lønnsart, aktivitet og tillegg (`packages/db-timer/prisma/schema.prisma`) og
+  `utleieprisPerTime`/`utleieprisPerDogn` på maskinen (`packages/db-maskin/prisma/schema.prisma`). Rapporten bruker dem ikke.
+
+![B127 — fakturagrunnlaget i dag og tre forslag](../skisser-web-timeforing/b127-fakturagrunnlag.png)
+
+Kilde: `skisser-web-timeforing/skisser-b127.html`. Skissen er tegnet etter koden og er ikke et skjermbilde. Navn,
+prosjekt, maskin og overtidsmat er fra Kenneths testdata ifølge ordren; timer for timelønn og overtid, klokkeslett og
+aktivitet er eksempler.
+
+**Tre forslag:**
+
+| | A — én linje pr. jobb (anbefalt) | B — sammendrag + dagbilag | C — dagens rader, ryddet |
+|---|---|---|---|
+| **Linje** | Én pr. ansatt, dag og jobb (`kortId`). Overtid, maskin, tillegg og utlegg er kolonner på linja | Én setning pr. ansatt og jobb i en blokk pr. dag | Én pr. post som i dag |
+| **Gruppering** | Prosjekt → underprosjekt; linjene sortert på dato og ansatt | Prosjekt → dag | Prosjekt → dag → ansatt |
+| **Summer** | «Dette faktureres» øverst: timer pr. lønnsart, maskintimer pr. maskin, tillegg pr. type, utlegg i kr. Sum-rad pr. gruppe | Som A, på side 1 | Sum pr. kategori nederst |
+| **Excel åpner på** | «Fakturagrunnlag» (jobblinjene, tall som tall) | Som A (setninger kan ikke summeres) | «Detaljer» |
+| **Endring** | Rapporten leser `kortId`; ny radbygger ved siden av `byggDetaljRader`. Ingen migrering | Som A, pluss egen PDF-form | Bare gruppering og kolonner |
+
+**Kolonner, forslag A:**
+
+| | Fakturagrunnlag | Full eksport |
+|---|---|---|
+| Dato, ansatt (B128), underprosjekt, aktivitet, fra–til | Ja (underprosjekt bare når det finnes) | Ja, som i dag |
+| Timer pr. lønnsart (for eksempel Timelønn, OT 50 %) | Én kolonne pr. lønnsart som er brukt i perioden | Nei: én rad pr. timelinje med Betegnelse og Timer, som i dag |
+| Maskin | Én kolonne pr. maskin som er brukt i perioden (timer); døgnmaskin uten timerad på egen linje | Nei: egen rad, som i dag |
+| Tillegg | Én kolonne pr. tillegg (antall) | Nei: egen rad, som i dag |
+| Utlegg | Én kolonne, beløp i kr | Nei: egen rad, som i dag |
+| Beskrivelse | Ja | Ja |
+| Reise-sporet, ansattnr, status, kilder | Nei | Ja (intern), som i dag |
+
+Full eksport endres ikke: den er én rad pr. post, til kontroll og import. Excel-boken for Fakturagrunnlag får arkene
+«Fakturagrunnlag» (åpen) og «Detaljer»; Sammendrag, Etter prosjekt og Etter dag (tall pr. ansatt) tas ut av denne malen.
+
+**Ikke med:** kroner. Prisene finnes, men gjelder firmaets prisliste og ikke nødvendigvis avtalen med kunden. Fabel
+foreslår ikke beløp i denne runden.
+
+**B127: Skal fakturagrunnlaget ha én linje pr. ansatt, dag og jobb, med overtid, maskin, tillegg og utlegg som kolonner (A)?**
+
+| | |
+|---|---|
+| **I dag** | Fire linjer pr. dag for én arbeider i Kenneths data (timelønn, maskin, overtid, tillegg), uten navn på linjene. Ingen sum pr. lønnsart eller maskin. Excel åpner på Sammendrag. |
+| **Svarer du ja (A)** | Én linje pr. jobb: 04.12 og 08.12 blir to linjer. To jobber samme dag for samme arbeider blir to linjer, aldri slått sammen. «Dette faktureres» øverst. Excel åpner på «Fakturagrunnlag». |
+| **Forsvinner** | Fakturagrunnlagets Sammendrag (timer og sedler pr. ansatt) og arkene Etter prosjekt og Etter dag i denne malen. De står i Full eksport og Lønnsgrunnlag. |
+| **Svarer du B eller C** | B: samme tall som A, men dagbilag i setninger (blir lange med mange arbeidere). C: dagens rader med navn og sum pr. kategori, fortsatt fire linjer pr. dag. |
+| **Anbefaling** | **A.** Den svarer på begge Kenneths setninger: maskinen står på jobbens linje, og kunden ser hva han betaler for i «Dette faktureres». Dataene finnes, ingen migrering. |
+
+**B128: Skal ansatt stå på linja i fakturagrunnlaget?**
+
+| | |
+|---|---|
+| **I dag** | Ansatt er tatt ut av kolonnene (Kenneth 2026-09-01, «personen skal ofte ikke vises på fakturaen»), men står i PDF-ens Sammendrag. |
+| **Svarer du ja** | Navnet står på linja som standard. Malen får valget «Vis ansatt som Arbeider 1, 2 …», så jobbene kan skilles uten navn. |
+| **Svarer du nei** | Ingen navn og ingen nummer. To arbeidere med jobb samme dag på samme prosjekt kan ikke skilles på linja. |
+| **Anbefaling** | **Ja, med valget.** Uten noe som skiller personene, kan ikke kunden skille jobbene, som er det Kenneth peker på. |
