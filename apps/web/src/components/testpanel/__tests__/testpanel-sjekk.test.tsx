@@ -163,3 +163,44 @@ describe("4 — uten «SJEKK:» som før", () => {
     expect(sjekkNå(null)).toBeNull();
   });
 });
+
+describe("RETUR 1 2026-12-10 — V1–V3 og `side` valgfri", () => {
+  it("V1 (K1): åpent panel har ingen «Sjekk nå» i toppstripa — teksten står bare i boksen", async () => {
+    await vis(lagRunde({ pause: true, agentNaa: "SJEKK: Normen for lørdag" }));
+    expect(screen.getByTestId("testpanel-sjekk")).toBeTruthy();
+    expect(screen.queryByTestId("testpanel-sjekk-stripe")).toBeNull();
+  });
+
+  it("V2 (K2): bla tilbake til et ferdig steg med kontrollpunkter — listen vises", async () => {
+    const r = lagRunde({ logg: ["SJEKK: Overtid i uka"] });
+    const ferdig = { ...r.steg[0]!, status: "ferdig" as const, kenneth: { vurdering: "godkjent" as const, merknad: "", forbedring: "", tid: TID } };
+    const runde: Runde = {
+      ...r,
+      steg: [ferdig, { ...r.steg[0]!, nr: 2, hvaTestes: "Steg 2", kontrollpunkter: undefined, agentLogg: [] }],
+    };
+    await vis(runde);
+    expect(screen.queryByTestId("testpanel-kontrollpunkter")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Forrige steg" }));
+    expect(screen.getByTestId("testpanel-bla")).toBeTruthy();
+    const punkter = within(screen.getByTestId("testpanel-kontrollpunkter")).getAllByRole("listitem");
+    expect(punkter).toHaveLength(2);
+    expect(punkter[1]!.getAttribute("aria-current")).toBe("step");
+  });
+
+  it("V3 (K9): «SJEKK: <hva>» bare i agentNaa, tom agentLogg — punktet er uthevet", async () => {
+    await vis(lagRunde({ pause: true, agentNaa: "SJEKK: Overtid i uka", logg: [] }));
+    const punkter = within(screen.getByTestId("testpanel-kontrollpunkter")).getAllByRole("listitem");
+    expect(punkter[0]!.getAttribute("aria-current")).toBeNull();
+    expect(punkter[1]!.getAttribute("aria-current")).toBe("step");
+  });
+
+  it("runde med kontrollpunkter uten `side` kan leses, og vises uten «·»", async () => {
+    const r = lagRunde({ pause: true, agentNaa: "SJEKK: Normen for lørdag" });
+    r.steg[0]!.kontrollpunkter = [{ hva: "Normen for lørdag" }];
+    expect(rundeSchema.safeParse(r).success).toBe(true);
+    await vis(r);
+    const punkter = within(screen.getByTestId("testpanel-kontrollpunkter")).getAllByRole("listitem");
+    expect(punkter.map((p) => p.textContent)).toEqual(["Normen for lørdag"]);
+    expect(punkter[0]!.getAttribute("aria-current")).toBe("step");
+  });
+});

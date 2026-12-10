@@ -48,9 +48,9 @@ const agentLoggSchema = z.object({ tekst: z.string().min(1), tid: z.string().dat
 /**
  * Det Kenneth skal sjekke i steget, skrevet på forhånd av agenten (Kenneth 2026-12-10: «be agenten
  * stoppe opp og be meg sjekke der det skal kontrolleres og hva som kontrolleres»). `hva` = hva som
- * kontrolleres, `side` = hvor i appen. Valgfri.
+ * kontrolleres, `side` = hvor i appen (valgfri, så en rundefil uten `side` ikke avvises). Listen er valgfri.
  */
-const kontrollpunktSchema = z.object({ hva: z.string().min(1), side: z.string() });
+const kontrollpunktSchema = z.object({ hva: z.string().min(1), side: z.string().optional() });
 export type Kontrollpunkt = z.infer<typeof kontrollpunktSchema>;
 
 export const stegSchema = z
