@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach } from "vitest";
-import { render, cleanup } from "@testing-library/react";
+import { render, cleanup, act } from "@testing-library/react";
 import { useRef } from "react";
 import { KolonneVelger, beregnVelgerPlass } from "@/components/ui/KolonneVelger";
 
@@ -140,5 +140,59 @@ describe("beregnVelgerPlass — testpanelet dekker bunnen", () => {
     const panel = container.querySelector<HTMLElement>("[data-kolonnevelger]")!;
     // jsdom: knappen står på 0–0, så velgeren åpner nedover fra 8 px.
     expect(parseFloat(panel.style.maxHeight)).toBe(768 - 260 - 0 - 16);
+  });
+});
+
+/**
+ * GATE-RETUR K4/K5: plassen regnes på nytt når siden rulles og når vinduet endrer størrelse, så velgeren
+ * følger knappen og aldri faller utenfor (Kenneth 2026-12-10: «en del av valgene skjult nederst»).
+ */
+describe("KolonneVelger — ny måling ved rulling og endret vindu (K4/K5)", () => {
+  afterEach(() => cleanup());
+  const grupper = [{ id: "g", navn: "G", felter: [{ id: "k", navn: "K" }] }];
+  let rect = { top: 100, bottom: 130, left: 300, right: 400, width: 100, height: 30 };
+
+  function Side() {
+    const knapp = useRef<HTMLButtonElement>(null);
+    return (
+      <div>
+        <button
+          ref={(el) => {
+            (knapp as { current: HTMLButtonElement | null }).current = el;
+            if (el) el.getBoundingClientRect = () => ({ ...rect, x: rect.left, y: rect.top, toJSON: () => ({}) }) as DOMRect;
+          }}
+        >
+          Velg parameter
+        </button>
+        <KolonneVelger apen onLukk={() => {}} aktive={new Set()} onToggle={() => {}} grupper={grupper}
+          sokPlaceholder="Søk" nullstillTekst="Nullstill" okTekst="OK" anker={knapp} />
+      </div>
+    );
+  }
+  const panel = (c: HTMLElement) => c.querySelector<HTMLElement>("[data-kolonnevelger]")!;
+
+  it("🔴 rulling: knappen flytter seg, panelet følger (K4)", () => {
+    Object.defineProperty(window, "innerHeight", { value: 768, configurable: true });
+    rect = { top: 100, bottom: 130, left: 300, right: 400, width: 100, height: 30 };
+    const { container } = render(<Side />);
+    expect(panel(container).style.top).toBe("138px");
+    rect = { ...rect, top: 40, bottom: 70 };
+    act(() => {
+      document.body.dispatchEvent(new Event("scroll"));
+    });
+    expect(panel(container).style.top).toBe("78px");
+    expect(parseFloat(panel(container).style.maxHeight)).toBe(768 - 70 - 16);
+  });
+
+  it("🔴 endret vindusstørrelse: høyden regnes fra det nye vinduet (K5)", () => {
+    Object.defineProperty(window, "innerHeight", { value: 768, configurable: true });
+    rect = { top: 100, bottom: 130, left: 300, right: 400, width: 100, height: 30 };
+    const { container } = render(<Side />);
+    expect(parseFloat(panel(container).style.maxHeight)).toBe(768 - 130 - 16);
+    Object.defineProperty(window, "innerHeight", { value: 500, configurable: true });
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect(parseFloat(panel(container).style.maxHeight)).toBe(500 - 130 - 16);
   });
 });

@@ -3188,3 +3188,29 @@ describe("RETUR 2 — prosjektnumrene er valgfrie kolonner i attesteringen", () 
     expect(container.textContent).not.toMatch(/1001|BH-9|SD-1/);
   });
 });
+
+/**
+ * GATE-RETUR K8 (Kenneth 2026-12-10: «når velg parameter benyttes. da er en del av valgene skjult nederst»).
+ * Attesteringens velger står ikke ved knappen i DOM-en; uten `anker` regnes den fra `parentElement`, som var
+ * selve feilen RETUR 4 rettet. Velgerens props fra tabellen rendres i den ekte `KolonneVelger`, og panelet
+ * skal stå rett under «Velg parameter»-knappen (rect mocket).
+ */
+describe("«Velg parameter» i attesteringen regnes fra knappen (anker, K8)", () => {
+  it("🔴 panelet står under knappens rect", async () => {
+    const { getByText } = vis([sedel()]);
+    const knapp = getByText("timer.attestering.tabell.velgParameter").closest("button")!;
+    knapp.getBoundingClientRect = () =>
+      ({ top: 200, bottom: 230, left: 120, right: 220, width: 100, height: 30, x: 120, y: 200, toJSON: () => ({}) }) as DOMRect;
+    Object.defineProperty(window, "innerHeight", { value: 900, configurable: true });
+    Object.defineProperty(window, "innerWidth", { value: 1280, configurable: true });
+    const { KolonneVelger: Ekte } = await vi.importActual<typeof import("@/components/ui/KolonneVelger")>(
+      "@/components/ui/KolonneVelger",
+    );
+    const props = h.velger.props as unknown as Parameters<typeof Ekte>[0];
+    const { container } = render(<div><Ekte {...props} apen /></div>);
+    const panel = container.querySelector<HTMLElement>("[data-kolonnevelger]")!;
+    expect(panel.getAttribute("data-kolonnevelger")).toBe("ned");
+    expect(panel.style.top).toBe("238px"); // knappens bunn 230 + marg 8
+    expect(panel.style.left).toBe("120px");
+  });
+});
