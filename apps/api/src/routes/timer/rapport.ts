@@ -170,10 +170,11 @@ export const rapportRouter = router({
   firmaPeriodeRapport: protectedProcedure
     // kunEksporterbare: eksport-veien (aggregat-arkene) setter den → time-summene
     // ekskluderer lønnsarter med skalEksporteres=false, så aggregatet matcher
-    // detalj-arkene (ingen «to sannheter»). SKJERMEN kaller uten flagget = alle
-    // timer (attestering/oversikt trenger å se alt). Ordren gjelder eksporter.
-    // taMedUattesterte (ordre (31)) virker bare sammen med kunEksporterbare: eksport-
-    // veiens aggregat bruker SAMME radutvalg som detaljEksport. Skjermen er uendret.
+    // detalj-arkene (ingen «to sannheter»). taMedUattesterte (ordre (31)) virker bare
+    // sammen med kunEksporterbare: aggregatet bruker SAMME radutvalg som detaljEksport.
+    // Skjerm = eksport (Kenneth 2026-12-10): rapportsiden kaller også med flaggene, så
+    // skjermen og eksporten viser det samme. Uten flagg = alle sedler (rapportsidens
+    // statuskort, som teller det som venter).
     .input(periodeSchema.extend({ kunEksporterbare: z.boolean().optional(), ...eksportUtvalgSchema }))
     .query(async ({ ctx, input }) => {
       if (!ctx.userId) throw new TRPCError({ code: "UNAUTHORIZED" });
@@ -395,9 +396,13 @@ export const rapportRouter = router({
       }));
 
       ansatte.sort((a, b) => b.totalTimer - a.totalTimer);
+      // Skjerm = eksport (Kenneth 2026-12-10: «det som vises i vinduet -> skal med i eksport»): med
+      // utvalget på står bare ansatte som har rader i utvalget, så skjermens tabell og eksportens
+      // Sammendrag er like og «ingen rader» betyr tomt også her.
+      const ansatteIUtvalget = input.kunEksporterbare ? ansatte.filter((a) => a.antallSedler > 0) : ansatte;
 
       return {
-        ansatte,
+        ansatte: ansatteIUtvalget,
         prosjekter: prosjekter.map((p) => ({
           id: p.id,
           navn: p.name,

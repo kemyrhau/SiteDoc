@@ -148,3 +148,15 @@ describe("H3 — Excel med «Ta med uattesterte»: alle arkene får rader", () =
     });
   });
 });
+
+describe("Skjerm = eksport (Kenneth 2026-12-10): utvalget bestemmer hvilke ansatte som står", () => {
+  it("🔴 uten kryss: en ansatt med bare uattesterte sedler står ikke i utvalget (skjermen viser «ingen rader»)", async () => {
+    const agg = await rapport().firmaPeriodeRapport({ ...periode, kunEksporterbare: true });
+    expect(agg.ansatte.find((x) => x.userId === USER)).toBeUndefined();
+  });
+  it("statuskortene (spørring uten utvalg) teller fortsatt sedlene som venter", async () => {
+    const agg = await rapport().firmaPeriodeRapport(periode);
+    expect(agg.ansatte.find((x) => x.userId === USER)).toBeDefined();
+    expect(agg.statusFordeling.sent + agg.statusFordeling.kladd).toBeGreaterThan(0);
+  });
+});
