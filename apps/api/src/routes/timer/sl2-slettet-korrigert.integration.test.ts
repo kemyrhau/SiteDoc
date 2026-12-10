@@ -275,8 +275,9 @@ describe("SL2 test 1 — returnert dag som ikke er sendt på nytt, og dag der al
       ["slettet", "tillegg"],
       ["slettet", "utlegg"],
     ]);
+    // Kenneth 2026-12-10: «det holder med prosjektnavnet» — prosjektet er bare navnet, uten SD-nummer.
     const utlegg = d.hendelser.find((h) => h.linjetype === "utlegg")!;
-    expect(utlegg).toMatchObject({ navn: "Parkering", belop: 80, kommentar: "Parkering Narvik", prosjekt: "SL2-1 SL2 SL2-1", avNavn: "Ola Arbeider", avEier: true, dagenVarReturnert: true });
+    expect(utlegg).toMatchObject({ navn: "Parkering", belop: 80, kommentar: "Parkering Narvik", prosjekt: "SL2 SL2-1", avNavn: "Ola Arbeider", avEier: true, dagenVarReturnert: true });
     const maskin = d.hendelser.find((h) => h.linjetype === "maskin")!;
     expect(maskin).toMatchObject({ navn: "Graver", timer: 2 });
   });

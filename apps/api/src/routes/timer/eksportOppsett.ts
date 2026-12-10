@@ -61,7 +61,8 @@ const KOLONNE_KEYS = [
   "beskrivelse", "status",
 ] as const;
 
-const configSchema = z.object({
+// Eksportert for testen (RETUR 3 M16): de nye nøklene godtas, og en gammel mal leses fortsatt.
+export const configSchema = z.object({
   radTyper: z.array(z.enum(["timer", "maskin", "tillegg", "utlegg"])).min(1),
   format: z.enum(["xlsx", "pdf"]),
   mottaker: z.enum(["intern", "ekstern"]).optional(),

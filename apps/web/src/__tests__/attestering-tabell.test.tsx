@@ -73,6 +73,7 @@ vi.mock("@/components/SignertBilde", () => ({
 import { TIMER_TABELL_KOL, TIMER_TABELL_KOL_KEYS } from "@sitedoc/shared";
 import { AttesteringTabell } from "@/components/attestering/AttesteringTabell";
 import { byggAttesteringModell, filtrerModell, jobbStatus, AVVIK_FILTER, type AttDeps, type AttSedel, type AttTimer } from "@/components/attestering/attestering-tabell";
+import { DagKort } from "@/components/attestering/Ukeoversikt";
 import { statusTekst } from "@/components/attestering/StatusIkon";
 
 const deps: AttDeps = {
@@ -1970,6 +1971,24 @@ describe("O13 — attesteringen etter vedtaksfila § Dagsvisningen pkt 2 og 3", 
       expect(celle(dagsrad(container), "prosjektnummer")?.textContent ?? "").toBe("");
       expect(jobber.map((j) => celle(j, "prosjektnummer")?.textContent ?? "")).toEqual(["1001", ""]);
     });
+
+    // RETUR 3 M13 (Kenneth 2026-12-10: «kan vi gjøre det valgfritt å vise prosjektnummer, eksternt/internt sd-»):
+    // hver av de tre cellene i oversiktsraden viser sitt eget felt — ikke et annet nummer.
+    it("RETUR 3 M13: Internt prosjektnr, Eksternt prosjektnr og SiteDoc-nr viser hvert sitt felt i dagsrad og jobbrad", () => {
+      medOppsett(["dato", "ansatt", "prosjekt", "prosjektnummer", "eksterntProsjektnr", "sitedocNr", "betegnelse", "timer"]);
+      const PA = { ...P, externalProjectNumber: "BH-9" };
+      const QB = { id: "pB", name: "Prosjekt B", internalProjectNumber: "2002", externalProjectNumber: "BH-8", projectNumber: "SD-2" };
+      const en = vis([sedel({ timer: [timer("t1", { project: PA })] })]);
+      const dag = dagsrad(en.container);
+      expect(["prosjektnummer", "eksterntProsjektnr", "sitedocNr"].map((k) => celle(dag, k)?.textContent)).toEqual(["1001", "BH-9", "SD-1"]);
+      cleanup();
+      const to = vis([sedel({ timer: [timer("t1", { project: PA }), timer("t2", { projectId: "pB", project: QB, kortId: "kB" })] })]);
+      const jobber = Array.from(to.container.querySelectorAll<HTMLElement>('[data-rad="jobb"]'));
+      expect(jobber.map((j) => ["prosjektnummer", "eksterntProsjektnr", "sitedocNr"].map((k) => celle(j, k)?.textContent))).toEqual([
+        ["1001", "BH-9", "SD-1"],
+        ["2002", "BH-8", "SD-2"],
+      ]);
+    });
   });
 
   it("R4 — «Etter prosjekt» får samme navnefelt og Reise/Overtid", () => {
@@ -3148,5 +3167,24 @@ describe("RETUR 2 — prosjektnumrene er valgfrie kolonner i attesteringen", () 
     expect(container.textContent).toContain("1001");
     expect(container.textContent).not.toContain("SD-1");
     expect(container.textContent).not.toContain("BH-9");
+  });
+
+  // RETUR 3 M14 (Kenneth 2026-12-10: «det holder med prosjektnavnet»): registreringspanelets tittel.
+  it("RETUR 3 M14: registreringspanelets tittel er bare prosjektnavnet", () => {
+    const { container } = vis([medNumre()]);
+    fireEvent.click(dagsrad(container));
+    const panel = container.querySelector("[data-registrering]") as HTMLElement;
+    // Hodet: «p.font-semibold > span.truncate» bærer `tittelTekst(kort)`.
+    const tittel = panel.querySelector("p.font-semibold > span.truncate");
+    expect(tittel?.textContent).toBe("Prosjekt A");
+    expect(panel.textContent).not.toMatch(/1001 Prosjekt A|BH-9|SD-1/);
+  });
+
+  // RETUR 3 M15 (Kenneth 2026-12-10: «det holder med prosjektnavnet»): hoverkortet i ukeoversikten.
+  it("RETUR 3 M15: ukeoversiktens dagkort viser bare prosjektnavnet", () => {
+    const dager = byggAttesteringModell([medNumre()], deps);
+    const { container } = render(<DagKort dager={dager} />);
+    expect(container.textContent).toContain("Prosjekt A");
+    expect(container.textContent).not.toMatch(/1001|BH-9|SD-1/);
   });
 });
