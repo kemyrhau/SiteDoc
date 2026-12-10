@@ -130,6 +130,10 @@ const teksterSchema = z.object({
   kolDato: z.string(),
   kolByggeplass: z.string(),
   kolUnderprosjekt: z.string(),
+  // RETUR 2: overskriftene for de tre valgfrie nummerkolonnene (valgfrie = eldre klient virker).
+  kolInterntProsjektnr: z.string().optional(),
+  kolEksterntProsjektnr: z.string().optional(),
+  kolSitedocNr: z.string().optional(),
   kolType: z.string(),
   kolBetegnelse: z.string(),
   kolAktivitet: z.string(),
@@ -188,7 +192,7 @@ export const rapportRouter = router({
           primaryOrganizationId: orgId,
           ...(input.prosjektId ? { id: input.prosjektId } : {}),
         },
-        select: { id: true, name: true, projectNumber: true, internalProjectNumber: true },
+        select: { id: true, name: true, projectNumber: true, internalProjectNumber: true, externalProjectNumber: true },
       });
       const prosjektIder = prosjekter.map((p) => p.id);
       const prosjektMap = new Map(prosjekter.map((p) => [p.id, p]));
@@ -370,11 +374,15 @@ export const rapportRouter = router({
               : pid === null
               ? (input.fravaerEtikett ?? FRAVAER_ETIKETT_STANDARD)
               : (prosjektMap.get(pid)?.name ?? "(ukjent)"),
-          // SD (prosjektNummer) beholdes for Excel-eksport (stabil, unik nøkkel
-          // til regnskap). Internt vises brukervendt. Beslutning 3 + terminologi.md.
-          prosjektNummer: pid === null ? null : (prosjektMap.get(pid)?.projectNumber ?? null),
+          // Prosjektets tre numre til arket «Etter prosjekt». De vises bare når brukerens mal har valgt
+          // kolonnene (Kenneth 2026-12-10: «kan vi gjøre det valgfritt å vise prosjektnummer,
+          // eksternt/internt sd-», «som en instilling pr bruker»). Erstatter «Beslutning 3»
+          // (SD-nummeret fast med som regnskapsnøkkel).
           internProsjektNummer:
             pid === null ? null : (prosjektMap.get(pid)?.internalProjectNumber ?? null),
+          eksternProsjektNummer:
+            pid === null ? null : (prosjektMap.get(pid)?.externalProjectNumber ?? null),
+          sitedocNummer: pid === null ? null : (prosjektMap.get(pid)?.projectNumber ?? null),
           timer,
           };
         }),
@@ -435,7 +443,7 @@ export const rapportRouter = router({
           primaryOrganizationId: orgId,
           ...(input.prosjektId ? { id: input.prosjektId } : {}),
         },
-        select: { id: true, name: true, projectNumber: true, internalProjectNumber: true },
+        select: { id: true, name: true, projectNumber: true, internalProjectNumber: true, externalProjectNumber: true },
       });
       const prosjektIder = prosjekter.map((p) => p.id);
       const prosjektMap = new Map(prosjekter.map((p) => [p.id, p]));
@@ -542,7 +550,7 @@ export const rapportRouter = router({
       if (ekstraIder.length > 0) {
         const ekstra = await prisma.project.findMany({
           where: { id: { in: ekstraIder } },
-          select: { id: true, name: true, projectNumber: true, internalProjectNumber: true },
+          select: { id: true, name: true, projectNumber: true, internalProjectNumber: true, externalProjectNumber: true },
         });
         for (const p of ekstra) prosjektMap.set(p.id, p);
       }
@@ -554,6 +562,16 @@ export const rapportRouter = router({
             ? (input.utenProsjektEtikett ?? UTEN_PROSJEKT_ETIKETT_STANDARD)
             : (input.fravaerEtikett ?? FRAVAER_ETIKETT_STANDARD)
           : (prosjektMap.get(id)?.name ?? "(ukjent)");
+      // RETUR 2 (Kenneth 2026-12-10: «kan vi gjøre det valgfritt å vise prosjektnummer, eksternt/internt sd-»):
+      // de tre numrene følger raden; kolonnene er av som standard og vises bare når malen velger dem.
+      const prosjektNumre = (id: string | null) => {
+        const p = id === null ? undefined : prosjektMap.get(id);
+        return {
+          internProsjektnr: p?.internalProjectNumber ?? null,
+          eksternProsjektnr: p?.externalProjectNumber ?? null,
+          sitedocNr: p?.projectNumber ?? null,
+        };
+      };
 
       // Maskin-navn (kryss-modul → db-maskin). Samme navn-form som dagskortet.
       // utleieEnhet ("time" | "doegn" | null) styrer om en nøstet maskin foldes
@@ -666,6 +684,7 @@ export const rapportRouter = router({
           ansatt: ansatt(s.userId),
           ansattnr: ansattnummerMap.get(s.userId) ?? null,
           prosjekt: prosjektNavn(r.projectId, r.erReise),
+          ...prosjektNumre(r.projectId),
           byggeplass: effektivByggeplass(s, r),
           underprosjekt: underprosjektNavn(r.externalCostObjectId),
           lonnsart: r.lonnsart?.navn ?? "(ukjent)",
@@ -723,6 +742,7 @@ export const rapportRouter = router({
         ansatt: ansatt(s.userId),
         ansattnr: ansattnummerMap.get(s.userId) ?? null,
         prosjekt: prosjektNavn(m.projectId),
+        ...prosjektNumre(m.projectId),
         byggeplass: effektivByggeplass(s, m),
         underprosjekt: underprosjektNavn(m.externalCostObjectId),
         navn: utstyrMap.get(m.vehicleId) ?? m.vehicleId,
@@ -768,6 +788,7 @@ export const rapportRouter = router({
           ansatt: ansatt(s.userId),
           ansattnr: ansattnummerMap.get(s.userId) ?? null,
           prosjekt: prosjektNavn(r.projectId),
+          ...prosjektNumre(r.projectId),
           byggeplass: effektivByggeplass(s, r),
           underprosjekt: underprosjektNavn(r.externalCostObjectId),
           ...(r.projectId === null
@@ -793,6 +814,7 @@ export const rapportRouter = router({
             // RETUR 4 R9: utlegg uten prosjekt står alltid på en reise uten prosjekt (server +
             // CHECK) — linjen heter «Uten prosjekt», aldri «Fravær», og arver ikke sedelens byggeplass.
             prosjekt: prosjektNavn(r.projectId, r.projectId === null),
+            ...prosjektNumre(r.projectId),
             byggeplass: r.projectId === null ? null : effektivByggeplass(s, r),
             underprosjekt: underprosjektNavn(r.externalCostObjectId),
             kategori: r.expenseCategory?.navn ?? "(ukjent)",
@@ -849,7 +871,10 @@ export const rapportRouter = router({
         kolonner: z
           .array(
             z.enum([
-              "dato", "ansatt", "ansattnr", "prosjekt", "byggeplass", "underprosjekt",
+              "dato", "ansatt", "ansattnr", "prosjekt",
+              // RETUR 2: de tre valgfrie nummerkolonnene (speiler PROSJEKTNUMMER_KOLONNER).
+              "prosjektnummer", "eksterntProsjektnr", "sitedocNr",
+              "byggeplass", "underprosjekt",
               "type", "betegnelse",
               // LAG 2 D2 — speiler TIMER_KOL_KEYS (@sitedoc/shared). PDF ignorerer
               // reise-nøkler den ikke rendrer; enumet må godta hele kol-settet så
@@ -914,6 +939,9 @@ export const rapportRouter = router({
           ansatt: r.ansatt,
           ansattnr: r.ansattnr,
           prosjekt: r.prosjekt,
+          internProsjektnr: r.internProsjektnr,
+          eksternProsjektnr: r.eksternProsjektnr,
+          sitedocNr: r.sitedocNr,
           byggeplass: r.byggeplass,
           underprosjekt: r.underprosjekt,
           betegnelse: r.betegnelse,

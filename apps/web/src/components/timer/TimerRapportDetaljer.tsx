@@ -123,6 +123,13 @@ export function TimerRapportDetaljer({
         return r.ansattnr ?? "";
       case "prosjekt":
         return r.prosjekt;
+      // RETUR 2: de tre valgfrie nummerkolonnene (av som standard, følger malens kolonnevalg).
+      case "prosjektnummer":
+        return r.internProsjektnr ?? "";
+      case "eksterntProsjektnr":
+        return r.eksternProsjektnr ?? "";
+      case "sitedocNr":
+        return r.sitedocNr ?? "";
       case "byggeplass":
         return r.byggeplass ?? "";
       case "underprosjekt":

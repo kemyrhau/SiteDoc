@@ -50,7 +50,7 @@ function timerLinje(id: string, fra: string, til: string, status: "venter" | "at
 
 function kortMed(statuser: ("venter" | "attestert")[]): AttKort {
   return {
-    nokkel: "s1:k1", sheetId: "s1", projectId: "p1", prosjektnummer: "P1", prosjekt: "Prosjekt 1",
+    nokkel: "s1:k1", sheetId: "s1", projectId: "p1", prosjektnummer: "P1", eksterntProsjektnr: "", sitedocNr: "", prosjekt: "Prosjekt 1",
     underprosjekt: null, byggeplass: null, reise: false,
     linjer: statuser.map((s, i) => timerLinje(`t${i}`, i === 0 ? "07:00" : "09:00", i === 0 ? "09:00" : "11:00", s)),
   };

@@ -9,6 +9,12 @@ import {
   TIMER_KOL_KEYS,
   TIMER_KOL_I18N,
   TIMER_KOL_BREDDE,
+  TIMER_KOL_KEYS_UTEN_PROSJEKTNUMMER,
+  PROSJEKTNUMMER_KOLONNER,
+  TIMER_TABELL_STANDARD,
+  TIMER_TABELL_KOL,
+  TIMER_TABELL_KOL_KEYS,
+  timerTabellVerdi,
   type DetaljEksportKilde,
 } from "./timerDetaljRader";
 
@@ -644,5 +650,57 @@ describe("T13 — byggeplass/underprosjekt på alle radtyper (B8)", () => {
     expect(TIMER_KOL_I18N.underprosjekt).toBe("kolUnderprosjekt");
     expect(TIMER_KOL_BREDDE.byggeplass.excel).toBeGreaterThan(0);
     expect(TIMER_KOL_BREDDE.underprosjekt.excel).toBeGreaterThan(0);
+  });
+});
+
+/**
+ * RETUR 2 fix/prosjektnr-uten-sd (Kenneth 2026-12-10: «kan vi gjøre det valgfritt å vise prosjektnummer,
+ * eksternt/internt sd-»). Tre valgfrie kolonner — av som standard, hver med sitt felt.
+ */
+describe("RETUR 2 — prosjektnumrene er valgfrie kolonner", () => {
+  const NUMRE = { internProsjektnr: " 1001 ", eksternProsjektnr: "BH-9", sitedocNr: "SD-20260101-0001" };
+  const NOKLER = ["prosjektnummer", "eksterntProsjektnr", "sitedocNr"] as const;
+
+  it("🔴 radene bærer de tre numrene (trimmet), også tillegg og utlegg", () => {
+    const rader = byggDetaljRader(
+      kilde({
+        timerader: [timerad(NUMRE)],
+        tillegg: [{ id: "a1", dato: "2026-08-11", ansatt: "Ola", ansattnr: "104", prosjekt: "Kai 12", tillegg: "Diett", antall: 1, kommentar: null, radstatus: "sent", ...NUMRE }],
+        utlegg: [{ id: "u1", dato: "2026-08-12", ansatt: "Kari", ansattnr: "117", prosjekt: "Kai 12", kategori: "Parkering", belop: 120, kommentar: null, seddelstatus: "sent", ...NUMRE }],
+      }),
+      ALLE_RADTYPER,
+    );
+    for (const r of rader) {
+      expect([r.internProsjektnr, r.eksternProsjektnr, r.sitedocNr]).toEqual(["1001", "BH-9", "SD-20260101-0001"]);
+    }
+  });
+
+  it("🔴 standard (dynamisk sett uten valg): ingen av de tre, selv når radene har numrene", () => {
+    const rader = byggDetaljRader(kilde({ timerader: [timerad(NUMRE)] }), ALLE_RADTYPER);
+    const k = losTimerKolonner(rader, "intern", null);
+    for (const n of NOKLER) expect(k).not.toContain(n);
+    expect(TIMER_KOL_KEYS_UTEN_PROSJEKTNUMMER).not.toEqual(expect.arrayContaining([...NOKLER].slice(0, 1)));
+    for (const n of NOKLER) expect(TIMER_TABELL_STANDARD).not.toContain(n);
+  });
+
+  it("🔴 valgt: kolonnene står i brukerens rekkefølge, med navnene Internt/Eksternt prosjektnr og SiteDoc-nr", () => {
+    const rader = byggDetaljRader(kilde({ timerader: [timerad(NUMRE)] }), ALLE_RADTYPER);
+    expect(losTimerKolonner(rader, "intern", ["dato", "sitedocNr", "prosjektnummer", "eksterntProsjektnr"])).toEqual(
+      ["dato", "sitedocNr", "prosjektnummer", "eksterntProsjektnr"],
+    );
+    expect(NOKLER.map((k) => TIMER_KOL_I18N[k])).toEqual(["kolInterntProsjektnr", "kolEksterntProsjektnr", "kolSitedocNr"]);
+    expect([...PROSJEKTNUMMER_KOLONNER]).toEqual([...NOKLER]);
+  });
+
+  it("🔴 attesteringens celleverdi: hver kolonne viser sitt felt", () => {
+    const l = { prosjektnummer: "1001", eksterntProsjektnr: "BH-9", sitedocNr: "SD-1", maskiner: [], varer: [] } as unknown as Parameters<typeof timerTabellVerdi>[1];
+    expect(timerTabellVerdi("prosjektnummer", l)).toBe("1001");
+    expect(timerTabellVerdi("eksterntProsjektnr", l)).toBe("BH-9");
+    expect(timerTabellVerdi("sitedocNr", l)).toBe("SD-1");
+  });
+
+  it("🔴 gammelt lagret oppsett: `prosjektnummer` er fortsatt en gyldig nøkkel og heter «Internt prosjektnr»", () => {
+    expect(TIMER_TABELL_KOL_KEYS).toContain("prosjektnummer");
+    expect(TIMER_TABELL_KOL.prosjektnummer.i18n).toBe("kolInterntProsjektnr");
   });
 });

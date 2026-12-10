@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { ChevronDown, ChevronRight, GripVertical, Search, X } from "lucide-react";
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy, arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { lesBunnDekket } from "@/hooks/useFlytendeListe";
 
 /**
  * Delt kolonnevelger-panel. PRESENTASJON — ingen persistens. Tre flater wirer den til
@@ -18,6 +19,44 @@ import { CSS } from "@dnd-kit/utilities";
  *    settes her, ikke bare i tabellhodet); tilgjengelige kolonner ligger under som
  *    avhukinger. Låste kolonner (f.eks. Dato) kan flyttes, men ikke fjernes.
  */
+
+/** Panelets bredde i px (som `w-[340px]`). */
+const VELGER_BREDDE = 340;
+/** Luft mot knappen og mot vinduskanten. */
+const VELGER_MARG = 8;
+
+export type VelgerPlass = {
+  left: number;
+  /** Satt når panelet åpner nedover: avstand fra vinduets topp. */
+  top?: number;
+  /** Satt når panelet åpner oppover: avstand fra vinduets bunn. */
+  bottom?: number;
+  maxHeight: number;
+  retning: "ned" | "opp";
+};
+
+/**
+ * RETUR 4 (Kenneth 2026-12-10: «når velg parameter benyttes. da er en del av valgene skjult nederst»):
+ * hvor panelet står i vinduet, regnet fra knappen (`anker`). Høyden er plassen som er igjen under
+ * knappen; er det mer plass over, åpner panelet oppover. Lista ruller inne i panelet. Panelet holdes
+ * innenfor vinduet sidelengs.
+ */
+export function beregnVelgerPlass(
+  anker: { top: number; bottom: number; left: number },
+  /** `bunnDekket`: px nederst i vinduet som er dekket (testpanelet, `--sitedoc-bunn-dekket`); 0 = ingen. */
+  vindu: { bredde: number; hoyde: number; bunnDekket?: number },
+  bredde = VELGER_BREDDE,
+  marg = VELGER_MARG,
+): VelgerPlass {
+  const left = Math.max(marg, Math.min(anker.left, vindu.bredde - bredde - marg));
+  // Testpanelet (runde 55/56): plassen under knappen slutter der panelet begynner.
+  const under = vindu.hoyde - (vindu.bunnDekket ?? 0) - anker.bottom - 2 * marg;
+  const over = anker.top - 2 * marg;
+  if (over > under) {
+    return { left, bottom: vindu.hoyde - anker.top + marg, maxHeight: Math.max(0, over), retning: "opp" };
+  }
+  return { left, top: anker.bottom + marg, maxHeight: Math.max(0, under), retning: "ned" };
+}
 
 export interface KolonneVelgerFelt {
   id: string;
@@ -55,6 +94,11 @@ interface KolonneVelgerProps {
   flyttTekst?: (navn: string) => string;
   /** aria-label for fjern-knappen i sorterbar modus (via t()). Standard: «Fjern {navn}». */
   fjernTekst?: (navn: string) => string;
+  /**
+   * Knappen panelet hører til. Mangler den, er forelderen ankeret — velgeren står da i en
+   * `relative`-boks sammen med knappen (rapport, sjekklister, oppgaver).
+   */
+  anker?: RefObject<HTMLElement | null>;
 }
 
 function SorterbarRad({
@@ -103,7 +147,7 @@ function SorterbarRad({
 
 export function KolonneVelger({
   apen, onLukk, aktive, onToggle, grupper, sokPlaceholder, nullstillTekst, okTekst, sokIngenTekst,
-  sorterbar, rekkefolge, onRekkefolgeEndring, flyttTekst, fjernTekst,
+  sorterbar, rekkefolge, onRekkefolgeEndring, flyttTekst, fjernTekst, anker,
 }: KolonneVelgerProps) {
   const [sok, setSok] = useState("");
   const [apneGrupper, setApneGrupper] = useState<Set<string>>(new Set(grupper.map((g) => g.id)));
@@ -120,6 +164,29 @@ export function KolonneVelger({
     if (apen) document.addEventListener("mousedown", handleKlikk);
     return () => document.removeEventListener("mousedown", handleKlikk);
   }, [apen, onLukk]);
+
+  // RETUR 4: fast plassering i vinduet, regnet fra knappen — før uttegning, og på nytt ved
+  // rulling og endret vindusstørrelse. Uten måling (første tegning) er panelet usynlig.
+  const [plass, setPlass] = useState<VelgerPlass | null>(null);
+  useLayoutEffect(() => {
+    if (!apen) {
+      setPlass(null);
+      return;
+    }
+    const mal = () => {
+      const a = anker?.current ?? ref.current?.parentElement;
+      if (!a) return;
+      const r = a.getBoundingClientRect();
+      setPlass(beregnVelgerPlass(r, { bredde: window.innerWidth, hoyde: window.innerHeight, bunnDekket: lesBunnDekket() }));
+    };
+    mal();
+    window.addEventListener("resize", mal);
+    window.addEventListener("scroll", mal, true);
+    return () => {
+      window.removeEventListener("resize", mal);
+      window.removeEventListener("scroll", mal, true);
+    };
+  }, [apen, anker]);
 
   const alleFelter = useMemo(() => grupper.flatMap((g) => g.felter), [grupper]);
   const feltVedId = useMemo(() => new Map(alleFelter.map((f) => [f.id, f])), [alleFelter]);
@@ -149,7 +216,9 @@ export function KolonneVelger({
   return (
     <div
       ref={ref}
-      className="absolute left-0 top-full z-50 mt-1 flex max-h-[70vh] w-[340px] flex-col rounded-lg border border-gray-200 bg-white shadow-xl"
+      data-kolonnevelger={plass?.retning ?? ""}
+      style={velgerStil(plass)}
+      className="fixed z-50 flex w-[340px] flex-col rounded-lg border border-gray-200 bg-white shadow-xl"
     >
       <div className="p-2">
         <div className="relative">
@@ -216,6 +285,11 @@ export function KolonneVelger({
       </div>
     </div>
   );
+}
+
+function velgerStil(p: VelgerPlass | null): CSSProperties {
+  if (!p) return { visibility: "hidden", left: 0, top: 0 };
+  return { left: p.left, top: p.top, bottom: p.bottom, maxHeight: p.maxHeight };
 }
 
 function SorterbarInnhold({

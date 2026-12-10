@@ -16,6 +16,26 @@
 
 export type DetaljRadType = "timer" | "maskin" | "tillegg" | "utlegg";
 
+/**
+ * Prosjektets tre numre som valgfrie kolonner (RETUR 2 fix/prosjektnr-uten-sd, Kenneth 2026-12-10: «kan vi gjøre det valgfritt å vise prosjektnummer, eksternt/internt sd-», «som en instilling pr bruker»):
+ * firmaets interne (`internalProjectNumber`), byggherrens eksterne (`externalProjectNumber`) og
+ * SiteDoc-nummeret (`projectNumber`). Valgfrie i kilden, så en eldre API-respons gir null.
+ */
+export type ProsjektNumre = {
+  internProsjektnr?: string | null;
+  eksternProsjektnr?: string | null;
+  sitedocNr?: string | null;
+};
+
+/** Numrene som DetaljRad bærer dem (alltid satt, null når de mangler). */
+function numre(p: ProsjektNumre): Required<ProsjektNumre> {
+  return {
+    internProsjektnr: p.internProsjektnr?.trim() || null,
+    eksternProsjektnr: p.eksternProsjektnr?.trim() || null,
+    sitedocNr: p.sitedocNr?.trim() || null,
+  };
+}
+
 /** Maskin-rad slik detaljEksport bærer den (nøstet eller løs). */
 export type KildeMaskin = {
   id: string;
@@ -37,7 +57,7 @@ export type KildeMaskin = {
 
 /** Løs maskin (uten gyldig timerad, eller på ikke-eksporterbar timerad) — bærer
  *  egen identitet (dato/ansatt/prosjekt), i motsetning til den nøstede. */
-export type KildeLosMaskin = KildeMaskin & {
+export type KildeLosMaskin = KildeMaskin & ProsjektNumre & {
   dato: string;
   ansatt: string;
   ansattnr: string | null;
@@ -46,7 +66,7 @@ export type KildeLosMaskin = KildeMaskin & {
 
 /** Kilde = returstrukturen fra timer.rapport.detaljEksport. */
 export type DetaljEksportKilde = {
-  timerader: Array<{
+  timerader: Array<ProsjektNumre & {
     id: string;
     dato: string;
     ansatt: string;
@@ -81,7 +101,7 @@ export type DetaljEksportKilde = {
   }>;
   maskinUtenTimerad: KildeLosMaskin[];
   maskinIkkeEksporterbar: KildeLosMaskin[];
-  tillegg: Array<{
+  tillegg: Array<ProsjektNumre & {
     id: string;
     dato: string;
     ansatt: string;
@@ -94,7 +114,7 @@ export type DetaljEksportKilde = {
     byggeplass?: string | null;
     underprosjekt?: string | null;
   }>;
-  utlegg: Array<{
+  utlegg: Array<ProsjektNumre & {
     id: string;
     dato: string;
     ansatt: string;
@@ -131,6 +151,10 @@ export type DetaljRad = {
   ansatt: string;
   ansattnr: string | null;
   prosjekt: string;
+  /** RETUR 2: prosjektets tre numre (valgfrie kolonner). null når de mangler. */
+  internProsjektnr: string | null;
+  eksternProsjektnr: string | null;
+  sitedocNr: string | null;
   /** B8: effektiv byggeplass-navn (rad ?? sedel) · underprosjekt-navn. Alle radtyper. */
   byggeplass: string | null;
   underprosjekt: string | null;
@@ -206,7 +230,7 @@ export function byggDetaljRader(
 
   const maskinRad = (
     m: KildeMaskin,
-    id: { dato: string; ansatt: string; ansattnr: string | null; prosjekt: string },
+    id: { dato: string; ansatt: string; ansattnr: string | null; prosjekt: string } & ProsjektNumre,
     nivaa: 0 | 1,
     merke: MaskinMerke,
   ): DetaljRad => ({
@@ -216,6 +240,7 @@ export function byggDetaljRader(
     ansatt: id.ansatt,
     ansattnr: id.ansattnr,
     prosjekt: id.prosjekt,
+    ...numre(id),
     byggeplass: m.byggeplass ?? null,
     underprosjekt: m.underprosjekt ?? null,
     betegnelse: m.navn,
@@ -249,7 +274,7 @@ export function byggDetaljRader(
   // Timerader (+ nøstede maskiner). Behandles selv når «timer» er avvalgt, fordi
   // de nøstede maskinene kan trenges når «maskin» er valgt.
   for (const r of kilde.timerader) {
-    const ident = { dato: r.dato, ansatt: r.ansatt, ansattnr: r.ansattnr, prosjekt: r.prosjekt };
+    const ident = { dato: r.dato, ansatt: r.ansatt, ansattnr: r.ansattnr, prosjekt: r.prosjekt, ...numre(r) };
     const rader: DetaljRad[] = [];
     if (vil("timer")) {
       // Faktureringsenheten avgjør maskinlinjas skjebne (maskin.md § STYRENDE):
@@ -277,6 +302,7 @@ export function byggDetaljRader(
         ansatt: r.ansatt,
         ansattnr: r.ansattnr,
         prosjekt: r.prosjekt,
+        ...numre(r),
         byggeplass: r.byggeplass ?? null,
         underprosjekt: r.underprosjekt ?? null,
         betegnelse: r.lonnsart,
@@ -338,6 +364,7 @@ export function byggDetaljRader(
             ansatt: r.ansatt,
             ansattnr: r.ansattnr,
             prosjekt: r.prosjekt,
+            ...numre(r),
             byggeplass: r.byggeplass ?? null,
             underprosjekt: r.underprosjekt ?? null,
             betegnelse: r.tillegg,
@@ -384,6 +411,7 @@ export function byggDetaljRader(
             ansatt: r.ansatt,
             ansattnr: r.ansattnr,
             prosjekt: r.prosjekt,
+            ...numre(r),
             byggeplass: r.byggeplass ?? null,
             underprosjekt: r.underprosjekt ?? null,
             betegnelse: r.kategori,
@@ -533,9 +561,27 @@ export const TIMER_KOL_KEYS = [
   "normStatus",
   "beskrivelse",
   "status",
+  // RETUR 2 (fix/prosjektnr-uten-sd): prosjektets tre numre, valgfrie og av som standard.
+  // `prosjektnummer` er firmaets interne nummer (nøkkelen beholdt, så et lagret oppsett med
+  // den på gir «Internt prosjektnr»). Sist, så tabellens kanoniske rekkefølge er som før:
+  // `prosjektnummer` rett etter eksportnøklene (T40, WM69).
+  "prosjektnummer",
+  "eksterntProsjektnr",
+  "sitedocNr",
 ] as const;
 
 export type TimerKolKey = (typeof TIMER_KOL_KEYS)[number];
+
+/**
+ * RETUR 2: de tre valgfrie nummerkolonnene. Av som standard; brukeren slår dem på i kolonnevelgeren
+ * (attesteringen: lagret pr. bruker i `tabelloppsett`; rapporten: i malen, som alle kolonner der).
+ */
+export const PROSJEKTNUMMER_KOLONNER = ["prosjektnummer", "eksterntProsjektnr", "sitedocNr"] as const satisfies readonly TimerKolKey[];
+
+/** Alle kolonner unntatt de tre nummerkolonnene — de innebygde «alle kolonner»-malene tar dem ikke med automatisk. */
+export const TIMER_KOL_KEYS_UTEN_PROSJEKTNUMMER: readonly TimerKolKey[] = TIMER_KOL_KEYS.filter(
+  (k) => !(PROSJEKTNUMMER_KOLONNER as readonly string[]).includes(k),
+);
 
 /**
  * Strukturelt interne kolonner — aldri i en ekstern rapport (designlås 1, personvern).
@@ -559,6 +605,9 @@ export const TIMER_KOL_I18N: Record<TimerKolKey, string> = {
   ansatt: "kolAnsatt",
   ansattnr: "kolAnsattnr",
   prosjekt: "kolProsjekt",
+  prosjektnummer: "kolInterntProsjektnr",
+  eksterntProsjektnr: "kolEksterntProsjektnr",
+  sitedocNr: "kolSitedocNr",
   byggeplass: "kolByggeplass",
   underprosjekt: "kolUnderprosjekt",
   type: "kolType",
@@ -608,6 +657,9 @@ export const TIMER_KOL_BREDDE: Record<TimerKolKey, TimerKolBredde> = {
   ansatt: { min: 120, vekt: 2, excel: 22 },
   ansattnr: { min: 74, vekt: 0, excel: 10 },
   prosjekt: { min: 120, vekt: 2, excel: 22 },
+  prosjektnummer: { min: 90, vekt: 0, excel: 12 },
+  eksterntProsjektnr: { min: 90, vekt: 0, excel: 12 },
+  sitedocNr: { min: 120, vekt: 0, excel: 18 },
   byggeplass: { min: 110, vekt: 2, excel: 20 },
   underprosjekt: { min: 120, vekt: 2, excel: 22 },
   type: { min: 78, vekt: 0, excel: 10 },
@@ -647,7 +699,6 @@ export const TIMER_KOL_BREDDE: Record<TimerKolKey, TimerKolBredde> = {
  * et kolonnefilter (R8) og Avdeling kan slås på (R2).
  */
 export const TIMER_TABELL_NYE_KOL = [
-  "prosjektnummer",
   "avdeling",
   "pause",
   "maskin",
@@ -705,8 +756,10 @@ export const TIMER_TABELL_KOL: Record<TimerTabellKolKey, TimerTabellKolDef> = {
   dato: def(TIMER_KOL_I18N.dato),
   ansatt: def(TIMER_KOL_I18N.ansatt),
   ansattnr: def(TIMER_KOL_I18N.ansattnr),
-  prosjektnummer: def("kolProsjektnummer"),
   prosjekt: def(TIMER_KOL_I18N.prosjekt),
+  prosjektnummer: def(TIMER_KOL_I18N.prosjektnummer),
+  eksterntProsjektnr: def(TIMER_KOL_I18N.eksterntProsjektnr),
+  sitedocNr: def(TIMER_KOL_I18N.sitedocNr),
   avdeling: def("kolAvdeling"),
   byggeplass: def(TIMER_KOL_I18N.byggeplass),
   underprosjekt: def(TIMER_KOL_I18N.underprosjekt),
@@ -780,7 +833,6 @@ export const TIMER_TABELL_TILLAGT: { readonly ider: readonly TimerTabellKolKey[]
 /** Standardbredde pr. kolonne (R6): eksportens bredder + de nye nøklene. Dratt bredde vinner. */
 export const TIMER_TABELL_KOL_BREDDE: Record<TimerTabellKolKey, TimerKolBredde> = {
   ...TIMER_KOL_BREDDE,
-  prosjektnummer: { min: 90, vekt: 0, excel: 12 },
   avdeling: { min: 110, vekt: 1, excel: 18 },
   pause: { min: 64, vekt: 0, excel: 8 },
   maskin: { min: 140, vekt: 2, excel: 22 },
@@ -846,7 +898,11 @@ export interface TimerTabellLinje {
   dato: string;
   ansatt: string;
   ansattnr: string | null;
+  /** Firmaets interne prosjektnummer (kolonnen «Internt prosjektnr»). */
   prosjektnummer: string | null;
+  /** RETUR 2: byggherrens eksterne nummer og SiteDoc-nummeret (valgfrie kolonner). */
+  eksterntProsjektnr: string | null;
+  sitedocNr: string | null;
   prosjekt: string;
   avdeling: string | null;
   byggeplass: string | null;
@@ -913,6 +969,8 @@ export function timerTabellVerdi(
     case "ansatt": return l.ansatt;
     case "ansattnr": return l.ansattnr;
     case "prosjektnummer": return l.prosjektnummer;
+    case "eksterntProsjektnr": return l.eksterntProsjektnr;
+    case "sitedocNr": return l.sitedocNr;
     case "prosjekt": return l.prosjekt;
     case "avdeling": return l.avdeling;
     case "byggeplass": return l.byggeplass;

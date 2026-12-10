@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useTranslation } from "react-i18next";
@@ -8,6 +8,7 @@ import { Check, CornerUpLeft, RotateCcw, X, SlidersHorizontal, ExternalLink, Ale
 import { Button, Modal, Tooltip } from "@sitedoc/ui";
 import {
   TIMER_TABELL_KOL,
+  PROSJEKTNUMMER_KOLONNER,
   TIMER_TABELL_KOL_KEYS,
   TIMER_TABELL_STANDARD,
   TIMER_TABELL_TILLAGT,
@@ -127,7 +128,11 @@ const ATTESTERING_BREDDE: Partial<Record<TimerTabellKolKey, number>> = {
   ansatt: 104,
   // A2: Prosjekt erstatter Pr.nr. og Underprosjekt i standardoppsettet og får plassen deres (66 + 88).
   prosjekt: 154,
-  prosjektnummer: 66,
+  // RETUR 4 (målt med sidens font, 14 px + 16 px celleluft): «SD-20260101-0001» = 144 px, «2026-104» = 80 px,
+  // «BH-2026-0815» = 115 px. 66/66/140 kuttet numrene med «…».
+  prosjektnummer: 80,
+  eksterntProsjektnr: 116,
+  sitedocNr: 150,
   underprosjekt: 88,
   betegnelse: 74,
   // O15 pkt 6 (R11): «06:56–07:00» står helt (94 kuttet siste siffer). Bare attesteringen.
@@ -162,7 +167,7 @@ const MERKE_FARGE = { reise: "border-sky-300 bg-sky-50 text-sky-800", overtid: "
 const TALL_FARGE = { reise: "text-sky-700", overtid: "text-violet-700" } as const;
 
 /** Kolonner med kortere overskrift i hodet; full tittel ved hover. */
-const HODE_KORT: ReadonlySet<TimerTabellKolKey> = new Set<TimerTabellKolKey>(["prosjektnummer", "underprosjekt", "betegnelse", "maskintimer"]);
+const HODE_KORT: ReadonlySet<TimerTabellKolKey> = new Set<TimerTabellKolKey>(["prosjektnummer", "eksterntProsjektnr", "underprosjekt", "betegnelse", "maskintimer"]);
 
 interface Props {
   dager: AttDag[];
@@ -218,6 +223,7 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
   const { data: session } = useSession();
   const [bareOversikt, setBareOversikt] = useBareOversikt(session?.user?.id);
   const [visVelger, setVisVelger] = useState(false);
+  const velgerKnapp = useRef<HTMLButtonElement>(null);
   const [visUke, setVisUke] = useState(false);
   const [valgte, setValgte] = useState<Set<string>>(new Set());
   const [melding, setMelding] = useState<string | null>(null);
@@ -776,14 +782,24 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
   /** Kortets felt slik raden over viser dem — linja skriver dem ikke på nytt når de er like. */
   function kortVerdi(k: TimerTabellKolKey, kort: AttKort): string | null {
     if (k === "prosjektnummer") return kort.prosjektnummer;
+    if (k === "eksterntProsjektnr") return kort.eksterntProsjektnr;
+    if (k === "sitedocNr") return kort.sitedocNr;
     if (k === "prosjekt") return kort.prosjekt;
     if (k === "underprosjekt") return kort.underprosjekt ?? "";
     if (k === "byggeplass") return kort.byggeplass ?? "";
     return null;
   }
+  /**
+   * RETUR 2: de tre valgfrie nummerkolonnene viser jobbens nummer i jobbraden (og i dagsraden når dagen
+   * har én jobb); dagsraden med flere jobber står tom. Linja skriver dem ikke på nytt når de er like.
+   */
+  function nummerCelle(k: TimerTabellKolKey, kort: AttKort | null): string | undefined {
+    if (!(PROSJEKTNUMMER_KOLONNER as readonly string[]).includes(k)) return undefined;
+    return kort ? (kortVerdi(k, kort) ?? "") : "";
+  }
   function skjulPaaLinje(l: AttLinje, kort: AttKort): TimerTabellKolKey[] {
     const ut: TimerTabellKolKey[] = ["dato", "ansatt", "ansattnr"];
-    for (const k of ["prosjektnummer", "prosjekt", "underprosjekt", "byggeplass"] as const) {
+    for (const k of ["prosjektnummer", "eksterntProsjektnr", "sitedocNr", "prosjekt", "underprosjekt", "byggeplass"] as const) {
       const v = timerTabellVerdi(k, l.linje, 0);
       if ((v == null ? "" : String(v)) === kortVerdi(k, kort)) ut.push(k);
     }
@@ -1020,6 +1036,8 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
             celle: (k) => {
               const nc = nf.navnCelle(k, dag.ansatt);
               if (nc !== undefined) return nc;
+              const pn = nummerCelle(k, kort);
+              if (pn !== undefined) return pn;
               const ro = reiseOvertidCelle(k, sum.reise, overtid);
               if (ro !== undefined) return ro;
               switch (k) {
@@ -1075,6 +1093,8 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
         celle: (k) => {
           const nc = dagNf.navnCelle(k, dag.ansatt);
           if (nc !== undefined) return nc;
+          const pn = nummerCelle(k, enKort ?? null);
+          if (pn !== undefined) return pn;
           const ro = reiseOvertidCelle(k, dagSum.reise, dagOvertid);
           if (ro !== undefined) return ro;
           switch (k) {
@@ -1109,6 +1129,8 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
             celle: (k) => {
               const nc = nf.navnCelle(k, "");
               if (nc !== undefined) return nc;
+              const pn = nummerCelle(k, kort);
+              if (pn !== undefined) return pn;
               const ro = reiseOvertidCelle(k, sum.reise, overtid);
               if (ro !== undefined) return ro;
               if (k === "timer") return jobbTimer(sum, kort);
@@ -1171,7 +1193,7 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
       {/* Én verktøylinje (R17) */}
       <div className="flex flex-wrap items-center gap-2">
         {verktoy}
-        <button type="button" onClick={() => setVisVelger(true)} className="inline-flex items-center gap-1.5 rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">
+        <button ref={velgerKnapp} type="button" onClick={() => setVisVelger(true)} className="inline-flex items-center gap-1.5 rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">
           <SlidersHorizontal className="h-3.5 w-3.5" />
           {t("timer.attestering.tabell.velgParameter")}
         </button>
@@ -1263,6 +1285,8 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
         onRekkefolgeEndring={oppsett.handleRekkefolgeEndring}
         flyttTekst={(navn) => t("kolonne.flytt", { navn })}
         fjernTekst={(navn) => t("kolonne.fjern", { navn })}
+        // RETUR 4: velgeren står ikke ved knappen i DOM-en, så knappen er ankeret.
+        anker={velgerKnapp}
         sokPlaceholder={t("handling.sok")}
         nullstillTekst={t("timer.attestering.tabell.tilbakestillStandard")}
         okTekst={t("handling.ok")}

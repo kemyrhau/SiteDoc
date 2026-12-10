@@ -262,3 +262,44 @@ describe("byggTimerRapportHtml — tomme valgte kolonner skjules (TILLEGG 36)", 
     expect(h).toContain("ANSATTNR_HDR");
   });
 });
+
+/**
+ * RETUR 2 fix/prosjektnr-uten-sd (Kenneth 2026-12-10: «kan vi gjøre det valgfritt å vise prosjektnummer,
+ * eksternt/internt sd-»). De tre nummerkolonnene er av som standard; PDF-en viser dem bare når malen
+ * har valgt dem, og hver kolonne viser sitt felt.
+ */
+describe("byggTimerRapportHtml — prosjektnumrene er valgfrie kolonner (RETUR 2)", () => {
+  const overskrifter = (h: string): string[] => {
+    const tab = h.slice(h.lastIndexOf("<table"));
+    const thead = tab.match(/<thead>(.*?)<\/thead>/s)?.[1] ?? "";
+    return [...thead.matchAll(/<th[^>]*>(.*?)<\/th>/g)].map((m) => m[1] ?? "");
+  };
+  const medNumre: TimerRapportDetaljRad = { ...timerRad, internProsjektnr: "INT-77", eksternProsjektnr: "EXT-88", sitedocNr: "SD-20260101-0099" };
+  const t2: TimerRapportTekster = { ...tekster, kolInterntProsjektnr: "INT_HDR", kolEksterntProsjektnr: "EXT_HDR", kolSitedocNr: "SD_HDR" };
+  const lag = (valgteKolonner: string[]) =>
+    byggTimerRapportHtml(
+      { ...data("intern"), grupper: [{ overskrift: null, rader: [medNumre], subtotal: { timer: 7.5, maskintimer: null, antall: null, belop: null } }], valgteKolonner },
+      t2,
+    );
+
+  it("🔴 uten valg (standard): ingen av de tre, og ingen av numrene i dokumentet", () => {
+    const h = lag([]);
+    expect(overskrifter(h)).not.toEqual(expect.arrayContaining(["INT_HDR"]));
+    for (const x of ["INT_HDR", "EXT_HDR", "SD_HDR", "INT-77", "EXT-88", "SD-20260101-0099"]) expect(h).not.toContain(x);
+  });
+
+  it("🔴 valgt: hver kolonne har sin overskrift og sitt felt, i malens rekkefølge", () => {
+    const h = lag(["dato", "sitedocNr", "prosjektnummer", "eksterntProsjektnr", "timer"]);
+    expect(overskrifter(h)).toEqual(["Dato", "SD_HDR", "INT_HDR", "EXT_HDR", "Timer"]);
+    expect(h).toContain("INT-77");
+    expect(h).toContain("EXT-88");
+    expect(h).toContain("SD-20260101-0099");
+  });
+
+  it("bare én valgt: bare den kolonnen", () => {
+    const h = lag(["dato", "eksterntProsjektnr", "timer"]);
+    expect(overskrifter(h)).toEqual(["Dato", "EXT_HDR", "Timer"]);
+    expect(h).not.toContain("SD-20260101-0099");
+    expect(h).not.toContain("INT-77");
+  });
+});

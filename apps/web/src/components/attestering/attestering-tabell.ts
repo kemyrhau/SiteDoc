@@ -49,7 +49,9 @@ type Beriket = {
   attestertVed?: Date | string | null;
   attesteresAv?: "prosjektleder" | "lonnsansvarlig";
 };
-type MedProsjektnummer = { project?: (NonNullable<RadProsjekt> & { projectNumber?: string | null }) | null };
+type MedProsjektnummer = {
+  project?: (NonNullable<RadProsjekt> & { projectNumber?: string | null; externalProjectNumber?: string | null }) | null;
+};
 
 export type AttTimer = TimerRad & Beriket & MedProsjektnummer;
 export type AttMaskin = MaskinRad & Beriket & MedProsjektnummer & { utleieEnhet?: string | null; manglerTimerad?: boolean };
@@ -232,7 +234,11 @@ export interface AttKort {
   sheetId: string;
   /** Kortets prosjekt (K2: ett prosjekt pr. kort); null = fravær uten prosjekt. */
   projectId: string | null;
+  /** Firmaets interne nummer (kolonnen «Internt prosjektnr»). */
   prosjektnummer: string;
+  /** RETUR 2: byggherrens eksterne nummer og SiteDoc-nummeret (valgfrie kolonner, av som standard). */
+  eksterntProsjektnr: string;
+  sitedocNr: string;
   prosjekt: string;
   underprosjekt: string | null;
   byggeplass: string | null;
@@ -391,7 +397,11 @@ function byggDag(s: AttSedel, deps: AttDeps): AttDag {
     dato,
     ansatt,
     ansattnr,
+    // RETUR 2 (Kenneth 2026-12-10: «kan vi gjøre det valgfritt å vise prosjektnummer, eksternt/internt sd-»):
+    // tre valgfrie kolonner, av som standard, lagret pr. bruker i `tabelloppsett`.
     prosjektnummer: visProsjektnummer(prosjekt ?? null) || null,
+    eksterntProsjektnr: prosjekt?.externalProjectNumber?.trim() || null,
+    sitedocNr: prosjekt?.projectNumber?.trim() || null,
     prosjekt:
       prosjekt?.name ??
       (projectId === null
@@ -577,6 +587,8 @@ function byggDag(s: AttSedel, deps: AttDeps): AttDag {
       sheetId: s.id,
       projectId: linjer[0]!.projectId,
       prosjektnummer: forste.prosjektnummer ?? "",
+      eksterntProsjektnr: forste.eksterntProsjektnr ?? "",
+      sitedocNr: forste.sitedocNr ?? "",
       prosjekt: forste.prosjekt,
       underprosjekt: forste.underprosjekt,
       byggeplass: forste.byggeplass,
@@ -626,6 +638,8 @@ function tomLinje(id: string, type: TimerTabellLinje["type"], over: Partial<Time
     type,
     ansattnr: null,
     prosjektnummer: null,
+    eksterntProsjektnr: null,
+    sitedocNr: null,
     avdeling: null,
     byggeplass: null,
     underprosjekt: null,
@@ -821,7 +835,9 @@ export function lonnsartMerker(linjer: readonly AttLinje[], lonnsart: LonnsartOp
  * en del av navnefeltet. A2: Prosjekt-kolonnen er navnefeltets hjem i standardoppsettet; Pr.nr. og
  * Underprosjekt, valgt i «Velg parameter», står i feltet når de står ved siden av.
  */
-export const NAVNEFELT_KOLONNER: readonly TimerTabellKolKey[] = ["prosjekt", "prosjektnummer", "underprosjekt"];
+// RETUR 2 (Kenneth 2026-12-10: «kan vi gjøre det valgfritt å vise prosjektnummer, eksternt/internt sd-»): de tre
+// nummerkolonnene er ikke lenger i feltet — en bruker som slår dem på, skal se nummeret i jobbraden.
+export const NAVNEFELT_KOLONNER: readonly TimerTabellKolKey[] = ["prosjekt", "underprosjekt"];
 
 /** A1: lønnsartmerkene i oversiktsraden står i Betegnelse og over Fra–til når den står rett etter. */
 export const LONNSART_KOLONNER: readonly TimerTabellKolKey[] = ["betegnelse", "fraTil"];
@@ -854,7 +870,8 @@ export type NavnefeltPlass =
   | { type: "kolonne"; kolonne: TimerTabellKolKey; tomme: ReadonlySet<TimerTabellKolKey> }
   | { type: "ansatt"; tomme: ReadonlySet<TimerTabellKolKey> };
 
-const IKKE_NAVNEKOLONNE: ReadonlySet<TimerTabellKolKey> = new Set<TimerTabellKolKey>(["dato", "ansatt", "ansattnr", "avvik"]);
+// RETUR 2: nummerkolonnene bærer nummeret, aldri navnet.
+const IKKE_NAVNEKOLONNE: ReadonlySet<TimerTabellKolKey> = new Set<TimerTabellKolKey>(["dato", "ansatt", "ansattnr", "avvik", "prosjektnummer", "eksterntProsjektnr", "sitedocNr"]);
 
 export function navnefeltPlass(
   kolonner: readonly TimerTabellKolKey[],
@@ -915,7 +932,7 @@ export const AVVIK_FILTER = { kreverVurdering: "kreverVurdering", harAvvik: "har
 
 /** Kolonner med avkrysningsfilter (verdiene som finnes i utvalget). */
 export const FILTER_KOLONNER: readonly TimerTabellKolKey[] = [
-  "dato", "ansatt", "ansattnr", "prosjektnummer", "prosjekt", "avdeling", "byggeplass", "underprosjekt",
+  "dato", "ansatt", "ansattnr", "prosjektnummer", "eksterntProsjektnr", "sitedocNr", "prosjekt", "avdeling", "byggeplass", "underprosjekt",
   "type", "betegnelse", "aktivitet", "maskin", "enhet", "vare", "vareenhet", "status",
 ];
 
@@ -1181,13 +1198,16 @@ export function grupperModell(dager: readonly AttDag[], gruppering: Gruppering):
       for (const pid of pider) {
         const linjer = k.linjer.filter((l) => pidAv(l) === pid);
         const forste = linjer[0]!.linje;
-        const tittel = [forste.prosjektnummer, forste.prosjekt].filter(Boolean).join(" ");
+        // RETUR 2 (Kenneth 2026-12-10: «det holder med prosjektnavnet»): overskriften er bare prosjektnavnet.
+        const tittel = forste.prosjekt;
         const g = iGruppe(pid, tittel);
         const delKort: AttKort = {
           ...k,
           nokkel: pider.length > 1 ? `${k.nokkel}:${pid}` : k.nokkel,
           projectId: pid === UTEN_PROSJEKT ? null : pid,
           prosjektnummer: forste.prosjektnummer ?? "",
+          eksterntProsjektnr: forste.eksterntProsjektnr ?? "",
+          sitedocNr: forste.sitedocNr ?? "",
           prosjekt: forste.prosjekt,
           linjer,
         };
@@ -1256,7 +1276,8 @@ export function byggUkeoversikt(dager: readonly AttDag[], akse: "ansatt" | "pros
         if (l.linje.type !== "timer") continue;
         const timer = l.linje.timer ?? 0;
         const pid = l.projectId ?? UTEN_PROSJEKT;
-        const pNavn = [l.linje.prosjektnummer, l.linje.prosjekt].filter(Boolean).join(" ");
+        // RETUR 2 (Kenneth 2026-12-10: «det holder med prosjektnavnet»): ukeoversikten viser bare prosjektnavnet.
+        const pNavn = l.linje.prosjekt;
         const ansatt = { nokkel: ansattId, navn: d.ansatt, ansattId };
         const prosjekt = { nokkel: pid, navn: pNavn, ansattId: null };
         const [topp, under] = akse === "ansatt" ? [ansatt, prosjekt] : [prosjekt, ansatt];

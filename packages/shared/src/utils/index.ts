@@ -211,6 +211,8 @@ export {
   flatDetaljRader,
   losTimerKolonner,
   TIMER_KOL_KEYS,
+  PROSJEKTNUMMER_KOLONNER,
+  TIMER_KOL_KEYS_UTEN_PROSJEKTNUMMER,
   TIMER_KOL_I18N,
   TIMER_KOL_BREDDE,
   INTERNE_TIMER_KOLONNER,
@@ -229,6 +231,7 @@ export {
 } from "./timerDetaljRader";
 export type {
   DetaljRadType,
+  ProsjektNumre,
   DetaljRad,
   DetaljEksportKilde,
   KildeMaskin,

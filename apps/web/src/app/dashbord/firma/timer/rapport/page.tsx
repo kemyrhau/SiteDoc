@@ -9,6 +9,8 @@ import { trpc } from "@/lib/trpc";
 import {
   ALLE_RADTYPER,
   TIMER_KOL_KEYS,
+  TIMER_KOL_KEYS_UTEN_PROSJEKTNUMMER,
+  PROSJEKTNUMMER_KOLONNER,
   TIMER_KOL_I18N,
   INTERNE_TIMER_KOLONNER,
   type DetaljRadType,
@@ -166,8 +168,9 @@ function byggInnebygde(t: (k: string) => string): InnebygdMal[] {
         orientering: "auto",
         topptekst: null,
         // Full eksport = alle kolonner i standardrekkefølge (eksplisitt sett → alle
-        // tre flater viser det samme, jf. flateparitet-vedtaket).
-        kolonner: [...TIMER_KOL_KEYS],
+        // tre flater viser det samme, jf. flateparitet-vedtaket). RETUR 2: de tre
+        // nummerkolonnene er av som standard og kommer ikke med automatisk.
+        kolonner: [...TIMER_KOL_KEYS_UTEN_PROSJEKTNUMMER],
         taMedUattesterte: false,
       },
     },
@@ -181,7 +184,7 @@ function byggInnebygde(t: (k: string) => string): InnebygdMal[] {
         gruppering: "ansatt",
         orientering: "auto",
         topptekst: null,
-        kolonner: [...TIMER_KOL_KEYS],
+        kolonner: [...TIMER_KOL_KEYS_UTEN_PROSJEKTNUMMER],
         taMedUattesterte: false,
       },
     },
@@ -248,7 +251,8 @@ function byggPdfTekster(
   [K in
     | "dokumentTittel" | "periode" | "prosjekt" | "ansatt" | "alle" | "ingenData" | "sum"
     | "sammendrag" | "kolAnsattnr" | "kolTotalTimer" | "kolSedler" | "kolSistRegistrert"
-    | "kolKladd" | "kolSent" | "kolAttestert" | "detaljer" | "subtotal" | "kolDato" | "kolByggeplass" | "kolUnderprosjekt" | "kolType"
+    | "kolKladd" | "kolSent" | "kolAttestert" | "detaljer" | "subtotal" | "kolDato" | "kolByggeplass" | "kolUnderprosjekt"
+    | "kolInterntProsjektnr" | "kolEksterntProsjektnr" | "kolSitedocNr" | "kolType"
     | "kolBetegnelse" | "kolAktivitet" | "kolFra" | "kolTil" | "kolTimer" | "kolMaskintimer"
     | "kolAntall" | "kolBelop" | "kolMengde" | "kolEnhet" | "kolBeskrivelse" | "kolStatus"
     | "typeTimer" | "typeMaskin" | "typeTillegg" | "typeUtlegg" | "maskinUtenTimerad"
@@ -276,6 +280,10 @@ function byggPdfTekster(
     kolDato: k("kolDato"),
     kolByggeplass: k("kolByggeplass"),
     kolUnderprosjekt: k("kolUnderprosjekt"),
+    // RETUR 2: samme kolonnenavn som skjermen og Excel (`timer.eksport.*`).
+    kolInterntProsjektnr: t(`timer.eksport.${TIMER_KOL_I18N.prosjektnummer}`),
+    kolEksterntProsjektnr: t(`timer.eksport.${TIMER_KOL_I18N.eksterntProsjektnr}`),
+    kolSitedocNr: t(`timer.eksport.${TIMER_KOL_I18N.sitedocNr}`),
     kolType: k("kolType"),
     kolBetegnelse: k("kolBetegnelse"),
     kolAktivitet: k("kolAktivitet"),
@@ -1271,8 +1279,11 @@ function TimerKolonnePanel({
   const tilgjengeligeKoler = TIMER_KOL_KEYS.filter(
     (k) => !(eksternMal && INTERNE_TIMER_KOLONNER.includes(k)),
   );
+  // RETUR 2: uten valg er de tre nummerkolonnene av (standard); brukeren slår dem på her.
   const effektivKolonner: TimerKolKey[] = (
-    valgteKolonner.length > 0 ? valgteKolonner : [...tilgjengeligeKoler]
+    valgteKolonner.length > 0
+      ? valgteKolonner
+      : tilgjengeligeKoler.filter((k) => !(PROSJEKTNUMMER_KOLONNER as readonly string[]).includes(k))
   ).filter((k) => tilgjengeligeKoler.includes(k));
   const kolNavn = kolTekst(t);
   const kolonneGrupper: KolonneVelgerGruppe[] = [
