@@ -213,7 +213,7 @@ export async function lesSlettetOgKorrigert(k: Klienter, sedler: readonly SkSede
     felt("vareId").length ? k.prismaVarelager.vare.findMany({ where: { id: { in: felt("vareId") } }, select: { id: true, navn: true, enhet: true } }) : [],
     hentUtstyrOppslag(k.prismaMaskin, felt("vehicleId")),
     felt("projectId").length
-      ? k.prisma.project.findMany({ where: { id: { in: felt("projectId") } }, select: { id: true, name: true, projectNumber: true, internalProjectNumber: true } })
+      ? k.prisma.project.findMany({ where: { id: { in: felt("projectId") } }, select: { id: true, name: true } })
       : [],
     hentByggeplassNavn(k.prisma, felt("byggeplassId")),
     hentUnderprosjektNavn(k.prisma, felt("externalCostObjectId"), valg.organizationId),
@@ -228,7 +228,8 @@ export async function lesSlettetOgKorrigert(k: Klienter, sedler: readonly SkSede
   const tilleggNavn = navnAv(tillegg);
   const kategoriNavn = navnAv(kategori);
   const vareOppslag = new Map(vare.map((v) => [v.id, v]));
-  const prosjektNavn = new Map(prosjekt.map((p) => [p.id, [p.internalProjectNumber ?? p.projectNumber, p.name].filter(Boolean).join(" ")]));
+  // Bare prosjektnavnet, ingen nummer foran (Kenneth 2026-12-10: «det holder med prosjektnavnet»).
+  const prosjektNavn = new Map(prosjekt.map((p) => [p.id, p.name]));
   const brukerNavn = new Map(brukere.map((b) => [b.id, b.name?.trim() || null]));
   const ansattNavn = new Map(brukere.map((b) => [b.id, b.name?.trim() || b.email || null]));
 

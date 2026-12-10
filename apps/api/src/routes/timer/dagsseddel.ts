@@ -16214,7 +16214,7 @@ export const dagsseddelRouter = router({
           ? []
           : await prisma.project.findMany({
               where: { id: { in: projektIder } },
-              select: { id: true, name: true, projectNumber: true },
+              select: { id: true, name: true },
             });
       const prosjektMap = new Map(prosjekter.map((p) => [p.id, p]));
 
@@ -16222,7 +16222,6 @@ export const dagsseddelRouter = router({
         sheetId: r.sheetId,
         projectId: r.projectId,
         projectNavn: r.projectId ? (prosjektMap.get(r.projectId)?.name ?? null) : null,
-        projectNummer: r.projectId ? (prosjektMap.get(r.projectId)?.projectNumber ?? null) : null,
         status: r.status,
         timer: r.timer,
       }));

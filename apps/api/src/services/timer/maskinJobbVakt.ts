@@ -119,13 +119,14 @@ async function jobbNavnForBrudd(brudd: readonly MaskinJobbBrudd[]): Promise<Map<
   const eIder = [...new Set(brudd.flatMap((b) => (b.externalCostObjectId ? [b.externalCostObjectId] : [])))];
   const [prosjekter, ecoer] = await Promise.all([
     pIder.length > 0
-      ? prisma.project.findMany({ where: { id: { in: pIder } }, select: { id: true, name: true, projectNumber: true } })
+      ? prisma.project.findMany({ where: { id: { in: pIder } }, select: { id: true, name: true } })
       : Promise.resolve([]),
     eIder.length > 0
       ? prisma.externalCostObject.findMany({ where: { id: { in: eIder } }, select: { id: true, proAdmId: true } })
       : Promise.resolve([]),
   ]);
-  const pMap = new Map(prosjekter.map((p) => [p.id, `${p.projectNumber ?? ""} ${p.name}`.trim()] as const));
+  // Bare prosjektnavnet, ingen nummer foran (Kenneth 2026-12-10: «det holder med prosjektnavnet»).
+  const pMap = new Map(prosjekter.map((p) => [p.id, p.name] as const));
   const eMap = new Map(ecoer.map((e) => [e.id, e.proAdmId] as const));
   return new Map(
     brudd.map((b) => [
