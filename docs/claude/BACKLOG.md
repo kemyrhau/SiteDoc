@@ -46,6 +46,54 @@ allerede har.**
 - Regler for hva som skjer når et prosjekt endres eller avsluttes i ProAdm.
 - Hvem som eier prosjektnavn og prosjektnummer når ProAdm er aktivt (Kenneths retning: ProAdm).
 
+### 🔵 Forslag, ikke vedtatt: integrasjons-API SiteDoc ↔ ProAdm
+
+> **Kenneth 2026-12-10, ordrett:** *«Jeg likte api forslaget du laget til proadm. Det var veldig bra»* · *«legg API-forslaget inn i BACKLOG under ProAdm-punktet»*.
+
+Kilde: orkestrators Claude Doc «SiteDoc ↔ ProAdm: skisse av integrasjons-API» (privat, bare Kenneth kan åpne den: https://claude.ai/artifact/2MQFX2MHcs9G9BZvZGeUN5). Sammendraget under står på egne ben. Ingenting av dette er bygget. At ProAdm ikke har REST-API, er forslagets premiss og er ikke bekreftet av ProAdm.
+
+**Grunnprinsipper:**
+- ProAdm har ikke noe REST-API. SiteDoc tilbyr endepunktene, og ProAdm kaller dem.
+- ProAdm eier prosjekter og underprosjekter. SiteDoc eier feltdataene.
+- Bare attestert tid går til lønn.
+- Postene kobles på ProAdms nøkler: prosjektnummer, underprosjekt-ID, ansattnummer og lønnsartkode.
+- Firmaene er isolert fra hverandre.
+
+**Hva som utveksles:**
+- Inn fra ProAdm: prosjekter, underprosjekter, og valgfritt ansatte og lønnsarter.
+- Ut til ProAdm: timer, maskintimer, mannskap, tillegg, utlegg (med kvitteringslenke), samt sjekklister, oppgaver og HMS (status og PDF-lenke).
+
+**Teknisk:**
+- REST/JSON over HTTPS på `/integrasjon/v1/`.
+- API-nøkkel pr. firma under Firma → Innstillinger → Integrasjoner. Nøkkelen kan roteres. OAuth 2.0 client credentials er et alternativ.
+- Henting med `endretEtter`/`cursor` i sider på 500.
+- Stabil `id` + `versjon` pr. post. Slettede poster kommer med `status: "slettet"`.
+- Idempotent PUT på ProAdms nøkler.
+- `POST /kvittering` markerer poster som overført. Rettede poster kommer igjen med samme ID.
+- Webhook er valgfritt og kommer senere.
+- Filalternativ som første steg: CSV eller XML.
+
+**Endepunkter:**
+- `PUT /prosjekter/{nr}` · `PUT /prosjekter/{nr}/underprosjekter/{id}` · `PUT /ansatte/{nr}`
+- `GET /timer` · `GET /maskintimer` · `GET /mannskap` · `GET /tillegg` · `GET /utlegg` · `GET /dokumenter`
+- `POST /kvittering`
+
+**Sikkerhet:**
+- Nøkkelen lagres kryptert. Krypteringsnøkkelen mangler i dag (`SITEDOC_INTEGRATION_KEY`, egen post i denne fila, søk `encryption.ts:23`).
+- Kall-logg pr. firma.
+- Databehandleravtale mellom firma, SiteDoc og ProAdm.
+- Kvitteringer og bilder via tidsbegrensede lenker.
+
+**Foreslått rekkefølge:** 1. Prosjekter inn. 2. Attesterte timer ut. 3. Maskin, tillegg og utlegg. 4. Mannskap. 5. Sjekklister, oppgaver og HMS.
+
+**Spørsmål til ProAdm:**
+- Kan ProAdm kalle et API, eller leser de bare filer?
+- Hvilke nøkler bruker de?
+- Hvilke felt kreves i lønn?
+- Hvordan behandles en timerad som er rettet etter innlesing?
+- Kan ProAdm sende prosjekter til SiteDoc?
+- Skal maskin, tillegg og utlegg sendes som egne poster eller som linjer?
+
 ## 🟢 TIMER — TIMELISTE TIL KUNDEN: REISE UNDER TERSKEL KAN FORSTYRRE (Kenneth 2026-12-08, ikke bestilt)
 
 > **Kenneth 2026-12-08, ordrett** (svar «nei» på firmavalg om egen «Reise»-linje eller sammenslått med arbeidstiden): *«ok, vi kan vente. men det kan forstyrre timelisten som sendes til kunden. men slik vi har det nå er ikke feil.»*
