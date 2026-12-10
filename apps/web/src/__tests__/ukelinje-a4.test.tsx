@@ -100,13 +100,13 @@ function sedel(over: Partial<AttSedel> = {}): AttSedel {
   };
 }
 
-function vis(sedler: AttSedel[], readOnly = false) {
+function vis(sedler: AttSedel[], readOnly = false, gruppering: "ansatt" | "prosjekt" | "dag" = "ansatt") {
   return render(
     <AttesteringTabell
       dager={byggAttesteringModell(sedler, deps)}
       orgId="org1"
       readOnly={readOnly}
-      gruppering="ansatt"
+      gruppering={gruppering}
       verktoy={<span>uke-og-fane</span>}
       sedelUrl={(id) => `/sedel/${id}`}
       onReturnerDag={() => {}}
@@ -219,5 +219,88 @@ describe("A4 — ukelinja i «Etter ansatt»", () => {
 
   it("ukelinjas tall følger desimalregelen (timer to desimaler, komma)", () => {
     expect([1, 36.5, 0.25, 37.5].map((n) => formaterTimer(n, "nb"))).toEqual(["1,00", "36,50", "0,25", "37,50"]);
+  });
+});
+
+describe("ORDRE 10.12 F1 — sum maskintimer i ukelinja og i «Etter prosjekt»-overskriften (Kenneth: «Sum maskintimer bør vises.»)", () => {
+  const maskin = (id: string, timer: string, kortId: string) =>
+    ({ id, vehicleId: "v1", timer, mengde: null, enhet: null, kortId, projectId: "pA", project: P, attestertStatus: "pending", timerRadId: null }) as never;
+  const MASKIN = "timer.attestering.tabell.sumMaskin";
+  const medMaskin = () =>
+    ukeSedler(lagUke()).map((s, i) => (i < 2 ? { ...s, maskiner: [maskin(`m${i}`, "4", `k${i + 1}`)] } : s));
+
+  it("🔴 ukelinja viser ukas maskintimer (4 + 4 = 8,00 t), utenfor ukesummen", () => {
+    const { container } = vis(medMaskin());
+    const linje = container.querySelector('[data-ukelinje="komplett"]') as HTMLElement;
+    expect(linje.textContent).toContain(`${MASKIN}{"timer":"8,00"}`);
+    expect(linje.querySelector("[data-ukesum]")?.textContent).toBe('timer.attestering.tabell.uke.sum{"sum":"36,50","norm":"37,50"}');
+  });
+
+  it("🔴 uten maskin: ingen maskinsum på ukelinja", () => {
+    const { container } = vis(ukeSedler(lagUke()));
+    expect((container.querySelector("[data-ukelinje]") as HTMLElement).textContent).not.toContain(MASKIN);
+  });
+
+  it("🔴 «Etter prosjekt»: overskriften har timesum og maskinsum; uten maskin bare timesum", () => {
+    const med = vis(medMaskin(), false, "prosjekt");
+    expect(med.container.querySelector("[data-gruppesum]")?.textContent).toBe(
+      `timer.attestering.tabell.gruppeSum{"timer":"37,50"} · ${MASKIN}{"timer":"8,00"}`,
+    );
+    cleanup();
+    const uten = vis(ukeSedler(lagUke()), false, "prosjekt");
+    expect(uten.container.querySelector("[data-gruppesum]")?.textContent).toBe('timer.attestering.tabell.gruppeSum{"timer":"37,50"}');
+  });
+});
+
+describe("ORDRE 10.12 H5 — dagtype-merkets forklaring uten «norm» (Kenneth: «sjekk tidligere vedtak om bruk av ordet norm»)", () => {
+  const tips = (container: HTMLElement, merke: string): string | null => {
+    const el = Array.from(container.querySelectorAll("[data-avvik-merke]")).find((e) => e.textContent === merke);
+    if (!el) return null;
+    const id = el.closest("[aria-describedby]")?.getAttribute("aria-describedby");
+    return id ? (document.getElementById(id)?.textContent ?? null) : null;
+  };
+  const HELG = "timer.attestering.tabell.dagtype.helg";
+  const HELLIGDAG = "timer.attestering.tabell.dagtype.helligdag";
+
+  it.each([
+    ["lørdag som fridag", { dagtype: "lordag", dagensNorm: 0 }, HELG, "timer.attestering.tabell.dagtype.fridagHelg"],
+    ["helligdag", { dagtype: "helligdag", dagensNorm: 0 }, HELLIGDAG, "timer.attestering.tabell.dagtype.fridagKalender"],
+    ["søndag som arbeidsdag med redusert tid", { dagtype: "sondag", dagensNorm: 3.75 }, HELG, 'timer.attestering.tabell.dagtype.ordinaerTid{"timer":"3,75"}'],
+  ] as const)("🔴 %s: forklaringen er helgekortets språk", (_navn, over, merke, forventet) => {
+    const { container } = vis([sedel({ dato: "2026-11-21", ...(over as Partial<AttSedel>) })]);
+    expect(tips(container, merke)).toBe(forventet);
+  });
+
+  it("ukjent tid (ingen norm fra serveren): merket står, uten forklaring", () => {
+    const { container } = vis([sedel({ dato: "2026-11-21", dagtype: "lordag", dagsnorm: null, dagensNorm: null } as Partial<AttSedel>)]);
+    const merke = Array.from(container.querySelectorAll("span")).find((e) => e.children.length === 0 && e.textContent === HELG);
+    expect(merke).toBeTruthy();
+    expect(tips(container, HELG)).toBeNull();
+  });
+});
+
+describe("RETUR 1 (ORDRE 10.12) — hjelpeteksten for dagtype beskriver merket uten «norm»", () => {
+  const les = async (sp: string): Promise<Record<string, string>> => {
+    const { readFileSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    return JSON.parse(readFileSync(resolve(__dirname, `../../../../packages/shared/src/i18n/${sp}.json`), "utf8"));
+  };
+  const NOKKEL = "timer.attestering.tabell.hjelp.dagtype";
+
+  it("🔴 nb: fridag, ordinær tid og overtid — ingen «norm»", async () => {
+    const tekst = (await les("nb"))[NOKKEL]!;
+    expect(tekst).not.toMatch(/norm/i);
+    for (const ord of ["fridag", "ordinær tid", "foreslås som overtid", "Hold pekeren over merket"]) expect(tekst).toContain(ord);
+  });
+
+  it("🔴 en: samme innhold — ingen «norm»", async () => {
+    const tekst = (await les("en"))[NOKKEL]!;
+    expect(tekst).not.toMatch(/norm/i);
+    for (const ord of ["day off", "ordinary working hours", "suggested as overtime"]) expect(tekst).toContain(ord);
+  });
+
+  it("alle 15 språk har teksten", async () => {
+    const sprak = ["nb", "en", "cs", "de", "et", "fi", "fr", "lt", "lv", "pl", "ro", "ru", "sq", "sv", "uk"];
+    for (const sp of sprak) expect((await les(sp))[NOKKEL]?.length ?? 0).toBeGreaterThan(50);
   });
 });

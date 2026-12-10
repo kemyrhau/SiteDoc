@@ -58,6 +58,10 @@ export type KildeMaskin = {
 /** Løs maskin (uten gyldig timerad, eller på ikke-eksporterbar timerad) — bærer
  *  egen identitet (dato/ansatt/prosjekt), i motsetning til den nøstede. */
 export type KildeLosMaskin = KildeMaskin & ProsjektNumre & {
+  /** B127 (Fakturagrunnlag «Poster»): jobben raden er ført på (prosjektkortet) og ansattens id.
+   *  Valgfrie, så en eldre API-respons gir undefined; uten kortId blir raden sin egen post. */
+  kortId?: string | null;
+  ansattId?: string;
   dato: string;
   ansatt: string;
   ansattnr: string | null;
@@ -68,6 +72,10 @@ export type KildeLosMaskin = KildeMaskin & ProsjektNumre & {
 export type DetaljEksportKilde = {
   timerader: Array<ProsjektNumre & {
     id: string;
+    /** B127 (Fakturagrunnlag «Poster»): jobben raden er ført på (prosjektkortet) og ansattens id.
+     *  Valgfrie, så en eldre API-respons gir undefined; uten kortId blir raden sin egen post. */
+    kortId?: string | null;
+    ansattId?: string;
     dato: string;
     ansatt: string;
     ansattnr: string | null;
@@ -103,6 +111,10 @@ export type DetaljEksportKilde = {
   maskinIkkeEksporterbar: KildeLosMaskin[];
   tillegg: Array<ProsjektNumre & {
     id: string;
+    /** B127 (Fakturagrunnlag «Poster»): jobben raden er ført på (prosjektkortet) og ansattens id.
+     *  Valgfrie, så en eldre API-respons gir undefined; uten kortId blir raden sin egen post. */
+    kortId?: string | null;
+    ansattId?: string;
     dato: string;
     ansatt: string;
     ansattnr: string | null;
@@ -116,6 +128,10 @@ export type DetaljEksportKilde = {
   }>;
   utlegg: Array<ProsjektNumre & {
     id: string;
+    /** B127 (Fakturagrunnlag «Poster»): jobben raden er ført på (prosjektkortet) og ansattens id.
+     *  Valgfrie, så en eldre API-respons gir undefined; uten kortId blir raden sin egen post. */
+    kortId?: string | null;
+    ansattId?: string;
     dato: string;
     ansatt: string;
     ansattnr: string | null;

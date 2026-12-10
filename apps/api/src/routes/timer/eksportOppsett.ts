@@ -24,6 +24,7 @@ import { TRPCError } from "@trpc/server";
 import { router, protectedProcedure } from "../../trpc/trpc";
 import { autoriserAdminForFirma } from "../../trpc/tilgangskontroll";
 import { krevTimerAktivert } from "../../services/timer";
+import { FAKTURA_OPPSETT } from "@sitedoc/shared";
 
 async function verifiserFirmaAdmin(userId: string, inputOrgId: string): Promise<string> {
   await autoriserAdminForFirma(userId, inputOrgId);
@@ -73,9 +74,14 @@ export const configSchema = z.object({
   // configVersion 4 (ordre (31), 2026-11-16): avkryssingen «Ta med uattesterte».
   // JSONB → ingen migrering. Utelatt → false = bare attesterte rader (eksport-standard).
   taMedUattesterte: z.boolean().optional(),
+  // configVersion 5 (B127/B128, Kenneth 2026-12-10 «Ja til alt»): fakturagrunnlagets oppsett
+  // (poster | dagbilag | linjer; utelatt = poster) og ansatt som navn eller «Arbeider 1, 2 …».
+  // JSONB → ingen migrering; gamle maler uten feltene leses som poster og navn.
+  oppsett: z.enum(FAKTURA_OPPSETT).optional(),
+  ansattVisning: z.enum(["navn", "nummer"]).optional(),
 });
 
-const CONFIG_VERSION = 4;
+const CONFIG_VERSION = 5;
 
 const NIVAA = ["firma", "personlig"] as const;
 

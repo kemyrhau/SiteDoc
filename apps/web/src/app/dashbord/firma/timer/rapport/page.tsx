@@ -8,6 +8,11 @@ import { lastNedBase64 } from "@/lib/pdf-eksport-nedlasting";
 import { trpc } from "@/lib/trpc";
 import {
   ALLE_RADTYPER,
+  byggDetaljRader,
+  brukerFakturaPoster,
+  FAKTURA_OPPSETT,
+  FAKTURA_OPPSETT_BYGGET,
+  type FakturaOppsett,
   TIMER_KOL_KEYS,
   TIMER_KOL_KEYS_UTEN_PROSJEKTNUMMER,
   PROSJEKTNUMMER_KOLONNER,
@@ -22,6 +27,7 @@ import { KnappMedForklaring } from "@/components/KnappMedForklaring";
 import { useFirma } from "@/kontekst/firma-kontekst";
 import { useSistBrukteMal } from "@/hooks/useSistBrukteMal";
 import { SonetonetSidehode } from "@/components/layout/SonetonetSidehode";
+import { HjelpKnapp, HjelpFane } from "@/components/hjelp/HjelpModal";
 import { TimerRapportDetaljer } from "@/components/timer/TimerRapportDetaljer";
 import { KolonneVelger, type KolonneVelgerGruppe } from "@/components/ui/KolonneVelger";
 import { kolTekst } from "@/lib/timer-rapport-eksport";
@@ -86,6 +92,10 @@ type MalConfig = {
   /** configVersion 4 (ordre (31)): «Ta med uattesterte». false (standard) → eksporten
    *  tar bare attesterte rader; true → alle (atferden før vedtaket 2026-11-16). */
   taMedUattesterte: boolean;
+  /** configVersion 5 (B127/B128): fakturagrunnlagets oppsett (gjelder mottaker «ekstern»; utelatt = poster)
+   *  og ansatt som navn eller «Arbeider 1, 2 …». */
+  oppsett: FakturaOppsett;
+  ansattVisning: "navn" | "nummer";
 };
 
 /** En lagret mal slik list-endepunktet returnerer den (config er Json). */
@@ -104,6 +114,8 @@ function lesConfig(config: unknown): MalConfig {
     topptekst?: unknown;
     kolonner?: unknown;
     taMedUattesterte?: unknown;
+    oppsett?: unknown;
+    ansattVisning?: unknown;
   };
   const radTyper = Array.isArray(c.radTyper)
     ? c.radTyper.filter((r): r is DetaljRadType =>
@@ -136,6 +148,9 @@ function lesConfig(config: unknown): MalConfig {
     kolonner,
     // Utelatt (v1–v3-maler) → false: eksport-standarden er bare attesterte rader.
     taMedUattesterte: c.taMedUattesterte === true,
+    // v1–v4-maler uten feltene: poster og navn (B127/B128).
+    oppsett: (FAKTURA_OPPSETT as readonly unknown[]).includes(c.oppsett) ? (c.oppsett as FakturaOppsett) : "poster",
+    ansattVisning: c.ansattVisning === "nummer" ? "nummer" : "navn",
   };
 }
 
@@ -172,6 +187,8 @@ function byggInnebygde(t: (k: string) => string): InnebygdMal[] {
         // nummerkolonnene er av som standard og kommer ikke med automatisk.
         kolonner: [...TIMER_KOL_KEYS_UTEN_PROSJEKTNUMMER],
         taMedUattesterte: false,
+        oppsett: "poster",
+        ansattVisning: "navn",
       },
     },
     {
@@ -186,6 +203,8 @@ function byggInnebygde(t: (k: string) => string): InnebygdMal[] {
         topptekst: null,
         kolonner: [...TIMER_KOL_KEYS_UTEN_PROSJEKTNUMMER],
         taMedUattesterte: false,
+        oppsett: "poster",
+        ansattVisning: "navn",
       },
     },
     {
@@ -214,6 +233,8 @@ function byggInnebygde(t: (k: string) => string): InnebygdMal[] {
           "timer", "maskintimer", "antall", "belop", "mengde", "enhet", "beskrivelse",
         ],
         taMedUattesterte: false,
+        oppsett: "poster",
+        ansattVisning: "navn",
       },
     },
   ];
@@ -351,6 +372,9 @@ export default function TimerRapportSide() {
   // Ordre (31): «Ta med uattesterte» — av som standard (eksporten tar bare attesterte
   // rader). Delt av eksportmenyen og mal-redigereren; lagres i malen (config v4).
   const [taMedUattesterte, setTaMedUattesterte] = useState(false);
+  // B127/B128: fakturagrunnlagets oppsett og visningen av ansatt (malens config v5).
+  const [oppsett, setOppsett] = useState<FakturaOppsett>("poster");
+  const [ansattVisning, setAnsattVisning] = useState<"navn" | "nummer">("navn");
   const [visKolonneVelger, setVisKolonneVelger] = useState(false);
   // Egen åpne-tilstand for velgeren i detalj-filterraden (samme `valgteKolonner`
   // som mal-editoren, men egen popover så de to ikke slår hverandre av/på).
@@ -526,6 +550,8 @@ export default function TimerRapportSide() {
     // en blank ny mal); brukeren materialiserer et eksplisitt sett i kolonnevelgeren.
     kolonner: [],
     taMedUattesterte: false,
+    oppsett: "poster",
+    ansattVisning: "navn",
   };
 
   /** `utFormat` = filtypen som produseres (csv|xlsx|pdf). `cfg` bærer fase 4-aksene
@@ -548,7 +574,8 @@ export default function TimerRapportSide() {
         // (ingen server-i18n); serveren gjenbruker firmaPeriodeRapport + detaljEksport.
         // Status-etikett-mappen kommer fra SAMME kilde som Excel (lazy — unngå
         // exceljs-bundle i initial load; helperen selv drar ikke inn exceljs).
-        const { byggStatusEtiketter } = await import("@/lib/timer-rapport-eksport");
+        const { byggStatusEtiketter, byggFakturaTekster } = await import("@/lib/timer-rapport-eksport");
+        const poster = brukerFakturaPoster(cfg);
         const res = await utils.timer.rapport.pdfEksport.fetch({
           organizationId: orgId!,
           fra,
@@ -574,6 +601,10 @@ export default function TimerRapportSide() {
           kolonner: cfg.kolonner.length > 0 ? cfg.kolonner : undefined,
           taMedUattesterte: cfg.taMedUattesterte,
           tekster: byggPdfTekster(t, byggStatusEtiketter(t)),
+          // B127/B128: fakturagrunnlaget (mottaker ekstern) får postene.
+          ...(poster
+            ? { oppsett: cfg.oppsett, ansattVisning: cfg.ansattVisning, fakturaTekster: byggFakturaTekster(t) }
+            : {}),
         });
         if (res.tomtUtvalg) {
           setEksportInfo({ type: "tomtUtvalg", taMedUattesterte: cfg.taMedUattesterte });
@@ -584,7 +615,37 @@ export default function TimerRapportSide() {
         return;
       }
 
+      // Detalj-radene hentes KUN her (ved eksport-klikk), med SAMME filtre som
+      // skjermrapporten. detaljEksport filtrerer alltid på skalEksporteres
+      // (det ER lønnseksporten). .xlsx får detalj-arkene; CSV forblir sammendrag.
+      const detalj = await utils.timer.rapport.detaljEksport.fetch({
+        organizationId: orgId!,
+        fra,
+        til,
+        prosjektId: valgtProsjektId || undefined,
+        ansattId: valgtAnsattId || undefined,
+        fravaerEtikett: t("timer.detalj.fravaerUtenProsjekt"),
+        utenProsjektEtikett: t("timer.detalj.utenProsjekt"),
+        taMedUattesterte: cfg.taMedUattesterte,
+      });
+      // Ordre 10.12 H2: samme regel som PDF-en (rapport.ts pdfEksport) — ingen rader i utvalget
+      // gir meldingen og ingen fil, uansett format. Tidligere laget Excel/CSV en fil med 0,00 t.
+      if (byggDetaljRader(detalj, radTyper).length === 0) {
+        setEksportInfo({ type: "tomtUtvalg", taMedUattesterte: cfg.taMedUattesterte });
+        return;
+      }
+
       const mod = await import("@/lib/timer-rapport-eksport");
+      // B127/B128: fakturagrunnlaget i Excel = arket «Fakturagrunnlag» først, så «Detaljer».
+      if (utFormat === "xlsx" && brukerFakturaPoster(cfg)) {
+        await mod.eksporterFakturaXlsx({ fra, til, firmanavn: valgtFirma?.name ?? "firma" }, detalj, t, {
+          radTyper,
+          ansattSomNummer: cfg.ansattVisning === "nummer",
+          gruppering: cfg.gruppering,
+          valgteKolonner: cfg.kolonner.length > 0 ? cfg.kolonner : undefined,
+        });
+        return;
+      }
       // Aggregatet til eksporten hentes med kunEksporterbare=true — time-summene
       // ekskluderer lønnsarter merket skalEksporteres=false, så aggregat-arkene
       // matcher detalj-arkene. Skjermens `rapportData` (alle timer) brukes kun
@@ -618,19 +679,6 @@ export default function TimerRapportSide() {
       if (utFormat === "csv") {
         mod.eksporterCsv(input, t, { mottaker: cfg.mottaker });
       } else {
-        // Detalj-radene hentes KUN her (ved eksport-klikk), med SAMME filtre som
-        // skjermrapporten. detaljEksport filtrerer alltid på skalEksporteres
-        // (det ER lønnseksporten). .xlsx får detalj-arkene; CSV forblir sammendrag.
-        const detalj = await utils.timer.rapport.detaljEksport.fetch({
-          organizationId: orgId!,
-          fra,
-          til,
-          prosjektId: valgtProsjektId || undefined,
-          ansattId: valgtAnsattId || undefined,
-          fravaerEtikett: t("timer.detalj.fravaerUtenProsjekt"),
-          utenProsjektEtikett: t("timer.detalj.utenProsjekt"),
-          taMedUattesterte: cfg.taMedUattesterte,
-        });
         await mod.eksporterXlsx(input, detalj, t, {
           radTyper,
           mottaker: cfg.mottaker,
@@ -665,6 +713,8 @@ export default function TimerRapportSide() {
     setTopptekstTekst(cfg.topptekst ? cfg.topptekst.linjer.join("\n") : "");
     setValgteKolonner([...cfg.kolonner]);
     setTaMedUattesterte(cfg.taMedUattesterte);
+    setOppsett(cfg.oppsett);
+    setAnsattVisning(cfg.ansattVisning);
   }
 
   /** Bygg config fra gjeldende modal-tilstand. Topptekst: én linje pr. rad, tomme
@@ -683,6 +733,8 @@ export default function TimerRapportSide() {
       topptekst: linjer.length > 0 ? { linjer } : null,
       kolonner: valgteKolonner,
       taMedUattesterte,
+      oppsett,
+      ansattVisning,
     };
   }
 
@@ -708,17 +760,18 @@ export default function TimerRapportSide() {
    *  styrer detaljvisningen; format/orientering/topptekst huskes til utskrift). Modell-
    *  skifte 2026-08-27: malen er en visningskontroll, ikke en skjult eksport-knapp —
    *  du ser dokumentet på flaten før du skriver det ut. */
+  //  Menyen står åpen etter valget (ordre 10.12 H1, Kenneth: «da lukkes modalen før jeg kan
+  //  trykke eksport eller foreta andre valg»), så «Ta med uattesterte» og formatet kan velges
+  //  etterpå. Den lukkes av et format (håndterEksport) eller et klikk utenfor.
   function brukMal(m: LagretMal) {
     settModalFraConfig(lesConfig(m.config));
     if (orgId) settSistBrukt(eksportMalNøkkel, m.id);
-    setEksportÅpen(false);
   }
 
-  /** Klikk på en innebygd mal-rad = anvend dens config på skjermen (som brukMal). */
+  /** Klikk på en innebygd mal-rad = anvend dens config på skjermen (som brukMal); menyen står åpen. */
   function brukInnebygd(mal: InnebygdMal) {
     settModalFraConfig(mal.config);
     if (orgId) settSistBrukt(eksportMalNøkkel, mal.id);
-    setEksportÅpen(false);
   }
 
   /** Config for «skriv ut det som vises»: skjermens gjeldende akser (radvalg ·
@@ -780,9 +833,34 @@ export default function TimerRapportSide() {
     <div>
       <SonetonetSidehode sone="firma" className="mb-4">
         <div className="flex items-center justify-between gap-3">
-          <h1 className="text-xl font-semibold text-gray-900">
-            {t("firma.timer.rapport.tittel")}
-          </h1>
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl font-semibold text-gray-900">
+              {t("firma.timer.rapport.tittel")}
+            </h1>
+            {/* Hjelpeteksten for eksportvalgene (hjelpetekster.md § Firma → Timer → Rapport). */}
+            <HjelpKnapp>
+              <HjelpFane tittel={t("firma.timer.rapport.hjelp.tittel")}>
+                <p data-hjelp="uattesterte">
+                  {t("firma.timer.rapport.eksport.taMedUattesterte")}: {t("firma.timer.rapport.eksport.taMedUattesterteHint")}
+                </p>
+                <p className="mt-2" data-hjelp="oppsett">
+                  {t("firma.timer.rapport.hjelp.oppsett", {
+                    ekstern: t("firma.timer.rapport.tilpasset.mottakerEkstern"),
+                    poster: t("firma.timer.rapport.oppsett.poster"),
+                    detteFaktureres: t("firma.timer.rapport.faktura.detteFaktureres"),
+                    dagbilag: t("firma.timer.rapport.oppsett.dagbilag"),
+                    linjer: t("firma.timer.rapport.oppsett.linjer"),
+                  })}
+                </p>
+                <p className="mt-2" data-hjelp="ansattSomNummer">
+                  {t("firma.timer.rapport.hjelp.ansattSomNummer", {
+                    valg: t("firma.timer.rapport.oppsett.ansattSomNummer"),
+                    detaljer: t("timer.eksport.ark.detaljer"),
+                  })}
+                </p>
+              </HjelpFane>
+            </HjelpKnapp>
+          </div>
           <div className="relative">
             <button
               type="button"
@@ -931,6 +1009,10 @@ export default function TimerRapportSide() {
           setValgteKolonner={setValgteKolonner}
           taMedUattesterte={taMedUattesterte}
           setTaMedUattesterte={setTaMedUattesterte}
+          oppsett={oppsett}
+          setOppsett={setOppsett}
+          ansattVisning={ansattVisning}
+          setAnsattVisning={setAnsattVisning}
           visKolonneVelger={visKolonneVelger}
           setVisKolonneVelger={setVisKolonneVelger}
           redigererEksisterende={redigererMalId !== null}
@@ -1594,6 +1676,10 @@ function TilpassetModal({
   setValgteKolonner,
   taMedUattesterte,
   setTaMedUattesterte,
+  oppsett,
+  setOppsett,
+  ansattVisning,
+  setAnsattVisning,
   visKolonneVelger,
   setVisKolonneVelger,
   redigererEksisterende,
@@ -1624,6 +1710,10 @@ function TilpassetModal({
   setValgteKolonner: (v: TimerKolKey[]) => void;
   taMedUattesterte: boolean;
   setTaMedUattesterte: (v: boolean) => void;
+  oppsett: FakturaOppsett;
+  setOppsett: (v: FakturaOppsett) => void;
+  ansattVisning: "navn" | "nummer";
+  setAnsattVisning: (v: "navn" | "nummer") => void;
   visKolonneVelger: boolean;
   setVisKolonneVelger: (v: boolean) => void;
   redigererEksisterende: boolean;
@@ -1737,6 +1827,49 @@ function TilpassetModal({
               </p>
             )}
           </div>
+
+          {/* B127/B128: fakturagrunnlagets oppsett og visningen av ansatt. Gjelder mottaker «ekstern»;
+              «Dagbilag» og «Linjer» er vedtatt, men ikke bygget, og kan ikke velges ennå. */}
+          {mottaker === "ekstern" && (
+            <div data-oppsett-valg="">
+              <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                {t("firma.timer.rapport.oppsett.tittel")}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {FAKTURA_OPPSETT.map((o) => {
+                  const bygget = FAKTURA_OPPSETT_BYGGET.includes(o);
+                  const valgt = oppsett === o;
+                  return (
+                    <button
+                      key={o}
+                      type="button"
+                      disabled={!bygget}
+                      aria-pressed={valgt}
+                      onClick={() => setOppsett(o)}
+                      className={`rounded-md border px-3 py-1.5 text-sm ${
+                        valgt
+                          ? "border-sitedoc-primary bg-sitedoc-primary text-white"
+                          : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+                      } disabled:cursor-not-allowed disabled:opacity-50`}
+                    >
+                      {t(`firma.timer.rapport.oppsett.${o}`)}
+                      {!bygget && <span className="ml-1 text-xs">({t("firma.timer.rapport.oppsett.kommer")})</span>}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="mt-1.5 text-xs text-gray-500">{t(`firma.timer.rapport.oppsett.${oppsett}Hint`)}</p>
+              <label className="mt-3 flex cursor-pointer items-center gap-2 text-sm text-gray-700">
+                <input
+                  type="checkbox"
+                  checked={ansattVisning === "nummer"}
+                  onChange={(e) => setAnsattVisning(e.target.checked ? "nummer" : "navn")}
+                  className="h-4 w-4 rounded border-gray-300 text-sitedoc-primary"
+                />
+                {t("firma.timer.rapport.oppsett.ansattSomNummer")}
+              </label>
+            </div>
+          )}
 
           {/* Gruppering (fase 4) — ren presentasjon, rører aldri radsettet. */}
           <div>

@@ -25,6 +25,8 @@ import {
   type TimerKolKey,
   timerStatusEtikett,
   type ProsjektNumre,
+  byggFakturaPoster,
+  type FakturaGrunnlag,
 } from "@sitedoc/shared";
 
 /** Fase 4-akser som styrer eksport-utformingen (mottaker + gruppering). Radvalget
@@ -720,6 +722,163 @@ export async function eksporterXlsx(
     new Blob([buffer], {
       type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     }),
+    lagFilnavn(input.firmanavn, input.fra, input.til, "xlsx"),
+  );
+}
+
+
+/* ------------------------------------------------------------------ */
+/*  B127/B128 — Fakturagrunnlag «Poster»                               */
+/* ------------------------------------------------------------------ */
+
+/** De oversatte strengene til PDF-en (api `fakturaTekster`) — samme nøkler som Excel-arket bruker. */
+export function byggFakturaTekster(t: OversettFn) {
+  const k = (n: string) => t(`firma.timer.rapport.faktura.${n}`);
+  return {
+    dokumentTittel: t("firma.timer.rapport.maler.fakturagrunnlag"),
+    periode: t("firma.timer.rapport.pdf.periode"),
+    prosjekt: t("firma.timer.rapport.pdf.prosjekt"),
+    alle: t("firma.timer.rapport.pdf.alle"),
+    detteFaktureres: k("detteFaktureres"),
+    jobber: k("jobber"),
+    kategori: k("kategori"),
+    mengde: k("mengde"),
+    katLonnsart: k("katLonnsart"),
+    katMaskin: k("katMaskin"),
+    katTillegg: k("katTillegg"),
+    katUtlegg: k("katUtlegg"),
+    enhetTimer: k("enhetTimer"),
+    enhetKr: k("enhetKr"),
+    kolDato: k("kolDato"),
+    kolAnsatt: k("kolAnsatt"),
+    kolUnderprosjekt: k("kolUnderprosjekt"),
+    kolAktivitetMaskin: k("kolAktivitetMaskin"),
+    kolFraTil: k("kolFraTil"),
+    kolMaskintimer: k("kolMaskintimer"),
+    kolUtlegg: k("kolUtlegg"),
+    kolBeskrivelse: k("kolBeskrivelse"),
+    sum: k("sum"),
+    // `{n}` erstattes med ansattens nummer (PDF-pakken har ingen i18n).
+    arbeider: t("firma.timer.rapport.faktura.arbeider", { n: "{n}" }),
+  };
+}
+
+/** Én rad i arket «Fakturagrunnlag». `nivaa` 1 = maskinens underlinje (outline), `sistIPost` = kant under. */
+export type FakturaArkRad = { celler: Array<string | number | null>; nivaa: 0 | 1; sistIPost: boolean; sum: boolean };
+
+/**
+ * Arket «Fakturagrunnlag» som rader (ren funksjon, testbar uten exceljs). Kolonnen «Post» står på hver rad;
+ * underlinjen har tom dato, ansatt og prosjekt. Bare kolonner som finnes i perioden er med.
+ */
+export function fakturaArk(g: FakturaGrunnlag, t: OversettFn, ansattSomNummer: boolean): { overskrift: string[]; rader: FakturaArkRad[] } {
+  const k = (n: string) => t(`firma.timer.rapport.faktura.${n}`);
+  const medUnder = g.prosjekter.some((p) => p.poster.some((x) => x.underprosjekt));
+  const medBeskr = g.prosjekter.some((p) => p.poster.some((x) => x.beskrivelse));
+  const overskrift = [
+    k("kolPost"), k("kolDato"), k("kolAnsatt"), k("kolProsjekt"),
+    ...(medUnder ? [k("kolUnderprosjekt")] : []),
+    k("kolAktivitetMaskin"), k("kolFraTil"),
+    ...g.lonnsarter,
+    ...(g.harMaskin ? [k("kolMaskintimer")] : []),
+    ...g.tillegg,
+    ...(g.harUtlegg ? [k("kolUtlegg")] : []),
+    ...(medBeskr ? [k("kolBeskrivelse")] : []),
+  ];
+  const tallene = (timer: Record<string, number>, maskin: number | null, tillegg: Record<string, number>, utlegg: number | null) => [
+    ...g.lonnsarter.map((l) => timer[l] ?? null),
+    ...(g.harMaskin ? [maskin] : []),
+    ...g.tillegg.map((x) => tillegg[x] ?? null),
+    ...(g.harUtlegg ? [utlegg] : []),
+  ];
+  const rader: FakturaArkRad[] = [];
+  for (const pr of g.prosjekter) {
+    for (const p of pr.poster) {
+      const ansatt = ansattSomNummer ? t("firma.timer.rapport.faktura.arbeider", { n: String(p.ansattNummer) }) : p.ansattNavn;
+      const fraTil = p.fraTid && p.tilTid ? `${p.fraTid}–${p.tilTid}` : "";
+      const harMannskap = Object.keys(p.timer).length > 0 || Object.keys(p.tillegg).length > 0 || p.utlegg !== null;
+      const linjer: FakturaArkRad[] = [];
+      const forste = (betegnelse: string, tall: Array<number | null>) => ({
+        celler: [p.nr, p.dato, ansatt, pr.prosjekt, ...(medUnder ? [p.underprosjekt ?? ""] : []), betegnelse, fraTil, ...tall, ...(medBeskr ? [p.beskrivelse ?? ""] : [])],
+        nivaa: 0 as const, sistIPost: false, sum: false,
+      });
+      const under = (navn: string, timer: number) => ({
+        celler: [p.nr, "", "", "", ...(medUnder ? [""] : []), navn, "", ...tallene({}, timer, {}, null), ...(medBeskr ? [""] : [])],
+        nivaa: 1 as const, sistIPost: false, sum: false,
+      });
+      if (harMannskap) {
+        linjer.push(forste(p.aktivitet ?? "", tallene(p.timer, null, p.tillegg, p.utlegg)));
+        for (const m of p.maskiner) linjer.push(under(m.navn, m.timer));
+      } else {
+        const [m0, ...resten] = p.maskiner;
+        if (m0) linjer.push(forste(m0.navn, tallene({}, m0.timer, {}, null)));
+        for (const m of resten) linjer.push(under(m.navn, m.timer));
+      }
+      if (linjer.length > 0) linjer[linjer.length - 1]!.sistIPost = true;
+      rader.push(...linjer);
+    }
+    rader.push({
+      celler: ["", "", "", `${k("sum")} ${pr.prosjekt}`, ...(medUnder ? [""] : []), "", "", ...tallene(pr.sum.timer, pr.sum.maskintimer || null, pr.sum.tillegg, pr.sum.utlegg || null), ...(medBeskr ? [""] : [])],
+      nivaa: 0, sistIPost: true, sum: true,
+    });
+  }
+  return { overskrift, rader };
+}
+
+/**
+ * Excel for fakturagrunnlaget «Poster»: arket «Fakturagrunnlag» først og aktivt, så «Detaljer» som i dag
+ * (ekstern mottaker). Sammendrag, Etter prosjekt og Etter dag er ikke med (§ 8.33 «Forsvinner»). Med
+ * «Arbeider 1, 2 …» bærer også «Detaljer» nummeret i stedet for navnet.
+ */
+export async function eksporterFakturaXlsx(
+  input: { fra: string; til: string; firmanavn: string },
+  detalj: DetaljEksport,
+  t: OversettFn,
+  opts: { radTyper?: readonly DetaljRadType[]; ansattSomNummer: boolean; gruppering?: Gruppering; valgteKolonner?: string[] },
+): Promise<void> {
+  const ExcelJSModule = await import("exceljs");
+  const ExcelJS =
+    (ExcelJSModule as unknown as { default?: typeof import("exceljs") }).default ??
+    (ExcelJSModule as unknown as typeof import("exceljs"));
+  const wb = new (ExcelJS as { Workbook: new () => import("exceljs").Workbook }).Workbook();
+
+  const g = byggFakturaPoster(detalj, { radTyper: opts.radTyper });
+  const ark = fakturaArk(g, t, opts.ansattSomNummer);
+  const ws = wb.addWorksheet(t("firma.timer.rapport.faktura.ark"), {
+    properties: { outlineProperties: { summaryBelow: false, summaryRight: false } },
+  });
+  ws.addRow(ark.overskrift);
+  ws.getRow(1).font = { bold: true };
+  const kant = { bottom: { style: "thin" as const, color: { argb: "FF9CA3AF" } } };
+  for (const r of ark.rader) {
+    const rad = ws.addRow(r.celler);
+    if (r.nivaa === 1) rad.outlineLevel = 1;
+    if (r.sum) rad.font = { bold: true };
+    if (r.sistIPost) rad.eachCell({ includeEmpty: true }, (c) => { c.border = kant; });
+  }
+  ws.columns.forEach((col, i) => {
+    col.width = i === 0 ? 6 : i <= 2 ? 14 : 18;
+  });
+
+  // «Detaljer» bak, som i dag. B128: nummer i stedet for navn når malen sier det.
+  const nummer = new Map<string, number>();
+  for (const p of g.prosjekter.flatMap((x) => x.poster)) nummer.set(p.ansattNavn, p.ansattNummer);
+  const navn = (a: string) => (opts.ansattSomNummer ? t("firma.timer.rapport.faktura.arbeider", { n: String(nummer.get(a) ?? "") }) : a);
+  const rader = byggDetaljRader(detalj, opts.radTyper ?? ALLE_RADTYPER).map((r) => ({ ...r, ansatt: navn(r.ansatt) }));
+  byggDetaljerArk(
+    wb.addWorksheet(t("timer.eksport.ark.detaljer")),
+    grupperDetaljRader(rader, opts.gruppering ?? "ingen"),
+    t,
+    "ekstern",
+    opts.gruppering ?? "ingen",
+    opts.valgteKolonner,
+  );
+
+  // Fila åpner på «Fakturagrunnlag».
+  wb.views = [{ x: 0, y: 0, width: 10000, height: 20000, firstSheet: 0, activeTab: 0, visibility: "visible" }];
+
+  const buffer = await wb.xlsx.writeBuffer();
+  lastNed(
+    new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
     lagFilnavn(input.firmanavn, input.fra, input.til, "xlsx"),
   );
 }

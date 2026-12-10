@@ -407,7 +407,7 @@ Avkrysning i lønnsart-skjemaet når typen er Fravær (`apps/web/src/app/dashbor
 - **Lagre-knappen** (`firma.innstillinger.helgNorm.lagre`): «Lagre».
 - **?-ikonene på siden** (Helg som arbeidsdag, selvattestering, Timeføring, «Prosjektleder kan attestere fravær») viser teksten med `Tooltip` fra `@sitedoc/ui` (`apps/web/src/components/HjelpIkon.tsx`, test `components/__tests__/hjelp-ikon.test.tsx`): hover etter 300 ms, tastaturfokus og trykk på touch. Nativ `title=` ble ikke vist på touch (testpanel runde 51: «spørsmålstegnet virker ikke»). Et trykk på ikonet krysser ikke av i avkrysningen det står ved.
 
-Attesteringens hjelp får avsnittet `timer.attestering.tabell.hjelp.dagtype` om merkene «Helg»/«Helligdag».
+Attesteringens hjelp får avsnittet `timer.attestering.tabell.hjelp.dagtype` om merkene «Helg»/«Helligdag». Fra ORDRE 10.12 RETUR 1 (🟡 `fix/eksport-meny-og-maskinsum`, vedtaket 2026-12-09 «norm 0 er ikke et begrep») lyder det: ««Helg» og «Helligdag»: dagen er lørdag, søndag eller en helligdag i firmakalenderen. På en fridag foreslås timene som overtid. Er dagen en arbeidsdag, har den ordinær tid, og timer ut over det foreslås som overtid. Hold pekeren over merket for å se om dagen er fridag eller hvor mye ordinær tid den har.» (før: «Normmerket måles mot dagens norm … Hold pekeren over merket for å se dagens norm.»)
 
 ## Firmainnstillinger → Timeføring: «Prosjektleder kan attestere fravær» (kort-id-spec § 11.9 F1, ordre (30) b2, 🟡 ikke merget)
 
@@ -425,7 +425,16 @@ Filter på rapportsiden, av som standard. Det styrer både skjermen og eksporten
 - **Ledetekst:** «Ta med uattesterte» (`firma.timer.rapport.eksport.taMedUattesterte`).
 - **Hint** (`…taMedUattesterteHint`) i dag: «Uten avkrysning tar Excel, CSV og PDF bare med attesterte timer, maskiner og tillegg, og utlegg fra attesterte sedler. Med avkrysning kommer også det som venter på attestering.» 🟡 Forslag etter vedtaket: «Uten avkrysning viser rapporten bare attesterte timer, maskiner og tillegg, og utlegg fra attesterte sedler. Eksporten tar med det som vises. Med avkrysning kommer også det som venter på attestering.»
 - Eksempel: Ola har 7,5 t attestert og 2 t som venter. Uten avkrysning viser skjermen og Excel 7,5 t, med avkrysning 9,5 t. (I dag viser skjermen alltid 9,5 t, og bare eksporten filtreres.)
-- Rapportsiden har ennå ikke `HjelpKnapp` (?-ikon); teksten over er vedtatt hjelpetekst for eksportvalget når siden får ikonet.
+- Teksten står i rapportsidens `HjelpKnapp` (?-ikonet ved tittelen, fanen «Eksport», `firma.timer.rapport.hjelp.tittel`) som «Ta med uattesterte: …» (🟡 `feat/fakturagrunnlag-oppsett`, RETUR 2).
+
+## Firma → Timer → Rapport: «Oppsett» og «Vis ansatt som Arbeider 1, 2 …» (B127/B128, 🟡 `feat/fakturagrunnlag-oppsett`, ikke merget)
+
+?-ikonet på rapportsiden (`apps/web/src/app/dashbord/firma/timer/rapport/page.tsx`, fanen «Eksport») har to avsnitt til. Navnene i «» fylles fra knappenes egne nøkler, så teksten og knappene er like på alle språk:
+
+- **Oppsett** (`firma.timer.rapport.hjelp.oppsett`): «Oppsett gjelder utskriftsmaler med mottaker «Ekstern», altså fakturagrunnlaget. «Poster» gir én post pr. arbeider, dag og jobb. Lønnsart, tillegg og utlegg står på første linje, og hver maskin står på en linje under, uten dato. Øverst står «Dette faktureres» med summen pr. lønnsart, maskin, tillegg og utlegg. To jobber samme dag blir to poster. «Dagbilag» og «Linjer» kommer senere.»
+- **Arbeider-nummer** (`firma.timer.rapport.hjelp.ansattSomNummer`): ««Vis ansatt som Arbeider 1, 2 …»: hver ansatt får et fast nummer gjennom hele rapporten i stedet for navnet, også i arket «Detaljer». Valget lagres i utskriftsmalen.»
+- I mal-redigereren (mottaker «Ekstern»): knappene «Poster», «Dagbilag (kommer)», «Linjer (kommer)» (`firma.timer.rapport.oppsett.*`), en hint-linje under valget (`…oppsett.posterHint`: «Én post pr. arbeider, dag og jobb. Maskinene står som linjer under, uten dato.») og avkrysningen «Vis ansatt som Arbeider 1, 2 …».
+
 
 ## Firma → Timer → Attestering: Sedler som tabell (kort-id-spec d2b-1, § 12.8.5, 🟡 ikke merget)
 
