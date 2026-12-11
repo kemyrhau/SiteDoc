@@ -383,6 +383,9 @@ Svar på avvik mellom [mobil-timeforing-plan.md](mobil-timeforing-plan.md) og we
     - Et malklikk (`brukMal`, `brukInnebygd`) legger bare oppsettet på skjermen (`settModalFraConfig`), og menyen står åpen (ordre 10.12 H1). Fila lages først når brukeren velger CSV, Excel eller PDF (`håndterEksport`).
     - Ingen fil gir én av tre meldinger: `firma.timer.rapport.eksport.tomtUtvalg` («Ingen fil: det er ingen rader å ta med …»), `…tomtUtvalgAttesterte` (sier også «Attester sedlene først, eller kryss av …») og `…tomtUtvalgEkstern`. En feil underveis vises som «`firma.timer.rapport.eksport.feil`: {feilmeldingen}» (`setEksportFeil` i `catch`).
     - Opplysningen `firma.timer.rapport.ekstern.uattesterteUte` («Perioden har {{timer}} t som ikke er attestert. De er ikke med i eksporten til kunden.») står øverst i Eksporter-menyen og over tabellen.
+6. PDF fra rapportsiden lastes ned og åpnes i tillegg i en ny fane. Det gjelder all PDF-eksport fra siden. Excel og CSV er uendret. Blir det ingen fil, lukkes fanen, og årsaken står ved knappen.
+    Kenneth 2026-12-12: «ja, PDF i ny fane», etter at konsekvensene var lagt fram. Bakgrunn: meldingen «Lastet ned: … Du finner den i nedlastingsmappen.»
+    🟡 Vedtatt, ikke bygget (kode-ordren gikk til w5 2026-12-12). Koden i dag (develop `ea68b20d`): all PDF fra siden, også fra «Tilpass eksport», går gjennom `håndterEksport` i `rapport/page.tsx` og lastes bare ned (`lastNedBase64` i `apps/web/src/lib/pdf-eksport-nedlasting.ts`: blob-URL og `a.download`). Deretter står «Lastet ned: {{filnavn}}. Du finner den i nedlastingsmappen.» (`firma.timer.rapport.eksport.lastetNed`). Ingen fane åpnes.
 
 ## Fakturagrunnlag
 
