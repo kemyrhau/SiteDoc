@@ -70,7 +70,8 @@ describe("RETUR 2 — Excel følger valget av prosjektnummer-kolonner", () => {
     expect(tekst).toContain("SD-20260101-0099");
     expect(tekst).not.toContain("INT-77");
     const detaljer = Object.values(a).find((r) => r[0]?.includes("kolDato") && r[0]?.includes("kolSitedocNr"))!;
-    expect(detaljer[0]).toEqual(["kolDato", "kolAnsatt", "kolProsjekt", "kolEksterntProsjektnr", "kolSitedocNr", "kolTimer"]);
+    // Vedtak 2026-12-11: intern mottaker får «Maskintimer» etter timene selv om malen ikke har den.
+    expect(detaljer[0]).toEqual(["kolDato", "kolAnsatt", "kolProsjekt", "kolEksterntProsjektnr", "kolSitedocNr", "kolTimer", "kolMaskintimer"]);
     expect(detaljer[1]!.slice(3, 5)).toEqual(["EXT-88", "SD-20260101-0099"]);
   });
 

@@ -6459,5 +6459,8 @@
   "timer.attestering.tabell.dagtype.fridagHelg": "Fridag. Timene foreslås som overtid.",
   "timer.attestering.tabell.dagtype.fridagKalender": "Fridag i firmakalenderen. Timene foreslås som overtid.",
   "timer.attestering.tabell.dagtype.ordinaerTid": "Ordinær tid denne dagen: {{timer}} t.",
-  "timer.attestering.tabell.hjelp.dagtype": "«Helg» og «Helligdag»: dagen er lørdag, søndag eller en helligdag i firmakalenderen. På en fridag foreslås timene som overtid. Er dagen en arbeidsdag, har den ordinær tid, og timer ut over det foreslås som overtid. Hold pekeren over merket for å se om dagen er fridag eller hvor mye ordinær tid den har."
+  "timer.attestering.tabell.hjelp.dagtype": "«Helg» og «Helligdag»: dagen er lørdag, søndag eller en helligdag i firmakalenderen. På en fridag foreslås timene som overtid. Er dagen en arbeidsdag, har den ordinær tid, og timer ut over det foreslås som overtid. Hold pekeren over merket for å se om dagen er fridag eller hvor mye ordinær tid den har.",
+  "firma.timer.rapport.sammendrag.maskintimer": "Maskintimer",
+  "firma.timer.rapport.kolonne.maskintimer": "Maskintimer",
+  "firma.timer.rapport.hjelp.maskintimer": "Maskintimer: For intern mottaker står maskintimene alltid, også 0,00, i sammendraget, i tabellen og i eksporten. I CSV står de i siste kolonne. Til kunden ({{ekstern}}) vises maskin bare når perioden har maskintimer."
 }

@@ -6459,5 +6459,8 @@
   "timer.attestering.tabell.dagtype.fridagHelg": "Ledig dag. Timmarna föreslås som övertid.",
   "timer.attestering.tabell.dagtype.fridagKalender": "Ledig dag i företagskalendern. Timmarna föreslås som övertid.",
   "timer.attestering.tabell.dagtype.ordinaerTid": "Ordinarie arbetstid denna dag: {{timer}} h.",
-  "timer.attestering.tabell.hjelp.dagtype": "\"Helg\" och \"Allmän helgdag\": dagen är en lördag, en söndag eller en allmän helgdag i företagets kalender. På en ledig dag föreslås timmarna som övertid. Om dagen är en arbetsdag har den ordinarie arbetstid och timmar utöver det föreslås som övertid. Håll muspekaren över märket för att se om dagen är en ledig dag eller hur många ordinarie arbetstimmar den har."
+  "timer.attestering.tabell.hjelp.dagtype": "\"Helg\" och \"Allmän helgdag\": dagen är en lördag, en söndag eller en allmän helgdag i företagets kalender. På en ledig dag föreslås timmarna som övertid. Om dagen är en arbetsdag har den ordinarie arbetstid och timmar utöver det föreslås som övertid. Håll muspekaren över märket för att se om dagen är en ledig dag eller hur många ordinarie arbetstimmar den har.",
+  "firma.timer.rapport.sammendrag.maskintimer": "Maskintimmar",
+  "firma.timer.rapport.kolonne.maskintimer": "Maskintimmar",
+  "firma.timer.rapport.hjelp.maskintimer": "Maskintimmar: För interna mottagare visas alltid maskintimmar, även 0,00, i sammanfattningen, tabellen och exporten. I CSV finns de i den sista kolumnen. För kunden ({{ekstern}}) visas maskiner endast när perioden har maskintimmar."
 }

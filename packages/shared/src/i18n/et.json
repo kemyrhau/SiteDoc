@@ -6459,5 +6459,8 @@
   "timer.attestering.tabell.dagtype.fridagHelg": "Puhkepäev. Tunnid on soovitatud ületundidena.",
   "timer.attestering.tabell.dagtype.fridagKalender": "Puhkepäev firma kalendris. Tunnid on soovitatud ületundidena.",
   "timer.attestering.tabell.dagtype.ordinaerTid": "Tavaline tööaeg sel päeval: {{timer}} h.",
-  "timer.attestering.tabell.hjelp.dagtype": "“Nädalavahetus” ja “Riiklik püha”: päevaks on ettevõtte kalendris laupäev, pühapäev või riigipüha. Puhkepäeval soovitatakse tunnid ületundidena. Kui päev on tööpäev, on sellel tavaline tööaeg ja sellest ületunnitöö on ületunnitöö. Hõljutage kursorit märgi kohal, et näha, kas see päev on puhkepäev või mitu tavalist töötundi sellel on."
+  "timer.attestering.tabell.hjelp.dagtype": "“Nädalavahetus” ja “Riiklik püha”: päevaks on ettevõtte kalendris laupäev, pühapäev või riigipüha. Puhkepäeval soovitatakse tunnid ületundidena. Kui päev on tööpäev, on sellel tavaline tööaeg ja sellest ületunnitöö on ületunnitöö. Hõljutage kursorit märgi kohal, et näha, kas see päev on puhkepäev või mitu tavalist töötundi sellel on.",
+  "firma.timer.rapport.sammendrag.maskintimer": "Masina tunnid",
+  "firma.timer.rapport.kolonne.maskintimer": "Masina tunnid",
+  "firma.timer.rapport.hjelp.maskintimer": "Masinatunnid: Sisemiste adressaatide puhul näidatakse masina töötunde alati, ka 0.00, kokkuvõttes, tabelis ja ekspordis. CSV-s on need viimases veerus. Kliendi ({{ekstern}}) jaoks näidatakse masinaid ainult siis, kui perioodis on masinatunnid."
 }

@@ -42,6 +42,8 @@ type AnsattRad = {
   email: string;
   ansattnummer: string | null;
   totalTimer: number;
+  /** Vedtak 2026-12-11: maskintimer vises alltid internt. Valgfri for eldre API-svar. */
+  maskintimer?: number;
   antallSedler: number;
   sistRegistrert: string | null;
   statusFordeling: StatusFordeling;
@@ -51,14 +53,16 @@ type AnsattRad = {
     prosjektNummer: string | null;
     internProsjektNummer: string | null;
     timer: number;
+    maskintimer?: number;
   }>;
-  perDag: Array<{ dato: string; timer: number }>;
+  perDag: Array<{ dato: string; timer: number; maskintimer?: number }>;
 };
 
 type RapportResultat = {
   ansatte: AnsattRad[];
   prosjekter: Array<{ id: string; navn: string; nummer: string | null }>;
   totalTimer: number;
+  totalMaskintimer?: number;
   antallSedler: number;
   statusFordeling: StatusFordeling;
 };
@@ -67,6 +71,7 @@ type SortKolonne =
   | "navn"
   | "ansattnummer"
   | "totalTimer"
+  | "maskintimer"
   | "antallSedler"
   | "sistRegistrert";
 type SortRetning = "asc" | "desc";
@@ -498,6 +503,9 @@ export default function TimerRapportSide() {
   // ellers brytes Rules of Hooks (React error #310 — flagget i memory
   // som tidligere ftd-økonomi-bug 2026-04).
   const rapportData = (rapport ?? null) as RapportResultat | null;
+  // Vedtak 2026-12-11 (Kenneth «Ja til begge»): maskintimer vises alltid for intern mottaker, også
+  // 0,00. Kunden (ekstern) ser maskin bare når det finnes maskintimer, som i fakturagrunnlaget.
+  const visMaskin = mottaker !== "ekstern" || (rapportData?.totalMaskintimer ?? 0) > 0;
   const sorterteAnsatte = useMemo(() => {
     if (!rapportData) return [];
     const arr = [...rapportData.ansatte];
@@ -510,6 +518,8 @@ export default function TimerRapportSide() {
           return ((a.ansattnummer ?? "").localeCompare(b.ansattnummer ?? "")) * dir;
         case "totalTimer":
           return (a.totalTimer - b.totalTimer) * dir;
+        case "maskintimer":
+          return ((a.maskintimer ?? 0) - (b.maskintimer ?? 0)) * dir;
         case "antallSedler":
           return (a.antallSedler - b.antallSedler) * dir;
         case "sistRegistrert": {
@@ -914,6 +924,11 @@ export default function TimerRapportSide() {
                     valg: t("firma.timer.rapport.eksport.taMedUattesterte"),
                   })}
                 </p>
+                <p className="mt-2" data-hjelp="maskintimer">
+                  {t("firma.timer.rapport.hjelp.maskintimer", {
+                    ekstern: t("firma.timer.rapport.tilpasset.mottakerEkstern"),
+                  })}
+                </p>
                 <p className="mt-2" data-hjelp="ansattSomNummer">
                   {t("firma.timer.rapport.hjelp.ansattSomNummer", {
                     valg: t("firma.timer.rapport.oppsett.ansattSomNummer"),
@@ -1215,8 +1230,11 @@ export default function TimerRapportSide() {
 
       {/* Sammendrag */}
       {rapportData && (
-        <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <div className={`mb-4 grid grid-cols-2 gap-3 ${visMaskin ? "sm:grid-cols-6" : "sm:grid-cols-5"}`}>
           <Stat label={t("firma.timer.rapport.sammendrag.totalTimer")} verdi={formaterTimer(rapportData.totalTimer)} fremhev />
+          {visMaskin && (
+            <Stat label={t("firma.timer.rapport.sammendrag.maskintimer")} verdi={formaterTimer(rapportData.totalMaskintimer ?? 0)} data-maskin="kort" />
+          )}
           <Stat label={t("firma.timer.rapport.sammendrag.antallAnsatte")} verdi={String(rapportData.ansatte.length)} />
           <Stat label={t("firma.timer.rapport.sammendrag.antallSedler")} verdi={String(rapportData.antallSedler)} />
           <Stat label={t("firma.timer.rapport.sammendrag.sent")} verdi={String((statusRapport ?? rapportData).statusFordeling.sent)} />
@@ -1248,6 +1266,11 @@ export default function TimerRapportSide() {
                 <SortHeader k="totalTimer" aktiv={sortKolonne} retning={sortRetning} onClick={bytteSort} høyre>
                   {t("firma.timer.rapport.kolonne.totalTimer")}
                 </SortHeader>
+                {visMaskin && (
+                  <SortHeader k="maskintimer" aktiv={sortKolonne} retning={sortRetning} onClick={bytteSort} høyre>
+                    {t("firma.timer.rapport.kolonne.maskintimer")}
+                  </SortHeader>
+                )}
                 <SortHeader k="antallSedler" aktiv={sortKolonne} retning={sortRetning} onClick={bytteSort} høyre>
                   {t("firma.timer.rapport.kolonne.sedler")}
                 </SortHeader>
@@ -1273,6 +1296,9 @@ export default function TimerRapportSide() {
                       <td className="px-3 py-2 font-medium text-gray-900">{a.navn ?? a.email}</td>
                       <td className="px-3 py-2 font-mono text-xs text-gray-600">{a.ansattnummer ?? "—"}</td>
                       <td className="px-3 py-2 text-right font-semibold text-gray-900">{formaterTimer(a.totalTimer)}</td>
+                      {visMaskin && (
+                        <td className="px-3 py-2 text-right text-gray-700" data-maskin="ansatt">{formaterTimer(a.maskintimer ?? 0)}</td>
+                      )}
                       <td className="px-3 py-2 text-right text-gray-600">{a.antallSedler}</td>
                       <td className="px-3 py-2 text-gray-600">
                         {a.sistRegistrert ? new Date(a.sistRegistrert).toLocaleDateString("nb-NO") : "—"}
@@ -1283,7 +1309,7 @@ export default function TimerRapportSide() {
                     </tr>
                     {ekspandert && (
                       <tr className="border-b border-gray-100 bg-gray-50">
-                        <td colSpan={7} className="px-6 py-4">
+                        <td colSpan={visMaskin ? 8 : 7} className="px-6 py-4">
                           <Detaljvisning ansatt={a} vy={detaljVy} setVy={setDetaljVy} t={t} />
                         </td>
                       </tr>
@@ -1509,9 +1535,9 @@ function HurtigKnapp({ onClick, children }: { onClick: () => void; children: Rea
   );
 }
 
-function Stat({ label, verdi, fremhev }: { label: string; verdi: string; fremhev?: boolean }) {
+function Stat({ label, verdi, fremhev, "data-maskin": dataMaskin }: { label: string; verdi: string; fremhev?: boolean; "data-maskin"?: string }) {
   return (
-    <div className="rounded-lg border border-gray-200 bg-white p-3">
+    <div className="rounded-lg border border-gray-200 bg-white p-3" data-maskin={dataMaskin}>
       <div className={`text-2xl font-semibold ${fremhev ? "text-sitedoc-primary" : "text-gray-900"}`}>{verdi}</div>
       <div className="text-xs uppercase tracking-wide text-gray-500">{label}</div>
     </div>

@@ -6459,5 +6459,8 @@
   "timer.attestering.tabell.dagtype.fridagHelg": "Jour de congé. Les heures sont proposées en heures supplémentaires.",
   "timer.attestering.tabell.dagtype.fridagKalender": "Jour de congé dans le calendrier de l'entreprise. Les heures sont proposées en heures supplémentaires.",
   "timer.attestering.tabell.dagtype.ordinaerTid": "Horaires habituels de travail ce jour : {{timer}} h.",
-  "timer.attestering.tabell.hjelp.dagtype": "« Week-end » et « Jour férié » : le jour est un samedi, un dimanche ou un jour férié dans le calendrier de l'entreprise. Lors d'un jour de congé, les heures sont proposées en heures supplémentaires. Si la journée est un jour ouvrable, elle comporte des horaires de travail ordinaires, et les heures au-delà sont suggérées comme heures supplémentaires. Passez la souris sur le badge pour voir si le jour est un jour de congé ou combien d'heures de travail ordinaires il comporte."
+  "timer.attestering.tabell.hjelp.dagtype": "« Week-end » et « Jour férié » : le jour est un samedi, un dimanche ou un jour férié dans le calendrier de l'entreprise. Lors d'un jour de congé, les heures sont proposées en heures supplémentaires. Si la journée est un jour ouvrable, elle comporte des horaires de travail ordinaires, et les heures au-delà sont suggérées comme heures supplémentaires. Passez la souris sur le badge pour voir si le jour est un jour de congé ou combien d'heures de travail ordinaires il comporte.",
+  "firma.timer.rapport.sammendrag.maskintimer": "Heures machines",
+  "firma.timer.rapport.kolonne.maskintimer": "Heures machines",
+  "firma.timer.rapport.hjelp.maskintimer": "Heures machine : Pour les destinataires internes, les heures machine sont toujours affichées, également à 0,00, dans la synthèse, le tableau et l'export. En CSV, ils sont dans la dernière colonne. Pour le client ({{ekstern}}), les machines ne sont affichées que lorsque la période comporte des heures machine."
 }

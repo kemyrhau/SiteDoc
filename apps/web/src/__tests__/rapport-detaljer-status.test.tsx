@@ -5,8 +5,8 @@ import { render, cleanup } from "@testing-library/react";
 /**
  * Ordre 11.12 (Kenneth: «Når uattesterte er med, da ser jeg ikke forskjell på attesterte og
  * uattesterte.»). Med krysset: uattestert rad får et dempet merke i «Status» («Sendt»/«Utkast»),
- * RETUR 4: alle rader får merke i den faste venstrekolonnen (attestert grønt), summen «herav ikke attestert», og «Status» står også når malen
- * ikke har kolonnen. Uten krysset: som før.
+ * RETUR 4: alle rader får merke i den faste venstrekolonnen (attestert grønt), summen «herav ikke attestert», og tekstkolonnen «Status» skjult
+ * på skjermen når merket står fast. Intern: alltid «Maskintimer». Uten krysset: som før.
  */
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (k: string, o?: Record<string, unknown>) => (o?.timer ? `${k}:${o.timer}` : k), i18n: { language: "nb" } }),
@@ -70,11 +70,33 @@ describe("Ordre 11.12 — rapportens Detaljer skiller attesterte fra uattesterte
     expect(tekst).toContain("firma.timer.rapport.detaljer.heravIkkeAttestert:3,00");
   });
 
-  it("🔴 med krysset: «Status» står også når malen ikke har kolonnen", () => {
-    const { container } = vis(true, ["dato", "ansatt", "timer"]);
-    // Den faste merkekolonnen + kolonnen «Status» (som eksporten skriver den).
-    expect(container.textContent!.split("timer.eksport.kolStatus").length - 1).toBe(2);
+  it("🔴 Kontrollør f8386fb1: med krysset står «Status» én gang — det faste merket, tekstkolonnen skjult på skjermen", () => {
+    const { container } = vis(true, ["dato", "ansatt", "timer", "status"]);
+    expect(container.textContent!.split("timer.eksport.kolStatus").length - 1).toBe(1);
     expect(container.querySelector('[data-linje="r1"]')!.textContent).toContain("timer.attestering.radStatus.attestert");
+  });
+
+  it("🔴 Kontrollør f8386fb1: den faste kolonnen har ingen blå stripe og hvit bunn", () => {
+    const { container } = vis(true);
+    const celle = container.querySelector('[data-linje="r1"] [data-status]')!.parentElement as HTMLElement;
+    expect(celle.className).toContain("bg-white");
+    expect(celle.className).not.toContain("border-l-4");
+  });
+
+  it("🔴 vedtak 2026-12-11: intern får «Maskintimer» selv uten maskin og uten kolonnen i malen; ekstern ikke", () => {
+    const { container } = vis(false, ["dato", "ansatt", "timer"]);
+    expect(container.textContent).toContain("timer.eksport.kolMaskintimer");
+    const ekstern = render(
+      <TimerRapportDetaljer
+        detalj={{ timerader: [rad("a", "attestert", "accepted", 7.5)], maskinUtenTimerad: [], maskinIkkeEksporterbar: [], tillegg: [], utlegg: [] } as never}
+        isLoading={false}
+        valgteRadTyper={["timer"]}
+        mottaker="ekstern"
+        gruppering="ingen"
+        valgteKolonner={["dato", "ansatt", "timer"]}
+      />,
+    );
+    expect(ekstern.container.textContent).not.toContain("timer.eksport.kolMaskintimer");
   });
 
   it("uten krysset: ingen merker, ingen «herav», og malens kolonner står", () => {

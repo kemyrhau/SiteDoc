@@ -6459,5 +6459,8 @@
   "timer.attestering.tabell.dagtype.fridagHelg": "Brīva diena. Stundas tiek ieteiktas kā virsstundas.",
   "timer.attestering.tabell.dagtype.fridagKalender": "Brīvdiena uzņēmuma kalendārā. Stundas tiek ieteiktas kā virsstundas.",
   "timer.attestering.tabell.dagtype.ordinaerTid": "Parastais darba laiks šajā dienā: {{timer}} h.",
-  "timer.attestering.tabell.hjelp.dagtype": "“Nedēļas nogale” un “Brīvdiena”: diena ir sestdiena, svētdiena vai valsts svētku diena uzņēmuma kalendārā. Brīvdienās stundas tiek ieteiktas kā virsstundas. Ja diena ir darba diena, tai ir parastais darba laiks, un stundas pēc tam tiek ieteiktas kā virsstundas. Virziet kursoru virs emblēmas, lai redzētu, vai diena ir brīvdiena vai parasto darba stundu skaits tai ir."
+  "timer.attestering.tabell.hjelp.dagtype": "“Nedēļas nogale” un “Brīvdiena”: diena ir sestdiena, svētdiena vai valsts svētku diena uzņēmuma kalendārā. Brīvdienās stundas tiek ieteiktas kā virsstundas. Ja diena ir darba diena, tai ir parastais darba laiks, un stundas pēc tam tiek ieteiktas kā virsstundas. Virziet kursoru virs emblēmas, lai redzētu, vai diena ir brīvdiena vai parasto darba stundu skaits tai ir.",
+  "firma.timer.rapport.sammendrag.maskintimer": "Mašīnu stundas",
+  "firma.timer.rapport.kolonne.maskintimer": "Mašīnu stundas",
+  "firma.timer.rapport.hjelp.maskintimer": "Mašīnas stundas: iekšējiem adresātiem mašīnas stundas vienmēr tiek rādītas, arī 0,00, kopsavilkumā, tabulā un eksportā. CSV failā tie atrodas pēdējā kolonnā. Klientam ({{ekstern}}) mašīnas tiek rādītas tikai tad, ja periodam ir mašīnas stundas."
 }

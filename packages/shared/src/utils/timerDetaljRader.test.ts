@@ -5,6 +5,7 @@ import {
   grupperDetaljRader,
   flatDetaljRader,
   losTimerKolonner,
+  medMaskintimerIntern,
   ALLE_RADTYPER,
   TIMER_KOL_KEYS,
   TIMER_KOL_I18N,
@@ -406,15 +407,26 @@ describe("flatDetaljRader (virtualiserings-flate)", () => {
   });
 });
 
+describe("medMaskintimerIntern (vedtak 2026-12-11)", () => {
+  it("🔴 intern: etter «timer», ellers sist; finnes den, uendret; ekstern uendret", () => {
+    expect(medMaskintimerIntern(["dato", "timer", "belop"], "intern")).toEqual(["dato", "timer", "maskintimer", "belop"]);
+    expect(medMaskintimerIntern(["dato"], "intern")).toEqual(["dato", "maskintimer"]);
+    expect(medMaskintimerIntern(["maskintimer", "dato"], "intern")).toEqual(["maskintimer", "dato"]);
+    expect(medMaskintimerIntern(["dato", "timer"], "ekstern")).toEqual(["dato", "timer"]);
+  });
+});
+
 describe("losTimerKolonner (flateparitet — ÉN sannhet for skjerm/PDF/Excel)", () => {
   const rader = byggDetaljRader(kilde({ timerader: [timerad()] }), ALLE_RADTYPER);
 
   it("config satt → ordrett brukervalg i valgt rekkefølge (ingen drop-tom)", () => {
     // «mengde» har ingen data på en ren timerad, men er eksplisitt valgt → skal STÅ (B1).
+    // Vedtak 2026-12-11: intern får «maskintimer» rett etter «timer» også når den ikke er valgt.
     expect(losTimerKolonner(rader, "intern", ["prosjekt", "dato", "timer", "mengde"])).toEqual([
       "prosjekt",
       "dato",
       "timer",
+      "maskintimer",
       "mengde",
     ]);
   });
@@ -422,12 +434,12 @@ describe("losTimerKolonner (flateparitet — ÉN sannhet for skjerm/PDF/Excel)",
   it("ekstern VINNER over kolonnevalget: ansattnr/status filtreres bort strukturelt", () => {
     const valgt = ["dato", "ansattnr", "ansatt", "status", "timer"];
     expect(losTimerKolonner(rader, "ekstern", valgt)).toEqual(["dato", "ansatt", "timer"]);
-    // Intern beholder dem (samme brukervalg).
-    expect(losTimerKolonner(rader, "intern", valgt)).toEqual(valgt);
+    // Intern beholder dem (samme brukervalg), pluss maskintimer (vedtak 2026-12-11).
+    expect(losTimerKolonner(rader, "intern", valgt)).toEqual([...valgt, "maskintimer"]);
   });
 
   it("ukjente nøkler i config filtreres bort (relikvi fra annen form)", () => {
-    expect(losTimerKolonner(rader, "intern", ["dato", "finnesikke", "timer"])).toEqual([
+    expect(losTimerKolonner(rader, "ekstern", ["dato", "finnesikke", "timer"])).toEqual([
       "dato",
       "timer",
     ]);
@@ -444,8 +456,10 @@ describe("losTimerKolonner (flateparitet — ÉN sannhet for skjerm/PDF/Excel)",
       "betegnelse",
     ]);
     expect(koler).toContain("status");
-    // Tomme kolonner (ingen maskin/tillegg/utlegg-data) droppes i dynamisk modus.
-    expect(koler).not.toContain("maskintimer");
+    // Tomme kolonner (ingen tillegg/utlegg-data) droppes i dynamisk modus. Maskintimer står for
+    // intern uansett (vedtak 2026-12-11); ekstern dropper den som før.
+    expect(koler).toContain("maskintimer");
+    expect(losTimerKolonner(rader, "ekstern", [])).not.toContain("maskintimer");
     expect(koler).not.toContain("belop");
   });
 
@@ -686,7 +700,7 @@ describe("RETUR 2 — prosjektnumrene er valgfrie kolonner", () => {
   it("🔴 valgt: kolonnene står i brukerens rekkefølge, med navnene Internt/Eksternt prosjektnr og SiteDoc-nr", () => {
     const rader = byggDetaljRader(kilde({ timerader: [timerad(NUMRE)] }), ALLE_RADTYPER);
     expect(losTimerKolonner(rader, "intern", ["dato", "sitedocNr", "prosjektnummer", "eksterntProsjektnr"])).toEqual(
-      ["dato", "sitedocNr", "prosjektnummer", "eksterntProsjektnr"],
+      ["dato", "sitedocNr", "prosjektnummer", "eksterntProsjektnr", "maskintimer"],
     );
     expect(NOKLER.map((k) => TIMER_KOL_I18N[k])).toEqual(["kolInterntProsjektnr", "kolEksterntProsjektnr", "kolSitedocNr"]);
     expect([...PROSJEKTNUMMER_KOLONNER]).toEqual([...NOKLER]);

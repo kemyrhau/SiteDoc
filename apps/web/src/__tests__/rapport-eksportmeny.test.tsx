@@ -550,3 +550,22 @@ describe("RETUR 3 V1 — rapportsiden med krysset viser merket (W19)", () => {
     expect(container.textContent).toContain("firma.timer.rapport.detaljer.heravIkkeAttestert:7,50");
   });
 });
+
+describe("vedtak 2026-12-11 — maskintimer alltid internt på skjermen", () => {
+  it("🔴 intern uten maskin: statuskortet «Maskintimer» og ansatt-tabellen viser 0,00", () => {
+    const { container } = render(<TimerRapportSide />);
+    const kort = container.querySelector('[data-maskin="kort"]');
+    expect(kort?.textContent).toContain("firma.timer.rapport.sammendrag.maskintimer");
+    expect(kort?.textContent).toContain("0,00");
+    expect(container.querySelector('[data-maskin="ansatt"]')?.textContent).toBe("0,00");
+    expect(container.textContent).toContain("firma.timer.rapport.kolonne.maskintimer");
+  });
+
+  it("🔴 kunden (ekstern) uten maskintimer: ingen maskinkort, ingen maskinkolonne", () => {
+    h.state.maler = [{ id: "m1", name: "Kundemal", eierId: null, config: { radTyper: ["timer"], format: "pdf", mottaker: "ekstern" } }];
+    const { container } = render(<TimerRapportSide />);
+    åpneMeny();
+    fireEvent.click(screen.getByText((tekst) => tekst.startsWith("Kundemal")));
+    expect(container.querySelector("[data-maskin]")).toBeNull();
+  });
+});

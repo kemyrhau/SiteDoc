@@ -42,7 +42,8 @@ describe("RETUR 3 M12 — rapportens detaljvisning og de tre prosjektnumrene", (
   it("🔴 valgt: hver kolonne viser sitt felt, i malens rekkefølge", () => {
     const { container } = vis(["dato", "sitedocNr", "prosjektnummer", "eksterntProsjektnr"]);
     const celler = Array.from(container.querySelector('[data-linje="r0"]')!.children).map((e) => e.textContent);
-    expect(celler.slice(1)).toEqual(["SD-20260101-0099", "INT-77", "EXT-88"]);
+    // Vedtak 2026-12-11: intern får «Maskintimer» sist (tom celle her) selv om malen ikke har den.
+    expect(celler.slice(1)).toEqual(["SD-20260101-0099", "INT-77", "EXT-88", ""]);
   });
 
   it("🔴 uten valg: ingen av numrene", () => {

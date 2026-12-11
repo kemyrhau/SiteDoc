@@ -6459,5 +6459,8 @@
   "timer.attestering.tabell.dagtype.fridagHelg": "Dzień wolny od pracy. Godziny pracy sugerowane są jako nadgodziny.",
   "timer.attestering.tabell.dagtype.fridagKalender": "Dzień wolny w kalendarzu firmowym. Godziny pracy sugerowane są jako nadgodziny.",
   "timer.attestering.tabell.dagtype.ordinaerTid": "Zwykłe godziny pracy w tym dniu: {{timer}} godz.",
-  "timer.attestering.tabell.hjelp.dagtype": "„Weekend” i „Święto państwowe”: dniem jest sobota, niedziela lub święto państwowe w kalendarzu zakładowym. W dzień wolny sugerowane są godziny pracy w godzinach nadliczbowych. Jeśli dany dzień jest dniem roboczym, obowiązują w nim zwykłe godziny pracy, a godziny wykraczające poza ten dzień są sugerowane jako nadgodziny. Najedź kursorem na plakietkę, aby zobaczyć, czy dany dzień jest dniem wolnym lub ile ma zwykłych godzin pracy."
+  "timer.attestering.tabell.hjelp.dagtype": "„Weekend” i „Święto państwowe”: dniem jest sobota, niedziela lub święto państwowe w kalendarzu zakładowym. W dzień wolny sugerowane są godziny pracy w godzinach nadliczbowych. Jeśli dany dzień jest dniem roboczym, obowiązują w nim zwykłe godziny pracy, a godziny wykraczające poza ten dzień są sugerowane jako nadgodziny. Najedź kursorem na plakietkę, aby zobaczyć, czy dany dzień jest dniem wolnym lub ile ma zwykłych godzin pracy.",
+  "firma.timer.rapport.sammendrag.maskintimer": "Godziny pracy maszyny",
+  "firma.timer.rapport.kolonne.maskintimer": "Godziny pracy maszyny",
+  "firma.timer.rapport.hjelp.maskintimer": "Godziny pracy maszyny: W przypadku odbiorców wewnętrznych w podsumowaniu, tabeli i eksporcie zawsze pokazywane są godziny pracy maszyny, także 0,00. W CSV znajdują się w ostatniej kolumnie. W przypadku klienta ({{ekstern}}) maszyny są wyświetlane tylko wtedy, gdy w danym okresie znajdują się godziny pracy maszyn."
 }

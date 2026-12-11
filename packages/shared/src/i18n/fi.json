@@ -6459,5 +6459,8 @@
   "timer.attestering.tabell.dagtype.fridagHelg": "Vapaapäivä. Tunteja ehdotetaan ylitöiksi.",
   "timer.attestering.tabell.dagtype.fridagKalender": "Vapaapäivä yrityksen kalenterissa. Tunteja ehdotetaan ylitöiksi.",
   "timer.attestering.tabell.dagtype.ordinaerTid": "Normaalit työajat tänä päivänä: {{timer}} h.",
-  "timer.attestering.tabell.hjelp.dagtype": "\"Viikonloppu\" ja \"Yleinen vapaapäivä\": päivä on lauantai, sunnuntai tai yleinen vapaapäivä yrityksen kalenterissa. Vapaapäivänä tunnit ehdotetaan ylitöiksi. Jos päivä on työpäivä, siinä on normaali työaika ja sen ylittävät tunnit ehdotetaan ylitöiksi. Vie hiiri tunnuksen päälle nähdäksesi, onko päivä vapaapäivä tai kuinka monta normaalia työtuntia sillä on."
+  "timer.attestering.tabell.hjelp.dagtype": "\"Viikonloppu\" ja \"Yleinen vapaapäivä\": päivä on lauantai, sunnuntai tai yleinen vapaapäivä yrityksen kalenterissa. Vapaapäivänä tunnit ehdotetaan ylitöiksi. Jos päivä on työpäivä, siinä on normaali työaika ja sen ylittävät tunnit ehdotetaan ylitöiksi. Vie hiiri tunnuksen päälle nähdäksesi, onko päivä vapaapäivä tai kuinka monta normaalia työtuntia sillä on.",
+  "firma.timer.rapport.sammendrag.maskintimer": "Konetunnit",
+  "firma.timer.rapport.kolonne.maskintimer": "Konetunnit",
+  "firma.timer.rapport.hjelp.maskintimer": "Konetunnit: Sisäisten vastaanottajien konetunnit näkyvät aina, myös 0,00, yhteenvedossa, taulukossa ja viennissä. CSV:ssä ne ovat viimeisessä sarakkeessa. Asiakkaalle ({{ekstern}}) koneet näytetään vain, kun jaksolla on konetunteja."
 }
