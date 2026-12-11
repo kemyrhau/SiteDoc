@@ -5,7 +5,7 @@ import { render, cleanup } from "@testing-library/react";
 /**
  * Ordre 11.12 (Kenneth: «Når uattesterte er med, da ser jeg ikke forskjell på attesterte og
  * uattesterte.»). Med krysset: uattestert rad får et dempet merke i «Status» («Sendt»/«Utkast»),
- * attestert rad ingen merke, summen «herav ikke attestert», og «Status» står også når malen
+ * RETUR 4: alle rader får merke i den faste venstrekolonnen (attestert grønt), summen «herav ikke attestert», og «Status» står også når malen
  * ikke har kolonnen. Uten krysset: som før.
  */
 vi.mock("react-i18next", () => ({
@@ -45,14 +45,23 @@ const vis = (taMedUattesterte: boolean, valgteKolonner?: string[]) =>
   );
 
 describe("Ordre 11.12 — rapportens Detaljer skiller attesterte fra uattesterte", () => {
-  it("🔴 med krysset: merke «Sendt» og «Utkast» på de uattesterte, ingen merke på den attesterte", () => {
+  it("🔴 RETUR 4: med krysset får alle rader merke — «Attestert» grønt, «Sendt» blått, «Utkast» grått", () => {
     const { container } = vis(true);
-    const merker = Array.from(container.querySelectorAll("[data-status]")).map((e) => [e.getAttribute("data-status"), e.textContent]);
+    const merker = Array.from(container.querySelectorAll("[data-status]")).map((e) => [e.getAttribute("data-status"), e.textContent, (e.className.match(/bg-(green|blue|gray)-100/) ?? [])[1]]);
     expect(merker).toEqual([
-      ["sent", "timer.statusType.sent"],
-      ["draft", "timer.statusType.draft"],
+      ["attestert", "timer.attestering.radStatus.attestert", "green"],
+      ["sent", "timer.statusType.sent", "blue"],
+      ["draft", "timer.statusType.draft", "gray"],
     ]);
-    expect(container.querySelector('[data-linje="r1"]')!.textContent).toContain("timer.attestering.radStatus.attestert");
+  });
+
+  it("🔴 RETUR 4: merket står i den faste venstrekolonnen (sticky), først i raden", () => {
+    const { container } = vis(true);
+    const merke = container.querySelector('[data-linje="r1"] [data-status]') as HTMLElement;
+    const celle = merke.parentElement as HTMLElement;
+    expect(celle.style.position).toBe("sticky");
+    expect(celle.style.left).toBe("0px");
+    expect(celle.parentElement!.firstElementChild).toBe(celle);
   });
 
   it("🔴 med krysset: summen viser «herav ikke attestert»", () => {
@@ -63,7 +72,9 @@ describe("Ordre 11.12 — rapportens Detaljer skiller attesterte fra uattesterte
 
   it("🔴 med krysset: «Status» står også når malen ikke har kolonnen", () => {
     const { container } = vis(true, ["dato", "ansatt", "timer"]);
-    expect(container.querySelectorAll("[data-status]")).toHaveLength(2);
+    // Den faste merkekolonnen + kolonnen «Status» (som eksporten skriver den).
+    expect(container.textContent!.split("timer.eksport.kolStatus").length - 1).toBe(2);
+    expect(container.querySelector('[data-linje="r1"]')!.textContent).toContain("timer.attestering.radStatus.attestert");
   });
 
   it("uten krysset: ingen merker, ingen «herav», og malens kolonner står", () => {
@@ -75,7 +86,7 @@ describe("Ordre 11.12 — rapportens Detaljer skiller attesterte fra uattesterte
 });
 
 describe("Ordre 11.12 — mottaker ekstern med krysset: merket står ved datoen", () => {
-  it("🔴 uattesterte rader merkes i datocellen (ingen Status-kolonne), attestert uten merke", () => {
+  it("🔴 ekstern med krysset: merket i den faste kolonnen også uten Status-kolonne", () => {
     const { container } = render(
       <TimerRapportDetaljer
         detalj={{ timerader: [rad("a", "attestert", "accepted", 7.5), rad("b", "pending", "sent", 2)], maskinUtenTimerad: [], maskinIkkeEksporterbar: [], tillegg: [], utlegg: [] } as never}
@@ -87,8 +98,8 @@ describe("Ordre 11.12 — mottaker ekstern med krysset: merket står ved datoen"
       />,
     );
     const merker = Array.from(container.querySelectorAll("[data-status]"));
-    expect(merker.map((e) => e.getAttribute("data-status"))).toEqual(["sent"]);
-    expect(container.textContent).not.toContain("timer.attestering.radStatus.attestert");
+    expect(merker.map((e) => e.getAttribute("data-status"))).toEqual(["attestert", "sent"]);
+    expect((merker[1]!.parentElement as HTMLElement).style.position).toBe("sticky");
   });
 });
 

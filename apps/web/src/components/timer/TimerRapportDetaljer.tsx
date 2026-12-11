@@ -8,7 +8,6 @@ import {
   flatDetaljRader,
   losTimerKolonner,
   kolonnerMedStatus,
-  erAttestertStatus,
   timerStatusEtikett,
   type DetaljRad,
   type DetaljRadType,
@@ -210,30 +209,25 @@ export function TimerRapportDetaljer({
     return tallICelle(felt, verdi);
   }
 
-  /** Ordre 11.12: med krysset får en uattestert rad et dempet merke i «Status» (navn og farge fra
-   *  `timerStatusEtikett`, samme kilde som attesteringen). Attesterte rader får ikke merke. */
-  function visCelle(k: KolKey, r: DetaljRad) {
-    if (k === "status" && taMedUattesterte && !erAttestertStatus(r.status)) {
-      return (
-        <Badge variant={timerStatusEtikett(r.status).variant} className="opacity-70" data-status={r.status}>
-          {celle(k, r)}
-        </Badge>
-      );
-    }
-    // Ordre 11.12: mottaker ekstern har ingen «Status»-kolonne og får bare attesterte rader i
-    // eksporten. Med krysset vises de uattesterte likevel her, merket i datocellen.
-    if (k === "dato" && ekstern && taMedUattesterte && !erAttestertStatus(r.status)) {
-      return (
-        <span className="inline-flex items-center gap-1">
-          {celle(k, r)}
-          <Badge variant={timerStatusEtikett(r.status).variant} className="opacity-70" data-status={r.status}>
+  /**
+   * Ordre 11.12 + RETUR 4 (runde 59, Kenneth: «kanskje grønn attestert hadde vært tydeligere» og
+   * «statusraden burde vært fast og ikke en del av horisontal scroll linje»): med krysset står
+   * statusmerket i tabellens faste venstrekolonne (`venstre`, sticky), så det ruller ikke ut av
+   * syne. Alle rader får merke: «Attestert» grønt, «Sendt» blått, «Utkast» grått (navn og farge fra
+   * `timerStatusEtikett`, samme kilde som attesteringen). Uten kryss: ingen merker, ingen kolonne.
+   * Kolonnen «Status» (intern) står fortsatt som tekst, slik eksporten skriver den.
+   */
+  const statusKolonne = taMedUattesterte
+    ? {
+        bredde: 96,
+        hode: t("timer.eksport.kolStatus"),
+        celle: (r: DetaljRad) => (
+          <Badge variant={timerStatusEtikett(r.status).variant} data-status={r.status}>
             {statusMap[r.status] ?? r.status}
           </Badge>
-        </span>
-      );
-    }
-    return celle(k, r);
-  }
+        ),
+      }
+    : undefined;
 
   /** «herav ikke attestert x,xx t» under sum-etiketten, når krysset er på og gruppen har slike timer. */
   function herav(sub: DetaljSubtotal): string {
@@ -312,7 +306,8 @@ export function TimerRapportDetaljer({
       <TimerRadTabell
         kolonner={aktiveKoler}
         rader={tabellRader}
-        celle={(k, r) => visCelle(k as KolKey, r)}
+        celle={(k, r) => celle(k as KolKey, r)}
+        venstre={statusKolonne}
         celleTittel={(k, r) => (TIMER_TABELL_KOL[k].num ? undefined : celle(k as KolKey, r))}
         innrykk={(k, r) => k === "betegnelse" && r.nivaa === 1}
         bredder={oppsett.kolonneBredder}
