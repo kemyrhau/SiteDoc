@@ -283,8 +283,18 @@ Kenneth 2026-11-27: «under vinduet til sitedoc lager vi et testvindu … Knappe
   5. Tøm `markering`.
   6. **Vent 2 s** før neste handling.
 - **Vindusstørrelse:** før agenten emulerer eller endrer vindusstørrelsen, skriver den det i `agentNaa` (f.eks. «Gjør vinduet lavt (514 px) — dette er en del av testen»). Etter steget setter den størrelsen tilbake (ordre 2026-11-29 T3).
+- **Arbeidsformen fra runde 58–59** (Kenneth 2026-12-11 etter runde 59: «kvaliteten på testen er nå meget bra»). Kilde for punktene under er testagentens ordrer i `relay/inbox-testagent.md` (§ «Merknad — runde 58», § «ORDRE — Testpanel runde 59», § «Tillegg — runde 59: lokaltest er oppdatert», § «Regel fra nå — «Endringer testen gjorde»») og agentens rapporter i `relay/inbox-orkestrator.md`.
+  - **Ny tilstand = ny SJEKK** (Kenneth 2026-12-11, runde 58 steg 2: «testagenten viste meg ikke i steg mellom 1 og 2 hva som skulle sjekkes»). Kenneth ser aldri en ny tilstand uten en «SJEKK: …» som sier hva som er riktig. Hvert kontrollpunkt har sin egen pause og sin egen «SJEKK: …», også overgangen mellom to kontrollpunkter i samme steg.
+  - **Agentens visning av filer.** Excel og PDF fra eksporten fanges opp i Testfanen og vises i en boks som agenten legger over siden. Ingen fil lagres på maskinen. Boksen ligger aldri over testpanelet eller «Fortsett», har knappen «Lukk visningen», er bare til å se på og forsvinner ved omlasting. Visningen viser alle kolonnene i fila, i samme rekkefølge, aldri et utvalg; er noe likevel utelatt, står det i visningen. Boksen er agentens eget verktøy, ikke SiteDoc-kode. Kenneth 2026-12-11, runde 59 steg 2: «vinduet med xls skjulte ferdig knappen i testpanelet. -> Agenten rettet dette underveis.» Om kolonnene, samme steg: «det gjaldt bare maskintimene, jeg var sikker på at de manglet fordi maskintimer kolonne manglet» (boksen viste et utvalg av kolonnene uten Maskintimer, og det så ut som appen manglet data).
+  - **Testdata.** Mangler data for testen, lager agenten dem i testfirmaet i lokaltest. Dataene må vise forskjell begge veier, for eksempel både attesterte og uattesterte rader. Før agenten legger inn noe, skriver den i `agentNaa` hva som legges inn og at det er testdata (runde 59 steg 2: «Legger inn testmaskintimer (3,50 t attestert på Kari 05.12, 2,00 t uattestert på Ola 04.12) …»). Før agenten endrer eksisterende rader, tar den en kopi. Etter runden settes dataene tilbake, og resultatet sammenlignes med kopien.
+  - **Lokaltest oppdateres midt i en runde.** Kommer en retting mellom to steg, oppdaterer orkestrator lokaltest først når steget som kjører, er ferdig. Testagenten viser rettingen som et ekstra første kontrollpunkt i neste steg, med pause og «SJEKK: …» (runde 59: «herav ikke attestert» før steg 2).
 - Klikker og leser kun i appen.
-- Rapporten går til orkestrator.
+- Rapporten går til orkestrator. Etter hver runde har rapporten avsnittet **«Endringer testen gjorde»** (Kenneth 2026-12-11: «Har vi også dokumentert endringer testen gjorde?»). Avsnittet tar med:
+  - testdata som er lagt inn, med bekreftelse på at de er satt tilbake og hvilke tabeller som er sammenlignet med kopien;
+  - vindusstørrelse, mottaker, mal og andre valg som er endret og satt tilbake, og det som står igjen;
+  - endringer i agentens egne verktøy (for eksempel visningsboksen) og i runde-fila.
+
+  Første gang ble avsnittet skrevet for runde 58 og 59, i `relay/inbox-orkestrator.md` § «Endringer testen gjorde — runde 58 og 59». Resten føres der det hører hjemme: Kenneths vurderinger står i runde-fila (`kenneth`), vedtak fra runden føres i vedtaksfila, og kodeendringer runden fører til, føres i [FUNKSJONSENDRINGER.md](FUNKSJONSENDRINGER.md) etter merge.
 - Avvik + merknad blir retur.
 - Forbedring blir backlog-kandidat, som måles mot koden før noe bestilles.
 
