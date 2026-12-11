@@ -34,7 +34,10 @@ describe("komprimerBilde", () => {
     expect(meta.hasAlpha).toBe(false);
   });
 
-  it("L7: stor DWG-SVG (mega-path > 10 MB) komprimeres (librsvg-grensa løftet)", async () => {
+  // Egen tidsgrense (ordre 2026-12-11): testen bygger og rendrer en SVG på 11 MB to ganger og bruker
+  // ~0,9 s på en ledig maskin. I full `turbo test` med load average ~40 gikk den to ganger over
+  // standardgrensa på 5 s (5015 ms) og ble rød uten feil i koden. 30 s gir rom for ~30× treghet.
+  it("L7: stor DWG-SVG (mega-path > 10 MB) komprimeres (librsvg-grensa løftet)", { timeout: 30_000 }, async () => {
     const svg = lagMegaPathSvg(11);
     // Negativkontroll: samme buffer UTEN unlimited skal faktisk feile — ellers måler
     // ikke testen noe (grensa må være reell for at fiksen skal bevises).
