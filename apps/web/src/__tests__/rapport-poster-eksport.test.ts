@@ -1,0 +1,107 @@
+// @vitest-environment jsdom
+/**
+ * Del (b) (Kenneth 2026-12-11: «ja til begge, ingen import leser lønnsfila»): intern Excel (Full eksport og
+ * Lønnsgrunnlag) får arket «Poster» først og aktivt. Sammendrag, Etter prosjekt, Etter dag og Detaljer følger
+ * uendret (én rad pr. linje). Kundens fakturagrunnlag har eget løp (`eksporterFakturaXlsx`) og er uendret.
+ */
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import ExcelJS from "exceljs";
+import { byggDetaljRader, ALLE_RADTYPER } from "@sitedoc/shared";
+import { eksporterXlsx, type AnsattRapportRad, type DetaljEksport, type EksportInput } from "@/lib/timer-rapport-eksport";
+
+const ansatt: AnsattRapportRad = {
+  userId: "u1", navn: "Kari", email: "k@x", ansattnummer: "12", totalTimer: 9, antallSedler: 1, sistRegistrert: null,
+  statusFordeling: { draft: 0, sent: 1, accepted: 0, rejected: 0 } as unknown as AnsattRapportRad["statusFordeling"],
+  perProsjekt: [{ prosjektId: "p1", prosjektNavn: "Kai 12", internProsjektNummer: null, eksternProsjektNummer: null, sitedocNummer: null, timer: 9 }],
+  perDag: [{ dato: "2026-08-10", timer: 9 }],
+};
+const input: EksportInput = { ansatte: [ansatt], fra: "2026-08-10", til: "2026-08-16", firmanavn: "Testfirma" };
+const timerad = (id: string, lonnsart: string, timer: number, maskiner: DetaljEksport["timerader"][number]["maskiner"] = []) => ({
+  id, kortId: "k1", ansattId: "u1", dato: "2026-08-10", ansatt: "Kari", ansattnr: "12", prosjekt: "Kai 12", lonnsart,
+  lonnsartType: null, satsEnhet: null, aktivitet: "Graving", fraTid: "07:00", tilTid: "16:00", timer, beskrivelse: null,
+  erReise: false, reiseRetning: null, fraSted: null, tilSted: null, reiseAvstandM: null, reiseKjoretidMin: null,
+  reiseKilde: null, tidKilde: null, normStatus: null, radstatus: "attestert", maskiner,
+});
+const detalj = {
+  timerader: [
+    timerad("t1", "Ordinær", 7.5, [{ id: "m1", navn: "Volvo", timer: 3, mengde: null, enhet: null, radstatus: "attestert", utleieEnhet: "time" }]),
+    timerad("t2", "Overtid", 1.5),
+  ],
+  maskinUtenTimerad: [], maskinIkkeEksporterbar: [], tillegg: [], utlegg: [],
+} as unknown as DetaljEksport;
+const t = (k: string) => k;
+
+let blob: Blob | null = null;
+beforeEach(() => {
+  blob = null;
+  vi.stubGlobal("URL", { ...URL, createObjectURL: (b: Blob) => { blob = b; return "blob:x"; }, revokeObjectURL: () => {} });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+async function bok(opts: Parameters<typeof eksporterXlsx>[3]) {
+  await eksporterXlsx(input, detalj, t as never, opts);
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(await blob!.arrayBuffer());
+  const ark: Array<{ navn: string; rader: string[][]; nivaa: number[] }> = [];
+  wb.eachSheet((ws) => {
+    const rader: string[][] = [];
+    const nivaa: number[] = [];
+    const bredde = ws.getRow(1).cellCount;
+    ws.eachRow((r) => {
+      // ExcelJS gir hull for tomme celler og kutter tomme celler sist: fyll ut til hodets bredde.
+      const v = r.values as unknown[];
+      rader.push(Array.from({ length: bredde }, (_, i) => (v[i + 1] == null ? "" : String(v[i + 1]))));
+      nivaa.push(r.outlineLevel ?? 0);
+    });
+    ark.push({ navn: ws.name, rader, nivaa });
+  });
+  return ark;
+}
+
+describe("Del (b) — intern Excel: arket «Poster» først", () => {
+  it("🔴 Lønnsgrunnlag (intern, pr. ansatt): Poster først, så de fire arkene som før", async () => {
+    const ark = await bok({ mottaker: "intern", gruppering: "ansatt", valgteKolonner: ["ansatt", "dato", "timer"] });
+    expect(ark.map((a) => a.navn)).toEqual([
+      "firma.timer.rapport.poster.ark",
+      "timer.eksport.ark.sammendrag",
+      "timer.eksport.ark.etterProsjekt",
+      "timer.eksport.ark.etterDag",
+      "timer.eksport.ark.detaljer",
+    ]);
+  });
+
+  it("🔴 Poster: én post for jobben, maskinen som underlinje (outline), lønnsartene som kolonner, sum pr. ansatt", async () => {
+    const [poster] = await bok({ mottaker: "intern", gruppering: "ansatt", valgteKolonner: ["ansatt", "dato", "timer"] });
+    expect(poster!.rader[0]).toEqual([
+      "firma.timer.rapport.faktura.kolPost", "timer.eksport.kolAnsatt", "timer.eksport.kolDato",
+      "firma.timer.rapport.faktura.kolAktivitetMaskin", "Ordinær", "Overtid", "timer.eksport.kolMaskintimer",
+    ]);
+    expect(poster!.rader.slice(1)).toEqual([
+      ["1", "Kari", "2026-08-10", "Graving", "7.5", "1.5", ""],
+      ["1", "", "", "Volvo", "", "", "3"],
+      ["", "firma.timer.rapport.detaljer.subtotal", "", "", "7.5", "1.5", "3"],
+      ["", "firma.timer.rapport.detaljer.grandTotal", "", "", "7.5", "1.5", "3"],
+    ]);
+    expect(poster!.nivaa.slice(1)).toEqual([0, 1, 0, 0]);
+  });
+
+  it("🔴 Detaljer-arket er uendret: én rad pr. linje, ikke én pr. post", async () => {
+    const ark = await bok({ mottaker: "intern", gruppering: "ingen", valgteKolonner: ["dato", "betegnelse", "timer"] });
+    const detaljer = ark.find((a) => a.navn === "timer.eksport.ark.detaljer")!;
+    const linjer = detaljer.rader.slice(1).filter((r) => r[0] === "2026-08-10");
+    expect(linjer).toHaveLength(byggDetaljRader(detalj, ALLE_RADTYPER).length);
+    expect(linjer.map((r) => r[2])).toEqual(["7.5", "1.5"]);
+  });
+
+  it("🔴 intern uten maskin i perioden: Maskintimer står i Poster med 0 i totalsummen", async () => {
+    const utenMaskin = { ...detalj, timerader: [timerad("t2", "Overtid", 1.5)] } as unknown as DetaljEksport;
+    await eksporterXlsx(input, utenMaskin, t as never, { mottaker: "intern", gruppering: "ingen", valgteKolonner: ["dato", "timer"] });
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await blob!.arrayBuffer());
+    const ws = wb.worksheets[0]!;
+    const hode = (ws.getRow(1).values as unknown[]).slice(1);
+    const total = (ws.getRow(ws.rowCount).values as unknown[]).slice(1);
+    expect(hode).toContain("timer.eksport.kolMaskintimer");
+    expect(total[hode.indexOf("timer.eksport.kolMaskintimer")]).toBe(0);
+  });
+});

@@ -6462,5 +6462,10 @@
   "timer.attestering.tabell.hjelp.dagtype": "« Week-end » et « Jour férié » : le jour est un samedi, un dimanche ou un jour férié dans le calendrier de l'entreprise. Lors d'un jour de congé, les heures sont proposées en heures supplémentaires. Si la journée est un jour ouvrable, elle comporte des horaires de travail ordinaires, et les heures au-delà sont suggérées comme heures supplémentaires. Passez la souris sur le badge pour voir si le jour est un jour de congé ou combien d'heures de travail ordinaires il comporte.",
   "firma.timer.rapport.sammendrag.maskintimer": "Heures machines",
   "firma.timer.rapport.kolonne.maskintimer": "Heures machines",
-  "firma.timer.rapport.hjelp.maskintimer": "Heures machine : Pour les destinataires internes, les heures machine sont toujours affichées, également à 0,00, dans la synthèse, le tableau et l'export. En CSV, ils sont dans la dernière colonne. Pour le client ({{ekstern}}), les machines ne sont affichées que lorsque la période comporte des heures machine."
+  "firma.timer.rapport.hjelp.maskintimer": "Heures machine : Pour les destinataires internes, les heures machine sont toujours affichées, également à 0,00, dans la synthèse, le tableau et l'export. En CSV, ils sont dans la dernière colonne. Pour le client ({{ekstern}}), les machines ne sont affichées que lorsque la période comporte des heures machine.",
+  "firma.timer.rapport.poster.ark": "Entrées",
+  "firma.timer.rapport.poster.telling": "{{count}} entrées",
+  "firma.timer.rapport.poster.statusAndel": "{{status}} {{timer}} h",
+  "firma.timer.rapport.poster.statusBlandet": "{{status}} +",
+  "firma.timer.rapport.hjelp.poster": "Les détails montrent une entrée par employé, jour, projet et emploi. Les machines sont des sous-lignes sans date. La sélection de colonnes contrôle les colonnes de texte. Les heures par rubrique, les heures machine, les indemnités et les dépenses sont toujours indiquées. Si les lignes d'une entrée ont des statuts différents, le badge affiche le plus bas avec «+», et le décompte apparaît au survol. Le fichier Excel reçoit en premier la feuille « Entrées ». Les feuilles qui suivent et CSV ont toujours une ligne par ligne. Pour le client ({{ekstern}}), les colonnes sont fixes, comme dans la base de facturation."
 }

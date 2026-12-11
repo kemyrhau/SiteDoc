@@ -6462,5 +6462,10 @@
   "timer.attestering.tabell.hjelp.dagtype": "“Nedēļas nogale” un “Brīvdiena”: diena ir sestdiena, svētdiena vai valsts svētku diena uzņēmuma kalendārā. Brīvdienās stundas tiek ieteiktas kā virsstundas. Ja diena ir darba diena, tai ir parastais darba laiks, un stundas pēc tam tiek ieteiktas kā virsstundas. Virziet kursoru virs emblēmas, lai redzētu, vai diena ir brīvdiena vai parasto darba stundu skaits tai ir.",
   "firma.timer.rapport.sammendrag.maskintimer": "Mašīnu stundas",
   "firma.timer.rapport.kolonne.maskintimer": "Mašīnu stundas",
-  "firma.timer.rapport.hjelp.maskintimer": "Mašīnas stundas: iekšējiem adresātiem mašīnas stundas vienmēr tiek rādītas, arī 0,00, kopsavilkumā, tabulā un eksportā. CSV failā tie atrodas pēdējā kolonnā. Klientam ({{ekstern}}) mašīnas tiek rādītas tikai tad, ja periodam ir mašīnas stundas."
+  "firma.timer.rapport.hjelp.maskintimer": "Mašīnas stundas: iekšējiem adresātiem mašīnas stundas vienmēr tiek rādītas, arī 0,00, kopsavilkumā, tabulā un eksportā. CSV failā tie atrodas pēdējā kolonnā. Klientam ({{ekstern}}) mašīnas tiek rādītas tikai tad, ja periodam ir mašīnas stundas.",
+  "firma.timer.rapport.poster.ark": "Ieraksti",
+  "firma.timer.rapport.poster.telling": "{{count}} ieraksti",
+  "firma.timer.rapport.poster.statusAndel": "{{status}} {{timer}} st",
+  "firma.timer.rapport.poster.statusBlandet": "{{status}} +",
+  "firma.timer.rapport.hjelp.poster": "Detalizēta informācija parāda vienu ierakstu katram darbiniekam, dienai, projektam un darbam. Mašīnas ir apakšrindas bez datuma. Kolonnu atlase kontrolē teksta kolonnas. Vienmēr tiek parādītas stundas katram algas veidam, mašīnu stundas, piemaksas un izdevumi. Ja ieraksta rindām ir dažādi statusi, emblēmā tiek rādīts zemākais statuss ar “+”, un, virzot kursoru virs tās, tiek parādīts sadalījums. Excel fails vispirms saņem lapu \"Ieraksti\". Lapās pēc tā un CSV joprojām ir viena rinda katrā rindā. Klientam ({{ekstern}}) kolonnas ir fiksētas, tāpat kā rēķina bāzē."
 }

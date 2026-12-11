@@ -6462,5 +6462,10 @@
   "timer.attestering.tabell.hjelp.dagtype": "\"Helg\" och \"Allmän helgdag\": dagen är en lördag, en söndag eller en allmän helgdag i företagets kalender. På en ledig dag föreslås timmarna som övertid. Om dagen är en arbetsdag har den ordinarie arbetstid och timmar utöver det föreslås som övertid. Håll muspekaren över märket för att se om dagen är en ledig dag eller hur många ordinarie arbetstimmar den har.",
   "firma.timer.rapport.sammendrag.maskintimer": "Maskintimmar",
   "firma.timer.rapport.kolonne.maskintimer": "Maskintimmar",
-  "firma.timer.rapport.hjelp.maskintimer": "Maskintimmar: För interna mottagare visas alltid maskintimmar, även 0,00, i sammanfattningen, tabellen och exporten. I CSV finns de i den sista kolumnen. För kunden ({{ekstern}}) visas maskiner endast när perioden har maskintimmar."
+  "firma.timer.rapport.hjelp.maskintimer": "Maskintimmar: För interna mottagare visas alltid maskintimmar, även 0,00, i sammanfattningen, tabellen och exporten. I CSV finns de i den sista kolumnen. För kunden ({{ekstern}}) visas maskiner endast när perioden har maskintimmar.",
+  "firma.timer.rapport.poster.ark": "Inlägg",
+  "firma.timer.rapport.poster.telling": "{{count}} poster",
+  "firma.timer.rapport.poster.statusAndel": "{{status}} {{timer}} h",
+  "firma.timer.rapport.poster.statusBlandet": "{{status}} +",
+  "firma.timer.rapport.hjelp.poster": "Detaljer visar en post per anställd, dag, projekt och jobb. Maskiner är underlinjer utan datum. Kolumnvalet styr textkolumnerna. Timmar per löneslag, maskintimmar, traktamenten och utlägg visas alltid. Om raderna i en post har olika status, visar märket den lägsta med «+», och uppdelningen visas när du håller muspekaren över den. Excel-filen får bladet «Entries» först. Bladen efter den och CSV har fortfarande en rad per rad. För kunden ({{ekstern}}) är kolumnerna fasta, som i fakturaunderlaget."
 }

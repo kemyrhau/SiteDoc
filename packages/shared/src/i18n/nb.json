@@ -6462,5 +6462,10 @@
   "timer.attestering.tabell.hjelp.dagtype": "«Helg» og «Helligdag»: dagen er lørdag, søndag eller en helligdag i firmakalenderen. På en fridag foreslås timene som overtid. Er dagen en arbeidsdag, har den ordinær tid, og timer ut over det foreslås som overtid. Hold pekeren over merket for å se om dagen er fridag eller hvor mye ordinær tid den har.",
   "firma.timer.rapport.sammendrag.maskintimer": "Maskintimer",
   "firma.timer.rapport.kolonne.maskintimer": "Maskintimer",
-  "firma.timer.rapport.hjelp.maskintimer": "Maskintimer: For intern mottaker står maskintimene alltid, også 0,00, i sammendraget, i tabellen og i eksporten. I CSV står de i siste kolonne. Til kunden ({{ekstern}}) vises maskin bare når perioden har maskintimer."
+  "firma.timer.rapport.hjelp.maskintimer": "Maskintimer: For intern mottaker står maskintimene alltid, også 0,00, i sammendraget, i tabellen og i eksporten. I CSV står de i siste kolonne. Til kunden ({{ekstern}}) vises maskin bare når perioden har maskintimer.",
+  "firma.timer.rapport.poster.ark": "Poster",
+  "firma.timer.rapport.poster.telling": "{{count}} poster",
+  "firma.timer.rapport.poster.statusAndel": "{{status}} {{timer}} t",
+  "firma.timer.rapport.poster.statusBlandet": "{{status}} +",
+  "firma.timer.rapport.hjelp.poster": "Detaljer viser én post per ansatt, dag, prosjekt og jobb. Maskiner står som underlinjer uten dato. Kolonnevalget styrer tekstkolonnene. Timer per lønnsart, maskintimer, tillegg og utlegg står alltid. Har linjene i en post ulik status, viser merket den laveste med «+», og fordelingen vises når du holder musen over. Excel-fila får arket «Poster» først. Arkene etter og CSV har fortsatt én rad per linje. Til kunden ({{ekstern}}) er kolonnene faste, som i fakturagrunnlaget."
 }

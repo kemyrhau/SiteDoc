@@ -6462,5 +6462,10 @@
   "timer.attestering.tabell.hjelp.dagtype": "„Víkend“ a „Svátek“: v kalendáři společnosti je dnem sobota, neděle nebo státní svátek. V den volna jsou hodiny navrženy jako přesčas. Pokud je den pracovním dnem, má běžnou pracovní dobu a hodiny po ní jsou navrženy jako přesčas. Umístěním ukazatele myši na odznak zjistíte, zda je den volný nebo kolik má běžných pracovních hodin.",
   "firma.timer.rapport.sammendrag.maskintimer": "Strojní hodiny",
   "firma.timer.rapport.kolonne.maskintimer": "Strojní hodiny",
-  "firma.timer.rapport.hjelp.maskintimer": "Strojní hodiny: U interních příjemců jsou v souhrnu, tabulce a exportu vždy uvedeny strojní hodiny, také 0,00. V CSV jsou v posledním sloupci. Pro zákazníka ({{ekstern}}) jsou stroje zobrazeny pouze tehdy, když má období strojové hodiny."
+  "firma.timer.rapport.hjelp.maskintimer": "Strojní hodiny: U interních příjemců jsou v souhrnu, tabulce a exportu vždy uvedeny strojní hodiny, také 0,00. V CSV jsou v posledním sloupci. Pro zákazníka ({{ekstern}}) jsou stroje zobrazeny pouze tehdy, když má období strojové hodiny.",
+  "firma.timer.rapport.poster.ark": "Příspěvky",
+  "firma.timer.rapport.poster.telling": "{{count}} záznamů",
+  "firma.timer.rapport.poster.statusAndel": "{{status}} {{timer}} h",
+  "firma.timer.rapport.poster.statusBlandet": "{{status}} +",
+  "firma.timer.rapport.hjelp.poster": "Podrobnosti zobrazují jeden záznam na zaměstnance, den, projekt a práci. Stroje jsou podlinky bez data. Výběr sloupců řídí textové sloupce. Vždy jsou uvedeny hodiny podle druhu mzdy, strojní hodiny, příplatky a výdaje. Pokud mají řádky v položce různé stavy, odznak zobrazuje nejnižší s „+“ a rozpis se zobrazí, když na něj umístíte ukazatel myši. Soubor Excel dostane jako první list «Entries». Listy za ním a CSV mají stále jeden řádek na řádek. Pro zákazníka ({{ekstern}}) jsou sloupce pevné, stejně jako u základu faktury."
 }

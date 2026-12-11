@@ -41,9 +41,10 @@ const vis = (valgteKolonner?: string[]) =>
 describe("RETUR 3 M12 — rapportens detaljvisning og de tre prosjektnumrene", () => {
   it("🔴 valgt: hver kolonne viser sitt felt, i malens rekkefølge", () => {
     const { container } = vis(["dato", "sitedocNr", "prosjektnummer", "eksterntProsjektnr"]);
-    const celler = Array.from(container.querySelector('[data-linje="r0"]')!.children).map((e) => e.textContent);
-    // Vedtak 2026-12-11: intern får «Maskintimer» sist (tom celle her) selv om malen ikke har den.
-    expect(celler.slice(1)).toEqual(["SD-20260101-0099", "INT-77", "EXT-88", ""]);
+    const celler = Array.from(container.querySelector('[data-linje="post0"]')!.children).map((e) => e.textContent);
+    // Del (b) Poster: numrene i malens rekkefølge, så «Aktivitet / maskin» og tallblokken (Maskintimer
+    // alltid internt, tillegget «Kost»).
+    expect(celler.slice(1)).toEqual(["SD-20260101-0099", "INT-77", "EXT-88", "", "", "2,0"]);
   });
 
   it("🔴 uten valg: ingen av numrene", () => {

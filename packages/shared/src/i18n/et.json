@@ -6462,5 +6462,10 @@
   "timer.attestering.tabell.hjelp.dagtype": "“Nädalavahetus” ja “Riiklik püha”: päevaks on ettevõtte kalendris laupäev, pühapäev või riigipüha. Puhkepäeval soovitatakse tunnid ületundidena. Kui päev on tööpäev, on sellel tavaline tööaeg ja sellest ületunnitöö on ületunnitöö. Hõljutage kursorit märgi kohal, et näha, kas see päev on puhkepäev või mitu tavalist töötundi sellel on.",
   "firma.timer.rapport.sammendrag.maskintimer": "Masina tunnid",
   "firma.timer.rapport.kolonne.maskintimer": "Masina tunnid",
-  "firma.timer.rapport.hjelp.maskintimer": "Masinatunnid: Sisemiste adressaatide puhul näidatakse masina töötunde alati, ka 0.00, kokkuvõttes, tabelis ja ekspordis. CSV-s on need viimases veerus. Kliendi ({{ekstern}}) jaoks näidatakse masinaid ainult siis, kui perioodis on masinatunnid."
+  "firma.timer.rapport.hjelp.maskintimer": "Masinatunnid: Sisemiste adressaatide puhul näidatakse masina töötunde alati, ka 0.00, kokkuvõttes, tabelis ja ekspordis. CSV-s on need viimases veerus. Kliendi ({{ekstern}}) jaoks näidatakse masinaid ainult siis, kui perioodis on masinatunnid.",
+  "firma.timer.rapport.poster.ark": "Sissekanded",
+  "firma.timer.rapport.poster.telling": "{{count}} kirjet",
+  "firma.timer.rapport.poster.statusAndel": "{{status}} {{timer}} h",
+  "firma.timer.rapport.poster.statusBlandet": "{{status}} +",
+  "firma.timer.rapport.hjelp.poster": "Üksikasjad näitavad ühte kirjet töötaja, päeva, projekti ja töö kohta. Masinad on alamliinid ilma kuupäevata. Veeru valik juhib tekstiveerge. Alati näidatakse tunnid palgaliigi kaupa, masinatunnid, hüvitised ja kulud. Kui kirje ridadel on erinev olek, näitab märk madalaimat plussmärgiga «+» ja jaotus kuvatakse, kui hõljutate selle kohal. Exceli fail saab esimesena lehe «Kirjed». Sellele järgnevatel lehtedel ja CSV-l on ikka üks rida rea ​​kohta. Kliendi ({{ekstern}}) jaoks on veerud fikseeritud, nagu arve alusel."
 }

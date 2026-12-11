@@ -6462,5 +6462,10 @@
   "timer.attestering.tabell.hjelp.dagtype": "\"Fundjavë\" dhe \"Pushe publike\": dita është një e shtunë, e dielë ose një festë publike në kalendarin e kompanisë. Në një ditë pushimi, orët sugjerohen si jashtë orarit. Nëse dita është ditë pune, ajo ka orar të zakonshëm pune dhe orët përtej kësaj sugjerohen si jashtë orarit. Lëviz mbi distinktivin për të parë nëse dita është ditë pushimi ose sa orë të zakonshme pune ka.",
   "firma.timer.rapport.sammendrag.maskintimer": "Orari i makinës",
   "firma.timer.rapport.kolonne.maskintimer": "Orari i makinës",
-  "firma.timer.rapport.hjelp.maskintimer": "Orari i makinës: Për marrësit e brendshëm, orët e makinës tregohen gjithmonë, gjithashtu 0.00, në përmbledhje, tabelë dhe eksport. Në CSV ato janë në kolonën e fundit. Për klientin ({{ekstern}}), makinat shfaqen vetëm kur periudha ka orë makinerie."
+  "firma.timer.rapport.hjelp.maskintimer": "Orari i makinës: Për marrësit e brendshëm, orët e makinës tregohen gjithmonë, gjithashtu 0.00, në përmbledhje, tabelë dhe eksport. Në CSV ato janë në kolonën e fundit. Për klientin ({{ekstern}}), makinat shfaqen vetëm kur periudha ka orë makinerie.",
+  "firma.timer.rapport.poster.ark": "Regjistrimet",
+  "firma.timer.rapport.poster.telling": "{{count}} hyrje",
+  "firma.timer.rapport.poster.statusAndel": "{{status}} {{timer}} h",
+  "firma.timer.rapport.poster.statusBlandet": "{{status}} +",
+  "firma.timer.rapport.hjelp.poster": "Detajet tregojnë një hyrje për punonjës, ditë, projekt dhe punë. Makinat janë nënlinja pa datë. Zgjedhja e kolonës kontrollon kolonat e tekstit. Orët për lloj pagash, orët e makinerive, shtesat dhe shpenzimet tregohen gjithmonë. Nëse rreshtat në një hyrje kanë statuse të ndryshme, distinktivi tregon më të ulëtin me «+», dhe ndarja shfaqet kur kaloni pezull mbi të. Skedari Excel merr fillimisht fletën \"Hyrje\". Fletët pas saj dhe CSV kanë ende një rresht për rresht. Për klientin ({{ekstern}}), kolonat janë fikse, si në bazën e faturës."
 }

@@ -6462,5 +6462,10 @@
   "timer.attestering.tabell.hjelp.dagtype": "\"Viikonloppu\" ja \"Yleinen vapaapäivä\": päivä on lauantai, sunnuntai tai yleinen vapaapäivä yrityksen kalenterissa. Vapaapäivänä tunnit ehdotetaan ylitöiksi. Jos päivä on työpäivä, siinä on normaali työaika ja sen ylittävät tunnit ehdotetaan ylitöiksi. Vie hiiri tunnuksen päälle nähdäksesi, onko päivä vapaapäivä tai kuinka monta normaalia työtuntia sillä on.",
   "firma.timer.rapport.sammendrag.maskintimer": "Konetunnit",
   "firma.timer.rapport.kolonne.maskintimer": "Konetunnit",
-  "firma.timer.rapport.hjelp.maskintimer": "Konetunnit: Sisäisten vastaanottajien konetunnit näkyvät aina, myös 0,00, yhteenvedossa, taulukossa ja viennissä. CSV:ssä ne ovat viimeisessä sarakkeessa. Asiakkaalle ({{ekstern}}) koneet näytetään vain, kun jaksolla on konetunteja."
+  "firma.timer.rapport.hjelp.maskintimer": "Konetunnit: Sisäisten vastaanottajien konetunnit näkyvät aina, myös 0,00, yhteenvedossa, taulukossa ja viennissä. CSV:ssä ne ovat viimeisessä sarakkeessa. Asiakkaalle ({{ekstern}}) koneet näytetään vain, kun jaksolla on konetunteja.",
+  "firma.timer.rapport.poster.ark": "merkinnät",
+  "firma.timer.rapport.poster.telling": "{{count}} merkintää",
+  "firma.timer.rapport.poster.statusAndel": "{{status}} {{timer}} h",
+  "firma.timer.rapport.poster.statusBlandet": "{{status}} +",
+  "firma.timer.rapport.hjelp.poster": "Tiedot näyttävät yhden merkinnän työntekijää, päivää, projektia ja työtä kohti. Koneet ovat alalinjoja ilman päivämäärää. Sarakevalinta ohjaa tekstisarakkeita. Palkkalajikohtaiset tunnit, konetunnit, korvaukset ja kulut näytetään aina. Jos merkinnän riveillä on eri tilat, merkissä näkyy alhaisin «+», ja erittely tulee näkyviin, kun viet hiiren sen päälle. Excel-tiedosto saa ensin «Entries»-arkin. Sen jälkeisissä taulukoissa ja CSV:ssä on edelleen yksi rivi riviä kohden. Asiakkaalle ({{ekstern}}) sarakkeet ovat kiinteät, kuten laskuperusteessa."
 }

@@ -6462,5 +6462,10 @@
   "timer.attestering.tabell.hjelp.dagtype": "„Wochenende“ und „Gesetzlicher Feiertag“: Der Tag ist im Firmenkalender ein Samstag, ein Sonntag oder ein gesetzlicher Feiertag. An einem freien Tag werden die Stunden als Überstunden vorgeschlagen. Wenn es sich bei dem Tag um einen Arbeitstag handelt, gilt für ihn die Regelarbeitszeit, darüber hinausgehende Stunden werden als Überstunden vorgeschlagen. Bewegen Sie den Mauszeiger über das Abzeichen, um zu sehen, ob der Tag ein freier Tag ist und wie viele normale Arbeitsstunden er hat.",
   "firma.timer.rapport.sammendrag.maskintimer": "Maschinenstunden",
   "firma.timer.rapport.kolonne.maskintimer": "Maschinenstunden",
-  "firma.timer.rapport.hjelp.maskintimer": "Maschinenstunden: Für interne Empfänger werden in der Zusammenfassung, der Tabelle und dem Export immer Maschinenstunden angezeigt, auch 0,00. In CSV befinden sie sich in der letzten Spalte. Für den Kunden ({{ekstern}}) werden Maschinen nur angezeigt, wenn der Zeitraum Maschinenstunden hat."
+  "firma.timer.rapport.hjelp.maskintimer": "Maschinenstunden: Für interne Empfänger werden in der Zusammenfassung, der Tabelle und dem Export immer Maschinenstunden angezeigt, auch 0,00. In CSV befinden sie sich in der letzten Spalte. Für den Kunden ({{ekstern}}) werden Maschinen nur angezeigt, wenn der Zeitraum Maschinenstunden hat.",
+  "firma.timer.rapport.poster.ark": "Einträge",
+  "firma.timer.rapport.poster.telling": "{{count}} Einträge",
+  "firma.timer.rapport.poster.statusAndel": "{{status}} {{timer}} Std",
+  "firma.timer.rapport.poster.statusBlandet": "{{status}} +",
+  "firma.timer.rapport.hjelp.poster": "Details zeigen einen Eintrag pro Mitarbeiter, Tag, Projekt und Job. Maschinen sind Unterzeilen ohne Datum. Die Spaltenauswahl steuert die Textspalten. Es werden immer Stunden pro Lohnart, Maschinenstunden, Zulagen und Spesen angezeigt. Wenn die Zeilen in einem Eintrag unterschiedliche Status haben, wird auf dem Badge der niedrigste mit einem „+“ angezeigt und die Aufschlüsselung erscheint, wenn Sie mit der Maus darüber fahren. Die Excel-Datei erhält zuerst das Blatt „Einträge“. Die Blätter danach und CSV haben immer noch eine Zeile pro Zeile. Für den Kunden ({{ekstern}}) sind die Spalten wie bei der Rechnungsbasis festgelegt."
 }

@@ -2079,6 +2079,22 @@ Fire funn fra gaten på `feat/kolonnevelger` (ikke feil, men ting gaten avdekket
   - CSV: «Maskintimer» står **sist**, så maskinlesere som leser kolonnene etter posisjon ikke forskyves.
   - Kunden (ekstern), også fakturagrunnlaget: uendret — maskin skjules når summen er 0 (`harMaskin`).
   - Fasit: `rapport-maskintimer-alltid.test.ts`, `rapport-detaljer-status.test.tsx`, `rapport-eksportmeny.test.tsx`, `packages/pdf/src/timer-rapport.test.ts`, `rapport-maskintimer.integration.test.ts`.
+- **Detaljer som Poster (del (b), Kenneth 2026-12-11 «Ja til begge» og «ja til begge, ingen import leser lønnsfila», 🟡 `feat/rapport-detaljer-poster-b`).** Detaljer viser én post pr. ansatt, dato, prosjekt og jobb (`kortId`), med maskiner som underlinjer uten dato. Postene bygges av `byggFakturaPoster` (samme modell som fakturagrunnlaget). Tabellen bygges én gang i `@sitedoc/shared` (`posterTabell.ts`: `internPosterTabell` → `byggPosterTabell`) og brukes av skjermen (`TimerRapportDetaljer`), intern Excel og intern PDF (`pdfEksport` med `posterTekster`):
+  - **Gruppering etter malen:** prosjekt eller ansatt gir én gruppe med sum pr. prosjekt eller ansatt. «Ingen» gir én liste med totalsum (`FakturaGrunnlag.grupper`). `prosjekter` (fakturagrunnlaget) er uendret.
+  - **Kolonnevalget** (`posterKolonner`): tekst- og nummerkolonnene vises, skjules og flyttes som før.
+    - «Aktivitet / maskin» står alltid.
+    - Timer, Lønnsart, Type, Lønnsart-type, Sats-enhet, Maskintimer, Antall og Beløp blir tallblokken. Den har én kolonne pr. lønnsart, så Maskintimer (alltid internt), så én kolonne pr. tillegg og til slutt Utlegg. Blokken står der «Timer» står i valget, ellers der Lønnsart/Type står, ellers sist.
+    - Flytting i hodet skriver malens valg (`posterRekkefolgeTilValg`).
+    - `POSTER_UTEN_EGEN_KOLONNE` (mengde, enhet, reisekolonnene og status som tekst) har ingen kolonne i Poster. ⚪ Åpent punkt hos Kenneth: listen endres der.
+  - **Blandet status** (`statusRang`, `FakturaPost.status`/`statusFordeling`): posten får den laveste statusen blant mannskapslinjene (returnert og utkast lavest, så sendt, så attestert).
+    - Ulike statuser vises som «Sendt +», og fordelingen i timer vises ved hover.
+    - En maskinlinje med en annen status enn posten får sitt eget merke.
+    - «herav ikke attestert» står på sumradene.
+  - **Excel (intern, Full eksport og Lønnsgrunnlag):** arket «Poster» kommer først. Det har kolonnen «Post» og underlinjer som outline. Sammendrag, Etter prosjekt, Etter dag og Detaljer følger uendret, med én rad pr. linje. CSV er uendret.
+  - **PDF (intern):** Poster erstatter avsnittet «Detaljer», og statuskolonnen står først når krysset er på (`TimerRapportData.poster`). En eldre klient uten `posterTekster` får Detaljer som før.
+  - **Kunden (ekstern):** skjermen viser fakturagrunnlagets faste kolonner og «Arbeider n» (`fakturaPosterKolonner`). Kolonnevalget styrer dem ikke. Kundens PDF og Excel er uendret.
+  - **«Dagbilag» og «Linjer»** er ikke bygget. Da vises Poster.
+  - Fasit: `posterTabell.test.ts`, `rapport-detaljer-status.test.tsx`, `rapport-poster-eksport.test.ts`, `rapport-poster-telling.test.tsx`, `packages/pdf/src/timer-rapport.test.ts`, `rapport-maskintimer.integration.test.ts`.
 - **Statuskortene** «Sent til attestering» og «Attestert» teller alle sedler i perioden. De har en egen spørring uten utvalg, så man ser at noe venter.
 - **Eksporten følger skjermen.** CSV, Excel og PDF bruker krysset, periode, prosjekt, ansatt, radtyper, mottaker, gruppering og kolonner fra skjermen. Malen endrer ikke krysset: `taMedUattesterte` er fjernet fra `MalConfig`. En gammel mal med feltet leses, og feltet ignoreres. API-skjemaet tar fortsatt imot feltet.
 - **Tomt utvalg.** Skjermen viser «Ingen attesterte timer i valgt periode. Kryss av «Ta med uattesterte» i filterraden …» (`firma.timer.rapport.tomAttesterte`). Eksporter-knappen er åpen når perioden har timer, og et klikk gir samme melding uten fil (`…eksport.tomtUtvalgAttesterte`, som nå peker til filterraden).

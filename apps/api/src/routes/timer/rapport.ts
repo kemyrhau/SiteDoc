@@ -25,8 +25,13 @@ import {
   type Gruppering,
   kolonnerMedStatus,
   medMaskintimerIntern,
+  internPosterTabell,
+  erPosterTall,
+  posterCelleTekst,
+  erBlandetStatus,
+  tallICelle,
 } from "@sitedoc/shared";
-import { esc, byggTimerRapportHtml, byggFakturagrunnlagHtml, type TimerRapportData } from "@sitedoc/pdf";
+import { esc, byggTimerRapportHtml, byggFakturagrunnlagHtml, type TimerRapportData, type TimerRapportPoster } from "@sitedoc/pdf";
 import { router, protectedProcedure } from "../../trpc/trpc";
 import { autoriserAdminForFirma } from "../../trpc/tilgangskontroll";
 import { krevTimerAktivert } from "../../services/timer";
@@ -938,6 +943,17 @@ export const rapportRouter = router({
             arbeider: z.string(),
           })
           .optional(),
+        // Del (b) (Kenneth 2026-12-11 «Ja til begge»): intern mottaker får Detaljer som Poster. Oversatte
+        // overskrifter pr. kolonne-id og maler med {navn}/{status}/{timer}. Utelatt (eldre klient) → Detaljer.
+        posterTekster: z
+          .object({
+            overskrifter: z.record(z.string(), z.string()),
+            subtotal: z.string(),
+            totalsum: z.string(),
+            herav: z.string(),
+            statusBlandet: z.string(),
+          })
+          .optional(),
         // Rå topptekst-linjer med flettefelt {firma}/{periode}/{prosjekt} — flettes
         // server-side fra rapportfilteret (én sannhet). Tom/utelatt → standard firmatopp.
         topptekstLinjer: z.array(z.string()).optional(),
@@ -1088,7 +1104,43 @@ export const rapportRouter = router({
         return { tomtUtvalg: false as const, pdf: pdf.toString("base64"), filnavn: input.filnavn };
       }
 
+      // Del (b): intern mottaker får Detaljer som Poster — samme tabell som skjermen og Excel-arket «Poster».
+      let poster: TimerRapportPoster | undefined;
+      const pt = input.posterTekster;
+      if (mottaker === "intern" && pt) {
+        const tabell = internPosterTabell(detalj, {
+          radTyper: valgteRadTyper,
+          gruppering,
+          valgteKolonner: input.kolonner,
+          sumTekst: (navn) => (navn ? pt.subtotal.replace("{navn}", navn) : pt.totalsum),
+        });
+        const medStatus = filtre.taMedUattesterte === true;
+        const etikett = (s: string) => input.tekster.statusEtiketter[s] ?? s;
+        poster = {
+          kolonner: tabell.kolonner.map((k) => ({
+            overskrift: k.art === "lonnsart" || k.art === "tillegg" ? k.navn : (pt.overskrifter[k.id] ?? k.id),
+            num: erPosterTall(k),
+          })),
+          aktivitetKolonne: tabell.kolonner.findIndex((k) => k.id === "aktivitetMaskin"),
+          statusOverskrift: medStatus ? input.tekster.kolStatus : undefined,
+          rader: tabell.rader.map((r) => {
+            if (r.art === "gruppe") return r;
+            const celler = r.celler.map((c, i) => posterCelleTekst(tabell.kolonner[i]!, c, "nb"));
+            if (r.art === "post") {
+              const navn = etikett(r.status);
+              return { art: r.art, celler, sistIPost: r.sistIPost, status: medStatus ? (erBlandetStatus(r) ? pt.statusBlandet.replace("{status}", navn) : navn) : undefined };
+            }
+            if (r.art === "under") {
+              return { art: r.art, celler, sistIPost: r.sistIPost, status: medStatus && r.egetMerke ? etikett(r.status) : undefined };
+            }
+            const herav = medStatus && r.ikkeAttestertTimer > 0 ? pt.herav.replace("{timer}", tallICelle("timer", r.ikkeAttestertTimer, "nb")) : undefined;
+            return { art: r.art, celler, herav };
+          }),
+        };
+      }
+
       const data: TimerRapportData = {
+        poster,
         firmanavn: input.firmanavn,
         fra: input.fra,
         til: input.til,

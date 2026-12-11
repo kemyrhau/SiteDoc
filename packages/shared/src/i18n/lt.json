@@ -6462,5 +6462,10 @@
   "timer.attestering.tabell.hjelp.dagtype": "„Savaitgalis“ ir „Šventinė diena“: diena yra šeštadienis, sekmadienis arba valstybinė šventė įmonės kalendoriuje. Poilsio dienomis siūlomos valandos kaip viršvalandžiai. Jei diena yra darbo diena, ji turi įprastą darbo laiką, o valandos po jo laikomos viršvalandžiais. Užveskite pelės žymeklį virš ženklelio, kad pamatytumėte, ar diena yra poilsio diena arba kiek įprastų darbo valandų ji turi.",
   "firma.timer.rapport.sammendrag.maskintimer": "Mašinos valandos",
   "firma.timer.rapport.kolonne.maskintimer": "Mašinos valandos",
-  "firma.timer.rapport.hjelp.maskintimer": "Mašinos valandos: Vidiniams gavėjams mašinos valandos visada rodomos suvestinėje, lentelėje ir eksporte, taip pat 0,00. CSV jie yra paskutiniame stulpelyje. Klientui ({{ekstern}}) mašinos rodomos tik tada, kai laikotarpis turi mašinos valandas."
+  "firma.timer.rapport.hjelp.maskintimer": "Mašinos valandos: Vidiniams gavėjams mašinos valandos visada rodomos suvestinėje, lentelėje ir eksporte, taip pat 0,00. CSV jie yra paskutiniame stulpelyje. Klientui ({{ekstern}}) mašinos rodomos tik tada, kai laikotarpis turi mašinos valandas.",
+  "firma.timer.rapport.poster.ark": "Įrašai",
+  "firma.timer.rapport.poster.telling": "{{count}} įrašų",
+  "firma.timer.rapport.poster.statusAndel": "{{status}} {{timer}} val",
+  "firma.timer.rapport.poster.statusBlandet": "{{status}} +",
+  "firma.timer.rapport.hjelp.poster": "Išsami informacija rodo vieną įrašą vienam darbuotojui, dienai, projektui ir darbui. Mašinos yra antrinės eilutės be datos. Stulpelių pasirinkimas valdo teksto stulpelius. Visada rodomos valandos pagal darbo užmokesčio rūšį, mašinų valandos, pašalpos ir išlaidos. Jei įrašo eilutės turi skirtingą būseną, ženklelis rodo žemiausią su „+“, o suskirstymas rodomas užvedus pelės žymeklį virš jo. „Excel“ failas pirmiausia gauna lapą „Įrašai“. Lapuose po jo ir CSV vis tiek yra viena eilutė eilutėje. Klientui ({{ekstern}}) stulpeliai yra fiksuoti, kaip ir sąskaitos faktūros pagrindu."
 }

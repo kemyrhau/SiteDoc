@@ -6462,5 +6462,10 @@
   "timer.attestering.tabell.hjelp.dagtype": "„Weekend” și „Sărbătoare publică”: ziua este o sâmbătă, o duminică sau o sărbătoare legală în calendarul companiei. Într-o zi liberă, orele sunt sugerate ca ore suplimentare. Dacă ziua este o zi lucrătoare, are program obișnuit de lucru, iar orele dincolo de acesta sunt sugerate ca ore suplimentare. Plasați cursorul peste insignă pentru a vedea dacă ziua este o zi liberă sau câte ore de lucru obișnuite are.",
   "firma.timer.rapport.sammendrag.maskintimer": "Ore de mașină",
   "firma.timer.rapport.kolonne.maskintimer": "Ore de mașină",
-  "firma.timer.rapport.hjelp.maskintimer": "Orele aparatului: Pentru destinatarii interni, orele aparatului sunt întotdeauna afișate, de asemenea, 0,00, în rezumat, tabel și export. În CSV sunt în ultima coloană. Pentru client ({{ekstern}}), mașinile sunt afișate numai atunci când perioada are ore de mașină."
+  "firma.timer.rapport.hjelp.maskintimer": "Orele aparatului: Pentru destinatarii interni, orele aparatului sunt întotdeauna afișate, de asemenea, 0,00, în rezumat, tabel și export. În CSV sunt în ultima coloană. Pentru client ({{ekstern}}), mașinile sunt afișate numai atunci când perioada are ore de mașină.",
+  "firma.timer.rapport.poster.ark": "Intrări",
+  "firma.timer.rapport.poster.telling": "{{count}} intrări",
+  "firma.timer.rapport.poster.statusAndel": "{{status}} {{timer}} h",
+  "firma.timer.rapport.poster.statusBlandet": "{{status}} +",
+  "firma.timer.rapport.hjelp.poster": "Detaliile arată o intrare per angajat, zi, proiect și loc de muncă. Aparatele sunt sub-linii fără dată. Selecția coloanei controlează coloanele de text. Orele pe tip de salariu, ore de mașină, indemnizații și cheltuieli sunt întotdeauna afișate. Dacă rândurile dintr-o intrare au stări diferite, insigna arată cea mai mică cu „+”, iar defalcarea apare când treceți cu mouse-ul peste el. Fișierul Excel primește mai întâi foaia „Inregistrări”. Foile de după el și CSV au încă un rând pe rând. Pentru client ({{ekstern}}), coloanele sunt fixe, ca în baza facturii."
 }

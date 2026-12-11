@@ -6462,5 +6462,10 @@
   "timer.attestering.tabell.hjelp.dagtype": "“Weekend” and “Public holiday”: the day is a Saturday, a Sunday or a public holiday in the company calendar. On a day off, the hours are suggested as overtime. If the day is a working day, it has ordinary working hours, and hours beyond that are suggested as overtime. Hover over the badge to see whether the day is a day off or how many ordinary working hours it has.",
   "firma.timer.rapport.sammendrag.maskintimer": "Machine hours",
   "firma.timer.rapport.kolonne.maskintimer": "Machine hours",
-  "firma.timer.rapport.hjelp.maskintimer": "Machine hours: For internal recipients, machine hours are always shown, also 0.00, in the summary, the table and the export. In CSV they are in the last column. For the customer ({{ekstern}}), machines are only shown when the period has machine hours."
+  "firma.timer.rapport.hjelp.maskintimer": "Machine hours: For internal recipients, machine hours are always shown, also 0.00, in the summary, the table and the export. In CSV they are in the last column. For the customer ({{ekstern}}), machines are only shown when the period has machine hours.",
+  "firma.timer.rapport.poster.ark": "Entries",
+  "firma.timer.rapport.poster.telling": "{{count}} entries",
+  "firma.timer.rapport.poster.statusAndel": "{{status}} {{timer}} h",
+  "firma.timer.rapport.poster.statusBlandet": "{{status}} +",
+  "firma.timer.rapport.hjelp.poster": "Details show one entry per employee, day, project and job. Machines are sub-lines without a date. The column selection controls the text columns. Hours per wage type, machine hours, allowances and expenses are always shown. If the lines in an entry have different statuses, the badge shows the lowest with «+», and the breakdown appears when you hover over it. The Excel file gets the «Entries» sheet first. The sheets after it and CSV still have one row per line. For the customer ({{ekstern}}), the columns are fixed, as in the invoice basis."
 }

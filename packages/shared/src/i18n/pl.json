@@ -6462,5 +6462,10 @@
   "timer.attestering.tabell.hjelp.dagtype": "„Weekend” i „Święto państwowe”: dniem jest sobota, niedziela lub święto państwowe w kalendarzu zakładowym. W dzień wolny sugerowane są godziny pracy w godzinach nadliczbowych. Jeśli dany dzień jest dniem roboczym, obowiązują w nim zwykłe godziny pracy, a godziny wykraczające poza ten dzień są sugerowane jako nadgodziny. Najedź kursorem na plakietkę, aby zobaczyć, czy dany dzień jest dniem wolnym lub ile ma zwykłych godzin pracy.",
   "firma.timer.rapport.sammendrag.maskintimer": "Godziny pracy maszyny",
   "firma.timer.rapport.kolonne.maskintimer": "Godziny pracy maszyny",
-  "firma.timer.rapport.hjelp.maskintimer": "Godziny pracy maszyny: W przypadku odbiorców wewnętrznych w podsumowaniu, tabeli i eksporcie zawsze pokazywane są godziny pracy maszyny, także 0,00. W CSV znajdują się w ostatniej kolumnie. W przypadku klienta ({{ekstern}}) maszyny są wyświetlane tylko wtedy, gdy w danym okresie znajdują się godziny pracy maszyn."
+  "firma.timer.rapport.hjelp.maskintimer": "Godziny pracy maszyny: W przypadku odbiorców wewnętrznych w podsumowaniu, tabeli i eksporcie zawsze pokazywane są godziny pracy maszyny, także 0,00. W CSV znajdują się w ostatniej kolumnie. W przypadku klienta ({{ekstern}}) maszyny są wyświetlane tylko wtedy, gdy w danym okresie znajdują się godziny pracy maszyn.",
+  "firma.timer.rapport.poster.ark": "Wpisy",
+  "firma.timer.rapport.poster.telling": "{{count}} wpisów",
+  "firma.timer.rapport.poster.statusAndel": "{{status}} {{timer}} godz",
+  "firma.timer.rapport.poster.statusBlandet": "{{status}} +",
+  "firma.timer.rapport.hjelp.poster": "Szczegóły pokazują jeden wpis na pracownika, dzień, projekt i stanowisko. Maszyny to podlinie bez daty. Wybór kolumny steruje kolumnami tekstowymi. Godziny według rodzaju wynagrodzenia, godziny pracy maszyny, dodatki i wydatki są zawsze pokazane. Jeśli linie we wpisie mają różne statusy, na plakietce zostanie wyświetlony najniższy stan ze «+», a po najechaniu na nią kursorem pojawi się podział. Plik Excel najpierw pobiera arkusz „Wpisy”. Arkusze po nim i plik CSV nadal mają po jednym rzędzie w każdej linii. Dla klienta ({{ekstern}}) kolumny są stałe, tak jak w podstawie faktury."
 }

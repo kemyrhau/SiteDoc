@@ -69,10 +69,15 @@ describe("RETUR 2 — Excel følger valget av prosjektnummer-kolonner", () => {
     expect(tekst).toContain("EXT-88");
     expect(tekst).toContain("SD-20260101-0099");
     expect(tekst).not.toContain("INT-77");
-    const detaljer = Object.values(a).find((r) => r[0]?.includes("kolDato") && r[0]?.includes("kolSitedocNr"))!;
+    const detaljer = a["ark.detaljer"]!;
     // Vedtak 2026-12-11: intern mottaker får «Maskintimer» etter timene selv om malen ikke har den.
     expect(detaljer[0]).toEqual(["kolDato", "kolAnsatt", "kolProsjekt", "kolEksterntProsjektnr", "kolSitedocNr", "kolTimer", "kolMaskintimer"]);
     expect(detaljer[1]!.slice(3, 5)).toEqual(["EXT-88", "SD-20260101-0099"]);
+    // Del (b): arket «Poster» først, med de samme valgte numrene (kolonnen «Post» står foran).
+    expect(Object.keys(a)[0]).toBe("firma.timer.rapport.poster.ark");
+    const poster = a["firma.timer.rapport.poster.ark"]!;
+    expect(poster[0]!.slice(0, 6)).toEqual(["firma.timer.rapport.faktura.kolPost", "kolDato", "kolAnsatt", "kolProsjekt", "kolEksterntProsjektnr", "kolSitedocNr"]);
+    expect(poster[1]!.slice(4, 6)).toEqual(["EXT-88", "SD-20260101-0099"]);
   });
 
   it("🔴 «Etter prosjekt»: bare navnet uten valg; valgt internt gir «Internt prosjektnr»", () => {

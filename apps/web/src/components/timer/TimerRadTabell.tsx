@@ -179,20 +179,28 @@ interface Props<R> {
   hodeBrytes?: boolean;
   /** Kortere overskrift pr. kolonne i hodet; full tittel vises ved hover. */
   hodeTekst?: (k: TimerTabellKolKey) => string | undefined;
+  /**
+   * Del (b), rapportens Poster: kolonner utenfor den delte lista (én pr. lønnsart og tillegg). Gir
+   * kolonnen overskrift, tall-justering og bredde; utelatt eller `undefined` → `TIMER_TABELL_KOL`.
+   */
+  kolInfo?: (k: string) => KolInfo | undefined;
 }
+
+/** Del (b): en kolonne som ikke står i `TIMER_TABELL_KOL` (overskriften er ferdig oversatt eller data). */
+export type KolInfo = { overskrift: string; num: boolean; min: number; vekt: number };
 
 /** Klikk på disse i en linje er cellens egne og åpner ikke registreringen. */
 const INTERAKTIV = "button,input,select,textarea,a,label,[role=button],[data-avvik-merke]";
 
 const UNDERLINJE_HOYDE = 30;
 
-function minBredde(k: TimerTabellKolKey, egne?: Partial<Record<TimerTabellKolKey, number>>): number {
-  return egne?.[k] ?? TIMER_TABELL_KOL_BREDDE[k].min;
+function minBredde(k: TimerTabellKolKey, egne?: Partial<Record<TimerTabellKolKey, number>>, info?: KolInfo): number {
+  return egne?.[k] ?? info?.min ?? TIMER_TABELL_KOL_BREDDE[k].min;
 }
 
-function standardBredde(k: TimerTabellKolKey, egne?: Partial<Record<TimerTabellKolKey, number>>): string {
-  const b = TIMER_TABELL_KOL_BREDDE[k];
-  const min = minBredde(k, egne);
+function standardBredde(k: TimerTabellKolKey, egne?: Partial<Record<TimerTabellKolKey, number>>, info?: KolInfo): string {
+  const b = info ?? TIMER_TABELL_KOL_BREDDE[k];
+  const min = minBredde(k, egne, info);
   return b.vekt === 0 ? `${min}px` : `minmax(${min}px, ${b.vekt}fr)`;
 }
 
@@ -239,6 +247,7 @@ function Tabell<R>({
   onLinjeKlikk,
   erAapen,
   standardBredder,
+  kolInfo,
   hodeBrytes = false,
   hodeTekst,
 }: Props<R>) {
@@ -299,7 +308,8 @@ function Tabell<R>({
     return () => obs.disconnect();
   }, []);
 
-  const midtKolonner = kolonner.map((k) => (breddeAlle[k] ? `${breddeAlle[k]}px` : standardBredde(k, standardBredder)));
+  const erTall = (k: TimerTabellKolKey): boolean => kolInfo?.(k)?.num ?? TIMER_TABELL_KOL[k].num;
+  const midtKolonner = kolonner.map((k) => (breddeAlle[k] ? `${breddeAlle[k]}px` : standardBredde(k, standardBredder, kolInfo?.(k))));
   const gridTemplate = [
     ...(venstre ? [`${venstre.bredde}px`] : []),
     ...midtKolonner,
@@ -308,7 +318,7 @@ function Tabell<R>({
   const totalBredde =
     (venstre?.bredde ?? 0) +
     (hoyre?.bredde ?? 0) +
-    kolonner.reduce((s, k) => s + (breddeAlle[k] ?? minBredde(k, standardBredder)), 0);
+    kolonner.reduce((s, k) => s + (breddeAlle[k] ?? minBredde(k, standardBredder, kolInfo?.(k))), 0);
   const forskyvning = venstre ? 1 : 0;
 
   const virtualizer = useVirtualizer({
@@ -352,9 +362,9 @@ function Tabell<R>({
           <Hodecelle
             key={k}
             k={k}
-            overskrift={t(`timer.eksport.${TIMER_TABELL_KOL[k].i18n}`)}
+            overskrift={kolInfo?.(k)?.overskrift ?? t(`timer.eksport.${TIMER_TABELL_KOL[k].i18n}`)}
             kort={hodeTekst?.(k)}
-            num={TIMER_TABELL_KOL[k].num}
+            num={erTall(k)}
             flyttbar={!!onRekkefolgeEndring}
             sortRetning={sort?.k === k ? sort.retning : null}
             onSorter={sorterVerdi ? () => klikkSorter(k) : undefined}
@@ -511,7 +521,7 @@ function Tabell<R>({
                   return (
                     <div
                       key={k}
-                      className={`min-w-0 truncate ${celleX} py-1.5 ${TIMER_TABELL_KOL[k].num ? "text-right tabular-nums" : "text-left"}`}
+                      className={`min-w-0 truncate ${celleX} py-1.5 ${erTall(k) ? "text-right tabular-nums" : "text-left"}`}
                     >
                       {rad.celle(k)}
                     </div>
@@ -563,7 +573,7 @@ function Tabell<R>({
                 kolonner.map((k, ki) => {
                   if (spennOk && lSpenn && ki >= lSpenn.fra && ki < lSpenn.til) return null;
                   const iSpenn = spennOk && lSpenn && ki === lSpenn.til;
-                  const num = TIMER_TABELL_KOL[k].num;
+                  const num = erTall(k);
                   const nøsting = innrykk?.(k, d) ?? false;
                   const tom = skjult(k);
                   return (
