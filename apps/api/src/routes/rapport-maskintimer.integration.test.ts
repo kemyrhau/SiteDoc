@@ -14,6 +14,7 @@ import type { TimerRapportData } from "@sitedoc/pdf";
  */
 
 const fanget: TimerRapportData[] = [];
+const fangetHtml: string[] = [];
 vi.mock("../services/pdf-render-klient", () => ({
   renderPdfViaContainer: async () => ({ pdf: Buffer.from("pdf") }),
 }));
@@ -23,7 +24,9 @@ vi.mock("@sitedoc/pdf", async (importOriginal) => {
     ...ekte,
     byggTimerRapportHtml: (data: TimerRapportData, tekster: unknown) => {
       fanget.push(data);
-      return ekte.byggTimerRapportHtml(data, tekster as Parameters<typeof ekte.byggTimerRapportHtml>[1]);
+      const html = ekte.byggTimerRapportHtml(data, tekster as Parameters<typeof ekte.byggTimerRapportHtml>[1]);
+      fangetHtml.push(html);
+      return html;
     },
   };
 });
@@ -36,6 +39,7 @@ const ORG = id("01");
 const USER = id("02");
 const FADMIN = id("03");
 const P1 = id("11");
+const P2 = id("12"); // RETUR 1 V2: prosjekt med bare maskintimer
 const ORD = id("41");
 const AKT = id("42");
 const TL = id("43");
@@ -66,6 +70,7 @@ const rapport = () => rapportRouter.createCaller(ctx(FADMIN));
 const D1 = "2026-12-01"; // attestert: timer 7,5 + maskin 3 (attestert)
 const D2 = "2026-12-02"; // sendt: timer 2 (pending) + maskin 2 (pending)
 const D3 = "2026-12-03"; // attestert: timer 1, ingen maskin
+const D4 = "2026-12-04"; // RETUR 1 V2: timer 6 på P1, bare maskin 1,5 på P2 (utenfor `periode`)
 const periode = { organizationId: ORG, fra: D1, til: D3 };
 
 async function nySedel(dato: string, status: string) {
@@ -78,8 +83,8 @@ async function nySedel(dato: string, status: string) {
 async function timerRad(sheetId: string, timer: number, attestertStatus: string) {
   await prismaTimer.sheetTimer.create({ data: { sheetId, projectId: P1, lonnsartId: ORD, aktivitetId: AKT, timer, attestertStatus } });
 }
-async function maskinRad(sheetId: string, timer: number, attestertStatus: string) {
-  await prismaTimer.sheetMachine.create({ data: { sheetId, vehicleId: randomUUID(), projectId: P1, timer, attestertStatus } });
+async function maskinRad(sheetId: string, timer: number, attestertStatus: string, projectId = P1) {
+  await prismaTimer.sheetMachine.create({ data: { sheetId, vehicleId: randomUUID(), projectId, timer, attestertStatus } });
 }
 
 async function ryddOpp() {
@@ -105,10 +110,10 @@ async function ryddOpp() {
   await prismaTimer.aktivitet.deleteMany({ where: { id: AKT } });
   await prismaTimer.tillegg.deleteMany({ where: { id: TL } });
   await prismaTimer.expenseCategory.deleteMany({ where: { id: KAT } });
-  await prisma.projectOrganization.deleteMany({ where: { projectId: P1 } });
-  await prisma.projectModule.deleteMany({ where: { projectId: P1 } });
-  await prisma.projectMember.deleteMany({ where: { projectId: P1 } });
-  await prisma.project.deleteMany({ where: { id: P1 } });
+  await prisma.projectOrganization.deleteMany({ where: { projectId: { in: [P1, P2] } } });
+  await prisma.projectModule.deleteMany({ where: { projectId: { in: [P1, P2] } } });
+  await prisma.projectMember.deleteMany({ where: { projectId: { in: [P1, P2] } } });
+  await prisma.project.deleteMany({ where: { id: { in: [P1, P2] } } });
   await prisma.organizationSetting.deleteMany({ where: { organizationId: ORG } });
   await prisma.organizationModule.deleteMany({ where: { organizationId: ORG } });
   await prisma.organizationMember.deleteMany({ where: { organizationId: ORG } });
@@ -140,6 +145,10 @@ async function seed() {
     data: { projectId: P1, moduleSlug: "timer", organizationId: ORG, status: "aktiv" },
   });
   await prisma.projectMember.create({ data: { userId: USER, projectId: P1, role: "member" } });
+  await prisma.project.create({ data: { id: P2, projectNumber: "MASK-2", name: "Maskin P2", primaryOrganizationId: ORG } });
+  await prisma.projectOrganization.create({ data: { projectId: P2, organizationId: ORG } });
+  await prisma.projectModule.create({ data: { projectId: P2, moduleSlug: "timer", organizationId: ORG, status: "aktiv" } });
+  await prisma.projectMember.create({ data: { userId: USER, projectId: P2, role: "member" } });
   await prismaTimer.lonnsart.create({
     data: { id: ORD, organizationId: ORG, type: "ordinaer", navn: "Timelønn", erStandardvalg: true, aktiv: true },
   });
@@ -155,6 +164,10 @@ async function seed() {
   await maskinRad(s2, 2, "pending");
   const s3 = await nySedel(D3, "accepted");
   await timerRad(s3, 1, "attestert");
+  // RETUR 1 V2, utenfor `periode`: timer på P1 og bare maskin på P2.
+  const s4 = await nySedel(D4, "accepted");
+  await timerRad(s4, 6, "attestert");
+  await maskinRad(s4, 1.5, "attestert", P2);
 }
 
 beforeAll(async () => {
@@ -220,5 +233,26 @@ describe("vedtak 2026-12-11 — maskintimer i rapportens aggregat", () => {
     fanget.length = 0;
     await rapport().pdfEksport(pdfInput() as never);
     expect(fanget.at(-1)!.ansatte[0]!.maskintimer).toBe(3);
+  });
+
+  it("🔴 RETUR 1 V2: prosjekt med bare maskintimer får egen linje (timer 0, maskintimer 1,5)", async () => {
+    const r = await rapport().firmaPeriodeRapport({ ...periode, fra: D4, til: D4, kunEksporterbare: true });
+    const pp = r.ansatte[0]!.perProsjekt;
+    expect(pp.find((p) => p.prosjektId === P2)).toMatchObject({ timer: 0, maskintimer: 1.5 });
+    expect(pp.find((p) => p.prosjektId === P1)).toMatchObject({ timer: 6, maskintimer: 0 });
+    // «Etter prosjekt» summerer til det samme som Sammendrag.
+    expect(pp.reduce((s, p) => s + (p.maskintimer ?? 0), 0)).toBe(r.ansatte[0]!.maskintimer);
+  });
+
+  it("🔴 RETUR 1 V1: PDF med mal uten maskintimer — intern får kolonnen med 0,00, ekstern ikke", async () => {
+    const detaljer = (h: string) => h.slice(h.lastIndexOf("<table"));
+    fangetHtml.length = 0;
+    await rapport().pdfEksport(pdfInput({ fra: D3, til: D3, mottaker: "intern", kolonner: ["dato", "ansatt", "timer"] }) as never);
+    const intern = detaljer(fangetHtml.at(-1)!);
+    expect(intern).toContain("0,00");
+    expect(intern).toContain("kolMaskintimer");
+    fangetHtml.length = 0;
+    await rapport().pdfEksport(pdfInput({ fra: D3, til: D3, mottaker: "ekstern", kolonner: ["dato", "ansatt", "timer"] }) as never);
+    expect(detaljer(fangetHtml.at(-1)!)).not.toContain("kolMaskintimer");
   });
 });
