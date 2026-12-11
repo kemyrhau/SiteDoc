@@ -1,10 +1,19 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@sitedoc/db";
 import { prismaTimer } from "@sitedoc/db-timer";
 import { prismaMaskin } from "@sitedoc/db-maskin";
 import { prismaVarelager } from "@sitedoc/db-varelager";
 import { rapportRouter } from "./timer/rapport";
+
+// RETUR 3 V2: pdf-render byttes ut, og HTML-en PDF-en ville fått tas vare på.
+const pdfHtml = vi.hoisted(() => [] as string[]);
+vi.mock("../services/pdf-render-klient", () => ({
+  renderPdfViaContainer: async (html: string) => {
+    pdfHtml.push(html);
+    return { pdf: Buffer.from("%PDF-falsk"), renderTimeout: false };
+  },
+}));
 import { byggDetaljRader, ALLE_RADTYPER } from "@sitedoc/shared";
 
 /**
@@ -146,5 +155,92 @@ describe("H3 — Excel med «Ta med uattesterte»: alle arkene får rader", () =
       detaljer: ["maskin", "timer", "timer", "timer", "timer"],
       detaljTimer: 30,
     });
+  });
+});
+
+describe("Skjerm = eksport (Kenneth 2026-12-10): utvalget bestemmer hvilke ansatte som står", () => {
+  it("🔴 uten kryss: en ansatt med bare uattesterte sedler står ikke i utvalget (skjermen viser «ingen rader»)", async () => {
+    const agg = await rapport().firmaPeriodeRapport({ ...periode, kunEksporterbare: true });
+    expect(agg.ansatte.find((x) => x.userId === USER)).toBeUndefined();
+  });
+  it("statuskortene (spørring uten utvalg) teller fortsatt sedlene som venter", async () => {
+    const agg = await rapport().firmaPeriodeRapport(periode);
+    expect(agg.ansatte.find((x) => x.userId === USER)).toBeDefined();
+    expect(agg.statusFordeling.sent + agg.statusFordeling.kladd).toBeGreaterThan(0);
+  });
+});
+
+describe("RETUR 2 (skjerm = eksport): «Sist registrert» følger krysset", () => {
+  it("🔴 uten kryss: siste attesterte dag, ikke en senere uattestert sedel; med kryss: siste sedel", async () => {
+    const forste = await prismaTimer.dailySheet.findFirst({ where: { userId: USER, dato: new Date(DAGER[0]!) }, select: { id: true } });
+    await prismaTimer.sheetTimer.updateMany({ where: { sheetId: forste!.id }, data: { attestertStatus: "attestert" } });
+    try {
+      const uten = await rapport().firmaPeriodeRapport({ ...periode, kunEksporterbare: true });
+      const a = uten.ansatte.find((x) => x.userId === USER)!;
+      expect(a.sistRegistrert?.toISOString().slice(0, 10)).toBe(DAGER[0]);
+      const med = await rapport().firmaPeriodeRapport({ ...periode, kunEksporterbare: true, taMedUattesterte: true });
+      expect(med.ansatte.find((x) => x.userId === USER)!.sistRegistrert?.toISOString().slice(0, 10)).toBe(DAGER[3]);
+    } finally {
+      await prismaTimer.sheetTimer.updateMany({ where: { sheetId: forste!.id }, data: { attestertStatus: "pending" } });
+    }
+  });
+});
+
+describe("Ordre 11.12: detaljEksport bærer sedelens status, så rapporten viser «Sendt»/«Utkast»", () => {
+  it("🔴 timeradene har seddelstatus fra sedelen, og raden viser den når den venter", async () => {
+    const detalj = await rapport().detaljEksport({ ...periode, taMedUattesterte: true });
+    const pr = new Map(detalj.timerader.map((r) => [r.dato, r.seddelstatus]));
+    expect([...pr.entries()].sort()).toEqual([
+      [DAGER[0], "sent"],
+      [DAGER[1], "sent"],
+      [DAGER[2], "draft"],
+      [DAGER[3], "sent"],
+    ]);
+    // Maskinen i seed-en har ingen timerad-kobling → løs linje, samme sedelstatus.
+    expect(detalj.maskinUtenTimerad.map((m) => m.seddelstatus)).toEqual(["sent"]);
+    const rader = byggDetaljRader(detalj, ALLE_RADTYPER);
+    expect(rader.filter((r) => r.type === "timer").map((r) => r.status).sort()).toEqual(["draft", "sent", "sent", "sent"]);
+  });
+});
+
+describe("Ordre 11.12: ekstern PDF får bare attesterte, uansett krysset", () => {
+  it("🔴 mottaker ekstern + taMedUattesterte: ingen attesterte rader gir tomt utvalg (ingen PDF)", async () => {
+    const svar = await rapport().pdfEksport({
+      ...periode,
+      firmanavn: "H3-firma",
+      filnavn: "x.pdf",
+      footerGenerert: "",
+      footerSide: "",
+      footerAv: "",
+      mottaker: "ekstern",
+      taMedUattesterte: true,
+      tekster: { ...Object.fromEntries(["dokumentTittel", "periode", "prosjekt", "ansatt", "alle", "ingenData", "sum", "sammendrag", "kolAnsattnr", "kolTotalTimer", "kolSedler", "kolSistRegistrert", "kolKladd", "kolSent", "kolAttestert", "detaljer", "subtotal", "kolDato", "kolByggeplass", "kolUnderprosjekt", "kolType", "kolBetegnelse", "kolAktivitet", "kolFra", "kolTil", "kolTimer", "kolMaskintimer", "kolAntall", "kolBelop", "kolMengde", "kolEnhet", "kolBeskrivelse", "kolStatus", "typeTimer", "typeMaskin", "typeTillegg", "typeUtlegg", "maskinUtenTimerad", "maskinIkkeEksporterbar"].map((k) => [k, k])), statusEtiketter: {} },
+    } as never);
+    expect(svar).toEqual({ tomtUtvalg: true });
+  });
+});
+
+describe("RETUR 3 V2 (W15): intern PDF med krysset har «Status» også når malen ikke har kolonnen", () => {
+  const TEKST_NOKLER = "dokumentTittel periode prosjekt ansatt alle ingenData sum sammendrag kolAnsattnr kolTotalTimer kolSedler kolSistRegistrert kolKladd kolSent kolAttestert detaljer subtotal kolDato kolByggeplass kolUnderprosjekt kolType kolBetegnelse kolAktivitet kolFra kolTil kolTimer kolMaskintimer kolAntall kolBelop kolMengde kolEnhet kolBeskrivelse kolStatus typeTimer typeMaskin typeTillegg typeUtlegg maskinUtenTimerad maskinIkkeEksporterbar".split(" ");
+  const pdf = (taMedUattesterte: boolean) =>
+    rapport().pdfEksport({
+      ...periode,
+      firmanavn: "H3-firma",
+      filnavn: "x.pdf",
+      footerGenerert: "",
+      footerSide: "",
+      footerAv: "",
+      mottaker: "intern",
+      taMedUattesterte,
+      kolonner: ["dato", "ansatt", "timer"],
+      tekster: { ...Object.fromEntries(TEKST_NOKLER.map((k) => [k, k === "kolStatus" ? "STATUSKOLONNE" : k])), statusEtiketter: {} },
+    } as never);
+
+  it("🔴 mal [dato, ansatt, timer] + krysset: PDF-en har Status-kolonnen", async () => {
+    pdfHtml.length = 0;
+    const svar = await pdf(true);
+    expect(svar).toMatchObject({ tomtUtvalg: false });
+    expect(pdfHtml).toHaveLength(1);
+    expect(pdfHtml[0]).toContain("STATUSKOLONNE");
   });
 });

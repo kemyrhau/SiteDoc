@@ -195,7 +195,8 @@ describe("timerapporten — Detaljer følger regelen, beløp som før", () => {
     // Kolonnene: dato, betegnelse, maskintimer, mengde, antall.
     expect(linje('[data-linje="r0"]').slice(2)).toEqual(["2,30", "12,0", ""]);
     expect(linje('[data-linje="r1"]').slice(2)).toEqual(["", "", "2,0"]);
-    expect(linje('[data-index="2"]:not([data-linje])').slice(2)).toEqual(["2,30", "", "2,0"]);
+    // Runde 59: sum-etiketten er ett felt over dato og betegnelse, så summene står fra celle 1.
+    expect(linje('[data-index="2"]:not([data-linje])').slice(1)).toEqual(["2,30", "", "2,0"]);
   });
 
   it("firmarapporten bruker formaterTimer fra tallformat — ingen egen formatter, ingen toFixed", () => {

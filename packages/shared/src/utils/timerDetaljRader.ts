@@ -36,6 +36,36 @@ function numre(p: ProsjektNumre): Required<ProsjektNumre> {
   };
 }
 
+/**
+ * Statusen raden viser (kolonnen «Status» og merket på skjermen). Attestert og returnert er
+ * radens egen status. En rad som venter, viser sedelens status, «Sendt» eller «Utkast», så
+ * rapporten med «Ta med uattesterte» skiller attesterte fra uattesterte (ordre 11.12).
+ * Uten sedelstatus (eldre API-respons): radstatusen som før.
+ */
+export function visningsStatus(radstatus: string, seddelstatus?: string | null): string {
+  if (radstatus === "pending" && seddelstatus && seddelstatus !== "accepted") return seddelstatus;
+  return radstatus;
+}
+
+/** Attestert rad («attestert») eller attestert sedel («accepted», utlegg). */
+export function erAttestertStatus(status: string): boolean {
+  return status === "attestert" || status === "accepted";
+}
+
+/**
+ * Ordre 11.12: med «Ta med uattesterte» og mottaker intern står kolonnen «Status» i Detaljer,
+ * også når malens kolonnevalg ikke har den. Uten kolonnevalg har standardsettet den allerede;
+ * ekstern mottaker får den aldri (INTERNE_TIMER_KOLONNER).
+ */
+export function kolonnerMedStatus<K extends string>(
+  kolonner: readonly K[],
+  mottaker: "intern" | "ekstern",
+  taMedUattesterte: boolean,
+): K[] {
+  if (mottaker !== "intern" || !taMedUattesterte || kolonner.length === 0) return [...kolonner];
+  return kolonner.includes("status" as K) ? [...kolonner] : [...kolonner, "status" as K];
+}
+
 /** Maskin-rad slik detaljEksport bærer den (nøstet eller løs). */
 export type KildeMaskin = {
   id: string;
@@ -44,6 +74,8 @@ export type KildeMaskin = {
   mengde: number | null;
   enhet: string | null;
   radstatus: string;
+  /** Sedelens status (`DailySheet.status`). Valgfri, så en eldre API-respons gir undefined. */
+  seddelstatus?: string | null;
   /** `Equipment.utleieEnhet` (`"time"` | `"doegn"` | null). Avgjør om en NØSTET
    *  maskin foldes inn på operatørens timerad (`"time"`) eller står på egen linje
    *  (`"doegn"`). null = ukjent enhet → ALDRI gjettet, står på egen linje. */
@@ -91,6 +123,8 @@ export type DetaljEksportKilde = {
     tilTid: string | null; // "HH:MM"
     beskrivelse: string | null;
     radstatus: string;
+    /** Sedelens status (`DailySheet.status`). Valgfri, så en eldre API-respons gir undefined. */
+    seddelstatus?: string | null;
     // LAG 2 D2 — reise-sporet som følger raden til eksport (K5 mottak med sporbarhet).
     // api resolver fraSted/tilSted fra reiseOppmotestedId + byggeplassId mot retningen,
     // så shared slipper navneoppslag. Gamle rader: erReise satt, resten null (ærlig).
@@ -123,6 +157,8 @@ export type DetaljEksportKilde = {
     antall: number;
     kommentar: string | null;
     radstatus: string;
+    /** Sedelens status (`DailySheet.status`). Valgfri, så en eldre API-respons gir undefined. */
+    seddelstatus?: string | null;
     byggeplass?: string | null;
     underprosjekt?: string | null;
   }>;
@@ -281,7 +317,7 @@ export function byggDetaljRader(
     reiseKilde: null,
     tidKilde: null,
     normStatus: null,
-    status: m.radstatus,
+    status: visningsStatus(m.radstatus, m.seddelstatus),
     id: m.id,
     maskinMerke: merke,
     maskinnavn: null,
@@ -343,7 +379,7 @@ export function byggDetaljRader(
         reiseKilde: r.reiseKilde,
         tidKilde: r.tidKilde,
         normStatus: r.normStatus,
-        status: r.radstatus,
+        status: visningsStatus(r.radstatus, r.seddelstatus),
         id: r.id,
         maskinMerke: null,
         maskinnavn:
@@ -405,7 +441,7 @@ export function byggDetaljRader(
             reiseKilde: null,
             tidKilde: null,
             normStatus: null,
-            status: r.radstatus,
+            status: visningsStatus(r.radstatus, r.seddelstatus),
             id: r.id,
             maskinMerke: null,
             maskinnavn: null,
@@ -1101,6 +1137,8 @@ export type DetaljSubtotal = {
   maskintimer: number | null;
   antall: number | null;
   belop: number | null;
+  /** Rapporten med «Ta med uattesterte»: timer i gruppen som ikke er attestert. null når ingen. */
+  ikkeAttestertTimer?: number | null;
 };
 
 export type DetaljGruppe = {
@@ -1130,6 +1168,7 @@ function subtotalAv(rader: DetaljRad[]): DetaljSubtotal {
     maskintimer: sumHvis((r) => r.maskintimer),
     antall: sumHvis((r) => r.antall),
     belop: sumHvis((r) => r.belop),
+    ikkeAttestertTimer: sumHvis((r) => (r.timer !== null && r.timer > 0 && !erAttestertStatus(r.status) ? r.timer : null)),
   };
 }
 

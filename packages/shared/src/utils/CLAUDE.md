@@ -369,6 +369,10 @@ Kenneth 2026-11-28 «Ja, begge». `foreslaDelOppFordeling` (maskin/vare forholds
 
 `timerFraMinutter(rad)` → radens timer regnet av (til − fra − pause)/60 (over midnatt + 24 t), uten avrunding; uten fra/til, uten kjent `pauseMin` eller med avvik mot lagret `timer` over 0,01 t → lagret `timer`. Bare visning: `arbeidOgReiseVisning` (`reiseSkille.ts`), `beregnKortSummer`, `sumIDag`, `sumlinjeMotNorm` (`prosjektkort.ts`). `arbeidOgReise`/`arbeidUtenReise` (lønn, attestering, maskinregelen) bruker lagret `timer`. `dagssumFraMinutter(rader)` (🟡 `fix/dagssum-lista`) = summen av `timerFraMinutter` — listesummene: mobil `timerListeLokal.ts` (liste + ukesum) og `dagsseddel.list` (`totaltimer`, web «Mine timer»). Fasit: `timerFraMinutter.test.ts`. Detaljer: `docs/claude/timer.md` § Dagssum fra minutter.
 
+### Status i rapportens Detaljer (`timerDetaljRader.ts`, ordre 11.12, 🟡 `feat/rapport-skjerm-lik-eksport`)
+
+`visningsStatus(radstatus, seddelstatus?)`: en rad som venter (`pending`) viser sedelens status (`sent`/`draft`/`returned`), ellers radens egen. Uten sedelstatus (eldre API-respons) som før. `erAttestertStatus(status)`: `attestert` eller `accepted`. `kolonnerMedStatus(kolonner, mottaker, taMedUattesterte)`: legger «status» til malens kolonner når mottaker er intern og krysset er på. `DetaljSubtotal.ikkeAttestertTimer` (valgfri): timer i gruppen som ikke er attestert. Fasit: `timerDetaljRader-status.test.ts`.
+
 ### Fakturagrunnlag «Poster» (`fakturaPoster.ts`, B127/B128, 🟡 `feat/fakturagrunnlag-oppsett`)
 
 `byggFakturaPoster(kilde, { radTyper })` → `FakturaGrunnlag`: én post pr. ansatt, dag, prosjekt og jobb (`kortId`; uten `kortId` egen post), maskiner som underlinjer, «Dette faktureres», sum pr. prosjekt og fast «Arbeider n» pr. ansatt. `brukerFakturaPoster(cfg)` = mottaker «ekstern». `FAKTURA_OPPSETT` / `FAKTURA_OPPSETT_BYGGET` (bare `poster` bygget). PDF (`@sitedoc/pdf` `byggFakturagrunnlagHtml`) og Excel (web `eksporterFakturaXlsx`) leser strukturen herfra. Fasit: `fakturaPoster.test.ts`. Detaljer: `docs/claude/timer.md` § Fakturagrunnlag «Poster».

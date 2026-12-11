@@ -23,6 +23,7 @@ import {
   FAKTURA_OPPSETT,
   type DetaljRadType,
   type Gruppering,
+  kolonnerMedStatus,
 } from "@sitedoc/shared";
 import { esc, byggTimerRapportHtml, byggFakturagrunnlagHtml, type TimerRapportData } from "@sitedoc/pdf";
 import { router, protectedProcedure } from "../../trpc/trpc";
@@ -170,10 +171,11 @@ export const rapportRouter = router({
   firmaPeriodeRapport: protectedProcedure
     // kunEksporterbare: eksport-veien (aggregat-arkene) setter den → time-summene
     // ekskluderer lønnsarter med skalEksporteres=false, så aggregatet matcher
-    // detalj-arkene (ingen «to sannheter»). SKJERMEN kaller uten flagget = alle
-    // timer (attestering/oversikt trenger å se alt). Ordren gjelder eksporter.
-    // taMedUattesterte (ordre (31)) virker bare sammen med kunEksporterbare: eksport-
-    // veiens aggregat bruker SAMME radutvalg som detaljEksport. Skjermen er uendret.
+    // detalj-arkene (ingen «to sannheter»). taMedUattesterte (ordre (31)) virker bare
+    // sammen med kunEksporterbare: aggregatet bruker SAMME radutvalg som detaljEksport.
+    // Skjerm = eksport (Kenneth 2026-12-10): rapportsiden kaller også med flaggene, så
+    // skjermen og eksporten viser det samme. Uten flagg = alle sedler (rapportsidens
+    // statuskort, som teller det som venter).
     .input(periodeSchema.extend({ kunEksporterbare: z.boolean().optional(), ...eksportUtvalgSchema }))
     .query(async ({ ctx, input }) => {
       if (!ctx.userId) throw new TRPCError({ code: "UNAUTHORIZED" });
@@ -352,7 +354,10 @@ export const rapportRouter = router({
           a.antallSedler += 1;
           antallSedler += 1;
         }
-        if (!a.sistRegistrert || sedel.dato > a.sistRegistrert) {
+        // Skjerm = eksport (RETUR 2): «Sist registrert» følger utvalget, så den siste dagen er den siste
+        // dagen med rader i utvalget (uten kryss: siste attesterte). Uten utvalg: alle sedler, som før.
+        const iUtvalget = !input.kunEksporterbare || harRadIEksporttabellen(sedel);
+        if (iUtvalget && (!a.sistRegistrert || sedel.dato > a.sistRegistrert)) {
           a.sistRegistrert = sedel.dato;
         }
       }
@@ -395,9 +400,13 @@ export const rapportRouter = router({
       }));
 
       ansatte.sort((a, b) => b.totalTimer - a.totalTimer);
+      // Skjerm = eksport (Kenneth 2026-12-10: «det som vises i vinduet -> skal med i eksport»): med
+      // utvalget på står bare ansatte som har rader i utvalget, så skjermens tabell og eksportens
+      // Sammendrag er like og «ingen rader» betyr tomt også her.
+      const ansatteIUtvalget = input.kunEksporterbare ? ansatte.filter((a) => a.antallSedler > 0) : ansatte;
 
       return {
-        ansatte,
+        ansatte: ansatteIUtvalget,
         prosjekter: prosjekter.map((p) => ({
           id: p.id,
           navn: p.name,
@@ -719,6 +728,8 @@ export const rapportRouter = router({
           // raden er attestert; en sedel kan stå "sent" mens enkeltrader er
           // returnert. null → "pending" (Prisma-default).
           radstatus: r.attestertStatus ?? "pending",
+          // Ordre 11.12: sedelens status, så rapporten skiller «Sendt»/«Utkast» fra attestert.
+          seddelstatus: s.status,
           // Nøsting: maskin-rader ført med DENNE (eksporterbare) timeraden.
           maskiner: s.maskiner
             .filter((m) => m.sheetTimerId === r.id)
@@ -733,6 +744,7 @@ export const rapportRouter = router({
               mengde: m.mengde === null ? null : Number(m.mengde),
               enhet: m.enhet,
               radstatus: m.attestertStatus ?? "pending",
+              seddelstatus: s.status,
               utleieEnhet: utleieEnhetMap.get(m.vehicleId) ?? null,
             })),
           };
@@ -759,6 +771,7 @@ export const rapportRouter = router({
         mengde: m.mengde === null ? null : Number(m.mengde),
         enhet: m.enhet,
         radstatus: m.attestertStatus ?? "pending",
+        seddelstatus: s.status,
         // Løse maskiner står på egen linje uansett enhet — men KildeMaskin-typen
         // krever feltet, så vi bærer den ekte verdien (aldri brukt til folding her).
         utleieEnhet: utleieEnhetMap.get(m.vehicleId) ?? null,
@@ -810,6 +823,7 @@ export const rapportRouter = router({
           kommentar: r.kommentar,
           // T.3 rad-status (som timerader).
           radstatus: r.attestertStatus ?? "pending",
+          seddelstatus: s.status,
         })),
       );
 
@@ -931,7 +945,9 @@ export const rapportRouter = router({
         til: input.til,
         prosjektId: input.prosjektId,
         ansattId: input.ansattId,
-        taMedUattesterte: input.taMedUattesterte,
+        // Ordre 11.12 (Kenneth: «ja, bare attesterte til kunden»): mottaker ekstern får bare
+        // attesterte rader, uansett krysset. Intern følger krysset.
+        taMedUattesterte: input.mottaker === "ekstern" ? false : input.taMedUattesterte,
       };
       const caller = rapportRouter.createCaller(ctx);
       const aggregat = await caller.firmaPeriodeRapport({ ...filtre, kunEksporterbare: true });
@@ -1046,7 +1062,8 @@ export const rapportRouter = router({
         prosjektFilter,
         ansattFilter,
         mottaker,
-        valgteKolonner: input.kolonner,
+        // Ordre 11.12: med «Ta med uattesterte» og mottaker intern står «Status» i Detaljer.
+        valgteKolonner: input.kolonner ? kolonnerMedStatus(input.kolonner, mottaker, filtre.taMedUattesterte === true) : input.kolonner,
         // Bredde-vekt pr. kolonne (flateparitet): PDF importerer bevisst ikke
         // @sitedoc/shared, så den delte bredde-intensjonen sendes inn som data.
         // ORDRE (36): sendes ordrett — vekt 0 = kort kolonne (nowrap), ellers tekst.

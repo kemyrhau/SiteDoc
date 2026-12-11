@@ -21,6 +21,7 @@ import {
   type DetaljRadType,
   type Gruppering,
   type TimerKolKey,
+  kolonnerMedStatus,
 } from "@sitedoc/shared";
 import { Spinner } from "@sitedoc/ui";
 import { KnappMedForklaring } from "@/components/KnappMedForklaring";
@@ -89,9 +90,6 @@ type MalConfig = {
   /** configVersion 3: valgt kolonnesett + rekkefølge (rekkefølgen I arrayet ER
    *  kolonnerekkefølgen). Tom → standardsett i standardrekkefølge (uendret atferd). */
   kolonner: TimerKolKey[];
-  /** configVersion 4 (ordre (31)): «Ta med uattesterte». false (standard) → eksporten
-   *  tar bare attesterte rader; true → alle (atferden før vedtaket 2026-11-16). */
-  taMedUattesterte: boolean;
   /** configVersion 5 (B127/B128): fakturagrunnlagets oppsett (gjelder mottaker «ekstern»; utelatt = poster)
    *  og ansatt som navn eller «Arbeider 1, 2 …». */
   oppsett: FakturaOppsett;
@@ -113,7 +111,6 @@ function lesConfig(config: unknown): MalConfig {
     orientering?: unknown;
     topptekst?: unknown;
     kolonner?: unknown;
-    taMedUattesterte?: unknown;
     oppsett?: unknown;
     ansattVisning?: unknown;
   };
@@ -146,8 +143,8 @@ function lesConfig(config: unknown): MalConfig {
         : "auto",
     topptekst: linjer && linjer.length > 0 ? { linjer } : null,
     kolonner,
-    // Utelatt (v1–v3-maler) → false: eksport-standarden er bare attesterte rader.
-    taMedUattesterte: c.taMedUattesterte === true,
+    // «Ta med uattesterte» er et filter på siden, ikke en del av malen (Kenneth 2026-12-10: «det som
+    // vises i vinduet -> skal med i eksport»). Gamle maler med feltet leses, og feltet ignoreres.
     // v1–v4-maler uten feltene: poster og navn (B127/B128).
     oppsett: (FAKTURA_OPPSETT as readonly unknown[]).includes(c.oppsett) ? (c.oppsett as FakturaOppsett) : "poster",
     ansattVisning: c.ansattVisning === "nummer" ? "nummer" : "navn",
@@ -186,7 +183,6 @@ function byggInnebygde(t: (k: string) => string): InnebygdMal[] {
         // tre flater viser det samme, jf. flateparitet-vedtaket). RETUR 2: de tre
         // nummerkolonnene er av som standard og kommer ikke med automatisk.
         kolonner: [...TIMER_KOL_KEYS_UTEN_PROSJEKTNUMMER],
-        taMedUattesterte: false,
         oppsett: "poster",
         ansattVisning: "navn",
       },
@@ -202,7 +198,6 @@ function byggInnebygde(t: (k: string) => string): InnebygdMal[] {
         orientering: "auto",
         topptekst: null,
         kolonner: [...TIMER_KOL_KEYS_UTEN_PROSJEKTNUMMER],
-        taMedUattesterte: false,
         oppsett: "poster",
         ansattVisning: "navn",
       },
@@ -232,7 +227,6 @@ function byggInnebygde(t: (k: string) => string): InnebygdMal[] {
           "dato", "prosjekt", "type", "betegnelse", "aktivitet",
           "timer", "maskintimer", "antall", "belop", "mengde", "enhet", "beskrivelse",
         ],
-        taMedUattesterte: false,
         oppsett: "poster",
         ansattVisning: "navn",
       },
@@ -371,6 +365,8 @@ export default function TimerRapportSide() {
   const [valgteKolonner, setValgteKolonner] = useState<TimerKolKey[]>([]);
   // Ordre (31): «Ta med uattesterte» — av som standard (eksporten tar bare attesterte
   // rader). Delt av eksportmenyen og mal-redigereren; lagres i malen (config v4).
+  // Filter på siden (Kenneth 2026-12-10): av = skjermen og eksporten viser bare attesterte rader.
+  // Huskes ikke, som de andre filtrene (Fra, Til, Prosjekt, Ansatt).
   const [taMedUattesterte, setTaMedUattesterte] = useState(false);
   // B127/B128: fakturagrunnlagets oppsett og visningen av ansatt (malens config v5).
   const [oppsett, setOppsett] = useState<FakturaOppsett>("poster");
@@ -387,7 +383,7 @@ export default function TimerRapportSide() {
   // Ordre (34): PDF-eksporten gir alltid et synlig utfall — bekreftelse med filnavn,
   // eller melding om at utvalget er tomt (i stedet for en PDF som bare sier «ingen data»).
   const [eksportInfo, setEksportInfo] = useState<
-    { type: "lastetNed"; filnavn: string } | { type: "tomtUtvalg"; taMedUattesterte: boolean } | null
+    { type: "lastetNed"; filnavn: string } | { type: "tomtUtvalg"; taMedUattesterte: boolean; ekstern?: boolean } | null
   >(null);
 
   const { data: prosjekter } = trpc.timer.rapport.hentFirmaProsjekterMedTimer.useQuery(
@@ -407,9 +403,57 @@ export default function TimerRapportSide() {
       ansattId: valgtAnsattId || undefined,
       fravaerEtikett: t("timer.detalj.fravaerUtenProsjekt"),
       utenProsjektEtikett: t("timer.detalj.utenProsjekt"),
+      // Skjerm = eksport: samme utvalg som eksporten (eksporterbare lønnsarter, og bare attesterte
+      // rader uten krysset i filterraden).
+      kunEksporterbare: true,
+      taMedUattesterte,
     },
     { enabled: !!orgId && harTimer },
   );
+  // Statuskortene («Sent til attestering», «Attestert») teller alle sedler i perioden, også dem
+  // utvalget skjuler, så man ser at noe venter.
+  const { data: statusRapport } = trpc.timer.rapport.firmaPeriodeRapport.useQuery(
+    {
+      organizationId: orgId!,
+      fra,
+      til,
+      prosjektId: valgtProsjektId || undefined,
+      ansattId: valgtAnsattId || undefined,
+      fravaerEtikett: t("timer.detalj.fravaerUtenProsjekt"),
+      utenProsjektEtikett: t("timer.detalj.utenProsjekt"),
+    },
+    { enabled: !!orgId && harTimer },
+  );
+
+  // Ordre 11.12 (Kenneth: «ja, bare attesterte til kunden, men da bør vi opplyse at perioden som er
+  // valgt inneholder uattesterte timerader som ikke er med»): ved mottaker ekstern hentes timene med
+  // og uten uattesterte for perioden og filteret; differansen er timene som ikke blir med.
+  const eksternFelles = {
+    organizationId: orgId!,
+    fra,
+    til,
+    prosjektId: valgtProsjektId || undefined,
+    ansattId: valgtAnsattId || undefined,
+    fravaerEtikett: t("timer.detalj.fravaerUtenProsjekt"),
+    utenProsjektEtikett: t("timer.detalj.utenProsjekt"),
+    kunEksporterbare: true,
+  };
+  const eksternVakt = { enabled: !!orgId && harTimer && mottaker === "ekstern" };
+  const { data: attestertRapport } = trpc.timer.rapport.firmaPeriodeRapport.useQuery(eksternFelles, eksternVakt);
+  const { data: alleRapport } = trpc.timer.rapport.firmaPeriodeRapport.useQuery(
+    { ...eksternFelles, taMedUattesterte: true },
+    eksternVakt,
+  );
+  const ikkeAttestertTimer =
+    mottaker === "ekstern" && attestertRapport && alleRapport
+      ? Math.max(0, Math.round((alleRapport.totalTimer - attestertRapport.totalTimer) * 100) / 100)
+      : 0;
+  const eksternOpplysning =
+    ikkeAttestertTimer > 0
+      ? t(taMedUattesterte ? "firma.timer.rapport.ekstern.merkedeUte" : "firma.timer.rapport.ekstern.uattesterteUte", {
+          timer: formaterTimer(ikkeAttestertTimer),
+        })
+      : null;
 
   // Detaljradene som skjermen viser (og eksporten skriver ut) — samme filtre som
   // sammendraget. Hentes eagerly: skjermen ER dokumentet, så radene må stå på
@@ -425,8 +469,8 @@ export default function TimerRapportSide() {
         ansattId: valgtAnsattId || undefined,
         fravaerEtikett: t("timer.detalj.fravaerUtenProsjekt"),
         utenProsjektEtikett: t("timer.detalj.utenProsjekt"),
-        // Skjermen viser alle rader (ordre (31) gjelder eksporten, ikke skjermen).
-        taMedUattesterte: true,
+        // Skjerm = eksport: krysset i filterraden styrer begge.
+        taMedUattesterte,
       },
       { enabled: !!orgId && harTimer },
     );
@@ -549,7 +593,6 @@ export default function TimerRapportSide() {
     // Tom → dynamisk standardsett (dagens atferd for de direkte format-knappene og
     // en blank ny mal); brukeren materialiserer et eksplisitt sett i kolonnevelgeren.
     kolonner: [],
-    taMedUattesterte: false,
     oppsett: "poster",
     ansattVisning: "navn",
   };
@@ -561,11 +604,22 @@ export default function TimerRapportSide() {
     utFormat: "csv" | "xlsx" | "pdf",
     cfg: MalConfig = FULL_CONFIG,
   ) {
-    if (!rapportData || rapportData.ansatte.length === 0) return;
+    if (!rapportData) return;
     const radTyper = cfg.radTyper;
     setEksportÅpen(false);
     setEksportFeil(null);
     setEksportInfo(null);
+    // Ordre 11.12 (Kenneth: «ja, bare attesterte til kunden»): mottaker ekstern (også
+    // fakturagrunnlaget) får bare attesterte rader, uansett krysset. Intern følger krysset.
+    const ekstern = cfg.mottaker === "ekstern";
+    const kryssIEksport = !ekstern && taMedUattesterte;
+    // Ingen attesterte rader til kunden mens perioden har uattesterte: egen melding, ingen fil.
+    const tomt = { type: "tomtUtvalg" as const, taMedUattesterte: kryssIEksport, ekstern: ekstern && ikkeAttestertTimer > 0 };
+    // Skjerm = eksport: står det «ingen rader» på skjermen, gir eksporten samme melding og ingen fil.
+    if (rapportData.ansatte.length === 0) {
+      setEksportInfo(tomt);
+      return;
+    }
     setEksporterer(true);
     try {
       if (utFormat === "pdf") {
@@ -599,7 +653,7 @@ export default function TimerRapportSide() {
           orientering: cfg.orientering,
           topptekstLinjer: cfg.topptekst?.linjer,
           kolonner: cfg.kolonner.length > 0 ? cfg.kolonner : undefined,
-          taMedUattesterte: cfg.taMedUattesterte,
+          taMedUattesterte: kryssIEksport,
           tekster: byggPdfTekster(t, byggStatusEtiketter(t)),
           // B127/B128: fakturagrunnlaget (mottaker ekstern) får postene.
           ...(poster
@@ -607,7 +661,7 @@ export default function TimerRapportSide() {
             : {}),
         });
         if (res.tomtUtvalg) {
-          setEksportInfo({ type: "tomtUtvalg", taMedUattesterte: cfg.taMedUattesterte });
+          setEksportInfo(tomt);
           return;
         }
         lastNedBase64(res.pdf, res.filnavn, "application/pdf");
@@ -626,12 +680,12 @@ export default function TimerRapportSide() {
         ansattId: valgtAnsattId || undefined,
         fravaerEtikett: t("timer.detalj.fravaerUtenProsjekt"),
         utenProsjektEtikett: t("timer.detalj.utenProsjekt"),
-        taMedUattesterte: cfg.taMedUattesterte,
+        taMedUattesterte: kryssIEksport,
       });
       // Ordre 10.12 H2: samme regel som PDF-en (rapport.ts pdfEksport) — ingen rader i utvalget
       // gir meldingen og ingen fil, uansett format. Tidligere laget Excel/CSV en fil med 0,00 t.
       if (byggDetaljRader(detalj, radTyper).length === 0) {
-        setEksportInfo({ type: "tomtUtvalg", taMedUattesterte: cfg.taMedUattesterte });
+        setEksportInfo(tomt);
         return;
       }
 
@@ -660,7 +714,7 @@ export default function TimerRapportSide() {
         utenProsjektEtikett: t("timer.detalj.utenProsjekt"),
         kunEksporterbare: true,
         // Ordre (31): aggregat-arkene får SAMME radutvalg som detalj-arkene.
-        taMedUattesterte: cfg.taMedUattesterte,
+        taMedUattesterte: kryssIEksport,
       });
       const input = {
         ansatte: eksportRapport.ansatte.map((a) => ({
@@ -683,7 +737,8 @@ export default function TimerRapportSide() {
           radTyper,
           mottaker: cfg.mottaker,
           gruppering: cfg.gruppering,
-          valgteKolonner: cfg.kolonner.length > 0 ? cfg.kolonner : undefined,
+          // Ordre 11.12: med krysset og mottaker intern står «Status» i Detaljer.
+          valgteKolonner: cfg.kolonner.length > 0 ? kolonnerMedStatus(cfg.kolonner, cfg.mottaker, kryssIEksport) : undefined,
         });
       }
     } catch (e) {
@@ -712,7 +767,6 @@ export default function TimerRapportSide() {
     setOrientering(cfg.orientering);
     setTopptekstTekst(cfg.topptekst ? cfg.topptekst.linjer.join("\n") : "");
     setValgteKolonner([...cfg.kolonner]);
-    setTaMedUattesterte(cfg.taMedUattesterte);
     setOppsett(cfg.oppsett);
     setAnsattVisning(cfg.ansattVisning);
   }
@@ -732,7 +786,6 @@ export default function TimerRapportSide() {
       orientering,
       topptekst: linjer.length > 0 ? { linjer } : null,
       kolonner: valgteKolonner,
-      taMedUattesterte,
       oppsett,
       ansattVisning,
     };
@@ -828,6 +881,9 @@ export default function TimerRapportSide() {
   }
 
   const harData = !!rapportData && rapportData.ansatte.length > 0;
+  // Eksporter-knappen står åpen når perioden har timer i det hele tatt (også uattesterte), så et klikk
+  // med tomt utvalg gir samme melding som skjermen i stedet for en død knapp.
+  const harTimerIPerioden = harData || (statusRapport?.ansatte.length ?? 0) > 0;
 
   return (
     <div>
@@ -852,6 +908,12 @@ export default function TimerRapportSide() {
                     linjer: t("firma.timer.rapport.oppsett.linjer"),
                   })}
                 </p>
+                <p className="mt-2" data-hjelp="ekstern">
+                  {t("firma.timer.rapport.hjelp.ekstern", {
+                    ekstern: t("firma.timer.rapport.tilpasset.mottakerEkstern"),
+                    valg: t("firma.timer.rapport.eksport.taMedUattesterte"),
+                  })}
+                </p>
                 <p className="mt-2" data-hjelp="ansattSomNummer">
                   {t("firma.timer.rapport.hjelp.ansattSomNummer", {
                     valg: t("firma.timer.rapport.oppsett.ansattSomNummer"),
@@ -865,7 +927,7 @@ export default function TimerRapportSide() {
             <button
               type="button"
               onClick={() => setEksportÅpen(!eksportÅpen)}
-              disabled={!harData || eksporterer}
+              disabled={!harTimerIPerioden || eksporterer}
               className="inline-flex items-center gap-2 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {eksporterer ? <Spinner size="sm" /> : <Download className="h-4 w-4" />}
@@ -878,6 +940,11 @@ export default function TimerRapportSide() {
                   onClick={() => setEksportÅpen(false)}
                 />
                 <div className="absolute right-0 top-full z-20 mt-1 min-w-[220px] rounded-md border border-gray-200 bg-white py-1 shadow-lg">
+                  {eksternOpplysning && (
+                    <p data-ekstern-opplysning="meny" className="mx-3 mb-1 mt-1 max-w-[280px] text-xs text-amber-800">
+                      {eksternOpplysning}
+                    </p>
+                  )}
                   {/* Lagrede maler — «Mine» øverst, så «Firmaets». Klikk på raden
                       legger malen på skjermen (brukMal, eksporterer ikke); «Rediger»
                       åpner redigereren. */}
@@ -939,19 +1006,6 @@ export default function TimerRapportSide() {
                   {/* «Skriv ut det som vises»: eksporterer skjermens gjeldende akser
                       (radvalg · mottaker · gruppering), ikke en egen full-default. */}
                   <div className="my-1 border-t border-gray-100" />
-                  {/* Ordre (31): radutvalget for CSV/Excel/PDF under. Av = bare attesterte. */}
-                  <label
-                    className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
-                    title={t("firma.timer.rapport.eksport.taMedUattesterteHint")}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={taMedUattesterte}
-                      onChange={(e) => setTaMedUattesterte(e.target.checked)}
-                      className="h-4 w-4 rounded border-gray-300 text-sitedoc-primary"
-                    />
-                    {t("firma.timer.rapport.eksport.taMedUattesterte")}
-                  </label>
                   <button
                     type="button"
                     onClick={() => håndterEksport("csv", skjermConfig("xlsx"))}
@@ -1007,8 +1061,6 @@ export default function TimerRapportSide() {
           setTopptekstTekst={setTopptekstTekst}
           valgteKolonner={valgteKolonner}
           setValgteKolonner={setValgteKolonner}
-          taMedUattesterte={taMedUattesterte}
-          setTaMedUattesterte={setTaMedUattesterte}
           oppsett={oppsett}
           setOppsett={setOppsett}
           ansattVisning={ansattVisning}
@@ -1037,6 +1089,12 @@ export default function TimerRapportSide() {
         </div>
       )}
 
+      {eksternOpplysning && (
+        <div data-ekstern-opplysning="skjerm" className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          {eksternOpplysning}
+        </div>
+      )}
+
       {eksportInfo && (
         <div
           className={`mb-4 flex items-start justify-between gap-3 rounded-md border px-3 py-2 text-sm ${
@@ -1048,9 +1106,11 @@ export default function TimerRapportSide() {
           <span>
             {eksportInfo.type === "lastetNed"
               ? t("firma.timer.rapport.eksport.lastetNed", { filnavn: eksportInfo.filnavn })
-              : eksportInfo.taMedUattesterte
+              : eksportInfo.ekstern
+                ? t("firma.timer.rapport.eksport.tomtUtvalgEkstern")
+                : eksportInfo.taMedUattesterte
                 ? t("firma.timer.rapport.eksport.tomtUtvalg")
-                : t("firma.timer.rapport.eksport.tomtUtvalgAttesterte")}
+                : t("firma.timer.rapport.eksport.tomtUtvalgAttesterte", { valg: t("firma.timer.rapport.eksport.taMedUattesterte") })}
           </span>
           <button
             type="button"
@@ -1136,6 +1196,20 @@ export default function TimerRapportSide() {
               ))}
             </select>
           </div>
+          {/* Kenneth 2026-12-10: «dersom ta med uattesterte ikke er huket av, skal de heller ikke vises
+              i skjermbildet». Styrer skjermen og eksporten likt. */}
+          <label
+            className="flex cursor-pointer items-center gap-2 self-end pb-1.5 text-sm text-gray-700"
+            title={t("firma.timer.rapport.eksport.taMedUattesterteHint")}
+          >
+            <input
+              type="checkbox"
+              checked={taMedUattesterte}
+              onChange={(e) => setTaMedUattesterte(e.target.checked)}
+              className="h-4 w-4 rounded border-gray-300 text-sitedoc-primary"
+            />
+            {t("firma.timer.rapport.eksport.taMedUattesterte")}
+          </label>
         </div>
       </div>
 
@@ -1145,8 +1219,8 @@ export default function TimerRapportSide() {
           <Stat label={t("firma.timer.rapport.sammendrag.totalTimer")} verdi={formaterTimer(rapportData.totalTimer)} fremhev />
           <Stat label={t("firma.timer.rapport.sammendrag.antallAnsatte")} verdi={String(rapportData.ansatte.length)} />
           <Stat label={t("firma.timer.rapport.sammendrag.antallSedler")} verdi={String(rapportData.antallSedler)} />
-          <Stat label={t("firma.timer.rapport.sammendrag.sent")} verdi={String(rapportData.statusFordeling.sent)} />
-          <Stat label={t("firma.timer.rapport.sammendrag.attestert")} verdi={String(rapportData.statusFordeling.attestert)} />
+          <Stat label={t("firma.timer.rapport.sammendrag.sent")} verdi={String((statusRapport ?? rapportData).statusFordeling.sent)} />
+          <Stat label={t("firma.timer.rapport.sammendrag.attestert")} verdi={String((statusRapport ?? rapportData).statusFordeling.attestert)} />
         </div>
       )}
 
@@ -1157,7 +1231,7 @@ export default function TimerRapportSide() {
         </div>
       ) : !rapportData || rapportData.ansatte.length === 0 ? (
         <div className="rounded-lg border border-gray-200 bg-white p-12 text-center text-sm text-gray-600">
-          {t("firma.timer.rapport.tom")}
+          {taMedUattesterte ? t("firma.timer.rapport.tom") : t("firma.timer.rapport.tomAttesterte", { valg: t("firma.timer.rapport.eksport.taMedUattesterte") })}
         </div>
       ) : (
         <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
@@ -1296,6 +1370,7 @@ export default function TimerRapportSide() {
             gruppering={gruppering}
             valgteKolonner={valgteKolonner}
             onKolonneRekkefolge={setValgteKolonner}
+            taMedUattesterte={taMedUattesterte}
           />
         </div>
       )}
@@ -1674,8 +1749,6 @@ function TilpassetModal({
   setTopptekstTekst,
   valgteKolonner,
   setValgteKolonner,
-  taMedUattesterte,
-  setTaMedUattesterte,
   oppsett,
   setOppsett,
   ansattVisning,
@@ -1708,8 +1781,6 @@ function TilpassetModal({
   setTopptekstTekst: (v: string) => void;
   valgteKolonner: TimerKolKey[];
   setValgteKolonner: (v: TimerKolKey[]) => void;
-  taMedUattesterte: boolean;
-  setTaMedUattesterte: (v: boolean) => void;
   oppsett: FakturaOppsett;
   setOppsett: (v: FakturaOppsett) => void;
   ansattVisning: "navn" | "nummer";
@@ -1750,14 +1821,16 @@ function TilpassetModal({
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/30 p-4">
-      <div className="w-full max-w-md rounded-lg border border-gray-200 bg-white shadow-xl">
-        <div className="border-b border-gray-100 px-4 py-3">
+      {/* Runde 58 steg 4: høyden følger vinduet (max-h-full innenfor p-4); tittel og knapper står
+          fast, innholdet ruller inne i modalen. Før ble toppen kuttet på en lav skjerm. */}
+      <div data-mal-modal="" className="flex max-h-full w-full max-w-md flex-col rounded-lg border border-gray-200 bg-white shadow-xl">
+        <div data-mal-modal-topp="" className="shrink-0 border-b border-gray-100 px-4 py-3">
           <h2 className="text-sm font-semibold text-gray-900">
             {t("firma.timer.rapport.tilpasset.tittel")}
           </h2>
         </div>
 
-        <div className="space-y-4 px-4 py-4">
+        <div data-mal-modal-innhold="" className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">
           {/* Navn */}
           <div>
             <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-500">
@@ -1792,21 +1865,6 @@ function TilpassetModal({
             </div>
           </div>
 
-          {/* Ordre (31): radutvalg — av = bare attesterte rader (eksport-standard). */}
-          <div>
-            <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-700">
-              <input
-                type="checkbox"
-                checked={taMedUattesterte}
-                onChange={(e) => setTaMedUattesterte(e.target.checked)}
-                className="h-4 w-4 rounded border-gray-300 text-sitedoc-primary"
-              />
-              {t("firma.timer.rapport.eksport.taMedUattesterte")}
-            </label>
-            <p className="mt-1.5 text-xs text-gray-500">
-              {t("firma.timer.rapport.eksport.taMedUattesterteHint")}
-            </p>
-          </div>
 
           {/* Mottaker (fase 4) — regel, ikke avhuking. Ekstern fjerner status+ID strukturelt. */}
           <div>
@@ -2016,7 +2074,7 @@ function TilpassetModal({
 
         {/* Footer: slett (venstre) · avbryt + eksporter (høyre). Slett bekreftes
             in-modal, aldri via confirm() (UI-standard). */}
-        <div className="flex items-center justify-between gap-2 border-t border-gray-100 px-4 py-3">
+        <div data-mal-modal-knapper="" className="flex shrink-0 items-center justify-between gap-2 border-t border-gray-100 px-4 py-3">
           <div>
             {redigererEksisterende &&
               (bekrefterSlett ? (

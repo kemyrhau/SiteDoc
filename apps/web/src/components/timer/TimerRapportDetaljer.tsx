@@ -7,6 +7,8 @@ import {
   grupperDetaljRader,
   flatDetaljRader,
   losTimerKolonner,
+  kolonnerMedStatus,
+  timerStatusEtikett,
   type DetaljRad,
   type DetaljRadType,
   type DetaljSubtotal,
@@ -24,6 +26,7 @@ import {
   formaterNorsk,
   byggStatusEtiketter,
 } from "@/lib/timer-rapport-eksport";
+import { Badge } from "@sitedoc/ui";
 import { TimerRadTabell, type TimerRadTabellRad } from "@/components/timer/TimerRadTabell";
 import { tallICelle } from "@/lib/tallformat";
 import { useTabelloppsett } from "@/hooks/useTabelloppsett";
@@ -80,6 +83,9 @@ interface Props {
   valgteKolonner?: string[];
   /** Flytting i hodet: ny kolonnerekkefølge — samme kolonnevalg som «Velg parameter» (R19). */
   onKolonneRekkefolge?: (ny: TimerKolKey[]) => void;
+  /** Ordre 11.12: «Ta med uattesterte» på — uattesterte rader får et dempet statusmerke,
+   *  summene «herav ikke attestert», og «Status» står i kolonnene (mottaker intern). */
+  taMedUattesterte?: boolean;
 }
 
 export function TimerRapportDetaljer({
@@ -90,6 +96,7 @@ export function TimerRapportDetaljer({
   gruppering,
   valgteKolonner,
   onKolonneRekkefolge,
+  taMedUattesterte = false,
 }: Props) {
   const { t } = useTranslation();
   // Bare bredden lagres her (pr. bruker). Kolonnevalget er malens (`valgteKolonner`).
@@ -108,10 +115,14 @@ export function TimerRapportDetaljer({
     // ÉN sannhet med PDF/Excel: malens kolonnevalg styrer settet + rekkefølgen
     // (ordrett, ingen drop-tom); mangler det, dagens dynamiske sett (alltid-kolonner
     // + kolonner med innhold). Ekstern-regelen (Ansattnr/Status) vinner strukturelt.
-    const koler = losTimerKolonner(byggeteRader, mottaker, valgteKolonner);
+    const koler = losTimerKolonner(
+      byggeteRader,
+      mottaker,
+      valgteKolonner ? kolonnerMedStatus(valgteKolonner, mottaker, taMedUattesterte) : valgteKolonner,
+    );
 
     return { rader: byggeteRader, flate: flatListe, aktiveKoler: koler };
-  }, [detalj, valgteRadTyper, gruppering, mottaker, valgteKolonner]);
+  }, [detalj, valgteRadTyper, gruppering, mottaker, valgteKolonner, taMedUattesterte]);
 
   function celle(k: KolKey, r: DetaljRad): string {
     switch (k) {
@@ -193,12 +204,43 @@ export function TimerRapportDetaljer({
     const felt = SUB_FELT[k];
     if (!felt) return "";
     const verdi = sub[felt];
-    if (verdi === null) return "";
+    if (verdi == null) return "";
     // Desimalregelen: timer to desimaler, antall én; beløp som før.
     return tallICelle(felt, verdi);
   }
 
-  // Første tekst-kolonne subtotalen kan henge etiketten sin på (etter dato/ansatt).
+  /**
+   * Ordre 11.12 + RETUR 4 (runde 59, Kenneth: «kanskje grønn attestert hadde vært tydeligere» og
+   * «statusraden burde vært fast og ikke en del av horisontal scroll linje»): med krysset står
+   * statusmerket i tabellens faste venstrekolonne (`venstre`, sticky), så det ruller ikke ut av
+   * syne. Alle rader får merke: «Attestert» grønt, «Sendt» blått, «Utkast» grått (navn og farge fra
+   * `timerStatusEtikett`, samme kilde som attesteringen). Uten kryss: ingen merker, ingen kolonne.
+   * Kolonnen «Status» (intern) står fortsatt som tekst, slik eksporten skriver den.
+   */
+  const statusKolonne = taMedUattesterte
+    ? {
+        bredde: 96,
+        hode: t("timer.eksport.kolStatus"),
+        celle: (r: DetaljRad) => (
+          <Badge variant={timerStatusEtikett(r.status).variant} data-status={r.status}>
+            {statusMap[r.status] ?? r.status}
+          </Badge>
+        ),
+      }
+    : undefined;
+
+  /** «herav ikke attestert x,xx t» under sum-etiketten, når krysset er på og gruppen har slike timer. */
+  function herav(sub: DetaljSubtotal): string {
+    const timer = sub.ikkeAttestertTimer ?? 0;
+    if (!taMedUattesterte || timer <= 0) return "";
+    return t("firma.timer.rapport.detaljer.heravIkkeAttestert", { timer: tallICelle("timer", timer) });
+  }
+
+  // Runde 59 steg 1: sum-etiketten («Sum Kari Nordmann» og «herav ikke attestert») står i ett felt
+  // over alle kolonnene foran den første summerte kolonnen, og brytes i stedet for å kuttes.
+  // Første kolonne er summert (ingen plass foran) → etiketten i første tekst-kolonne som før.
+  const forsteSum = aktiveKoler.findIndex((k) => SUB_FELT[k] !== undefined);
+  const etikettBredde = forsteSum === -1 ? aktiveKoler.length : forsteSum;
   const etikettKol: KolKey = aktiveKoler.includes("betegnelse") ? "betegnelse" : "ansatt";
 
   if (isLoading) {
@@ -221,16 +263,38 @@ export function TimerRapportDetaljer({
     if (rad.kind === "header") return { kind: "overskrift", nokkel: `h${i}`, innhold: rad.overskrift };
     if (rad.kind === "rad") return { kind: "linje", nokkel: `r${i}`, data: rad.rad, underlinjer: 1 };
     const erGrand = rad.kind === "grandtotal";
+    const navn = erGrand
+      ? t("firma.timer.rapport.detaljer.grandTotal")
+      : t("firma.timer.rapport.detaljer.subtotal", { navn: rad.kind === "subtotal" ? rad.nokkel : "" });
+    const heravTekst = herav(rad.subtotal);
+    if (etikettBredde > 0) {
+      return {
+        kind: "sum",
+        nokkel: `s${i}`,
+        sterk: erGrand,
+        spenn: {
+          fra: aktiveKoler[0]!,
+          antall: etikettBredde,
+          innhold: (
+            <div data-sum-etikett="" className="whitespace-normal break-words">
+              <div>{navn}</div>
+              {heravTekst && (
+                <div data-herav="" className="text-xs font-normal text-gray-600">
+                  {heravTekst}
+                </div>
+              )}
+            </div>
+          ),
+        },
+        celle: (k: TimerTabellKolKey) => subtotalCelle(k as KolKey, rad.subtotal),
+      };
+    }
     return {
       kind: "sum",
       nokkel: `s${i}`,
       sterk: erGrand,
       celle: (k: TimerTabellKolKey) =>
-        k === etikettKol
-          ? erGrand
-            ? t("firma.timer.rapport.detaljer.grandTotal")
-            : t("firma.timer.rapport.detaljer.subtotal", { navn: rad.kind === "subtotal" ? rad.nokkel : "" })
-          : subtotalCelle(k as KolKey, rad.subtotal),
+        k === etikettKol ? (heravTekst ? `${navn} · ${heravTekst}` : navn) : subtotalCelle(k as KolKey, rad.subtotal),
     };
   });
 
@@ -243,6 +307,7 @@ export function TimerRapportDetaljer({
         kolonner={aktiveKoler}
         rader={tabellRader}
         celle={(k, r) => celle(k as KolKey, r)}
+        venstre={statusKolonne}
         celleTittel={(k, r) => (TIMER_TABELL_KOL[k].num ? undefined : celle(k as KolKey, r))}
         innrykk={(k, r) => k === "betegnelse" && r.nivaa === 1}
         bredder={oppsett.kolonneBredder}
