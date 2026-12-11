@@ -39,14 +39,17 @@ const HØYDE_ÅPEN = 260;
  */
 export const HØYDE_SJEKK = 68;
 /**
- * Merknadsraden: full panelbredde, minst tre linjer (70 px) + 8 px luft. Kenneth 2026-12-11: «når
- * testagenten har gjort klart et steg for meg å teste, da kan jeg ikke fylle inn avvik. vinduet er så
- * smalt at jeg ikke ser hva jeg skriver» — målt i lokaltest: 320 px bredt, 41 px høyt (10 px ved
- * «Sjekk nå»). Panelet vokser med raden, så steget under har samme plass som før.
+ * Feltraden (Merknad + Forbedring under hverandre, full panelbredde, to linjer hver). Kenneth 2026-12-11:
+ * «vinduet er så smalt at jeg ikke ser hva jeg skriver» og «kanskje det er en fordel om feltene blir
+ * bredere istedenfor høyere». Målt i lokaltest: feltene sto i høyrekolonnen (`w-80`, 320 px) og ble
+ * klemt til 41 px (10 px ved «Sjekk nå»). Raden tar 116 px; knappene som står igjen i høyrekolonnen
+ * trenger 128 px. Panelet blir derfor bare 20 px høyere (280 px), pluss det feltene vokser med teksten.
  */
-export const HØYDE_MERKNAD = 78;
-/** Merknadsfeltet vokser med teksten opp til så mange px; deretter ruller feltet selv. */
-const MERKNAD_MAKS = 180;
+export const HØYDE_FELT = 20;
+/** Høyden på et felt med to linjer (2 × 20 px + luft og kant). Vekst over dette legges på panelet. */
+export const FELT_GRUNN = 50;
+/** Et felt vokser med teksten opp til så mange px; deretter ruller feltet selv. */
+export const FELT_MAKS = 130;
 const HØYDE_MINIMERT = 32;
 // 500 ms: agenten skriver `markering`, venter 2 s og klikker — markeringen skal stå synlig ≥ 1,5 s.
 const POLL_MS = 500;
@@ -219,21 +222,30 @@ export function Testpanel() {
   // Kontrollpunkt (Kenneth 2026-12-10: «la meg klikke fortsett når jeg fikk se og analysert det jeg
   // trenger å se»): agenten har satt pause og skrevet «SJEKK: …». Uten «SJEKK:» er pausen som før.
   const sjekk = sjekkNå(runde);
-  // Merknadsraden vises for det aktive steget (ikke ved bla, ikke når runden er ferdig).
-  const merknadRad = !!steg && !visteSteg;
-  // Merknadsfeltet vokser med teksten (minst tre linjer, maks MERKNAD_MAKS, deretter ruller feltet).
+  // Feltraden vises for det aktive steget (ikke ved bla, ikke når runden er ferdig).
+  const feltRad = !!steg && !visteSteg;
+  // Feltene vokser med teksten (to linjer, maks FELT_MAKS, deretter ruller feltet), og panelet vokser
+  // like mye, så knappene under aldri skyves ut av syne.
   const merknadRef = useRef<HTMLTextAreaElement | null>(null);
+  const forbedringRef = useRef<HTMLTextAreaElement | null>(null);
+  const [feltVekst, setFeltVekst] = useState(0);
   useEffect(() => {
-    const el = merknadRef.current;
-    if (!el) return;
-    el.style.height = "auto";
-    // Uten layout (scrollHeight 0) står `rows={3}` alene.
-    if (el.scrollHeight > 0) el.style.height = `${Math.min(el.scrollHeight + 2, MERKNAD_MAKS)}px`;
-  }, [kladd.merknad, merknadRad, minimert]);
+    let vekst = 0;
+    for (const el of [merknadRef.current, forbedringRef.current]) {
+      if (!el) continue;
+      el.style.height = "auto";
+      // Uten layout (scrollHeight 0) står `rows={2}` alene.
+      if (el.scrollHeight === 0) continue;
+      const h = Math.min(el.scrollHeight + 2, FELT_MAKS);
+      el.style.height = `${h}px`;
+      vekst += Math.max(0, h - FELT_GRUNN);
+    }
+    setFeltVekst(vekst);
+  }, [kladd.merknad, kladd.forbedring, feltRad, minimert]);
   const høyde =
     minimert || fremmed
       ? HØYDE_MINIMERT
-      : HØYDE_ÅPEN + (sjekk ? HØYDE_SJEKK : 0) + (merknadRad ? HØYDE_MERKNAD : 0);
+      : HØYDE_ÅPEN + (sjekk ? HØYDE_SJEKK : 0) + (feltRad ? HØYDE_FELT + feltVekst : 0);
   useEffect(() => {
     const html = document.documentElement;
     html.setAttribute("data-testpanel", "");
@@ -542,17 +554,28 @@ export function Testpanel() {
           </div>
         )}
 
-        {!minimert && merknadRad && (
-          <div className="shrink-0 px-3 pt-2">
+        {/* Feltraden: full panelbredde, under hverandre, to linjer hver (Kenneth 2026-12-11: «bredere istedenfor høyere»). */}
+        {!minimert && feltRad && (
+          <div data-testid="testpanel-felt" className="flex shrink-0 flex-col gap-2 px-3 pt-2">
             <textarea
               ref={merknadRef}
               aria-label="Merknad"
               placeholder={vurdering === "avvik" ? "Merknad (påkrevd ved avvik)" : "Merknad"}
               value={merknad}
               onChange={(e) => setMerknad(e.target.value)}
-              rows={3}
-              style={{ maxHeight: MERKNAD_MAKS }}
-              className="block w-full resize-none rounded border border-gray-300 px-2 py-1"
+              rows={2}
+              style={{ maxHeight: FELT_MAKS }}
+              className="block w-full shrink-0 resize-none rounded border border-gray-300 px-2 py-1"
+            />
+            <textarea
+              ref={forbedringRef}
+              aria-label="Forbedring"
+              placeholder="Forbedring (valgfri)"
+              value={forbedring}
+              onChange={(e) => setForbedring(e.target.value)}
+              rows={2}
+              style={{ maxHeight: FELT_MAKS }}
+              className="block w-full shrink-0 resize-none rounded border border-gray-300 px-2 py-1"
             />
           </div>
         )}
@@ -671,15 +694,6 @@ export function Testpanel() {
                       </button>
                     ))}
                   </div>
-                  {/* Ved «Sjekk nå» (runde 58): tre linjer og shrink-0, så feltet aldri klemmes; steget ruller heller. */}
-                  <textarea
-                    aria-label="Forbedring"
-                    placeholder="Forbedring (valgfri)"
-                    value={forbedring}
-                    onChange={(e) => setForbedring(e.target.value)}
-                    rows={sjekk ? 3 : 2}
-                    className={`rounded border border-gray-300 px-2 py-1${sjekk ? " shrink-0" : ""}`}
-                  />
                   <div className="flex items-start gap-2">
                     <button
                       type="button"

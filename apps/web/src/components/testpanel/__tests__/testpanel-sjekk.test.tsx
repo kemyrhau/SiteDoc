@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { aktivtKontrollpunkt, rundeSchema, sjekkNå, type Runde } from "../schema";
-import { HØYDE_MERKNAD, HØYDE_SJEKK, Testpanel } from "../Testpanel";
+import { FELT_GRUNN, FELT_MAKS, HØYDE_FELT, HØYDE_SJEKK, Testpanel } from "../Testpanel";
 import { minneLagring, renderPanel } from "./panelOppsett";
 
 /**
@@ -205,91 +205,75 @@ describe("RETUR 1 2026-12-10 — V1–V3 og `side` valgfri", () => {
   });
 });
 
-describe("RETUR 2 2026-12-11 (runde 58, Kenneth: «radene er minimert slik at jeg ikke kan klikke inn i tekstboks når agenten melder Sjekk nå»)", () => {
-  // Målt i lokaltest før rettingen: panel 260 px, boks 60 px, Merknad og Forbedring 10 px høye.
-  // jsdom har ingen layout; testen låser det som gir høyden: panelet vokser med boksen, og feltene
-  // har tre linjer og krymper ikke (rull heller).
+describe("VAKTTEST 2026-12-11 — feltene bredere framfor høyere (runde 58; Kenneth: «radene er minimert slik at jeg ikke kan klikke inn i tekstboks når agenten melder Sjekk nå», «vinduet er så smalt at jeg ikke ser hva jeg skriver», «jeg kunne skrive, men feltene ble veldig smale», «kanskje det er en fordel om feltene blir bredere istedenfor høyere»)", () => {
+  // Målt i lokaltest før: Merknad og Forbedring i høyrekolonnen (w-80, 320 px), 41 px høye når steget
+  // er klart, 10 px ved «Sjekk nå». Krav: like brede som panelets innhold, to linjer, vokser med teksten,
+  // panelet ikke høyere enn nødvendig.
   const felt = (navn: string) => screen.getByLabelText(navn) as HTMLTextAreaElement;
-
-  it("ved «Sjekk nå»: panelet vokser med boksen, feltene har tre linjer og klemmes ikke", async () => {
-    await vis(lagRunde({ pause: true, agentNaa: "SJEKK: Normen for lørdag" }));
-    const h = `${260 + HØYDE_SJEKK + HØYDE_MERKNAD}px`;
-    expect(screen.getByTestId("testpanel").style.height).toBe(h);
-    expect(document.documentElement.style.getPropertyValue("--testpanel-h")).toBe(h);
-    expect(felt("Forbedring").rows).toBe(3);
-    expect(felt("Forbedring").className.split(" ")).toContain("shrink-0");
-    expect(felt("Merknad").rows).toBe(3);
-    expect(felt("Merknad").parentElement!.className.split(" ")).toContain("shrink-0");
-    for (const navn of ["Merknad", "Forbedring"]) expect(felt(navn).disabled).toBe(false);
-    fireEvent.change(felt("Merknad"), { target: { value: "ser riktig ut" } });
-    expect(felt("Merknad").value).toBe("ser riktig ut");
-  });
-
-  it("uten «SJEKK:» er boks-tillegget og Forbedring som før", async () => {
-    await vis(lagRunde({ pause: true, agentNaa: "går til Attestering" }));
-    expect(screen.getByTestId("testpanel").style.height).toBe(`${260 + HØYDE_MERKNAD}px`);
-    expect(felt("Forbedring").rows).toBe(2);
-    expect(felt("Forbedring").className.split(" ")).not.toContain("shrink-0");
-  });
-});
-
-describe("TILLEGG til RETUR 2 2026-12-11 (Kenneth: «når testagenten har gjort klart et steg for meg å teste, da kan jeg ikke fylle inn avvik. vinduet er så smalt at jeg ikke ser hva jeg skriver»)", () => {
-  // Målt i lokaltest før: Merknad 320 px bred (høyrekolonnen w-80), 41 px høy; 10 px ved «Sjekk nå».
-  // Krav: full panelbredde, minst tre synlige linjer, vokser med teksten — i begge tilstandene.
-  const merknad = () => screen.getByLabelText("Merknad") as HTMLTextAreaElement;
   const klarForKenneth = (): Runde => {
     const r = lagRunde({ agentNaa: "Steg 1 ferdig. Velg Godkjent eller Avvik og trykk Neste." });
     r.steg[0] = { ...r.steg[0]!, status: "venter_kenneth", agentSa: "Normen vises", agentVurdering: "godkjent" };
     return r;
   };
+  const sjekkTilstand = () => lagRunde({ pause: true, agentNaa: "SJEKK: Normen for lørdag" });
 
   it.each([
-    ["steg klart for Kenneth", klarForKenneth],
-    ["«Sjekk nå»", () => lagRunde({ pause: true, agentNaa: "SJEKK: Normen for lørdag" })],
-  ])("%s: merknad i egen rad med full panelbredde, tre linjer, kan skrives i", async (_navn, lag) => {
+    ["steg klart for Kenneth", klarForKenneth, 260 + HØYDE_FELT],
+    ["«Sjekk nå»", sjekkTilstand, 260 + HØYDE_SJEKK + HØYDE_FELT],
+  ])("%s: Merknad og Forbedring like brede som panelets innhold, to linjer, kan skrives i", async (_navn, lag, høyde) => {
     await vis(lag());
     const panel = screen.getByTestId("testpanel");
-    const rad = merknad().parentElement!;
-    // Egen rad rett under panelet (ikke i høyrekolonnen på 320 px), feltet fyller raden.
+    const rad = screen.getByTestId("testpanel-felt");
+    // jsdom har ingen layout: bredden låses ved at raden ligger rett under panelet (full bredde, bare
+    // px-3 som resten av innholdet) og feltene fyller raden — ikke i høyrekolonnen på 320 px.
     expect(rad.parentElement).toBe(panel);
-    expect(merknad().className.split(" ")).toEqual(expect.arrayContaining(["block", "w-full"]));
-    expect(merknad().closest(".w-80")).toBeNull();
-    expect(merknad().rows).toBe(3);
-    expect(merknad().disabled).toBe(false);
-    fireEvent.change(merknad(), { target: { value: "Avvik: summen mangler" } });
-    expect(merknad().value).toBe("Avvik: summen mangler");
+    expect(rad.className.split(" ")).toEqual(expect.arrayContaining(["px-3", "flex-col"]));
+    expect(panel.style.height).toBe(`${høyde}px`);
+    expect(document.documentElement.style.getPropertyValue("--testpanel-h")).toBe(`${høyde}px`);
+    for (const navn of ["Merknad", "Forbedring"]) {
+      const f = felt(navn);
+      expect(f.parentElement).toBe(rad);
+      expect(f.className.split(" ")).toEqual(expect.arrayContaining(["block", "w-full", "shrink-0"]));
+      expect(f.closest(".w-80")).toBeNull();
+      expect(f.rows).toBe(2);
+      expect(f.disabled).toBe(false);
+      fireEvent.change(f, { target: { value: `${navn}: summen mangler` } });
+      expect(f.value).toBe(`${navn}: summen mangler`);
+    }
   });
 
-  it("vokser med teksten, opp til 180 px (deretter ruller feltet)", async () => {
+  it("feltene vokser med teksten til FELT_MAKS, og panelet vokser like mye", async () => {
     // jsdom har ingen layout: scrollHeight følger antall linjer (20 px pr. linje + 8 px luft).
-    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollHeight");
     Object.defineProperty(HTMLTextAreaElement.prototype, "scrollHeight", {
       configurable: true,
       get(this: HTMLTextAreaElement) {
-        return Math.max(3, this.value.split("\n").length) * 20 + 8;
+        return Math.max(2, this.value.split("\n").length) * 20 + 8;
       },
     });
     try {
       await vis(klarForKenneth());
-      expect(merknad().style.height).toBe("70px");
-      fireEvent.change(merknad(), { target: { value: "1\n2\n3\n4\n5" } });
-      expect(merknad().style.height).toBe("110px");
-      fireEvent.change(merknad(), { target: { value: Array.from({ length: 20 }, (_, i) => i).join("\n") } });
-      expect(merknad().style.height).toBe("180px");
-      expect(merknad().style.maxHeight).toBe("180px");
+      const panel = screen.getByTestId("testpanel");
+      expect(felt("Merknad").style.height).toBe(`${FELT_GRUNN}px`);
+      expect(panel.style.height).toBe(`${260 + HØYDE_FELT}px`);
+      fireEvent.change(felt("Merknad"), { target: { value: "1\n2\n3\n4" } });
+      expect(felt("Merknad").style.height).toBe("90px");
+      expect(panel.style.height).toBe(`${260 + HØYDE_FELT + 40}px`);
+      fireEvent.change(felt("Forbedring"), { target: { value: Array.from({ length: 20 }, (_, i) => i).join("\n") } });
+      expect(felt("Forbedring").style.height).toBe(`${FELT_MAKS}px`);
+      expect(felt("Forbedring").style.maxHeight).toBe(`${FELT_MAKS}px`);
+      expect(panel.style.height).toBe(`${260 + HØYDE_FELT + 40 + (FELT_MAKS - FELT_GRUNN)}px`);
     } finally {
       delete (HTMLTextAreaElement.prototype as unknown as Record<string, unknown>).scrollHeight;
-      if (original) Object.defineProperty(HTMLElement.prototype, "scrollHeight", original);
     }
   });
 
-  it("ved bla til et annet steg vises ingen merknadsrad, og panelet er 260 px", async () => {
+  it("ved bla til et annet steg vises ingen feltrad, og panelet er 260 px", async () => {
     const r = klarForKenneth();
     const ferdig = { ...r.steg[0]!, nr: 1, status: "ferdig" as const, kenneth: { vurdering: "godkjent" as const, merknad: "", forbedring: "", tid: TID } };
     await vis({ ...r, steg: [ferdig, { ...r.steg[0]!, nr: 2, hvaTestes: "Steg 2" }] });
-    expect(screen.getByLabelText("Merknad")).toBeTruthy();
+    expect(screen.getByTestId("testpanel-felt")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Forrige steg" }));
-    expect(screen.queryByLabelText("Merknad")).toBeNull();
+    expect(screen.queryByTestId("testpanel-felt")).toBeNull();
     expect(screen.getByTestId("testpanel").style.height).toBe("260px");
   });
 });
