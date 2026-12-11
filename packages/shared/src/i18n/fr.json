@@ -2687,7 +2687,7 @@
   "firma.timer.rapport.ekstern.uattesterteUte": "L'exportation vers le client comprend {{attestert}} h approuvés. {{timer}} h n'est pas approuvé et n'est pas inclus.",
   "firma.timer.rapport.ekstern.merkedeUte": "L'exportation vers le client comprend {{attestert}} h approuvés. {{timer}} h n'est pas approuvé. Les lignes marquées sont affichées ici, mais ne sont pas incluses.",
   "firma.timer.rapport.eksport.tomtUtvalgEkstern": "Pas de dossier : les heures de la période ne sont pas validées. Le client ne reçoit que les heures approuvées.",
-  "firma.timer.rapport.hjelp.ekstern": "{{ekstern}} : L'export vers le client ne contient que les heures approuvées, également lorsque « {{valg}} » est coché. Si la période comporte des heures qui ne sont pas approuvées, cela est affiché au-dessus du tableau et dans le menu Exporter.",
+  "firma.timer.rapport.hjelp.ekstern": "{{ekstern}} : L'export vers le client ne contient que les heures approuvées, également lorsque « {{valg}} » est coché. Si la période comporte des heures qui ne sont pas approuvées, une note au-dessus du tableau indique le nombre d'heures incluses dans l'exportation. La note n'arrête pas l'exportation.",
   "firma.timer.rapport.detaljer.heravIkkeAttestert": "dont non approuvé {{timer}} h",
   "firma.timer.rapport.detaljer.grandTotal": "total",
   "firma.timer.rapport.eksport.knapp": "Exporter",

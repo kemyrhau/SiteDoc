@@ -2687,7 +2687,7 @@
   "firma.timer.rapport.ekstern.uattesterteUte": "Eksportas klientui apima {{attestert}} val. patvirtintą. {{timer}} val. nepatvirtintas ir neįtrauktas.",
   "firma.timer.rapport.ekstern.merkedeUte": "Eksportas klientui apima {{attestert}} val. patvirtintą. {{timer}} val. nepatvirtinta. Pažymėtos eilutės rodomos čia, bet neįtrauktos.",
   "firma.timer.rapport.eksport.tomtUtvalgEkstern": "Nėra failo: laikotarpio valandos nėra patvirtintos. Klientas gauna tik patvirtintas valandas.",
-  "firma.timer.rapport.hjelp.ekstern": "{{ekstern}}: eksportuojant klientui pateikiamos tik patvirtintos valandos, taip pat kai pažymėta „{{valg}}“. Jei laikotarpis turi nepatvirtintų valandų, tai rodoma virš lentelės ir meniu Eksportuoti.",
+  "firma.timer.rapport.hjelp.ekstern": "{{ekstern}}: eksportuojant klientui pateikiamos tik patvirtintos valandos, taip pat kai pažymėta „{{valg}}“. Jei laikotarpis turi nepatvirtintų valandų, virš lentelės esančioje pastaboje nurodoma, kiek valandų apima eksportavimas. Pastaba nestabdo eksporto.",
   "firma.timer.rapport.detaljer.heravIkkeAttestert": "iš kurių nepatvirtinta {{timer}} val",
   "firma.timer.rapport.detaljer.grandTotal": "Didžioji suma",
   "firma.timer.rapport.eksport.knapp": "Eksportuoti",

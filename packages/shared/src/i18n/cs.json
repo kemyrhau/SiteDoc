@@ -2687,7 +2687,7 @@
   "firma.timer.rapport.ekstern.uattesterteUte": "Export k zákazníkovi zahrnuje {{attestert}} h schváleno. {{timer}} h není schváleno a není zahrnuto.",
   "firma.timer.rapport.ekstern.merkedeUte": "Export k zákazníkovi zahrnuje {{attestert}} h schváleno. {{timer}} h není schváleno. Zde jsou zobrazeny označené řádky, ale nejsou zahrnuty.",
   "firma.timer.rapport.eksport.tomtUtvalgEkstern": "Žádný soubor: hodiny v období nejsou schváleny. Zákazník dostane pouze schválené hodiny.",
-  "firma.timer.rapport.hjelp.ekstern": "{{ekstern}}: Export k zákazníkovi obsahuje pouze schválené otevírací doby, i když je zaškrtnuto „{{valg}}“. Pokud má období hodiny, které nejsou schváleny, zobrazí se to nad tabulkou a v nabídce Export.",
+  "firma.timer.rapport.hjelp.ekstern": "{{ekstern}}: Export k zákazníkovi obsahuje pouze schválené otevírací doby, i když je zaškrtnuto „{{valg}}“. Pokud má období hodiny, které nejsou schváleny, poznámka nad tabulkou ukazuje, kolik hodin export zahrnuje. Poznámka export nezastaví.",
   "firma.timer.rapport.detaljer.heravIkkeAttestert": "z toho neschváleno {{timer}} h",
   "firma.timer.rapport.detaljer.grandTotal": "Celkový součet",
   "firma.timer.rapport.eksport.knapp": "Vývozní",

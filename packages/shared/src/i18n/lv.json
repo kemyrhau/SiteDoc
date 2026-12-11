@@ -2687,7 +2687,7 @@
   "firma.timer.rapport.ekstern.uattesterteUte": "Eksportēšana klientam ietver {{attestert}} h apstiprinātas. {{timer}} h nav apstiprināts un nav iekļauts.",
   "firma.timer.rapport.ekstern.merkedeUte": "Eksportēšana klientam ietver {{attestert}} h apstiprinātas. {{timer}} h nav apstiprināts. Atzīmētās rindas ir parādītas šeit, bet nav iekļautas.",
   "firma.timer.rapport.eksport.tomtUtvalgEkstern": "Nav faila: laika perioda stundas nav apstiprinātas. Klients saņem tikai apstiprinātās stundas.",
-  "firma.timer.rapport.hjelp.ekstern": "{{ekstern}}: eksportēšana uz klientu ietver tikai apstiprināto darba laiku, arī tad, ja ir atzīmēta “{{valg}}”. Ja periodam ir stundas, kas nav apstiprinātas, tas tiek parādīts virs tabulas un izvēlnē Eksportēt.",
+  "firma.timer.rapport.hjelp.ekstern": "{{ekstern}}: eksportēšana uz klientu ietver tikai apstiprināto darba laiku, arī tad, ja ir atzīmēta “{{valg}}”. Ja periodam ir stundas, kas nav apstiprinātas, piezīme virs tabulas parāda, cik stundu ir iekļauts eksportā. Piezīme neaptur eksportu.",
   "firma.timer.rapport.detaljer.heravIkkeAttestert": "no kuriem nav apstiprināts {{timer}} h",
   "firma.timer.rapport.detaljer.grandTotal": "Kopsumma",
   "firma.timer.rapport.eksport.knapp": "Eksportēt",

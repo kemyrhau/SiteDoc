@@ -2687,7 +2687,7 @@
   "firma.timer.rapport.ekstern.uattesterteUte": "Експорт замовнику включає {{attestert}} h затверджено. {{timer}} год не затверджено та не включено.",
   "firma.timer.rapport.ekstern.merkedeUte": "Експорт замовнику включає {{attestert}} h затверджено. {{timer}} год не схвалено. Позначені рядки показані тут, але не включені.",
   "firma.timer.rapport.eksport.tomtUtvalgEkstern": "Немає файлу: години в період не затверджені. Клієнт отримує лише затверджені години.",
-  "firma.timer.rapport.hjelp.ekstern": "{{ekstern}}: експорт до клієнта містить лише схвалені години, також якщо позначено «{{valg}}». Якщо період має незатверджені години, це відображається над таблицею та в меню «Експорт».",
+  "firma.timer.rapport.hjelp.ekstern": "{{ekstern}}: експорт до клієнта містить лише схвалені години, також якщо позначено «{{valg}}». Якщо період має незатверджені години, у примітці над таблицею буде показано, скільки годин включає експорт. Примітка не зупиняє експорт.",
   "firma.timer.rapport.detaljer.heravIkkeAttestert": "з яких не затверджено {{timer}} год",
   "firma.timer.rapport.detaljer.grandTotal": "Загальна сума",
   "firma.timer.rapport.eksport.knapp": "Експорт",

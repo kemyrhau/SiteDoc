@@ -2687,7 +2687,7 @@
   "firma.timer.rapport.ekstern.uattesterteUte": "Eksporten til kunden tar med {{attestert}} t attestert. {{timer}} t er ikke attestert og kommer ikke med.",
   "firma.timer.rapport.ekstern.merkedeUte": "Eksporten til kunden tar med {{attestert}} t attestert. {{timer}} t er ikke attestert. Radene med merke vises her, men kommer ikke med.",
   "firma.timer.rapport.eksport.tomtUtvalgEkstern": "Ingen fil: timene i perioden er ikke attestert. Kunden får bare attesterte timer.",
-  "firma.timer.rapport.hjelp.ekstern": "{{ekstern}}: Eksporten til kunden har bare attesterte timer, også når «{{valg}}» er krysset av. Har perioden timer som ikke er attestert, står det over tabellen og i Eksporter-menyen.",
+  "firma.timer.rapport.hjelp.ekstern": "{{ekstern}}: Eksporten til kunden har bare attesterte timer, også når «{{valg}}» er krysset av. Har perioden timer som ikke er attestert, står en opplysning over tabellen om hvor mange timer eksporten tar med. Opplysningen stopper ikke eksporten.",
   "firma.timer.rapport.detaljer.heravIkkeAttestert": "herav ikke attestert {{timer}} t",
   "firma.timer.rapport.detaljer.grandTotal": "Totalsum",
   "firma.timer.rapport.eksport.knapp": "Eksporter",

@@ -2687,7 +2687,7 @@
   "firma.timer.rapport.ekstern.uattesterteUte": "Exporten till kunden inkluderar {{attestert}} h godkänd. {{timer}} h är inte godkänd och ingår inte.",
   "firma.timer.rapport.ekstern.merkedeUte": "Exporten till kunden inkluderar {{attestert}} h godkänd. {{timer}} h är inte godkänd. De markerade raderna visas här, men ingår inte.",
   "firma.timer.rapport.eksport.tomtUtvalgEkstern": "Ingen fil: timmarna i perioden är inte godkända. Kunden får endast godkända timmar.",
-  "firma.timer.rapport.hjelp.ekstern": "{{ekstern}}: Exporten till kunden innehåller endast godkända timmar, även när \"{{valg}}\" är markerad. Om perioden har timmar som inte är godkända visas detta ovanför tabellen och i menyn Exportera.",
+  "firma.timer.rapport.hjelp.ekstern": "{{ekstern}}: Exporten till kunden innehåller endast godkända timmar, även när \"{{valg}}\" är markerad. Om perioden har timmar som inte är godkända visar en notering ovanför tabellen hur många timmar exporten omfattar. Anteckningen stoppar inte exporten.",
   "firma.timer.rapport.detaljer.heravIkkeAttestert": "varav ej godkänd {{timer}} h",
   "firma.timer.rapport.detaljer.grandTotal": "Totalsumma",
   "firma.timer.rapport.eksport.knapp": "Exportera",

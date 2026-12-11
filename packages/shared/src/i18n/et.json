@@ -2687,7 +2687,7 @@
   "firma.timer.rapport.ekstern.uattesterteUte": "Kliendile eksportimine sisaldab {{attestert}} h kinnitatud. {{timer}} h pole heaks kiidetud ega kaasatud.",
   "firma.timer.rapport.ekstern.merkedeUte": "Kliendile eksportimine sisaldab {{attestert}} h kinnitatud. {{timer}} h pole kinnitatud. Märgistatud read on siin kuvatud, kuid ei ole kaasatud.",
   "firma.timer.rapport.eksport.tomtUtvalgEkstern": "Faili pole: perioodi tunnid ei ole kinnitatud. Klient saab ainult kinnitatud tööajad.",
-  "firma.timer.rapport.hjelp.ekstern": "{{ekstern}}: Kliendile eksportimine sisaldab ainult kinnitatud lahtiolekuaegu, seda ka siis, kui \"{{valg}}\" on märgitud. Kui perioodis on tunde, mis pole kinnitatud, kuvatakse see tabeli kohal ja menüüs Eksport.",
+  "firma.timer.rapport.hjelp.ekstern": "{{ekstern}}: Kliendile eksportimine sisaldab ainult kinnitatud lahtiolekuaegu, seda ka siis, kui \"{{valg}}\" on märgitud. Kui perioodis on tunde, mis pole kinnitatud, näitab tabeli kohal olev märge, mitu tundi eksport sisaldab. Märkus eksporti ei peata.",
   "firma.timer.rapport.detaljer.heravIkkeAttestert": "millest kinnitamata {{timer}} h",
   "firma.timer.rapport.detaljer.grandTotal": "Kokkuvõttes",
   "firma.timer.rapport.eksport.knapp": "Ekspordi",

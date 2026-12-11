@@ -2687,7 +2687,7 @@
   "firma.timer.rapport.ekstern.uattesterteUte": "Eksport do klienta obejmuje {{attestert}} h zatwierdzony. {{timer}} h nie jest zatwierdzony i nie jest uwzględniony.",
   "firma.timer.rapport.ekstern.merkedeUte": "Eksport do klienta obejmuje {{attestert}} h zatwierdzony. {{timer}} godz. nie został zatwierdzony. Zaznaczone wiersze są tutaj pokazane, ale nie są uwzględnione.",
   "firma.timer.rapport.eksport.tomtUtvalgEkstern": "Brak pliku: godziny w danym okresie nie zostały zatwierdzone. Klient otrzymuje tylko zatwierdzone godziny.",
-  "firma.timer.rapport.hjelp.ekstern": "{{ekstern}}: Eksport do klienta zawiera tylko zatwierdzone godziny, także po zaznaczeniu „{{valg}}”. Jeżeli w danym okresie znajdują się niezatwierdzone godziny, zostanie to pokazane nad tabelą oraz w menu Eksportuj.",
+  "firma.timer.rapport.hjelp.ekstern": "{{ekstern}}: Eksport do klienta zawiera tylko zatwierdzone godziny, także po zaznaczeniu „{{valg}}”. Jeżeli okres zawiera niezatwierdzone godziny, uwaga nad tabelą pokazuje, ile godzin obejmuje eksport. Notatka nie wstrzymuje eksportu.",
   "firma.timer.rapport.detaljer.heravIkkeAttestert": "w tym niezatwierdzone {{timer}} godz",
   "firma.timer.rapport.detaljer.grandTotal": "Wielka suma",
   "firma.timer.rapport.eksport.knapp": "Eksport",

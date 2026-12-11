@@ -2687,7 +2687,7 @@
   "firma.timer.rapport.ekstern.uattesterteUte": "Exportul către client include {{attestert}} h aprobat. {{timer}} h nu este aprobat și nu este inclus.",
   "firma.timer.rapport.ekstern.merkedeUte": "Exportul către client include {{attestert}} h aprobat. {{timer}} h nu este aprobat. Rândurile marcate sunt afișate aici, dar nu sunt incluse.",
   "firma.timer.rapport.eksport.tomtUtvalgEkstern": "Fără dosar: orele din perioada nu sunt aprobate. Clientul primește doar ore aprobate.",
-  "firma.timer.rapport.hjelp.ekstern": "{{ekstern}}: exportul către client conține doar ore aprobate, de asemenea, când „{{valg}}” este bifat. Dacă perioada are ore care nu sunt aprobate, acest lucru este afișat deasupra tabelului și în meniul Export.",
+  "firma.timer.rapport.hjelp.ekstern": "{{ekstern}}: exportul către client conține doar ore aprobate, de asemenea, când „{{valg}}” este bifat. Dacă perioada are ore care nu sunt aprobate, o notă deasupra tabelului arată câte ore include exportul. Nota nu oprește exportul.",
   "firma.timer.rapport.detaljer.heravIkkeAttestert": "din care neaprobat {{timer}} h",
   "firma.timer.rapport.detaljer.grandTotal": "Total general",
   "firma.timer.rapport.eksport.knapp": "Export",

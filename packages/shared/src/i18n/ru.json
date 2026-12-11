@@ -2687,7 +2687,7 @@
   "firma.timer.rapport.ekstern.uattesterteUte": "Экспорт клиенту включает одобренный {{attestert}} h. {{timer}} h не одобрен и не включен.",
   "firma.timer.rapport.ekstern.merkedeUte": "Экспорт клиенту включает одобренный {{attestert}} h. {{timer}} час не одобрен. Отмеченные строки показаны здесь, но не включены.",
   "firma.timer.rapport.eksport.tomtUtvalgEkstern": "Нет файла: часы за период не утверждены. Клиент получает только утвержденные часы.",
-  "firma.timer.rapport.hjelp.ekstern": "{{ekstern}}: экспорт клиенту содержит только утвержденные часы, даже если установлен флажок «{{valg}}». Если в периоде есть часы, которые не утверждены, это отображается над таблицей и в меню «Экспорт».",
+  "firma.timer.rapport.hjelp.ekstern": "{{ekstern}}: экспорт клиенту содержит только утвержденные часы, даже если установлен флажок «{{valg}}». Если в периоде есть часы, которые не утверждены, в примечании над таблицей будет показано, сколько часов включает экспорт. Примечание не останавливает экспорт.",
   "firma.timer.rapport.detaljer.heravIkkeAttestert": "из них не одобрено {{timer}} ч.",
   "firma.timer.rapport.detaljer.grandTotal": "общий итог",
   "firma.timer.rapport.eksport.knapp": "Экспорт",

@@ -2687,7 +2687,7 @@
   "firma.timer.rapport.ekstern.uattesterteUte": "Vienti asiakkaalle sisältää {{attestert}} h hyväksytty. {{timer}} h ei ole hyväksytty eikä sisälly.",
   "firma.timer.rapport.ekstern.merkedeUte": "Vienti asiakkaalle sisältää {{attestert}} h hyväksytty. {{timer}} h ei ole hyväksytty. Merkityt rivit näkyvät tässä, mutta eivät sisälly.",
   "firma.timer.rapport.eksport.tomtUtvalgEkstern": "Ei tiedostoa: jakson tunteja ei ole hyväksytty. Asiakas saa vain hyväksytyt tunnit.",
-  "firma.timer.rapport.hjelp.ekstern": "{{ekstern}}: Vienti asiakkaalle sisältää vain hyväksytyt aukioloajat, myös kun \"{{valg}}\" on valittuna. Jos ajanjaksolla on tunteja, joita ei ole hyväksytty, tämä näkyy taulukon yläpuolella ja Vie-valikossa.",
+  "firma.timer.rapport.hjelp.ekstern": "{{ekstern}}: Vienti asiakkaalle sisältää vain hyväksytyt aukioloajat, myös kun \"{{valg}}\" on valittuna. Jos ajanjaksolla on tunteja, joita ei ole hyväksytty, taulukon yläpuolella oleva huomautus näyttää, kuinka monta tuntia vienti sisältää. Huomautus ei estä vientiä.",
   "firma.timer.rapport.detaljer.heravIkkeAttestert": "joista ei hyväksytty {{timer}} h",
   "firma.timer.rapport.detaljer.grandTotal": "Loppusumma",
   "firma.timer.rapport.eksport.knapp": "Viedä",

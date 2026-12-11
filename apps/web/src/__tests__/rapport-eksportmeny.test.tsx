@@ -94,7 +94,15 @@ vi.mock("@tanstack/react-virtual", () => ({
 vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { id: "u-leder", name: "Kari Leder" } } }) }));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
-    t: (k: string, o?: Record<string, unknown>) => (o && "timer" in o ? `${k}:${String(o.timer)}` : k),
+    // RETUR 1 V2/V3: opplysningen viser attestert/ikke attestert; radtype-sperren viser malens radtyper.
+    t: (k: string, o?: Record<string, unknown>) =>
+      o && "attestert" in o
+        ? `${k}:${String(o.attestert)}/${String(o.timer)}`
+        : o && "timer" in o
+          ? `${k}:${String(o.timer)}`
+          : o && k.endsWith("sperre.radtyper")
+            ? `${k}|${String(o.radtyper)}`
+            : k,
     i18n: { language: "nb" },
   }),
 }));
@@ -248,10 +256,25 @@ describe("H2 — ingen rader i utvalget: ingen fil, samme melding for alle forma
       fireEvent.click(screen.getByText(knapp));
       await waitFor(() => expect(h.state.detaljFetch).toHaveLength(2));
       await waitFor(() => expect(eksportInfo()).toBe("radtyper"));
+      // RETUR 1 V3: meldingen nevner malens radtyper.
+      expect(screen.getByText(`${SPERRE}radtyper|timer.eksport.typeMaskin`)).toBeTruthy();
       expect(h.eksport.xlsx).not.toHaveBeenCalled();
       expect(h.eksport.csv).not.toHaveBeenCalled();
     },
   );
+
+  it("🔴 RETUR 1 V1: PDF-mal, serveren svarer tomt, radene er av en radtype malen har valgt bort: sperren «radtyper»", async () => {
+    h.state.detaljSvar = { ...h.tomDetalj, timerader: [EN_RAD] };
+    h.state.pdfSvar = { tomtUtvalg: true };
+    h.state.maler = [{ id: "m3", name: "Maskin-PDF", eierId: "u-leder", config: { radTyper: ["maskin"], format: "pdf", mottaker: "intern" } }];
+    render(<TimerRapportSide />);
+    åpneMeny();
+    velgMal("Maskin-PDF");
+    await waitFor(() => expect(h.state.pdfInput).toHaveLength(1));
+    await waitFor(() => expect(eksportInfo()).toBe("radtyper"));
+    expect(screen.getByText(`${SPERRE}radtyper|timer.eksport.typeMaskin`)).toBeTruthy();
+    expect(h.eksport.pdf).not.toHaveBeenCalled();
+  });
 
   it("med rader lages Excel- og CSV-fila som før", async () => {
     h.state.detaljSvar = { ...h.tomDetalj, timerader: [EN_RAD] };
@@ -524,7 +547,8 @@ describe("Ordre 11.12 — ekstern eksport: bare attesterte, med opplysning om ua
     expect(container.querySelector("[data-ekstern-opplysning]")).toBeNull();
     velgKundemal();
     const skjerm = container.querySelector('[data-ekstern-opplysning="skjerm"]') as HTMLElement;
-    expect(skjerm.textContent).toBe("firma.timer.rapport.ekstern.uattesterteUte:12,50");
+    // RETUR 1 V2: attestert-tallet (20,00) står i opplysningen, ikke bare de uattesterte (12,50).
+    expect(skjerm.textContent).toBe("firma.timer.rapport.ekstern.uattesterteUte:20,00/12,50");
     // Informasjon, ikke sperre: blå boks, ikke amber.
     expect(skjerm.className).toMatch(/\bbg-blue-50\b/);
     expect(skjerm.className).not.toMatch(/amber/);
@@ -540,7 +564,7 @@ describe("Ordre 11.12 — ekstern eksport: bare attesterte, med opplysning om ua
     const { container } = render(<TimerRapportSide />);
     fireEvent.click(screen.getByLabelText(MENY_KRYSS));
     velgKundemal();
-    expect(container.querySelector('[data-ekstern-opplysning="skjerm"]')?.textContent).toBe("firma.timer.rapport.ekstern.merkedeUte:12,50");
+    expect(container.querySelector('[data-ekstern-opplysning="skjerm"]')?.textContent).toBe("firma.timer.rapport.ekstern.merkedeUte:20,00/12,50");
   });
 
   it("2: alt attestert — ingen tekst", () => {
