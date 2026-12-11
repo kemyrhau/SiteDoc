@@ -354,7 +354,7 @@ Svar på avvik mellom [mobil-timeforing-plan.md](mobil-timeforing-plan.md) og we
 1. Det som vises i rapportvinduet, er det som eksporteres. «Ta med uattesterte» er et filter på rapportsiden, av som standard, og styrer både skjermen og eksporten: uten avkrysning viser skjermen bare attesterte rader, og eksporten tar med det samme. Malen endrer ikke filteret. Unntak for mottaker Ekstern: punkt 2.
     Kenneth 2026-12-10: «jeg mener at det som vises i vinduet -> skal med i eksport. dersom ta med uattesterte ikke er huket av, skal de heller ikke vises i skjermbildet»
     🟡 Vedtatt, ikke bygget. I dag står avkrysningen i Eksporter-menyen, over CSV/Excel/PDF, og gjelder bare eksporten. Skjermen viser alle rader (`detaljEksport` med `taMedUattesterte: true`, kommentaren «Skjermen viser alle rader» i `apps/web/src/app/dashbord/firma/timer/rapport/page.tsx`). Valget lagres i malen (`MalConfig.taMedUattesterte`, config v4), og en mal eksporterer med sitt lagrede valg (`cfg.taMedUattesterte` i `håndterEksport`-kallene). Serverens utvalg: `RAD_ATTESTERT`/`SEDEL_ATTESTERT` i `apps/api/src/routes/timer/rapport.ts`.
-2. Unntak fra punkt 1: mottaker Ekstern, også fakturagrunnlaget, får alltid bare attesterte rader, uansett «Ta med uattesterte». Har perioden uattesterte rader, får brukeren en opplysning om at de ikke er med, på skjermen og i Eksporter-menyen. Opplysningen står ikke i fila til kunden.
+2. Unntak fra punkt 1: mottaker Ekstern, også fakturagrunnlaget, får alltid bare attesterte rader, uansett «Ta med uattesterte». Har perioden uattesterte rader, får brukeren en opplysning om at de ikke er med, på skjermen og i Eksporter-menyen. Opplysningen står ikke i fila til kunden. Opplysningen er informasjon, ikke en sperre (punkt 5).
     Kenneth 2026-12-11: «ja, bare attesterte til kunden, men da bør vi opplyse at perioden som er valgt inneholder uattesterte timerader som ikke er med»
     🟡 Vedtatt, ikke bygget. I dag er mottaker og attestert-utvalget uavhengige: eksportkallet sender `mottaker: cfg.mottaker` og `taMedUattesterte: cfg.taMedUattesterte` hver for seg (`apps/web/src/app/dashbord/firma/timer/rapport/page.tsx`), og serveren velger rader bare etter `taMedUattesterte` (`kunAttesterte = !input.taMedUattesterte`, `apps/api/src/routes/timer/rapport.ts`). En ekstern mal med lagret `taMedUattesterte: true` gir derfor uattesterte rader til kunden. Ingen opplysning om uattesterte rader i perioden finnes; det eneste varselet er `tomtUtvalgAttesterte` når utvalget er tomt.
 3. «Detaljer» på rapportsiden viser samme oppsett som malen, for alle mottakere. Standard er «Poster»: én post pr. ansatt, dag og jobb, med maskin, tillegg og utlegg som underlinjer ([§ Fakturagrunnlag](#fakturagrunnlag) pkt 1–2). Eksporten følger skjermen (punkt 1):
@@ -374,6 +374,15 @@ Svar på avvik mellom [mobil-timeforing-plan.md](mobil-timeforing-plan.md) og we
     - Sammendraget med `sammendragKol(ekstern, maskin)` (CSV: Maskintimer sist) i `timer-rapport-eksport.ts`, og `maskinHead` i PDF-ens sammendrag (`packages/pdf/src/timer-rapport.ts`).
     - «Detaljer» med `medMaskintimerIntern` og `!ekstern` i `losTimerKolonner` (`timerDetaljRader.ts`), som legger til kolonnen også når kolonnevalget mangler den.
     - I PDF-en er `harVerdi` alltid sann for `maskintimer` når mottakeren ikke er Ekstern. PDF-unntaket fra ORDRE (36) (Kenneth 2026-11-16: en valgt kolonne som er tom for alle radene, skjules) gjelder derfor ikke Maskintimer for Intern.
+5. Eksporter-menyen:
+    - Et klikk på en mal eksporterer straks i malens format og legger malens oppsett på skjermen.
+    - Gir eksporten ingen fil, sier meldingen den konkrete årsaken og hva brukeren kan gjøre.
+    - Opplysningen om uattesterte timer (punkt 2) er informasjon og ikke en sperre. Den skal ikke kunne leses som at eksporten er stoppet.
+    Kenneth 2026-12-11: «ja, malen skal eksportere med én gang. Men en blokering må fortelle hva som er feil. at det fins 140 uattesterte linjer sier ingen ting om. hvorfor eksport ikke fungerer»
+    🟡 Vedtatt, ikke bygget (kode-ordren gikk til w5 2026-12-11). Koden i dag (develop `e214c208`, `apps/web/src/app/dashbord/firma/timer/rapport/page.tsx`):
+    - Et malklikk (`brukMal`, `brukInnebygd`) legger bare oppsettet på skjermen (`settModalFraConfig`), og menyen står åpen (ordre 10.12 H1). Fila lages først når brukeren velger CSV, Excel eller PDF (`håndterEksport`).
+    - Ingen fil gir én av tre meldinger: `firma.timer.rapport.eksport.tomtUtvalg` («Ingen fil: det er ingen rader å ta med …»), `…tomtUtvalgAttesterte` (sier også «Attester sedlene først, eller kryss av …») og `…tomtUtvalgEkstern`. En feil underveis vises som «`firma.timer.rapport.eksport.feil`: {feilmeldingen}» (`setEksportFeil` i `catch`).
+    - Opplysningen `firma.timer.rapport.ekstern.uattesterteUte` («Perioden har {{timer}} t som ikke er attestert. De er ikke med i eksporten til kunden.») står øverst i Eksporter-menyen og over tabellen.
 
 ## Fakturagrunnlag
 
