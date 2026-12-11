@@ -1,0 +1,174 @@
+/**
+ * Del (b): rapportens Detaljer som Poster (Kenneth 2026-12-11 «Ja til begge»; «ja til begge, ingen import
+ * leser lønnsfila»). Fasit for status pr. post, grupperingen og kolonne-oversettelsen.
+ */
+import { describe, it, expect } from "vitest";
+import { byggFakturaPoster, statusRang } from "./fakturaPoster";
+import { byggPosterTabell, posterKolonner, posterRekkefolgeTilValg, fakturaPosterKolonner, POSTER_UTEN_EGEN_KOLONNE } from "./posterTabell";
+import type { DetaljEksportKilde, TimerKolKey } from "./timerDetaljRader";
+
+type Timerad = DetaljEksportKilde["timerader"][number];
+const timerad = (over: Partial<Timerad>): Timerad => ({
+  id: "t", kortId: "k1", ansattId: "u1", dato: "2026-12-04", ansatt: "Ola", ansattnr: "7",
+  prosjekt: "P1", lonnsart: "Timelønn", lonnsartType: null, satsEnhet: null,
+  aktivitet: "Graving", timer: 6, fraTid: "07:00", tilTid: "13:00", beskrivelse: null, radstatus: "attestert",
+  erReise: false, reiseRetning: null, fraSted: null, tilSted: null, reiseAvstandM: null, reiseKjoretidMin: null,
+  reiseKilde: null, tidKilde: null, normStatus: null, maskiner: [], ...over,
+});
+const maskin = (navn: string, timer: number, radstatus = "attestert", seddelstatus?: string) => ({
+  id: `m-${navn}`, navn, timer, mengde: null, enhet: null, radstatus, seddelstatus, utleieEnhet: null,
+});
+const tom: DetaljEksportKilde = { timerader: [], maskinUtenTimerad: [], maskinIkkeEksporterbar: [], tillegg: [], utlegg: [] };
+const sumTekst = (n: string | null) => (n ? `Sum ${n}` : "Totalt");
+
+describe("Poster — status pr. post", () => {
+  it("🔴 blandet status: posten får laveste status og fordeling i timer, laveste først", () => {
+    const g = byggFakturaPoster({
+      ...tom,
+      timerader: [
+        timerad({ id: "a", timer: 6 }),
+        timerad({ id: "b", lonnsart: "Overtid 50 %", timer: 1.5, radstatus: "pending", seddelstatus: "sent" }),
+      ],
+    });
+    const p = g.grupper[0]!.poster[0]!;
+    expect(p.status).toBe("sent");
+    expect(p.statusFordeling).toEqual([
+      { status: "sent", timer: 1.5 },
+      { status: "attestert", timer: 6 },
+    ]);
+    expect(g.grupper[0]!.ikkeAttestertTimer).toBe(1.5);
+    expect(g.ikkeAttestertTimer).toBe(1.5);
+  });
+
+  it("🔴 en maskin med annen status enn posten får eget merke; lik status gir ikke", () => {
+    const g = byggFakturaPoster({
+      ...tom,
+      timerader: [timerad({ maskiner: [maskin("Volvo", 6, "pending", "sent"), maskin("Cat", 2)] })],
+    });
+    const t = byggPosterTabell(g, posterKolonner(["dato", "timer"]), { maskinAlltid: true, sumTekst });
+    const under = t.rader.filter((r) => r.art === "under");
+    expect(under.map((r) => r.art === "under" && [r.status, r.egetMerke])).toEqual([
+      ["sent", true],
+      ["attestert", false],
+    ]);
+  });
+
+  it("rangering: returnert < utkast < sendt < attestert", () => {
+    expect(["attestert", "sent", "draft", "returned"].sort((a, b) => statusRang(a) - statusRang(b))).toEqual([
+      "returned", "draft", "sent", "attestert",
+    ]);
+    expect(statusRang("accepted")).toBe(statusRang("attestert"));
+  });
+
+  it("post med bare maskin får maskinens status", () => {
+    const g = byggFakturaPoster({
+      ...tom,
+      maskinUtenTimerad: [{ ...maskin("Volvo", 3, "pending", "draft"), dato: "2026-12-04", ansatt: "Ola", ansattnr: "7", prosjekt: "P1" }],
+    });
+    expect(g.grupper[0]!.poster[0]!.status).toBe("draft");
+  });
+});
+
+describe("Poster — gruppering etter malen", () => {
+  const kilde: DetaljEksportKilde = {
+    ...tom,
+    timerader: [
+      timerad({ id: "1", kortId: "a", ansattId: "u2", ansatt: "Kari", prosjekt: "P2" }),
+      timerad({ id: "2", kortId: "b", ansattId: "u1", ansatt: "Ola", prosjekt: "P1", dato: "2026-12-05" }),
+      timerad({ id: "3", kortId: "c", ansattId: "u1", ansatt: "Ola", prosjekt: "P2" }),
+    ],
+  };
+
+  it("🔴 ansatt: én gruppe pr. ansatt, sortert på navn, med sum", () => {
+    const g = byggFakturaPoster(kilde, { gruppering: "ansatt" });
+    expect(g.grupper.map((x) => [x.navn, x.poster.length, x.sum.timer.Timelønn])).toEqual([
+      ["Kari", 1, 6],
+      ["Ola", 2, 12],
+    ]);
+    expect(g.grupper.flatMap((x) => x.poster.map((p) => p.nr))).toEqual([1, 2, 3]);
+  });
+
+  it("🔴 ingen: én liste uten navn; tabellen har ingen gruppelinje, bare totalsum", () => {
+    const g = byggFakturaPoster(kilde, { gruppering: "ingen" });
+    expect(g.grupper).toHaveLength(1);
+    expect(g.grupper[0]!.navn).toBe("");
+    const t = byggPosterTabell(g, posterKolonner(["dato", "timer"]), { maskinAlltid: true, sumTekst });
+    expect(t.rader.map((r) => r.art)).toEqual(["post", "post", "post", "total"]);
+  });
+
+  it("prosjekt (standard): grupper = prosjekter, fakturagrunnlaget uendret", () => {
+    const g = byggFakturaPoster(kilde);
+    expect(g.grupper.map((x) => x.navn)).toEqual(g.prosjekter.map((x) => x.prosjekt));
+    expect(g.grupper.map((x) => x.poster.map((p) => p.nr))).toEqual(g.prosjekter.map((x) => x.poster.map((p) => p.nr)));
+  });
+});
+
+describe("Poster — kolonne-oversettelsen", () => {
+  it("🔴 tallblokken står der «Timer» står; Aktivitet blir «Aktivitet / maskin» på sin plass", () => {
+    expect(posterKolonner(["ansatt", "aktivitet", "dato", "timer", "beskrivelse"])).toEqual([
+      "ansatt", "aktivitetMaskin", "dato", "tall", "beskrivelse",
+    ]);
+  });
+
+  it("🔴 uten «Timer»: blokken der Lønnsart/Type står; «Aktivitet / maskin» rett foran", () => {
+    expect(posterKolonner(["dato", "betegnelse", "prosjekt"])).toEqual(["dato", "aktivitetMaskin", "tall", "prosjekt"]);
+  });
+
+  it("🔴 «Timer» vinner over Lønnsart når begge er valgt", () => {
+    expect(posterKolonner(["dato", "betegnelse", "prosjekt", "timer"])).toEqual(["dato", "prosjekt", "aktivitetMaskin", "tall"]);
+  });
+
+  it("uten timer og lønnsart: blokken etter siste tekstkolonne", () => {
+    expect(posterKolonner(["dato", "prosjekt", "maskintimer"])).toEqual(["dato", "prosjekt", "aktivitetMaskin", "tall"]);
+  });
+
+  it("🔴 kolonnene uten egen kolonne i Poster faller bort; nummerkolonnene følger valget", () => {
+    const valgt: TimerKolKey[] = ["dato", "sitedocNr", ...POSTER_UTEN_EGEN_KOLONNE, "timer", "prosjektnummer"];
+    expect(posterKolonner(valgt)).toEqual(["dato", "sitedocNr", "aktivitetMaskin", "tall", "prosjektnummer"]);
+  });
+
+  it("🔴 tallblokken: lønnsartene, Maskintimer, tilleggene, Utlegg; intern Maskintimer 0,00 i sum", () => {
+    const g = byggFakturaPoster({
+      ...tom,
+      timerader: [timerad({}), timerad({ id: "b", lonnsart: "Overtid", timer: 1 })],
+      tillegg: [{ id: "g", kortId: "k1", ansattId: "u1", dato: "2026-12-04", ansatt: "Ola", ansattnr: "7", prosjekt: "P1", tillegg: "Diett", antall: 1, kommentar: null, radstatus: "attestert" }],
+    });
+    const t = byggPosterTabell(g, posterKolonner(["dato", "timer"]), { maskinAlltid: true, sumTekst });
+    expect(t.kolonner.map((k) => k.id)).toEqual(["dato", "aktivitetMaskin", "lonnsart:Timelønn", "lonnsart:Overtid", "maskintimer", "tillegg:Diett"]);
+    const total = t.rader.find((r) => r.art === "total")!;
+    expect(total.art === "total" && total.celler).toEqual(["Totalt", "", 6, 1, 0, 1]);
+  });
+
+  it("🔴 kunden (maskinAlltid av) uten maskin: ingen Maskintimer-kolonne", () => {
+    const g = byggFakturaPoster({ ...tom, timerader: [timerad({})] });
+    const t = byggPosterTabell(g, fakturaPosterKolonner(g), { maskinAlltid: false, sumTekst });
+    expect(t.kolonner.map((k) => k.id)).toEqual(["dato", "ansatt", "prosjekt", "aktivitetMaskin", "fraTil", "lonnsart:Timelønn"]);
+  });
+
+  it("underlinjen har ikke dato, ansatt eller tid; postlinjen bærer feltene", () => {
+    const g = byggFakturaPoster({
+      ...tom,
+      timerader: [timerad({ internProsjektnr: " 4711 ", byggeplass: "Felt A", maskiner: [maskin("Volvo", 2)] })],
+    });
+    const t = byggPosterTabell(g, posterKolonner(["dato", "ansatt", "ansattnr", "prosjektnummer", "byggeplass", "fraTid", "tilTid", "timer"]), { maskinAlltid: true, sumTekst });
+    const [gruppe, post, under] = t.rader;
+    expect(gruppe).toEqual({ art: "gruppe", navn: "P1" });
+    expect(post!.art === "post" && post!.celler).toEqual(["2026-12-04", "Ola", "7", "4711", "Felt A", "07:00", "13:00", "Graving", 6, null]);
+    expect(under!.art === "under" && under!.celler).toEqual(["", "", "", "", "", "", "", "Volvo", null, 2]);
+  });
+});
+
+describe("Poster — flytting i hodet skriver malens valg", () => {
+  it("🔴 tekstkolonnene bytter plass; kolonner uten Poster-kolonne står urørt", () => {
+    const valgte: TimerKolKey[] = ["dato", "ansatt", "type", "timer", "mengde", "beskrivelse"];
+    // Poster: dato, ansatt, aktivitetMaskin, tall…, beskrivelse → ansatt flyttes foran dato.
+    expect(posterRekkefolgeTilValg(valgte, ["ansatt", "dato", "aktivitetMaskin", "lonnsart:Timelønn", "maskintimer", "beskrivelse"]))
+      .toEqual(["ansatt", "dato", "type", "aktivitet", "timer", "mengde", "beskrivelse"]);
+  });
+
+  it("tallblokken flyttes som «Timer»", () => {
+    const valgte: TimerKolKey[] = ["dato", "aktivitet", "timer", "beskrivelse"];
+    expect(posterRekkefolgeTilValg(valgte, ["lonnsart:A", "maskintimer", "dato", "aktivitetMaskin", "beskrivelse"]))
+      .toEqual(["timer", "dato", "aktivitet", "beskrivelse"]);
+  });
+});

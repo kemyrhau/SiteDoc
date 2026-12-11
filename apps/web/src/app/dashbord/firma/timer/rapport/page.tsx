@@ -638,7 +638,7 @@ export default function TimerRapportSide() {
         // (ingen server-i18n); serveren gjenbruker firmaPeriodeRapport + detaljEksport.
         // Status-etikett-mappen kommer fra SAMME kilde som Excel (lazy — unngå
         // exceljs-bundle i initial load; helperen selv drar ikke inn exceljs).
-        const { byggStatusEtiketter, byggFakturaTekster } = await import("@/lib/timer-rapport-eksport");
+        const { byggStatusEtiketter, byggFakturaTekster, byggPosterPdfTekster } = await import("@/lib/timer-rapport-eksport");
         const poster = brukerFakturaPoster(cfg);
         const res = await utils.timer.rapport.pdfEksport.fetch({
           organizationId: orgId!,
@@ -665,6 +665,8 @@ export default function TimerRapportSide() {
           kolonner: cfg.kolonner.length > 0 ? cfg.kolonner : undefined,
           taMedUattesterte: kryssIEksport,
           tekster: byggPdfTekster(t, byggStatusEtiketter(t)),
+          // Del (b): intern mottaker får Detaljer som Poster.
+          ...(ekstern ? {} : { posterTekster: byggPosterPdfTekster(t) }),
           // B127/B128: fakturagrunnlaget (mottaker ekstern) får postene.
           ...(poster
             ? { oppsett: cfg.oppsett, ansattVisning: cfg.ansattVisning, fakturaTekster: byggFakturaTekster(t) }
@@ -926,6 +928,11 @@ export default function TimerRapportSide() {
                 </p>
                 <p className="mt-2" data-hjelp="maskintimer">
                   {t("firma.timer.rapport.hjelp.maskintimer", {
+                    ekstern: t("firma.timer.rapport.tilpasset.mottakerEkstern"),
+                  })}
+                </p>
+                <p className="mt-2" data-hjelp="poster">
+                  {t("firma.timer.rapport.hjelp.poster", {
                     ekstern: t("firma.timer.rapport.tilpasset.mottakerEkstern"),
                   })}
                 </p>
@@ -1397,6 +1404,7 @@ export default function TimerRapportSide() {
             valgteKolonner={valgteKolonner}
             onKolonneRekkefolge={setValgteKolonner}
             taMedUattesterte={taMedUattesterte}
+            ansattSomNummer={ansattVisning === "nummer"}
           />
         </div>
       )}

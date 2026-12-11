@@ -102,6 +102,23 @@ export type TimerRapportGruppe = {
  *  begge tabeller (Detaljer OG Sammendrag) — regel, ikke avhuking (designlås 1). */
 export type TimerRapportMottaker = "intern" | "ekstern";
 
+/**
+ * Del (b) (Kenneth 2026-12-11 «Ja til begge»): Detaljer som Poster for intern mottaker. Tabellen bygges av
+ * api med @sitedoc/shared `internPosterTabell` (samme som skjermen og Excel-arket «Poster») og kommer hit
+ * ferdig formatert; pakken bare rendrer. `status` er merketeksten («Sendt +») når «Ta med uattesterte» er på.
+ */
+export type TimerRapportPoster = {
+  kolonner: Array<{ overskrift: string; num: boolean }>;
+  /** Kolonnen «Aktivitet / maskin» (indeks): underlinjens maskinnavn rykkes inn der. */
+  aktivitetKolonne: number;
+  /** Overskriften til statuskolonnen (først) når krysset er på; utelatt = ingen statuskolonne. */
+  statusOverskrift?: string;
+  rader: Array<
+    | { art: "gruppe"; navn: string }
+    | { art: "post" | "under" | "sum" | "total"; celler: string[]; status?: string; sistIPost?: boolean; herav?: string }
+  >;
+};
+
 export type TimerRapportData = {
   firmanavn: string;
   fra: string;
@@ -113,6 +130,8 @@ export type TimerRapportData = {
   grupper: TimerRapportGruppe[];
   /** Fase 4: hvem dokumentet går til (ekstern skjuler status). */
   mottaker: TimerRapportMottaker;
+  /** Del (b): satt → avsnittet «Detaljer» er Poster (erstatter `grupper`-tabellen). */
+  poster?: TimerRapportPoster;
   /** configVersion 3: malens valgte kolonner + rekkefølge (kanoniske nøkler, som
    *  @sitedoc/shared `TimerKolKey`). Satt → ordrett brukervalg (ingen drop-tom);
    *  tom/utelatt → dagens dynamiske sett (tomme kolonner droppes). Ekstern-regelen
@@ -231,6 +250,11 @@ tr { break-inside: avoid; }
 /* Fase 4: gruppe-overskrift + subtotal i Detaljer. */
 .grp td { background: #eef1f8; font-weight: 700; color: #26327e; font-size: 9px; padding: 5px; border-top: 1px solid #c7d0ea; }
 .sub td { font-weight: 600; border-top: 1px solid #d1d5db; background: #fafbfe; }
+/* Del (b): Poster — underlinjen (maskin) uten dato, strek under hver post. */
+.under td { color: #4b5563; }
+.under td.akt { padding-left: 16px; }
+.postslutt td { border-bottom: 1px solid #9ca3af; }
+.herav { font-weight: 400; font-size: 8px; color: #4b5563; }
 `;
 
 /* ------------------------------------------------------------------ */
@@ -584,6 +608,38 @@ function detaljerTabell(d: TimerRapportData, t: TimerRapportTekster): string {
 }
 
 /* ------------------------------------------------------------------ */
+/*  Del (b): Detaljer som Poster                                       */
+/* ------------------------------------------------------------------ */
+
+function posterTabell(p: TimerRapportPoster, t: TimerRapportTekster): string {
+  const harLinjer = p.rader.some((r) => r.art === "post");
+  if (!harLinjer) return `<p class="tom">${esc(t.ingenData)}</p>`;
+  const medStatus = p.statusOverskrift !== undefined;
+  const bredde = p.kolonner.length + (medStatus ? 1 : 0);
+  const head = `<tr>${medStatus ? `<th>${esc(p.statusOverskrift ?? "")}</th>` : ""}${p.kolonner
+    .map((k) => `<th${k.num ? ' class="num"' : ""}>${esc(k.overskrift)}</th>`)
+    .join("")}</tr>`;
+  const body = p.rader
+    .map((r) => {
+      if (r.art === "gruppe") return `<tr class="grp"><td colspan="${bredde}">${esc(r.navn)}</td></tr>`;
+      const klasse =
+        r.art === "sum" ? "sub" : r.art === "total" ? "sum" : [r.art === "under" ? "under" : "", r.sistIPost ? "postslutt" : ""].filter(Boolean).join(" ");
+      const statusCelle = medStatus ? `<td>${esc(r.status ?? "")}</td>` : "";
+      const celler = r.celler
+        .map((c, i) => {
+          const k = p.kolonner[i];
+          const herav = i === 0 && r.herav ? `<div class="herav">${esc(r.herav)}</div>` : "";
+          const kl = [k?.num ? "num" : "", r.art === "under" && i === p.aktivitetKolonne ? "akt" : ""].filter(Boolean).join(" ");
+          return `<td${kl ? ` class="${kl}"` : ""}>${esc(c)}${herav}</td>`;
+        })
+        .join("");
+      return `<tr${klasse ? ` class="${klasse}"` : ""}>${statusCelle}${celler}</tr>`;
+    })
+    .join("");
+  return `<table><thead>${head}</thead><tbody>${body}</tbody></table>`;
+}
+
+/* ------------------------------------------------------------------ */
 /*  Dokument                                                          */
 /* ------------------------------------------------------------------ */
 
@@ -619,7 +675,7 @@ export function byggTimerRapportHtml(
     ${sammendragTabell(d, t)}
 
     <h2>${esc(t.detaljer)}</h2>
-    ${detaljerTabell(d, t)}
+    ${d.poster ? posterTabell(d.poster, t) : detaljerTabell(d, t)}
   </div>
 </body></html>`;
 }

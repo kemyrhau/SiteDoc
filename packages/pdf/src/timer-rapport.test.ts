@@ -345,3 +345,36 @@ describe("byggTimerRapportHtml — maskintimer alltid internt (vedtak 2026-12-11
     for (const hode of theads(h)) expect(hode).not.toContain("Maskintimer");
   });
 });
+
+describe("byggTimerRapportHtml — Detaljer som Poster (del (b))", () => {
+  const poster = {
+    kolonner: [
+      { overskrift: "Dato", num: false },
+      { overskrift: "Aktivitet / maskin", num: false },
+      { overskrift: "Timelønn", num: true },
+      { overskrift: "Maskintimer", num: true },
+    ],
+    aktivitetKolonne: 1,
+    rader: [
+      { art: "gruppe" as const, navn: "Kari" },
+      { art: "post" as const, celler: ["2026-12-01", "Graving", "7,50", ""], sistIPost: false },
+      { art: "under" as const, celler: ["", "Volvo", "", "3,00"], sistIPost: true },
+      { art: "sum" as const, celler: ["Sum Kari", "", "7,50", "3,00"] },
+      { art: "total" as const, celler: ["Totalsum", "", "7,50", "3,00"], herav: "herav ikke attestert 1,00 t" },
+    ],
+  };
+
+  it("🔴 poster erstatter Detaljer-tabellen: underlinjen rykkes inn i aktivitetskolonnen, strek under posten", () => {
+    const html = byggTimerRapportHtml({ ...data("intern"), poster }, tekster);
+    const d = html.slice(html.lastIndexOf("<h2>"));
+    expect(d).toContain('<tr class="grp"><td colspan="4">Kari</td></tr>');
+    expect(d).toContain('<tr class="under postslutt"><td></td><td class="akt">Volvo</td><td class="num"></td><td class="num">3,00</td></tr>');
+    expect(d).toContain('<div class="herav">herav ikke attestert 1,00 t</div>');
+    expect(d).not.toContain(tekster.kolBetegnelse);
+  });
+
+  it("med statusoverskrift: statuskolonne først", () => {
+    const html = byggTimerRapportHtml({ ...data("intern"), poster: { ...poster, statusOverskrift: "Status", rader: [{ art: "post" as const, celler: ["2026-12-01", "Graving", "7,50", ""], status: "Sendt +" }] } }, tekster);
+    expect(html).toContain("<tr><td>Sendt +</td><td>2026-12-01</td>");
+  });
+});

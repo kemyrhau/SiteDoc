@@ -49,7 +49,7 @@ Motoren (Playwright `page.pdf`) bor i den interne **pdf-render-containeren**; de
   (`felt.ts`) og av `formaterTilfoyelseVerdi`: en tapt vær-verdi (`{temp, conditions, wind,
   precipitation, kilde, status}`) vises som feltet selv; tom → «(tom verdi)»; «(kompleks verdi)» er bare
   siste fallback. Tester: `bildenummer.test.ts` + `tilfoyelser.test.ts`.
-- `timer-rapport.ts` — timer-rapport-dokument (firmatopp + sammendrag + detaljtabeller). Overskrifter injiseres oversatt (`TimerRapportTekster`) — ingen i18n i pakken.
+- `timer-rapport.ts` — timer-rapport-dokument (firmatopp + sammendrag + detaljtabeller). Overskrifter injiseres oversatt (`TimerRapportTekster`) — ingen i18n i pakken. **Del (b)** (🟡 `feat/rapport-detaljer-poster-b`): `TimerRapportData.poster` satt (intern mottaker) → avsnittet «Detaljer» er Poster-tabellen (`posterTabell`). Den kommer ferdig formatert fra api (`@sitedoc/shared` `internPosterTabell`), og pakken bare rendrer.
 - `hjelpere.ts` — `esc`, `formaterDato` m.fl.
 
 ## 🔴 Fallgruve: «grønt fordi ingenting kjørte» (2026-08-26)

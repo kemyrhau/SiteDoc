@@ -375,7 +375,20 @@ Kenneth 2026-11-28 «Ja, begge». `foreslaDelOppFordeling` (maskin/vare forholds
 
 ### Fakturagrunnlag «Poster» (`fakturaPoster.ts`, B127/B128, 🟡 `feat/fakturagrunnlag-oppsett`)
 
-`byggFakturaPoster(kilde, { radTyper })` → `FakturaGrunnlag`: én post pr. ansatt, dag, prosjekt og jobb (`kortId`; uten `kortId` egen post), maskiner som underlinjer, «Dette faktureres», sum pr. prosjekt og fast «Arbeider n» pr. ansatt. `brukerFakturaPoster(cfg)` = mottaker «ekstern». `FAKTURA_OPPSETT` / `FAKTURA_OPPSETT_BYGGET` (bare `poster` bygget). PDF (`@sitedoc/pdf` `byggFakturagrunnlagHtml`) og Excel (web `eksporterFakturaXlsx`) leser strukturen herfra. Fasit: `fakturaPoster.test.ts`. Detaljer: `docs/claude/timer.md` § Fakturagrunnlag «Poster».
+`byggFakturaPoster(kilde, { radTyper })` → `FakturaGrunnlag`: én post pr. ansatt, dag, prosjekt og jobb (`kortId`; uten `kortId` egen post), maskiner som underlinjer, «Dette faktureres», sum pr. prosjekt og fast «Arbeider n» pr. ansatt. `brukerFakturaPoster(cfg)` = mottaker «ekstern». **Del (b)** (🟡 `feat/rapport-detaljer-poster-b`): posten bærer også `status`/`statusFordeling` (laveste først, `statusRang`), `ansattnr`, `byggeplass` og de tre prosjektnumrene. Maskinlinjen bærer `status`. `opts.gruppering` gir `grupper` (prosjekt/ansatt/ingen, med `ikkeAttestertTimer`). `FAKTURA_OPPSETT` / `FAKTURA_OPPSETT_BYGGET` (bare `poster` bygget). PDF (`@sitedoc/pdf` `byggFakturagrunnlagHtml`) og Excel (web `eksporterFakturaXlsx`) leser strukturen herfra. Fasit: `fakturaPoster.test.ts`. Detaljer: `docs/claude/timer.md` § Fakturagrunnlag «Poster».
+
+### Rapportens Poster (`posterTabell.ts`, del (b), 🟡 `feat/rapport-detaljer-poster-b`)
+
+| Funksjon | Hva |
+|----------|-----|
+| `posterKolonner(detaljKoler)` | Malens Detaljer-kolonner → Poster. Tekst- og nummerkolonnene beholdes. `aktivitet` → `aktivitetMaskin` (står alltid). Timer/Lønnsart/Type m.fl. blir `"tall"`, som står der «Timer» står, ellers der Lønnsart/Type står, ellers sist. `POSTER_UTEN_EGEN_KOLONNE` faller bort |
+| `fakturaPosterKolonner(g)` | Kundens faste kolonner (som arket «Fakturagrunnlag») |
+| `byggPosterTabell(g, koler, {maskinAlltid, ansattTekst?, sumTekst})` | Rader `gruppe`/`post`/`under`/`sum`/`total` med celler i kolonnerekkefølgen. Underlinjen har `egetMerke` når statusen skiller seg fra postens |
+| `internPosterTabell(kilde, {radTyper, gruppering, valgteKolonner, sumTekst})` | Intern mottaker. Skjerm, intern Excel og api-PDF kaller denne |
+| `posterRekkefolgeTilValg(valgte, ny)` | Flytting i hodet → malens valg. Kolonnene uten Poster-kolonne står urørt |
+| `posterCelleTekst` / `erPosterTall` | Cellen som tekst (`tallICelle`) / høyrejustert |
+
+Fasit: `posterTabell.test.ts`.
 
 ## Fallgruver
 

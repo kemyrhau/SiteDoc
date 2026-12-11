@@ -57,7 +57,7 @@ describe("Ordre 11.12 — rapportens Detaljer skiller attesterte fra uattesterte
 
   it("🔴 RETUR 4: merket står i den faste venstrekolonnen (sticky), først i raden", () => {
     const { container } = vis(true);
-    const merke = container.querySelector('[data-linje="r1"] [data-status]') as HTMLElement;
+    const merke = container.querySelector('[data-linje="post1"] [data-status]') as HTMLElement;
     const celle = merke.parentElement as HTMLElement;
     expect(celle.style.position).toBe("sticky");
     expect(celle.style.left).toBe("0px");
@@ -73,12 +73,12 @@ describe("Ordre 11.12 — rapportens Detaljer skiller attesterte fra uattesterte
   it("🔴 Kontrollør f8386fb1: med krysset står «Status» én gang — det faste merket, tekstkolonnen skjult på skjermen", () => {
     const { container } = vis(true, ["dato", "ansatt", "timer", "status"]);
     expect(container.textContent!.split("timer.eksport.kolStatus").length - 1).toBe(1);
-    expect(container.querySelector('[data-linje="r1"]')!.textContent).toContain("timer.attestering.radStatus.attestert");
+    expect(container.querySelector('[data-linje="post1"]')!.textContent).toContain("timer.attestering.radStatus.attestert");
   });
 
   it("🔴 Kontrollør f8386fb1: den faste kolonnen har ingen blå stripe og hvit bunn", () => {
     const { container } = vis(true);
-    const celle = container.querySelector('[data-linje="r1"] [data-status]')!.parentElement as HTMLElement;
+    const celle = container.querySelector('[data-linje="post1"] [data-status]')!.parentElement as HTMLElement;
     expect(celle.className).toContain("bg-white");
     expect(celle.className).not.toContain("border-l-4");
   });
@@ -146,5 +146,72 @@ describe("Runde 59 steg 1 — sum-etiketten kuttes ikke", () => {
     expect(felt.closest(".truncate")).toBeNull();
     expect(felt.firstElementChild?.textContent).toBe("firma.timer.rapport.detaljer.subtotal");
     expect(felt.querySelector("[data-herav]")?.textContent).toBe("firma.timer.rapport.detaljer.heravIkkeAttestert:1,00");
+  });
+});
+
+describe("Del (b) — Poster: blandet status og maskin som underlinje", () => {
+  const maskin = (navn: string, radstatus: string, seddelstatus?: string) => ({
+    id: `m-${navn}`, navn, timer: 2, mengde: null, enhet: null, radstatus, seddelstatus, utleieEnhet: null,
+  });
+  const visPost = (taMedUattesterte: boolean) =>
+    render(
+      <TimerRapportDetaljer
+        detalj={{
+          timerader: [
+            { ...rad("a", "attestert", "accepted", 6), kortId: "k1", maskiner: [maskin("Volvo", "pending", "sent"), maskin("Cat", "pending", "sent")] },
+            { ...rad("b", "pending", "sent", 1.5), kortId: "k1", lonnsart: "Overtid" },
+          ],
+          maskinUtenTimerad: [], maskinIkkeEksporterbar: [], tillegg: [], utlegg: [],
+        } as never}
+        isLoading={false}
+        valgteRadTyper={["timer", "maskin"]}
+        mottaker="intern"
+        gruppering="ingen"
+        valgteKolonner={["dato", "ansatt", "timer"]}
+        taMedUattesterte={taMedUattesterte}
+      />,
+    );
+
+  it("🔴 én post for samme jobb: laveste status med «+», fordelingen i timer ved hover", () => {
+    const { container } = visPost(true);
+    expect(container.querySelectorAll('[data-linje^="post"]')).toHaveLength(1);
+    const merke = container.querySelector('[data-linje^="post"] [data-status]') as HTMLElement;
+    expect(merke.getAttribute("data-status")).toBe("sent");
+    expect(merke.textContent).toBe("firma.timer.rapport.poster.statusBlandet");
+    expect(merke.getAttribute("title")).toBe("firma.timer.rapport.poster.statusAndel:1,50 · firma.timer.rapport.poster.statusAndel:6,00");
+  });
+
+  it("🔴 maskinene er underlinjer uten dato; lik status som posten gir ikke eget merke", () => {
+    const { container } = visPost(true);
+    const under = Array.from(container.querySelectorAll('[data-linje^="under"]'));
+    expect(under).toHaveLength(2);
+    // Posten er «sent» (laveste), maskinene er «sent» → ingen egne merker.
+    expect(under.map((u) => u.querySelector("[data-status]"))).toEqual([null, null]);
+    const celler = Array.from(under[0]!.children).map((e) => e.textContent);
+    expect(celler.slice(1, 4)).toEqual(["", "", "Volvo"]);
+  });
+
+  it("🔴 maskin med annen status enn posten får eget merke", () => {
+    const { container } = render(
+      <TimerRapportDetaljer
+        detalj={{
+          timerader: [{ ...rad("a", "attestert", "accepted", 6), kortId: "k1", maskiner: [maskin("Volvo", "pending", "sent")] }],
+          maskinUtenTimerad: [], maskinIkkeEksporterbar: [], tillegg: [], utlegg: [],
+        } as never}
+        isLoading={false}
+        valgteRadTyper={["timer", "maskin"]}
+        mottaker="intern"
+        gruppering="ingen"
+        taMedUattesterte
+      />,
+    );
+    expect(container.querySelector('[data-linje^="under"] [data-status]')?.getAttribute("data-status")).toBe("sent");
+  });
+
+  it("uten krysset: ingen merker, men posten og underlinjene står", () => {
+    const { container } = visPost(false);
+    expect(container.querySelectorAll("[data-status]")).toHaveLength(0);
+    expect(container.querySelectorAll('[data-linje^="under"]')).toHaveLength(2);
+    expect(container.querySelector("[data-posttelling]")?.textContent).toBe("firma.timer.rapport.poster.telling");
   });
 });

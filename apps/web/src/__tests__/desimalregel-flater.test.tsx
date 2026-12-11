@@ -180,7 +180,7 @@ describe("timerapporten — Detaljer følger regelen, beløp som før", () => {
     kommentar: null, radstatus: "attestert",
   };
 
-  it("linjene: maskintimer «2,30», mengde «12,0», antall «2,0»; sumraden «2,30» og «2,0»", () => {
+  it("Poster (del (b)): maskintimer «2,30», tillegget «2,0»; totalsummen «2,30» og «2,0»", () => {
     const { container } = render(
       <TimerRapportDetaljer
         detalj={{ timerader: [], maskinUtenTimerad: [maskin], maskinIkkeEksporterbar: [], tillegg: [tillegg], utlegg: [] } as never}
@@ -192,11 +192,12 @@ describe("timerapporten — Detaljer følger regelen, beløp som før", () => {
       />,
     );
     const linje = (sel: string) => Array.from(container.querySelector(sel)!.children).map((e) => e.textContent);
-    // Kolonnene: dato, betegnelse, maskintimer, mengde, antall.
-    expect(linje('[data-linje="r0"]').slice(2)).toEqual(["2,30", "12,0", ""]);
-    expect(linje('[data-linje="r1"]').slice(2)).toEqual(["", "", "2,0"]);
-    // Runde 59: sum-etiketten er ett felt over dato og betegnelse, så summene står fra celle 1.
-    expect(linje('[data-index="2"]:not([data-linje])').slice(1)).toEqual(["2,30", "", "2,0"]);
+    // Poster: dato, «Aktivitet / maskin», så tallblokken (Maskintimer, tillegget «Kost»). Mengde har ingen
+    // kolonne i Poster (åpent punkt hos Kenneth).
+    expect(linje('[data-linje="post0"]').slice(2)).toEqual(["2,30", ""]);
+    expect(linje('[data-linje="post1"]').slice(2)).toEqual(["", "2,0"]);
+    // Runde 59: sum-etiketten er ett felt over dato og aktivitet, så summene står fra celle 1.
+    expect(linje('[data-index="2"]:not([data-linje])').slice(1)).toEqual(["2,30", "2,0"]);
   });
 
   it("firmarapporten bruker formaterTimer fra tallformat — ingen egen formatter, ingen toFixed", () => {

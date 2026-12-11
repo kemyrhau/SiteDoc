@@ -27,6 +27,10 @@ import {
   type ProsjektNumre,
   byggFakturaPoster,
   type FakturaGrunnlag,
+  type PosterKolonne,
+  type PosterTabell,
+  internPosterTabell as delt_internPosterTabell,
+  POSTER_TEKST_KOLONNER,
 } from "@sitedoc/shared";
 
 /** Fase 4-akser som styrer eksport-utformingen (mottaker + gruppering). Radvalget
@@ -689,6 +693,13 @@ export async function eksporterXlsx(
 
   const kol = kolTekst(t);
 
+  // Del (b) (Kenneth «ja til begge, ingen import leser lønnsfila»): intern Excel får arket «Poster» først
+  // og aktivt, samme tabell som skjermen. Arkene under er uendret.
+  if (!ekstern) {
+    const tabell = internPosterTabell(detalj, t, { radTyper: valgteRadTyper, gruppering, valgteKolonner: opts.valgteKolonner });
+    skrivPosterArk(wb.addWorksheet(t("firma.timer.rapport.poster.ark")), posterArk(tabell, t));
+  }
+
   // Ark 1: Sammendrag. Ekstern (fase 4) dropper status-tellingene (Kladd/Sendt/Attestert).
   const wsSam = wb.addWorksheet(t("timer.eksport.ark.sammendrag"));
   const maskinSam: MaskinPlass = ekstern ? null : "etterTotal";
@@ -752,6 +763,97 @@ export async function eksporterXlsx(
   );
 }
 
+
+/* ------------------------------------------------------------------ */
+/*  Del (b) — rapportens Detaljer som Poster (skjerm, intern Excel)    */
+/* ------------------------------------------------------------------ */
+
+/** Sumradenes tekst: «Sum <gruppe>» og «Totalsum», som i Detaljer. */
+export function posterSumTekst(t: OversettFn): (navn: string | null) => string {
+  return (navn) => (navn ? t("firma.timer.rapport.detaljer.subtotal", { navn }) : t("firma.timer.rapport.detaljer.grandTotal"));
+}
+
+/** Postene for intern mottaker (skjerm og intern Excel) — `internPosterTabell` i shared med lib-ens sumtekster. */
+export function internPosterTabell(
+  detalj: DetaljEksport,
+  t: OversettFn,
+  opts: { radTyper: readonly DetaljRadType[]; gruppering: Gruppering; valgteKolonner?: readonly string[] },
+): PosterTabell {
+  return delt_internPosterTabell(detalj, { ...opts, sumTekst: posterSumTekst(t) });
+}
+
+/** Skriv arket «Poster»: fet overskrift, underlinjer gruppert (outline), strek under hver post. */
+function skrivPosterArk(ws: import("exceljs").Worksheet, ark: { overskrift: string[]; rader: FakturaArkRad[] }): void {
+  ws.properties.outlineProperties = { summaryBelow: false, summaryRight: false };
+  ws.addRow(ark.overskrift);
+  ws.getRow(1).font = { bold: true };
+  const kant = { bottom: { style: "thin" as const, color: { argb: "FF9CA3AF" } } };
+  for (const r of ark.rader) {
+    const rad = ws.addRow(r.celler);
+    if (r.nivaa === 1) rad.outlineLevel = 1;
+    if (r.sum) rad.font = { bold: true };
+    if (r.sistIPost) rad.eachCell({ includeEmpty: true }, (c) => { c.border = kant; });
+  }
+  ws.columns.forEach((col, i) => {
+    col.width = i === 0 ? 6 : 16;
+  });
+}
+
+/**
+ * PDF-tekstene for Poster (api `posterTekster`, del (b)): overskrift pr. kolonne-id og maler der api fletter
+ * inn {navn}, {status} og {timer} (api har ingen i18n). Lønnsart- og tilleggskolonnene heter det de heter.
+ */
+export function byggPosterPdfTekster(t: OversettFn) {
+  const overskrifter: Record<string, string> = {};
+  for (const kol of POSTER_TEKST_KOLONNER) overskrifter[kol] = posterOverskrift(t, { id: kol, art: "tekst", kol });
+  overskrifter.aktivitetMaskin = posterOverskrift(t, { id: "aktivitetMaskin", art: "tekst", kol: "aktivitetMaskin" });
+  overskrifter.maskintimer = posterOverskrift(t, { id: "maskintimer", art: "maskintimer" });
+  overskrifter.utlegg = posterOverskrift(t, { id: "utlegg", art: "utlegg" });
+  return {
+    overskrifter,
+    subtotal: t("firma.timer.rapport.detaljer.subtotal", { navn: "{navn}" }),
+    totalsum: t("firma.timer.rapport.detaljer.grandTotal"),
+    herav: t("firma.timer.rapport.detaljer.heravIkkeAttestert", { timer: "{timer}" }),
+    statusBlandet: t("firma.timer.rapport.poster.statusBlandet", { status: "{status}" }),
+  };
+}
+
+/** Overskriften til en Poster-kolonne. Lønnsarter og tillegg heter det de heter i firmaet. */
+export function posterOverskrift(t: OversettFn, k: PosterKolonne): string {
+  const f = (n: string) => t(`firma.timer.rapport.faktura.${n}`);
+  switch (k.art) {
+    case "lonnsart":
+    case "tillegg":
+      return k.navn;
+    case "maskintimer":
+      return t(`timer.eksport.${TIMER_KOL_I18N.maskintimer}`);
+    case "utlegg":
+      return f("kolUtlegg");
+    case "tekst":
+      if (k.kol === "post") return f("kolPost");
+      if (k.kol === "fraTil") return f("kolFraTil");
+      if (k.kol === "aktivitetMaskin") return f("kolAktivitetMaskin");
+      return t(`timer.eksport.${TIMER_KOL_I18N[k.kol]}`);
+  }
+}
+
+/**
+ * Arket «Poster» (intern Excel, del (b)) som rader. Kolonnen «Post» står først, så underlinjene kan kobles
+ * til posten etter sortering. Underlinjene er `nivaa` 1 (outline), sumradene fete.
+ */
+export function posterArk(tabell: PosterTabell, t: OversettFn): { overskrift: string[]; rader: FakturaArkRad[] } {
+  const overskrift = [t("firma.timer.rapport.faktura.kolPost"), ...tabell.kolonner.map((k) => posterOverskrift(t, k))];
+  const rader: FakturaArkRad[] = [];
+  for (const r of tabell.rader) {
+    if (r.art === "gruppe") continue;
+    if (r.art === "post" || r.art === "under") {
+      rader.push({ celler: [r.nr, ...r.celler], nivaa: r.art === "under" ? 1 : 0, sistIPost: r.sistIPost, sum: false });
+    } else {
+      rader.push({ celler: ["", ...r.celler], nivaa: 0, sistIPost: true, sum: true });
+    }
+  }
+  return { overskrift, rader };
+}
 
 /* ------------------------------------------------------------------ */
 /*  B127/B128 — Fakturagrunnlag «Poster»                               */

@@ -256,3 +256,41 @@ describe("vedtak 2026-12-11 — maskintimer i rapportens aggregat", () => {
     expect(detaljer(fangetHtml.at(-1)!)).not.toContain("kolMaskintimer");
   });
 });
+
+describe("del (b) — intern PDF: Detaljer som Poster", () => {
+  const posterTekster = {
+    overskrifter: { dato: "PDato", ansatt: "PAnsatt", aktivitetMaskin: "PAktMaskin", maskintimer: "PMaskin" },
+    subtotal: "PSum {navn}",
+    totalsum: "PTotal",
+    herav: "PHerav {timer}",
+    statusBlandet: "{status} +",
+  };
+  const detaljer = (h: string) => h.slice(h.lastIndexOf("<h2>"));
+
+  it("🔴 intern med posterTekster: Poster-tabellen erstatter Detaljer (lønnsart som kolonne, Maskintimer, totalsum)", async () => {
+    fangetHtml.length = 0;
+    await rapport().pdfEksport(pdfInput({ mottaker: "intern", kolonner: ["dato", "ansatt", "timer"], posterTekster }) as never);
+    const d = detaljer(fangetHtml.at(-1)!);
+    expect(d).toContain("<th>PDato</th><th>PAnsatt</th><th>PAktMaskin</th>");
+    expect(d).toContain('<th class="num">Timelønn</th>');
+    expect(d).toContain('<th class="num">PMaskin</th>');
+    expect(d).toContain("PTotal");
+    // Detaljer-tabellens Type/Betegnelse-kolonner er borte.
+    expect(d).not.toContain("kolBetegnelse");
+  });
+
+  it("🔴 med krysset: statuskolonne først, uattestert post merket, «herav ikke attestert» i totalsummen", async () => {
+    fangetHtml.length = 0;
+    await rapport().pdfEksport(pdfInput({ mottaker: "intern", kolonner: ["dato", "timer"], posterTekster, taMedUattesterte: true }) as never);
+    const d = detaljer(fangetHtml.at(-1)!);
+    expect(d).toContain("<tr><th>kolStatus</th><th>PDato</th>");
+    expect(d).toContain("<td>sent</td><td>2026-12-02</td>");
+    expect(d).toContain("PHerav 2,00");
+  });
+
+  it("🔴 kunden (ekstern) uendret: ingen Poster-tabell i Detaljer selv om posterTekster sendes", async () => {
+    fangetHtml.length = 0;
+    await rapport().pdfEksport(pdfInput({ mottaker: "ekstern", kolonner: ["dato", "ansatt", "timer"], posterTekster }) as never);
+    expect(fangetHtml.at(-1)!).not.toContain("PAktMaskin");
+  });
+});

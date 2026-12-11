@@ -15,6 +15,7 @@ export type {
   TimerRapportDetaljRad,
   TimerRapportRadType,
   TimerRapportMaskinMerke,
+  TimerRapportPoster,
 } from "./timer-rapport";
 // Fakturagrunnlag «Poster» (B127/B128)
 export { byggFakturagrunnlagHtml } from "./fakturagrunnlag";
