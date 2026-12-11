@@ -60,6 +60,30 @@ describe("Poster — status pr. post", () => {
     expect(statusRang("accepted")).toBe(statusRang("attestert"));
   });
 
+  it("🔴 RETUR 1 V2: post med bare tillegg / bare utlegg får tilleggets / utleggets status, ikke reserveverdien", () => {
+    const felles = { dato: "2026-12-04", ansatt: "Ola", ansattnr: "7", prosjekt: "P1" };
+    const g = byggFakturaPoster({
+      ...tom,
+      tillegg: [{ ...felles, id: "g", kortId: "kT", ansattId: "u1", tillegg: "Diett", antall: 1, kommentar: null, radstatus: "pending", seddelstatus: "sent" }],
+      utlegg: [{ ...felles, id: "u", kortId: "kU", ansattId: "u1", kategori: "Parkering", belop: 50, kommentar: null, seddelstatus: "returned" }],
+    });
+    const poster = g.grupper[0]!.poster;
+    expect(poster.find((p) => Object.keys(p.tillegg).length > 0)!.status).toBe("sent");
+    expect(poster.find((p) => p.utlegg !== null)!.status).toBe("returned");
+  });
+
+  it("🔴 RETUR 1 V2: timer (attestert) + tillegg (sendt) i samme jobb er blandet, laveste «sent»", () => {
+    const g = byggFakturaPoster({
+      ...tom,
+      timerader: [timerad({})],
+      tillegg: [{ id: "g", kortId: "k1", ansattId: "u1", dato: "2026-12-04", ansatt: "Ola", ansattnr: "7", prosjekt: "P1", tillegg: "Diett", antall: 1, kommentar: null, radstatus: "pending", seddelstatus: "sent" }],
+    });
+    const p = g.grupper[0]!.poster[0]!;
+    expect(g.grupper[0]!.poster).toHaveLength(1);
+    expect(p.status).toBe("sent");
+    expect(p.statusFordeling.map((a) => a.status)).toEqual(["sent", "attestert"]);
+  });
+
   it("post med bare maskin får maskinens status", () => {
     const g = byggFakturaPoster({
       ...tom,

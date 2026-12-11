@@ -2094,7 +2094,7 @@ Fire funn fra gaten på `feat/kolonnevelger` (ikke feil, men ting gaten avdekket
   - **PDF (intern):** Poster erstatter avsnittet «Detaljer», og statuskolonnen står først når krysset er på (`TimerRapportData.poster`). En eldre klient uten `posterTekster` får Detaljer som før.
   - **Kunden (ekstern):** skjermen viser fakturagrunnlagets faste kolonner og «Arbeider n» (`fakturaPosterKolonner`). Kolonnevalget styrer dem ikke. Kundens PDF og Excel er uendret.
   - **«Dagbilag» og «Linjer»** er ikke bygget. Da vises Poster.
-  - Fasit: `posterTabell.test.ts`, `rapport-detaljer-status.test.tsx`, `rapport-poster-eksport.test.ts`, `packages/pdf/src/timer-rapport.test.ts`, `rapport-maskintimer.integration.test.ts`.
+  - Fasit: `posterTabell.test.ts`, `rapport-detaljer-status.test.tsx`, `rapport-poster-eksport.test.ts`, `rapport-poster-telling.test.tsx`, `packages/pdf/src/timer-rapport.test.ts`, `rapport-maskintimer.integration.test.ts`.
 - **Statuskortene** «Sent til attestering» og «Attestert» teller alle sedler i perioden. De har en egen spørring uten utvalg, så man ser at noe venter.
 - **Eksporten følger skjermen.** CSV, Excel og PDF bruker krysset, periode, prosjekt, ansatt, radtyper, mottaker, gruppering og kolonner fra skjermen. Malen endrer ikke krysset: `taMedUattesterte` er fjernet fra `MalConfig`. En gammel mal med feltet leses, og feltet ignoreres. API-skjemaet tar fortsatt imot feltet.
 - **Tomt utvalg.** Skjermen viser «Ingen attesterte timer i valgt periode. Kryss av «Ta med uattesterte» i filterraden …» (`firma.timer.rapport.tomAttesterte`). Eksporter-knappen er åpen når perioden har timer, og et klikk gir samme melding uten fil (`…eksport.tomtUtvalgAttesterte`, som nå peker til filterraden).
