@@ -399,3 +399,28 @@ describe("Ordre 11.12 — Excel for mottaker intern får «Status» med krysset"
     expect(opts.valgteKolonner).toEqual(["dato", "ansatt", "timer"]);
   });
 });
+
+describe("Runde 58 steg 4 — «Rediger» for eksportmalen passer vinduet", () => {
+  it("🔴 modalen har vinduets høyde, innholdet ruller, tittel og knapper står utenfor rullefeltet", () => {
+    h.state.maler = [{ id: "m1", name: "Min mal", eierId: "u-leder", config: { radTyper: ["timer"], format: "xlsx", mottaker: "intern" } }];
+    const { container } = render(<TimerRapportSide />);
+    åpneMeny();
+    fireEvent.click(screen.getAllByText("firma.timer.rapport.maler.rediger").at(-1)!);
+    const modal = container.querySelector("[data-mal-modal]") as HTMLElement;
+    expect(modal).not.toBeNull();
+    // Høyden begrenses av overlegget (fixed inset-0 p-4), panelet er en kolonne.
+    expect(modal.className).toMatch(/\bmax-h-full\b/);
+    expect(modal.className).toMatch(/\bflex-col\b/);
+    const innhold = modal.querySelector("[data-mal-modal-innhold]") as HTMLElement;
+    expect(innhold.className).toMatch(/\boverflow-y-auto\b/);
+    expect(innhold.className).toMatch(/\bmin-h-0\b/);
+    const topp = modal.querySelector("[data-mal-modal-topp]") as HTMLElement;
+    const knapper = modal.querySelector("[data-mal-modal-knapper]") as HTMLElement;
+    for (const fast of [topp, knapper]) {
+      expect(fast.className).toMatch(/\bshrink-0\b/);
+      expect(innhold.contains(fast)).toBe(false);
+    }
+    expect(topp.textContent).toContain("firma.timer.rapport.tilpasset.tittel");
+    expect(knapper.textContent).toContain("firma.timer.rapport.tilpasset.avbryt");
+  });
+});

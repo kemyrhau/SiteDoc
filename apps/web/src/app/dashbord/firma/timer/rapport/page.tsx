@@ -1766,14 +1766,16 @@ function TilpassetModal({
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/30 p-4">
-      <div className="w-full max-w-md rounded-lg border border-gray-200 bg-white shadow-xl">
-        <div className="border-b border-gray-100 px-4 py-3">
+      {/* Runde 58 steg 4: høyden følger vinduet (max-h-full innenfor p-4); tittel og knapper står
+          fast, innholdet ruller inne i modalen. Før ble toppen kuttet på en lav skjerm. */}
+      <div data-mal-modal="" className="flex max-h-full w-full max-w-md flex-col rounded-lg border border-gray-200 bg-white shadow-xl">
+        <div data-mal-modal-topp="" className="shrink-0 border-b border-gray-100 px-4 py-3">
           <h2 className="text-sm font-semibold text-gray-900">
             {t("firma.timer.rapport.tilpasset.tittel")}
           </h2>
         </div>
 
-        <div className="space-y-4 px-4 py-4">
+        <div data-mal-modal-innhold="" className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">
           {/* Navn */}
           <div>
             <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-500">
@@ -2017,7 +2019,7 @@ function TilpassetModal({
 
         {/* Footer: slett (venstre) · avbryt + eksporter (høyre). Slett bekreftes
             in-modal, aldri via confirm() (UI-standard). */}
-        <div className="flex items-center justify-between gap-2 border-t border-gray-100 px-4 py-3">
+        <div data-mal-modal-knapper="" className="flex shrink-0 items-center justify-between gap-2 border-t border-gray-100 px-4 py-3">
           <div>
             {redigererEksisterende &&
               (bekrefterSlett ? (
