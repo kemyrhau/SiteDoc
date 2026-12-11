@@ -277,3 +277,69 @@ describe("VAKTTEST 2026-12-11 — feltene bredere framfor høyere (runde 58; Ken
     expect(screen.getByTestId("testpanel").style.height).toBe("260px");
   });
 });
+
+describe("VAKTTEST 2026-12-12 — «Sjekk nå» viser linjene (Kenneth: «jeg klarer ikke å tolke om handlingen ble som forventet eller om det er avvik»)", () => {
+  // Vedtak: én linje pr. forventning, Forventet → Fikk → ✓/✗ (lokal-dev.md § 7). Målt før: teksten sto i
+  // en div uten whitespace-pre-line (linjeskift ble mellomrom), og boksen hadde fast høyde (68 px).
+  const fem = [
+    "Normen for lørdag: forventet 0 t → fikk 0 t ✓",
+    "Overtid lørdag: forventet 7,5 t → fikk 7,5 t ✓",
+    "Lønnsart: forventet 50 % → fikk 50 % ✓",
+    "Sum uke: forventet 45 t → fikk 37,5 t ✗",
+    "Merknad vist: forventet ja → fikk ja ✓",
+  ].join("\n");
+  const femLinjer = () => lagRunde({ pause: true, agentNaa: `SJEKK: ${fem}` });
+
+  it("linjeskiftene vises: teksten beholder \\n og boksen bryter linjer", async () => {
+    await vis(femLinjer());
+    const tekst = screen.getByTestId("testpanel-sjekk-tekst");
+    expect(tekst.textContent).toBe(fem);
+    expect(tekst.className.split(" ")).toEqual(expect.arrayContaining(["whitespace-pre-line", "break-words"]));
+  });
+
+  it("boksen vokser med linjene og panelet like mye; Merknad, Forbedring og Fortsett står", async () => {
+    // jsdom har ingen layout: «Sjekk nå»-boksen er 36 px + 24 px pr. linje, alt annet 0.
+    const før = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight");
+    Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+      configurable: true,
+      get(this: HTMLElement) {
+        if (this.dataset.testid !== "testpanel-sjekk") return 0;
+        const t = this.querySelector('[data-testid="testpanel-sjekk-tekst"]')?.textContent ?? "";
+        return 36 + t.split("\n").length * 24;
+      },
+    });
+    try {
+      await vis(femLinjer());
+      const panel = screen.getByTestId("testpanel");
+      // 5 linjer: boks 156 px + 8 px luft.
+      expect(panel.style.height).toBe(`${260 + 164 + HØYDE_FELT}px`);
+      expect(document.documentElement.style.getPropertyValue("--testpanel-h")).toBe(`${260 + 164 + HØYDE_FELT}px`);
+      const boks = screen.getByTestId("testpanel-sjekk");
+      expect(within(boks).getByRole("button", { name: "Fortsett" })).toBeTruthy();
+      for (const navn of ["Merknad", "Forbedring"]) {
+        const f = screen.getByLabelText(navn) as HTMLTextAreaElement;
+        expect(f.parentElement).toBe(screen.getByTestId("testpanel-felt"));
+        expect(f.rows).toBe(2);
+        expect(f.disabled).toBe(false);
+      }
+    } finally {
+      if (før) Object.defineProperty(HTMLElement.prototype, "offsetHeight", før);
+    }
+  });
+
+  it("én linje: panelet som før (HØYDE_SJEKK)", async () => {
+    const før = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight");
+    Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.dataset.testid === "testpanel-sjekk" ? 60 : 0;
+      },
+    });
+    try {
+      await vis(lagRunde({ pause: true, agentNaa: "SJEKK: Normen for lørdag" }));
+      expect(screen.getByTestId("testpanel").style.height).toBe(`${260 + HØYDE_SJEKK + HØYDE_FELT}px`);
+    } finally {
+      if (før) Object.defineProperty(HTMLElement.prototype, "offsetHeight", før);
+    }
+  });
+});

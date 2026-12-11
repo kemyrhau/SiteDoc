@@ -32,7 +32,10 @@ export const START_TEKST = "Åpne stegets startside";
 
 const HØYDE_ÅPEN = 260;
 /**
- * Ekstra høyde mens «Sjekk nå»-boksen vises (60 px boks + 8 px luft over). Runde 58, Kenneth 2026-12-11:
+ * Minste ekstra høyde mens «Sjekk nå»-boksen vises (60 px boks med én linje + 8 px luft over). Boksen
+ * vokser med antall linjer, og panelet vokser like mye (målt høyde + 8 px). Kenneth 2026-12-12: «jeg
+ * klarer ikke å tolke om handlingen ble som forventet eller om det er avvik» — SJEKK har én linje pr.
+ * forventning (Forventet → Fikk → ✓/✗), så linjeskiftene vises og hele teksten står. Runde 58, Kenneth 2026-12-11:
  * «radene er minimert slik at jeg ikke kan klikke inn i tekstboks når agenten melder Sjekk nå» — målt
  * i lokaltest: boksen tok høyden fra feltene, merknad og forbedring var 10 px. Panelet vokser med
  * boksen, så steget har samme plass som uten den.
@@ -242,10 +245,27 @@ export function Testpanel() {
     }
     setFeltVekst(vekst);
   }, [kladd.merknad, kladd.forbedring, feltRad, minimert]);
+  // «Sjekk nå»-boksen måles (også når bredden endres og linjene brytes om), og panelet vokser med
+  // den, så feltene og knappene under har samme plass som uten boksen. Uten layout (0) gjelder minstet.
+  const [sjekkEl, setSjekkEl] = useState<HTMLDivElement | null>(null);
+  const [sjekkMålt, setSjekkMålt] = useState(0);
+  useEffect(() => {
+    if (!sjekkEl) {
+      setSjekkMålt(0);
+      return;
+    }
+    const mål = () => setSjekkMålt(sjekkEl.offsetHeight);
+    mål();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(mål);
+    ro.observe(sjekkEl);
+    return () => ro.disconnect();
+  }, [sjekkEl, sjekk]);
+  const sjekkTillegg = Math.max(HØYDE_SJEKK, sjekkMålt + 8);
   const høyde =
     minimert || fremmed
       ? HØYDE_MINIMERT
-      : HØYDE_ÅPEN + (sjekk ? HØYDE_SJEKK : 0) + (feltRad ? HØYDE_FELT + feltVekst : 0);
+      : HØYDE_ÅPEN + (sjekk ? sjekkTillegg : 0) + (feltRad ? HØYDE_FELT + feltVekst : 0);
   useEffect(() => {
     const html = document.documentElement;
     html.setAttribute("data-testpanel", "");
@@ -536,12 +556,15 @@ export function Testpanel() {
 
         {!minimert && sjekk && (
           <div
+            ref={setSjekkEl}
             data-testid="testpanel-sjekk"
             className="mx-3 mt-2 flex shrink-0 items-center gap-3 rounded border-2 border-amber-500 bg-amber-100 px-3 py-2"
           >
             <div className="min-w-0 flex-1">
               <div className="text-xs font-bold uppercase tracking-wide text-amber-900">Sjekk nå</div>
-              <div className="text-base font-semibold text-gray-900">{sjekk}</div>
+              <div data-testid="testpanel-sjekk-tekst" className="whitespace-pre-line break-words text-base font-semibold text-gray-900">
+                {sjekk}
+              </div>
             </div>
             <button
               type="button"
