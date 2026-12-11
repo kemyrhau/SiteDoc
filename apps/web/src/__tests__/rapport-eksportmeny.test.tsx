@@ -28,6 +28,8 @@ const h = vi.hoisted(() => {
     /** Utvalget (bare attesterte) er tomt, men perioden har timer. */
     rapportTom: false,
     rapportFetch: [] as unknown[],
+    /** Ordre 11.12: totalTimer med (alle) og uten (attestert) uattesterte, når satt. */
+    eksternTotaler: null as null | { attestert: number; alle: number },
   };
   const fetchers: Record<string, (input: unknown) => Promise<unknown>> = {
     "timer.rapport.detaljEksport": async (input) => { state.detaljFetch.push(input); return state.detaljSvar; },
@@ -52,6 +54,11 @@ const h = vi.hoisted(() => {
             if (state.rapportTom && navn === "timer.rapport.firmaPeriodeRapport" && (input as { kunEksporterbare?: boolean }).kunEksporterbare) {
               return { data: { ...rapport, ansatte: [], totalTimer: 0, antallSedler: 0, statusFordeling: { kladd: 0, sent: 0, attestert: 0 } }, isLoading: false };
             }
+            const tot = state.eksternTotaler;
+            if (tot && navn === "timer.rapport.firmaPeriodeRapport" && (input as { kunEksporterbare?: boolean }).kunEksporterbare) {
+              const alle = (input as { taMedUattesterte?: boolean }).taMedUattesterte === true;
+              return { data: { ...rapport, totalTimer: alle ? tot.alle : tot.attestert }, isLoading: false };
+            }
             return { data: data[navn], isLoading: false };
           };
         }
@@ -69,7 +76,10 @@ const h = vi.hoisted(() => {
 vi.mock("@/lib/trpc", () => ({ trpc: h.trpc }));
 vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { id: "u-leder", name: "Kari Leder" } } }) }));
 vi.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: (k: string) => k, i18n: { language: "nb" } }),
+  useTranslation: () => ({
+    t: (k: string, o?: Record<string, unknown>) => (o && "timer" in o ? `${k}:${String(o.timer)}` : k),
+    i18n: { language: "nb" },
+  }),
 }));
 vi.mock("@/kontekst/firma-kontekst", () => ({
   useFirma: () => ({ valgtFirma: { id: "org1", name: "Firma", aktiveFirmamoduler: ["timer"] }, kanAdministrereFirma: true }),
@@ -112,6 +122,7 @@ beforeEach(() => {
   h.state.maler = [];
   h.state.queryInput.length = 0;
   h.state.rapportFetch.length = 0;
+  h.state.eksternTotaler = null;
 });
 afterEach(cleanup);
 
@@ -305,7 +316,8 @@ describe("Skjerm = eksport (Kenneth 2026-12-10: «det som vises i vinduet -> ska
     const { organizationId, fra, til, prosjektId, ansattId, taMedUattesterte } = skjerm;
     expect(h.state.detaljFetch[0]).toMatchObject({ organizationId, fra, til, prosjektId, ansattId, taMedUattesterte });
     // Summene (Sammendrag-arkene) bygges av samme aggregatutvalg som skjermens kort og tabell.
-    const skjermSum = rapportKall().filter((i) => i.kunEksporterbare).at(-1)!;
+    // Skjermens sumspørring er den første med utvalg (ordre 11.12 la til to ekstern-spørringer etter den).
+    const skjermSum = rapportKall().filter((i) => i.kunEksporterbare)[0]!;
     const { fravaerEtikett: _f, utenProsjektEtikett: _u, ...utvalg } = skjermSum;
     expect(h.state.rapportFetch.at(-1)).toMatchObject(utvalg);
     // Excel får nøyaktig radene skjermen viser.
@@ -422,5 +434,85 @@ describe("Runde 58 steg 4 — «Rediger» for eksportmalen passer vinduet", () =
     }
     expect(topp.textContent).toContain("firma.timer.rapport.tilpasset.tittel");
     expect(knapper.textContent).toContain("firma.timer.rapport.tilpasset.avbryt");
+  });
+});
+
+describe("Ordre 11.12 — ekstern eksport: bare attesterte, med opplysning om uattesterte", () => {
+  const kundemal = (format: string) => ({ id: "e1", name: "Kundemal", eierId: "u-leder", config: { radTyper: ["timer"], format, mottaker: "ekstern" } });
+  const velgKundemal = () => {
+    åpneMeny();
+    fireEvent.click(screen.getByText((tekst) => tekst.startsWith("Kundemal")));
+  };
+
+  it("🔴 1: med krysset får ekstern bare attesterte — PDF, Excel (fakturagrunnlag) og CSV", async () => {
+    h.state.maler = [kundemal("pdf")];
+    h.state.detaljSvar = { ...h.tomDetalj, timerader: [{ ...EN_RAD, radstatus: "attestert" }] };
+    render(<TimerRapportSide />);
+    fireEvent.click(screen.getByLabelText(MENY_KRYSS));
+    velgKundemal();
+    fireEvent.click(screen.getByText("firma.timer.rapport.eksport.pdf"));
+    await waitFor(() => expect(h.state.pdfInput).toHaveLength(1));
+    expect(h.state.pdfInput[0]).toMatchObject({ mottaker: "ekstern", taMedUattesterte: false });
+
+    åpneMeny();
+    fireEvent.click(screen.getByText("firma.timer.rapport.eksport.excel"));
+    await waitFor(() => expect(h.eksport.faktura).toHaveBeenCalledTimes(1));
+    åpneMeny();
+    fireEvent.click(screen.getByText("firma.timer.rapport.eksport.csv"));
+    await waitFor(() => expect(h.eksport.csv).toHaveBeenCalledTimes(1));
+    expect(h.state.detaljFetch).toHaveLength(2);
+    for (const kall of h.state.detaljFetch) expect(kall).toMatchObject({ taMedUattesterte: false });
+    expect(h.state.rapportFetch.at(-1)).toMatchObject({ kunEksporterbare: true, taMedUattesterte: false });
+  });
+
+  it("intern følger fortsatt krysset", async () => {
+    h.state.detaljSvar = { ...h.tomDetalj, timerader: [EN_RAD] };
+    render(<TimerRapportSide />);
+    fireEvent.click(screen.getByLabelText(MENY_KRYSS));
+    åpneMeny();
+    fireEvent.click(screen.getByText("firma.timer.rapport.eksport.excel"));
+    await waitFor(() => expect(h.eksport.xlsx).toHaveBeenCalledTimes(1));
+    expect(h.state.detaljFetch.at(-1)).toMatchObject({ taMedUattesterte: true });
+  });
+
+  it("🔴 2: ekstern og uattesterte i perioden — tekst på skjermen og i menyen, med timene", () => {
+    h.state.maler = [kundemal("xlsx")];
+    h.state.eksternTotaler = { attestert: 20, alle: 32.5 };
+    const { container } = render(<TimerRapportSide />);
+    expect(container.querySelector("[data-ekstern-opplysning]")).toBeNull();
+    velgKundemal();
+    const skjerm = container.querySelector('[data-ekstern-opplysning="skjerm"]');
+    expect(skjerm?.textContent).toBe("firma.timer.rapport.ekstern.uattesterteUte:12,50");
+    expect(container.querySelector('[data-ekstern-opplysning="meny"]')?.textContent).toBe("firma.timer.rapport.ekstern.uattesterteUte:12,50");
+  });
+
+  it("🔴 2: med krysset og ekstern sier teksten at merkede rader ikke blir med", () => {
+    h.state.maler = [kundemal("xlsx")];
+    h.state.eksternTotaler = { attestert: 20, alle: 32.5 };
+    const { container } = render(<TimerRapportSide />);
+    fireEvent.click(screen.getByLabelText(MENY_KRYSS));
+    velgKundemal();
+    expect(container.querySelector('[data-ekstern-opplysning="skjerm"]')?.textContent).toBe("firma.timer.rapport.ekstern.merkedeUte:12,50");
+  });
+
+  it("2: alt attestert — ingen tekst", () => {
+    h.state.maler = [kundemal("xlsx")];
+    h.state.eksternTotaler = { attestert: 20, alle: 20 };
+    const { container } = render(<TimerRapportSide />);
+    velgKundemal();
+    expect(container.querySelector("[data-ekstern-opplysning]")).toBeNull();
+  });
+
+  it("🔴 3: ingen attesterte rader til kunden — melding om at radene ikke er attestert, ingen fil", async () => {
+    h.state.maler = [kundemal("xlsx")];
+    h.state.eksternTotaler = { attestert: 0, alle: 12.5 };
+    h.state.detaljSvar = h.tomDetalj;
+    render(<TimerRapportSide />);
+    fireEvent.click(screen.getByLabelText(MENY_KRYSS));
+    velgKundemal();
+    fireEvent.click(screen.getByText("firma.timer.rapport.eksport.excel"));
+    await waitFor(() => expect(screen.getByText("firma.timer.rapport.eksport.tomtUtvalgEkstern")).toBeTruthy());
+    expect(h.eksport.faktura).not.toHaveBeenCalled();
+    expect(h.eksport.xlsx).not.toHaveBeenCalled();
   });
 });

@@ -73,3 +73,21 @@ describe("Ordre 11.12 — rapportens Detaljer skiller attesterte fra uattesterte
     expect(container.textContent).not.toContain("timer.statusType");
   });
 });
+
+describe("Ordre 11.12 — mottaker ekstern med krysset: merket står ved datoen", () => {
+  it("🔴 uattesterte rader merkes i datocellen (ingen Status-kolonne), attestert uten merke", () => {
+    const { container } = render(
+      <TimerRapportDetaljer
+        detalj={{ timerader: [rad("a", "attestert", "accepted", 7.5), rad("b", "pending", "sent", 2)], maskinUtenTimerad: [], maskinIkkeEksporterbar: [], tillegg: [], utlegg: [] } as never}
+        isLoading={false}
+        valgteRadTyper={["timer"]}
+        mottaker="ekstern"
+        gruppering="ingen"
+        taMedUattesterte
+      />,
+    );
+    const merker = Array.from(container.querySelectorAll("[data-status]"));
+    expect(merker.map((e) => e.getAttribute("data-status"))).toEqual(["sent"]);
+    expect(container.textContent).not.toContain("timer.attestering.radStatus.attestert");
+  });
+});

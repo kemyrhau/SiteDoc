@@ -383,7 +383,7 @@ export default function TimerRapportSide() {
   // Ordre (34): PDF-eksporten gir alltid et synlig utfall — bekreftelse med filnavn,
   // eller melding om at utvalget er tomt (i stedet for en PDF som bare sier «ingen data»).
   const [eksportInfo, setEksportInfo] = useState<
-    { type: "lastetNed"; filnavn: string } | { type: "tomtUtvalg"; taMedUattesterte: boolean } | null
+    { type: "lastetNed"; filnavn: string } | { type: "tomtUtvalg"; taMedUattesterte: boolean; ekstern?: boolean } | null
   >(null);
 
   const { data: prosjekter } = trpc.timer.rapport.hentFirmaProsjekterMedTimer.useQuery(
@@ -424,6 +424,36 @@ export default function TimerRapportSide() {
     },
     { enabled: !!orgId && harTimer },
   );
+
+  // Ordre 11.12 (Kenneth: «ja, bare attesterte til kunden, men da bør vi opplyse at perioden som er
+  // valgt inneholder uattesterte timerader som ikke er med»): ved mottaker ekstern hentes timene med
+  // og uten uattesterte for perioden og filteret; differansen er timene som ikke blir med.
+  const eksternFelles = {
+    organizationId: orgId!,
+    fra,
+    til,
+    prosjektId: valgtProsjektId || undefined,
+    ansattId: valgtAnsattId || undefined,
+    fravaerEtikett: t("timer.detalj.fravaerUtenProsjekt"),
+    utenProsjektEtikett: t("timer.detalj.utenProsjekt"),
+    kunEksporterbare: true,
+  };
+  const eksternVakt = { enabled: !!orgId && harTimer && mottaker === "ekstern" };
+  const { data: attestertRapport } = trpc.timer.rapport.firmaPeriodeRapport.useQuery(eksternFelles, eksternVakt);
+  const { data: alleRapport } = trpc.timer.rapport.firmaPeriodeRapport.useQuery(
+    { ...eksternFelles, taMedUattesterte: true },
+    eksternVakt,
+  );
+  const ikkeAttestertTimer =
+    mottaker === "ekstern" && attestertRapport && alleRapport
+      ? Math.max(0, Math.round((alleRapport.totalTimer - attestertRapport.totalTimer) * 100) / 100)
+      : 0;
+  const eksternOpplysning =
+    ikkeAttestertTimer > 0
+      ? t(taMedUattesterte ? "firma.timer.rapport.ekstern.merkedeUte" : "firma.timer.rapport.ekstern.uattesterteUte", {
+          timer: formaterTimer(ikkeAttestertTimer),
+        })
+      : null;
 
   // Detaljradene som skjermen viser (og eksporten skriver ut) — samme filtre som
   // sammendraget. Hentes eagerly: skjermen ER dokumentet, så radene må stå på
@@ -579,9 +609,15 @@ export default function TimerRapportSide() {
     setEksportÅpen(false);
     setEksportFeil(null);
     setEksportInfo(null);
+    // Ordre 11.12 (Kenneth: «ja, bare attesterte til kunden»): mottaker ekstern (også
+    // fakturagrunnlaget) får bare attesterte rader, uansett krysset. Intern følger krysset.
+    const ekstern = cfg.mottaker === "ekstern";
+    const kryssIEksport = !ekstern && taMedUattesterte;
+    // Ingen attesterte rader til kunden mens perioden har uattesterte: egen melding, ingen fil.
+    const tomt = { type: "tomtUtvalg" as const, taMedUattesterte: kryssIEksport, ekstern: ekstern && ikkeAttestertTimer > 0 };
     // Skjerm = eksport: står det «ingen rader» på skjermen, gir eksporten samme melding og ingen fil.
     if (rapportData.ansatte.length === 0) {
-      setEksportInfo({ type: "tomtUtvalg", taMedUattesterte });
+      setEksportInfo(tomt);
       return;
     }
     setEksporterer(true);
@@ -617,7 +653,7 @@ export default function TimerRapportSide() {
           orientering: cfg.orientering,
           topptekstLinjer: cfg.topptekst?.linjer,
           kolonner: cfg.kolonner.length > 0 ? cfg.kolonner : undefined,
-          taMedUattesterte: taMedUattesterte,
+          taMedUattesterte: kryssIEksport,
           tekster: byggPdfTekster(t, byggStatusEtiketter(t)),
           // B127/B128: fakturagrunnlaget (mottaker ekstern) får postene.
           ...(poster
@@ -625,7 +661,7 @@ export default function TimerRapportSide() {
             : {}),
         });
         if (res.tomtUtvalg) {
-          setEksportInfo({ type: "tomtUtvalg", taMedUattesterte: taMedUattesterte });
+          setEksportInfo(tomt);
           return;
         }
         lastNedBase64(res.pdf, res.filnavn, "application/pdf");
@@ -644,12 +680,12 @@ export default function TimerRapportSide() {
         ansattId: valgtAnsattId || undefined,
         fravaerEtikett: t("timer.detalj.fravaerUtenProsjekt"),
         utenProsjektEtikett: t("timer.detalj.utenProsjekt"),
-        taMedUattesterte: taMedUattesterte,
+        taMedUattesterte: kryssIEksport,
       });
       // Ordre 10.12 H2: samme regel som PDF-en (rapport.ts pdfEksport) — ingen rader i utvalget
       // gir meldingen og ingen fil, uansett format. Tidligere laget Excel/CSV en fil med 0,00 t.
       if (byggDetaljRader(detalj, radTyper).length === 0) {
-        setEksportInfo({ type: "tomtUtvalg", taMedUattesterte: taMedUattesterte });
+        setEksportInfo(tomt);
         return;
       }
 
@@ -678,7 +714,7 @@ export default function TimerRapportSide() {
         utenProsjektEtikett: t("timer.detalj.utenProsjekt"),
         kunEksporterbare: true,
         // Ordre (31): aggregat-arkene får SAMME radutvalg som detalj-arkene.
-        taMedUattesterte: taMedUattesterte,
+        taMedUattesterte: kryssIEksport,
       });
       const input = {
         ansatte: eksportRapport.ansatte.map((a) => ({
@@ -702,7 +738,7 @@ export default function TimerRapportSide() {
           mottaker: cfg.mottaker,
           gruppering: cfg.gruppering,
           // Ordre 11.12: med krysset og mottaker intern står «Status» i Detaljer.
-          valgteKolonner: cfg.kolonner.length > 0 ? kolonnerMedStatus(cfg.kolonner, cfg.mottaker, taMedUattesterte) : undefined,
+          valgteKolonner: cfg.kolonner.length > 0 ? kolonnerMedStatus(cfg.kolonner, cfg.mottaker, kryssIEksport) : undefined,
         });
       }
     } catch (e) {
@@ -872,6 +908,12 @@ export default function TimerRapportSide() {
                     linjer: t("firma.timer.rapport.oppsett.linjer"),
                   })}
                 </p>
+                <p className="mt-2" data-hjelp="ekstern">
+                  {t("firma.timer.rapport.hjelp.ekstern", {
+                    ekstern: t("firma.timer.rapport.tilpasset.mottakerEkstern"),
+                    valg: t("firma.timer.rapport.eksport.taMedUattesterte"),
+                  })}
+                </p>
                 <p className="mt-2" data-hjelp="ansattSomNummer">
                   {t("firma.timer.rapport.hjelp.ansattSomNummer", {
                     valg: t("firma.timer.rapport.oppsett.ansattSomNummer"),
@@ -898,6 +940,11 @@ export default function TimerRapportSide() {
                   onClick={() => setEksportÅpen(false)}
                 />
                 <div className="absolute right-0 top-full z-20 mt-1 min-w-[220px] rounded-md border border-gray-200 bg-white py-1 shadow-lg">
+                  {eksternOpplysning && (
+                    <p data-ekstern-opplysning="meny" className="mx-3 mb-1 mt-1 max-w-[280px] text-xs text-amber-800">
+                      {eksternOpplysning}
+                    </p>
+                  )}
                   {/* Lagrede maler — «Mine» øverst, så «Firmaets». Klikk på raden
                       legger malen på skjermen (brukMal, eksporterer ikke); «Rediger»
                       åpner redigereren. */}
@@ -1042,6 +1089,12 @@ export default function TimerRapportSide() {
         </div>
       )}
 
+      {eksternOpplysning && (
+        <div data-ekstern-opplysning="skjerm" className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          {eksternOpplysning}
+        </div>
+      )}
+
       {eksportInfo && (
         <div
           className={`mb-4 flex items-start justify-between gap-3 rounded-md border px-3 py-2 text-sm ${
@@ -1053,7 +1106,9 @@ export default function TimerRapportSide() {
           <span>
             {eksportInfo.type === "lastetNed"
               ? t("firma.timer.rapport.eksport.lastetNed", { filnavn: eksportInfo.filnavn })
-              : eksportInfo.taMedUattesterte
+              : eksportInfo.ekstern
+                ? t("firma.timer.rapport.eksport.tomtUtvalgEkstern")
+                : eksportInfo.taMedUattesterte
                 ? t("firma.timer.rapport.eksport.tomtUtvalg")
                 : t("firma.timer.rapport.eksport.tomtUtvalgAttesterte", { valg: t("firma.timer.rapport.eksport.taMedUattesterte") })}
           </span>

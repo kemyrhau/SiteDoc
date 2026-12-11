@@ -220,6 +220,18 @@ export function TimerRapportDetaljer({
         </Badge>
       );
     }
+    // Ordre 11.12: mottaker ekstern har ingen «Status»-kolonne og får bare attesterte rader i
+    // eksporten. Med krysset vises de uattesterte likevel her, merket i datocellen.
+    if (k === "dato" && ekstern && taMedUattesterte && !erAttestertStatus(r.status)) {
+      return (
+        <span className="inline-flex items-center gap-1">
+          {celle(k, r)}
+          <Badge variant={timerStatusEtikett(r.status).variant} className="opacity-70" data-status={r.status}>
+            {statusMap[r.status] ?? r.status}
+          </Badge>
+        </span>
+      );
+    }
     return celle(k, r);
   }
 

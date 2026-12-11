@@ -193,3 +193,20 @@ describe("Ordre 11.12: detaljEksport bærer sedelens status, så rapporten viser
     expect(rader.filter((r) => r.type === "timer").map((r) => r.status).sort()).toEqual(["draft", "sent", "sent", "sent"]);
   });
 });
+
+describe("Ordre 11.12: ekstern PDF får bare attesterte, uansett krysset", () => {
+  it("🔴 mottaker ekstern + taMedUattesterte: ingen attesterte rader gir tomt utvalg (ingen PDF)", async () => {
+    const svar = await rapport().pdfEksport({
+      ...periode,
+      firmanavn: "H3-firma",
+      filnavn: "x.pdf",
+      footerGenerert: "",
+      footerSide: "",
+      footerAv: "",
+      mottaker: "ekstern",
+      taMedUattesterte: true,
+      tekster: { ...Object.fromEntries(["dokumentTittel", "periode", "prosjekt", "ansatt", "alle", "ingenData", "sum", "sammendrag", "kolAnsattnr", "kolTotalTimer", "kolSedler", "kolSistRegistrert", "kolKladd", "kolSent", "kolAttestert", "detaljer", "subtotal", "kolDato", "kolByggeplass", "kolUnderprosjekt", "kolType", "kolBetegnelse", "kolAktivitet", "kolFra", "kolTil", "kolTimer", "kolMaskintimer", "kolAntall", "kolBelop", "kolMengde", "kolEnhet", "kolBeskrivelse", "kolStatus", "typeTimer", "typeMaskin", "typeTillegg", "typeUtlegg", "maskinUtenTimerad", "maskinIkkeEksporterbar"].map((k) => [k, k])), statusEtiketter: {} },
+    } as never);
+    expect(svar).toEqual({ tomtUtvalg: true });
+  });
+});

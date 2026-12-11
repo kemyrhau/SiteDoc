@@ -945,7 +945,9 @@ export const rapportRouter = router({
         til: input.til,
         prosjektId: input.prosjektId,
         ansattId: input.ansattId,
-        taMedUattesterte: input.taMedUattesterte,
+        // Ordre 11.12 (Kenneth: «ja, bare attesterte til kunden»): mottaker ekstern får bare
+        // attesterte rader, uansett krysset. Intern følger krysset.
+        taMedUattesterte: input.mottaker === "ekstern" ? false : input.taMedUattesterte,
       };
       const caller = rapportRouter.createCaller(ctx);
       const aggregat = await caller.firmaPeriodeRapport({ ...filtre, kunEksporterbare: true });
@@ -1061,7 +1063,7 @@ export const rapportRouter = router({
         ansattFilter,
         mottaker,
         // Ordre 11.12: med «Ta med uattesterte» og mottaker intern står «Status» i Detaljer.
-        valgteKolonner: input.kolonner ? kolonnerMedStatus(input.kolonner, mottaker, input.taMedUattesterte === true) : input.kolonner,
+        valgteKolonner: input.kolonner ? kolonnerMedStatus(input.kolonner, mottaker, filtre.taMedUattesterte === true) : input.kolonner,
         // Bredde-vekt pr. kolonne (flateparitet): PDF importerer bevisst ikke
         // @sitedoc/shared, så den delte bredde-intensjonen sendes inn som data.
         // ORDRE (36): sendes ordrett — vekt 0 = kort kolonne (nowrap), ellers tekst.
