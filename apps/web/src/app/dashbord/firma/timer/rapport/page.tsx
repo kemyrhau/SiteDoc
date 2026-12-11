@@ -21,6 +21,7 @@ import {
   type DetaljRadType,
   type Gruppering,
   type TimerKolKey,
+  kolonnerMedStatus,
 } from "@sitedoc/shared";
 import { Spinner } from "@sitedoc/ui";
 import { KnappMedForklaring } from "@/components/KnappMedForklaring";
@@ -700,7 +701,8 @@ export default function TimerRapportSide() {
           radTyper,
           mottaker: cfg.mottaker,
           gruppering: cfg.gruppering,
-          valgteKolonner: cfg.kolonner.length > 0 ? cfg.kolonner : undefined,
+          // Ordre 11.12: med krysset og mottaker intern står «Status» i Detaljer.
+          valgteKolonner: cfg.kolonner.length > 0 ? kolonnerMedStatus(cfg.kolonner, cfg.mottaker, taMedUattesterte) : undefined,
         });
       }
     } catch (e) {
@@ -1313,6 +1315,7 @@ export default function TimerRapportSide() {
             gruppering={gruppering}
             valgteKolonner={valgteKolonner}
             onKolonneRekkefolge={setValgteKolonner}
+            taMedUattesterte={taMedUattesterte}
           />
         </div>
       )}

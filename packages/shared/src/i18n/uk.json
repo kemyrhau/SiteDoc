@@ -2684,6 +2684,7 @@
   "firma.timer.rapport.detaljer.ingenRader": "Немає рядків деталей для вибраного періоду та типів рядків.",
   "firma.timer.rapport.detaljer.radtelling": "{{count}} рядків",
   "firma.timer.rapport.detaljer.subtotal": "Сума {{navn}}",
+  "firma.timer.rapport.detaljer.heravIkkeAttestert": "з яких не затверджено {{timer}} год",
   "firma.timer.rapport.detaljer.grandTotal": "Загальна сума",
   "firma.timer.rapport.eksport.knapp": "Експорт",
   "firma.timer.rapport.eksport.csv": "CSV (.csv)",

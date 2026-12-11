@@ -2684,6 +2684,7 @@
   "firma.timer.rapport.detaljer.ingenRader": "Nėra pasirinkto laikotarpio ir eilučių tipų išsamios informacijos eilučių.",
   "firma.timer.rapport.detaljer.radtelling": "{{count}} eilučių",
   "firma.timer.rapport.detaljer.subtotal": "Suma {{navn}}",
+  "firma.timer.rapport.detaljer.heravIkkeAttestert": "iš kurių nepatvirtinta {{timer}} val",
   "firma.timer.rapport.detaljer.grandTotal": "Didžioji suma",
   "firma.timer.rapport.eksport.knapp": "Eksportuoti",
   "firma.timer.rapport.eksport.csv": "CSV (.csv)",

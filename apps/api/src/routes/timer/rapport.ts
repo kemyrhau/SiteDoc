@@ -23,6 +23,7 @@ import {
   FAKTURA_OPPSETT,
   type DetaljRadType,
   type Gruppering,
+  kolonnerMedStatus,
 } from "@sitedoc/shared";
 import { esc, byggTimerRapportHtml, byggFakturagrunnlagHtml, type TimerRapportData } from "@sitedoc/pdf";
 import { router, protectedProcedure } from "../../trpc/trpc";
@@ -727,6 +728,8 @@ export const rapportRouter = router({
           // raden er attestert; en sedel kan stå "sent" mens enkeltrader er
           // returnert. null → "pending" (Prisma-default).
           radstatus: r.attestertStatus ?? "pending",
+          // Ordre 11.12: sedelens status, så rapporten skiller «Sendt»/«Utkast» fra attestert.
+          seddelstatus: s.status,
           // Nøsting: maskin-rader ført med DENNE (eksporterbare) timeraden.
           maskiner: s.maskiner
             .filter((m) => m.sheetTimerId === r.id)
@@ -741,6 +744,7 @@ export const rapportRouter = router({
               mengde: m.mengde === null ? null : Number(m.mengde),
               enhet: m.enhet,
               radstatus: m.attestertStatus ?? "pending",
+              seddelstatus: s.status,
               utleieEnhet: utleieEnhetMap.get(m.vehicleId) ?? null,
             })),
           };
@@ -767,6 +771,7 @@ export const rapportRouter = router({
         mengde: m.mengde === null ? null : Number(m.mengde),
         enhet: m.enhet,
         radstatus: m.attestertStatus ?? "pending",
+        seddelstatus: s.status,
         // Løse maskiner står på egen linje uansett enhet — men KildeMaskin-typen
         // krever feltet, så vi bærer den ekte verdien (aldri brukt til folding her).
         utleieEnhet: utleieEnhetMap.get(m.vehicleId) ?? null,
@@ -818,6 +823,7 @@ export const rapportRouter = router({
           kommentar: r.kommentar,
           // T.3 rad-status (som timerader).
           radstatus: r.attestertStatus ?? "pending",
+          seddelstatus: s.status,
         })),
       );
 
@@ -1054,7 +1060,8 @@ export const rapportRouter = router({
         prosjektFilter,
         ansattFilter,
         mottaker,
-        valgteKolonner: input.kolonner,
+        // Ordre 11.12: med «Ta med uattesterte» og mottaker intern står «Status» i Detaljer.
+        valgteKolonner: input.kolonner ? kolonnerMedStatus(input.kolonner, mottaker, input.taMedUattesterte === true) : input.kolonner,
         // Bredde-vekt pr. kolonne (flateparitet): PDF importerer bevisst ikke
         // @sitedoc/shared, så den delte bredde-intensjonen sendes inn som data.
         // ORDRE (36): sendes ordrett — vekt 0 = kort kolonne (nowrap), ellers tekst.

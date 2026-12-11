@@ -370,3 +370,32 @@ describe("RETUR 1 (skjerm-branchen) — statuskort og eksportkall", () => {
     expect(h.state.rapportFetch.at(-1)).toMatchObject({ kunEksporterbare: true, taMedUattesterte: true });
   });
 });
+
+describe("Ordre 11.12 — Excel for mottaker intern får «Status» med krysset", () => {
+  const mal = { id: "k1", name: "Kolonnemal", eierId: "u-leder", config: { radTyper: ["timer"], format: "xlsx", mottaker: "intern", kolonner: ["dato", "ansatt", "timer"] } };
+
+  it("🔴 med krysset: malens kolonner + «Status»", async () => {
+    h.state.maler = [mal];
+    h.state.detaljSvar = { ...h.tomDetalj, timerader: [EN_RAD] };
+    render(<TimerRapportSide />);
+    fireEvent.click(screen.getByLabelText(MENY_KRYSS));
+    åpneMeny();
+    fireEvent.click(screen.getByText((tekst) => tekst.startsWith("Kolonnemal")));
+    fireEvent.click(screen.getByText("firma.timer.rapport.eksport.excel"));
+    await waitFor(() => expect(h.eksport.xlsx).toHaveBeenCalledTimes(1));
+    const opts = (h.eksport.xlsx.mock.calls[0] as unknown[])[3] as { valgteKolonner?: string[] };
+    expect(opts.valgteKolonner).toEqual(["dato", "ansatt", "timer", "status"]);
+  });
+
+  it("uten krysset: malens kolonner som før", async () => {
+    h.state.maler = [mal];
+    h.state.detaljSvar = { ...h.tomDetalj, timerader: [{ ...EN_RAD, radstatus: "attestert" }] };
+    render(<TimerRapportSide />);
+    åpneMeny();
+    fireEvent.click(screen.getByText((tekst) => tekst.startsWith("Kolonnemal")));
+    fireEvent.click(screen.getByText("firma.timer.rapport.eksport.excel"));
+    await waitFor(() => expect(h.eksport.xlsx).toHaveBeenCalledTimes(1));
+    const opts = (h.eksport.xlsx.mock.calls[0] as unknown[])[3] as { valgteKolonner?: string[] };
+    expect(opts.valgteKolonner).toEqual(["dato", "ansatt", "timer"]);
+  });
+});

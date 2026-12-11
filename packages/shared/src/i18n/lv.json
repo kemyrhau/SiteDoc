@@ -2684,6 +2684,7 @@
   "firma.timer.rapport.detaljer.ingenRader": "Nav detalizētu rindu atlasītajam periodam un rindu veidiem.",
   "firma.timer.rapport.detaljer.radtelling": "{{count}} rindas",
   "firma.timer.rapport.detaljer.subtotal": "Summa {{navn}}",
+  "firma.timer.rapport.detaljer.heravIkkeAttestert": "no kuriem nav apstiprināts {{timer}} h",
   "firma.timer.rapport.detaljer.grandTotal": "Kopsumma",
   "firma.timer.rapport.eksport.knapp": "Eksportēt",
   "firma.timer.rapport.eksport.csv": "CSV (.csv)",

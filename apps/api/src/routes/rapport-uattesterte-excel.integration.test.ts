@@ -176,3 +176,20 @@ describe("RETUR 2 (skjerm = eksport): «Sist registrert» følger krysset", () =
     }
   });
 });
+
+describe("Ordre 11.12: detaljEksport bærer sedelens status, så rapporten viser «Sendt»/«Utkast»", () => {
+  it("🔴 timeradene har seddelstatus fra sedelen, og raden viser den når den venter", async () => {
+    const detalj = await rapport().detaljEksport({ ...periode, taMedUattesterte: true });
+    const pr = new Map(detalj.timerader.map((r) => [r.dato, r.seddelstatus]));
+    expect([...pr.entries()].sort()).toEqual([
+      [DAGER[0], "sent"],
+      [DAGER[1], "sent"],
+      [DAGER[2], "draft"],
+      [DAGER[3], "sent"],
+    ]);
+    // Maskinen i seed-en har ingen timerad-kobling → løs linje, samme sedelstatus.
+    expect(detalj.maskinUtenTimerad.map((m) => m.seddelstatus)).toEqual(["sent"]);
+    const rader = byggDetaljRader(detalj, ALLE_RADTYPER);
+    expect(rader.filter((r) => r.type === "timer").map((r) => r.status).sort()).toEqual(["draft", "sent", "sent", "sent"]);
+  });
+});
