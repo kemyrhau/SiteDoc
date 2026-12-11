@@ -2,7 +2,7 @@
 /* eslint-disable i18next/no-literal-string -- utviklerverktøy som aldri bygges inn i prod; faste norske strenger etter ordre 2026-11-27 pkt 5 */
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Markering } from "./Markering";
 import { FARGER, TegneLag, useTegning, VERKTØY, type Farge, type Verktøy } from "./Tegning";
@@ -31,6 +31,22 @@ export const START_TEKST = "Åpne stegets startside";
  */
 
 const HØYDE_ÅPEN = 260;
+/**
+ * Ekstra høyde mens «Sjekk nå»-boksen vises (60 px boks + 8 px luft over). Runde 58, Kenneth 2026-12-11:
+ * «radene er minimert slik at jeg ikke kan klikke inn i tekstboks når agenten melder Sjekk nå» — målt
+ * i lokaltest: boksen tok høyden fra feltene, merknad og forbedring var 10 px. Panelet vokser med
+ * boksen, så steget har samme plass som uten den.
+ */
+export const HØYDE_SJEKK = 68;
+/**
+ * Merknadsraden: full panelbredde, minst tre linjer (70 px) + 8 px luft. Kenneth 2026-12-11: «når
+ * testagenten har gjort klart et steg for meg å teste, da kan jeg ikke fylle inn avvik. vinduet er så
+ * smalt at jeg ikke ser hva jeg skriver» — målt i lokaltest: 320 px bredt, 41 px høyt (10 px ved
+ * «Sjekk nå»). Panelet vokser med raden, så steget under har samme plass som før.
+ */
+export const HØYDE_MERKNAD = 78;
+/** Merknadsfeltet vokser med teksten opp til så mange px; deretter ruller feltet selv. */
+const MERKNAD_MAKS = 180;
 const HØYDE_MINIMERT = 32;
 // 500 ms: agenten skriver `markering`, venter 2 s og klikker — markeringen skal stå synlig ≥ 1,5 s.
 const POLL_MS = 500;
@@ -189,7 +205,35 @@ export function Testpanel() {
   // Runden har `fane` og nøkkelen i denne fanen mangler eller er en annen.
   const fremmed = !!runde?.fane && runde.fane !== minFane;
   useTittelPrefiks(!!runde?.fane && runde.fane === minFane);
-  const høyde = minimert || fremmed ? HØYDE_MINIMERT : HØYDE_ÅPEN;
+  const steg = runde ? aktivtSteg(runde) : null;
+
+  // Bla i stegene (Kenneth 2026-12-02: «bla frem og tilbake i agentens teststeg for å analysere hva
+  // som skjedde. pil frem og pil tilbake»). Kun visning: ingen POST, status og kladd røres ikke.
+  // `null` = følg aktivt steg som før.
+  const [visNr, setVisNr] = useState<number | null>(null);
+  const rundeId = runde ? `${runde.runde}:${runde.hash}` : null;
+  useEffect(() => setVisNr(null), [rundeId]);
+  const sortert = runde ? [...runde.steg].sort((a, b) => a.nr - b.nr) : [];
+  const visteSteg = visNr === null ? null : (sortert.find((s) => s.nr === visNr && s.nr !== steg?.nr) ?? null);
+
+  // Kontrollpunkt (Kenneth 2026-12-10: «la meg klikke fortsett når jeg fikk se og analysert det jeg
+  // trenger å se»): agenten har satt pause og skrevet «SJEKK: …». Uten «SJEKK:» er pausen som før.
+  const sjekk = sjekkNå(runde);
+  // Merknadsraden vises for det aktive steget (ikke ved bla, ikke når runden er ferdig).
+  const merknadRad = !!steg && !visteSteg;
+  // Merknadsfeltet vokser med teksten (minst tre linjer, maks MERKNAD_MAKS, deretter ruller feltet).
+  const merknadRef = useRef<HTMLTextAreaElement | null>(null);
+  useEffect(() => {
+    const el = merknadRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    // Uten layout (scrollHeight 0) står `rows={3}` alene.
+    if (el.scrollHeight > 0) el.style.height = `${Math.min(el.scrollHeight + 2, MERKNAD_MAKS)}px`;
+  }, [kladd.merknad, merknadRad, minimert]);
+  const høyde =
+    minimert || fremmed
+      ? HØYDE_MINIMERT
+      : HØYDE_ÅPEN + (sjekk ? HØYDE_SJEKK : 0) + (merknadRad ? HØYDE_MERKNAD : 0);
   useEffect(() => {
     const html = document.documentElement;
     html.setAttribute("data-testpanel", "");
@@ -217,16 +261,6 @@ export function Testpanel() {
     };
   }, [panelEl, høyde]);
 
-  const steg = runde ? aktivtSteg(runde) : null;
-
-  // Bla i stegene (Kenneth 2026-12-02: «bla frem og tilbake i agentens teststeg for å analysere hva
-  // som skjedde. pil frem og pil tilbake»). Kun visning: ingen POST, status og kladd røres ikke.
-  // `null` = følg aktivt steg som før.
-  const [visNr, setVisNr] = useState<number | null>(null);
-  const rundeId = runde ? `${runde.runde}:${runde.hash}` : null;
-  useEffect(() => setVisNr(null), [rundeId]);
-  const sortert = runde ? [...runde.steg].sort((a, b) => a.nr - b.nr) : [];
-  const visteSteg = visNr === null ? null : (sortert.find((s) => s.nr === visNr && s.nr !== steg?.nr) ?? null);
   const pos = visteSteg ? sortert.indexOf(visteSteg) : steg ? sortert.indexOf(steg) : sortert.length;
   function gåTil(i: number) {
     const mål = sortert[i];
@@ -314,9 +348,6 @@ export function Testpanel() {
   }
 
   const pause = runde?.pause === true;
-  // Kontrollpunkt (Kenneth 2026-12-10: «la meg klikke fortsett når jeg fikk se og analysert det jeg
-  // trenger å se»): agenten har satt pause og skrevet «SJEKK: …». Uten «SJEKK:» er pausen som før.
-  const sjekk = sjekkNå(runde);
 
   function veksleMinimert() {
     setMinimert((v) => {
@@ -511,6 +542,21 @@ export function Testpanel() {
           </div>
         )}
 
+        {!minimert && merknadRad && (
+          <div className="shrink-0 px-3 pt-2">
+            <textarea
+              ref={merknadRef}
+              aria-label="Merknad"
+              placeholder={vurdering === "avvik" ? "Merknad (påkrevd ved avvik)" : "Merknad"}
+              value={merknad}
+              onChange={(e) => setMerknad(e.target.value)}
+              rows={3}
+              style={{ maxHeight: MERKNAD_MAKS }}
+              className="block w-full resize-none rounded border border-gray-300 px-2 py-1"
+            />
+          </div>
+        )}
+
         {!minimert && (
           <div className="flex min-h-0 flex-1 gap-4 overflow-y-auto p-3">
             {!runde ? (
@@ -625,21 +671,14 @@ export function Testpanel() {
                       </button>
                     ))}
                   </div>
-                  <textarea
-                    aria-label="Merknad"
-                    placeholder={vurdering === "avvik" ? "Merknad (påkrevd ved avvik)" : "Merknad"}
-                    value={merknad}
-                    onChange={(e) => setMerknad(e.target.value)}
-                    rows={2}
-                    className="rounded border border-gray-300 px-2 py-1"
-                  />
+                  {/* Ved «Sjekk nå» (runde 58): tre linjer og shrink-0, så feltet aldri klemmes; steget ruller heller. */}
                   <textarea
                     aria-label="Forbedring"
                     placeholder="Forbedring (valgfri)"
                     value={forbedring}
                     onChange={(e) => setForbedring(e.target.value)}
-                    rows={2}
-                    className="rounded border border-gray-300 px-2 py-1"
+                    rows={sjekk ? 3 : 2}
+                    className={`rounded border border-gray-300 px-2 py-1${sjekk ? " shrink-0" : ""}`}
                   />
                   <div className="flex items-start gap-2">
                     <button
