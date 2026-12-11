@@ -2684,8 +2684,8 @@
   "firma.timer.rapport.detaljer.ingenRader": "Brak wierszy szczegółowych dla wybranego okresu i typów wierszy.",
   "firma.timer.rapport.detaljer.radtelling": "{{count}} wierszy",
   "firma.timer.rapport.detaljer.subtotal": "Suma {{navn}}",
-  "firma.timer.rapport.ekstern.uattesterteUte": "Okres ma {{timer}} h, które nie zostały zatwierdzone. Nie są one uwzględniane w eksporcie do klienta.",
-  "firma.timer.rapport.ekstern.merkedeUte": "Okres ma {{timer}} h, które nie zostały zatwierdzone. Wiersze ze znaczkiem są tutaj pokazane, ale nie są uwzględniane w eksporcie do klienta.",
+  "firma.timer.rapport.ekstern.uattesterteUte": "Eksport do klienta obejmuje {{attestert}} h zatwierdzony. {{timer}} h nie jest zatwierdzony i nie jest uwzględniony.",
+  "firma.timer.rapport.ekstern.merkedeUte": "Eksport do klienta obejmuje {{attestert}} h zatwierdzony. {{timer}} godz. nie został zatwierdzony. Zaznaczone wiersze są tutaj pokazane, ale nie są uwzględnione.",
   "firma.timer.rapport.eksport.tomtUtvalgEkstern": "Brak pliku: godziny w danym okresie nie zostały zatwierdzone. Klient otrzymuje tylko zatwierdzone godziny.",
   "firma.timer.rapport.hjelp.ekstern": "{{ekstern}}: Eksport do klienta zawiera tylko zatwierdzone godziny, także po zaznaczeniu „{{valg}}”. Jeżeli w danym okresie znajdują się niezatwierdzone godziny, zostanie to pokazane nad tabelą oraz w menu Eksportuj.",
   "firma.timer.rapport.detaljer.heravIkkeAttestert": "w tym niezatwierdzone {{timer}} godz",
@@ -6467,5 +6467,10 @@
   "firma.timer.rapport.poster.telling": "{{count}} wpisów",
   "firma.timer.rapport.poster.statusAndel": "{{status}} {{timer}} godz",
   "firma.timer.rapport.poster.statusBlandet": "{{status}} +",
-  "firma.timer.rapport.hjelp.poster": "Szczegóły pokazują jeden wpis na pracownika, dzień, projekt i stanowisko. Maszyny to podlinie bez daty. Wybór kolumny steruje kolumnami tekstowymi. Godziny według rodzaju wynagrodzenia, godziny pracy maszyny, dodatki i wydatki są zawsze pokazane. Jeśli linie we wpisie mają różne statusy, na plakietce zostanie wyświetlony najniższy stan ze «+», a po najechaniu na nią kursorem pojawi się podział. Plik Excel najpierw pobiera arkusz „Wpisy”. Arkusze po nim i plik CSV nadal mają po jednym rzędzie w każdej linii. Dla klienta ({{ekstern}}) kolumny są stałe, tak jak w podstawie faktury."
+  "firma.timer.rapport.hjelp.poster": "Szczegóły pokazują jeden wpis na pracownika, dzień, projekt i stanowisko. Maszyny to podlinie bez daty. Wybór kolumny steruje kolumnami tekstowymi. Godziny według rodzaju wynagrodzenia, godziny pracy maszyny, dodatki i wydatki są zawsze pokazane. Jeśli linie we wpisie mają różne statusy, na plakietce zostanie wyświetlony najniższy stan ze «+», a po najechaniu na nią kursorem pojawi się podział. Plik Excel najpierw pobiera arkusz „Wpisy”. Arkusze po nim i plik CSV nadal mają po jednym rzędzie w każdej linii. Dla klienta ({{ekstern}}) kolumny są stałe, tak jak w podstawie faktury.",
+  "firma.timer.rapport.eksport.sperre.ekstern": "Brak pliku: klient otrzymuje tylko zatwierdzone godziny, a okres nie ma żadnych. Zatwierdź karty czasu pracy lub wybierz opcję Wewnętrzne.",
+  "firma.timer.rapport.eksport.sperre.ikkeAttestert": "Brak pliku: okres nie ma zatwierdzonych godzin. Zatwierdź karty czasu pracy lub zaznacz «{{valg}}» w wierszu filtra.",
+  "firma.timer.rapport.eksport.sperre.radtyper": "Brak pliku: szablon zawiera tylko {{radtyper}}, a okres nie zawiera takich wierszy. Wybierz więcej typów wierszy w obszarze Edytuj.",
+  "firma.timer.rapport.eksport.sperre.ingenTimer": "Brak pliku: brak godzin w okresie z tym wyborem.",
+  "firma.timer.rapport.eksport.sperre.laster": "Brak pliku: raport jest nadal ładowany. Spróbuj ponownie za chwilę."
 }

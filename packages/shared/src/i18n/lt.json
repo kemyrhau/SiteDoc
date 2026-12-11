@@ -2684,8 +2684,8 @@
   "firma.timer.rapport.detaljer.ingenRader": "Nėra pasirinkto laikotarpio ir eilučių tipų išsamios informacijos eilučių.",
   "firma.timer.rapport.detaljer.radtelling": "{{count}} eilučių",
   "firma.timer.rapport.detaljer.subtotal": "Suma {{navn}}",
-  "firma.timer.rapport.ekstern.uattesterteUte": "Laikotarpis turi {{timer}} val., kurie nepatvirtinti. Jie neįtraukiami į eksportą klientui.",
-  "firma.timer.rapport.ekstern.merkedeUte": "Laikotarpis turi {{timer}} val., kurie nepatvirtinti. Čia rodomos eilutės su ženkleliu, bet neįtraukiamos į eksportavimą klientui.",
+  "firma.timer.rapport.ekstern.uattesterteUte": "Eksportas klientui apima {{attestert}} val. patvirtintą. {{timer}} val. nepatvirtintas ir neįtrauktas.",
+  "firma.timer.rapport.ekstern.merkedeUte": "Eksportas klientui apima {{attestert}} val. patvirtintą. {{timer}} val. nepatvirtinta. Pažymėtos eilutės rodomos čia, bet neįtrauktos.",
   "firma.timer.rapport.eksport.tomtUtvalgEkstern": "Nėra failo: laikotarpio valandos nėra patvirtintos. Klientas gauna tik patvirtintas valandas.",
   "firma.timer.rapport.hjelp.ekstern": "{{ekstern}}: eksportuojant klientui pateikiamos tik patvirtintos valandos, taip pat kai pažymėta „{{valg}}“. Jei laikotarpis turi nepatvirtintų valandų, tai rodoma virš lentelės ir meniu Eksportuoti.",
   "firma.timer.rapport.detaljer.heravIkkeAttestert": "iš kurių nepatvirtinta {{timer}} val",
@@ -6467,5 +6467,10 @@
   "firma.timer.rapport.poster.telling": "{{count}} įrašų",
   "firma.timer.rapport.poster.statusAndel": "{{status}} {{timer}} val",
   "firma.timer.rapport.poster.statusBlandet": "{{status}} +",
-  "firma.timer.rapport.hjelp.poster": "Išsami informacija rodo vieną įrašą vienam darbuotojui, dienai, projektui ir darbui. Mašinos yra antrinės eilutės be datos. Stulpelių pasirinkimas valdo teksto stulpelius. Visada rodomos valandos pagal darbo užmokesčio rūšį, mašinų valandos, pašalpos ir išlaidos. Jei įrašo eilutės turi skirtingą būseną, ženklelis rodo žemiausią su „+“, o suskirstymas rodomas užvedus pelės žymeklį virš jo. „Excel“ failas pirmiausia gauna lapą „Įrašai“. Lapuose po jo ir CSV vis tiek yra viena eilutė eilutėje. Klientui ({{ekstern}}) stulpeliai yra fiksuoti, kaip ir sąskaitos faktūros pagrindu."
+  "firma.timer.rapport.hjelp.poster": "Išsami informacija rodo vieną įrašą vienam darbuotojui, dienai, projektui ir darbui. Mašinos yra antrinės eilutės be datos. Stulpelių pasirinkimas valdo teksto stulpelius. Visada rodomos valandos pagal darbo užmokesčio rūšį, mašinų valandos, pašalpos ir išlaidos. Jei įrašo eilutės turi skirtingą būseną, ženklelis rodo žemiausią su „+“, o suskirstymas rodomas užvedus pelės žymeklį virš jo. „Excel“ failas pirmiausia gauna lapą „Įrašai“. Lapuose po jo ir CSV vis tiek yra viena eilutė eilutėje. Klientui ({{ekstern}}) stulpeliai yra fiksuoti, kaip ir sąskaitos faktūros pagrindu.",
+  "firma.timer.rapport.eksport.sperre.ekstern": "Nėra failo: klientas gauna tik patvirtintas valandas, o laikotarpis neturi jokio. Patvirtinkite darbo laiko apskaitos žiniaraščius arba pasirinkite Vidinis.",
+  "firma.timer.rapport.eksport.sperre.ikkeAttestert": "Nėra failo: laikotarpis neturi patvirtintų valandų. Patvirtinkite darbo laiko apskaitos žiniaraščius arba filtro eilutėje pažymėkite „{{valg}}“.",
+  "firma.timer.rapport.eksport.sperre.radtyper": "Nėra failo: šablone yra tik {{radtyper}}, o taške tokių eilučių nėra. Skiltyje Redaguoti pasirinkite daugiau eilučių tipų.",
+  "firma.timer.rapport.eksport.sperre.ingenTimer": "Nėra failo: su šiuo pasirinkimu laikotarpiu nėra valandų.",
+  "firma.timer.rapport.eksport.sperre.laster": "Nėra failo: ataskaita vis dar įkeliama. Po akimirkos bandykite dar kartą."
 }

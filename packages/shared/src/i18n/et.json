@@ -2684,8 +2684,8 @@
   "firma.timer.rapport.detaljer.ingenRader": "Valitud perioodi ja reatüüpide kohta pole üksikasju ridu.",
   "firma.timer.rapport.detaljer.radtelling": "{{count}} rida",
   "firma.timer.rapport.detaljer.subtotal": "Summa {{navn}}",
-  "firma.timer.rapport.ekstern.uattesterteUte": "Perioodil on {{timer}} h, mis pole kinnitatud. Need ei sisaldu kliendile eksporditavas koguses.",
-  "firma.timer.rapport.ekstern.merkedeUte": "Perioodil on {{timer}} h, mis pole kinnitatud. Märgiga read kuvatakse siin, kuid neid ei arvestata kliendile eksportimisel.",
+  "firma.timer.rapport.ekstern.uattesterteUte": "Kliendile eksportimine sisaldab {{attestert}} h kinnitatud. {{timer}} h pole heaks kiidetud ega kaasatud.",
+  "firma.timer.rapport.ekstern.merkedeUte": "Kliendile eksportimine sisaldab {{attestert}} h kinnitatud. {{timer}} h pole kinnitatud. Märgistatud read on siin kuvatud, kuid ei ole kaasatud.",
   "firma.timer.rapport.eksport.tomtUtvalgEkstern": "Faili pole: perioodi tunnid ei ole kinnitatud. Klient saab ainult kinnitatud tööajad.",
   "firma.timer.rapport.hjelp.ekstern": "{{ekstern}}: Kliendile eksportimine sisaldab ainult kinnitatud lahtiolekuaegu, seda ka siis, kui \"{{valg}}\" on märgitud. Kui perioodis on tunde, mis pole kinnitatud, kuvatakse see tabeli kohal ja menüüs Eksport.",
   "firma.timer.rapport.detaljer.heravIkkeAttestert": "millest kinnitamata {{timer}} h",
@@ -6467,5 +6467,10 @@
   "firma.timer.rapport.poster.telling": "{{count}} kirjet",
   "firma.timer.rapport.poster.statusAndel": "{{status}} {{timer}} h",
   "firma.timer.rapport.poster.statusBlandet": "{{status}} +",
-  "firma.timer.rapport.hjelp.poster": "Üksikasjad näitavad ühte kirjet töötaja, päeva, projekti ja töö kohta. Masinad on alamliinid ilma kuupäevata. Veeru valik juhib tekstiveerge. Alati näidatakse tunnid palgaliigi kaupa, masinatunnid, hüvitised ja kulud. Kui kirje ridadel on erinev olek, näitab märk madalaimat plussmärgiga «+» ja jaotus kuvatakse, kui hõljutate selle kohal. Exceli fail saab esimesena lehe «Kirjed». Sellele järgnevatel lehtedel ja CSV-l on ikka üks rida rea ​​kohta. Kliendi ({{ekstern}}) jaoks on veerud fikseeritud, nagu arve alusel."
+  "firma.timer.rapport.hjelp.poster": "Üksikasjad näitavad ühte kirjet töötaja, päeva, projekti ja töö kohta. Masinad on alamliinid ilma kuupäevata. Veeru valik juhib tekstiveerge. Alati näidatakse tunnid palgaliigi kaupa, masinatunnid, hüvitised ja kulud. Kui kirje ridadel on erinev olek, näitab märk madalaimat plussmärgiga «+» ja jaotus kuvatakse, kui hõljutate selle kohal. Exceli fail saab esimesena lehe «Kirjed». Sellele järgnevatel lehtedel ja CSV-l on ikka üks rida rea ​​kohta. Kliendi ({{ekstern}}) jaoks on veerud fikseeritud, nagu arve alusel.",
+  "firma.timer.rapport.eksport.sperre.ekstern": "Faili pole: klient saab ainult heakskiidetud tunnid ja perioodil pole ühtegi. Kinnitage ajatabelid või valige Sisemine.",
+  "firma.timer.rapport.eksport.sperre.ikkeAttestert": "Faili pole: perioodil pole kinnitatud tunde. Kinnitage ajatabelid või märkige filtrireal linnuke «{{valg}}».",
+  "firma.timer.rapport.eksport.sperre.radtyper": "Faili pole: mall sisaldab ainult {{radtyper}} ja punktis selliseid ridu pole. Valige jaotises Redigeerimine rohkem reatüüpe.",
+  "firma.timer.rapport.eksport.sperre.ingenTimer": "Faili pole: selle valikuga perioodil pole tunde.",
+  "firma.timer.rapport.eksport.sperre.laster": "Faili pole: aruannet laaditakse endiselt. Proovige hetke pärast uuesti."
 }

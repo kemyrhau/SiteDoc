@@ -2684,8 +2684,8 @@
   "firma.timer.rapport.detaljer.ingenRader": "No detail rows for the selected period and row types.",
   "firma.timer.rapport.detaljer.radtelling": "{{count}} rows",
   "firma.timer.rapport.detaljer.subtotal": "Sum {{navn}}",
-  "firma.timer.rapport.ekstern.uattesterteUte": "The period has {{timer}} h that are not approved. They are not included in the export to the customer.",
-  "firma.timer.rapport.ekstern.merkedeUte": "The period has {{timer}} h that are not approved. Rows with a badge are shown here but are not included in the export to the customer.",
+  "firma.timer.rapport.ekstern.uattesterteUte": "The export to the customer includes {{attestert}} h approved. {{timer}} h is not approved and is not included.",
+  "firma.timer.rapport.ekstern.merkedeUte": "The export to the customer includes {{attestert}} h approved. {{timer}} h is not approved. The marked rows are shown here, but are not included.",
   "firma.timer.rapport.eksport.tomtUtvalgEkstern": "No file: the hours in the period are not approved. The customer only gets approved hours.",
   "firma.timer.rapport.hjelp.ekstern": "{{ekstern}}: The export to the customer contains only approved hours, also when “{{valg}}” is checked. If the period has hours that are not approved, this is shown above the table and in the Export menu.",
   "firma.timer.rapport.detaljer.heravIkkeAttestert": "of which not approved {{timer}} h",
@@ -6467,5 +6467,10 @@
   "firma.timer.rapport.poster.telling": "{{count}} entries",
   "firma.timer.rapport.poster.statusAndel": "{{status}} {{timer}} h",
   "firma.timer.rapport.poster.statusBlandet": "{{status}} +",
-  "firma.timer.rapport.hjelp.poster": "Details show one entry per employee, day, project and job. Machines are sub-lines without a date. The column selection controls the text columns. Hours per wage type, machine hours, allowances and expenses are always shown. If the lines in an entry have different statuses, the badge shows the lowest with «+», and the breakdown appears when you hover over it. The Excel file gets the «Entries» sheet first. The sheets after it and CSV still have one row per line. For the customer ({{ekstern}}), the columns are fixed, as in the invoice basis."
+  "firma.timer.rapport.hjelp.poster": "Details show one entry per employee, day, project and job. Machines are sub-lines without a date. The column selection controls the text columns. Hours per wage type, machine hours, allowances and expenses are always shown. If the lines in an entry have different statuses, the badge shows the lowest with «+», and the breakdown appears when you hover over it. The Excel file gets the «Entries» sheet first. The sheets after it and CSV still have one row per line. For the customer ({{ekstern}}), the columns are fixed, as in the invoice basis.",
+  "firma.timer.rapport.eksport.sperre.ekstern": "No file: the customer only gets approved hours, and the period has none. Approve the timesheets, or choose Internal.",
+  "firma.timer.rapport.eksport.sperre.ikkeAttestert": "No file: the period has no approved hours. Approve the timesheets, or tick «{{valg}}» in the filter row.",
+  "firma.timer.rapport.eksport.sperre.radtyper": "No file: the template only includes {{radtyper}}, and the period has no such rows. Choose more row types under Edit.",
+  "firma.timer.rapport.eksport.sperre.ingenTimer": "No file: no hours in the period with this selection.",
+  "firma.timer.rapport.eksport.sperre.laster": "No file: the report is still loading. Try again in a moment."
 }

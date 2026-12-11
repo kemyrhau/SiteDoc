@@ -2684,8 +2684,8 @@
   "firma.timer.rapport.detaljer.ingenRader": "Nu există rânduri detaliate pentru perioada și tipurile de rând selectate.",
   "firma.timer.rapport.detaljer.radtelling": "{{count}} rânduri",
   "firma.timer.rapport.detaljer.subtotal": "Sumă {{navn}}",
-  "firma.timer.rapport.ekstern.uattesterteUte": "Perioada are {{timer}} h care nu sunt aprobate. Nu sunt incluse în exportul către client.",
-  "firma.timer.rapport.ekstern.merkedeUte": "Perioada are {{timer}} h care nu sunt aprobate. Rândurile cu o insignă sunt afișate aici, dar nu sunt incluse în exportul către client.",
+  "firma.timer.rapport.ekstern.uattesterteUte": "Exportul către client include {{attestert}} h aprobat. {{timer}} h nu este aprobat și nu este inclus.",
+  "firma.timer.rapport.ekstern.merkedeUte": "Exportul către client include {{attestert}} h aprobat. {{timer}} h nu este aprobat. Rândurile marcate sunt afișate aici, dar nu sunt incluse.",
   "firma.timer.rapport.eksport.tomtUtvalgEkstern": "Fără dosar: orele din perioada nu sunt aprobate. Clientul primește doar ore aprobate.",
   "firma.timer.rapport.hjelp.ekstern": "{{ekstern}}: exportul către client conține doar ore aprobate, de asemenea, când „{{valg}}” este bifat. Dacă perioada are ore care nu sunt aprobate, acest lucru este afișat deasupra tabelului și în meniul Export.",
   "firma.timer.rapport.detaljer.heravIkkeAttestert": "din care neaprobat {{timer}} h",
@@ -6467,5 +6467,10 @@
   "firma.timer.rapport.poster.telling": "{{count}} intrări",
   "firma.timer.rapport.poster.statusAndel": "{{status}} {{timer}} h",
   "firma.timer.rapport.poster.statusBlandet": "{{status}} +",
-  "firma.timer.rapport.hjelp.poster": "Detaliile arată o intrare per angajat, zi, proiect și loc de muncă. Aparatele sunt sub-linii fără dată. Selecția coloanei controlează coloanele de text. Orele pe tip de salariu, ore de mașină, indemnizații și cheltuieli sunt întotdeauna afișate. Dacă rândurile dintr-o intrare au stări diferite, insigna arată cea mai mică cu „+”, iar defalcarea apare când treceți cu mouse-ul peste el. Fișierul Excel primește mai întâi foaia „Inregistrări”. Foile de după el și CSV au încă un rând pe rând. Pentru client ({{ekstern}}), coloanele sunt fixe, ca în baza facturii."
+  "firma.timer.rapport.hjelp.poster": "Detaliile arată o intrare per angajat, zi, proiect și loc de muncă. Aparatele sunt sub-linii fără dată. Selecția coloanei controlează coloanele de text. Orele pe tip de salariu, ore de mașină, indemnizații și cheltuieli sunt întotdeauna afișate. Dacă rândurile dintr-o intrare au stări diferite, insigna arată cea mai mică cu „+”, iar defalcarea apare când treceți cu mouse-ul peste el. Fișierul Excel primește mai întâi foaia „Inregistrări”. Foile de după el și CSV au încă un rând pe rând. Pentru client ({{ekstern}}), coloanele sunt fixe, ca în baza facturii.",
+  "firma.timer.rapport.eksport.sperre.ekstern": "Fără fișier: clientul primește doar ore aprobate, iar perioada nu are niciuna. Aprobați foile de pontaj sau alegeți Intern.",
+  "firma.timer.rapport.eksport.sperre.ikkeAttestert": "Fără dosar: perioada nu are ore aprobate. Aprobați foile de pontaj sau bifați „{{valg}}” în rândul de filtru.",
+  "firma.timer.rapport.eksport.sperre.radtyper": "Niciun fișier: șablonul include doar {{radtyper}}, iar perioada nu are astfel de rânduri. Alegeți mai multe tipuri de rând sub Editare.",
+  "firma.timer.rapport.eksport.sperre.ingenTimer": "Fără fișier: fără ore în perioada cu această selecție.",
+  "firma.timer.rapport.eksport.sperre.laster": "Niciun fișier: raportul încă se încarcă. Încercați din nou peste un moment."
 }

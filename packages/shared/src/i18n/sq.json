@@ -2684,8 +2684,8 @@
   "firma.timer.rapport.detaljer.ingenRader": "Nuk ka rreshta detajesh për periudhën e zgjedhur dhe llojet e rreshtave.",
   "firma.timer.rapport.detaljer.radtelling": "{{count}} rreshta",
   "firma.timer.rapport.detaljer.subtotal": "Shuma {{navn}}",
-  "firma.timer.rapport.ekstern.uattesterteUte": "Periudha ka {{timer}} orë që nuk janë miratuar. Ato nuk përfshihen në eksportin te klienti.",
-  "firma.timer.rapport.ekstern.merkedeUte": "Periudha ka {{timer}} orë që nuk janë miratuar. Rreshtat me një distinktiv shfaqen këtu, por nuk përfshihen në eksportimin te klienti.",
+  "firma.timer.rapport.ekstern.uattesterteUte": "Eksporti te klienti përfshin {{attestert}} h të miratuar. {{timer}} h nuk është miratuar dhe nuk përfshihet.",
+  "firma.timer.rapport.ekstern.merkedeUte": "Eksporti te klienti përfshin {{attestert}} h të miratuar. {{timer}} h nuk është miratuar. Rreshtat e shënuar shfaqen këtu, por nuk përfshihen.",
   "firma.timer.rapport.eksport.tomtUtvalgEkstern": "Nuk ka dosje: orët në periudhë nuk miratohen. Klienti merr vetëm orë të miratuara.",
   "firma.timer.rapport.hjelp.ekstern": "{{ekstern}}: Eksportimi te klienti përmban vetëm orë të miratuara, gjithashtu kur është e kontrolluar \"{{valg}}\". Nëse periudha ka orë që nuk miratohen, kjo tregohet sipër tabelës dhe në menynë Export.",
   "firma.timer.rapport.detaljer.heravIkkeAttestert": "nga të cilat nuk është miratuar {{timer}} h",
@@ -6467,5 +6467,10 @@
   "firma.timer.rapport.poster.telling": "{{count}} hyrje",
   "firma.timer.rapport.poster.statusAndel": "{{status}} {{timer}} h",
   "firma.timer.rapport.poster.statusBlandet": "{{status}} +",
-  "firma.timer.rapport.hjelp.poster": "Detajet tregojnë një hyrje për punonjës, ditë, projekt dhe punë. Makinat janë nënlinja pa datë. Zgjedhja e kolonës kontrollon kolonat e tekstit. Orët për lloj pagash, orët e makinerive, shtesat dhe shpenzimet tregohen gjithmonë. Nëse rreshtat në një hyrje kanë statuse të ndryshme, distinktivi tregon më të ulëtin me «+», dhe ndarja shfaqet kur kaloni pezull mbi të. Skedari Excel merr fillimisht fletën \"Hyrje\". Fletët pas saj dhe CSV kanë ende një rresht për rresht. Për klientin ({{ekstern}}), kolonat janë fikse, si në bazën e faturës."
+  "firma.timer.rapport.hjelp.poster": "Detajet tregojnë një hyrje për punonjës, ditë, projekt dhe punë. Makinat janë nënlinja pa datë. Zgjedhja e kolonës kontrollon kolonat e tekstit. Orët për lloj pagash, orët e makinerive, shtesat dhe shpenzimet tregohen gjithmonë. Nëse rreshtat në një hyrje kanë statuse të ndryshme, distinktivi tregon më të ulëtin me «+», dhe ndarja shfaqet kur kaloni pezull mbi të. Skedari Excel merr fillimisht fletën \"Hyrje\". Fletët pas saj dhe CSV kanë ende një rresht për rresht. Për klientin ({{ekstern}}), kolonat janë fikse, si në bazën e faturës.",
+  "firma.timer.rapport.eksport.sperre.ekstern": "Pa skedar: klienti merr vetëm orë të miratuara, dhe periudha nuk ka asnjë. Miratoni fletët kohore ose zgjidhni të brendshme.",
+  "firma.timer.rapport.eksport.sperre.ikkeAttestert": "Nuk ka dosje: periudha nuk ka orë të miratuara. Miratoni fletët kohore ose shënoni «{{valg}}» në rreshtin e filtrit.",
+  "firma.timer.rapport.eksport.sperre.radtyper": "Asnjë skedar: shablloni përfshin vetëm {{radtyper}} dhe pika nuk ka rreshta të tillë. Zgjidhni më shumë lloje rreshtash nën Redakto.",
+  "firma.timer.rapport.eksport.sperre.ingenTimer": "Pa skedar: nuk ka orë në periudhën me këtë përzgjedhje.",
+  "firma.timer.rapport.eksport.sperre.laster": "Nuk ka skedar: raporti është ende duke u ngarkuar. Provo sërish pas një momenti."
 }

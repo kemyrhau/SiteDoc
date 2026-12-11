@@ -2684,8 +2684,8 @@
   "firma.timer.rapport.detaljer.ingenRader": "Aucune ligne de détail pour la période et les types de lignes sélectionnés.",
   "firma.timer.rapport.detaljer.radtelling": "{{count}} lignes",
   "firma.timer.rapport.detaljer.subtotal": "Somme {{navn}}",
-  "firma.timer.rapport.ekstern.uattesterteUte": "La période comporte {{timer}} h qui ne sont pas approuvées. Ils ne sont pas inclus dans l'export vers le client.",
-  "firma.timer.rapport.ekstern.merkedeUte": "La période comporte {{timer}} h qui ne sont pas approuvées. Les lignes avec un badge sont affichées ici mais ne sont pas incluses dans l'export vers le client.",
+  "firma.timer.rapport.ekstern.uattesterteUte": "L'exportation vers le client comprend {{attestert}} h approuvés. {{timer}} h n'est pas approuvé et n'est pas inclus.",
+  "firma.timer.rapport.ekstern.merkedeUte": "L'exportation vers le client comprend {{attestert}} h approuvés. {{timer}} h n'est pas approuvé. Les lignes marquées sont affichées ici, mais ne sont pas incluses.",
   "firma.timer.rapport.eksport.tomtUtvalgEkstern": "Pas de dossier : les heures de la période ne sont pas validées. Le client ne reçoit que les heures approuvées.",
   "firma.timer.rapport.hjelp.ekstern": "{{ekstern}} : L'export vers le client ne contient que les heures approuvées, également lorsque « {{valg}} » est coché. Si la période comporte des heures qui ne sont pas approuvées, cela est affiché au-dessus du tableau et dans le menu Exporter.",
   "firma.timer.rapport.detaljer.heravIkkeAttestert": "dont non approuvé {{timer}} h",
@@ -6467,5 +6467,10 @@
   "firma.timer.rapport.poster.telling": "{{count}} entrées",
   "firma.timer.rapport.poster.statusAndel": "{{status}} {{timer}} h",
   "firma.timer.rapport.poster.statusBlandet": "{{status}} +",
-  "firma.timer.rapport.hjelp.poster": "Les détails montrent une entrée par employé, jour, projet et emploi. Les machines sont des sous-lignes sans date. La sélection de colonnes contrôle les colonnes de texte. Les heures par rubrique, les heures machine, les indemnités et les dépenses sont toujours indiquées. Si les lignes d'une entrée ont des statuts différents, le badge affiche le plus bas avec «+», et le décompte apparaît au survol. Le fichier Excel reçoit en premier la feuille « Entrées ». Les feuilles qui suivent et CSV ont toujours une ligne par ligne. Pour le client ({{ekstern}}), les colonnes sont fixes, comme dans la base de facturation."
+  "firma.timer.rapport.hjelp.poster": "Les détails montrent une entrée par employé, jour, projet et emploi. Les machines sont des sous-lignes sans date. La sélection de colonnes contrôle les colonnes de texte. Les heures par rubrique, les heures machine, les indemnités et les dépenses sont toujours indiquées. Si les lignes d'une entrée ont des statuts différents, le badge affiche le plus bas avec «+», et le décompte apparaît au survol. Le fichier Excel reçoit en premier la feuille « Entrées ». Les feuilles qui suivent et CSV ont toujours une ligne par ligne. Pour le client ({{ekstern}}), les colonnes sont fixes, comme dans la base de facturation.",
+  "firma.timer.rapport.eksport.sperre.ekstern": "Pas de dossier : le client n'obtient que des heures validées, et la période n'en a pas. Approuvez les feuilles de temps ou choisissez Interne.",
+  "firma.timer.rapport.eksport.sperre.ikkeAttestert": "Pas de dossier : la période ne comporte pas d'heures agréées. Approuvez les feuilles de temps ou cochez « {{valg}} » dans la ligne de filtre.",
+  "firma.timer.rapport.eksport.sperre.radtyper": "Aucun fichier : le modèle inclut uniquement {{radtyper}} et la période ne comporte aucune ligne de ce type. Choisissez plus de types de lignes sous Modifier.",
+  "firma.timer.rapport.eksport.sperre.ingenTimer": "Aucun dossier : aucune heure dans la période avec cette sélection.",
+  "firma.timer.rapport.eksport.sperre.laster": "Aucun fichier : le rapport est toujours en cours de chargement. Réessayez dans un instant."
 }

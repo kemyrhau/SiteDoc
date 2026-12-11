@@ -2684,8 +2684,8 @@
   "firma.timer.rapport.detaljer.ingenRader": "Ingen detaljrader for valgt periode og radvalg.",
   "firma.timer.rapport.detaljer.radtelling": "{{count}} rader",
   "firma.timer.rapport.detaljer.subtotal": "Sum {{navn}}",
-  "firma.timer.rapport.ekstern.uattesterteUte": "Perioden har {{timer}} t som ikke er attestert. De er ikke med i eksporten til kunden.",
-  "firma.timer.rapport.ekstern.merkedeUte": "Perioden har {{timer}} t som ikke er attestert. Radene med merke vises her, men er ikke med i eksporten til kunden.",
+  "firma.timer.rapport.ekstern.uattesterteUte": "Eksporten til kunden tar med {{attestert}} t attestert. {{timer}} t er ikke attestert og kommer ikke med.",
+  "firma.timer.rapport.ekstern.merkedeUte": "Eksporten til kunden tar med {{attestert}} t attestert. {{timer}} t er ikke attestert. Radene med merke vises her, men kommer ikke med.",
   "firma.timer.rapport.eksport.tomtUtvalgEkstern": "Ingen fil: timene i perioden er ikke attestert. Kunden får bare attesterte timer.",
   "firma.timer.rapport.hjelp.ekstern": "{{ekstern}}: Eksporten til kunden har bare attesterte timer, også når «{{valg}}» er krysset av. Har perioden timer som ikke er attestert, står det over tabellen og i Eksporter-menyen.",
   "firma.timer.rapport.detaljer.heravIkkeAttestert": "herav ikke attestert {{timer}} t",
@@ -6467,5 +6467,10 @@
   "firma.timer.rapport.poster.telling": "{{count}} poster",
   "firma.timer.rapport.poster.statusAndel": "{{status}} {{timer}} t",
   "firma.timer.rapport.poster.statusBlandet": "{{status}} +",
-  "firma.timer.rapport.hjelp.poster": "Detaljer viser én post per ansatt, dag, prosjekt og jobb. Maskiner står som underlinjer uten dato. Kolonnevalget styrer tekstkolonnene. Timer per lønnsart, maskintimer, tillegg og utlegg står alltid. Har linjene i en post ulik status, viser merket den laveste med «+», og fordelingen vises når du holder musen over. Excel-fila får arket «Poster» først. Arkene etter og CSV har fortsatt én rad per linje. Til kunden ({{ekstern}}) er kolonnene faste, som i fakturagrunnlaget."
+  "firma.timer.rapport.hjelp.poster": "Detaljer viser én post per ansatt, dag, prosjekt og jobb. Maskiner står som underlinjer uten dato. Kolonnevalget styrer tekstkolonnene. Timer per lønnsart, maskintimer, tillegg og utlegg står alltid. Har linjene i en post ulik status, viser merket den laveste med «+», og fordelingen vises når du holder musen over. Excel-fila får arket «Poster» først. Arkene etter og CSV har fortsatt én rad per linje. Til kunden ({{ekstern}}) er kolonnene faste, som i fakturagrunnlaget.",
+  "firma.timer.rapport.eksport.sperre.ekstern": "Ingen fil: kunden får bare attesterte timer, og perioden har ingen. Attester sedlene, eller velg Intern.",
+  "firma.timer.rapport.eksport.sperre.ikkeAttestert": "Ingen fil: perioden har ingen attesterte timer. Attester sedlene, eller kryss av «{{valg}}» i filterraden.",
+  "firma.timer.rapport.eksport.sperre.radtyper": "Ingen fil: malen tar bare med {{radtyper}}, og perioden har ingen slike rader. Velg flere radtyper under Rediger.",
+  "firma.timer.rapport.eksport.sperre.ingenTimer": "Ingen fil: ingen timer i perioden med dette utvalget.",
+  "firma.timer.rapport.eksport.sperre.laster": "Ingen fil: rapporten laster fortsatt. Prøv igjen om et øyeblikk."
 }
