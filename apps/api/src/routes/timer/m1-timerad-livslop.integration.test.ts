@@ -6,6 +6,7 @@ import { prismaMaskin } from "@sitedoc/db-maskin";
 import { prismaVarelager } from "@sitedoc/db-varelager";
 import { foreslaOvertidSplitt, vurderOvertidSplitt } from "@sitedoc/shared";
 import { dagsseddelRouter } from "./dagsseddel";
+import { hverdag } from "../../test-harness/hverdag";
 
 /**
  * M1 TIMERAD-LIVSLØP — MÅLING, INGEN RETTING (ordre 2026-11-26, rapport
@@ -105,9 +106,13 @@ async function seed() {
 }
 
 let datoTeller = 0;
-/** Unik dato pr. test innen siste 30 dager (aldersgrensen og telefonens slettevindu). */
+/**
+ * Unik HVERDAG pr. test innen siste 30 dager (aldersgrensen og telefonens slettevindu). Ordre
+ * 2026-12-11: datoen gled med kalenderen og havnet i helga, der hele dagen er overtid etter
+ * helg-normen (`4e1b320d`) — «14–16 når 7,5 t passeres kl. 15» ble rød. Åtte kall ≈ 12 dager tilbake.
+ */
 function nyDato(): string {
-  return new Date(Date.now() - (2 + datoTeller++) * 86_400_000).toISOString().slice(0, 10);
+  return hverdag(-2, datoTeller++);
 }
 
 /** Dagen med jobb 1 (kort k1) 07:00–15:00, 30 min pause = 7,5 t — Kenneths UNN-rad. */
