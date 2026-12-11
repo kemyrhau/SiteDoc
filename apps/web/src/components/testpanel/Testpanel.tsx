@@ -2,11 +2,20 @@
 /* eslint-disable i18next/no-literal-string -- utviklerverktøy som aldri bygges inn i prod; faste norske strenger etter ordre 2026-11-27 pkt 5 */
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Markering } from "./Markering";
 import { FARGER, TegneLag, useTegning, VERKTØY, type Farge, type Verktøy } from "./Tegning";
-import { aktivtSteg, kanNeste, type Post, type Runde, type Steg, type Vurdering } from "./schema";
+import {
+  aktivtKontrollpunkt,
+  aktivtSteg,
+  kanNeste,
+  sjekkNå,
+  type Post,
+  type Runde,
+  type Steg,
+  type Vurdering,
+} from "./schema";
 import { useVert } from "./Vert";
 
 /**
@@ -22,6 +31,25 @@ export const START_TEKST = "Åpne stegets startside";
  */
 
 const HØYDE_ÅPEN = 260;
+/**
+ * Ekstra høyde mens «Sjekk nå»-boksen vises (60 px boks + 8 px luft over). Runde 58, Kenneth 2026-12-11:
+ * «radene er minimert slik at jeg ikke kan klikke inn i tekstboks når agenten melder Sjekk nå» — målt
+ * i lokaltest: boksen tok høyden fra feltene, merknad og forbedring var 10 px. Panelet vokser med
+ * boksen, så steget har samme plass som uten den.
+ */
+export const HØYDE_SJEKK = 68;
+/**
+ * Feltraden (Merknad + Forbedring under hverandre, full panelbredde, to linjer hver). Kenneth 2026-12-11:
+ * «vinduet er så smalt at jeg ikke ser hva jeg skriver» og «kanskje det er en fordel om feltene blir
+ * bredere istedenfor høyere». Målt i lokaltest: feltene sto i høyrekolonnen (`w-80`, 320 px) og ble
+ * klemt til 41 px (10 px ved «Sjekk nå»). Raden tar 116 px; knappene som står igjen i høyrekolonnen
+ * trenger 128 px. Panelet blir derfor bare 20 px høyere (280 px), pluss det feltene vokser med teksten.
+ */
+export const HØYDE_FELT = 20;
+/** Høyden på et felt med to linjer (2 × 20 px + luft og kant). Vekst over dette legges på panelet. */
+export const FELT_GRUNN = 50;
+/** Et felt vokser med teksten opp til så mange px; deretter ruller feltet selv. */
+export const FELT_MAKS = 130;
 const HØYDE_MINIMERT = 32;
 // 500 ms: agenten skriver `markering`, venter 2 s og klikker — markeringen skal stå synlig ≥ 1,5 s.
 const POLL_MS = 500;
@@ -180,7 +208,44 @@ export function Testpanel() {
   // Runden har `fane` og nøkkelen i denne fanen mangler eller er en annen.
   const fremmed = !!runde?.fane && runde.fane !== minFane;
   useTittelPrefiks(!!runde?.fane && runde.fane === minFane);
-  const høyde = minimert || fremmed ? HØYDE_MINIMERT : HØYDE_ÅPEN;
+  const steg = runde ? aktivtSteg(runde) : null;
+
+  // Bla i stegene (Kenneth 2026-12-02: «bla frem og tilbake i agentens teststeg for å analysere hva
+  // som skjedde. pil frem og pil tilbake»). Kun visning: ingen POST, status og kladd røres ikke.
+  // `null` = følg aktivt steg som før.
+  const [visNr, setVisNr] = useState<number | null>(null);
+  const rundeId = runde ? `${runde.runde}:${runde.hash}` : null;
+  useEffect(() => setVisNr(null), [rundeId]);
+  const sortert = runde ? [...runde.steg].sort((a, b) => a.nr - b.nr) : [];
+  const visteSteg = visNr === null ? null : (sortert.find((s) => s.nr === visNr && s.nr !== steg?.nr) ?? null);
+
+  // Kontrollpunkt (Kenneth 2026-12-10: «la meg klikke fortsett når jeg fikk se og analysert det jeg
+  // trenger å se»): agenten har satt pause og skrevet «SJEKK: …». Uten «SJEKK:» er pausen som før.
+  const sjekk = sjekkNå(runde);
+  // Feltraden vises for det aktive steget (ikke ved bla, ikke når runden er ferdig).
+  const feltRad = !!steg && !visteSteg;
+  // Feltene vokser med teksten (to linjer, maks FELT_MAKS, deretter ruller feltet), og panelet vokser
+  // like mye, så knappene under aldri skyves ut av syne.
+  const merknadRef = useRef<HTMLTextAreaElement | null>(null);
+  const forbedringRef = useRef<HTMLTextAreaElement | null>(null);
+  const [feltVekst, setFeltVekst] = useState(0);
+  useEffect(() => {
+    let vekst = 0;
+    for (const el of [merknadRef.current, forbedringRef.current]) {
+      if (!el) continue;
+      el.style.height = "auto";
+      // Uten layout (scrollHeight 0) står `rows={2}` alene.
+      if (el.scrollHeight === 0) continue;
+      const h = Math.min(el.scrollHeight + 2, FELT_MAKS);
+      el.style.height = `${h}px`;
+      vekst += Math.max(0, h - FELT_GRUNN);
+    }
+    setFeltVekst(vekst);
+  }, [kladd.merknad, kladd.forbedring, feltRad, minimert]);
+  const høyde =
+    minimert || fremmed
+      ? HØYDE_MINIMERT
+      : HØYDE_ÅPEN + (sjekk ? HØYDE_SJEKK : 0) + (feltRad ? HØYDE_FELT + feltVekst : 0);
   useEffect(() => {
     const html = document.documentElement;
     html.setAttribute("data-testpanel", "");
@@ -208,16 +273,6 @@ export function Testpanel() {
     };
   }, [panelEl, høyde]);
 
-  const steg = runde ? aktivtSteg(runde) : null;
-
-  // Bla i stegene (Kenneth 2026-12-02: «bla frem og tilbake i agentens teststeg for å analysere hva
-  // som skjedde. pil frem og pil tilbake»). Kun visning: ingen POST, status og kladd røres ikke.
-  // `null` = følg aktivt steg som før.
-  const [visNr, setVisNr] = useState<number | null>(null);
-  const rundeId = runde ? `${runde.runde}:${runde.hash}` : null;
-  useEffect(() => setVisNr(null), [rundeId]);
-  const sortert = runde ? [...runde.steg].sort((a, b) => a.nr - b.nr) : [];
-  const visteSteg = visNr === null ? null : (sortert.find((s) => s.nr === visNr && s.nr !== steg?.nr) ?? null);
   const pos = visteSteg ? sortert.indexOf(visteSteg) : steg ? sortert.indexOf(steg) : sortert.length;
   function gåTil(i: number) {
     const mål = sortert[i];
@@ -452,12 +507,18 @@ export function Testpanel() {
               </>
             )}
           </div>
-          {runde && (
+          {sjekk && minimert && (
+            <span data-testid="testpanel-sjekk-stripe" className="ml-auto min-w-0 truncate font-semibold text-amber-900">
+              Sjekk nå: {sjekk}
+            </span>
+          )}
+          {/* Åpent panel ved kontrollpunkt: «Fortsett» står i «Sjekk nå»-boksen, ikke her. */}
+          {runde && !(sjekk && !minimert) && (
             <button
               type="button"
               disabled={sender}
               onClick={() => void send({ type: "pause", pause: !pause })}
-              className={`ml-auto rounded px-2 font-medium ${
+              className={`${sjekk ? "shrink-0" : "ml-auto"} rounded px-2 font-medium ${
                 pause ? "bg-amber-500 text-white" : "text-amber-800 hover:bg-amber-100"
               }`}
             >
@@ -472,6 +533,52 @@ export function Testpanel() {
             {minimert ? "Vis" : "Minimer"}
           </button>
         </div>
+
+        {!minimert && sjekk && (
+          <div
+            data-testid="testpanel-sjekk"
+            className="mx-3 mt-2 flex shrink-0 items-center gap-3 rounded border-2 border-amber-500 bg-amber-100 px-3 py-2"
+          >
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-bold uppercase tracking-wide text-amber-900">Sjekk nå</div>
+              <div className="text-base font-semibold text-gray-900">{sjekk}</div>
+            </div>
+            <button
+              type="button"
+              disabled={sender}
+              onClick={() => void send({ type: "pause", pause: false })}
+              className="shrink-0 rounded bg-amber-600 px-4 py-2 text-base font-semibold text-white disabled:bg-gray-300"
+            >
+              Fortsett
+            </button>
+          </div>
+        )}
+
+        {/* Feltraden: full panelbredde, under hverandre, to linjer hver (Kenneth 2026-12-11: «bredere istedenfor høyere»). */}
+        {!minimert && feltRad && (
+          <div data-testid="testpanel-felt" className="flex shrink-0 flex-col gap-2 px-3 pt-2">
+            <textarea
+              ref={merknadRef}
+              aria-label="Merknad"
+              placeholder={vurdering === "avvik" ? "Merknad (påkrevd ved avvik)" : "Merknad"}
+              value={merknad}
+              onChange={(e) => setMerknad(e.target.value)}
+              rows={2}
+              style={{ maxHeight: FELT_MAKS }}
+              className="block w-full shrink-0 resize-none rounded border border-gray-300 px-2 py-1"
+            />
+            <textarea
+              ref={forbedringRef}
+              aria-label="Forbedring"
+              placeholder="Forbedring (valgfri)"
+              value={forbedring}
+              onChange={(e) => setForbedring(e.target.value)}
+              rows={2}
+              style={{ maxHeight: FELT_MAKS }}
+              className="block w-full shrink-0 resize-none rounded border border-gray-300 px-2 py-1"
+            />
+          </div>
+        )}
 
         {!minimert && (
           <div className="flex min-h-0 flex-1 gap-4 overflow-y-auto p-3">
@@ -490,12 +597,12 @@ export function Testpanel() {
             ) : (
               <>
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
-                  {pause && (
+                  {pause && !sjekk && (
                     <div className="rounded bg-amber-100 px-2 py-1 font-medium text-amber-900">
                       Pause — agenten venter
                     </div>
                   )}
-                  {runde.agentNaa && (
+                  {runde.agentNaa && !sjekk && (
                     <div className="text-amber-800">Agenten: {runde.agentNaa}</div>
                   )}
                   <div>
@@ -536,6 +643,7 @@ export function Testpanel() {
                       {steg.forventet}
                     </div>
                   </div>
+                  <Kontrollpunkter steg={steg} agentNaa={runde.agentNaa} />
                   <div>
                     <div className="text-xs font-semibold uppercase text-gray-500">Agenten så</div>
                     {klar ? (
@@ -586,22 +694,6 @@ export function Testpanel() {
                       </button>
                     ))}
                   </div>
-                  <textarea
-                    aria-label="Merknad"
-                    placeholder={vurdering === "avvik" ? "Merknad (påkrevd ved avvik)" : "Merknad"}
-                    value={merknad}
-                    onChange={(e) => setMerknad(e.target.value)}
-                    rows={2}
-                    className="rounded border border-gray-300 px-2 py-1"
-                  />
-                  <textarea
-                    aria-label="Forbedring"
-                    placeholder="Forbedring (valgfri)"
-                    value={forbedring}
-                    onChange={(e) => setForbedring(e.target.value)}
-                    rows={2}
-                    className="rounded border border-gray-300 px-2 py-1"
-                  />
                   <div className="flex items-start gap-2">
                     <button
                       type="button"
@@ -658,6 +750,30 @@ export function Testpanel() {
   );
 }
 
+/** Stegets kontrollpunkter som nummerert liste; det aktive er uthevet (se `aktivtKontrollpunkt`). */
+function Kontrollpunkter({ steg, agentNaa }: { steg: Steg; agentNaa?: string | null }) {
+  const punkter = steg.kontrollpunkter ?? [];
+  if (punkter.length === 0) return null;
+  const aktiv = aktivtKontrollpunkt(steg, agentNaa);
+  return (
+    <div>
+      <div className="text-xs font-semibold uppercase text-gray-500">Kontrollpunkter</div>
+      <ol data-testid="testpanel-kontrollpunkter" className="list-decimal pl-5">
+        {punkter.map((p, i) => (
+          <li
+            key={`${i}-${p.hva}`}
+            aria-current={i === aktiv ? "step" : undefined}
+            className={i === aktiv ? "rounded bg-amber-200 px-1 font-semibold text-gray-900" : "text-gray-700"}
+          >
+            {p.hva}
+            {p.side && <span className="text-gray-500"> · {p.side}</span>}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 const KL = { hour: "2-digit", minute: "2-digit" } as const;
 const klokke = (tid: string) => new Date(tid).toLocaleTimeString("nb-NO", KL);
 
@@ -679,6 +795,7 @@ function StegVisning({ steg, tilbakeTekst, onTilbake }: { steg: Steg; tilbakeTek
           <div className="text-xs font-semibold uppercase text-gray-500">Forventet</div>
           <div className="font-bold text-gray-900">{steg.forventet}</div>
         </div>
+        <Kontrollpunkter steg={steg} />
         <div>
           <div className="text-xs font-semibold uppercase text-gray-500">Agenten så</div>
           {steg.agentSa ? (

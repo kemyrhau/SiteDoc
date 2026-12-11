@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Runde } from "../schema";
-import { Testpanel } from "../Testpanel";
+import { HØYDE_FELT, Testpanel } from "../Testpanel";
 import { minneLagring, renderPanel } from "./panelOppsett";
 
 /**
@@ -107,11 +107,11 @@ describe("VAKTTEST 2026-11-29 (Kenneth: Godkjent steg 6 i testpanelet, runde 13)
     const { unmount } = await vis(lagRunde("venter_kenneth"));
     const panel = screen.getByTestId("testpanel");
     expect(verdi()).toBe(panel.style.height);
-    expect(verdi()).toBe("260px");
+    expect(verdi()).toBe(`${260 + HØYDE_FELT}px`);
     fireEvent.click(knapp("Minimer"));
     expect(verdi()).toBe("32px");
     fireEvent.click(knapp("Vis"));
-    expect(verdi()).toBe("260px");
+    expect(verdi()).toBe(`${260 + HØYDE_FELT}px`);
     expect(observert.length).toBeGreaterThan(0);
     unmount();
     expect(verdi()).toBe("");

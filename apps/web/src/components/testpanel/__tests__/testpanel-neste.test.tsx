@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Runde } from "../schema";
-import { Testpanel } from "../Testpanel";
+import { HØYDE_FELT, Testpanel } from "../Testpanel";
 import { minneLagring, renderPanel } from "./panelOppsett";
 
 /** (c) i komponenten: Neste-knappens låsing, og «Agenten kjører steget …» låser feltene. */
@@ -102,7 +102,7 @@ describe("Testpanel — Neste", () => {
   it("setter bunnmarg-attributtet på <html> mens montert", async () => {
     await vis("venter_kenneth");
     expect(document.documentElement.hasAttribute("data-testpanel")).toBe(true);
-    expect(document.documentElement.style.getPropertyValue("--testpanel-h")).toBe("260px");
+    expect(document.documentElement.style.getPropertyValue("--testpanel-h")).toBe(`${260 + HØYDE_FELT}px`);
     cleanup();
     expect(document.documentElement.hasAttribute("data-testpanel")).toBe(false);
   });
