@@ -155,8 +155,8 @@ describe("4 — uten «SJEKK:» som før", () => {
   });
 
   it("sjekkNå: kun med pause og prefiks", () => {
-    expect(sjekkNå({ pause: true, agentNaa: "SJEKK: a" })).toBe("a");
-    expect(sjekkNå({ pause: true, agentNaa: "  SJEKK:a  " })).toBe("a");
+    expect(sjekkNå({ pause: true, agentNaa: "SJEKK: a" })?.tekst).toBe("a");
+    expect(sjekkNå({ pause: true, agentNaa: "  SJEKK:a  " })?.tekst).toBe("a");
     expect(sjekkNå({ pause: true, agentNaa: "SJEKK:" })).toBeNull();
     expect(sjekkNå({ pause: false, agentNaa: "SJEKK: a" })).toBeNull();
     expect(sjekkNå({ pause: true, agentNaa: "sjekk dette" })).toBeNull();
@@ -341,5 +341,82 @@ describe("VAKTTEST 2026-12-12 — «Sjekk nå» viser linjene (Kenneth: «jeg kl
     } finally {
       if (før) Object.defineProperty(HTMLElement.prototype, "offsetHeight", før);
     }
+  });
+});
+
+describe("VAKTTEST 2026-12-12 — «Sjekk nå» delt i handling (sort) og resultat (blått) (Kenneth: «resultat kortest mulig og isolert til kun den delen som ble utført nå», «med så mye tekst som dette -> drukner jeg»)", () => {
+  const strukturert = (o: { testdata?: string; punkt?: number; agentNaa?: string } = {}): Runde => ({
+    ...lagRunde({ pause: true, agentNaa: o.agentNaa ?? "Gjort: eksporterte PDF" }),
+    sjekk: {
+      handling: "Intern, 30.11–06.12 → Eksporter → Fakturagrunnlag (.pdf)",
+      resultat: [
+        { tekst: "PDF 126 KB", ok: true },
+        { tekst: "meny lukket", ok: true },
+        { tekst: "malens oppsett", ok: true },
+        { tekst: "sum 37,5 t", ok: false },
+      ],
+      ...(o.testdata ? { testdata: o.testdata } : {}),
+      ...(o.punkt ? { punkt: o.punkt } : {}),
+    },
+  });
+
+  it("handling sort på én linje, resultat blått med ✓ grønn / ✗ rød, Fortsett i boksen", async () => {
+    const r = strukturert();
+    expect(rundeSchema.safeParse(r).success).toBe(true);
+    await vis(r);
+    const boks = screen.getByTestId("testpanel-sjekk");
+    const handling = within(boks).getByTestId("testpanel-sjekk-handling");
+    expect(handling.textContent).toBe("Intern, 30.11–06.12 → Eksporter → Fakturagrunnlag (.pdf)");
+    expect(handling.className.split(" ")).toContain("text-gray-900");
+    const resultat = within(boks).getByTestId("testpanel-sjekk-resultat");
+    expect(resultat.className.split(" ")).toContain("text-blue-700");
+    const deler = within(resultat).getAllByRole("listitem");
+    expect(deler.map((d) => d.textContent)).toEqual(["PDF 126 KB ✓", "meny lukket ✓", "malens oppsett ✓", "sum 37,5 t ✗"]);
+    expect(within(deler[0]!).getByText("✓").className).toContain("text-green-600");
+    expect(within(deler[3]!).getByText("✗").className).toContain("text-red-600");
+    expect(within(boks).queryByTestId("testpanel-sjekk-testdata")).toBeNull();
+    expect(within(boks).queryByTestId("testpanel-sjekk-tekst")).toBeNull();
+    expect(within(boks).getByRole("button", { name: "Fortsett" })).toBeTruthy();
+    expect(screen.getByLabelText("Merknad")).toBeTruthy();
+    expect(screen.getByLabelText("Forbedring")).toBeTruthy();
+  });
+
+  it("testdata vises liten og grå bare når feltet finnes", async () => {
+    await vis(strukturert({ testdata: "Ola Testesen, uke 49" }));
+    const td = screen.getByTestId("testpanel-sjekk-testdata");
+    expect(td.textContent).toBe("Ola Testesen, uke 49");
+    expect(td.className.split(" ")).toEqual(expect.arrayContaining(["text-xs", "text-gray-500"]));
+  });
+
+  it("minimert: stripa viser handlingen", async () => {
+    await vis(strukturert(), true);
+    expect(screen.getByTestId("testpanel-sjekk-stripe").textContent).toBe(
+      "Sjekk nå: Intern, 30.11–06.12 → Eksporter → Fakturagrunnlag (.pdf)",
+    );
+  });
+
+  it("uthevingen følger sjekk.punkt, ikke tekstmatch («Gjort: …» traff ikke, målt av Fabel)", async () => {
+    await vis(strukturert({ punkt: 2 }));
+    const punkter = within(screen.getByTestId("testpanel-kontrollpunkter")).getAllByRole("listitem");
+    expect(punkter[0]!.getAttribute("aria-current")).toBeNull();
+    expect(punkter[1]!.getAttribute("aria-current")).toBe("step");
+  });
+
+  it("aktivtKontrollpunkt: punkt slår tekst; utenfor listen faller til tekstmatch", () => {
+    const steg = lagRunde({ logg: ["SJEKK: Normen for lørdag"] }).steg[0]!;
+    expect(aktivtKontrollpunkt(steg, "Gjort: noe", 2)).toBe(1);
+    expect(aktivtKontrollpunkt(steg, "Gjort: noe", 9)).toBe(0);
+    expect(aktivtKontrollpunkt(steg, "Gjort: noe", null)).toBe(0);
+  });
+
+  it("uten pause vises ingen boks; uten sjekk faller den til agentNaa", async () => {
+    expect(sjekkNå({ ...strukturert(), pause: false })).toBeNull();
+    expect(sjekkNå({ pause: true, agentNaa: "SJEKK: a\nb", sjekk: null })).toEqual({ tekst: "a\nb", strukturert: null });
+  });
+
+  it("schemaet avviser tom handling og tomt resultat-tekst", () => {
+    const r = strukturert();
+    expect(rundeSchema.safeParse({ ...r, sjekk: { ...r.sjekk!, handling: "" } }).success).toBe(false);
+    expect(rundeSchema.safeParse({ ...r, sjekk: { ...r.sjekk!, resultat: [{ tekst: "", ok: true }] } }).success).toBe(false);
   });
 });

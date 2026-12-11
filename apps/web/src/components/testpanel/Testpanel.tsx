@@ -13,6 +13,7 @@ import {
   sjekkNå,
   type Post,
   type Runde,
+  type Sjekk,
   type Steg,
   type Vurdering,
 } from "./schema";
@@ -224,7 +225,9 @@ export function Testpanel() {
 
   // Kontrollpunkt (Kenneth 2026-12-10: «la meg klikke fortsett når jeg fikk se og analysert det jeg
   // trenger å se»): agenten har satt pause og skrevet «SJEKK: …». Uten «SJEKK:» er pausen som før.
-  const sjekk = sjekkNå(runde);
+  const sjekkInfo = sjekkNå(runde);
+  const sjekk = sjekkInfo?.tekst ?? null;
+  const strukturert = sjekkInfo?.strukturert ?? null;
   // Feltraden vises for det aktive steget (ikke ved bla, ikke når runden er ferdig).
   const feltRad = !!steg && !visteSteg;
   // Feltene vokser med teksten (to linjer, maks FELT_MAKS, deretter ruller feltet), og panelet vokser
@@ -260,7 +263,7 @@ export function Testpanel() {
     const ro = new ResizeObserver(mål);
     ro.observe(sjekkEl);
     return () => ro.disconnect();
-  }, [sjekkEl, sjekk]);
+  }, [sjekkEl, sjekk, strukturert]);
   const sjekkTillegg = Math.max(HØYDE_SJEKK, sjekkMålt + 8);
   const høyde =
     minimert || fremmed
@@ -562,9 +565,13 @@ export function Testpanel() {
           >
             <div className="min-w-0 flex-1">
               <div className="text-xs font-bold uppercase tracking-wide text-amber-900">Sjekk nå</div>
-              <div data-testid="testpanel-sjekk-tekst" className="whitespace-pre-line break-words text-base font-semibold text-gray-900">
-                {sjekk}
-              </div>
+              {strukturert ? (
+                <SjekkStrukturert sjekk={strukturert} />
+              ) : (
+                <div data-testid="testpanel-sjekk-tekst" className="whitespace-pre-line break-words text-base font-semibold text-gray-900">
+                  {sjekk}
+                </div>
+              )}
             </div>
             <button
               type="button"
@@ -666,7 +673,7 @@ export function Testpanel() {
                       {steg.forventet}
                     </div>
                   </div>
-                  <Kontrollpunkter steg={steg} agentNaa={runde.agentNaa} />
+                  <Kontrollpunkter steg={steg} agentNaa={runde.agentNaa} punkt={runde.sjekk?.punkt} />
                   <div>
                     <div className="text-xs font-semibold uppercase text-gray-500">Agenten så</div>
                     {klar ? (
@@ -773,11 +780,43 @@ export function Testpanel() {
   );
 }
 
+/**
+ * Strukturert «Sjekk nå» (Kenneth 2026-12-12: «sort tekst for handling, blå tekst for …», «med så mye
+ * tekst som dette -> drukner jeg»): handling sort på én linje, resultatet blått i korte deler med ✓
+ * (grønn) / ✗ (rød), testdata liten grå bare når den finnes.
+ */
+function SjekkStrukturert({ sjekk }: { sjekk: Sjekk }) {
+  return (
+    <>
+      <div data-testid="testpanel-sjekk-handling" className="break-words text-base font-semibold text-gray-900">
+        {sjekk.handling}
+      </div>
+      {sjekk.resultat.length > 0 && (
+        <ul data-testid="testpanel-sjekk-resultat" className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-base font-semibold text-blue-700">
+          {sjekk.resultat.map((r, i) => (
+            <li key={`${i}-${r.tekst}`} className="break-words">
+              {r.tekst}{" "}
+              <span className={r.ok ? "text-green-600" : "text-red-600"} aria-label={r.ok ? "ok" : "avvik"}>
+                {r.ok ? "✓" : "✗"}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {sjekk.testdata && (
+        <div data-testid="testpanel-sjekk-testdata" className="mt-1 break-words text-xs text-gray-500">
+          {sjekk.testdata}
+        </div>
+      )}
+    </>
+  );
+}
+
 /** Stegets kontrollpunkter som nummerert liste; det aktive er uthevet (se `aktivtKontrollpunkt`). */
-function Kontrollpunkter({ steg, agentNaa }: { steg: Steg; agentNaa?: string | null }) {
+function Kontrollpunkter({ steg, agentNaa, punkt }: { steg: Steg; agentNaa?: string | null; punkt?: number | null }) {
   const punkter = steg.kontrollpunkter ?? [];
   if (punkter.length === 0) return null;
-  const aktiv = aktivtKontrollpunkt(steg, agentNaa);
+  const aktiv = aktivtKontrollpunkt(steg, agentNaa, punkt);
   return (
     <div>
       <div className="text-xs font-semibold uppercase text-gray-500">Kontrollpunkter</div>

@@ -83,6 +83,20 @@ export const stegSchema = z
   });
 export type Steg = z.infer<typeof stegSchema>;
 
+/**
+ * Strukturert «Sjekk nå» (Kenneth 2026-12-12: «sort tekst for handling, blå tekst for …», «resultat kortest
+ * mulig og isolert til kun den delen som ble utført nå», «med så mye tekst som dette -> drukner jeg»).
+ * `handling` = hva agenten gjorde (én linje), `resultat` = korte deler med ✓/✗, `testdata` valgfri.
+ * `punkt` (1-basert nummer i stegets `kontrollpunkter[]`) uthever punktet uten tekstmatch.
+ */
+export const sjekkSchema = z.object({
+  handling: z.string().min(1),
+  resultat: z.array(z.object({ tekst: z.string().min(1), ok: z.boolean() })),
+  testdata: z.string().optional(),
+  punkt: z.number().int().positive().optional(),
+});
+export type Sjekk = z.infer<typeof sjekkSchema>;
+
 export const rundeSchema = z
   .object({
     runde: z.string().min(1),
@@ -90,6 +104,8 @@ export const rundeSchema = z
     steg: z.array(stegSchema).min(1),
     pause: z.boolean().optional(),
     agentNaa: z.string().nullable().optional(),
+    /** Kontrollpunktet som står på, strukturert (se `sjekkSchema`). Uten feltet vises «SJEKK:»-teksten i `agentNaa`. */
+    sjekk: sjekkSchema.nullable().optional(),
     /**
      * Agentens fane (Kenneth 2026-12-06: «testpanelet vises på andre sider enn der agenten jobber»).
      * Agenten setter samme verdi i sessionStorage `sitedoc-testpanel-fane` i sin fane. Bare den fanen
@@ -153,10 +169,17 @@ export const SJEKK_PREFIKS = "SJEKK:";
 const tekstEtterSjekk = (t: string | null | undefined): string | null =>
   t && t.trimStart().startsWith(SJEKK_PREFIKS) ? t.trimStart().slice(SJEKK_PREFIKS.length).trim() : null;
 
-/** «Sjekk nå»: teksten etter «SJEKK:» når agenten har satt pause ved et kontrollpunkt, ellers null. */
-export function sjekkNå(runde: Pick<Runde, "pause" | "agentNaa"> | null): string | null {
+/**
+ * «Sjekk nå» når agenten har satt pause ved et kontrollpunkt: strukturert `sjekk` hvis den finnes,
+ * ellers teksten etter «SJEKK:» i `agentNaa` (som før). Null uten pause eller uten noen av dem.
+ */
+export function sjekkNå(
+  runde: (Pick<Runde, "pause" | "agentNaa"> & { sjekk?: Sjekk | null }) | null,
+): { tekst: string; strukturert: Sjekk | null } | null {
   if (runde?.pause !== true) return null;
-  return tekstEtterSjekk(runde.agentNaa) || null;
+  if (runde.sjekk) return { tekst: runde.sjekk.handling, strukturert: runde.sjekk };
+  const tekst = tekstEtterSjekk(runde.agentNaa);
+  return tekst ? { tekst, strukturert: null } : null;
 }
 
 const norm = (t: string) => t.trim().replace(/\s+/g, " ").toLowerCase();
@@ -166,9 +189,15 @@ const norm = (t: string) => t.trim().replace(/\s+/g, " ").toLowerCase();
  * (og `agentNaa`, for det aktive steget) som samsvarer med et punkt. Samsvar = samme tekst, eller at
  * SJEKK-teksten begynner med punktets `hva` (store/små bokstaver og mellomrom ignoreres). Null uten treff.
  */
-export function aktivtKontrollpunkt(steg: Pick<Steg, "kontrollpunkter" | "agentLogg">, agentNaa?: string | null): number | null {
+export function aktivtKontrollpunkt(
+  steg: Pick<Steg, "kontrollpunkter" | "agentLogg">,
+  agentNaa?: string | null,
+  punkt?: number | null,
+): number | null {
   const punkter = steg.kontrollpunkter ?? [];
   if (punkter.length === 0) return null;
+  // Nummeret fra strukturert `sjekk.punkt` slår tekstmatch (målt av Fabel 2026-12-12: «Gjort: …» traff ikke).
+  if (punkt != null && punkt >= 1 && punkt <= punkter.length) return punkt - 1;
   const tekster = [...(steg.agentLogg ?? []).map((l) => l.tekst), agentNaa ?? null];
   for (let i = tekster.length - 1; i >= 0; i--) {
     const sjekk = tekstEtterSjekk(tekster[i]);
