@@ -235,14 +235,18 @@ export function TimerRapportDetaljer({
     return celle(k, r);
   }
 
-  /** «herav ikke attestert x,xx t» bak sum-etiketten, når krysset er på og gruppen har slike timer. */
+  /** «herav ikke attestert x,xx t» under sum-etiketten, når krysset er på og gruppen har slike timer. */
   function herav(sub: DetaljSubtotal): string {
     const timer = sub.ikkeAttestertTimer ?? 0;
     if (!taMedUattesterte || timer <= 0) return "";
-    return ` · ${t("firma.timer.rapport.detaljer.heravIkkeAttestert", { timer: tallICelle("timer", timer) })}`;
+    return t("firma.timer.rapport.detaljer.heravIkkeAttestert", { timer: tallICelle("timer", timer) });
   }
 
-  // Første tekst-kolonne subtotalen kan henge etiketten sin på (etter dato/ansatt).
+  // Runde 59 steg 1: sum-etiketten («Sum Kari Nordmann» og «herav ikke attestert») står i ett felt
+  // over alle kolonnene foran den første summerte kolonnen, og brytes i stedet for å kuttes.
+  // Første kolonne er summert (ingen plass foran) → etiketten i første tekst-kolonne som før.
+  const forsteSum = aktiveKoler.findIndex((k) => SUB_FELT[k] !== undefined);
+  const etikettBredde = forsteSum === -1 ? aktiveKoler.length : forsteSum;
   const etikettKol: KolKey = aktiveKoler.includes("betegnelse") ? "betegnelse" : "ansatt";
 
   if (isLoading) {
@@ -265,17 +269,38 @@ export function TimerRapportDetaljer({
     if (rad.kind === "header") return { kind: "overskrift", nokkel: `h${i}`, innhold: rad.overskrift };
     if (rad.kind === "rad") return { kind: "linje", nokkel: `r${i}`, data: rad.rad, underlinjer: 1 };
     const erGrand = rad.kind === "grandtotal";
+    const navn = erGrand
+      ? t("firma.timer.rapport.detaljer.grandTotal")
+      : t("firma.timer.rapport.detaljer.subtotal", { navn: rad.kind === "subtotal" ? rad.nokkel : "" });
+    const heravTekst = herav(rad.subtotal);
+    if (etikettBredde > 0) {
+      return {
+        kind: "sum",
+        nokkel: `s${i}`,
+        sterk: erGrand,
+        spenn: {
+          fra: aktiveKoler[0]!,
+          antall: etikettBredde,
+          innhold: (
+            <div data-sum-etikett="" className="whitespace-normal break-words">
+              <div>{navn}</div>
+              {heravTekst && (
+                <div data-herav="" className="text-xs font-normal text-gray-600">
+                  {heravTekst}
+                </div>
+              )}
+            </div>
+          ),
+        },
+        celle: (k: TimerTabellKolKey) => subtotalCelle(k as KolKey, rad.subtotal),
+      };
+    }
     return {
       kind: "sum",
       nokkel: `s${i}`,
       sterk: erGrand,
       celle: (k: TimerTabellKolKey) =>
-        k === etikettKol
-          ? (erGrand
-              ? t("firma.timer.rapport.detaljer.grandTotal")
-              : t("firma.timer.rapport.detaljer.subtotal", { navn: rad.kind === "subtotal" ? rad.nokkel : "" })) +
-            herav(rad.subtotal)
-          : subtotalCelle(k as KolKey, rad.subtotal),
+        k === etikettKol ? (heravTekst ? `${navn} · ${heravTekst}` : navn) : subtotalCelle(k as KolKey, rad.subtotal),
     };
   });
 

@@ -91,3 +91,27 @@ describe("Ordre 11.12 — mottaker ekstern med krysset: merket står ved datoen"
     expect(container.textContent).not.toContain("timer.attestering.radStatus.attestert");
   });
 });
+
+describe("Runde 59 steg 1 — sum-etiketten kuttes ikke", () => {
+  it("🔴 navn og «herav ikke attestert» står i ett felt over kolonnene foran første sum, på hver sin linje, uten avkutting", () => {
+    const { container } = render(
+      <TimerRapportDetaljer
+        detalj={{ timerader: [{ ...rad("b", "pending", "sent", 1), ansatt: "Kari Nordmann" }], maskinUtenTimerad: [], maskinIkkeEksporterbar: [], tillegg: [], utlegg: [] } as never}
+        isLoading={false}
+        valgteRadTyper={["timer"]}
+        mottaker="intern"
+        gruppering="ansatt"
+        valgteKolonner={["dato", "ansatt", "prosjekt", "betegnelse", "timer", "status"]}
+        taMedUattesterte
+      />,
+    );
+    const felt = container.querySelector("[data-sum-etikett]") as HTMLElement;
+    expect(felt).not.toBeNull();
+    // Feltet går over dato, ansatt, prosjekt og betegnelse (fire kolonner foran «timer»).
+    expect((felt.parentElement as HTMLElement).style.gridColumn).toBe("span 4");
+    expect(felt.className).toMatch(/\bwhitespace-normal\b/);
+    expect(felt.closest(".truncate")).toBeNull();
+    expect(felt.firstElementChild?.textContent).toBe("firma.timer.rapport.detaljer.subtotal");
+    expect(felt.querySelector("[data-herav]")?.textContent).toBe("firma.timer.rapport.detaljer.heravIkkeAttestert:1,00");
+  });
+});

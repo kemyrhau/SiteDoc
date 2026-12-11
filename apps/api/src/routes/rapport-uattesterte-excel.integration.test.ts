@@ -1,10 +1,19 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@sitedoc/db";
 import { prismaTimer } from "@sitedoc/db-timer";
 import { prismaMaskin } from "@sitedoc/db-maskin";
 import { prismaVarelager } from "@sitedoc/db-varelager";
 import { rapportRouter } from "./timer/rapport";
+
+// RETUR 3 V2: pdf-render byttes ut, og HTML-en PDF-en ville fått tas vare på.
+const pdfHtml = vi.hoisted(() => [] as string[]);
+vi.mock("../services/pdf-render-klient", () => ({
+  renderPdfViaContainer: async (html: string) => {
+    pdfHtml.push(html);
+    return { pdf: Buffer.from("%PDF-falsk"), renderTimeout: false };
+  },
+}));
 import { byggDetaljRader, ALLE_RADTYPER } from "@sitedoc/shared";
 
 /**
@@ -208,5 +217,30 @@ describe("Ordre 11.12: ekstern PDF får bare attesterte, uansett krysset", () =>
       tekster: { ...Object.fromEntries(["dokumentTittel", "periode", "prosjekt", "ansatt", "alle", "ingenData", "sum", "sammendrag", "kolAnsattnr", "kolTotalTimer", "kolSedler", "kolSistRegistrert", "kolKladd", "kolSent", "kolAttestert", "detaljer", "subtotal", "kolDato", "kolByggeplass", "kolUnderprosjekt", "kolType", "kolBetegnelse", "kolAktivitet", "kolFra", "kolTil", "kolTimer", "kolMaskintimer", "kolAntall", "kolBelop", "kolMengde", "kolEnhet", "kolBeskrivelse", "kolStatus", "typeTimer", "typeMaskin", "typeTillegg", "typeUtlegg", "maskinUtenTimerad", "maskinIkkeEksporterbar"].map((k) => [k, k])), statusEtiketter: {} },
     } as never);
     expect(svar).toEqual({ tomtUtvalg: true });
+  });
+});
+
+describe("RETUR 3 V2 (W15): intern PDF med krysset har «Status» også når malen ikke har kolonnen", () => {
+  const TEKST_NOKLER = "dokumentTittel periode prosjekt ansatt alle ingenData sum sammendrag kolAnsattnr kolTotalTimer kolSedler kolSistRegistrert kolKladd kolSent kolAttestert detaljer subtotal kolDato kolByggeplass kolUnderprosjekt kolType kolBetegnelse kolAktivitet kolFra kolTil kolTimer kolMaskintimer kolAntall kolBelop kolMengde kolEnhet kolBeskrivelse kolStatus typeTimer typeMaskin typeTillegg typeUtlegg maskinUtenTimerad maskinIkkeEksporterbar".split(" ");
+  const pdf = (taMedUattesterte: boolean) =>
+    rapport().pdfEksport({
+      ...periode,
+      firmanavn: "H3-firma",
+      filnavn: "x.pdf",
+      footerGenerert: "",
+      footerSide: "",
+      footerAv: "",
+      mottaker: "intern",
+      taMedUattesterte,
+      kolonner: ["dato", "ansatt", "timer"],
+      tekster: { ...Object.fromEntries(TEKST_NOKLER.map((k) => [k, k === "kolStatus" ? "STATUSKOLONNE" : k])), statusEtiketter: {} },
+    } as never);
+
+  it("🔴 mal [dato, ansatt, timer] + krysset: PDF-en har Status-kolonnen", async () => {
+    pdfHtml.length = 0;
+    const svar = await pdf(true);
+    expect(svar).toMatchObject({ tomtUtvalg: false });
+    expect(pdfHtml).toHaveLength(1);
+    expect(pdfHtml[0]).toContain("STATUSKOLONNE");
   });
 });

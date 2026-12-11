@@ -30,6 +30,9 @@ const h = vi.hoisted(() => {
     rapportFetch: [] as unknown[],
     /** Ordre 11.12: totalTimer med (alle) og uten (attestert) uattesterte, når satt. */
     eksternTotaler: null as null | { attestert: number; alle: number },
+    /** RETUR 3 V1: radene skjermens detaljtabell får (useQuery). */
+    skjermDetalj: tomDetalj as unknown,
+    ekteDetaljer: false,
   };
   const fetchers: Record<string, (input: unknown) => Promise<unknown>> = {
     "timer.rapport.detaljEksport": async (input) => { state.detaljFetch.push(input); return state.detaljSvar; },
@@ -44,7 +47,7 @@ const h = vi.hoisted(() => {
         if (p === "useQuery") {
           const data: Record<string, unknown> = {
             "timer.rapport.firmaPeriodeRapport": rapport,
-            "timer.rapport.detaljEksport": tomDetalj,
+            "timer.rapport.detaljEksport": state.skjermDetalj,
             "timer.eksportOppsett.list": state.maler,
             "timer.rapport.hentFirmaProsjekterMedTimer": [],
             "timer.rapport.hentFirmaAnsatteMedTimer": [],
@@ -74,6 +77,14 @@ const h = vi.hoisted(() => {
 });
 
 vi.mock("@/lib/trpc", () => ({ trpc: h.trpc }));
+// RETUR 3 V1: detaljtabellen virtualiseres; jsdom har ingen høyde, så alle rader rendres.
+vi.mock("@tanstack/react-virtual", () => ({
+  useVirtualizer: ({ count }: { count: number }) => ({
+    getVirtualItems: () => Array.from({ length: count }, (_, i) => ({ index: i, key: i, start: i * 30 })),
+    getTotalSize: () => count * 30,
+    measureElement: () => {},
+  }),
+}));
 vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { id: "u-leder", name: "Kari Leder" } } }) }));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -86,12 +97,21 @@ vi.mock("@/kontekst/firma-kontekst", () => ({
 }));
 vi.mock("@/hooks/useSistBrukteMal", () => ({ useSistBrukteMal: () => ({ sistBrukt: () => null, settSistBrukt: () => {} }) }));
 vi.mock("@/components/layout/SonetonetSidehode", () => ({ SonetonetSidehode: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
-vi.mock("@/components/timer/TimerRapportDetaljer", () => ({ TimerRapportDetaljer: () => null }));
+// RETUR 3 V1: `ekteDetaljer` rendrer den ekte detaljtabellen (siden → komponenten), ellers null.
+vi.mock("@/components/timer/TimerRapportDetaljer", async (importOriginal) => {
+  const ekte = await importOriginal<typeof import("@/components/timer/TimerRapportDetaljer")>();
+  return {
+    TimerRapportDetaljer: (p: Parameters<typeof ekte.TimerRapportDetaljer>[0]) =>
+      h.state.ekteDetaljer ? <ekte.TimerRapportDetaljer {...p} /> : null,
+  };
+});
+vi.mock("@/hooks/useTabelloppsett", () => ({ useTabelloppsett: () => ({ kolonneBredder: {}, handleBreddeEndring: () => {} }) }));
 vi.mock("@/components/ui/KolonneVelger", () => ({ KolonneVelger: () => null }));
 vi.mock("@/lib/pdf-eksport-nedlasting", () => ({ lastNedBase64: h.eksport.pdf }));
-vi.mock("@/lib/timer-rapport-eksport", () => ({
+vi.mock("@/lib/timer-rapport-eksport", async (importOriginal) => ({
+  // RETUR 3 V1: de ekte celle-hjelperne (typeEtikett, betegnelse, statusetiketter …) til detaljtabellen.
+  ...(await importOriginal<typeof import("@/lib/timer-rapport-eksport")>()),
   kolTekst: () => (k: string) => k,
-  byggStatusEtiketter: () => ({}),
   eksporterXlsx: h.eksport.xlsx,
   eksporterCsv: h.eksport.csv,
   eksporterFakturaXlsx: h.eksport.faktura,
@@ -123,6 +143,8 @@ beforeEach(() => {
   h.state.queryInput.length = 0;
   h.state.rapportFetch.length = 0;
   h.state.eksternTotaler = null;
+  h.state.skjermDetalj = h.tomDetalj;
+  h.state.ekteDetaljer = false;
 });
 afterEach(cleanup);
 
@@ -514,5 +536,17 @@ describe("Ordre 11.12 — ekstern eksport: bare attesterte, med opplysning om ua
     await waitFor(() => expect(screen.getByText("firma.timer.rapport.eksport.tomtUtvalgEkstern")).toBeTruthy());
     expect(h.eksport.faktura).not.toHaveBeenCalled();
     expect(h.eksport.xlsx).not.toHaveBeenCalled();
+  });
+});
+
+describe("RETUR 3 V1 — rapportsiden med krysset viser merket (W19)", () => {
+  it("🔴 krysset på + uattestert rad: merket «Sendt» og «herav ikke attestert» står på siden", () => {
+    h.state.ekteDetaljer = true;
+    h.state.skjermDetalj = { ...h.tomDetalj, timerader: [{ ...EN_RAD, radstatus: "pending", seddelstatus: "sent" }] };
+    const { container } = render(<TimerRapportSide />);
+    expect(container.querySelector('[data-status="sent"]')).toBeNull();
+    fireEvent.click(screen.getByLabelText(MENY_KRYSS));
+    expect(container.querySelector('[data-status="sent"]')?.textContent).toBe("timer.statusType.sent");
+    expect(container.textContent).toContain("firma.timer.rapport.detaljer.heravIkkeAttestert:7,50");
   });
 });
