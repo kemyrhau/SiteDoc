@@ -66,6 +66,19 @@ export function kolonnerMedStatus<K extends string>(
   return kolonner.includes("status" as K) ? [...kolonner] : [...kolonner, "status" as K];
 }
 
+/**
+ * Vedtak 2026-12-11 (Kenneth «Ja til begge»): maskintimer vises alltid for intern mottaker, også
+ * når utvalget ikke har maskin (0,00) og malens kolonnevalg ikke har kolonnen. Legges rett etter
+ * «timer», ellers sist. Ekstern (kunden) uendret.
+ */
+export function medMaskintimerIntern<K extends string>(kolonner: readonly K[], mottaker: "intern" | "ekstern"): K[] {
+  if (mottaker !== "intern" || kolonner.includes("maskintimer" as K)) return [...kolonner];
+  const ut = [...kolonner];
+  const i = ut.indexOf("timer" as K);
+  ut.splice(i >= 0 ? i + 1 : ut.length, 0, "maskintimer" as K);
+  return ut;
+}
+
 /** Maskin-rad slik detaljEksport bærer den (nøstet eller løs). */
 export type KildeMaskin = {
   id: string;
@@ -1076,11 +1089,14 @@ export function losTimerKolonner(
     !(ekstern && INTERNE_TIMER_KOLONNER.includes(k));
 
   if (valgteKolonner && valgteKolonner.length > 0) {
-    return valgteKolonner
-      .filter((k): k is TimerKolKey =>
-        (TIMER_KOL_KEYS as readonly string[]).includes(k),
-      )
-      .filter(strukturOk);
+    return medMaskintimerIntern(
+      valgteKolonner
+        .filter((k): k is TimerKolKey =>
+          (TIMER_KOL_KEYS as readonly string[]).includes(k),
+        )
+        .filter(strukturOk),
+      mottaker,
+    );
   }
 
   const innhold = kolonnerMedInnhold(rader);
@@ -1096,7 +1112,7 @@ export function losTimerKolonner(
   if (innhold.fraTid) koler.push("fraTid");
   if (innhold.tilTid) koler.push("tilTid");
   if (innhold.timer) koler.push("timer");
-  if (innhold.maskintimer) koler.push("maskintimer");
+  if (innhold.maskintimer || !ekstern) koler.push("maskintimer"); // vedtak 2026-12-11: alltid internt
   if (innhold.antall) koler.push("antall");
   if (innhold.belop) koler.push("belop");
   if (innhold.mengde) koler.push("mengde");

@@ -146,8 +146,10 @@ interface Props<R> {
   /** Styrt sortering (brikke med × over tabellen). Utelatt → tabellen holder den selv. */
   sortering?: TimerRadTabellSortering | null;
   onSortering?: (s: TimerRadTabellSortering | null) => void;
-  /** Fast venstrekolonne (avkrysning). Bredde i px. */
-  venstre?: { bredde: number; hode?: ReactNode; celle: (data: R) => ReactNode };
+  /** Fast venstrekolonne (avkrysning). Bredde i px. `ren` (rapportens statusmerke, Kontrollør-gate
+   *  `f8386fb1`): ingen blå venstrestripe, ugjennomsiktig hvit bunn og en skillestrek mot kolonnene som
+   *  ruller under. Utelatt → attesteringens utseende som før. */
+  venstre?: { bredde: number; hode?: ReactNode; celle: (data: R) => ReactNode; ren?: boolean };
   /** Fast høyrekolonne (knapper). Bredde i px. */
   hoyre?: { bredde: number; hode?: ReactNode; celle: (data: R) => ReactNode };
   /** Ekstra klasse på linja (f.eks. markert ved avvik). */
@@ -342,7 +344,7 @@ function Tabell<R>({
         style={{ gridTemplateColumns: gridTemplate, minWidth: totalBredde }}
       >
         {venstre && (
-          <div className="flex items-center bg-gray-50 px-2 py-2" style={fastVenstre}>
+          <div className={`flex items-center bg-gray-50 px-2 py-2 ${venstre.ren ? "border-r border-gray-200" : ""}`} style={fastVenstre}>
             {venstre.hode}
           </div>
         )}
@@ -487,7 +489,7 @@ function Tabell<R>({
                 {venstre && (
                   // w10a (A7): avkrysningen og pila står sammen på de blå radene; med begge er
                   // innrykket smalere, så de får plass i 36 px.
-                  <div className={`${klikk && rad.venstre ? "flex items-center gap-1 px-1" : "px-2"} py-1.5 ${bg} ${kantV}`} style={fastVenstre}>
+                  <div className={`${klikk && rad.venstre ? "flex items-center gap-1 px-1" : "px-2"} py-1.5 ${venstre.ren ? "border-r border-gray-200 bg-white" : `${bg} ${kantV}`}`} style={fastVenstre}>
                     {klikk && rad.venstre}
                     {klikk ? (
                       <span aria-hidden className="text-base leading-none text-blue-700" data-pil="">{aapenRad ? "▾" : "▸"}</span>
@@ -547,7 +549,11 @@ function Tabell<R>({
             >
               {venstre && (
                 <div
-                  className={`flex items-start border-l-4 ${blokk?.kant ?? "border-blue-300"} px-2 py-1.5 ${bg}`}
+                  className={
+                    venstre.ren
+                      ? "flex items-start border-r border-gray-200 bg-white px-2 py-1.5"
+                      : `flex items-start border-l-4 ${blokk?.kant ?? "border-blue-300"} px-2 py-1.5 ${bg}`
+                  }
                   style={{ ...fastVenstre, gridColumn: 1, gridRow: `1 / span ${n}` }}
                 >
                   {venstre.celle(d)}

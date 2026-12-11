@@ -371,7 +371,7 @@ Kenneth 2026-11-28 «Ja, begge». `foreslaDelOppFordeling` (maskin/vare forholds
 
 ### Status i rapportens Detaljer (`timerDetaljRader.ts`, ordre 11.12, 🟡 `feat/rapport-skjerm-lik-eksport`)
 
-`visningsStatus(radstatus, seddelstatus?)`: en rad som venter (`pending`) viser sedelens status (`sent`/`draft`/`returned`), ellers radens egen. Uten sedelstatus (eldre API-respons) som før. `erAttestertStatus(status)`: `attestert` eller `accepted`. `kolonnerMedStatus(kolonner, mottaker, taMedUattesterte)`: legger «status» til malens kolonner når mottaker er intern og krysset er på. `DetaljSubtotal.ikkeAttestertTimer` (valgfri): timer i gruppen som ikke er attestert. Fasit: `timerDetaljRader-status.test.ts`.
+`visningsStatus(radstatus, seddelstatus?)`: en rad som venter (`pending`) viser sedelens status (`sent`/`draft`/`returned`), ellers radens egen. Uten sedelstatus (eldre API-respons) som før. `erAttestertStatus(status)`: `attestert` eller `accepted`. `kolonnerMedStatus(kolonner, mottaker, taMedUattesterte)`: legger «status» til malens kolonner når mottaker er intern og krysset er på. `DetaljSubtotal.ikkeAttestertTimer` (valgfri): timer i gruppen som ikke er attestert. Fasit: `timerDetaljRader-status.test.ts`. `medMaskintimerIntern(kolonner, mottaker)` (vedtak 2026-12-11, 🟡 `feat/rapport-detaljer-poster`): intern mottaker får «maskintimer» rett etter «timer» (ellers sist) også når malen ikke har den; `losTimerKolonner` bruker den og tar maskintimer med i standardsettet for intern uansett innhold. Ekstern uendret.
 
 ### Fakturagrunnlag «Poster» (`fakturaPoster.ts`, B127/B128, 🟡 `feat/fakturagrunnlag-oppsett`)
 

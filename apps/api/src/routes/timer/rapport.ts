@@ -24,6 +24,7 @@ import {
   type DetaljRadType,
   type Gruppering,
   kolonnerMedStatus,
+  medMaskintimerIntern,
 } from "@sitedoc/shared";
 import { esc, byggTimerRapportHtml, byggFakturagrunnlagHtml, type TimerRapportData } from "@sitedoc/pdf";
 import { router, protectedProcedure } from "../../trpc/trpc";
@@ -207,6 +208,7 @@ export const rapportRouter = router({
           ansatte: [],
           prosjekter: [],
           totalTimer: 0,
+          totalMaskintimer: 0,
           antallSedler: 0,
           statusFordeling: { kladd: 0, sent: 0, attestert: 0 },
         };
@@ -286,6 +288,12 @@ export const rapportRouter = router({
         email: string;
         ansattnummer: string | null;
         totalTimer: number;
+        // Vedtak 2026-12-11 (Kenneth «Ja til begge»): maskintimer vises alltid internt — egen størrelse,
+        // aldri lagt i timer. Samme utvalg som timene: eksportveien tar bare attesterte, med mindre
+        // krysset er på (samme radStatusFilter som detaljEksport).
+        maskintimer: number;
+        maskinPerProsjekt: Map<string, number>;
+        maskinPerDag: Map<string, number>;
         perProsjekt: Map<string | null, number>; // prosjektId → timer (null = fravær uten prosjekt; REISE_UTEN_PROSJEKT_NOKKEL = reise uten prosjekt)
         perDag: Map<string, number>; // YYYY-MM-DD → timer
         statusFordeling: { kladd: number; sent: number; attestert: number };
@@ -295,6 +303,7 @@ export const rapportRouter = router({
 
       const ansattMap = new Map<string, AnsattAggregat>();
       let totalTimer = 0;
+      let totalMaskintimer = 0;
       const statusFordeling = { kladd: 0, sent: 0, attestert: 0 };
 
       for (const sedel of sedler) {
@@ -306,6 +315,9 @@ export const rapportRouter = router({
             email: bruker?.email ?? "(ukjent)",
             ansattnummer: ansattnummerMap.get(sedel.userId) ?? null,
             totalTimer: 0,
+            maskintimer: 0,
+            maskinPerProsjekt: new Map(),
+            maskinPerDag: new Map(),
             perProsjekt: new Map(),
             perDag: new Map(),
             statusFordeling: { kladd: 0, sent: 0, attestert: 0 },
@@ -346,6 +358,18 @@ export const rapportRouter = router({
         const datoNok = sedel.dato.toISOString().slice(0, 10);
         a.perDag.set(datoNok, (a.perDag.get(datoNok) ?? 0) + sedelTimer);
 
+        // Maskintimer (vedtak 2026-12-11): samme radutvalg som detaljEksport sine maskiner.
+        let sedelMaskin = 0;
+        for (const m of sedel.maskiner) {
+          if (input.kunEksporterbare && !radMed(m.attestertStatus)) continue;
+          const mt = Number(m.timer);
+          sedelMaskin += mt;
+          a.maskinPerProsjekt.set(m.projectId, (a.maskinPerProsjekt.get(m.projectId) ?? 0) + mt);
+        }
+        a.maskintimer += sedelMaskin;
+        totalMaskintimer += sedelMaskin;
+        a.maskinPerDag.set(datoNok, (a.maskinPerDag.get(datoNok) ?? 0) + sedelMaskin);
+
         // Ordre (37): eksportveien teller bare sedler med rad i eksporttabellen.
         if (!input.kunEksporterbare || harRadIEksporttabellen(sedel)) {
           const status = statusNokkel(sedel.status);
@@ -369,10 +393,17 @@ export const rapportRouter = router({
         email: a.email,
         ansattnummer: a.ansattnummer,
         totalTimer: a.totalTimer,
+        maskintimer: a.maskintimer,
         antallSedler: a.antallSedler,
         sistRegistrert: a.sistRegistrert,
         statusFordeling: a.statusFordeling,
-        perProsjekt: Array.from(a.perProsjekt.entries()).map(([nokkel, timer]) => {
+        perProsjekt: [
+          ...Array.from(a.perProsjekt.entries()),
+          // Prosjekt med bare maskintimer får egen linje (timer 0), så maskinsummen ikke forsvinner.
+          ...Array.from(a.maskinPerProsjekt.keys())
+            .filter((pid) => !a.perProsjekt.has(pid))
+            .map((pid) => [pid, 0] as [string | null, number]),
+        ].map(([nokkel, timer]) => {
           const pid = nokkel === REISE_UTEN_PROSJEKT_NOKKEL ? null : nokkel;
           return {
           prosjektId: pid,
@@ -392,11 +423,12 @@ export const rapportRouter = router({
             pid === null ? null : (prosjektMap.get(pid)?.externalProjectNumber ?? null),
           sitedocNummer: pid === null ? null : (prosjektMap.get(pid)?.projectNumber ?? null),
           timer,
+          maskintimer: pid === null ? 0 : (a.maskinPerProsjekt.get(pid) ?? 0),
           };
         }),
         perDag: Array.from(a.perDag.entries())
           .sort(([a1], [b1]) => a1.localeCompare(b1))
-          .map(([dato, timer]) => ({ dato, timer })),
+          .map(([dato, timer]) => ({ dato, timer, maskintimer: a.maskinPerDag.get(dato) ?? 0 })),
       }));
 
       ansatte.sort((a, b) => b.totalTimer - a.totalTimer);
@@ -413,6 +445,7 @@ export const rapportRouter = router({
           nummer: p.projectNumber,
         })),
         totalTimer,
+        totalMaskintimer,
         antallSedler,
         statusFordeling,
       };
@@ -1063,7 +1096,7 @@ export const rapportRouter = router({
         ansattFilter,
         mottaker,
         // Ordre 11.12: med «Ta med uattesterte» og mottaker intern står «Status» i Detaljer.
-        valgteKolonner: input.kolonner ? kolonnerMedStatus(input.kolonner, mottaker, filtre.taMedUattesterte === true) : input.kolonner,
+        valgteKolonner: input.kolonner && input.kolonner.length > 0 ? medMaskintimerIntern(kolonnerMedStatus(input.kolonner, mottaker, filtre.taMedUattesterte === true), mottaker) : input.kolonner,
         // Bredde-vekt pr. kolonne (flateparitet): PDF importerer bevisst ikke
         // @sitedoc/shared, så den delte bredde-intensjonen sendes inn som data.
         // ORDRE (36): sendes ordrett — vekt 0 = kort kolonne (nowrap), ellers tekst.
@@ -1073,6 +1106,7 @@ export const rapportRouter = router({
           navn: a.navn ?? a.email,
           ansattnr: a.ansattnummer,
           totalTimer: a.totalTimer,
+          maskintimer: a.maskintimer,
           antallSedler: a.antallSedler,
           sistRegistrert: a.sistRegistrert
             ? a.sistRegistrert.toISOString().slice(0, 10)

@@ -6459,5 +6459,8 @@
   "timer.attestering.tabell.dagtype.fridagHelg": "Day off. The hours are suggested as overtime.",
   "timer.attestering.tabell.dagtype.fridagKalender": "Day off in the company calendar. The hours are suggested as overtime.",
   "timer.attestering.tabell.dagtype.ordinaerTid": "Ordinary working hours this day: {{timer}} h.",
-  "timer.attestering.tabell.hjelp.dagtype": "“Weekend” and “Public holiday”: the day is a Saturday, a Sunday or a public holiday in the company calendar. On a day off, the hours are suggested as overtime. If the day is a working day, it has ordinary working hours, and hours beyond that are suggested as overtime. Hover over the badge to see whether the day is a day off or how many ordinary working hours it has."
+  "timer.attestering.tabell.hjelp.dagtype": "“Weekend” and “Public holiday”: the day is a Saturday, a Sunday or a public holiday in the company calendar. On a day off, the hours are suggested as overtime. If the day is a working day, it has ordinary working hours, and hours beyond that are suggested as overtime. Hover over the badge to see whether the day is a day off or how many ordinary working hours it has.",
+  "firma.timer.rapport.sammendrag.maskintimer": "Machine hours",
+  "firma.timer.rapport.kolonne.maskintimer": "Machine hours",
+  "firma.timer.rapport.hjelp.maskintimer": "Machine hours: For internal recipients, machine hours are always shown, also 0.00, in the summary, the table and the export. In CSV they are in the last column. For the customer ({{ekstern}}), machines are only shown when the period has machine hours."
 }

@@ -213,6 +213,7 @@ export {
   visningsStatus,
   erAttestertStatus,
   kolonnerMedStatus,
+  medMaskintimerIntern,
   TIMER_KOL_KEYS,
   PROSJEKTNUMMER_KOLONNER,
   TIMER_KOL_KEYS_UTEN_PROSJEKTNUMMER,

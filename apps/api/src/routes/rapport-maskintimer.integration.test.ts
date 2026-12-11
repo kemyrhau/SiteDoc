@@ -1,0 +1,224 @@
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
+import { randomUUID } from "node:crypto";
+import { prisma } from "@sitedoc/db";
+import { prismaTimer } from "@sitedoc/db-timer";
+import { prismaMaskin } from "@sitedoc/db-maskin";
+import { prismaVarelager } from "@sitedoc/db-varelager";
+import type { TimerRapportData } from "@sitedoc/pdf";
+
+/**
+ * Vedtak 2026-12-11 (Kenneth «Ja til begge»): maskintimer vises alltid internt. `firmaPeriodeRapport` gir
+ * maskintimer pr. ansatt, prosjekt, dag og totalt, med samme radutvalg som timene: eksportveien
+ * (`kunEksporterbare`) tar bare attesterte maskinrader, med mindre krysset er på. pdfEksport sender
+ * maskintimene til sammendraget. Ekte Postgres (lokal sandkasse), faste id-er (prefiks 5a5c1e70).
+ */
+
+const fanget: TimerRapportData[] = [];
+vi.mock("../services/pdf-render-klient", () => ({
+  renderPdfViaContainer: async () => ({ pdf: Buffer.from("pdf") }),
+}));
+vi.mock("@sitedoc/pdf", async (importOriginal) => {
+  const ekte = await importOriginal<typeof import("@sitedoc/pdf")>();
+  return {
+    ...ekte,
+    byggTimerRapportHtml: (data: TimerRapportData, tekster: unknown) => {
+      fanget.push(data);
+      return ekte.byggTimerRapportHtml(data, tekster as Parameters<typeof ekte.byggTimerRapportHtml>[1]);
+    },
+  };
+});
+
+// Importeres ETTER vi.mock (vitest heiser mockene uansett; rekkefølgen dokumenterer avhengigheten).
+const { rapportRouter } = await import("./timer/rapport");
+
+const id = (n: string) => `5a5c1e70-0000-4000-8000-0000000000${n}`;
+const ORG = id("01");
+const USER = id("02");
+const FADMIN = id("03");
+const P1 = id("11");
+const ORD = id("41");
+const AKT = id("42");
+const TL = id("43");
+const KAT = id("44");
+
+const BRUKERE = [USER, FADMIN];
+
+function ctx(userId: string) {
+  return {
+    prisma,
+    prismaMaskin,
+    prismaTimer,
+    prismaVarelager,
+    userId,
+    actualUserId: userId,
+    imperseringAktiv: false,
+    sessionToken: null,
+    tokenKilde: null,
+    ipAddress: null,
+    userAgent: null,
+    req: { log: { info: () => {}, warn: () => {}, error: () => {} } },
+    nyttSessionTokenForRespons: { value: null },
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  } as any;
+}
+const rapport = () => rapportRouter.createCaller(ctx(FADMIN));
+
+const D1 = "2026-12-01"; // attestert: timer 7,5 + maskin 3 (attestert)
+const D2 = "2026-12-02"; // sendt: timer 2 (pending) + maskin 2 (pending)
+const D3 = "2026-12-03"; // attestert: timer 1, ingen maskin
+const periode = { organizationId: ORG, fra: D1, til: D3 };
+
+async function nySedel(dato: string, status: string) {
+  const sid = randomUUID();
+  await prismaTimer.dailySheet.create({
+    data: { id: sid, clientUuid: sid, organizationId: ORG, userId: USER, registrertAvUserId: USER, aktivitetId: AKT, dato: new Date(dato), status },
+  });
+  return sid;
+}
+async function timerRad(sheetId: string, timer: number, attestertStatus: string) {
+  await prismaTimer.sheetTimer.create({ data: { sheetId, projectId: P1, lonnsartId: ORD, aktivitetId: AKT, timer, attestertStatus } });
+}
+async function maskinRad(sheetId: string, timer: number, attestertStatus: string) {
+  await prismaTimer.sheetMachine.create({ data: { sheetId, vehicleId: randomUUID(), projectId: P1, timer, attestertStatus } });
+}
+
+async function ryddOpp() {
+  const sedler = await prismaTimer.dailySheet.findMany({
+    where: { userId: { in: BRUKERE } },
+    select: { id: true },
+  });
+  const sids = sedler.map((s) => s.id);
+  if (sids.length > 0) {
+    for (const t of [
+      "sheet_timer_forslag",
+      "sheet_rad_historikk",
+      "sheet_machines",
+      "sheet_tillegg",
+      "sheet_utlegg",
+      "sheet_timer",
+    ]) {
+      await prismaTimer.$executeRawUnsafe(`DELETE FROM "timer"."${t}" WHERE sheet_id = ANY($1::text[])`, sids);
+    }
+    await prismaTimer.dailySheet.deleteMany({ where: { id: { in: sids } } });
+  }
+  await prismaTimer.lonnsart.deleteMany({ where: { id: ORD } });
+  await prismaTimer.aktivitet.deleteMany({ where: { id: AKT } });
+  await prismaTimer.tillegg.deleteMany({ where: { id: TL } });
+  await prismaTimer.expenseCategory.deleteMany({ where: { id: KAT } });
+  await prisma.projectOrganization.deleteMany({ where: { projectId: P1 } });
+  await prisma.projectModule.deleteMany({ where: { projectId: P1 } });
+  await prisma.projectMember.deleteMany({ where: { projectId: P1 } });
+  await prisma.project.deleteMany({ where: { id: P1 } });
+  await prisma.organizationSetting.deleteMany({ where: { organizationId: ORG } });
+  await prisma.organizationModule.deleteMany({ where: { organizationId: ORG } });
+  await prisma.organizationMember.deleteMany({ where: { organizationId: ORG } });
+  await prisma.organization.deleteMany({ where: { id: ORG } });
+  await prisma.user.deleteMany({ where: { id: { in: BRUKERE } } });
+}
+
+async function seed() {
+  await prisma.user.createMany({
+    data: [
+      { id: USER, email: "maskin-alltid-arbeider@sitedoc.test", name: "Arbeider", role: "user" },
+      { id: FADMIN, email: "maskin-alltid-fadmin@sitedoc.test", name: "Lønn", role: "user" },
+    ],
+  });
+  await prisma.organization.create({ data: { id: ORG, name: "Maskin-firma" } });
+  await prisma.organizationMember.createMany({
+    data: [
+      { userId: USER, organizationId: ORG, status: "aktiv" },
+      { userId: FADMIN, organizationId: ORG, status: "aktiv", firmaRoller: ["firma_admin"] },
+    ],
+  });
+  await prisma.organizationModule.create({ data: { organizationId: ORG, moduleSlug: "timer", status: "aktiv" } });
+  await prisma.organizationSetting.create({ data: { organizationId: ORG } });
+  await prisma.project.create({
+    data: { id: P1, projectNumber: "MASK-1", name: "Maskin P1", primaryOrganizationId: ORG },
+  });
+  await prisma.projectOrganization.create({ data: { projectId: P1, organizationId: ORG } });
+  await prisma.projectModule.create({
+    data: { projectId: P1, moduleSlug: "timer", organizationId: ORG, status: "aktiv" },
+  });
+  await prisma.projectMember.create({ data: { userId: USER, projectId: P1, role: "member" } });
+  await prismaTimer.lonnsart.create({
+    data: { id: ORD, organizationId: ORG, type: "ordinaer", navn: "Timelønn", erStandardvalg: true, aktiv: true },
+  });
+  await prismaTimer.aktivitet.create({ data: { id: AKT, organizationId: ORG, navn: "Grunnarbeid" } });
+  await prismaTimer.tillegg.create({ data: { id: TL, organizationId: ORG, navn: "Smusstillegg", type: "avhuking" } });
+  await prismaTimer.expenseCategory.create({ data: { id: KAT, organizationId: ORG, navn: "Parkering" } });
+
+  const s1 = await nySedel(D1, "accepted");
+  await timerRad(s1, 7.5, "attestert");
+  await maskinRad(s1, 3, "attestert");
+  const s2 = await nySedel(D2, "sent");
+  await timerRad(s2, 2, "pending");
+  await maskinRad(s2, 2, "pending");
+  const s3 = await nySedel(D3, "accepted");
+  await timerRad(s3, 1, "attestert");
+}
+
+beforeAll(async () => {
+  await ryddOpp();
+  await seed();
+});
+afterAll(ryddOpp);
+
+const tekster = new Proxy({} as Record<string, unknown>, {
+  get: (_m, k) => (k === "statusEtiketter" ? {} : String(k)),
+});
+const pdfInput = (ekstra: Record<string, unknown> = {}) => ({
+  ...periode,
+  firmanavn: "Maskin-firma",
+  filnavn: "x.pdf",
+  footerGenerert: "g",
+  footerSide: "s",
+  footerAv: "av",
+  // teksterSchema krever hver nøkkel; Proxy-en svarer på alle.
+  tekster: Object.fromEntries(
+    [
+      "dokumentTittel", "periode", "prosjekt", "ansatt", "alle", "ingenData", "sum", "sammendrag",
+      "kolAnsattnr", "kolTotalTimer", "kolSedler", "kolSistRegistrert", "kolKladd", "kolSent",
+      "kolAttestert", "detaljer", "subtotal", "kolDato", "kolByggeplass", "kolUnderprosjekt", "kolType",
+      "kolBetegnelse", "kolAktivitet", "kolFra", "kolTil", "kolTimer", "kolMaskintimer", "kolAntall",
+      "kolBelop", "kolMengde", "kolEnhet", "kolBeskrivelse", "kolStatus", "typeTimer", "typeMaskin",
+      "typeTillegg", "typeUtlegg", "maskinUtenTimerad", "maskinIkkeEksporterbar", "statusEtiketter",
+    ].map((k) => [k, tekster[k]]),
+  ),
+  ...ekstra,
+});
+
+describe("vedtak 2026-12-11 — maskintimer i rapportens aggregat", () => {
+  it("🔴 skjermen uten utvalg: alle maskinrader (5), pr. ansatt, prosjekt og dag", async () => {
+    const r = await rapport().firmaPeriodeRapport(periode);
+    expect(r.totalMaskintimer).toBe(5);
+    const a = r.ansatte[0]!;
+    expect(a.maskintimer).toBe(5);
+    expect(a.perProsjekt.find((p) => p.prosjektId === P1)?.maskintimer).toBe(5);
+    expect(a.perDag.map((d) => [d.dato, d.maskintimer])).toEqual([[D1, 3], [D2, 2], [D3, 0]]);
+  });
+
+  it("🔴 eksportveien uten kryss: bare attesterte maskinrader (3); med kryss alle (5)", async () => {
+    const uten = await rapport().firmaPeriodeRapport({ ...periode, kunEksporterbare: true });
+    expect(uten.totalMaskintimer).toBe(3);
+    expect(uten.ansatte[0]!.maskintimer).toBe(3);
+    const med = await rapport().firmaPeriodeRapport({ ...periode, kunEksporterbare: true, taMedUattesterte: true });
+    expect(med.totalMaskintimer).toBe(5);
+  });
+
+  it("🔴 maskintimer blandes aldri inn i timene", async () => {
+    const r = await rapport().firmaPeriodeRapport(periode);
+    expect(r.totalTimer).toBe(10.5);
+  });
+
+  it("🔴 periode uten maskin gir 0 (ikke utelatt)", async () => {
+    const r = await rapport().firmaPeriodeRapport({ ...periode, fra: D3, til: D3 });
+    expect(r.totalMaskintimer).toBe(0);
+    expect(r.ansatte[0]!.maskintimer).toBe(0);
+  });
+
+  it("🔴 pdfEksport: sammendraget får maskintimene (intern)", async () => {
+    fanget.length = 0;
+    await rapport().pdfEksport(pdfInput() as never);
+    expect(fanget.at(-1)!.ansatte[0]!.maskintimer).toBe(3);
+  });
+});

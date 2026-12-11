@@ -115,11 +115,14 @@ export function TimerRapportDetaljer({
     // ÉN sannhet med PDF/Excel: malens kolonnevalg styrer settet + rekkefølgen
     // (ordrett, ingen drop-tom); mangler det, dagens dynamiske sett (alltid-kolonner
     // + kolonner med innhold). Ekstern-regelen (Ansattnr/Status) vinner strukturelt.
-    const koler = losTimerKolonner(
+    const alleKoler = losTimerKolonner(
       byggeteRader,
       mottaker,
       valgteKolonner ? kolonnerMedStatus(valgteKolonner, mottaker, taMedUattesterte) : valgteKolonner,
     );
+    // Kontrollør-gate `f8386fb1`: med krysset står statusmerket fast til venstre, så tekstkolonnen
+    // «Status» skjules på skjermen (ellers står status to ganger). Eksporten beholder kolonnen.
+    const koler = taMedUattesterte ? alleKoler.filter((k) => k !== "status") : alleKoler;
 
     return { rader: byggeteRader, flate: flatListe, aktiveKoler: koler };
   }, [detalj, valgteRadTyper, gruppering, mottaker, valgteKolonner, taMedUattesterte]);
@@ -220,6 +223,7 @@ export function TimerRapportDetaljer({
   const statusKolonne = taMedUattesterte
     ? {
         bredde: 96,
+        ren: true,
         hode: t("timer.eksport.kolStatus"),
         celle: (r: DetaljRad) => (
           <Badge variant={timerStatusEtikett(r.status).variant} data-status={r.status}>

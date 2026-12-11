@@ -303,3 +303,45 @@ describe("byggTimerRapportHtml — prosjektnumrene er valgfrie kolonner (RETUR 2
     expect(h).not.toContain("INT-77");
   });
 });
+
+/**
+ * Vedtak 2026-12-11 (Kenneth «Ja til begge»): maskintimer vises alltid for intern mottaker, også 0,00 —
+ * i sammendraget og i Detaljer, også når malens valgte kolonne er tom (TILLEGG 36 gjelder ikke den).
+ * Kunden (ekstern) uendret.
+ */
+describe("byggTimerRapportHtml — maskintimer alltid internt (vedtak 2026-12-11)", () => {
+  const theads = (h: string): string[][] =>
+    [...h.matchAll(/<thead>(.*?)<\/thead>/gs)].map((m) => [...(m[1] ?? "").matchAll(/<th[^>]*>(.*?)<\/th>/g)].map((x) => x[1] ?? ""));
+  const utenMaskin = (mottaker: TimerRapportMottaker, valgteKolonner?: string[]) =>
+    byggTimerRapportHtml(
+      { ...data(mottaker), grupper: [{ overskrift: null, rader: [timerRad], subtotal: { timer: 7.5, maskintimer: null, antall: null, belop: null } }], valgteKolonner },
+      tekster,
+    );
+
+  it("🔴 intern: sammendraget har «Maskintimer» etter Totale timer, med 0,00", () => {
+    const h = utenMaskin("intern");
+    expect(theads(h)[0]!.slice(0, 4)).toEqual(["Ansatt", "ANSATTNR_HDR", "Totale timer", "Maskintimer"]);
+    const sam = h.slice(0, h.indexOf("</table>"));
+    expect(sam).toMatch(/<td class="num">0,00<\/td>/);
+  });
+
+  it("🔴 intern: ansattraden i sammendraget har sin maskinverdi, og summen følger", () => {
+    const d = data("intern");
+    const h = byggTimerRapportHtml({ ...d, ansatte: [{ ...d.ansatte[0]!, maskintimer: 2.25 }] }, tekster);
+    const sam = h.slice(0, h.indexOf("</table>"));
+    const rader = [...sam.matchAll(/<tr[^>]*>(.*?)<\/tr>/gs)].map((m) => m[1] ?? "");
+    const ansattRad = rader.find((r) => r.includes("EMP-999"))!;
+    expect(ansattRad).toMatch(/7,50<\/td>\s*<td class="num">2,25<\/td>/);
+    expect(rader.find((r) => r.includes(">Sum<"))).toMatch(/7,50<\/td><td class="num">2,25<\/td>/);
+  });
+
+  it("🔴 intern: Detaljer har Maskintimer uten maskin — uten valg og med en tom valgt kolonne", () => {
+    expect(theads(utenMaskin("intern")).slice(-1)[0]).toContain("Maskintimer");
+    expect(theads(utenMaskin("intern", ["dato", "timer", "maskintimer"])).slice(-1)[0]).toEqual(["Dato", "Timer", "Maskintimer"]);
+  });
+
+  it("🔴 ekstern (kunden) uendret: ingen Maskintimer uten maskin, verken i sammendrag eller Detaljer", () => {
+    const h = utenMaskin("ekstern", ["dato", "timer", "maskintimer"]);
+    for (const hode of theads(h)) expect(hode).not.toContain("Maskintimer");
+  });
+});

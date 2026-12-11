@@ -28,6 +28,8 @@ export type TimerRapportAnsatt = {
   navn: string;
   ansattnr: string | null;
   totalTimer: number;
+  /** Vedtak 2026-12-11: maskintimer vises alltid internt (også 0,00). */
+  maskintimer?: number;
   antallSedler: number;
   sistRegistrert: string | null; // YYYY-MM-DD eller null
   kladd: number;
@@ -253,6 +255,7 @@ function sammendragTabell(d: TimerRapportData, t: TimerRapportTekster): string {
       <td>${esc(a.navn)}</td>
       ${ekstern ? "" : `<td>${esc(a.ansattnr ?? "")}</td>`}
       <td class="num">${tall(a.totalTimer)}</td>
+      ${ekstern ? "" : `<td class="num">${tall(a.maskintimer ?? 0)}</td>`}
       <td class="num">${a.antallSedler}</td>
       <td>${esc(a.sistRegistrert ?? "")}</td>
       ${ekstern ? "" : `<td class="num">${a.kladd}</td><td class="num">${a.sent}</td><td class="num">${a.attestert}</td>`}
@@ -261,12 +264,16 @@ function sammendragTabell(d: TimerRapportData, t: TimerRapportTekster): string {
     .join("");
   const sumTimer = d.ansatte.reduce((s, a) => s + a.totalTimer, 0);
   const sumSedler = d.ansatte.reduce((s, a) => s + a.antallSedler, 0);
+  // Vedtak 2026-12-11: intern får «Maskintimer» etter Total timer, også 0,00. Kunden uendret.
+  const sumMaskin = d.ansatte.reduce((s, a) => s + (a.maskintimer ?? 0), 0);
+  const maskinHead = ekstern ? [] : [t.kolMaskintimer];
+  const sumMaskinCelle = ekstern ? "" : `<td class="num">${tall(sumMaskin)}</td>`;
   const sumNrCelle = ekstern ? "" : "<td></td>";
   const sumStatusCeller = ekstern ? "" : "<td></td><td></td><td></td>";
   return `<table>
-    <thead>${th(t.ansatt, ...nrHead, t.kolTotalTimer, t.kolSedler, t.kolSistRegistrert, ...statusHead)}</thead>
+    <thead>${th(t.ansatt, ...nrHead, t.kolTotalTimer, ...maskinHead, t.kolSedler, t.kolSistRegistrert, ...statusHead)}</thead>
     <tbody>${rader}
-      <tr class="sum"><td>${esc(t.sum)}</td>${sumNrCelle}<td class="num">${tall(sumTimer)}</td><td class="num">${sumSedler}</td><td></td>${sumStatusCeller}</tr>
+      <tr class="sum"><td>${esc(t.sum)}</td>${sumNrCelle}<td class="num">${tall(sumTimer)}</td>${sumMaskinCelle}<td class="num">${sumSedler}</td><td></td>${sumStatusCeller}</tr>
     </tbody>
   </table>`;
 }
@@ -407,7 +414,8 @@ function kolonner(t: TimerRapportTekster, mottaker: TimerRapportMottaker): KolDe
       sum: (rader) => rader.reduce((s, r) => s + (r.timer ?? 0), 0),
     },
     {
-      id: "maskintimer", header: t.kolMaskintimer, num: true, alltid: false, felt: "maskintimer",
+      // Vedtak 2026-12-11: maskintimer står alltid for intern mottaker (også 0,00); kunden uendret.
+      id: "maskintimer", header: t.kolMaskintimer, num: true, alltid: mottaker !== "ekstern", felt: "maskintimer",
       tilstede: (rader) => rader.some((r) => harTall(r.maskintimer)),
       celle: (r) => tallEllerTom(r.maskintimer),
       sum: (rader) => rader.reduce((s, r) => s + (r.maskintimer ?? 0), 0),
@@ -488,8 +496,11 @@ function detaljerTabell(d: TimerRapportData, t: TimerRapportTekster): string {
   // skjermens regel (`kolonnerMedInnhold`): tekst null/"" · tall kun null (0 er verdi).
   // `alltid`-kolonner har `tilstede: () => true`, så de måles på cellens innhold
   // (fanger tomt ansattnr). Er alle valgte tomme: vis valget som før.
+  // Vedtak 2026-12-11: TILLEGG (36) gjelder ikke maskintimer for intern mottaker — kolonnen står med 0,00.
   const harVerdi = (k: KolDef): boolean =>
-    k.alltid ? alleRader.some((r) => k.celle(r, t) !== "") : k.tilstede(alleRader);
+    k.id === "maskintimer" && d.mottaker !== "ekstern"
+      ? true
+      : k.alltid ? alleRader.some((r) => k.celle(r, t) !== "") : k.tilstede(alleRader);
   const valgteKols =
     valgt && valgt.length > 0
       ? valgt.map((id) => alle.find((k) => k.id === id)).filter((k): k is KolDef => k !== undefined)

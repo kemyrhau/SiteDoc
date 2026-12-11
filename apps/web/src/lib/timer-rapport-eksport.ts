@@ -48,6 +48,8 @@ export type AnsattRapportRad = {
   email: string;
   ansattnummer: string | null;
   totalTimer: number;
+  /** Vedtak 2026-12-11: maskintimer vises alltid internt (også 0,00). Valgfri for eldre svar. */
+  maskintimer?: number;
   antallSedler: number;
   sistRegistrert: string | null;
   statusFordeling: StatusFordeling;
@@ -60,8 +62,9 @@ export type AnsattRapportRad = {
     eksternProsjektNummer: string | null;
     sitedocNummer: string | null;
     timer: number;
+    maskintimer?: number;
   }>;
-  perDag: Array<{ dato: string; timer: number }>;
+  perDag: Array<{ dato: string; timer: number; maskintimer?: number }>;
 };
 
 export type EksportInput = {
@@ -221,14 +224,23 @@ function lastNed(blob: Blob, filnavn: string): void {
 /** Sammendrags-rader. `ekstern` (mottaker=ekstern, ut av huset) dropper både
  *  Ansattnr (pseudonymiseringsnøkkel) og status-tellingene (Kladd/Sendt/Attestert
  *  = intern arbeidsflyt-status). Ansattnavn beholdes. Fase 4 + oppfølger. */
+/**
+ * Hvor «Maskintimer» står i sammendraget (vedtak 2026-12-11, alltid internt): i Excel rett etter
+ * Total timer; i CSV sist, så maskinlesere som leser kolonnene etter posisjon ikke forskyves.
+ * Ekstern (kunden): ingen maskinkolonne, uendret.
+ */
+type MaskinPlass = "etterTotal" | "sist" | null;
+
 function sammendragRader(
   ansatte: AnsattRapportRad[],
   ekstern: boolean,
+  maskin: MaskinPlass = null,
 ): Array<Array<string | number>> {
   return ansatte.map((a) => [
     a.navn ?? a.email,
     ...(ekstern ? [] : [a.ansattnummer ?? ""]),
     formaterNorsk(a.totalTimer),
+    ...(maskin === "etterTotal" ? [formaterNorsk(a.maskintimer ?? 0)] : []),
     a.antallSedler,
     a.sistRegistrert ? a.sistRegistrert.slice(0, 10) : "",
     ...(ekstern
@@ -239,6 +251,7 @@ function sammendragRader(
       .sort((x, y) => y.timer - x.timer)
       .map((p) => `${p.prosjektNavn}: ${formaterNorsk(p.timer)}`)
       .join(" · "),
+    ...(maskin === "sist" ? [formaterNorsk(a.maskintimer ?? 0)] : []),
   ]);
 }
 
@@ -260,15 +273,17 @@ export const kolTekst =
 /** Sammendrags-kolonner. Ekstern (ut av huset) dropper Ansattnr (pseudonymiserings-
  *  nøkkel) + status-tellingene (Kladd/Sendt/Attestert) — samme regel som Detaljer-
  *  arkets Ansattnr/Status. Ansattnavn beholdes. Fase 4 + oppfølger. */
-function sammendragKol(ekstern: boolean): string[] {
+function sammendragKol(ekstern: boolean, maskin: MaskinPlass = null): string[] {
   return [
     "kolAnsatt",
     ...(ekstern ? [] : ["kolAnsattnr"]),
     "kolTotalTimer",
+    ...(maskin === "etterTotal" ? ["kolMaskintimer"] : []),
     "kolSedler",
     "kolSistRegistrert",
     ...(ekstern ? [] : ["kolKladd", "kolSent", "kolAttestert"]),
     "ark.etterProsjekt", // gjenbruk av eksisterende arknavn-nøkkel (samme etikett)
+    ...(maskin === "sist" ? ["kolMaskintimer"] : []),
   ];
 }
 
@@ -290,17 +305,19 @@ export function perProsjektNummerKolonner(valgteKolonner?: readonly string[]): (
   );
 }
 
-export function perProsjektOverskrifter(valgteKolonner?: readonly string[]): string[] {
+/** `medMaskin` (vedtak 2026-12-11): intern mottaker får «Maskintimer» etter timene, også 0,00. */
+export function perProsjektOverskrifter(valgteKolonner?: readonly string[], medMaskin = false): string[] {
   return [
     "kolAnsatt",
     "kolAnsattnr",
     "kolProsjekt",
     ...perProsjektNummerKolonner(valgteKolonner).map((k) => TIMER_KOL_I18N[k]),
     "kolTimer",
+    ...(medMaskin ? ["kolMaskintimer"] : []),
   ];
 }
 
-export function perProsjektRader(ansatte: readonly AnsattRapportRad[], valgteKolonner?: readonly string[]): string[][] {
+export function perProsjektRader(ansatte: readonly AnsattRapportRad[], valgteKolonner?: readonly string[], medMaskin = false): string[][] {
   const nummer = perProsjektNummerKolonner(valgteKolonner);
   return ansatte.flatMap((a) =>
     a.perProsjekt
@@ -312,6 +329,7 @@ export function perProsjektRader(ansatte: readonly AnsattRapportRad[], valgteKol
         p.prosjektNavn,
         ...nummer.map((k) => PER_PROSJEKT_NUMMER[k](p) ?? ""),
         formaterNorsk(p.timer),
+        ...(medMaskin ? [formaterNorsk(p.maskintimer ?? 0)] : []),
       ]),
   );
 }
@@ -330,8 +348,9 @@ export function eksporterCsv(
   const kol = kolTekst(t);
   const ekstern = opts.mottaker === "ekstern";
   const linjer: string[] = [];
-  linjer.push(sammendragKol(ekstern).map(kol).join(sep));
-  for (const rad of sammendragRader(input.ansatte, ekstern)) {
+  const maskinCsv: MaskinPlass = ekstern ? null : "sist";
+  linjer.push(sammendragKol(ekstern, maskinCsv).map(kol).join(sep));
+  for (const rad of sammendragRader(input.ansatte, ekstern, maskinCsv)) {
     linjer.push(
       rad
         .map((v) => {
@@ -672,9 +691,10 @@ export async function eksporterXlsx(
 
   // Ark 1: Sammendrag. Ekstern (fase 4) dropper status-tellingene (Kladd/Sendt/Attestert).
   const wsSam = wb.addWorksheet(t("timer.eksport.ark.sammendrag"));
-  wsSam.addRow(sammendragKol(ekstern).map(kol));
+  const maskinSam: MaskinPlass = ekstern ? null : "etterTotal";
+  wsSam.addRow(sammendragKol(ekstern, maskinSam).map(kol));
   wsSam.getRow(1).font = { bold: true };
-  for (const rad of sammendragRader(input.ansatte, ekstern)) {
+  for (const rad of sammendragRader(input.ansatte, ekstern, maskinSam)) {
     wsSam.addRow(rad);
   }
   wsSam.columns.forEach((col) => {
@@ -683,20 +703,26 @@ export async function eksporterXlsx(
 
   // Ark 2: Per prosjekt (aggregat, uendret — én rad per ansatt × prosjekt)
   const wsPro = wb.addWorksheet(t("timer.eksport.ark.etterProsjekt"));
-  wsPro.addRow(perProsjektOverskrifter(opts.valgteKolonner).map(kol));
+  wsPro.addRow(perProsjektOverskrifter(opts.valgteKolonner, !ekstern).map(kol));
   wsPro.getRow(1).font = { bold: true };
-  for (const rad of perProsjektRader(input.ansatte, opts.valgteKolonner)) wsPro.addRow(rad);
+  for (const rad of perProsjektRader(input.ansatte, opts.valgteKolonner, !ekstern)) wsPro.addRow(rad);
   wsPro.columns.forEach((col) => {
     col.width = 22;
   });
 
   // Ark 3: Per dag (aggregat, uendret — én rad per ansatt × dag)
   const wsDag = wb.addWorksheet(t("timer.eksport.ark.etterDag"));
-  wsDag.addRow(PER_DAG_KOL.map(kol));
+  wsDag.addRow([...PER_DAG_KOL, ...(ekstern ? [] : ["kolMaskintimer"])].map(kol));
   wsDag.getRow(1).font = { bold: true };
   for (const a of input.ansatte) {
     for (const d of a.perDag) {
-      wsDag.addRow([a.navn ?? a.email, a.ansattnummer ?? "", d.dato, formaterNorsk(d.timer)]);
+      wsDag.addRow([
+        a.navn ?? a.email,
+        a.ansattnummer ?? "",
+        d.dato,
+        formaterNorsk(d.timer),
+        ...(ekstern ? [] : [formaterNorsk(d.maskintimer ?? 0)]),
+      ]);
     }
   }
   wsDag.columns.forEach((col) => {
