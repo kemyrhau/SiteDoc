@@ -351,9 +351,12 @@ Svar på avvik mellom [mobil-timeforing-plan.md](mobil-timeforing-plan.md) og we
 
 ## Rapportsiden
 
-1. Det som vises i rapportvinduet, er det som eksporteres. «Ta med uattesterte» er et filter på rapportsiden, av som standard, og styrer både skjermen og eksporten: uten avkrysning viser skjermen bare attesterte rader, og eksporten tar med det samme. Malen endrer ikke filteret.
+1. Det som vises i rapportvinduet, er det som eksporteres. «Ta med uattesterte» er et filter på rapportsiden, av som standard, og styrer både skjermen og eksporten: uten avkrysning viser skjermen bare attesterte rader, og eksporten tar med det samme. Malen endrer ikke filteret. Unntak for mottaker Ekstern: punkt 2.
     Kenneth 2026-12-10: «jeg mener at det som vises i vinduet -> skal med i eksport. dersom ta med uattesterte ikke er huket av, skal de heller ikke vises i skjermbildet»
     🟡 Vedtatt, ikke bygget. I dag står avkrysningen i Eksporter-menyen, over CSV/Excel/PDF, og gjelder bare eksporten. Skjermen viser alle rader (`detaljEksport` med `taMedUattesterte: true`, kommentaren «Skjermen viser alle rader» i `apps/web/src/app/dashbord/firma/timer/rapport/page.tsx`). Valget lagres i malen (`MalConfig.taMedUattesterte`, config v4), og en mal eksporterer med sitt lagrede valg (`cfg.taMedUattesterte` i `håndterEksport`-kallene). Serverens utvalg: `RAD_ATTESTERT`/`SEDEL_ATTESTERT` i `apps/api/src/routes/timer/rapport.ts`.
+2. Unntak fra punkt 1: mottaker Ekstern, også fakturagrunnlaget, får alltid bare attesterte rader, uansett «Ta med uattesterte». Har perioden uattesterte rader, får brukeren en opplysning om at de ikke er med, på skjermen og i Eksporter-menyen. Opplysningen står ikke i fila til kunden.
+    Kenneth 2026-12-11: «ja, bare attesterte til kunden, men da bør vi opplyse at perioden som er valgt inneholder uattesterte timerader som ikke er med»
+    🟡 Vedtatt, ikke bygget. I dag er mottaker og attestert-utvalget uavhengige: eksportkallet sender `mottaker: cfg.mottaker` og `taMedUattesterte: cfg.taMedUattesterte` hver for seg (`apps/web/src/app/dashbord/firma/timer/rapport/page.tsx`), og serveren velger rader bare etter `taMedUattesterte` (`kunAttesterte = !input.taMedUattesterte`, `apps/api/src/routes/timer/rapport.ts`). En ekstern mal med lagret `taMedUattesterte: true` gir derfor uattesterte rader til kunden. Ingen opplysning om uattesterte rader i perioden finnes; det eneste varselet er `tomtUtvalgAttesterte` når utvalget er tomt.
 
 ## Fakturagrunnlag
 
