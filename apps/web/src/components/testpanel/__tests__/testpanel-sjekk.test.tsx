@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { aktivtKontrollpunkt, rundeSchema, sjekkNå, type Runde } from "../schema";
 import { FELT_GRUNN, FELT_MAKS, HØYDE_FELT, HØYDE_SJEKK, Testpanel } from "../Testpanel";
@@ -155,8 +155,8 @@ describe("4 — uten «SJEKK:» som før", () => {
   });
 
   it("sjekkNå: kun med pause og prefiks", () => {
-    expect(sjekkNå({ pause: true, agentNaa: "SJEKK: a" })).toBe("a");
-    expect(sjekkNå({ pause: true, agentNaa: "  SJEKK:a  " })).toBe("a");
+    expect(sjekkNå({ pause: true, agentNaa: "SJEKK: a" })?.tekst).toBe("a");
+    expect(sjekkNå({ pause: true, agentNaa: "  SJEKK:a  " })?.tekst).toBe("a");
     expect(sjekkNå({ pause: true, agentNaa: "SJEKK:" })).toBeNull();
     expect(sjekkNå({ pause: false, agentNaa: "SJEKK: a" })).toBeNull();
     expect(sjekkNå({ pause: true, agentNaa: "sjekk dette" })).toBeNull();
@@ -275,5 +275,227 @@ describe("VAKTTEST 2026-12-11 — feltene bredere framfor høyere (runde 58; Ken
     fireEvent.click(screen.getByRole("button", { name: "Forrige steg" }));
     expect(screen.queryByTestId("testpanel-felt")).toBeNull();
     expect(screen.getByTestId("testpanel").style.height).toBe("260px");
+  });
+});
+
+describe("VAKTTEST 2026-12-12 — «Sjekk nå» viser linjene (Kenneth: «jeg klarer ikke å tolke om handlingen ble som forventet eller om det er avvik»)", () => {
+  // Vedtak: én linje pr. forventning, Forventet → Fikk → ✓/✗ (lokal-dev.md § 7). Målt før: teksten sto i
+  // en div uten whitespace-pre-line (linjeskift ble mellomrom), og boksen hadde fast høyde (68 px).
+  const fem = [
+    "Normen for lørdag: forventet 0 t → fikk 0 t ✓",
+    "Overtid lørdag: forventet 7,5 t → fikk 7,5 t ✓",
+    "Lønnsart: forventet 50 % → fikk 50 % ✓",
+    "Sum uke: forventet 45 t → fikk 37,5 t ✗",
+    "Merknad vist: forventet ja → fikk ja ✓",
+  ].join("\n");
+  const femLinjer = () => lagRunde({ pause: true, agentNaa: `SJEKK: ${fem}` });
+
+  it("linjeskiftene vises: teksten beholder \\n og boksen bryter linjer", async () => {
+    await vis(femLinjer());
+    const tekst = screen.getByTestId("testpanel-sjekk-tekst");
+    expect(tekst.textContent).toBe(fem);
+    expect(tekst.className.split(" ")).toEqual(expect.arrayContaining(["whitespace-pre-line", "break-words"]));
+  });
+
+  it("boksen vokser med linjene og panelet like mye; Merknad, Forbedring og Fortsett står", async () => {
+    // jsdom har ingen layout: «Sjekk nå»-boksen er 36 px + 24 px pr. linje, alt annet 0.
+    const før = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight");
+    Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+      configurable: true,
+      get(this: HTMLElement) {
+        if (this.dataset.testid !== "testpanel-sjekk") return 0;
+        const t = this.querySelector('[data-testid="testpanel-sjekk-tekst"]')?.textContent ?? "";
+        return 36 + t.split("\n").length * 24;
+      },
+    });
+    try {
+      await vis(femLinjer());
+      const panel = screen.getByTestId("testpanel");
+      // 5 linjer: boks 156 px + 8 px luft.
+      expect(panel.style.height).toBe(`${260 + 164 + HØYDE_FELT}px`);
+      expect(document.documentElement.style.getPropertyValue("--testpanel-h")).toBe(`${260 + 164 + HØYDE_FELT}px`);
+      const boks = screen.getByTestId("testpanel-sjekk");
+      expect(within(boks).getByRole("button", { name: "Fortsett" })).toBeTruthy();
+      for (const navn of ["Merknad", "Forbedring"]) {
+        const f = screen.getByLabelText(navn) as HTMLTextAreaElement;
+        expect(f.parentElement).toBe(screen.getByTestId("testpanel-felt"));
+        expect(f.rows).toBe(2);
+        expect(f.disabled).toBe(false);
+      }
+    } finally {
+      if (før) Object.defineProperty(HTMLElement.prototype, "offsetHeight", før);
+    }
+  });
+
+  it("én linje: panelet som før (HØYDE_SJEKK)", async () => {
+    const før = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight");
+    Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.dataset.testid === "testpanel-sjekk" ? 60 : 0;
+      },
+    });
+    try {
+      await vis(lagRunde({ pause: true, agentNaa: "SJEKK: Normen for lørdag" }));
+      expect(screen.getByTestId("testpanel").style.height).toBe(`${260 + HØYDE_SJEKK + HØYDE_FELT}px`);
+    } finally {
+      if (før) Object.defineProperty(HTMLElement.prototype, "offsetHeight", før);
+    }
+  });
+});
+
+describe("VAKTTEST 2026-12-12 — «Sjekk nå» delt i hensikt (sort) og resultat (blått ok / rødt feilet) (Kenneth: «resultat kortest mulig og isolert til kun den delen som ble utført nå», «med så mye tekst som dette -> drukner jeg»)", () => {
+  const strukturert = (o: { testdata?: string; punkt?: number; agentNaa?: string } = {}): Runde => ({
+    ...lagRunde({ pause: true, agentNaa: o.agentNaa ?? "Gjort: eksporterte PDF" }),
+    sjekk: {
+      hensikt: "Intern, 30.11–06.12 → Eksporter → Fakturagrunnlag (.pdf)",
+      resultat: [
+        { tekst: "PDF 126 KB", ok: true },
+        { tekst: "meny lukket", ok: true },
+        { tekst: "malens oppsett", ok: true },
+        { tekst: "sum 37,5 t", ok: false },
+      ],
+      ...(o.testdata ? { testdata: o.testdata } : {}),
+      ...(o.punkt ? { punkt: o.punkt } : {}),
+    },
+  });
+
+  it("hensikt sort; ok-del blå med ✓ grønn, feilet del rød i sin helhet; Fortsett i boksen (RETTING: «blå skrift med hva som ble oppnådd og er ok, dersom noe feiler rød tekst»)", async () => {
+    const r = strukturert();
+    expect(rundeSchema.safeParse(r).success).toBe(true);
+    await vis(r);
+    const boks = screen.getByTestId("testpanel-sjekk");
+    const hensikt = within(boks).getByTestId("testpanel-sjekk-hensikt");
+    expect(hensikt.textContent).toBe("Intern, 30.11–06.12 → Eksporter → Fakturagrunnlag (.pdf)");
+    expect(hensikt.className.split(" ")).toContain("text-gray-900");
+    const resultat = within(boks).getByTestId("testpanel-sjekk-resultat");
+    expect(resultat.className.split(" ")).not.toContain("text-blue-700");
+    const deler = within(resultat).getAllByRole("listitem");
+    expect(deler.map((d) => d.textContent)).toEqual(["PDF 126 KB ✓", "meny lukket ✓", "malens oppsett ✓", "sum 37,5 t ✗"]);
+    for (const d of deler.slice(0, 3)) {
+      expect(d.className.split(" ")).toContain("text-blue-700");
+      expect(d.className.split(" ")).not.toContain("text-red-600");
+    }
+    expect(deler[3]!.className.split(" ")).toContain("text-red-600");
+    expect(deler[3]!.className.split(" ")).not.toContain("text-blue-700");
+    // Samme gule boks: ingen egne bokser, brikker eller bakgrunner inni.
+    expect(within(boks).getByTestId("testpanel-sjekk-resultat").parentElement!.querySelectorAll('[class*="bg-"]').length).toBe(0);
+    expect(within(deler[0]!).getByText("✓").className).toContain("text-green-600");
+    expect(within(deler[3]!).getByText("✗").className).toContain("text-red-600");
+    expect(within(boks).queryByTestId("testpanel-sjekk-testdata")).toBeNull();
+    expect(within(boks).queryByTestId("testpanel-sjekk-tekst")).toBeNull();
+    expect(within(boks).getByRole("button", { name: "Fortsett" })).toBeTruthy();
+    expect(screen.getByLabelText("Merknad")).toBeTruthy();
+    expect(screen.getByLabelText("Forbedring")).toBeTruthy();
+  });
+
+  it("testdata vises liten og grå bare når feltet finnes", async () => {
+    await vis(strukturert({ testdata: "Ola Testesen, uke 49" }));
+    const td = screen.getByTestId("testpanel-sjekk-testdata");
+    expect(td.textContent).toBe("Ola Testesen, uke 49");
+    expect(td.className.split(" ")).toEqual(expect.arrayContaining(["text-xs", "text-gray-500"]));
+  });
+
+  it("minimert: stripa viser hensikten", async () => {
+    await vis(strukturert(), true);
+    expect(screen.getByTestId("testpanel-sjekk-stripe").textContent).toBe(
+      "Sjekk nå: Intern, 30.11–06.12 → Eksporter → Fakturagrunnlag (.pdf)",
+    );
+  });
+
+  it("uthevingen følger sjekk.punkt, ikke tekstmatch («Gjort: …» traff ikke, målt av Fabel)", async () => {
+    await vis(strukturert({ punkt: 2 }));
+    const punkter = within(screen.getByTestId("testpanel-kontrollpunkter")).getAllByRole("listitem");
+    expect(punkter[0]!.getAttribute("aria-current")).toBeNull();
+    expect(punkter[1]!.getAttribute("aria-current")).toBe("step");
+  });
+
+  it("aktivtKontrollpunkt: punkt slår tekst; utenfor listen faller til tekstmatch", () => {
+    const steg = lagRunde({ logg: ["SJEKK: Normen for lørdag"] }).steg[0]!;
+    expect(aktivtKontrollpunkt(steg, "Gjort: noe", 2)).toBe(1);
+    expect(aktivtKontrollpunkt(steg, "Gjort: noe", 9)).toBe(0);
+    expect(aktivtKontrollpunkt(steg, "Gjort: noe", null)).toBe(0);
+  });
+
+  it("uten pause vises ingen boks; uten sjekk faller den til agentNaa", async () => {
+    expect(sjekkNå({ ...strukturert(), pause: false })).toBeNull();
+    expect(sjekkNå({ pause: true, agentNaa: "SJEKK: a\nb", sjekk: null })).toEqual({ tekst: "a\nb", strukturert: null });
+  });
+
+  it("schemaet avviser tom hensikt og tomt resultat-tekst", () => {
+    const r = strukturert();
+    expect(rundeSchema.safeParse({ ...r, sjekk: { ...r.sjekk!, hensikt: "" } }).success).toBe(false);
+    expect(rundeSchema.safeParse({ ...r, sjekk: { ...r.sjekk!, resultat: [{ tekst: "", ok: true }] } }).success).toBe(false);
+  });
+});
+
+describe("RETUR 1 2026-12-12 (Kontrollør) — vilkår V1 og V2", () => {
+  const strukturert = (): Runde => ({
+    ...lagRunde({ pause: true, agentNaa: "Gjort: eksporterte PDF" }),
+    sjekk: {
+      hensikt: "Intern, 30.11–06.12 → Eksporter → Fakturagrunnlag (.pdf)",
+      resultat: [
+        { tekst: "PDF 126 KB", ok: true },
+        { tekst: "sum 37,5 t", ok: false },
+      ],
+    },
+  });
+
+  it("V1: boksen måles på nytt når ResizeObserver melder ny høyde (bredden endret, linjene brutt om), og panelet vokser", async () => {
+    // Ordren: «hele teksten alltid synlig». Smalere vindu bryter linjene om; boksen må måles igjen.
+    const observerte: Element[] = [];
+    let tilbakekall: (() => void) | null = null;
+    class FalskRO {
+      constructor(cb: () => void) {
+        tilbakekall = cb;
+      }
+      observe(el: Element) {
+        observerte.push(el);
+      }
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal("ResizeObserver", FalskRO);
+    let målt = 60;
+    const før = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight");
+    Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.dataset.testid === "testpanel-sjekk" ? målt : 0;
+      },
+    });
+    try {
+      await vis(strukturert());
+      const boks = screen.getByTestId("testpanel-sjekk");
+      const panel = screen.getByTestId("testpanel");
+      expect(observerte).toContain(boks);
+      expect(panel.style.height).toBe(`${260 + HØYDE_SJEKK + HØYDE_FELT}px`);
+      // Smalere vindu: boksen er nå 140 px høy. Uten ny måling står panelet på 68 px tillegg.
+      målt = 140;
+      await act(async () => {
+        tilbakekall?.();
+      });
+      expect(panel.style.height).toBe(`${260 + 148 + HØYDE_FELT}px`);
+      expect(document.documentElement.style.getPropertyValue("--testpanel-h")).toBe(`${260 + 148 + HØYDE_FELT}px`);
+    } finally {
+      if (før) Object.defineProperty(HTMLElement.prototype, "offsetHeight", før);
+    }
+  });
+
+  it("V2: resultatlista og linjene har ingen bakgrunn, ramme eller avrunding (presisering: «Ingen egne bokser, brikker eller bakgrunner»)", async () => {
+    await vis(strukturert());
+    const resultat = screen.getByTestId("testpanel-sjekk-resultat");
+    const elementer = [resultat, ...within(resultat).getAllByRole("listitem"), ...Array.from(resultat.querySelectorAll<HTMLElement>("li *"))];
+    expect(elementer.length).toBeGreaterThan(2);
+    for (const el of elementer) {
+      const forbudt = el.className
+        .toString()
+        .split(/\s+/)
+        .filter((k) => /^(bg-|border|rounded)/.test(k));
+      expect(forbudt).toEqual([]);
+    }
+    for (const id of ["testpanel-sjekk-hensikt"]) {
+      expect(screen.getByTestId(id).className.split(/\s+/).filter((k: string) => /^(bg-|border|rounded)/.test(k))).toEqual([]);
+    }
   });
 });
