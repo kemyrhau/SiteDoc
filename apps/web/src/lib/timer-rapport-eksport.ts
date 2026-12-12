@@ -23,13 +23,28 @@ import {
   type DetaljGruppe,
   type Gruppering,
   type TimerKolKey,
-  timerStatusEtikett,
   type ProsjektNumre,
+  TIMER_KOL_KEYS,
+  detaljCelleVerdi,
+  detaljTypeEtikett,
+  detaljBetegnelse,
+  lonnsartTypeEtikett,
+  satsEnhetEtikett,
+  statusEtikett as deltStatusEtikett,
+  KJENTE_EKSPORT_STATUSER,
   byggFakturaPoster,
   type FakturaGrunnlag,
   type PosterKolonne,
   type PosterTabell,
   internPosterTabell as delt_internPosterTabell,
+  byggLinjerTabell,
+  detaljCelleNokler,
+  DETALJ_CELLE_NAVN_NOKLER,
+  type LinjerTabell,
+  type KategoriSumRad,
+  type FakturaOppsett,
+  kategoriSumRader,
+  tallICelle,
   POSTER_TEKST_KOLONNER,
 } from "@sitedoc/shared";
 
@@ -42,6 +57,8 @@ export type EksportOpts = {
   /** Malens `config.kolonner` — valgt kolonnesett + rekkefølge (flateparitet).
    *  Tom/utelatt → dagens fulle kolonnesett (Excel viste alt). */
   valgteKolonner?: string[];
+  /** B127: malens oppsett. «linjer» (C) gir arket «Linjer» først i stedet for «Poster» (ordre 2026-12-12). */
+  oppsett?: FakturaOppsett;
 };
 
 type StatusFordeling = { kladd: number; sent: number; attestert: number };
@@ -413,27 +430,12 @@ function settBredder(ws: Worksheet, bredder: number[]): void {
 }
 
 /** Type-etikett (Type-kolonnen) fra radtypen. */
+// Ordre 2026-12-12 («Linjer» (C)): etikettene bor i @sitedoc/shared (`detaljCelle.ts`), så api kan bygge de
+// samme cellene. Navnene her står som før.
 export function typeEtikett(t: OversettFn, type: DetaljRadType): string {
-  return t(`timer.eksport.type${type.charAt(0).toUpperCase()}${type.slice(1)}`);
+  return detaljTypeEtikett(t, type);
 }
-
-// LAG 2 D2 — lønnsart-type/sats-enhet gjenbruker firma-innstillingenes etiketter
-// (firma.timer.type.* / firma.timer.satsEnhet.*), så eksporten og innstillings-UI-en
-// ikke drifter. Ukjent/ny verdi → rå streng (skjul aldri en verdi vi ikke kjenner).
-const KJENTE_LONNSART_TYPER = ["ordinaer", "fravaer", "feriepenger", "diett"];
-const KJENTE_SATS_ENHETER = ["per_dag", "per_natt", "per_km", "per_time"];
-
-/** Lønnsart-type-etikett. null/tom → tom celle. */
-export function lonnsartTypeEtikett(t: OversettFn, type: string | null): string {
-  if (!type) return "";
-  return KJENTE_LONNSART_TYPER.includes(type) ? t(`firma.timer.type.${type}`) : type;
-}
-
-/** Sats-enhet-etikett. null/tom → tom celle. */
-export function satsEnhetEtikett(t: OversettFn, enhet: string | null): string {
-  if (!enhet) return "";
-  return KJENTE_SATS_ENHETER.includes(enhet) ? t(`firma.timer.satsEnhet.${enhet}`) : enhet;
-}
+export { lonnsartTypeEtikett, satsEnhetEtikett };
 
 /**
  * Status-VERDIENE er rå DB-koder (pending/sent/…) — ikke norsk. Status-kolonnen
@@ -445,21 +447,11 @@ export function satsEnhetEtikett(t: OversettFn, enhet: string | null): string {
 // Del 7: status→etikettKey leses fra den DELTE kilden (timerStatusEtikett), så
 // eksporten ikke er en tredje kopi ved siden av badgene. Verdi-listen her er kun
 // «hvilke statuser eksporten kjenner» (rad-status + sedel-status), til PDF-mapen.
-const KJENTE_STATUSER = [
-  "pending",
-  "attestert",
-  "returnert", // rad-status (attestertStatus)
-  "draft",
-  "sent",
-  "returned",
-  "accepted", // sedel-status (DailySheet.status)
-] as const;
+const KJENTE_STATUSER = KJENTE_EKSPORT_STATUSER;
 
 /** Oversett én status-verdi; ukjent/ny verdi → rå streng (skjul aldri en verdi vi ikke kjenner). */
 export function statusEtikett(t: OversettFn, verdi: string): string {
-  // timerStatusEtikett gir status-strengen selv som key for ukjent verdi → t()
-  // returnerer da den rå strengen (samme «skjul aldri»-kontrakt som før).
-  return t(timerStatusEtikett(verdi).etikettKey);
+  return deltStatusEtikett(t, verdi);
 }
 
 /** Ferdig-oversatt verdi→etikett-map for PDF (injiseres i `tekster.statusEtiketter`). */
@@ -480,25 +472,7 @@ export function byggStatusEtiketter(t: OversettFn): Record<string, string> {
  * Nøstingsmerket «↳» beholdes (rent visnings-innrykk, ikke et anomali-signal).
  */
 export function betegnelse(t: OversettFn, r: DetaljRad, ekstern: boolean): string {
-  if (r.type !== "maskin") {
-    // Time-maskin foldet inn på timeraden (maskin.md § faktureringsenheten):
-    // maskinnavnet som suffiks så identiteten ikke går tapt i fakturagrunnlaget.
-    return r.maskinnavn ? `${r.betegnelse} · ${r.maskinnavn}` : r.betegnelse;
-  }
-  switch (r.maskinMerke) {
-    case "noster":
-      return t("timer.eksport.maskinNoster", { navn: r.betegnelse });
-    case "utenTimerad":
-      return ekstern
-        ? r.betegnelse
-        : t("timer.eksport.maskinUtenTimerad", { navn: r.betegnelse });
-    case "ikkeEksporterbar":
-      return ekstern
-        ? r.betegnelse
-        : t("timer.eksport.maskinIkkeEksporterbar", { navn: r.betegnelse });
-    default:
-      return r.betegnelse; // timeraden er skjult av radvalget — normal maskin-rad
-  }
+  return detaljBetegnelse(t, r, ekstern);
 }
 
 /**
@@ -526,67 +500,17 @@ type ExcelKolDesc = {
 // i @sitedoc/shared) — samme kilde som skjerm/PDF arver, så flatene ikke driver fra
 // hverandre (Kenneth flateparitet 2026-09-01). Her: kun i18n-nøkkel, sum-flagg og
 // celleverdi pr. kolonne.
-const EXCEL_KOL: Record<TimerKolKey, ExcelKolDesc> = {
-  dato: { i18n: "kolDato", verdi: (r) => r.dato },
-  ansatt: { i18n: "kolAnsatt", verdi: (r) => r.ansatt },
-  ansattnr: { i18n: "kolAnsattnr", verdi: (r) => r.ansattnr ?? "" },
-  prosjekt: { i18n: "kolProsjekt", verdi: (r) => r.prosjekt },
-  // RETUR 2: de tre valgfrie nummerkolonnene (bare når malen har valgt dem).
-  prosjektnummer: { i18n: TIMER_KOL_I18N.prosjektnummer, verdi: (r) => r.internProsjektnr ?? "" },
-  eksterntProsjektnr: { i18n: TIMER_KOL_I18N.eksterntProsjektnr, verdi: (r) => r.eksternProsjektnr ?? "" },
-  sitedocNr: { i18n: TIMER_KOL_I18N.sitedocNr, verdi: (r) => r.sitedocNr ?? "" },
-  byggeplass: { i18n: "kolByggeplass", verdi: (r) => r.byggeplass ?? "" },
-  underprosjekt: { i18n: "kolUnderprosjekt", verdi: (r) => r.underprosjekt ?? "" },
-  type: { i18n: "kolType", verdi: (r, t) => typeEtikett(t, r.type) },
-  betegnelse: { i18n: "kolBetegnelse", verdi: (r, t, ekstern) => betegnelse(t, r, ekstern) },
-  lonnsartType: { i18n: "kolLonnsartType", verdi: (r, t) => lonnsartTypeEtikett(t, r.lonnsartType) },
-  satsEnhet: { i18n: "kolSatsEnhet", verdi: (r, t) => satsEnhetEtikett(t, r.satsEnhet) },
-  aktivitet: { i18n: "kolAktivitet", verdi: (r) => r.aktivitet ?? "" },
-  fraTid: { i18n: "kolFra", verdi: (r) => r.fraTid ?? "" },
-  tilTid: { i18n: "kolTil", verdi: (r) => r.tilTid ?? "" },
-  timer: { i18n: "kolTimer", sum: true, verdi: (r) => r.timer ?? "" },
-  maskintimer: { i18n: "kolMaskintimer", sum: true, verdi: (r) => r.maskintimer ?? "" },
-  antall: { i18n: "kolAntall", sum: true, verdi: (r) => r.antall ?? "" },
-  belop: { i18n: "kolBelop", sum: true, verdi: (r) => r.belop ?? "" },
-  mengde: { i18n: "kolMengde", verdi: (r) => r.mengde ?? "" },
-  enhet: { i18n: "kolEnhet", verdi: (r) => r.enhet ?? "" },
-  // LAG 2 D2 — reise-spor. Tom celle der feltet mangler (gammel rad) — aldri «0».
-  reise: {
-    i18n: "kolReise",
-    verdi: (r, t) =>
-      r.erReise === true
-        ? t("timer.eksport.reiseJa")
-        : r.erReise === false
-          ? t("timer.eksport.reiseNei")
-          : "",
-  },
-  retning: {
-    i18n: "kolRetning",
-    verdi: (r, t) => (r.reiseRetning ? t(`timer.reise.retning.${r.reiseRetning}`) : ""),
-  },
-  fraSted: { i18n: "kolFraSted", verdi: (r) => r.fraSted ?? "" },
-  tilSted: { i18n: "kolTilSted", verdi: (r) => r.tilSted ?? "" },
-  avstandKm: {
-    i18n: "kolAvstandKm",
-    // meter → km (ingen delt helper finnes; inline /1000, jf. innstillinger-UI).
-    verdi: (r) => (r.reiseAvstandM == null ? "" : r.reiseAvstandM / 1000),
-  },
-  kjoretidMin: { i18n: "kolKjoretidMin", verdi: (r) => r.reiseKjoretidMin ?? "" },
-  reiseKilde: {
-    i18n: "kolReiseKilde",
-    verdi: (r, t) => (r.reiseKilde ? t(`timer.reise.kilde.${r.reiseKilde}`) : ""),
-  },
-  tidKilde: {
-    i18n: "kolTidKilde",
-    verdi: (r, t) => (r.tidKilde ? t(`timer.reise.tidKilde.${r.tidKilde}`) : ""),
-  },
-  normStatus: {
-    i18n: "kolNormStatus",
-    verdi: (r, t) => (r.normStatus ? t(`timer.reise.norm.${r.normStatus}`) : ""),
-  },
-  beskrivelse: { i18n: "kolBeskrivelse", verdi: (r) => r.beskrivelse ?? "" },
-  status: { i18n: "kolStatus", verdi: (r, t) => statusEtikett(t, r.status) },
-};
+const EXCEL_KOL: Record<TimerKolKey, ExcelKolDesc> = Object.fromEntries(
+  // Ordre 2026-12-12 («Linjer» (C)): celleverdien er den delte `detaljCelleVerdi` (samme som Linjer i api).
+  ([...TIMER_KOL_KEYS] as TimerKolKey[]).map((k) => [
+    k,
+    {
+      i18n: TIMER_KOL_I18N[k],
+      sum: k === "timer" || k === "maskintimer" || k === "antall" || k === "belop" ? true : undefined,
+      verdi: (r: DetaljRad, t: OversettFn, ekstern: boolean) => detaljCelleVerdi(r, k, t, ekstern),
+    },
+  ]),
+) as Record<TimerKolKey, ExcelKolDesc>;
 
 function byggDetaljerArk(
   ws: Worksheet,
@@ -695,7 +619,11 @@ export async function eksporterXlsx(
 
   // Del (b) (Kenneth «ja til begge, ingen import leser lønnsfila»): intern Excel får arket «Poster» først
   // og aktivt, samme tabell som skjermen. Arkene under er uendret.
-  if (!ekstern) {
+  // Oppsett «Linjer» (C, ordre 2026-12-12; skjerm = eksport): arket «Linjer» først, samme tabell som skjermen.
+  if (!ekstern && opts.oppsett === "linjer") {
+    const tabell = linjerTabell(detalj, t, { radTyper: valgteRadTyper, mottaker, gruppering, valgteKolonner: opts.valgteKolonner });
+    skrivPosterArk(wb.addWorksheet(t("firma.timer.rapport.linjer.ark")), linjerArk(tabell, t));
+  } else if (!ekstern) {
     const tabell = internPosterTabell(detalj, t, { radTyper: valgteRadTyper, gruppering, valgteKolonner: opts.valgteKolonner });
     skrivPosterArk(wb.addWorksheet(t("firma.timer.rapport.poster.ark")), posterArk(tabell, t));
   }
@@ -782,6 +710,97 @@ export function internPosterTabell(
   return delt_internPosterTabell(detalj, { ...opts, sumTekst: posterSumTekst(t) });
 }
 
+/* ------------------------------------------------------------------ */
+/*  Oppsett «Linjer» (C, ordre 2026-12-12)                             */
+/* ------------------------------------------------------------------ */
+
+/** «Linjer» for skjerm og Excel — `byggLinjerTabell` i shared med lib-ens oversetter og sumtekster. */
+export function linjerTabell(
+  detalj: DetaljEksport,
+  t: OversettFn,
+  opts: {
+    radTyper: readonly DetaljRadType[];
+    mottaker: "intern" | "ekstern";
+    gruppering: Gruppering;
+    valgteKolonner?: readonly string[];
+    ansattSomNummer?: boolean;
+  },
+): LinjerTabell {
+  return byggLinjerTabell(detalj, {
+    radTyper: opts.radTyper,
+    mottaker: opts.mottaker,
+    gruppering: opts.gruppering,
+    valgteKolonner: opts.valgteKolonner,
+    t,
+    ansattTekst: opts.ansattSomNummer ? (_navn, n) => t("firma.timer.rapport.faktura.arbeider", { n: String(n) }) : undefined,
+    sumTekst: posterSumTekst(t),
+  });
+}
+
+/** Kategorien i «Sum pr. kategori» (samme tekster som «Dette faktureres»). */
+export function kategoriTekst(t: OversettFn, r: KategoriSumRad): string {
+  const k = { lonnsart: "katLonnsart", maskin: "katMaskin", tillegg: "katTillegg", utlegg: "katUtlegg" }[r.kategori];
+  return t(`firma.timer.rapport.faktura.${k}`);
+}
+
+/** Verdien i «Sum pr. kategori» som tekst: timer med «t», antall, kroner med «kr». */
+export function kategoriVerdiTekst(t: OversettFn, r: KategoriSumRad, sprak: string | null | undefined): string {
+  if (r.enhet === "timer") return `${tallICelle("timer", r.verdi, sprak)} ${t("firma.timer.rapport.faktura.enhetTimer")}`;
+  if (r.enhet === "kr") return `${tallICelle("belop", r.verdi, sprak)} ${t("firma.timer.rapport.faktura.enhetKr")}`;
+  return tallICelle("antall", r.verdi, sprak);
+}
+
+/**
+ * PDF-tekstene for «Linjer» (api har ingen i18n): overskrift pr. kolonne, kartet `detaljCelleVerdi` oversettes
+ * med (flettefeltet `navn` som `{navn}`), og tekstene til «Sum pr. kategori».
+ */
+export function byggLinjerPdfTekster(t: OversettFn) {
+  const overskrifter: Record<string, string> = {};
+  for (const k of TIMER_KOL_KEYS) overskrifter[k] = t(`timer.eksport.${TIMER_KOL_I18N[k]}`);
+  const celleTekster: Record<string, string> = {};
+  for (const n of detaljCelleNokler()) {
+    celleTekster[n] = (DETALJ_CELLE_NAVN_NOKLER as readonly string[]).includes(n) ? t(n, { navn: "{navn}" }) : t(n);
+  }
+  return {
+    overskrifter,
+    celleTekster,
+    sumKategori: t("firma.timer.rapport.linjer.sumKategori"),
+    kategori: t("firma.timer.rapport.faktura.kategori"),
+    mengde: t("firma.timer.rapport.faktura.mengde"),
+    katLonnsart: t("firma.timer.rapport.faktura.katLonnsart"),
+    katMaskin: t("firma.timer.rapport.faktura.katMaskin"),
+    katTillegg: t("firma.timer.rapport.faktura.katTillegg"),
+    katUtlegg: t("firma.timer.rapport.faktura.katUtlegg"),
+    enhetTimer: t("firma.timer.rapport.faktura.enhetTimer"),
+    enhetKr: t("firma.timer.rapport.faktura.enhetKr"),
+    arbeider: t("firma.timer.rapport.faktura.arbeider", { n: "{n}" }),
+  };
+}
+
+/**
+ * Arket «Linjer» (intern) / «Fakturagrunnlag» (ekstern) med oppsett «Linjer»: linjene som `posterArk` (kolonnen
+ * «Post» holder jobbens linjer sammen, kant bare under jobben), så en tom rad og «Sum pr. kategori» under.
+ */
+export function linjerArk(tabell: LinjerTabell, t: OversettFn): { overskrift: string[]; rader: FakturaArkRad[] } {
+  const { overskrift, rader } = posterArk(tabell, t);
+  const kat = kategoriSumRader(tabell.kategoriSum);
+  if (kat.length > 0) {
+    rader.push({ celler: [], nivaa: 0, sistIPost: false, sum: false });
+    rader.push({
+      celler: ["", t("firma.timer.rapport.linjer.sumKategori"), "", t("firma.timer.rapport.faktura.mengde")],
+      nivaa: 0,
+      sistIPost: true,
+      sum: true,
+    });
+    for (const r of kat) {
+      const enhet =
+        r.enhet === "timer" ? t("firma.timer.rapport.faktura.enhetTimer") : r.enhet === "kr" ? t("firma.timer.rapport.faktura.enhetKr") : "";
+      rader.push({ celler: ["", kategoriTekst(t, r), r.navn, r.verdi, enhet], nivaa: 0, sistIPost: false, sum: false });
+    }
+  }
+  return { overskrift, rader };
+}
+
 /** Skriv arket «Poster»: fet overskrift, underlinjer gruppert (outline), strek under hver post. */
 function skrivPosterArk(ws: import("exceljs").Worksheet, ark: { overskrift: string[]; rader: FakturaArkRad[] }): void {
   ws.properties.outlineProperties = { summaryBelow: false, summaryRight: false };
@@ -829,6 +848,8 @@ export function posterOverskrift(t: OversettFn, k: PosterKolonne): string {
       return t(`timer.eksport.${TIMER_KOL_I18N.maskintimer}`);
     case "utlegg":
       return f("kolUtlegg");
+    case "linje":
+      return t(`timer.eksport.${TIMER_KOL_I18N[k.kol]}`);
     case "tekst":
       if (k.kol === "post") return f("kolPost");
       if (k.kol === "fraTil") return f("kolFraTil");
@@ -961,7 +982,14 @@ export async function eksporterFakturaXlsx(
   input: { fra: string; til: string; firmanavn: string },
   detalj: DetaljEksport,
   t: OversettFn,
-  opts: { radTyper?: readonly DetaljRadType[]; ansattSomNummer: boolean; gruppering?: Gruppering; valgteKolonner?: string[] },
+  opts: {
+    radTyper?: readonly DetaljRadType[];
+    ansattSomNummer: boolean;
+    gruppering?: Gruppering;
+    valgteKolonner?: string[];
+    /** «linjer» (C): arket «Fakturagrunnlag» får linjene og «Sum pr. kategori» i stedet for postene. */
+    oppsett?: FakturaOppsett;
+  },
 ): Promise<void> {
   const ExcelJSModule = await import("exceljs");
   const ExcelJS =
@@ -970,7 +998,19 @@ export async function eksporterFakturaXlsx(
   const wb = new (ExcelJS as { Workbook: new () => import("exceljs").Workbook }).Workbook();
 
   const g = byggFakturaPoster(detalj, { radTyper: opts.radTyper });
-  const ark = fakturaArk(g, t, opts.ansattSomNummer);
+  const ark =
+    opts.oppsett === "linjer"
+      ? linjerArk(
+          linjerTabell(detalj, t, {
+            radTyper: opts.radTyper ?? ALLE_RADTYPER,
+            mottaker: "ekstern",
+            gruppering: opts.gruppering ?? "prosjekt",
+            valgteKolonner: opts.valgteKolonner,
+            ansattSomNummer: opts.ansattSomNummer,
+          }),
+          t,
+        )
+      : fakturaArk(g, t, opts.ansattSomNummer);
   const ws = wb.addWorksheet(t("firma.timer.rapport.faktura.ark"), {
     properties: { outlineProperties: { summaryBelow: false, summaryRight: false } },
   });

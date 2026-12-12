@@ -375,7 +375,7 @@ Kenneth 2026-11-28 «Ja, begge». `foreslaDelOppFordeling` (maskin/vare forholds
 
 ### Fakturagrunnlag «Poster» (`fakturaPoster.ts`, B127/B128, 🟡 `feat/fakturagrunnlag-oppsett`)
 
-`byggFakturaPoster(kilde, { radTyper })` → `FakturaGrunnlag`: én post pr. ansatt, dag, prosjekt og jobb (`kortId`; uten `kortId` egen post), maskiner som underlinjer, «Dette faktureres», sum pr. prosjekt og fast «Arbeider n» pr. ansatt. `brukerFakturaPoster(cfg)` = mottaker «ekstern». **Del (b)** (🟡 `feat/rapport-detaljer-poster-b`): posten bærer også `status`/`statusFordeling` (laveste først, `statusRang`), `ansattnr`, `byggeplass` og de tre prosjektnumrene. Maskinlinjen bærer `status`. `opts.gruppering` gir `grupper` (prosjekt/ansatt/ingen, med `ikkeAttestertTimer`). `FAKTURA_OPPSETT` / `FAKTURA_OPPSETT_BYGGET` (bare `poster` bygget). PDF (`@sitedoc/pdf` `byggFakturagrunnlagHtml`) og Excel (web `eksporterFakturaXlsx`) leser strukturen herfra. Fasit: `fakturaPoster.test.ts`. Detaljer: `docs/claude/timer.md` § Fakturagrunnlag «Poster».
+`byggFakturaPoster(kilde, { radTyper })` → `FakturaGrunnlag`: én post pr. ansatt, dag, prosjekt og jobb (`kortId`; uten `kortId` egen post), maskiner som underlinjer, «Dette faktureres», sum pr. prosjekt og fast «Arbeider n» pr. ansatt. `brukerFakturaPoster(cfg)` = mottaker «ekstern». **Del (b)** (🟡 `feat/rapport-detaljer-poster-b`): posten bærer også `status`/`statusFordeling` (laveste først, `statusRang`), `ansattnr`, `byggeplass` og de tre prosjektnumrene. Maskinlinjen bærer `status`. `opts.gruppering` gir `grupper` (prosjekt/ansatt/ingen, med `ikkeAttestertTimer`). `FAKTURA_OPPSETT` / `FAKTURA_OPPSETT_BYGGET` (`poster` og `linjer` bygget). PDF (`@sitedoc/pdf` `byggFakturagrunnlagHtml`) og Excel (web `eksporterFakturaXlsx`) leser strukturen herfra. Fasit: `fakturaPoster.test.ts`. Detaljer: `docs/claude/timer.md` § Fakturagrunnlag «Poster».
 
 ### Rapportens Poster (`posterTabell.ts`, del (b), 🟡 `feat/rapport-detaljer-poster-b`)
 
@@ -389,6 +389,19 @@ Kenneth 2026-11-28 «Ja, begge». `foreslaDelOppFordeling` (maskin/vare forholds
 | `posterCelleTekst` / `erPosterTall` | Cellen som tekst (`tallICelle`) / høyrejustert |
 
 Fasit: `posterTabell.test.ts`.
+
+### Oppsett «Linjer» (`linjerTabell.ts`, `detaljCelle.ts`, ordre 2026-12-12, 🟡 `feat/fakturagrunnlag-linjer`)
+
+| Funksjon | Hva |
+|----------|-----|
+| `detaljCelleVerdi(r, k, t, ekstern)` | Én celle i Detaljer (alle `TimerKolKey`); tall forblir tall. Web-Excel «Detaljer» og Linjer bruker den. `t` er en `DetaljOversett`; api bruker `oversettFraKart(kart)` med `detaljCelleNokler()` oversatt i klienten |
+| `byggLinjerTabell(kilde, {radTyper, mottaker, gruppering, valgteKolonner, t, ansattTekst?, sumTekst})` | `PosterTabell` med kolonnearten `linje` + `kategoriSum`. Jobb = ansatt, dag, prosjekt, `kortId`; jobbkolonnene (`LINJER_JOBB_KOLONNER`) bare på første linje |
+| `linjerKolonner` / `LINJER_UTEN_KOLONNE` | Malens kolonner (`losTimerKolonner`) minus `LINJER_UTEN_KOLONNE` (tom: Kenneth 2026-12-12 «ja, når valgt») |
+| `kategoriSumRader(ks)` | «Sum pr. kategori»: lønnsart/maskin i timer, tillegg i antall, utlegg i kr |
+| `linjerRekkefolgeTilValg(valgte, ny)` | Flytting i hodet → malens valg |
+| `brukerLinjer(cfg)` (`fakturaPoster.ts`) | `oppsett === "linjer"`, begge mottakere. `brukerFakturaPoster` er da `false` |
+
+Fasit: `linjerTabell.test.ts`.
 
 ## Fallgruver
 

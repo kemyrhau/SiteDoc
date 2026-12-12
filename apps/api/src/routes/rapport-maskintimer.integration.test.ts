@@ -318,3 +318,64 @@ describe("del (b) — intern PDF: Detaljer som Poster", () => {
     expect(fangetHtml.at(-1)!).not.toContain("PAktMaskin");
   });
 });
+
+describe("Oppsett «Linjer» (C, ordre 2026-12-12) — PDF for begge mottakere", () => {
+  const posterTekster = {
+    overskrifter: {},
+    subtotal: "LSum {navn}",
+    totalsum: "LTotal",
+    herav: "LHerav {timer}",
+    statusBlandet: "{status} +",
+  };
+  const linjerTekster = {
+    overskrifter: { dato: "LDato", ansatt: "LAnsatt", betegnelse: "LBet", timer: "LTimer", maskintimer: "LMaskin" },
+    celleTekster: { "timer.eksport.maskinNoster": "↳ {navn}" },
+    sumKategori: "LSumKat",
+    kategori: "LKat",
+    mengde: "LMengde",
+    katLonnsart: "LKatLonn",
+    katMaskin: "LKatMaskin",
+    katTillegg: "LKatTillegg",
+    katUtlegg: "LKatUtlegg",
+    enhetTimer: "t",
+    enhetKr: "kr",
+    arbeider: "LArbeider {n}",
+  };
+  const detaljer = (h: string) => h.slice(h.lastIndexOf("<h2>"));
+
+  it("🔴 intern: linjene erstatter Detaljer — kolonnevalget, lønnsart i Betegnelse, maskintimer alltid, sum pr. kategori", async () => {
+    fanget.length = 0;
+    fangetHtml.length = 0;
+    await rapport().pdfEksport(
+      pdfInput({ mottaker: "intern", oppsett: "linjer", kolonner: ["dato", "ansatt", "betegnelse", "timer"], posterTekster, linjerTekster, taMedUattesterte: true }) as never,
+    );
+    const d = detaljer(fangetHtml.at(-1)!);
+    expect(d).toContain("<th>LDato</th><th>LAnsatt</th><th>LBet</th><th class=\"num\">LTimer</th><th class=\"num\">LMaskin</th>");
+    expect(d).toContain("LTotal");
+    expect(d).toContain('<div class="kategorisum"><h3>LSumKat</h3>');
+    expect(d).toContain("<td>LKatLonn</td>");
+    expect(d).toContain("<td>LKatMaskin</td>");
+    const p = fanget.at(-1)!.poster!;
+    // Alle linjene: D1 (timer + maskin), D2 (timer + maskin, krysset på), D3 (timer).
+    expect(p.rader.filter((r) => r.art === "post" || r.art === "under")).toHaveLength(5);
+  });
+
+  it("🔴 ekstern: bare attesterte linjer, «Arbeider n» i linjene og sammendraget, ikke fakturagrunnlagets postform", async () => {
+    fanget.length = 0;
+    fangetHtml.length = 0;
+    await rapport().pdfEksport(
+      pdfInput({ mottaker: "ekstern", oppsett: "linjer", ansattVisning: "nummer", kolonner: ["dato", "ansatt", "betegnelse", "timer"], posterTekster, linjerTekster }) as never,
+    );
+    const data = fanget.at(-1)!;
+    const p = data.poster!;
+    expect(p.kolonner.map((k) => k.overskrift)).toEqual(["LDato", "LAnsatt", "LBet", "LTimer"]);
+    const linjer = p.rader.filter((r): r is Extract<typeof r, { celler: string[] }> => r.art === "post" || r.art === "under");
+    // D2 (sendt, ikke attestert) er ute: D1 timer + maskin og D3 timer.
+    expect(linjer).toHaveLength(3);
+    expect(linjer.some((r) => r.celler[0] === D2)).toBe(false);
+    // Maskinen i seeden har ingen timerad (egen jobb), så alle tre er første linje i sin jobb.
+    expect(linjer.map((r) => r.celler[1])).toEqual(["LArbeider 1", "LArbeider 1", "LArbeider 1"]);
+    expect(data.ansatte.map((a) => a.navn)).toEqual(["LArbeider 1"]);
+    expect(fangetHtml.at(-1)!).not.toContain(">Arbeider<");
+  });
+});

@@ -360,6 +360,78 @@ describe("B127/B128 — fakturagrunnlaget bruker postene", () => {
   });
 });
 
+describe("Oppsett «Linjer» (C, ordre 2026-12-12) — begge mottakere", () => {
+  const linjerMal = (mottaker: "intern" | "ekstern", format: "pdf" | "xlsx") => ({
+    id: `l-${mottaker}-${format}`,
+    name: `Linjer ${mottaker} ${format}`,
+    eierId: null,
+    config: { radTyper: ["timer"], format, mottaker, oppsett: "linjer", ansattVisning: "nummer" },
+  });
+
+  it("🔴 intern PDF: oppsett «linjer», linjerTekster og posterTekster sendes, ingen fakturaTekster", async () => {
+    h.state.maler = [linjerMal("intern", "pdf")];
+    render(<TimerRapportSide />);
+    åpneMeny();
+    velgMal("Linjer intern pdf");
+    await waitFor(() => expect(h.state.pdfInput).toHaveLength(1));
+    const inn = h.state.pdfInput[0] as Record<string, unknown>;
+    expect(inn).toMatchObject({ mottaker: "intern", oppsett: "linjer", linjerTekster: expect.any(Object), posterTekster: expect.any(Object) });
+    expect(inn).not.toHaveProperty("fakturaTekster");
+    const lt = inn.linjerTekster as { celleTekster: Record<string, string>; overskrifter: Record<string, string> };
+    expect(Object.keys(lt.celleTekster).length).toBeGreaterThan(5);
+    expect(lt.overskrifter.dato).toBeTruthy();
+  });
+
+  it("🔴 kunden PDF: linjene, ikke fakturagrunnlagets poster", async () => {
+    h.state.maler = [linjerMal("ekstern", "pdf")];
+    render(<TimerRapportSide />);
+    åpneMeny();
+    velgMal("Linjer ekstern pdf");
+    await waitFor(() => expect(h.state.pdfInput).toHaveLength(1));
+    const inn = h.state.pdfInput[0] as Record<string, unknown>;
+    expect(inn).toMatchObject({ mottaker: "ekstern", oppsett: "linjer", ansattVisning: "nummer", linjerTekster: expect.any(Object) });
+    expect(inn).not.toHaveProperty("fakturaTekster");
+  });
+
+  it("🔴 intern Excel: dagens bok med oppsett «linjer» (arket «Linjer» først)", async () => {
+    h.state.detaljSvar = { ...h.tomDetalj, timerader: [EN_RAD] };
+    h.state.maler = [linjerMal("intern", "xlsx")];
+    render(<TimerRapportSide />);
+    åpneMeny();
+    velgMal("Linjer intern xlsx");
+    await waitFor(() => expect(h.eksport.xlsx).toHaveBeenCalledTimes(1));
+    expect((h.eksport.xlsx.mock.calls[0] as unknown[])[3]).toMatchObject({ oppsett: "linjer", mottaker: "intern" });
+    expect(h.eksport.faktura).not.toHaveBeenCalled();
+  });
+
+  it("🔴 mal-redigereren viser Oppsett for intern, «Linjer» kan velges, «Arbeider 1, 2 …» bare for kunden", () => {
+    h.state.maler = [{ id: "m1", name: "Min mal", eierId: "u-leder", config: { radTyper: ["timer"], format: "xlsx", mottaker: "intern" } }];
+    const { container } = render(<TimerRapportSide />);
+    åpneMeny();
+    fireEvent.click(screen.getAllByText("firma.timer.rapport.maler.rediger").at(-1)!);
+    const modal = container.querySelector("[data-mal-modal]") as HTMLElement;
+    // Velg mottaker intern i modalen (uansett hvilken mal «Rediger» åpnet).
+    fireEvent.click(Array.from(modal.querySelectorAll("button")).find((b) => b.textContent === "firma.timer.rapport.tilpasset.mottakerIntern")!);
+    const valg = container.querySelector("[data-oppsett-valg]") as HTMLElement;
+    expect(valg).not.toBeNull();
+    const linjer = Array.from(valg.querySelectorAll("button")).find((b) => b.textContent?.startsWith("firma.timer.rapport.oppsett.linjer"));
+    expect(linjer?.disabled).toBe(false);
+    expect(linjer?.textContent).not.toContain("oppsett.kommer");
+    expect(valg.textContent).not.toContain("firma.timer.rapport.oppsett.ansattSomNummer");
+  });
+
+  it("🔴 kunden Excel: arket «Fakturagrunnlag» med linjene", async () => {
+    h.state.detaljSvar = { ...h.tomDetalj, timerader: [EN_RAD] };
+    h.state.maler = [linjerMal("ekstern", "xlsx")];
+    render(<TimerRapportSide />);
+    åpneMeny();
+    velgMal("Linjer ekstern xlsx");
+    await waitFor(() => expect(h.eksport.faktura).toHaveBeenCalledTimes(1));
+    expect((h.eksport.faktura.mock.calls[0] as unknown[])[3]).toMatchObject({ oppsett: "linjer", ansattSomNummer: true });
+    expect(h.eksport.xlsx).not.toHaveBeenCalled();
+  });
+});
+
 describe("RETUR 2 — hjelpeteksten (?-ikonet) beskriver Oppsett og «Arbeider 1, 2 …»", () => {
   it("🔴 ?-ikonet på rapportsiden viser eksportvalgene", () => {
     render(<TimerRapportSide />);

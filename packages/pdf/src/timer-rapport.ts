@@ -117,6 +117,13 @@ export type TimerRapportPoster = {
     | { art: "gruppe"; navn: string }
     | { art: "post" | "under" | "sum" | "total"; celler: string[]; status?: string; sistIPost?: boolean; herav?: string }
   >;
+  /** Oppsett «Linjer» (C, ordre 2026-12-12): «Sum pr. kategori» under tabellen, ferdig formatert av api. */
+  kategoriSum?: {
+    overskrift: string;
+    kolKategori: string;
+    kolMengde: string;
+    rader: Array<{ kategori: string; navn: string; verdi: string }>;
+  };
 };
 
 export type TimerRapportData = {
@@ -228,6 +235,8 @@ body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: #111827; fon
 .meta span { margin-right: 16px; }
 .meta b { color: #111827; }
 h2 { font-size: 12px; color: #26327e; margin: 18px 0 6px; border-bottom: 1px solid #e5e7eb; padding-bottom: 3px; }
+.kategorisum { max-width: 110mm; margin-top: 12px; page-break-inside: avoid; }
+.kategorisum h3 { font-size: 10.5px; color: #26327e; margin: 0 0 4px; }
 table { width: 100%; border-collapse: collapse; }
 /* ORDRE (36) — Detaljer med delte kolonnebredder (auto-layout): korte kolonner
    (.kort: dato, kode, tall) brytes aldri og får innholdets bredde; tekstkolonnene
@@ -636,7 +645,15 @@ function posterTabell(p: TimerRapportPoster, t: TimerRapportTekster): string {
       return `<tr${klasse ? ` class="${klasse}"` : ""}>${statusCelle}${celler}</tr>`;
     })
     .join("");
-  return `<table><thead>${head}</thead><tbody>${body}</tbody></table>`;
+  return `<table><thead>${head}</thead><tbody>${body}</tbody></table>${p.kategoriSum ? kategoriSumTabell(p.kategoriSum) : ""}`;
+}
+
+/** «Sum pr. kategori» (oppsett «Linjer»): kategori, navn, mengde. */
+function kategoriSumTabell(k: NonNullable<TimerRapportPoster["kategoriSum"]>): string {
+  const rader = k.rader
+    .map((r) => `<tr><td>${esc(r.kategori)}</td><td>${esc(r.navn)}</td><td class="num">${esc(r.verdi)}</td></tr>`)
+    .join("");
+  return `<div class="kategorisum"><h3>${esc(k.overskrift)}</h3><table><thead><tr><th>${esc(k.kolKategori)}</th><th></th><th class="num">${esc(k.kolMengde)}</th></tr></thead><tbody>${rader}</tbody></table></div>`;
 }
 
 /* ------------------------------------------------------------------ */

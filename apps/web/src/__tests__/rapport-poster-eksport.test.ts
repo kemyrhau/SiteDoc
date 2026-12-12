@@ -105,3 +105,36 @@ describe("Del (b) — intern Excel: arket «Poster» først", () => {
     expect(total[hode.indexOf("timer.eksport.kolMaskintimer")]).toBe(0);
   });
 });
+
+describe("Oppsett «Linjer» (C, ordre 2026-12-12) — intern Excel", () => {
+  it("🔴 arket «Linjer» først i stedet for «Poster», så de fire arkene som før", async () => {
+    const ark = await bok({ mottaker: "intern", gruppering: "ingen", valgteKolonner: ["dato", "betegnelse", "timer"], oppsett: "linjer" });
+    expect(ark.map((a) => a.navn)).toEqual([
+      "firma.timer.rapport.linjer.ark",
+      "timer.eksport.ark.sammendrag",
+      "timer.eksport.ark.etterProsjekt",
+      "timer.eksport.ark.etterDag",
+      "timer.eksport.ark.detaljer",
+    ]);
+  });
+
+  it("🔴 én linje pr. registrering, dato bare på første, maskinen på egen linje, «Sum pr. kategori» under", async () => {
+    const [linjer] = await bok({ mottaker: "intern", gruppering: "ingen", valgteKolonner: ["dato", "betegnelse", "timer"], oppsett: "linjer" });
+    const data = linjer!.rader.slice(1);
+    const medDato = data.filter((r) => r.includes("2026-08-10"));
+    expect(medDato).toHaveLength(1);
+    // Tre linjer i jobben (Ordinær, Overtid, Volvo): samme postnummer.
+    expect(data.filter((r) => r[0] === "1")).toHaveLength(3);
+    // Time-maskinen foldes ikke inn på timeraden (Detaljer gjør det): egen linje med maskintimene.
+    expect(data.filter((r) => r[0] === "1").map((r) => [r[2], r[3], r[4]])).toEqual([["Ordinær", "7.5", ""], ["timer.eksport.maskinNoster", "", "3"], ["Overtid", "1.5", ""]]);
+    const katStart = data.findIndex((r) => r[1] === "firma.timer.rapport.linjer.sumKategori");
+    expect(katStart).toBeGreaterThan(0);
+    const kat = data.slice(katStart + 1).map((r) => r[2]);
+    expect(kat).toEqual(expect.arrayContaining(["Ordinær", "Overtid", "Volvo"]));
+  });
+
+  it("kontroll: uten oppsett står «Poster» først", async () => {
+    const ark = await bok({ mottaker: "intern", gruppering: "ingen", valgteKolonner: ["dato", "timer"] });
+    expect(ark[0]!.navn).toBe("firma.timer.rapport.poster.ark");
+  });
+});

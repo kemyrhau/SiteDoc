@@ -258,6 +258,7 @@ export type {
 export {
   byggFakturaPoster,
   brukerFakturaPoster,
+  brukerLinjer,
   FAKTURA_OPPSETT,
   FAKTURA_OPPSETT_BYGGET,
   type FakturaOppsett,
@@ -289,6 +290,32 @@ export {
   type PosterRad,
   type PosterTabell,
 } from "./posterTabell";
+export {
+  LINJER_UTEN_KOLONNE,
+  LINJER_TALL_KOLONNER,
+  LINJER_SUM_KOLONNER,
+  LINJER_JOBB_KOLONNER,
+  linjerKolonner,
+  byggLinjerTabell,
+  kategoriSumRader,
+  linjerRekkefolgeTilValg,
+  type KategoriSumRad,
+  type KategoriSum,
+  type LinjerTabell,
+} from "./linjerTabell";
+export {
+  detaljCelleVerdi,
+  detaljTypeEtikett,
+  detaljBetegnelse,
+  lonnsartTypeEtikett,
+  satsEnhetEtikett,
+  statusEtikett,
+  detaljCelleNokler,
+  oversettFraKart,
+  KJENTE_EKSPORT_STATUSER,
+  DETALJ_CELLE_NAVN_NOKLER,
+  type DetaljOversett,
+} from "./detaljCelle";
 export {
   OVERTID_NIVAA_50,
   OVERTID_NIVAA_100,

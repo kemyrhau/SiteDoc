@@ -377,17 +377,22 @@ function rundSum(s: FakturaSum): FakturaSum {
   return { timer: rundRecord(s.timer), maskintimer: rund(s.maskintimer), tillegg: rundRecord(s.tillegg), utlegg: rund(s.utlegg) };
 }
 
-/** Oppsettene for fakturagrunnlaget (B127). «dagbilag» (B) og «linjer» (C) er vedtatt, ikke bygget. */
+/** Oppsettene for fakturagrunnlaget (B127). «dagbilag» (B) er vedtatt, ikke bygget. */
 export const FAKTURA_OPPSETT = ["poster", "dagbilag", "linjer"] as const;
 export type FakturaOppsett = (typeof FAKTURA_OPPSETT)[number];
 /** Oppsettene som kan velges nå. */
-export const FAKTURA_OPPSETT_BYGGET: readonly FakturaOppsett[] = ["poster"];
+export const FAKTURA_OPPSETT_BYGGET: readonly FakturaOppsett[] = ["poster", "linjer"];
 
 /**
- * Skal eksporten bruke postene? Oppsettet gjelder fakturagrunnlaget, altså mottaker «ekstern».
- * «Full eksport» og «Lønnsgrunnlag» (intern) beholder dagens rader. En mal uten feltet leses som «poster»;
- * et oppsett som ikke er bygget ennå, faller også tilbake til «poster».
+ * Skal eksporten bruke kundens faste Poster-form (fakturagrunnlaget)? Mottaker «ekstern» med oppsett «poster».
+ * Oppsett «linjer» (C) gir linjetabellen for begge mottakere (`brukerLinjer`). En mal uten feltet leses som
+ * «poster»; et oppsett som ikke er bygget ennå (dagbilag), faller også tilbake til «poster».
  */
 export function brukerFakturaPoster(cfg: { mottaker?: "intern" | "ekstern"; oppsett?: FakturaOppsett }): boolean {
-  return cfg.mottaker === "ekstern";
+  return cfg.mottaker === "ekstern" && !brukerLinjer(cfg);
+}
+
+/** Oppsett «Linjer» (C, ordre 2026-12-12): gjelder alle mottakere (vedtak § Rapportsiden pkt 3). */
+export function brukerLinjer(cfg: { oppsett?: FakturaOppsett }): boolean {
+  return cfg.oppsett === "linjer";
 }

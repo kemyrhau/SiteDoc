@@ -373,6 +373,24 @@ describe("byggTimerRapportHtml — Detaljer som Poster (del (b))", () => {
     expect(d).not.toContain(tekster.kolBetegnelse);
   });
 
+  it("🔴 oppsett «Linjer»: «Sum pr. kategori» står under tabellen; uten kategoriSum ingen blokk", () => {
+    const kategoriSum = {
+      overskrift: "Sum pr. kategori",
+      kolKategori: "Kategori",
+      kolMengde: "Mengde",
+      rader: [
+        { kategori: "Lønnsart", navn: "Timelønn", verdi: "7,50 t" },
+        { kategori: "Utlegg", navn: "", verdi: "120,00 kr" },
+      ],
+    };
+    const html = byggTimerRapportHtml({ ...data("intern"), poster: { ...poster, kategoriSum } }, tekster);
+    const d = html.slice(html.lastIndexOf("<h2>"));
+    expect(d).toContain('</table><div class="kategorisum"><h3>Sum pr. kategori</h3>');
+    expect(d).toContain('<tr><td>Lønnsart</td><td>Timelønn</td><td class="num">7,50 t</td></tr>');
+    expect(d).toContain('<tr><td>Utlegg</td><td></td><td class="num">120,00 kr</td></tr>');
+    expect(byggTimerRapportHtml({ ...data("intern"), poster }, tekster)).not.toContain("kategorisum\"><h3>");
+  });
+
   it("med statusoverskrift: statuskolonne først", () => {
     const html = byggTimerRapportHtml({ ...data("intern"), poster: { ...poster, statusOverskrift: "Status", rader: [{ art: "post" as const, celler: ["2026-12-01", "Graving", "7,50", ""], status: "Sendt +" }] } }, tekster);
     expect(html).toContain("<tr><td>Sendt +</td><td>2026-12-01</td>");

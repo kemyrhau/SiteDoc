@@ -10,6 +10,7 @@ import {
   ALLE_RADTYPER,
   byggDetaljRader,
   brukerFakturaPoster,
+  brukerLinjer,
   FAKTURA_OPPSETT,
   FAKTURA_OPPSETT_BYGGET,
   type FakturaOppsett,
@@ -677,7 +678,8 @@ export default function TimerRapportSide() {
         // (ingen server-i18n); serveren gjenbruker firmaPeriodeRapport + detaljEksport.
         // Status-etikett-mappen kommer fra SAMME kilde som Excel (lazy — unngå
         // exceljs-bundle i initial load; helperen selv drar ikke inn exceljs).
-        const { byggStatusEtiketter, byggFakturaTekster, byggPosterPdfTekster } = await import("@/lib/timer-rapport-eksport");
+        const { byggStatusEtiketter, byggFakturaTekster, byggPosterPdfTekster, byggLinjerPdfTekster } = await import("@/lib/timer-rapport-eksport");
+        const linjer = brukerLinjer(cfg);
         const poster = brukerFakturaPoster(cfg);
         const res = await utils.timer.rapport.pdfEksport.fetch({
           organizationId: orgId!,
@@ -705,11 +707,13 @@ export default function TimerRapportSide() {
           taMedUattesterte: kryssIEksport,
           tekster: byggPdfTekster(t, byggStatusEtiketter(t)),
           // Del (b): intern mottaker får Detaljer som Poster.
-          ...(ekstern ? {} : { posterTekster: byggPosterPdfTekster(t) }),
+          ...(ekstern && !linjer ? {} : { posterTekster: byggPosterPdfTekster(t) }),
           // B127/B128: fakturagrunnlaget (mottaker ekstern) får postene.
           ...(poster
             ? { oppsett: cfg.oppsett, ansattVisning: cfg.ansattVisning, fakturaTekster: byggFakturaTekster(t) }
             : {}),
+          // Oppsett «Linjer» (C): begge mottakere; api bygger linjene og trenger tekstene.
+          ...(linjer ? { oppsett: "linjer" as const, ansattVisning: cfg.ansattVisning, linjerTekster: byggLinjerPdfTekster(t) } : {}),
         });
         if (res.tomtUtvalg) {
           // Årsaken trenger radene i samme utvalg (malens radtyper mot alle).
@@ -742,6 +746,17 @@ export default function TimerRapportSide() {
           ansattSomNummer: cfg.ansattVisning === "nummer",
           gruppering: cfg.gruppering,
           valgteKolonner: cfg.kolonner.length > 0 ? cfg.kolonner : undefined,
+        });
+        return;
+      }
+      // Oppsett «Linjer» (C) til kunden: arket «Fakturagrunnlag» med linjene, så «Detaljer».
+      if (utFormat === "xlsx" && ekstern && brukerLinjer(cfg)) {
+        await mod.eksporterFakturaXlsx({ fra, til, firmanavn: valgtFirma?.name ?? "firma" }, detalj, t, {
+          radTyper,
+          ansattSomNummer: cfg.ansattVisning === "nummer",
+          gruppering: cfg.gruppering,
+          valgteKolonner: cfg.kolonner.length > 0 ? cfg.kolonner : undefined,
+          oppsett: "linjer",
         });
         return;
       }
@@ -784,6 +799,7 @@ export default function TimerRapportSide() {
           gruppering: cfg.gruppering,
           // Ordre 11.12: med krysset og mottaker intern står «Status» i Detaljer.
           valgteKolonner: cfg.kolonner.length > 0 ? kolonnerMedStatus(cfg.kolonner, cfg.mottaker, kryssIEksport) : undefined,
+          oppsett: cfg.oppsett,
         });
       }
     } catch (e) {
@@ -1446,6 +1462,7 @@ export default function TimerRapportSide() {
             onKolonneRekkefolge={setValgteKolonner}
             taMedUattesterte={taMedUattesterte}
             ansattSomNummer={ansattVisning === "nummer"}
+            oppsett={oppsett}
           />
         </div>
       )}
@@ -1961,10 +1978,9 @@ function TilpassetModal({
             )}
           </div>
 
-          {/* B127/B128: fakturagrunnlagets oppsett og visningen av ansatt. Gjelder mottaker «ekstern»;
-              «Dagbilag» og «Linjer» er vedtatt, men ikke bygget, og kan ikke velges ennå. */}
-          {mottaker === "ekstern" && (
-            <div data-oppsett-valg="">
+          {/* B127/B128: oppsettet gjelder alle mottakere (vedtak § Rapportsiden pkt 3, ordre 2026-12-12);
+              «Arbeider 1, 2 …» bare for kunden. «Dagbilag» er vedtatt, men ikke bygget. */}
+          <div data-oppsett-valg="">
               <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
                 {t("firma.timer.rapport.oppsett.tittel")}
               </div>
@@ -1992,7 +2008,8 @@ function TilpassetModal({
                 })}
               </div>
               <p className="mt-1.5 text-xs text-gray-500">{t(`firma.timer.rapport.oppsett.${oppsett}Hint`)}</p>
-              <label className="mt-3 flex cursor-pointer items-center gap-2 text-sm text-gray-700">
+              {mottaker === "ekstern" && (
+                <label className="mt-3 flex cursor-pointer items-center gap-2 text-sm text-gray-700">
                 <input
                   type="checkbox"
                   checked={ansattVisning === "nummer"}
@@ -2000,9 +2017,9 @@ function TilpassetModal({
                   className="h-4 w-4 rounded border-gray-300 text-sitedoc-primary"
                 />
                 {t("firma.timer.rapport.oppsett.ansattSomNummer")}
-              </label>
-            </div>
-          )}
+                </label>
+              )}
+          </div>
 
           {/* Gruppering (fase 4) — ren presentasjon, rører aldri radsettet. */}
           <div>
