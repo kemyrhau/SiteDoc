@@ -240,7 +240,7 @@ aktivitet er eksempler.
 | **Linje** | Én post pr. ansatt, dag og jobb (`kortId`): mannskapslinja med lønnsarter, tillegg og utlegg som kolonner, og én underlinje pr. maskin | Én setning pr. ansatt og jobb i en blokk pr. dag; maskinen som underlinje | Én pr. timelinje, maskin og tillegg som i dag, men dato og ansatt én gang pr. jobb og ingen skillelinje inne i jobben |
 | **Gruppering** | Prosjekt → underprosjekt; linjene sortert på dato og ansatt | Prosjekt → dag | Prosjekt → dag → ansatt |
 | **Summer** | «Dette faktureres» øverst: timer pr. lønnsart, maskintimer pr. maskin, tillegg pr. type, utlegg i kr. Sum-rad pr. gruppe | Som A, på side 1 | Sum pr. kategori nederst |
-| **Excel åpner på** | «Fakturagrunnlag» (postene, tall som tall) | Som A (setninger kan ikke summeres) | «Detaljer» |
+| **Excel åpner på** | «Fakturagrunnlag» (postene, tall som tall) | Som A (setninger kan ikke summeres) | Linjene som skjermen viser: arket «Linjer» internt, «Fakturagrunnlag» hos kunden; «Detaljer» uendret bak (vedtak 2026-12-12) |
 | **Endring** | Rapporten leser `kortId`; ny radbygger ved siden av `byggDetaljRader`. Ingen migrering | Som A, pluss egen PDF-form | Bare gruppering og kolonner |
 
 **Kolonner, «Poster» (A):**
@@ -254,6 +254,8 @@ aktivitet er eksempler.
 | Utlegg | Én kolonne, beløp i kr | Nei: egen rad, som i dag |
 | Beskrivelse | Ja | Ja |
 | Reise-sporet, ansattnr, status, kilder | Nei | Ja (intern), som i dag |
+
+**Kolonner, «Linjer» (C)** (Kenneth 2026-12-12: «ja, når valgt», 🟡 vedtatt, ikke bygget): alle kolonnene som er valgt i «Velg parameter», også reise (retning, sted, km, kjøretid), mengde og enhet og status som tekst. «Poster» viser dem ikke. «Linjer» kan velges for intern mottaker og for kunden ([vedtak-timer-web.md](../vedtak-timer-web.md) § Fakturagrunnlag pkt 2).
 
 **Excel (alle forslag).** Hver linje er en rad. Underraden har tom dato og ansatt som i PDF-en, er gruppert under
 posten (− / + i margen) og har kantlinje bare under posten. En kolonne «Post» (1, 1, 2, 2 …) holder radene sammen når
@@ -272,7 +274,7 @@ foreslår ikke beløp i denne runden.
 |---|---|
 | **I dag** | Fire linjer pr. dag for én arbeider i Kenneths data (timelønn, maskin, overtid, tillegg), uten navn på linjene. Maskinlinja har egen dato og skillelinje. Ingen sum pr. lønnsart eller maskin. Excel åpner på Sammendrag. |
 | **Vedtatt** | Malen (`EksportOppsett`) får valget **Oppsett**: «Poster» (A), «Dagbilag» (B) eller «Linjer» (C). «Poster» er standard. Valget lagres i malen, både firmamal og personlig mal (`eierId`). Kenneths føring (én post, dato bare på første linje, ingen skillelinje inne i posten) gjelder alle tre. |
-| **Excel** | «Poster» og «Dagbilag» gir arket «Fakturagrunnlag» som i A; «Linjer» gir C. |
+| **Excel** | «Poster» og «Dagbilag» gir arket «Fakturagrunnlag» som i A. «Linjer» åpner på linjene som skjermen viser: arket «Linjer» internt, «Fakturagrunnlag» hos kunden, med «Detaljer» uendret bak (Kenneth 2026-12-12). |
 | **Rekkefølge** | A først, så C (erstatter dagens oppsett), så B. |
 | **Lagring** | `EksportOppsett.config` er JSONB (`packages/db-timer/prisma/schema.prisma`, `configVersion`); et nytt felt i config krever ingen migrering, som da kolonner kom i v3. |
 
