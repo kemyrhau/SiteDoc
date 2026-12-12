@@ -2697,6 +2697,7 @@
   "firma.timer.rapport.eksport.taMedUattesterte": "Inkludera ej godkända",
   "firma.timer.rapport.eksport.taMedUattesterteHint": "Utan bocken visar rapporten endast godkända timmar, maskiner och traktamenten samt utgifter från godkända tidrapporter. Exporten inkluderar det som visas. Med bocken ingår även föremål som väntar på godkännande.",
   "firma.timer.rapport.eksport.lastetNed": "Nedladdat: {{filnavn}}. Du hittar den i din nedladdningsmapp.",
+  "firma.timer.rapport.eksport.lastetNedApnet": "Laddat ned och öppnat på en ny flik: {{filnavn}}",
   "firma.timer.rapport.eksport.tomtUtvalgAttesterte": "Ingen fil: det finns inga godkända rader i perioden. Godkänn tidrapporterna först, eller markera «{{valg}}» i filterraden.",
   "firma.timer.rapport.eksport.tomtUtvalg": "Ingen fil: det finns inga rader att inkludera för denna period och filter.",
   "firma.timer.rapport.eksport.pdfFeilet": "PDF:en kunde inte skapas ({{melding}}). Försök igen eller exportera till Excel.",

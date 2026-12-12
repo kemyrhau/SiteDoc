@@ -2697,6 +2697,7 @@
   "firma.timer.rapport.eksport.taMedUattesterte": "Kaasa kinnitamata",
   "firma.timer.rapport.eksport.taMedUattesterteHint": "Ilma linnukeseta kuvatakse aruandes ainult kinnitatud tunnid, masinad ja hüvitised ning kinnitatud tööaja tabelite kulud. Eksport sisaldab seda, mida näidatakse. Märkega kaasatakse ka kinnitamist ootavad esemed.",
   "firma.timer.rapport.eksport.lastetNed": "Allalaaditud: {{filnavn}}. Leiate selle oma allalaadimiste kaustast.",
+  "firma.timer.rapport.eksport.lastetNedApnet": "Laaditi alla ja avati uuel vahelehel: {{filnavn}}",
   "firma.timer.rapport.eksport.tomtUtvalgAttesterte": "Faili pole: perioodil pole kinnitatud ridu. Kinnitage esmalt ajatabelid või märkige filtrireal linnuke «{{valg}}».",
   "firma.timer.rapport.eksport.tomtUtvalg": "Faili pole: selle perioodi ja filtri jaoks pole ridu, mida lisada.",
   "firma.timer.rapport.eksport.pdfFeilet": "PDF-i ei saanud luua ({{melding}}). Proovige uuesti või eksportige Excelisse.",

@@ -2697,6 +2697,7 @@
   "firma.timer.rapport.eksport.taMedUattesterte": "Inclure non approuvé",
   "firma.timer.rapport.eksport.taMedUattesterteHint": "Sans la coche, le rapport affiche uniquement les heures, les machines et les indemnités approuvées, ainsi que les dépenses des feuilles de temps approuvées. L'exportation inclut ce qui est affiché. En cochant la case, les éléments en attente d'approbation sont également inclus.",
   "firma.timer.rapport.eksport.lastetNed": "Téléchargé : {{filnavn}}. Vous le trouverez dans votre dossier de téléchargements.",
+  "firma.timer.rapport.eksport.lastetNedApnet": "Téléchargé et ouvert dans un nouvel onglet : {{filnavn}}",
   "firma.timer.rapport.eksport.tomtUtvalgAttesterte": "Aucun fichier : il n'y a aucune ligne approuvée dans la période. Approuvez d'abord les feuilles de temps ou cochez « {{valg}} » dans la ligne de filtre.",
   "firma.timer.rapport.eksport.tomtUtvalg": "Aucun fichier : il n'y a aucune ligne à inclure pour cette période et ce filtre.",
   "firma.timer.rapport.eksport.pdfFeilet": "Le PDF n'a pas pu être créé ({{melding}}). Réessayez ou exportez vers Excel.",

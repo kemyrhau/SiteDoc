@@ -2697,6 +2697,7 @@
   "firma.timer.rapport.eksport.taMedUattesterte": "Включити незатверджені",
   "firma.timer.rapport.eksport.taMedUattesterteHint": "Без галочки у звіті відображаються лише затверджені години, машини та надбавки, а також витрати із затверджених табелів. Експорт містить те, що показано. З галочкою також включено елементи, які очікують на затвердження.",
   "firma.timer.rapport.eksport.lastetNed": "Завантажено: {{filnavn}}. Ви знайдете його в папці завантажень.",
+  "firma.timer.rapport.eksport.lastetNedApnet": "Завантажено та відкрито в новій вкладці: {{filnavn}}",
   "firma.timer.rapport.eksport.tomtUtvalgAttesterte": "Немає файлу: немає затверджених рядків у періоді. Спершу затвердьте табелі або позначте «{{valg}}» у рядку фільтра.",
   "firma.timer.rapport.eksport.tomtUtvalg": "Немає файлу: немає рядків для включення для цього періоду та фільтра.",
   "firma.timer.rapport.eksport.pdfFeilet": "PDF не вдалося створити ({{melding}}). Повторіть спробу або експортуйте в Excel.",

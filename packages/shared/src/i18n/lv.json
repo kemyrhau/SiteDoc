@@ -2697,6 +2697,7 @@
   "firma.timer.rapport.eksport.taMedUattesterte": "Iekļaut neapstiprinātus",
   "firma.timer.rapport.eksport.taMedUattesterteHint": "Bez atzīmes pārskatā tiek rādītas tikai apstiprinātās stundas, iekārtas un piemaksas, kā arī izdevumi no apstiprinātajām laika uzskaites uzskaitēm. Eksports ietver to, kas tiek parādīts. Ar ķeksīti tiek iekļauti arī vienumi, kas gaida apstiprinājumu.",
   "firma.timer.rapport.eksport.lastetNed": "Lejupielādēts: {{filnavn}}. Jūs to atradīsit savā lejupielāžu mapē.",
+  "firma.timer.rapport.eksport.lastetNedApnet": "Lejupielādēts un atvērts jaunā cilnē: {{filnavn}}",
   "firma.timer.rapport.eksport.tomtUtvalgAttesterte": "Nav faila: šajā periodā nav apstiprinātu rindu. Vispirms apstipriniet laika uzskaites uzskaiti vai filtra rindā atzīmējiet “{{valg}}”.",
   "firma.timer.rapport.eksport.tomtUtvalg": "Nav faila: šim periodam un filtram nav rindu, ko iekļaut.",
   "firma.timer.rapport.eksport.pdfFeilet": "PDF failu nevarēja izveidot ({{melding}}). Mēģiniet vēlreiz vai eksportējiet uz Excel.",

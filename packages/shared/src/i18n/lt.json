@@ -2697,6 +2697,7 @@
   "firma.timer.rapport.eksport.taMedUattesterte": "Įtraukti nepatvirtintus",
   "firma.timer.rapport.eksport.taMedUattesterteHint": "Be varnelės, ataskaitoje rodomos tik patvirtintos valandos, mašinos ir pašalpos bei išlaidos iš patvirtintų darbo laiko apskaitos žiniaraščių. Eksportas apima tai, kas rodoma. Su varnele taip pat įtraukiami patvirtinimo laukiantys elementai.",
   "firma.timer.rapport.eksport.lastetNed": "Atsisiųsta: {{filnavn}}. Jį rasite atsisiuntimų aplanke.",
+  "firma.timer.rapport.eksport.lastetNedApnet": "Atsisiųsta ir atidaryta naujame skirtuke: {{filnavn}}",
   "firma.timer.rapport.eksport.tomtUtvalgAttesterte": "Nėra failo: šiuo laikotarpiu nėra patvirtintų eilučių. Pirmiausia patvirtinkite darbo laiko apskaitos žiniaraščius arba pažymėkite „{{valg}}“ filtro eilutėje.",
   "firma.timer.rapport.eksport.tomtUtvalg": "Nėra failo: nėra eilučių, kurias būtų galima įtraukti į šį laikotarpį ir filtruoti.",
   "firma.timer.rapport.eksport.pdfFeilet": "Nepavyko sukurti PDF ({{melding}}). Bandykite dar kartą arba eksportuokite į „Excel“.",

@@ -9,12 +9,19 @@
  *  nedlastingen; å trekke URL-en tilbake i samme tikk kan avbryte den (Safari/WebKit). */
 const BLOB_LEVETID_MS = 30_000;
 
-/** Last ned base64-PDF fra pdfEksport-prosedyren. */
-export function lastNedBase64(base64: string, filnavn: string, mime: string): void {
+/** Fanen frigjør blob-URL-en når den har lastet; kommer `load` aldri, frigjøres den etter dette. */
+export const FANE_LEVETID_MS = 60_000;
+
+function base64TilBlob(base64: string, mime: string): Blob {
   const bin = atob(base64);
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+  return new Blob([bytes], { type: mime });
+}
+
+/** Last ned base64-PDF fra pdfEksport-prosedyren. */
+export function lastNedBase64(base64: string, filnavn: string, mime: string): void {
+  const url = URL.createObjectURL(base64TilBlob(base64, mime));
   const a = document.createElement("a");
   a.href = url;
   a.download = filnavn;
@@ -22,4 +29,46 @@ export function lastNedBase64(base64: string, filnavn: string, mime: string): vo
   a.click();
   document.body.removeChild(a);
   setTimeout(() => URL.revokeObjectURL(url), BLOB_LEVETID_MS);
+}
+
+/**
+ * Ordre 2026-12-12 (Kenneth: «ja, PDF i ny fane»): PDF-en åpnes også i en ny fane.
+ * Fanen må åpnes SYNKRONT i klikket (før første `await`), ellers stopper popup-sperren den.
+ * `noopener` brukes ikke — da gir `window.open` `null` og vi mister fanen; opener kuttes i stedet.
+ * `null` = nettleseren blokkerte fanen; da lastes fila bare ned.
+ */
+export function apnePdfFane(): Window | null {
+  let fane: Window | null = null;
+  try {
+    fane = window.open("", "_blank");
+  } catch {
+    return null;
+  }
+  if (fane) {
+    try {
+      fane.opener = null;
+    } catch {
+      /* noen nettlesere tillater ikke å sette opener — fanen virker likevel */
+    }
+  }
+  return fane;
+}
+
+/** Vis PDF-en i fanen fra `apnePdfFane`. Blob-URL-en frigjøres når fanen har lastet. */
+export function visPdfIFane(fane: Window, base64: string): void {
+  const url = URL.createObjectURL(base64TilBlob(base64, "application/pdf"));
+  let frigjort = false;
+  const frigjor = () => {
+    if (frigjort) return;
+    frigjort = true;
+    URL.revokeObjectURL(url);
+  };
+  fane.addEventListener("load", frigjor, { once: true });
+  setTimeout(frigjor, FANE_LEVETID_MS);
+  fane.location.href = url;
+}
+
+/** Ingen fil (sperre eller feil): den tomme fanen lukkes. */
+export function lukkPdfFane(fane: Window | null): void {
+  if (fane && !fane.closed) fane.close();
 }

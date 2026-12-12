@@ -2697,6 +2697,7 @@
   "firma.timer.rapport.eksport.taMedUattesterte": "Sisällytä hyväksymättömät",
   "firma.timer.rapport.eksport.taMedUattesterteHint": "Ilman rastia raportti näyttää vain hyväksytyt tunnit, koneet ja päivärahat sekä kulut hyväksytyistä tuntitaulukoista. Vienti sisältää sen, mitä näytetään. Rastilla mukana ovat myös hyväksyntää odottavat tuotteet.",
   "firma.timer.rapport.eksport.lastetNed": "Ladattu: {{filnavn}}. Löydät sen latauskansiostasi.",
+  "firma.timer.rapport.eksport.lastetNedApnet": "Ladattu ja avattu uudessa välilehdessä: {{filnavn}}",
   "firma.timer.rapport.eksport.tomtUtvalgAttesterte": "Ei tiedostoa: kaudella ei ole hyväksyttyjä rivejä. Hyväksy ensin työaikalomakkeet tai rastita «{{valg}}» suodatinriville.",
   "firma.timer.rapport.eksport.tomtUtvalg": "Ei tiedostoa: tälle ajanjaksolle ja suodattimelle ei ole sisällytettäviä rivejä.",
   "firma.timer.rapport.eksport.pdfFeilet": "PDF-tiedostoa ei voitu luoda ({{melding}}). Yritä uudelleen tai vie Exceliin.",

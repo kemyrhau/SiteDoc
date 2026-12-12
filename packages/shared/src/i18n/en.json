@@ -2697,6 +2697,7 @@
   "firma.timer.rapport.eksport.taMedUattesterte": "Include unapproved",
   "firma.timer.rapport.eksport.taMedUattesterteHint": "Without the tick, the report shows only approved hours, machines and allowances, and expenses from approved timesheets. The export includes what is shown. With the tick, items awaiting approval are included as well.",
   "firma.timer.rapport.eksport.lastetNed": "Downloaded: {{filnavn}}. You will find it in your downloads folder.",
+  "firma.timer.rapport.eksport.lastetNedApnet": "Downloaded and opened in a new tab: {{filnavn}}",
   "firma.timer.rapport.eksport.tomtUtvalgAttesterte": "No file: there are no approved rows in the period. Approve the timesheets first, or tick «{{valg}}» in the filter row.",
   "firma.timer.rapport.eksport.tomtUtvalg": "No file: there are no rows to include for this period and filter.",
   "firma.timer.rapport.eksport.pdfFeilet": "The PDF could not be created ({{melding}}). Try again, or export to Excel.",

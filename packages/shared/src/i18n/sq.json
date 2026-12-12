@@ -2697,6 +2697,7 @@
   "firma.timer.rapport.eksport.taMedUattesterte": "Përfshi të pamiratuara",
   "firma.timer.rapport.eksport.taMedUattesterteHint": "Pa shenjë, raporti tregon vetëm orët e miratuara, makineritë dhe kompensimet, si dhe shpenzimet nga fletët e miratuara. Eksporti përfshin atë që tregohet. Me shenjën, përfshihen edhe artikujt që presin miratim.",
   "firma.timer.rapport.eksport.lastetNed": "U shkarkua: {{filnavn}}. Do ta gjeni në dosjen tuaj të shkarkimeve.",
+  "firma.timer.rapport.eksport.lastetNedApnet": "Shkarkuar dhe hapur në një skedë të re: {{filnavn}}",
   "firma.timer.rapport.eksport.tomtUtvalgAttesterte": "Pa skedar: nuk ka rreshta të miratuar në periudhë. Miratoni fillimisht fletët kohore ose shënoni «{{valg}}» në rreshtin e filtrit.",
   "firma.timer.rapport.eksport.tomtUtvalg": "Pa skedar: nuk ka rreshta për të përfshirë për këtë periudhë dhe filtër.",
   "firma.timer.rapport.eksport.pdfFeilet": "PDF-ja nuk mund të krijohej ({{melding}}). Provo sërish ose eksporto në Excel.",

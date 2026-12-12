@@ -2697,6 +2697,7 @@
   "firma.timer.rapport.eksport.taMedUattesterte": "Uwzględnij niezatwierdzone",
   "firma.timer.rapport.eksport.taMedUattesterteHint": "Bez zaznaczenia raport pokazuje tylko zatwierdzone godziny, maszyny i dodatki oraz wydatki z zatwierdzonych grafików. Eksport obejmuje to, co jest pokazane. Dzięki zaznaczeniu uwzględnione zostaną również pozycje oczekujące na zatwierdzenie.",
   "firma.timer.rapport.eksport.lastetNed": "Pobrano: {{filnavn}}. Znajdziesz go w folderze pobranych plików.",
+  "firma.timer.rapport.eksport.lastetNedApnet": "Pobrano i otwarto w nowej karcie: {{filnavn}}",
   "firma.timer.rapport.eksport.tomtUtvalgAttesterte": "Brak pliku: w danym okresie nie ma zatwierdzonych wierszy. Najpierw zatwierdź grafik lub zaznacz «{{valg}}» w wierszu filtra.",
   "firma.timer.rapport.eksport.tomtUtvalg": "Brak pliku: nie ma wierszy do uwzględnienia dla tego okresu i filtra.",
   "firma.timer.rapport.eksport.pdfFeilet": "Nie można utworzyć pliku PDF ({{melding}}). Spróbuj ponownie lub wyeksportuj do Excela.",

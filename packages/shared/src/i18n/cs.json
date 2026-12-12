@@ -2697,6 +2697,7 @@
   "firma.timer.rapport.eksport.taMedUattesterte": "Zahrnout neschválené",
   "firma.timer.rapport.eksport.taMedUattesterteHint": "Bez zaškrtnutí se ve zprávě zobrazí pouze schválené hodiny, stroje a příspěvky a výdaje ze schválených výkazů práce. Export zahrnuje to, co je zobrazeno. Se zaškrtnutím jsou zahrnuty i položky čekající na schválení.",
   "firma.timer.rapport.eksport.lastetNed": "Staženo: {{filnavn}}. Najdete ho ve složce stažených souborů.",
+  "firma.timer.rapport.eksport.lastetNedApnet": "Staženo a otevřeno na nové kartě: {{filnavn}}",
   "firma.timer.rapport.eksport.tomtUtvalgAttesterte": "Žádný soubor: v období nejsou žádné schválené řádky. Nejprve schvalte časové výkazy nebo zaškrtněte «{{valg}}» na řádku filtru.",
   "firma.timer.rapport.eksport.tomtUtvalg": "Žádný soubor: pro toto období a filtr nejsou žádné řádky k zahrnutí.",
   "firma.timer.rapport.eksport.pdfFeilet": "Soubor PDF nelze vytvořit ({{melding}}). Zkuste to znovu nebo exportujte do Excelu.",

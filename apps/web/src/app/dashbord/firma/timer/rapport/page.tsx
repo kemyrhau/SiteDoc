@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSession } from "next-auth/react";
 import { ChevronDown, ChevronRight, Download, X } from "lucide-react";
-import { lastNedBase64 } from "@/lib/pdf-eksport-nedlasting";
+import { apnePdfFane, lastNedBase64, lukkPdfFane, visPdfIFane } from "@/lib/pdf-eksport-nedlasting";
 import { trpc } from "@/lib/trpc";
 import {
   ALLE_RADTYPER,
@@ -389,7 +389,7 @@ export default function TimerRapportSide() {
   // Ordre (34): PDF-eksporten gir alltid et synlig utfall — bekreftelse med filnavn,
   // eller melding om at utvalget er tomt (i stedet for en PDF som bare sier «ingen data»).
   const [eksportInfo, setEksportInfo] = useState<
-    { type: "lastetNed"; filnavn: string } | { type: "sperre"; arsak: EksportSperreArsak; radtyper?: string } | null
+    { type: "lastetNed"; filnavn: string; apnet: boolean } | { type: "sperre"; arsak: EksportSperreArsak; radtyper?: string } | null
   >(null);
 
   const { data: prosjekter } = trpc.timer.rapport.hentFirmaProsjekterMedTimer.useQuery(
@@ -629,6 +629,9 @@ export default function TimerRapportSide() {
       setEksportInfo({ type: "sperre", arsak: "laster" });
       return;
     }
+    // Ordre 2026-12-12 (Kenneth: «ja, PDF i ny fane»): fanen åpnes her, i klikket og før første
+    // `await`, så popup-sperren slipper den gjennom. Ingen fil → fanen lukkes. `null` = blokkert.
+    const fane = utFormat === "pdf" ? apnePdfFane() : null;
     // Ordre 11.12 (Kenneth: «ja, bare attesterte til kunden»): mottaker ekstern (også
     // fakturagrunnlaget) får bare attesterte rader, uansett krysset. Intern følger krysset.
     const ekstern = cfg.mottaker === "ekstern";
@@ -704,11 +707,13 @@ export default function TimerRapportSide() {
         });
         if (res.tomtUtvalg) {
           // Årsaken trenger radene i samme utvalg (malens radtyper mot alle).
+          lukkPdfFane(fane);
           sperre(await utils.timer.rapport.detaljEksport.fetch(detaljInput));
           return;
         }
         lastNedBase64(res.pdf, res.filnavn, "application/pdf");
-        setEksportInfo({ type: "lastetNed", filnavn: res.filnavn });
+        if (fane && !fane.closed) visPdfIFane(fane, res.pdf);
+        setEksportInfo({ type: "lastetNed", filnavn: res.filnavn, apnet: fane !== null && !fane.closed });
         return;
       }
 
@@ -780,6 +785,7 @@ export default function TimerRapportSide() {
       // det faktiske kastet (exceljs-runtime mistenkt); brukeren får en konkret
       // melding i stedet for en fil som aldri kom.
       console.error("[timer-eksport] eksport feilet", e);
+      lukkPdfFane(fane);
       const melding = e instanceof Error ? e.message : String(e);
       // Ordre (34): PDF-feilen sier også hva brukeren kan gjøre.
       setEksportFeil(
@@ -997,7 +1003,12 @@ export default function TimerRapportSide() {
               >
                 <span>
                   {eksportInfo.type === "lastetNed"
-                    ? t("firma.timer.rapport.eksport.lastetNed", { filnavn: eksportInfo.filnavn })
+                    ? t(
+                        eksportInfo.apnet
+                          ? "firma.timer.rapport.eksport.lastetNedApnet"
+                          : "firma.timer.rapport.eksport.lastetNed",
+                        { filnavn: eksportInfo.filnavn },
+                      )
                     : t(eksportSperreNokkel(eksportInfo.arsak), {
                         valg: t("firma.timer.rapport.eksport.taMedUattesterte"),
                         radtyper: eksportInfo.radtyper ?? "",

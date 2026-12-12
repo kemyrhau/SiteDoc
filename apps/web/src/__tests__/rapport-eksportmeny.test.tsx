@@ -40,7 +40,11 @@ const h = vi.hoisted(() => {
   const fetchers: Record<string, (input: unknown) => Promise<unknown>> = {
     "timer.rapport.detaljEksport": async (input) => { state.detaljFetch.push(input); return state.detaljSvar; },
     "timer.rapport.firmaPeriodeRapport": async (input) => { state.rapportFetch.push(input); return rapport; },
-    "timer.rapport.pdfEksport": async (input) => { state.pdfInput.push(input); return state.pdfSvar; },
+    "timer.rapport.pdfEksport": async (input) => {
+      state.pdfInput.push(input);
+      if (state.pdfSvar instanceof Error) throw state.pdfSvar;
+      return state.pdfSvar;
+    },
   };
   const lag = (sti: string[]): unknown =>
     new Proxy(() => {}, {
@@ -79,7 +83,22 @@ const h = vi.hoisted(() => {
       },
     });
   const eksport = { xlsx: vi.fn(async () => {}), csv: vi.fn(() => {}), pdf: vi.fn(() => {}), faktura: vi.fn(async () => {}) };
-  return { trpc: lag([]), state, tomDetalj, eksport };
+  /** Ordre 2026-12-12: den nye fanen. `blokkert` = nettleseren stoppet `window.open`. */
+  const lagFane = () => {
+    const f = { closed: false, close: vi.fn(() => { f.closed = true; }) };
+    return f;
+  };
+  const fane = {
+    blokkert: false,
+    siste: null as null | ReturnType<typeof lagFane>,
+    apne: vi.fn((): unknown => {
+      if (fane.blokkert) return null;
+      fane.siste = lagFane();
+      return fane.siste;
+    }),
+    vis: vi.fn((_f: unknown, _b64: string) => {}),
+  };
+  return { trpc: lag([]), state, tomDetalj, eksport, fane };
 });
 
 vi.mock("@/lib/trpc", () => ({ trpc: h.trpc }));
@@ -121,7 +140,13 @@ vi.mock("@/components/timer/TimerRapportDetaljer", async (importOriginal) => {
 });
 vi.mock("@/hooks/useTabelloppsett", () => ({ useTabelloppsett: () => ({ kolonneBredder: {}, handleBreddeEndring: () => {} }) }));
 vi.mock("@/components/ui/KolonneVelger", () => ({ KolonneVelger: () => null }));
-vi.mock("@/lib/pdf-eksport-nedlasting", () => ({ lastNedBase64: h.eksport.pdf }));
+// Ordre 2026-12-12: `lukkPdfFane` er den ekte; åpning og visning er spioner.
+vi.mock("@/lib/pdf-eksport-nedlasting", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/pdf-eksport-nedlasting")>()),
+  lastNedBase64: h.eksport.pdf,
+  apnePdfFane: h.fane.apne,
+  visPdfIFane: h.fane.vis,
+}));
 vi.mock("@/lib/timer-rapport-eksport", async (importOriginal) => ({
   // RETUR 3 V1: de ekte celle-hjelperne (typeEtikett, betegnelse, statusetiketter …) til detaljtabellen.
   ...(await importOriginal<typeof import("@/lib/timer-rapport-eksport")>()),
@@ -169,6 +194,10 @@ beforeEach(() => {
   h.state.skjermDetalj = h.tomDetalj;
   h.state.ekteDetaljer = false;
   h.state.rapportLaster = false;
+  h.fane.blokkert = false;
+  h.fane.siste = null;
+  h.fane.apne.mockClear();
+  h.fane.vis.mockClear();
 });
 afterEach(cleanup);
 
@@ -646,5 +675,99 @@ describe("vedtak 2026-12-11 — maskintimer alltid internt på skjermen", () => 
     åpneMeny();
     velgMal("Kundemal");
     expect(container.querySelector("[data-maskin]")).toBeNull();
+  });
+});
+
+describe("Ordre 2026-12-12 — PDF åpnes også i ny fane (Kenneth: «ja, PDF i ny fane»)", () => {
+  const meldingVedKnappen = () => document.querySelector("[data-eksport-info]")?.textContent ?? "";
+
+  it("🔴 malklikk (PDF): fanen åpnes i klikket, før første await, og får PDF-en", async () => {
+    h.state.pdfSvar = { pdf: "AA==", filnavn: "f.pdf" };
+    render(<TimerRapportSide />);
+    åpneMeny();
+    velgMal("firma.timer.rapport.maler.fakturagrunnlag");
+    // Synkront etter klikket — ingen waitFor: popup-sperren slipper bare fanen gjennom i klikket.
+    expect(h.fane.apne).toHaveBeenCalledTimes(1);
+    expect(h.state.pdfInput).toHaveLength(0);
+    await waitFor(() => expect(h.fane.vis).toHaveBeenCalledWith(h.fane.siste, "AA=="));
+    expect(h.eksport.pdf).toHaveBeenCalledTimes(1);
+    expect(h.fane.siste?.close).not.toHaveBeenCalled();
+    await waitFor(() => expect(meldingVedKnappen()).toBe("firma.timer.rapport.eksport.lastetNedApnet"));
+  });
+
+  it("🔴 PDF-linjen i menyen: fanen åpnes i klikket og får PDF-en", async () => {
+    h.state.pdfSvar = { pdf: "BB==", filnavn: "p.pdf" };
+    render(<TimerRapportSide />);
+    åpneMeny();
+    fireEvent.click(screen.getByText("firma.timer.rapport.eksport.pdf"));
+    expect(h.fane.apne).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(h.fane.vis).toHaveBeenCalledWith(h.fane.siste, "BB=="));
+    await waitFor(() => expect(meldingVedKnappen()).toBe("firma.timer.rapport.eksport.lastetNedApnet"));
+  });
+
+  it("🔴 sperre (tomt utvalg): fanen lukkes, ingen visning, årsaken ved knappen", async () => {
+    h.state.pdfSvar = { tomtUtvalg: true };
+    render(<TimerRapportSide />);
+    åpneMeny();
+    fireEvent.click(screen.getByText("firma.timer.rapport.eksport.pdf"));
+    await waitFor(() => expect(eksportInfo()).toMatch(/^(ekstern|ikkeAttestert|radtyper|ingenTimer)$/));
+    expect(h.fane.siste?.close).toHaveBeenCalledTimes(1);
+    expect(h.fane.vis).not.toHaveBeenCalled();
+    expect(h.eksport.pdf).not.toHaveBeenCalled();
+  });
+
+  it("🔴 feil: fanen lukkes og feilen vises", async () => {
+    h.state.pdfSvar = new Error("render nede");
+    const feil = vi.spyOn(console, "error").mockImplementation(() => {});
+    render(<TimerRapportSide />);
+    åpneMeny();
+    fireEvent.click(screen.getByText("firma.timer.rapport.eksport.pdf"));
+    await waitFor(() => expect(h.fane.siste?.close).toHaveBeenCalledTimes(1));
+    expect(h.fane.vis).not.toHaveBeenCalled();
+    expect(await screen.findByText((tekst) => tekst.includes("firma.timer.rapport.eksport.pdfFeilet"))).toBeTruthy();
+    feil.mockRestore();
+  });
+
+  it("🔴 blokkert fane: fila lastes bare ned, og meldingen er som før", async () => {
+    h.fane.blokkert = true;
+    h.state.pdfSvar = { pdf: "AA==", filnavn: "b.pdf" };
+    render(<TimerRapportSide />);
+    åpneMeny();
+    fireEvent.click(screen.getByText("firma.timer.rapport.eksport.pdf"));
+    await waitFor(() => expect(h.eksport.pdf).toHaveBeenCalledTimes(1));
+    expect(h.fane.vis).not.toHaveBeenCalled();
+    await waitFor(() => expect(meldingVedKnappen()).toBe("firma.timer.rapport.eksport.lastetNed"));
+  });
+
+  it("🔴 brukeren lukket den tomme fanen: fila lastes ned, meldingen sier ikke «åpnet»", async () => {
+    h.state.pdfSvar = { pdf: "AA==", filnavn: "l.pdf" };
+    render(<TimerRapportSide />);
+    åpneMeny();
+    fireEvent.click(screen.getByText("firma.timer.rapport.eksport.pdf"));
+    h.fane.siste!.closed = true;
+    await waitFor(() => expect(h.eksport.pdf).toHaveBeenCalledTimes(1));
+    expect(h.fane.vis).not.toHaveBeenCalled();
+    await waitFor(() => expect(meldingVedKnappen()).toBe("firma.timer.rapport.eksport.lastetNed"));
+  });
+
+  it("🔴 Excel og CSV åpner ingen fane", async () => {
+    h.state.detaljSvar = { ...h.tomDetalj, timerader: [EN_RAD] };
+    render(<TimerRapportSide />);
+    åpneMeny();
+    fireEvent.click(screen.getByText("firma.timer.rapport.eksport.excel"));
+    await waitFor(() => expect(h.eksport.xlsx).toHaveBeenCalledTimes(1));
+    await åpneMenyIgjen();
+    fireEvent.click(screen.getByText("firma.timer.rapport.eksport.csv"));
+    await waitFor(() => expect(h.eksport.csv).toHaveBeenCalledTimes(1));
+    expect(h.fane.apne).not.toHaveBeenCalled();
+  });
+
+  it("🔴 rapporten laster: ingen fane åpnes", async () => {
+    h.state.rapportLaster = true;
+    render(<TimerRapportSide />);
+    åpneMeny();
+    fireEvent.click(screen.getByText("firma.timer.rapport.eksport.pdf"));
+    await waitFor(() => expect(eksportInfo()).toBe("laster"));
+    expect(h.fane.apne).not.toHaveBeenCalled();
   });
 });
