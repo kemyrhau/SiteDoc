@@ -12,6 +12,7 @@
 > - Hvis ingen av delene: kort fri beskrivelse (eller tom)
 
 **Sist oppdatert:** 2026-12-12
+- 2026-12-12 — **Tillegg: SJEKK-farger — sort hensikt, blå ok, rød feil** (Kenneth «… dersom noe feiler rød tekst»; orkestrator-ordre): `lokal-dev.md` § 7 Kontrollpunkt rettet på stedet (handling → hensikt; ✓ blått, ✗ rødt, alt i samme gule «Sjekk nå»-boks; 🟡 til w1). Ingen nye filer.
 - 2026-12-12 — **Vedtak: PDF-eksport åpnes også i ny fane** (Kenneth «ja, PDF i ny fane»; orkestrator-ordre): `vedtak-timer-web.md` § Rapportsiden nytt pkt 6 (lastes ned + ny fane, ingen fil → fanen lukkes og årsaken ved knappen; Excel/CSV uendret; 🟡 med målt kode i dag), `timer.md` ordre (34)-avsnittet merket. Ingen nye filer.
 - 2026-12-12 — **Retting: SJEKK = handling (sort) og resultat (blå), minimalt** (Kenneth «med så mye tekst som dette -> drukner jeg»; orkestrator-ordre): `lokal-dev.md` § 7 Kontrollpunkt — regelen fra `322ac7db`/`76f44360` erstattet (Gjort:, Forventet → Fikk, «kommer i kontrollpunkt n» og «Se etter» utgår); farger 🟡 til w1 (`sjekk`-feltet). ❓-linja om linjeskift urørt (rettes av `fix/testpanel-sjekk-linjer`). Ingen nye filer.
 - 2026-12-12 — **Tillegg: SJEKK begynner med «Gjort:»** (Kenneth «hva skjedde i denne handlingen?»; orkestrator-ordre): `lokal-dev.md` § 7 Kontrollpunkt — «Gjort:» først (utgangspunkt → handlinger → endrede testdata), hver del på egen linje. 🔴 målt: `aktivtKontrollpunkt` treffer ikke når teksten begynner med «Gjort:». Ingen nye filer.
