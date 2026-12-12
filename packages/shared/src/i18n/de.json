@@ -2684,10 +2684,10 @@
   "firma.timer.rapport.detaljer.ingenRader": "Keine Detailzeilen für den ausgewählten Zeitraum und die ausgewählten Zeilentypen.",
   "firma.timer.rapport.detaljer.radtelling": "{{count}} Zeilen",
   "firma.timer.rapport.detaljer.subtotal": "Summe {{navn}}",
-  "firma.timer.rapport.ekstern.uattesterteUte": "Der Zeitraum hat {{timer}} Stunden, die nicht genehmigt sind. Sie sind nicht im Export an den Kunden enthalten.",
-  "firma.timer.rapport.ekstern.merkedeUte": "Der Zeitraum hat {{timer}} Stunden, die nicht genehmigt sind. Zeilen mit einem Badge werden hier angezeigt, sind jedoch nicht im Export an den Kunden enthalten.",
+  "firma.timer.rapport.ekstern.uattesterteUte": "Der Export an den Kunden umfasst {{attestert}} h genehmigt. {{timer}} h ist nicht genehmigt und nicht enthalten.",
+  "firma.timer.rapport.ekstern.merkedeUte": "Der Export an den Kunden umfasst {{attestert}} h genehmigt. {{timer}} h ist nicht genehmigt. Die markierten Zeilen werden hier angezeigt, sind aber nicht enthalten.",
   "firma.timer.rapport.eksport.tomtUtvalgEkstern": "Keine Datei: Die Stunden im Zeitraum sind nicht genehmigt. Der Kunde erhält nur genehmigte Stunden.",
-  "firma.timer.rapport.hjelp.ekstern": "{{ekstern}}: Der Export zum Kunden enthält nur genehmigte Stunden, auch wenn „{{valg}}“ aktiviert ist. Wenn der Zeitraum nicht genehmigte Stunden aufweist, wird dies oberhalb der Tabelle und im Exportmenü angezeigt.",
+  "firma.timer.rapport.hjelp.ekstern": "{{ekstern}}: Der Export zum Kunden enthält nur genehmigte Stunden, auch wenn „{{valg}}“ aktiviert ist. Wenn der Zeitraum nicht genehmigte Stunden aufweist, wird über der Tabelle in einem Hinweis angezeigt, wie viele Stunden der Export umfasst. Der Hinweis stoppt den Export nicht.",
   "firma.timer.rapport.detaljer.heravIkkeAttestert": "davon nicht genehmigt {{timer}} h",
   "firma.timer.rapport.detaljer.grandTotal": "Gesamtsumme",
   "firma.timer.rapport.eksport.knapp": "Export",
@@ -2697,6 +2697,7 @@
   "firma.timer.rapport.eksport.taMedUattesterte": "Nicht genehmigte Daten einbeziehen",
   "firma.timer.rapport.eksport.taMedUattesterteHint": "Ohne das Häkchen zeigt der Bericht nur genehmigte Stunden, Maschinen und Zulagen sowie Ausgaben aus genehmigten Stundenzetteln an. Der Export umfasst das, was angezeigt wird. Mit dem Häkchen werden auch zur Genehmigung anstehende Positionen einbezogen.",
   "firma.timer.rapport.eksport.lastetNed": "Heruntergeladen: {{filnavn}}. Sie finden es in Ihrem Download-Ordner.",
+  "firma.timer.rapport.eksport.lastetNedApnet": "Heruntergeladen und in einem neuen Tab geöffnet: {{filnavn}}",
   "firma.timer.rapport.eksport.tomtUtvalgAttesterte": "Keine Datei: Im Zeitraum sind keine genehmigten Zeilen vorhanden. Genehmigen Sie zuerst die Stundenzettel oder kreuzen Sie „{{valg}}“ in der Filterzeile an.",
   "firma.timer.rapport.eksport.tomtUtvalg": "Keine Datei: Für diesen Zeitraum und Filter sind keine einzuschließenden Zeilen vorhanden.",
   "firma.timer.rapport.eksport.pdfFeilet": "Das PDF konnte nicht erstellt werden ({{melding}}). Versuchen Sie es erneut oder exportieren Sie es nach Excel.",
@@ -6467,5 +6468,10 @@
   "firma.timer.rapport.poster.telling": "{{count}} Einträge",
   "firma.timer.rapport.poster.statusAndel": "{{status}} {{timer}} Std",
   "firma.timer.rapport.poster.statusBlandet": "{{status}} +",
-  "firma.timer.rapport.hjelp.poster": "Details zeigen einen Eintrag pro Mitarbeiter, Tag, Projekt und Job. Maschinen sind Unterzeilen ohne Datum. Die Spaltenauswahl steuert die Textspalten. Es werden immer Stunden pro Lohnart, Maschinenstunden, Zulagen und Spesen angezeigt. Wenn die Zeilen in einem Eintrag unterschiedliche Status haben, wird auf dem Badge der niedrigste mit einem „+“ angezeigt und die Aufschlüsselung erscheint, wenn Sie mit der Maus darüber fahren. Die Excel-Datei erhält zuerst das Blatt „Einträge“. Die Blätter danach und CSV haben immer noch eine Zeile pro Zeile. Für den Kunden ({{ekstern}}) sind die Spalten wie bei der Rechnungsbasis festgelegt."
+  "firma.timer.rapport.hjelp.poster": "Details zeigen einen Eintrag pro Mitarbeiter, Tag, Projekt und Job. Maschinen sind Unterzeilen ohne Datum. Die Spaltenauswahl steuert die Textspalten. Es werden immer Stunden pro Lohnart, Maschinenstunden, Zulagen und Spesen angezeigt. Wenn die Zeilen in einem Eintrag unterschiedliche Status haben, wird auf dem Badge der niedrigste mit einem „+“ angezeigt und die Aufschlüsselung erscheint, wenn Sie mit der Maus darüber fahren. Die Excel-Datei erhält zuerst das Blatt „Einträge“. Die Blätter danach und CSV haben immer noch eine Zeile pro Zeile. Für den Kunden ({{ekstern}}) sind die Spalten wie bei der Rechnungsbasis festgelegt.",
+  "firma.timer.rapport.eksport.sperre.ekstern": "Keine Datei: Der Kunde erhält nur genehmigte Stunden und der Zeitraum hat keine. Genehmigen Sie die Stundenzettel oder wählen Sie „Intern“.",
+  "firma.timer.rapport.eksport.sperre.ikkeAttestert": "Keine Datei: Für den Zeitraum gibt es keine genehmigten Stunden. Genehmigen Sie die Stundenzettel oder kreuzen Sie in der Filterzeile „{{valg}}“ an.",
+  "firma.timer.rapport.eksport.sperre.radtyper": "Keine Datei: Die Vorlage enthält nur {{radtyper}} und der Punkt enthält keine solchen Zeilen. Wählen Sie unter Bearbeiten weitere Zeilentypen aus.",
+  "firma.timer.rapport.eksport.sperre.ingenTimer": "Keine Datei: Keine Stunden im Zeitraum mit dieser Auswahl.",
+  "firma.timer.rapport.eksport.sperre.laster": "Keine Datei: Der Bericht wird noch geladen. Versuchen Sie es gleich noch einmal."
 }

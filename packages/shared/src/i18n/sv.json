@@ -2684,10 +2684,10 @@
   "firma.timer.rapport.detaljer.ingenRader": "Inga detaljrader för den valda perioden och radtyperna.",
   "firma.timer.rapport.detaljer.radtelling": "{{count}} rader",
   "firma.timer.rapport.detaljer.subtotal": "Summa {{navn}}",
-  "firma.timer.rapport.ekstern.uattesterteUte": "Perioden har {{timer}} h som inte är godkända. De ingår inte i exporten till kunden.",
-  "firma.timer.rapport.ekstern.merkedeUte": "Perioden har {{timer}} h som inte är godkända. Rader med märke visas här men ingår inte i exporten till kunden.",
+  "firma.timer.rapport.ekstern.uattesterteUte": "Exporten till kunden inkluderar {{attestert}} h godkänd. {{timer}} h är inte godkänd och ingår inte.",
+  "firma.timer.rapport.ekstern.merkedeUte": "Exporten till kunden inkluderar {{attestert}} h godkänd. {{timer}} h är inte godkänd. De markerade raderna visas här, men ingår inte.",
   "firma.timer.rapport.eksport.tomtUtvalgEkstern": "Ingen fil: timmarna i perioden är inte godkända. Kunden får endast godkända timmar.",
-  "firma.timer.rapport.hjelp.ekstern": "{{ekstern}}: Exporten till kunden innehåller endast godkända timmar, även när \"{{valg}}\" är markerad. Om perioden har timmar som inte är godkända visas detta ovanför tabellen och i menyn Exportera.",
+  "firma.timer.rapport.hjelp.ekstern": "{{ekstern}}: Exporten till kunden innehåller endast godkända timmar, även när \"{{valg}}\" är markerad. Om perioden har timmar som inte är godkända visar en notering ovanför tabellen hur många timmar exporten omfattar. Anteckningen stoppar inte exporten.",
   "firma.timer.rapport.detaljer.heravIkkeAttestert": "varav ej godkänd {{timer}} h",
   "firma.timer.rapport.detaljer.grandTotal": "Totalsumma",
   "firma.timer.rapport.eksport.knapp": "Exportera",
@@ -2697,6 +2697,7 @@
   "firma.timer.rapport.eksport.taMedUattesterte": "Inkludera ej godkända",
   "firma.timer.rapport.eksport.taMedUattesterteHint": "Utan bocken visar rapporten endast godkända timmar, maskiner och traktamenten samt utgifter från godkända tidrapporter. Exporten inkluderar det som visas. Med bocken ingår även föremål som väntar på godkännande.",
   "firma.timer.rapport.eksport.lastetNed": "Nedladdat: {{filnavn}}. Du hittar den i din nedladdningsmapp.",
+  "firma.timer.rapport.eksport.lastetNedApnet": "Laddat ned och öppnat på en ny flik: {{filnavn}}",
   "firma.timer.rapport.eksport.tomtUtvalgAttesterte": "Ingen fil: det finns inga godkända rader i perioden. Godkänn tidrapporterna först, eller markera «{{valg}}» i filterraden.",
   "firma.timer.rapport.eksport.tomtUtvalg": "Ingen fil: det finns inga rader att inkludera för denna period och filter.",
   "firma.timer.rapport.eksport.pdfFeilet": "PDF:en kunde inte skapas ({{melding}}). Försök igen eller exportera till Excel.",
@@ -6467,5 +6468,10 @@
   "firma.timer.rapport.poster.telling": "{{count}} poster",
   "firma.timer.rapport.poster.statusAndel": "{{status}} {{timer}} h",
   "firma.timer.rapport.poster.statusBlandet": "{{status}} +",
-  "firma.timer.rapport.hjelp.poster": "Detaljer visar en post per anställd, dag, projekt och jobb. Maskiner är underlinjer utan datum. Kolumnvalet styr textkolumnerna. Timmar per löneslag, maskintimmar, traktamenten och utlägg visas alltid. Om raderna i en post har olika status, visar märket den lägsta med «+», och uppdelningen visas när du håller muspekaren över den. Excel-filen får bladet «Entries» först. Bladen efter den och CSV har fortfarande en rad per rad. För kunden ({{ekstern}}) är kolumnerna fasta, som i fakturaunderlaget."
+  "firma.timer.rapport.hjelp.poster": "Detaljer visar en post per anställd, dag, projekt och jobb. Maskiner är underlinjer utan datum. Kolumnvalet styr textkolumnerna. Timmar per löneslag, maskintimmar, traktamenten och utlägg visas alltid. Om raderna i en post har olika status, visar märket den lägsta med «+», och uppdelningen visas när du håller muspekaren över den. Excel-filen får bladet «Entries» först. Bladen efter den och CSV har fortfarande en rad per rad. För kunden ({{ekstern}}) är kolumnerna fasta, som i fakturaunderlaget.",
+  "firma.timer.rapport.eksport.sperre.ekstern": "Ingen fil: kunden får bara godkända timmar, och perioden har inga. Godkänn tidrapporterna eller välj Internt.",
+  "firma.timer.rapport.eksport.sperre.ikkeAttestert": "Ingen fil: perioden har inga godkända timmar. Godkänn tidrapporterna, eller markera «{{valg}}» i filterraden.",
+  "firma.timer.rapport.eksport.sperre.radtyper": "Ingen fil: mallen innehåller bara {{radtyper}}, och perioden har inga sådana rader. Välj fler radtyper under Redigera.",
+  "firma.timer.rapport.eksport.sperre.ingenTimer": "Ingen fil: inga timmar under perioden med detta val.",
+  "firma.timer.rapport.eksport.sperre.laster": "Ingen fil: rapporten laddas fortfarande. Försök igen om ett ögonblick."
 }

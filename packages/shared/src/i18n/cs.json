@@ -2684,10 +2684,10 @@
   "firma.timer.rapport.detaljer.ingenRader": "Žádné řádky podrobností pro vybrané období a typy řádků.",
   "firma.timer.rapport.detaljer.radtelling": "{{count}} řádků",
   "firma.timer.rapport.detaljer.subtotal": "Součet {{navn}}",
-  "firma.timer.rapport.ekstern.uattesterteUte": "Období má {{timer}} h, které nejsou schváleny. Nejsou zahrnuty do exportu k zákazníkovi.",
-  "firma.timer.rapport.ekstern.merkedeUte": "Období má {{timer}} h, které nejsou schváleny. Řádky s odznakem jsou zde zobrazeny, ale nejsou zahrnuty do exportu k zákazníkovi.",
+  "firma.timer.rapport.ekstern.uattesterteUte": "Export k zákazníkovi zahrnuje {{attestert}} h schváleno. {{timer}} h není schváleno a není zahrnuto.",
+  "firma.timer.rapport.ekstern.merkedeUte": "Export k zákazníkovi zahrnuje {{attestert}} h schváleno. {{timer}} h není schváleno. Zde jsou zobrazeny označené řádky, ale nejsou zahrnuty.",
   "firma.timer.rapport.eksport.tomtUtvalgEkstern": "Žádný soubor: hodiny v období nejsou schváleny. Zákazník dostane pouze schválené hodiny.",
-  "firma.timer.rapport.hjelp.ekstern": "{{ekstern}}: Export k zákazníkovi obsahuje pouze schválené otevírací doby, i když je zaškrtnuto „{{valg}}“. Pokud má období hodiny, které nejsou schváleny, zobrazí se to nad tabulkou a v nabídce Export.",
+  "firma.timer.rapport.hjelp.ekstern": "{{ekstern}}: Export k zákazníkovi obsahuje pouze schválené otevírací doby, i když je zaškrtnuto „{{valg}}“. Pokud má období hodiny, které nejsou schváleny, poznámka nad tabulkou ukazuje, kolik hodin export zahrnuje. Poznámka export nezastaví.",
   "firma.timer.rapport.detaljer.heravIkkeAttestert": "z toho neschváleno {{timer}} h",
   "firma.timer.rapport.detaljer.grandTotal": "Celkový součet",
   "firma.timer.rapport.eksport.knapp": "Vývozní",
@@ -2697,6 +2697,7 @@
   "firma.timer.rapport.eksport.taMedUattesterte": "Zahrnout neschválené",
   "firma.timer.rapport.eksport.taMedUattesterteHint": "Bez zaškrtnutí se ve zprávě zobrazí pouze schválené hodiny, stroje a příspěvky a výdaje ze schválených výkazů práce. Export zahrnuje to, co je zobrazeno. Se zaškrtnutím jsou zahrnuty i položky čekající na schválení.",
   "firma.timer.rapport.eksport.lastetNed": "Staženo: {{filnavn}}. Najdete ho ve složce stažených souborů.",
+  "firma.timer.rapport.eksport.lastetNedApnet": "Staženo a otevřeno na nové kartě: {{filnavn}}",
   "firma.timer.rapport.eksport.tomtUtvalgAttesterte": "Žádný soubor: v období nejsou žádné schválené řádky. Nejprve schvalte časové výkazy nebo zaškrtněte «{{valg}}» na řádku filtru.",
   "firma.timer.rapport.eksport.tomtUtvalg": "Žádný soubor: pro toto období a filtr nejsou žádné řádky k zahrnutí.",
   "firma.timer.rapport.eksport.pdfFeilet": "Soubor PDF nelze vytvořit ({{melding}}). Zkuste to znovu nebo exportujte do Excelu.",
@@ -6467,5 +6468,10 @@
   "firma.timer.rapport.poster.telling": "{{count}} záznamů",
   "firma.timer.rapport.poster.statusAndel": "{{status}} {{timer}} h",
   "firma.timer.rapport.poster.statusBlandet": "{{status}} +",
-  "firma.timer.rapport.hjelp.poster": "Podrobnosti zobrazují jeden záznam na zaměstnance, den, projekt a práci. Stroje jsou podlinky bez data. Výběr sloupců řídí textové sloupce. Vždy jsou uvedeny hodiny podle druhu mzdy, strojní hodiny, příplatky a výdaje. Pokud mají řádky v položce různé stavy, odznak zobrazuje nejnižší s „+“ a rozpis se zobrazí, když na něj umístíte ukazatel myši. Soubor Excel dostane jako první list «Entries». Listy za ním a CSV mají stále jeden řádek na řádek. Pro zákazníka ({{ekstern}}) jsou sloupce pevné, stejně jako u základu faktury."
+  "firma.timer.rapport.hjelp.poster": "Podrobnosti zobrazují jeden záznam na zaměstnance, den, projekt a práci. Stroje jsou podlinky bez data. Výběr sloupců řídí textové sloupce. Vždy jsou uvedeny hodiny podle druhu mzdy, strojní hodiny, příplatky a výdaje. Pokud mají řádky v položce různé stavy, odznak zobrazuje nejnižší s „+“ a rozpis se zobrazí, když na něj umístíte ukazatel myši. Soubor Excel dostane jako první list «Entries». Listy za ním a CSV mají stále jeden řádek na řádek. Pro zákazníka ({{ekstern}}) jsou sloupce pevné, stejně jako u základu faktury.",
+  "firma.timer.rapport.eksport.sperre.ekstern": "Žádný soubor: Zákazník dostane pouze schválené hodiny a období nemá žádné. Schvalte časové výkazy nebo zvolte Interní.",
+  "firma.timer.rapport.eksport.sperre.ikkeAttestert": "Žádný soubor: období nemá žádné schválené hodiny. Schvalte časové výkazy nebo zaškrtněte «{{valg}}» v řádku filtru.",
+  "firma.timer.rapport.eksport.sperre.radtyper": "Žádný soubor: šablona obsahuje pouze {{radtyper}} a období nemá žádné takové řádky. V části Upravit vyberte více typů řádků.",
+  "firma.timer.rapport.eksport.sperre.ingenTimer": "Žádný soubor: žádné hodiny v období s tímto výběrem.",
+  "firma.timer.rapport.eksport.sperre.laster": "Žádný soubor: sestava se stále načítá. Zkuste to znovu za chvíli."
 }

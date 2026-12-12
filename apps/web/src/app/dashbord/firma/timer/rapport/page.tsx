@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSession } from "next-auth/react";
 import { ChevronDown, ChevronRight, Download, X } from "lucide-react";
-import { lastNedBase64 } from "@/lib/pdf-eksport-nedlasting";
+import { apnePdfFane, lastNedBase64, lukkPdfFane, visPdfIFane } from "@/lib/pdf-eksport-nedlasting";
 import { trpc } from "@/lib/trpc";
 import {
   ALLE_RADTYPER,
@@ -32,6 +32,7 @@ import { HjelpKnapp, HjelpFane } from "@/components/hjelp/HjelpModal";
 import { TimerRapportDetaljer } from "@/components/timer/TimerRapportDetaljer";
 import { KolonneVelger, type KolonneVelgerGruppe } from "@/components/ui/KolonneVelger";
 import { kolTekst } from "@/lib/timer-rapport-eksport";
+import { eksportSperreArsak, eksportSperreNokkel, type EksportSperreArsak } from "@/lib/timer-eksport-sperre";
 import { formaterTimer } from "@/lib/tallformat";
 
 type StatusFordeling = { kladd: number; sent: number; attestert: number };
@@ -388,7 +389,7 @@ export default function TimerRapportSide() {
   // Ordre (34): PDF-eksporten gir alltid et synlig utfall — bekreftelse med filnavn,
   // eller melding om at utvalget er tomt (i stedet for en PDF som bare sier «ingen data»).
   const [eksportInfo, setEksportInfo] = useState<
-    { type: "lastetNed"; filnavn: string } | { type: "tomtUtvalg"; taMedUattesterte: boolean; ekstern?: boolean } | null
+    { type: "lastetNed"; filnavn: string; apnet: boolean } | { type: "sperre"; arsak: EksportSperreArsak; radtyper?: string } | null
   >(null);
 
   const { data: prosjekter } = trpc.timer.rapport.hentFirmaProsjekterMedTimer.useQuery(
@@ -453,9 +454,14 @@ export default function TimerRapportSide() {
     mottaker === "ekstern" && attestertRapport && alleRapport
       ? Math.max(0, Math.round((alleRapport.totalTimer - attestertRapport.totalTimer) * 100) / 100)
       : 0;
+  // Ordre 2026-12-11 (Kenneth: «at det fins 140 uattesterte linjer sier ingen ting om. hvorfor eksport
+  // ikke fungerer»): opplysningen sier hva eksporten tar med, og er ikke en sperre. Er ingenting
+  // attestert, står den ikke — da gir eksporten sperren med årsaken.
+  const attestertTimer = attestertRapport?.totalTimer ?? 0;
   const eksternOpplysning =
-    ikkeAttestertTimer > 0
+    ikkeAttestertTimer > 0 && attestertTimer > 0
       ? t(taMedUattesterte ? "firma.timer.rapport.ekstern.merkedeUte" : "firma.timer.rapport.ekstern.uattesterteUte", {
+          attestert: formaterTimer(attestertTimer),
           timer: formaterTimer(ikkeAttestertTimer),
         })
       : null;
@@ -614,22 +620,55 @@ export default function TimerRapportSide() {
     utFormat: "csv" | "xlsx" | "pdf",
     cfg: MalConfig = FULL_CONFIG,
   ) {
-    if (!rapportData) return;
     const radTyper = cfg.radTyper;
     setEksportÅpen(false);
     setEksportFeil(null);
     setEksportInfo(null);
+    // Ordre 2026-12-11: ingen eksport uten en melding som sier hvorfor (før: stille return).
+    if (!rapportData) {
+      setEksportInfo({ type: "sperre", arsak: "laster" });
+      return;
+    }
+    // RETUR runde 63 (Kenneth: «en blokering må fortelle hva som er feil»): knappen er aktiv også når
+    // perioden er uten timer; klikket gir årsaken ved knappen, uten fane og uten serverkall.
+    const periodenHarTimer = (statusRapport?.ansatte.length ?? rapportData.ansatte.length) > 0;
+    if (!periodenHarTimer) {
+      setEksportInfo({ type: "sperre", arsak: "ingenTimer" });
+      return;
+    }
+    // Ordre 2026-12-12 (Kenneth: «ja, PDF i ny fane»): fanen åpnes her, i klikket og før første
+    // `await`, så popup-sperren slipper den gjennom. Ingen fil → fanen lukkes. `null` = blokkert.
+    const fane = utFormat === "pdf" ? apnePdfFane() : null;
     // Ordre 11.12 (Kenneth: «ja, bare attesterte til kunden»): mottaker ekstern (også
     // fakturagrunnlaget) får bare attesterte rader, uansett krysset. Intern følger krysset.
     const ekstern = cfg.mottaker === "ekstern";
     const kryssIEksport = !ekstern && taMedUattesterte;
-    // Ingen attesterte rader til kunden mens perioden har uattesterte: egen melding, ingen fil.
-    const tomt = { type: "tomtUtvalg" as const, taMedUattesterte: kryssIEksport, ekstern: ekstern && ikkeAttestertTimer > 0 };
-    // Skjerm = eksport: står det «ingen rader» på skjermen, gir eksporten samme melding og ingen fil.
-    if (rapportData.ansatte.length === 0) {
-      setEksportInfo(tomt);
-      return;
-    }
+    // Ordre 2026-12-11 (Kenneth: «en blokering må fortelle hva som er feil»): ingen fil → årsaken,
+    // regnet fra eksportens egne data (mottaker fra malen, krysset, malens radtyper), ikke skjermen.
+    const sperre = (detaljForArsak: Parameters<typeof byggDetaljRader>[0] | null) => {
+      const arsak = eksportSperreArsak({
+        ekstern,
+        taMedUattesterte: kryssIEksport,
+        raderMedMalensTyper: detaljForArsak ? byggDetaljRader(detaljForArsak, radTyper).length : null,
+        raderMedAlleTyper: detaljForArsak ? byggDetaljRader(detaljForArsak, [...ALLE_RADTYPER]).length : null,
+        periodenHarTimer,
+      });
+      setEksportInfo({
+        type: "sperre",
+        arsak,
+        radtyper: radTyper.map((rt) => t(`timer.eksport.type${rt.charAt(0).toUpperCase()}${rt.slice(1)}`)).join(", "),
+      });
+    };
+    const detaljInput = {
+      organizationId: orgId!,
+      fra,
+      til,
+      prosjektId: valgtProsjektId || undefined,
+      ansattId: valgtAnsattId || undefined,
+      fravaerEtikett: t("timer.detalj.fravaerUtenProsjekt"),
+      utenProsjektEtikett: t("timer.detalj.utenProsjekt"),
+      taMedUattesterte: kryssIEksport,
+    };
     setEksporterer(true);
     try {
       if (utFormat === "pdf") {
@@ -673,31 +712,25 @@ export default function TimerRapportSide() {
             : {}),
         });
         if (res.tomtUtvalg) {
-          setEksportInfo(tomt);
+          // Årsaken trenger radene i samme utvalg (malens radtyper mot alle).
+          lukkPdfFane(fane);
+          sperre(await utils.timer.rapport.detaljEksport.fetch(detaljInput));
           return;
         }
         lastNedBase64(res.pdf, res.filnavn, "application/pdf");
-        setEksportInfo({ type: "lastetNed", filnavn: res.filnavn });
+        if (fane && !fane.closed) visPdfIFane(fane, res.pdf);
+        setEksportInfo({ type: "lastetNed", filnavn: res.filnavn, apnet: fane !== null && !fane.closed });
         return;
       }
 
       // Detalj-radene hentes KUN her (ved eksport-klikk), med SAMME filtre som
       // skjermrapporten. detaljEksport filtrerer alltid på skalEksporteres
       // (det ER lønnseksporten). .xlsx får detalj-arkene; CSV forblir sammendrag.
-      const detalj = await utils.timer.rapport.detaljEksport.fetch({
-        organizationId: orgId!,
-        fra,
-        til,
-        prosjektId: valgtProsjektId || undefined,
-        ansattId: valgtAnsattId || undefined,
-        fravaerEtikett: t("timer.detalj.fravaerUtenProsjekt"),
-        utenProsjektEtikett: t("timer.detalj.utenProsjekt"),
-        taMedUattesterte: kryssIEksport,
-      });
+      const detalj = await utils.timer.rapport.detaljEksport.fetch(detaljInput);
       // Ordre 10.12 H2: samme regel som PDF-en (rapport.ts pdfEksport) — ingen rader i utvalget
       // gir meldingen og ingen fil, uansett format. Tidligere laget Excel/CSV en fil med 0,00 t.
       if (byggDetaljRader(detalj, radTyper).length === 0) {
-        setEksportInfo(tomt);
+        sperre(detalj);
         return;
       }
 
@@ -758,6 +791,7 @@ export default function TimerRapportSide() {
       // det faktiske kastet (exceljs-runtime mistenkt); brukeren får en konkret
       // melding i stedet for en fil som aldri kom.
       console.error("[timer-eksport] eksport feilet", e);
+      lukkPdfFane(fane);
       const melding = e instanceof Error ? e.message : String(e);
       // Ordre (34): PDF-feilen sier også hva brukeren kan gjøre.
       setEksportFeil(
@@ -828,15 +862,21 @@ export default function TimerRapportSide() {
   //  Menyen står åpen etter valget (ordre 10.12 H1, Kenneth: «da lukkes modalen før jeg kan
   //  trykke eksport eller foreta andre valg»), så «Ta med uattesterte» og formatet kan velges
   //  etterpå. Den lukkes av et format (håndterEksport) eller et klikk utenfor.
+  //  Ordre 2026-12-11 (Kenneth: «ja, malen skal eksportere med én gang»): klikket legger malen på
+  //  skjermen OG eksporterer i malens format; menyen lukkes. Erstatter H1 (menyen sto åpen så krysset
+  //  kunne settes etterpå — krysset står nå i filterraden).
   function brukMal(m: LagretMal) {
-    settModalFraConfig(lesConfig(m.config));
+    const cfg = lesConfig(m.config);
+    settModalFraConfig(cfg);
     if (orgId) settSistBrukt(eksportMalNøkkel, m.id);
+    void håndterEksport(cfg.format, cfg);
   }
 
-  /** Klikk på en innebygd mal-rad = anvend dens config på skjermen (som brukMal); menyen står åpen. */
+  /** Klikk på en innebygd mal-rad = som brukMal: legger malen på skjermen og eksporterer. */
   function brukInnebygd(mal: InnebygdMal) {
     settModalFraConfig(mal.config);
     if (orgId) settSistBrukt(eksportMalNøkkel, mal.id);
+    void håndterEksport(mal.config.format, mal.config);
   }
 
   /** Config for «skriv ut det som vises»: skjermens gjeldende akser (radvalg ·
@@ -893,9 +933,6 @@ export default function TimerRapportSide() {
   }
 
   const harData = !!rapportData && rapportData.ansatte.length > 0;
-  // Eksporter-knappen står åpen når perioden har timer i det hele tatt (også uattesterte), så et klikk
-  // med tomt utvalg gir samme melding som skjermen i stedet for en død knapp.
-  const harTimerIPerioden = harData || (statusRapport?.ansatte.length ?? 0) > 0;
 
   return (
     <div>
@@ -949,12 +986,48 @@ export default function TimerRapportSide() {
             <button
               type="button"
               onClick={() => setEksportÅpen(!eksportÅpen)}
-              disabled={!harTimerIPerioden || eksporterer}
+              // RETUR runde 63: aktiv også uten timer i perioden — klikket sier hvorfor det ikke blir fil.
+              disabled={eksporterer}
               className="inline-flex items-center gap-2 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {eksporterer ? <Spinner size="sm" /> : <Download className="h-4 w-4" />}
               {t("firma.timer.rapport.eksport.knapp")}
             </button>
+            {/* Ordre 2026-12-11: utfallet står ved knappen der brukeren klikket — filnavnet, eller
+                hvorfor det ikke ble fil. */}
+            {eksportInfo && !eksportÅpen && (
+              <div
+                role="status"
+                data-eksport-info={eksportInfo.type === "sperre" ? eksportInfo.arsak : "lastetNed"}
+                className={`absolute right-0 top-full z-20 mt-1 flex w-[340px] items-start justify-between gap-3 rounded-md border px-3 py-2 text-sm shadow-sm ${
+                  eksportInfo.type === "lastetNed"
+                    ? "border-green-200 bg-green-50 text-green-800"
+                    : "border-amber-200 bg-amber-50 text-amber-900"
+                }`}
+              >
+                <span>
+                  {eksportInfo.type === "lastetNed"
+                    ? t(
+                        eksportInfo.apnet
+                          ? "firma.timer.rapport.eksport.lastetNedApnet"
+                          : "firma.timer.rapport.eksport.lastetNed",
+                        { filnavn: eksportInfo.filnavn },
+                      )
+                    : t(eksportSperreNokkel(eksportInfo.arsak), {
+                        valg: t("firma.timer.rapport.eksport.taMedUattesterte"),
+                        radtyper: eksportInfo.radtyper ?? "",
+                      })}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setEksportInfo(null)}
+                  aria-label={t("handling.lukk")}
+                  className="text-current opacity-60 hover:opacity-100"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            )}
             {eksportÅpen && (
               <>
                 <div
@@ -962,13 +1035,8 @@ export default function TimerRapportSide() {
                   onClick={() => setEksportÅpen(false)}
                 />
                 <div className="absolute right-0 top-full z-20 mt-1 min-w-[220px] rounded-md border border-gray-200 bg-white py-1 shadow-lg">
-                  {eksternOpplysning && (
-                    <p data-ekstern-opplysning="meny" className="mx-3 mb-1 mt-1 max-w-[280px] text-xs text-amber-800">
-                      {eksternOpplysning}
-                    </p>
-                  )}
                   {/* Lagrede maler — «Mine» øverst, så «Firmaets». Klikk på raden
-                      legger malen på skjermen (brukMal, eksporterer ikke); «Rediger»
+                      legger malen på skjermen og eksporterer (brukMal); «Rediger»
                       åpner redigereren. */}
                   {mineMalene.length > 0 && (
                     <MalSeksjon
@@ -995,7 +1063,7 @@ export default function TimerRapportSide() {
 
                   {/* Innebygde maler (kode): Full eksport · Lønnsgrunnlag ·
                       Fakturagrunnlag. Rad-klikk legger malens config på skjermen
-                      (brukInnebygd, eksporterer ikke); «Rediger» åpner redigereren
+                      og eksporterer (brukInnebygd); «Rediger» åpner redigereren
                       forhåndsutfylt. */}
                   <div className="px-3 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-gray-400">
                     {t("firma.timer.rapport.maler.innebygd")}
@@ -1112,38 +1180,11 @@ export default function TimerRapportSide() {
       )}
 
       {eksternOpplysning && (
-        <div data-ekstern-opplysning="skjerm" className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+        <div data-ekstern-opplysning="skjerm" className="mb-4 rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900">
           {eksternOpplysning}
         </div>
       )}
 
-      {eksportInfo && (
-        <div
-          className={`mb-4 flex items-start justify-between gap-3 rounded-md border px-3 py-2 text-sm ${
-            eksportInfo.type === "lastetNed"
-              ? "border-green-200 bg-green-50 text-green-800"
-              : "border-amber-200 bg-amber-50 text-amber-900"
-          }`}
-        >
-          <span>
-            {eksportInfo.type === "lastetNed"
-              ? t("firma.timer.rapport.eksport.lastetNed", { filnavn: eksportInfo.filnavn })
-              : eksportInfo.ekstern
-                ? t("firma.timer.rapport.eksport.tomtUtvalgEkstern")
-                : eksportInfo.taMedUattesterte
-                ? t("firma.timer.rapport.eksport.tomtUtvalg")
-                : t("firma.timer.rapport.eksport.tomtUtvalgAttesterte", { valg: t("firma.timer.rapport.eksport.taMedUattesterte") })}
-          </span>
-          <button
-            type="button"
-            onClick={() => setEksportInfo(null)}
-            aria-label={t("handling.lukk")}
-            className="text-current opacity-60 hover:opacity-100"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
 
       {/* Filter-rad */}
       <div className="mb-4 rounded-lg border border-gray-200 bg-white p-4">

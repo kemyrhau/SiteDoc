@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 /**
  * ORDRE 10.12 (test.sitedoc.no-funn) — Eksporter-menyen på firma/timer/rapport.
- *  H1 (Kenneth: «ved trykk eksport -> bytte av innebygd grunnlag -> da lukkes modalen før jeg kan trykke
- *     eksport eller foreta andre valg»): en mal legges på skjermen og menyen står åpen, så «Ta med
- *     uattesterte» og formatet kan velges. Et format eller et klikk utenfor lukker den.
+ *  Ordre 2026-12-11 (Kenneth: «ja, malen skal eksportere med én gang. Men en blokering må fortelle hva
+ *     som er feil. at det fins 140 uattesterte linjer sier ingen ting om. hvorfor eksport ikke fungerer»):
+ *     et malklikk legger malen på skjermen og eksporterer i malens format; menyen lukkes (erstatter H1,
+ *     der menyen sto åpen). Uten fil sier meldingen ved knappen årsaken (`data-eksport-info`).
  *  H2 («#5 eksporten som xls -> ingen timerader», «#6 … ingen attesterte rader -> eksport kan ikke
- *     foretas?»): uten rader i utvalget lager ingen av formatene en fil; alle viser samme melding.
+ *     foretas?»): uten rader i utvalget lager ingen av formatene en fil.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, fireEvent, cleanup, waitFor, screen } from "@testing-library/react";
@@ -33,11 +34,19 @@ const h = vi.hoisted(() => {
     /** RETUR 3 V1: radene skjermens detaljtabell får (useQuery). */
     skjermDetalj: tomDetalj as unknown,
     ekteDetaljer: false,
+    /** Ordre 2026-12-11: skjermens rapport (med utvalg) er ikke lastet ennå. */
+    rapportLaster: false,
+    /** RETUR runde 63: perioden har ingen timer i det hele tatt (alle firmaPeriodeRapport-spørringer tomme). */
+    periodeUtenTimer: false,
   };
   const fetchers: Record<string, (input: unknown) => Promise<unknown>> = {
     "timer.rapport.detaljEksport": async (input) => { state.detaljFetch.push(input); return state.detaljSvar; },
     "timer.rapport.firmaPeriodeRapport": async (input) => { state.rapportFetch.push(input); return rapport; },
-    "timer.rapport.pdfEksport": async (input) => { state.pdfInput.push(input); return state.pdfSvar; },
+    "timer.rapport.pdfEksport": async (input) => {
+      state.pdfInput.push(input);
+      if (state.pdfSvar instanceof Error) throw state.pdfSvar;
+      return state.pdfSvar;
+    },
   };
   const lag = (sti: string[]): unknown =>
     new Proxy(() => {}, {
@@ -54,6 +63,12 @@ const h = vi.hoisted(() => {
           };
           return (input: unknown) => {
             state.queryInput.push({ navn, input });
+            if (state.periodeUtenTimer && navn === "timer.rapport.firmaPeriodeRapport") {
+              return { data: { ...rapport, ansatte: [], totalTimer: 0, antallSedler: 0, statusFordeling: { kladd: 0, sent: 0, attestert: 0 } }, isLoading: false };
+            }
+            if (state.rapportLaster && navn === "timer.rapport.firmaPeriodeRapport" && (input as { kunEksporterbare?: boolean }).kunEksporterbare) {
+              return { data: undefined, isLoading: true };
+            }
             if (state.rapportTom && navn === "timer.rapport.firmaPeriodeRapport" && (input as { kunEksporterbare?: boolean }).kunEksporterbare) {
               return { data: { ...rapport, ansatte: [], totalTimer: 0, antallSedler: 0, statusFordeling: { kladd: 0, sent: 0, attestert: 0 } }, isLoading: false };
             }
@@ -73,7 +88,22 @@ const h = vi.hoisted(() => {
       },
     });
   const eksport = { xlsx: vi.fn(async () => {}), csv: vi.fn(() => {}), pdf: vi.fn(() => {}), faktura: vi.fn(async () => {}) };
-  return { trpc: lag([]), state, tomDetalj, eksport };
+  /** Ordre 2026-12-12: den nye fanen. `blokkert` = nettleseren stoppet `window.open`. */
+  const lagFane = () => {
+    const f = { closed: false, close: vi.fn(() => { f.closed = true; }) };
+    return f;
+  };
+  const fane = {
+    blokkert: false,
+    siste: null as null | ReturnType<typeof lagFane>,
+    apne: vi.fn((): unknown => {
+      if (fane.blokkert) return null;
+      fane.siste = lagFane();
+      return fane.siste;
+    }),
+    vis: vi.fn((_f: unknown, _b64: string) => {}),
+  };
+  return { trpc: lag([]), state, tomDetalj, eksport, fane };
 });
 
 vi.mock("@/lib/trpc", () => ({ trpc: h.trpc }));
@@ -88,7 +118,15 @@ vi.mock("@tanstack/react-virtual", () => ({
 vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { id: "u-leder", name: "Kari Leder" } } }) }));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
-    t: (k: string, o?: Record<string, unknown>) => (o && "timer" in o ? `${k}:${String(o.timer)}` : k),
+    // RETUR 1 V2/V3: opplysningen viser attestert/ikke attestert; radtype-sperren viser malens radtyper.
+    t: (k: string, o?: Record<string, unknown>) =>
+      o && "attestert" in o
+        ? `${k}:${String(o.attestert)}/${String(o.timer)}`
+        : o && "timer" in o
+          ? `${k}:${String(o.timer)}`
+          : o && k.endsWith("sperre.radtyper")
+            ? `${k}|${String(o.radtyper)}`
+            : k,
     i18n: { language: "nb" },
   }),
 }));
@@ -107,7 +145,13 @@ vi.mock("@/components/timer/TimerRapportDetaljer", async (importOriginal) => {
 });
 vi.mock("@/hooks/useTabelloppsett", () => ({ useTabelloppsett: () => ({ kolonneBredder: {}, handleBreddeEndring: () => {} }) }));
 vi.mock("@/components/ui/KolonneVelger", () => ({ KolonneVelger: () => null }));
-vi.mock("@/lib/pdf-eksport-nedlasting", () => ({ lastNedBase64: h.eksport.pdf }));
+// Ordre 2026-12-12: `lukkPdfFane` er den ekte; åpning og visning er spioner.
+vi.mock("@/lib/pdf-eksport-nedlasting", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/pdf-eksport-nedlasting")>()),
+  lastNedBase64: h.eksport.pdf,
+  apnePdfFane: h.fane.apne,
+  visPdfIFane: h.fane.vis,
+}));
 vi.mock("@/lib/timer-rapport-eksport", async (importOriginal) => ({
   // RETUR 3 V1: de ekte celle-hjelperne (typeEtikett, betegnelse, statusetiketter …) til detaljtabellen.
   ...(await importOriginal<typeof import("@/lib/timer-rapport-eksport")>()),
@@ -129,6 +173,15 @@ const EN_RAD = {
 const MENY_KRYSS = "firma.timer.rapport.eksport.taMedUattesterte";
 const åpneMeny = () => fireEvent.click(screen.getByText("firma.timer.rapport.eksport.knapp"));
 const menyÅpen = () => screen.queryByText("firma.timer.rapport.eksport.csv") !== null;
+const SPERRE = "firma.timer.rapport.eksport.sperre.";
+/** Utfallet ved knappen: årsaken (`sperre.*`) eller «lastetNed». */
+const eksportInfo = () => document.querySelector("[data-eksport-info]")?.getAttribute("data-eksport-info") ?? null;
+const velgMal = (navn: string) => fireEvent.click(screen.getByText((tekst) => tekst.startsWith(navn)));
+/** Vent til en eksport er ferdig (knappen er sperret mens den går), og åpne menyen igjen. */
+const åpneMenyIgjen = async () => {
+  await waitFor(() => expect((screen.getByText("firma.timer.rapport.eksport.knapp").closest("button") as HTMLButtonElement).disabled).toBe(false));
+  åpneMeny();
+};
 
 beforeEach(() => {
   h.state.detaljFetch.length = 0;
@@ -145,33 +198,40 @@ beforeEach(() => {
   h.state.eksternTotaler = null;
   h.state.skjermDetalj = h.tomDetalj;
   h.state.ekteDetaljer = false;
+  h.state.rapportLaster = false;
+  h.state.periodeUtenTimer = false;
+  h.fane.blokkert = false;
+  h.fane.siste = null;
+  h.fane.apne.mockClear();
+  h.fane.vis.mockClear();
 });
 afterEach(cleanup);
 
-describe("H1 — valg av mal lukker ikke Eksporter-menyen", () => {
+describe("Ordre 2026-12-11 — malklikk eksporterer med én gang (erstatter H1)", () => {
   it.each([
-    "firma.timer.rapport.maler.fullEksport",
-    "firma.timer.rapport.maler.lonnsgrunnlag",
-    "firma.timer.rapport.maler.fakturagrunnlag",
-  ])("🔴 %s: menyen står åpen, og «Ta med uattesterte» kan krysses av etterpå", (mal) => {
+    ["firma.timer.rapport.maler.fullEksport", "xlsx"],
+    ["firma.timer.rapport.maler.lonnsgrunnlag", "xlsx"],
+    ["firma.timer.rapport.maler.fakturagrunnlag", "pdf"],
+  ] as const)("🔴 %s: menyen lukkes, og fila lages i malens format", async (mal, fil) => {
+    h.state.detaljSvar = { ...h.tomDetalj, timerader: [EN_RAD] };
+    h.state.pdfSvar = { pdf: "AA==", filnavn: "f.pdf" };
     render(<TimerRapportSide />);
     åpneMeny();
-    fireEvent.click(screen.getByText((tekst) => tekst.startsWith(mal)));
-    expect(menyÅpen()).toBe(true);
-    const kryss = screen.getByLabelText(MENY_KRYSS) as HTMLInputElement;
-    fireEvent.click(kryss);
-    expect(kryss.checked).toBe(true);
+    velgMal(mal);
+    expect(menyÅpen()).toBe(false);
+    await waitFor(() => expect(h.eksport[fil]).toHaveBeenCalledTimes(1));
   });
 
-  it("🔴 RETUR 2 V1: en lagret mal lukker heller ikke menyen", () => {
-    h.state.maler = [{ id: "m1", name: "Min mal", eierId: "u-leder", config: { radTyper: ["timer"], format: "xlsx", mottaker: "intern" } }];
+  it("🔴 en lagret mal eksporterer også, i malens format (PDF)", async () => {
+    h.state.maler = [{ id: "m1", name: "Min mal", eierId: "u-leder", config: { radTyper: ["timer"], format: "pdf", mottaker: "intern" } }];
+    h.state.pdfSvar = { pdf: "AA==", filnavn: "r.pdf" };
     render(<TimerRapportSide />);
     åpneMeny();
-    fireEvent.click(screen.getByText((tekst) => tekst.startsWith("Min mal")));
-    expect(menyÅpen()).toBe(true);
-    const kryss = screen.getByLabelText(MENY_KRYSS) as HTMLInputElement;
-    fireEvent.click(kryss);
-    expect(kryss.checked).toBe(true);
+    velgMal("Min mal");
+    expect(menyÅpen()).toBe(false);
+    await waitFor(() => expect(h.eksport.pdf).toHaveBeenCalledTimes(1));
+    expect(h.state.pdfInput[0]).toMatchObject({ radTyper: ["timer"], mottaker: "intern" });
+    await waitFor(() => expect(eksportInfo()).toBe("lastetNed"));
   });
 
   it("et klikk utenfor lukker menyen", () => {
@@ -186,8 +246,7 @@ describe("H1 — valg av mal lukker ikke Eksporter-menyen", () => {
     render(<TimerRapportSide />);
     fireEvent.click(screen.getByLabelText(MENY_KRYSS));
     åpneMeny();
-    fireEvent.click(screen.getByText((tekst) => tekst.startsWith("firma.timer.rapport.maler.lonnsgrunnlag")));
-    fireEvent.click(screen.getByText("firma.timer.rapport.eksport.excel"));
+    velgMal("firma.timer.rapport.maler.lonnsgrunnlag");
     expect(menyÅpen()).toBe(false);
     await waitFor(() => expect(h.eksport.xlsx).toHaveBeenCalledTimes(1));
     expect(h.state.detaljFetch).toEqual([expect.objectContaining({ taMedUattesterte: true })]);
@@ -199,40 +258,58 @@ describe("H2 — ingen rader i utvalget: ingen fil, samme melding for alle forma
     "firma.timer.rapport.eksport.csv",
     "firma.timer.rapport.eksport.excel",
     "firma.timer.rapport.eksport.pdf",
-  ])("🔴 %s: ingen fil, meldingen «tomtUtvalgAttesterte»", async (knapp) => {
+  ])("🔴 %s: ingen fil, årsaken «ingen attesterte timer» ved knappen", async (knapp) => {
     render(<TimerRapportSide />);
     åpneMeny();
     fireEvent.click(screen.getByText(knapp));
-    await waitFor(() => expect(screen.getByText("firma.timer.rapport.eksport.tomtUtvalgAttesterte")).toBeTruthy());
+    await waitFor(() => expect(eksportInfo()).toBe("ikkeAttestert"));
+    expect(screen.getByText(`${SPERRE}ikkeAttestert`)).toBeTruthy();
     expect(h.eksport.xlsx).not.toHaveBeenCalled();
     expect(h.eksport.csv).not.toHaveBeenCalled();
     expect(h.eksport.pdf).not.toHaveBeenCalled();
   });
 
-  it("🔴 med «Ta med uattesterte» og fortsatt tomt: meldingen «tomtUtvalg», ingen fil", async () => {
+  it("🔴 med «Ta med uattesterte» og fortsatt tomt: årsaken «ingen timer», ingen fil", async () => {
     render(<TimerRapportSide />);
-    åpneMeny();
     fireEvent.click(screen.getByLabelText(MENY_KRYSS));
+    åpneMeny();
     fireEvent.click(screen.getByText("firma.timer.rapport.eksport.excel"));
-    await waitFor(() => expect(screen.getByText("firma.timer.rapport.eksport.tomtUtvalg")).toBeTruthy());
+    await waitFor(() => expect(eksportInfo()).toBe("ingenTimer"));
     expect(h.eksport.xlsx).not.toHaveBeenCalled();
   });
 
   it.each(["firma.timer.rapport.eksport.excel", "firma.timer.rapport.eksport.csv"])(
-    "🔴 RETUR 2 V2: %s — rader finnes bare av en radtype malen har valgt bort: ingen fil, meldingen vises",
+    "🔴 RETUR 2 V2: %s — rader finnes bare av en radtype malen har valgt bort: ingen fil, årsaken er radtypene",
     async (knapp) => {
       h.state.detaljSvar = { ...h.tomDetalj, timerader: [EN_RAD] };
       h.state.maler = [{ id: "m2", name: "Bare maskin", eierId: "u-leder", config: { radTyper: ["maskin"], format: "xlsx", mottaker: "intern" } }];
       render(<TimerRapportSide />);
       åpneMeny();
-      fireEvent.click(screen.getByText((tekst) => tekst.startsWith("Bare maskin")));
+      velgMal("Bare maskin");
+      await waitFor(() => expect(eksportInfo()).toBe("radtyper"));
+      await åpneMenyIgjen();
       fireEvent.click(screen.getByText(knapp));
-      await waitFor(() => expect(screen.getByText("firma.timer.rapport.eksport.tomtUtvalgAttesterte")).toBeTruthy());
-      expect(h.state.detaljFetch).toHaveLength(1);
+      await waitFor(() => expect(h.state.detaljFetch).toHaveLength(2));
+      await waitFor(() => expect(eksportInfo()).toBe("radtyper"));
+      // RETUR 1 V3: meldingen nevner malens radtyper.
+      expect(screen.getByText(`${SPERRE}radtyper|timer.eksport.typeMaskin`)).toBeTruthy();
       expect(h.eksport.xlsx).not.toHaveBeenCalled();
       expect(h.eksport.csv).not.toHaveBeenCalled();
     },
   );
+
+  it("🔴 RETUR 1 V1: PDF-mal, serveren svarer tomt, radene er av en radtype malen har valgt bort: sperren «radtyper»", async () => {
+    h.state.detaljSvar = { ...h.tomDetalj, timerader: [EN_RAD] };
+    h.state.pdfSvar = { tomtUtvalg: true };
+    h.state.maler = [{ id: "m3", name: "Maskin-PDF", eierId: "u-leder", config: { radTyper: ["maskin"], format: "pdf", mottaker: "intern" } }];
+    render(<TimerRapportSide />);
+    åpneMeny();
+    velgMal("Maskin-PDF");
+    await waitFor(() => expect(h.state.pdfInput).toHaveLength(1));
+    await waitFor(() => expect(eksportInfo()).toBe("radtyper"));
+    expect(screen.getByText(`${SPERRE}radtyper|timer.eksport.typeMaskin`)).toBeTruthy();
+    expect(h.eksport.pdf).not.toHaveBeenCalled();
+  });
 
   it("med rader lages Excel- og CSV-fila som før", async () => {
     h.state.detaljSvar = { ...h.tomDetalj, timerader: [EN_RAD] };
@@ -251,8 +328,7 @@ describe("B127/B128 — fakturagrunnlaget bruker postene", () => {
     h.state.maler = [{ id: "m1", name: "Kundemal", eierId: null, config: { radTyper: ["timer"], format: "pdf", mottaker: "ekstern" } }];
     render(<TimerRapportSide />);
     åpneMeny();
-    fireEvent.click(screen.getByText((tekst) => tekst.startsWith("Kundemal")));
-    fireEvent.click(screen.getByText("firma.timer.rapport.eksport.pdf"));
+    velgMal("Kundemal");
     await waitFor(() => expect(h.state.pdfInput).toHaveLength(1));
     expect(h.state.pdfInput[0]).toMatchObject({ mottaker: "ekstern", oppsett: "poster", ansattVisning: "navn", fakturaTekster: expect.any(Object) });
   });
@@ -261,7 +337,10 @@ describe("B127/B128 — fakturagrunnlaget bruker postene", () => {
     h.state.detaljSvar = { ...h.tomDetalj, timerader: [EN_RAD] };
     render(<TimerRapportSide />);
     åpneMeny();
-    fireEvent.click(screen.getByText((tekst) => tekst.startsWith("firma.timer.rapport.maler.fakturagrunnlag")));
+    velgMal("firma.timer.rapport.maler.fakturagrunnlag");
+    // Fakturagrunnlag er PDF i malen; Excel-linja bruker malens oppsett etterpå.
+    await waitFor(() => expect(h.state.pdfInput).toHaveLength(1));
+    await åpneMenyIgjen();
     fireEvent.click(screen.getByText("firma.timer.rapport.eksport.excel"));
     await waitFor(() => expect(h.eksport.faktura).toHaveBeenCalledTimes(1));
     expect(h.eksport.xlsx).not.toHaveBeenCalled();
@@ -271,13 +350,12 @@ describe("B127/B128 — fakturagrunnlaget bruker postene", () => {
     h.state.detaljSvar = { ...h.tomDetalj, timerader: [EN_RAD] };
     render(<TimerRapportSide />);
     åpneMeny();
-    fireEvent.click(screen.getByText((tekst) => tekst.startsWith("firma.timer.rapport.maler.lonnsgrunnlag")));
+    velgMal("firma.timer.rapport.maler.lonnsgrunnlag");
+    await waitFor(() => expect(h.eksport.xlsx).toHaveBeenCalledTimes(1));
+    await åpneMenyIgjen();
     fireEvent.click(screen.getByText("firma.timer.rapport.eksport.pdf"));
     await waitFor(() => expect(h.state.pdfInput).toHaveLength(1));
     expect(h.state.pdfInput[0]).not.toHaveProperty("oppsett");
-    åpneMeny();
-    fireEvent.click(screen.getByText("firma.timer.rapport.eksport.excel"));
-    await waitFor(() => expect(h.eksport.xlsx).toHaveBeenCalledTimes(1));
     expect(h.eksport.faktura).not.toHaveBeenCalled();
   });
 });
@@ -346,14 +424,15 @@ describe("Skjerm = eksport (Kenneth 2026-12-10: «det som vises i vinduet -> ska
     expect((h.eksport.xlsx.mock.calls[0] as unknown[])[1]).toBe(h.state.detaljSvar);
   });
 
-  it("🔴 malvalg endrer ikke krysset — heller ikke en gammel mal med taMedUattesterte: true", () => {
+  it("🔴 malvalg endrer ikke krysset — heller ikke en gammel mal med taMedUattesterte: true", async () => {
     h.state.maler = [{ id: "g", name: "Gammel mal", eierId: "u-leder", config: { radTyper: ["timer"], format: "xlsx", mottaker: "intern", taMedUattesterte: true } }];
     render(<TimerRapportSide />);
     åpneMeny();
-    fireEvent.click(screen.getByText((tekst) => tekst.startsWith("Gammel mal")));
+    velgMal("Gammel mal");
     expect((screen.getByLabelText(MENY_KRYSS) as HTMLInputElement).checked).toBe(false);
     fireEvent.click(screen.getByLabelText(MENY_KRYSS));
-    fireEvent.click(screen.getByText((tekst) => tekst.startsWith("firma.timer.rapport.maler.fullEksport")));
+    await åpneMenyIgjen();
+    velgMal("firma.timer.rapport.maler.fullEksport");
     expect((screen.getByLabelText(MENY_KRYSS) as HTMLInputElement).checked).toBe(true);
   });
 
@@ -364,7 +443,7 @@ describe("Skjerm = eksport (Kenneth 2026-12-10: «det som vises i vinduet -> ska
       expect(screen.getByText("firma.timer.rapport.tomAttesterte")).toBeTruthy();
       åpneMeny();
       fireEvent.click(screen.getByText("firma.timer.rapport.eksport.excel"));
-      await waitFor(() => expect(screen.getByText("firma.timer.rapport.eksport.tomtUtvalgAttesterte")).toBeTruthy());
+      await waitFor(() => expect(eksportInfo()).toBe("ikkeAttestert"));
       expect(h.eksport.xlsx).not.toHaveBeenCalled();
     } finally {
       h.state.rapportTom = false;
@@ -414,8 +493,7 @@ describe("Ordre 11.12 — Excel for mottaker intern får «Status» med krysset"
     render(<TimerRapportSide />);
     fireEvent.click(screen.getByLabelText(MENY_KRYSS));
     åpneMeny();
-    fireEvent.click(screen.getByText((tekst) => tekst.startsWith("Kolonnemal")));
-    fireEvent.click(screen.getByText("firma.timer.rapport.eksport.excel"));
+    velgMal("Kolonnemal");
     await waitFor(() => expect(h.eksport.xlsx).toHaveBeenCalledTimes(1));
     const opts = (h.eksport.xlsx.mock.calls[0] as unknown[])[3] as { valgteKolonner?: string[] };
     expect(opts.valgteKolonner).toEqual(["dato", "ansatt", "timer", "status"]);
@@ -426,8 +504,7 @@ describe("Ordre 11.12 — Excel for mottaker intern får «Status» med krysset"
     h.state.detaljSvar = { ...h.tomDetalj, timerader: [{ ...EN_RAD, radstatus: "attestert" }] };
     render(<TimerRapportSide />);
     åpneMeny();
-    fireEvent.click(screen.getByText((tekst) => tekst.startsWith("Kolonnemal")));
-    fireEvent.click(screen.getByText("firma.timer.rapport.eksport.excel"));
+    velgMal("Kolonnemal");
     await waitFor(() => expect(h.eksport.xlsx).toHaveBeenCalledTimes(1));
     const opts = (h.eksport.xlsx.mock.calls[0] as unknown[])[3] as { valgteKolonner?: string[] };
     expect(opts.valgteKolonner).toEqual(["dato", "ansatt", "timer"]);
@@ -469,17 +546,17 @@ describe("Ordre 11.12 — ekstern eksport: bare attesterte, med opplysning om ua
   it("🔴 1: med krysset får ekstern bare attesterte — PDF, Excel (fakturagrunnlag) og CSV", async () => {
     h.state.maler = [kundemal("pdf")];
     h.state.detaljSvar = { ...h.tomDetalj, timerader: [{ ...EN_RAD, radstatus: "attestert" }] };
+    h.state.pdfSvar = { pdf: "AA==", filnavn: "k.pdf" };
     render(<TimerRapportSide />);
     fireEvent.click(screen.getByLabelText(MENY_KRYSS));
     velgKundemal();
-    fireEvent.click(screen.getByText("firma.timer.rapport.eksport.pdf"));
     await waitFor(() => expect(h.state.pdfInput).toHaveLength(1));
     expect(h.state.pdfInput[0]).toMatchObject({ mottaker: "ekstern", taMedUattesterte: false });
 
-    åpneMeny();
+    await åpneMenyIgjen();
     fireEvent.click(screen.getByText("firma.timer.rapport.eksport.excel"));
     await waitFor(() => expect(h.eksport.faktura).toHaveBeenCalledTimes(1));
-    åpneMeny();
+    await åpneMenyIgjen();
     fireEvent.click(screen.getByText("firma.timer.rapport.eksport.csv"));
     await waitFor(() => expect(h.eksport.csv).toHaveBeenCalledTimes(1));
     expect(h.state.detaljFetch).toHaveLength(2);
@@ -497,15 +574,23 @@ describe("Ordre 11.12 — ekstern eksport: bare attesterte, med opplysning om ua
     expect(h.state.detaljFetch.at(-1)).toMatchObject({ taMedUattesterte: true });
   });
 
-  it("🔴 2: ekstern og uattesterte i perioden — tekst på skjermen og i menyen, med timene", () => {
+  it("🔴 2: ekstern og uattesterte i perioden — opplysning (ikke sperre) bare på skjermen, med timene", async () => {
     h.state.maler = [kundemal("xlsx")];
     h.state.eksternTotaler = { attestert: 20, alle: 32.5 };
+    h.state.detaljSvar = { ...h.tomDetalj, timerader: [{ ...EN_RAD, radstatus: "attestert" }] };
     const { container } = render(<TimerRapportSide />);
     expect(container.querySelector("[data-ekstern-opplysning]")).toBeNull();
     velgKundemal();
-    const skjerm = container.querySelector('[data-ekstern-opplysning="skjerm"]');
-    expect(skjerm?.textContent).toBe("firma.timer.rapport.ekstern.uattesterteUte:12,50");
-    expect(container.querySelector('[data-ekstern-opplysning="meny"]')?.textContent).toBe("firma.timer.rapport.ekstern.uattesterteUte:12,50");
+    const skjerm = container.querySelector('[data-ekstern-opplysning="skjerm"]') as HTMLElement;
+    // RETUR 1 V2: attestert-tallet (20,00) står i opplysningen, ikke bare de uattesterte (12,50).
+    expect(skjerm.textContent).toBe("firma.timer.rapport.ekstern.uattesterteUte:20,00/12,50");
+    // Informasjon, ikke sperre: blå boks, ikke amber.
+    expect(skjerm.className).toMatch(/\bbg-blue-50\b/);
+    expect(skjerm.className).not.toMatch(/amber/);
+    // Eksporten virker: fila lages.
+    await waitFor(() => expect(h.eksport.faktura).toHaveBeenCalledTimes(1));
+    await åpneMenyIgjen();
+    expect(container.querySelector('[data-ekstern-opplysning="meny"]')).toBeNull();
   });
 
   it("🔴 2: med krysset og ekstern sier teksten at merkede rader ikke blir med", () => {
@@ -514,7 +599,7 @@ describe("Ordre 11.12 — ekstern eksport: bare attesterte, med opplysning om ua
     const { container } = render(<TimerRapportSide />);
     fireEvent.click(screen.getByLabelText(MENY_KRYSS));
     velgKundemal();
-    expect(container.querySelector('[data-ekstern-opplysning="skjerm"]')?.textContent).toBe("firma.timer.rapport.ekstern.merkedeUte:12,50");
+    expect(container.querySelector('[data-ekstern-opplysning="skjerm"]')?.textContent).toBe("firma.timer.rapport.ekstern.merkedeUte:20,00/12,50");
   });
 
   it("2: alt attestert — ingen tekst", () => {
@@ -525,17 +610,46 @@ describe("Ordre 11.12 — ekstern eksport: bare attesterte, med opplysning om ua
     expect(container.querySelector("[data-ekstern-opplysning]")).toBeNull();
   });
 
-  it("🔴 3: ingen attesterte rader til kunden — melding om at radene ikke er attestert, ingen fil", async () => {
+  it("🔴 3: ingen attesterte rader til kunden — sperren sier at kunden bare får attesterte, ingen fil", async () => {
     h.state.maler = [kundemal("xlsx")];
     h.state.eksternTotaler = { attestert: 0, alle: 12.5 };
     h.state.detaljSvar = h.tomDetalj;
-    render(<TimerRapportSide />);
+    const { container } = render(<TimerRapportSide />);
     fireEvent.click(screen.getByLabelText(MENY_KRYSS));
     velgKundemal();
-    fireEvent.click(screen.getByText("firma.timer.rapport.eksport.excel"));
-    await waitFor(() => expect(screen.getByText("firma.timer.rapport.eksport.tomtUtvalgEkstern")).toBeTruthy());
+    await waitFor(() => expect(eksportInfo()).toBe("ekstern"));
+    expect(screen.getByText(`${SPERRE}ekstern`)).toBeTruthy();
+    // Attestert 0: ingen opplysning som sier at eksporten tar med noe.
+    expect(container.querySelector("[data-ekstern-opplysning]")).toBeNull();
     expect(h.eksport.faktura).not.toHaveBeenCalled();
     expect(h.eksport.xlsx).not.toHaveBeenCalled();
+  });
+
+  it("🔴 kundemal valgt mens skjermen står på Intern: sperren er likevel «ekstern» (årsaken fra malen, ikke skjermen)", async () => {
+    h.state.maler = [kundemal("pdf")];
+    h.state.pdfSvar = { tomtUtvalg: true };
+    render(<TimerRapportSide />);
+    velgKundemal();
+    await waitFor(() => expect(eksportInfo()).toBe("ekstern"));
+    expect(h.eksport.pdf).not.toHaveBeenCalled();
+  });
+
+  it("🔴 rapporten laster ennå: sperren «laster», ikke et stille klikk", async () => {
+    h.state.rapportLaster = true;
+    render(<TimerRapportSide />);
+    åpneMeny();
+    velgMal("firma.timer.rapport.maler.fullEksport");
+    await waitFor(() => expect(eksportInfo()).toBe("laster"));
+    expect(h.eksport.xlsx).not.toHaveBeenCalled();
+  });
+
+  it("🔴 sperren står ved knappen, ikke som banner øverst", async () => {
+    h.state.maler = [kundemal("xlsx")];
+    render(<TimerRapportSide />);
+    velgKundemal();
+    await waitFor(() => expect(eksportInfo()).toBe("ekstern"));
+    const knapp = screen.getByText("firma.timer.rapport.eksport.knapp").closest("button")!;
+    expect(knapp.parentElement!.contains(document.querySelector("[data-eksport-info]"))).toBe(true);
   });
 });
 
@@ -565,7 +679,145 @@ describe("vedtak 2026-12-11 — maskintimer alltid internt på skjermen", () => 
     h.state.maler = [{ id: "m1", name: "Kundemal", eierId: null, config: { radTyper: ["timer"], format: "pdf", mottaker: "ekstern" } }];
     const { container } = render(<TimerRapportSide />);
     åpneMeny();
-    fireEvent.click(screen.getByText((tekst) => tekst.startsWith("Kundemal")));
+    velgMal("Kundemal");
     expect(container.querySelector("[data-maskin]")).toBeNull();
+  });
+});
+
+describe("Ordre 2026-12-12 — PDF åpnes også i ny fane (Kenneth: «ja, PDF i ny fane»)", () => {
+  const meldingVedKnappen = () => document.querySelector("[data-eksport-info]")?.textContent ?? "";
+
+  it("🔴 malklikk (PDF): fanen åpnes i klikket, før første await, og får PDF-en", async () => {
+    h.state.pdfSvar = { pdf: "AA==", filnavn: "f.pdf" };
+    render(<TimerRapportSide />);
+    åpneMeny();
+    velgMal("firma.timer.rapport.maler.fakturagrunnlag");
+    // Synkront etter klikket — ingen waitFor: popup-sperren slipper bare fanen gjennom i klikket.
+    expect(h.fane.apne).toHaveBeenCalledTimes(1);
+    expect(h.state.pdfInput).toHaveLength(0);
+    await waitFor(() => expect(h.fane.vis).toHaveBeenCalledWith(h.fane.siste, "AA=="));
+    expect(h.eksport.pdf).toHaveBeenCalledTimes(1);
+    expect(h.fane.siste?.close).not.toHaveBeenCalled();
+    await waitFor(() => expect(meldingVedKnappen()).toBe("firma.timer.rapport.eksport.lastetNedApnet"));
+  });
+
+  it("🔴 PDF-linjen i menyen: fanen åpnes i klikket og får PDF-en", async () => {
+    h.state.pdfSvar = { pdf: "BB==", filnavn: "p.pdf" };
+    render(<TimerRapportSide />);
+    åpneMeny();
+    fireEvent.click(screen.getByText("firma.timer.rapport.eksport.pdf"));
+    expect(h.fane.apne).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(h.fane.vis).toHaveBeenCalledWith(h.fane.siste, "BB=="));
+    await waitFor(() => expect(meldingVedKnappen()).toBe("firma.timer.rapport.eksport.lastetNedApnet"));
+  });
+
+  it("🔴 sperre (tomt utvalg): fanen lukkes, ingen visning, årsaken ved knappen", async () => {
+    h.state.pdfSvar = { tomtUtvalg: true };
+    render(<TimerRapportSide />);
+    åpneMeny();
+    fireEvent.click(screen.getByText("firma.timer.rapport.eksport.pdf"));
+    await waitFor(() => expect(eksportInfo()).toMatch(/^(ekstern|ikkeAttestert|radtyper|ingenTimer)$/));
+    expect(h.fane.siste?.close).toHaveBeenCalledTimes(1);
+    expect(h.fane.vis).not.toHaveBeenCalled();
+    expect(h.eksport.pdf).not.toHaveBeenCalled();
+  });
+
+  it("🔴 feil: fanen lukkes og feilen vises", async () => {
+    h.state.pdfSvar = new Error("render nede");
+    const feil = vi.spyOn(console, "error").mockImplementation(() => {});
+    render(<TimerRapportSide />);
+    åpneMeny();
+    fireEvent.click(screen.getByText("firma.timer.rapport.eksport.pdf"));
+    await waitFor(() => expect(h.fane.siste?.close).toHaveBeenCalledTimes(1));
+    expect(h.fane.vis).not.toHaveBeenCalled();
+    expect(await screen.findByText((tekst) => tekst.includes("firma.timer.rapport.eksport.pdfFeilet"))).toBeTruthy();
+    feil.mockRestore();
+  });
+
+  it("🔴 blokkert fane: fila lastes bare ned, og meldingen er som før", async () => {
+    h.fane.blokkert = true;
+    h.state.pdfSvar = { pdf: "AA==", filnavn: "b.pdf" };
+    render(<TimerRapportSide />);
+    åpneMeny();
+    fireEvent.click(screen.getByText("firma.timer.rapport.eksport.pdf"));
+    await waitFor(() => expect(h.eksport.pdf).toHaveBeenCalledTimes(1));
+    expect(h.fane.vis).not.toHaveBeenCalled();
+    await waitFor(() => expect(meldingVedKnappen()).toBe("firma.timer.rapport.eksport.lastetNed"));
+  });
+
+  it("🔴 brukeren lukket den tomme fanen: fila lastes ned, meldingen sier ikke «åpnet»", async () => {
+    h.state.pdfSvar = { pdf: "AA==", filnavn: "l.pdf" };
+    render(<TimerRapportSide />);
+    åpneMeny();
+    fireEvent.click(screen.getByText("firma.timer.rapport.eksport.pdf"));
+    h.fane.siste!.closed = true;
+    await waitFor(() => expect(h.eksport.pdf).toHaveBeenCalledTimes(1));
+    expect(h.fane.vis).not.toHaveBeenCalled();
+    await waitFor(() => expect(meldingVedKnappen()).toBe("firma.timer.rapport.eksport.lastetNed"));
+  });
+
+  it("🔴 Excel og CSV åpner ingen fane", async () => {
+    h.state.detaljSvar = { ...h.tomDetalj, timerader: [EN_RAD] };
+    render(<TimerRapportSide />);
+    åpneMeny();
+    fireEvent.click(screen.getByText("firma.timer.rapport.eksport.excel"));
+    await waitFor(() => expect(h.eksport.xlsx).toHaveBeenCalledTimes(1));
+    await åpneMenyIgjen();
+    fireEvent.click(screen.getByText("firma.timer.rapport.eksport.csv"));
+    await waitFor(() => expect(h.eksport.csv).toHaveBeenCalledTimes(1));
+    expect(h.fane.apne).not.toHaveBeenCalled();
+  });
+
+  it("🔴 rapporten laster: ingen fane åpnes", async () => {
+    h.state.rapportLaster = true;
+    render(<TimerRapportSide />);
+    åpneMeny();
+    fireEvent.click(screen.getByText("firma.timer.rapport.eksport.pdf"));
+    await waitFor(() => expect(eksportInfo()).toBe("laster"));
+    expect(h.fane.apne).not.toHaveBeenCalled();
+  });
+});
+
+describe("RETUR runde 63 — periode uten timer: knappen er aktiv og sier hvorfor (Kenneth: «en blokering må fortelle hva som er feil»)", () => {
+  const knapp = () => screen.getByText("firma.timer.rapport.eksport.knapp").closest("button") as HTMLButtonElement;
+  const ingentingSendt = () => {
+    expect(h.fane.apne).not.toHaveBeenCalled();
+    expect(h.state.pdfInput).toHaveLength(0);
+    expect(h.state.detaljFetch).toHaveLength(0);
+    expect(h.state.rapportFetch).toHaveLength(0);
+    expect(h.eksport.pdf).not.toHaveBeenCalled();
+    expect(h.eksport.xlsx).not.toHaveBeenCalled();
+    expect(h.eksport.csv).not.toHaveBeenCalled();
+    expect(h.eksport.faktura).not.toHaveBeenCalled();
+  };
+  beforeEach(() => { h.state.periodeUtenTimer = true; });
+
+  it("🔴 Eksporter-knappen er IKKE deaktivert når perioden er uten timer", () => {
+    render(<TimerRapportSide />);
+    expect(knapp().disabled).toBe(false);
+  });
+
+  it.each([
+    "firma.timer.rapport.eksport.pdf",
+    "firma.timer.rapport.eksport.excel",
+    "firma.timer.rapport.eksport.csv",
+  ])("🔴 %s: «ingen timer i perioden» ved knappen, ingen fane og ingen serverkall", async (linje) => {
+    render(<TimerRapportSide />);
+    åpneMeny();
+    fireEvent.click(screen.getByText(linje));
+    await waitFor(() => expect(eksportInfo()).toBe("ingenTimer"));
+    expect(screen.getByRole("status").textContent).toContain(`${SPERRE}ingenTimer`);
+    ingentingSendt();
+  });
+
+  it.each([
+    "firma.timer.rapport.maler.fakturagrunnlag",
+    "firma.timer.rapport.maler.fullEksport",
+  ])("🔴 malklikk %s: samme melding, ingen fane og ingen serverkall", async (mal) => {
+    render(<TimerRapportSide />);
+    åpneMeny();
+    velgMal(mal);
+    await waitFor(() => expect(eksportInfo()).toBe("ingenTimer"));
+    ingentingSendt();
   });
 });
