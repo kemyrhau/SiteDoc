@@ -344,11 +344,11 @@ describe("VAKTTEST 2026-12-12 — «Sjekk nå» viser linjene (Kenneth: «jeg kl
   });
 });
 
-describe("VAKTTEST 2026-12-12 — «Sjekk nå» delt i handling (sort) og resultat (blått) (Kenneth: «resultat kortest mulig og isolert til kun den delen som ble utført nå», «med så mye tekst som dette -> drukner jeg»)", () => {
+describe("VAKTTEST 2026-12-12 — «Sjekk nå» delt i hensikt (sort) og resultat (blått ok / rødt feilet) (Kenneth: «resultat kortest mulig og isolert til kun den delen som ble utført nå», «med så mye tekst som dette -> drukner jeg»)", () => {
   const strukturert = (o: { testdata?: string; punkt?: number; agentNaa?: string } = {}): Runde => ({
     ...lagRunde({ pause: true, agentNaa: o.agentNaa ?? "Gjort: eksporterte PDF" }),
     sjekk: {
-      handling: "Intern, 30.11–06.12 → Eksporter → Fakturagrunnlag (.pdf)",
+      hensikt: "Intern, 30.11–06.12 → Eksporter → Fakturagrunnlag (.pdf)",
       resultat: [
         { tekst: "PDF 126 KB", ok: true },
         { tekst: "meny lukket", ok: true },
@@ -360,18 +360,26 @@ describe("VAKTTEST 2026-12-12 — «Sjekk nå» delt i handling (sort) og result
     },
   });
 
-  it("handling sort på én linje, resultat blått med ✓ grønn / ✗ rød, Fortsett i boksen", async () => {
+  it("hensikt sort; ok-del blå med ✓ grønn, feilet del rød i sin helhet; Fortsett i boksen (RETTING: «blå skrift med hva som ble oppnådd og er ok, dersom noe feiler rød tekst»)", async () => {
     const r = strukturert();
     expect(rundeSchema.safeParse(r).success).toBe(true);
     await vis(r);
     const boks = screen.getByTestId("testpanel-sjekk");
-    const handling = within(boks).getByTestId("testpanel-sjekk-handling");
-    expect(handling.textContent).toBe("Intern, 30.11–06.12 → Eksporter → Fakturagrunnlag (.pdf)");
-    expect(handling.className.split(" ")).toContain("text-gray-900");
+    const hensikt = within(boks).getByTestId("testpanel-sjekk-hensikt");
+    expect(hensikt.textContent).toBe("Intern, 30.11–06.12 → Eksporter → Fakturagrunnlag (.pdf)");
+    expect(hensikt.className.split(" ")).toContain("text-gray-900");
     const resultat = within(boks).getByTestId("testpanel-sjekk-resultat");
-    expect(resultat.className.split(" ")).toContain("text-blue-700");
+    expect(resultat.className.split(" ")).not.toContain("text-blue-700");
     const deler = within(resultat).getAllByRole("listitem");
     expect(deler.map((d) => d.textContent)).toEqual(["PDF 126 KB ✓", "meny lukket ✓", "malens oppsett ✓", "sum 37,5 t ✗"]);
+    for (const d of deler.slice(0, 3)) {
+      expect(d.className.split(" ")).toContain("text-blue-700");
+      expect(d.className.split(" ")).not.toContain("text-red-600");
+    }
+    expect(deler[3]!.className.split(" ")).toContain("text-red-600");
+    expect(deler[3]!.className.split(" ")).not.toContain("text-blue-700");
+    // Samme gule boks: ingen egne bokser, brikker eller bakgrunner inni.
+    expect(within(boks).getByTestId("testpanel-sjekk-resultat").parentElement!.querySelectorAll('[class*="bg-"]').length).toBe(0);
     expect(within(deler[0]!).getByText("✓").className).toContain("text-green-600");
     expect(within(deler[3]!).getByText("✗").className).toContain("text-red-600");
     expect(within(boks).queryByTestId("testpanel-sjekk-testdata")).toBeNull();
@@ -388,7 +396,7 @@ describe("VAKTTEST 2026-12-12 — «Sjekk nå» delt i handling (sort) og result
     expect(td.className.split(" ")).toEqual(expect.arrayContaining(["text-xs", "text-gray-500"]));
   });
 
-  it("minimert: stripa viser handlingen", async () => {
+  it("minimert: stripa viser hensikten", async () => {
     await vis(strukturert(), true);
     expect(screen.getByTestId("testpanel-sjekk-stripe").textContent).toBe(
       "Sjekk nå: Intern, 30.11–06.12 → Eksporter → Fakturagrunnlag (.pdf)",
@@ -414,9 +422,9 @@ describe("VAKTTEST 2026-12-12 — «Sjekk nå» delt i handling (sort) og result
     expect(sjekkNå({ pause: true, agentNaa: "SJEKK: a\nb", sjekk: null })).toEqual({ tekst: "a\nb", strukturert: null });
   });
 
-  it("schemaet avviser tom handling og tomt resultat-tekst", () => {
+  it("schemaet avviser tom hensikt og tomt resultat-tekst", () => {
     const r = strukturert();
-    expect(rundeSchema.safeParse({ ...r, sjekk: { ...r.sjekk!, handling: "" } }).success).toBe(false);
+    expect(rundeSchema.safeParse({ ...r, sjekk: { ...r.sjekk!, hensikt: "" } }).success).toBe(false);
     expect(rundeSchema.safeParse({ ...r, sjekk: { ...r.sjekk!, resultat: [{ tekst: "", ok: true }] } }).success).toBe(false);
   });
 });

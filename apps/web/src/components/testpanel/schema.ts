@@ -84,13 +84,15 @@ export const stegSchema = z
 export type Steg = z.infer<typeof stegSchema>;
 
 /**
- * Strukturert «Sjekk nå» (Kenneth 2026-12-12: «sort tekst for handling, blå tekst for …», «resultat kortest
- * mulig og isolert til kun den delen som ble utført nå», «med så mye tekst som dette -> drukner jeg»).
- * `handling` = hva agenten gjorde (én linje), `resultat` = korte deler med ✓/✗, `testdata` valgfri.
+ * Strukturert «Sjekk nå» (Kenneth 2026-12-12: «det hadde vært fint om testen her viser med sort tekst hva
+ * som er hensikten og blå skrift med hva som ble oppnådd og er ok, dersom noe feiler rød tekst», «resultat
+ * kortest mulig og isolert til kun den delen som ble utført nå», «med så mye tekst som dette -> drukner jeg»).
+ * `hensikt` = hva kontrollpunktet skal vise og hva som ble gjort (én linje; eget navn så det ikke forveksles
+ * med stegets `handling`), `resultat` = korte deler, `ok` styrer blått/rødt, `testdata` valgfri.
  * `punkt` (1-basert nummer i stegets `kontrollpunkter[]`) uthever punktet uten tekstmatch.
  */
 export const sjekkSchema = z.object({
-  handling: z.string().min(1),
+  hensikt: z.string().min(1),
   resultat: z.array(z.object({ tekst: z.string().min(1), ok: z.boolean() })),
   testdata: z.string().optional(),
   punkt: z.number().int().positive().optional(),
@@ -177,7 +179,7 @@ export function sjekkNå(
   runde: (Pick<Runde, "pause" | "agentNaa"> & { sjekk?: Sjekk | null }) | null,
 ): { tekst: string; strukturert: Sjekk | null } | null {
   if (runde?.pause !== true) return null;
-  if (runde.sjekk) return { tekst: runde.sjekk.handling, strukturert: runde.sjekk };
+  if (runde.sjekk) return { tekst: runde.sjekk.hensikt, strukturert: runde.sjekk };
   const tekst = tekstEtterSjekk(runde.agentNaa);
   return tekst ? { tekst, strukturert: null } : null;
 }

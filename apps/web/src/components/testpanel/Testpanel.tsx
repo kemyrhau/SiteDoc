@@ -781,20 +781,21 @@ export function Testpanel() {
 }
 
 /**
- * Strukturert «Sjekk nå» (Kenneth 2026-12-12: «sort tekst for handling, blå tekst for …», «med så mye
- * tekst som dette -> drukner jeg»): handling sort på én linje, resultatet blått i korte deler med ✓
- * (grønn) / ✗ (rød), testdata liten grå bare når den finnes.
+ * Strukturert «Sjekk nå» i den samme gule boksen (Kenneth 2026-12-12: «det hadde vært fint om testen her
+ * viser med sort tekst hva som er hensikten og blå skrift med hva som ble oppnådd og er ok, dersom noe
+ * feiler rød tekst»): hensikt sort, resultatdel som er ok blå med ✓ (grønn), resultatdel som feilet rød
+ * i sin helhet med ✗, testdata liten grå bare når den finnes. Ingen egne bokser eller bakgrunner.
  */
 function SjekkStrukturert({ sjekk }: { sjekk: Sjekk }) {
   return (
     <>
-      <div data-testid="testpanel-sjekk-handling" className="break-words text-base font-semibold text-gray-900">
-        {sjekk.handling}
+      <div data-testid="testpanel-sjekk-hensikt" className="break-words text-base font-semibold text-gray-900">
+        {sjekk.hensikt}
       </div>
       {sjekk.resultat.length > 0 && (
-        <ul data-testid="testpanel-sjekk-resultat" className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-base font-semibold text-blue-700">
+        <ul data-testid="testpanel-sjekk-resultat" className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-base font-semibold">
           {sjekk.resultat.map((r, i) => (
-            <li key={`${i}-${r.tekst}`} className="break-words">
+            <li key={`${i}-${r.tekst}`} className={`break-words ${r.ok ? "text-blue-700" : "text-red-600"}`}>
               {r.tekst}{" "}
               <span className={r.ok ? "text-green-600" : "text-red-600"} aria-label={r.ok ? "ok" : "avvik"}>
                 {r.ok ? "✓" : "✗"}
