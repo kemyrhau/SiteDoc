@@ -9,7 +9,8 @@
  *  nedlastingen; å trekke URL-en tilbake i samme tikk kan avbryte den (Safari/WebKit). */
 const BLOB_LEVETID_MS = 30_000;
 
-/** Fanen frigjør blob-URL-en når den har lastet; kommer `load` aldri, frigjøres den etter dette. */
+/** Blob-URL-en i fanen frigjøres etter denne tiden. Målt i Chrome (Kontrollør 2026-12-12): `load` kommer
+ *  ikke på vinduet `window.open` returnerte, så det er denne reserven som frigjør URL-en der. */
 export const FANE_LEVETID_MS = 60_000;
 
 function base64TilBlob(base64: string, mime: string): Blob {
@@ -54,7 +55,9 @@ export function apnePdfFane(): Window | null {
   return fane;
 }
 
-/** Vis PDF-en i fanen fra `apnePdfFane`. Blob-URL-en frigjøres når fanen har lastet. */
+/** Vis PDF-en i fanen fra `apnePdfFane`. Blob-URL-en frigjøres etter `FANE_LEVETID_MS` (60 s) — i Chrome
+ *  kommer `load` ikke på vinduet `window.open` returnerte (målt). `load`-lytteren er bare en sikring for
+ *  nettlesere der den fyrer; da frigjøres URL-en tidligere. */
 export function visPdfIFane(fane: Window, base64: string): void {
   const url = URL.createObjectURL(base64TilBlob(base64, "application/pdf"));
   let frigjort = false;
