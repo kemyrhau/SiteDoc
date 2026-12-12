@@ -12,6 +12,7 @@
 > - Hvis ingen av delene: kort fri beskrivelse (eller tom)
 
 **Sist oppdatert:** 2026-12-12
+- 2026-12-12 — **Vedtak: «Linjer» (C) — kolonnevalget styrer, også reise/mengde/status; Excel åpner på linjene** (Kenneth «… «Linjer» (C)-> go», «ja, når valgt»; orkestrator-ordre): `vedtak-timer-web.md` § Fakturagrunnlag pkt 2 rettet på stedet (🟡 Linjer; ✅ Poster med målt kode i dag), `web-timeforing/8-apne-sporsmal.md` § 8.33 rettet (Excel åpner ikke lenger på «Detaljer» for C; kolonner for C). Ingen nye filer.
 - 2026-12-12 — **Rebase på develop `abe9e4da` + ✅ for merget kode** (orkestrator-ordre): `lokal-dev.md` § 7 SJEKK-blokken satt sammen med w1s tekst (hensikt/resultat, `sjekk` nulles, ✅ `sjekk`-feltet og linjeskift, `cea6828a`); `vedtak-timer-web.md` § Rapportsiden pkt 5–6 ✅ (`bf63ad8b`, `28eb9c8e`); `timer.md` og `hjelpetekster.md` 🟡-branchmerker → ✅. w5-teksten om 60 s blob-URL beholdt. Ingen nye filer.
 - 2026-12-12 — **Tillegg: `sjekk` nulles etter «Fortsett»** (orkestrator, Kontrollør RETUR 1 på `fix/testpanel-sjekk-linjer`): `lokal-dev.md` § 7 SJEKK-regelen fikk linjen. Ingen nye filer.
 - 2026-12-12 — **Tillegg: SJEKK-farger — sort hensikt, blå ok, rød feil** (Kenneth «… dersom noe feiler rød tekst»; orkestrator-ordre): `lokal-dev.md` § 7 Kontrollpunkt rettet på stedet (handling → hensikt; ✓ blått, ✗ rødt, alt i samme gule «Sjekk nå»-boks; 🟡 til w1). Ingen nye filer.
