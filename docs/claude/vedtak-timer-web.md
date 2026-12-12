@@ -379,10 +379,13 @@ Svar på avvik mellom [mobil-timeforing-plan.md](mobil-timeforing-plan.md) og we
     - Gir eksporten ingen fil, sier meldingen den konkrete årsaken og hva brukeren kan gjøre.
     - Opplysningen om uattesterte timer (punkt 2) er informasjon og ikke en sperre. Den skal ikke kunne leses som at eksporten er stoppet.
     Kenneth 2026-12-11: «ja, malen skal eksportere med én gang. Men en blokering må fortelle hva som er feil. at det fins 140 uattesterte linjer sier ingen ting om. hvorfor eksport ikke fungerer»
-    🟡 Vedtatt, ikke bygget (kode-ordren gikk til w5 2026-12-11). Koden i dag (develop `e214c208`, `apps/web/src/app/dashbord/firma/timer/rapport/page.tsx`):
-    - Et malklikk (`brukMal`, `brukInnebygd`) legger bare oppsettet på skjermen (`settModalFraConfig`), og menyen står åpen (ordre 10.12 H1). Fila lages først når brukeren velger CSV, Excel eller PDF (`håndterEksport`).
-    - Ingen fil gir én av tre meldinger: `firma.timer.rapport.eksport.tomtUtvalg` («Ingen fil: det er ingen rader å ta med …»), `…tomtUtvalgAttesterte` (sier også «Attester sedlene først, eller kryss av …») og `…tomtUtvalgEkstern`. En feil underveis vises som «`firma.timer.rapport.eksport.feil`: {feilmeldingen}» (`setEksportFeil` i `catch`).
-    - Opplysningen `firma.timer.rapport.ekstern.uattesterteUte` («Perioden har {{timer}} t som ikke er attestert. De er ikke med i eksporten til kunden.») står øverst i Eksporter-menyen og over tabellen.
+    ✅ Bygget, merget i develop som `bf63ad8b` (`feat/pdf-ny-fane` @ `28eb9c8e`), ikke deployet. I `apps/web/src/app/dashbord/firma/timer/rapport/page.tsx`:
+    - Et malklikk (`brukMal`, `brukInnebygd`) legger oppsettet på skjermen og kaller `håndterEksport` med malens format.
+    - Gir eksporten ingen fil, står årsaken under Eksporter-knappen (`data-eksport-info`). Årsaken regnes fra eksportens egne data (`eksportSperreArsak` i `apps/web/src/lib/timer-eksport-sperre.ts`), med tekstene `firma.timer.rapport.eksport.sperre.*`. Ordlyd: [timer.md](timer.md) § «Sperren sier hvorfor».
+    - Opplysningen om uattesterte timer står bare over tabellen, ikke i menyen, og sier hvor mange timer eksporten tar med («Eksporten til kunden tar med {{attestert}} t attestert. {{timer}} t er ikke attestert og kommer ikke med.», `firma.timer.rapport.ekstern.uattesterteUte`).
+6. PDF fra rapportsiden lastes ned og åpnes i tillegg i en ny fane. Det gjelder all PDF-eksport fra siden. Excel og CSV er uendret. Blir det ingen fil, lukkes fanen, og årsaken står ved knappen.
+    Kenneth 2026-12-12: «ja, PDF i ny fane», etter at konsekvensene var lagt fram. Bakgrunn: meldingen «Lastet ned: … Du finner den i nedlastingsmappen.»
+    ✅ Bygget, merget i develop som `bf63ad8b` (`feat/pdf-ny-fane` @ `28eb9c8e`), ikke deployet. `håndterEksport` i `rapport/page.tsx` åpner fanen i selve klikket (`apnePdfFane` i `apps/web/src/lib/pdf-eksport-nedlasting.ts`), fyller den når PDF-en er klar (`visPdfIFane`, blob-URL frigjøres etter 60 s, `FANE_LEVETID_MS`) og lukker den når det ikke blir fil (`lukkPdfFane`). Nedlastingen (`lastNedBase64`) står som før. Detaljer: [timer.md](timer.md) § «PDF åpnes også i ny fane».
 
 ## Fakturagrunnlag
 
