@@ -629,6 +629,13 @@ export default function TimerRapportSide() {
       setEksportInfo({ type: "sperre", arsak: "laster" });
       return;
     }
+    // RETUR runde 63 (Kenneth: «en blokering må fortelle hva som er feil»): knappen er aktiv også når
+    // perioden er uten timer; klikket gir årsaken ved knappen, uten fane og uten serverkall.
+    const periodenHarTimer = (statusRapport?.ansatte.length ?? rapportData.ansatte.length) > 0;
+    if (!periodenHarTimer) {
+      setEksportInfo({ type: "sperre", arsak: "ingenTimer" });
+      return;
+    }
     // Ordre 2026-12-12 (Kenneth: «ja, PDF i ny fane»): fanen åpnes her, i klikket og før første
     // `await`, så popup-sperren slipper den gjennom. Ingen fil → fanen lukkes. `null` = blokkert.
     const fane = utFormat === "pdf" ? apnePdfFane() : null;
@@ -638,7 +645,6 @@ export default function TimerRapportSide() {
     const kryssIEksport = !ekstern && taMedUattesterte;
     // Ordre 2026-12-11 (Kenneth: «en blokering må fortelle hva som er feil»): ingen fil → årsaken,
     // regnet fra eksportens egne data (mottaker fra malen, krysset, malens radtyper), ikke skjermen.
-    const periodenHarTimer = (statusRapport?.ansatte.length ?? rapportData.ansatte.length) > 0;
     const sperre = (detaljForArsak: Parameters<typeof byggDetaljRader>[0] | null) => {
       const arsak = eksportSperreArsak({
         ekstern,
@@ -927,9 +933,6 @@ export default function TimerRapportSide() {
   }
 
   const harData = !!rapportData && rapportData.ansatte.length > 0;
-  // Eksporter-knappen står åpen når perioden har timer i det hele tatt (også uattesterte), så et klikk
-  // med tomt utvalg gir samme melding som skjermen i stedet for en død knapp.
-  const harTimerIPerioden = harData || (statusRapport?.ansatte.length ?? 0) > 0;
 
   return (
     <div>
@@ -983,7 +986,8 @@ export default function TimerRapportSide() {
             <button
               type="button"
               onClick={() => setEksportÅpen(!eksportÅpen)}
-              disabled={!harTimerIPerioden || eksporterer}
+              // RETUR runde 63: aktiv også uten timer i perioden — klikket sier hvorfor det ikke blir fil.
+              disabled={eksporterer}
               className="inline-flex items-center gap-2 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {eksporterer ? <Spinner size="sm" /> : <Download className="h-4 w-4" />}

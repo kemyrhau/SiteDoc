@@ -36,6 +36,8 @@ const h = vi.hoisted(() => {
     ekteDetaljer: false,
     /** Ordre 2026-12-11: skjermens rapport (med utvalg) er ikke lastet ennå. */
     rapportLaster: false,
+    /** RETUR runde 63: perioden har ingen timer i det hele tatt (alle firmaPeriodeRapport-spørringer tomme). */
+    periodeUtenTimer: false,
   };
   const fetchers: Record<string, (input: unknown) => Promise<unknown>> = {
     "timer.rapport.detaljEksport": async (input) => { state.detaljFetch.push(input); return state.detaljSvar; },
@@ -61,6 +63,9 @@ const h = vi.hoisted(() => {
           };
           return (input: unknown) => {
             state.queryInput.push({ navn, input });
+            if (state.periodeUtenTimer && navn === "timer.rapport.firmaPeriodeRapport") {
+              return { data: { ...rapport, ansatte: [], totalTimer: 0, antallSedler: 0, statusFordeling: { kladd: 0, sent: 0, attestert: 0 } }, isLoading: false };
+            }
             if (state.rapportLaster && navn === "timer.rapport.firmaPeriodeRapport" && (input as { kunEksporterbare?: boolean }).kunEksporterbare) {
               return { data: undefined, isLoading: true };
             }
@@ -194,6 +199,7 @@ beforeEach(() => {
   h.state.skjermDetalj = h.tomDetalj;
   h.state.ekteDetaljer = false;
   h.state.rapportLaster = false;
+  h.state.periodeUtenTimer = false;
   h.fane.blokkert = false;
   h.fane.siste = null;
   h.fane.apne.mockClear();
@@ -769,5 +775,49 @@ describe("Ordre 2026-12-12 — PDF åpnes også i ny fane (Kenneth: «ja, PDF i 
     fireEvent.click(screen.getByText("firma.timer.rapport.eksport.pdf"));
     await waitFor(() => expect(eksportInfo()).toBe("laster"));
     expect(h.fane.apne).not.toHaveBeenCalled();
+  });
+});
+
+describe("RETUR runde 63 — periode uten timer: knappen er aktiv og sier hvorfor (Kenneth: «en blokering må fortelle hva som er feil»)", () => {
+  const knapp = () => screen.getByText("firma.timer.rapport.eksport.knapp").closest("button") as HTMLButtonElement;
+  const ingentingSendt = () => {
+    expect(h.fane.apne).not.toHaveBeenCalled();
+    expect(h.state.pdfInput).toHaveLength(0);
+    expect(h.state.detaljFetch).toHaveLength(0);
+    expect(h.state.rapportFetch).toHaveLength(0);
+    expect(h.eksport.pdf).not.toHaveBeenCalled();
+    expect(h.eksport.xlsx).not.toHaveBeenCalled();
+    expect(h.eksport.csv).not.toHaveBeenCalled();
+    expect(h.eksport.faktura).not.toHaveBeenCalled();
+  };
+  beforeEach(() => { h.state.periodeUtenTimer = true; });
+
+  it("🔴 Eksporter-knappen er IKKE deaktivert når perioden er uten timer", () => {
+    render(<TimerRapportSide />);
+    expect(knapp().disabled).toBe(false);
+  });
+
+  it.each([
+    "firma.timer.rapport.eksport.pdf",
+    "firma.timer.rapport.eksport.excel",
+    "firma.timer.rapport.eksport.csv",
+  ])("🔴 %s: «ingen timer i perioden» ved knappen, ingen fane og ingen serverkall", async (linje) => {
+    render(<TimerRapportSide />);
+    åpneMeny();
+    fireEvent.click(screen.getByText(linje));
+    await waitFor(() => expect(eksportInfo()).toBe("ingenTimer"));
+    expect(screen.getByRole("status").textContent).toContain(`${SPERRE}ingenTimer`);
+    ingentingSendt();
+  });
+
+  it.each([
+    "firma.timer.rapport.maler.fakturagrunnlag",
+    "firma.timer.rapport.maler.fullEksport",
+  ])("🔴 malklikk %s: samme melding, ingen fane og ingen serverkall", async (mal) => {
+    render(<TimerRapportSide />);
+    åpneMeny();
+    velgMal(mal);
+    await waitFor(() => expect(eksportInfo()).toBe("ingenTimer"));
+    ingentingSendt();
   });
 });
