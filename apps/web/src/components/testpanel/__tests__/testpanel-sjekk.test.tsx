@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { aktivtKontrollpunkt, rundeSchema, sjekkNå, type Runde } from "../schema";
 import { FELT_GRUNN, FELT_MAKS, HØYDE_FELT, HØYDE_SJEKK, Testpanel } from "../Testpanel";
@@ -426,5 +426,76 @@ describe("VAKTTEST 2026-12-12 — «Sjekk nå» delt i hensikt (sort) og resulta
     const r = strukturert();
     expect(rundeSchema.safeParse({ ...r, sjekk: { ...r.sjekk!, hensikt: "" } }).success).toBe(false);
     expect(rundeSchema.safeParse({ ...r, sjekk: { ...r.sjekk!, resultat: [{ tekst: "", ok: true }] } }).success).toBe(false);
+  });
+});
+
+describe("RETUR 1 2026-12-12 (Kontrollør) — vilkår V1 og V2", () => {
+  const strukturert = (): Runde => ({
+    ...lagRunde({ pause: true, agentNaa: "Gjort: eksporterte PDF" }),
+    sjekk: {
+      hensikt: "Intern, 30.11–06.12 → Eksporter → Fakturagrunnlag (.pdf)",
+      resultat: [
+        { tekst: "PDF 126 KB", ok: true },
+        { tekst: "sum 37,5 t", ok: false },
+      ],
+    },
+  });
+
+  it("V1: boksen måles på nytt når ResizeObserver melder ny høyde (bredden endret, linjene brutt om), og panelet vokser", async () => {
+    // Ordren: «hele teksten alltid synlig». Smalere vindu bryter linjene om; boksen må måles igjen.
+    const observerte: Element[] = [];
+    let tilbakekall: (() => void) | null = null;
+    class FalskRO {
+      constructor(cb: () => void) {
+        tilbakekall = cb;
+      }
+      observe(el: Element) {
+        observerte.push(el);
+      }
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal("ResizeObserver", FalskRO);
+    let målt = 60;
+    const før = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight");
+    Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.dataset.testid === "testpanel-sjekk" ? målt : 0;
+      },
+    });
+    try {
+      await vis(strukturert());
+      const boks = screen.getByTestId("testpanel-sjekk");
+      const panel = screen.getByTestId("testpanel");
+      expect(observerte).toContain(boks);
+      expect(panel.style.height).toBe(`${260 + HØYDE_SJEKK + HØYDE_FELT}px`);
+      // Smalere vindu: boksen er nå 140 px høy. Uten ny måling står panelet på 68 px tillegg.
+      målt = 140;
+      await act(async () => {
+        tilbakekall?.();
+      });
+      expect(panel.style.height).toBe(`${260 + 148 + HØYDE_FELT}px`);
+      expect(document.documentElement.style.getPropertyValue("--testpanel-h")).toBe(`${260 + 148 + HØYDE_FELT}px`);
+    } finally {
+      if (før) Object.defineProperty(HTMLElement.prototype, "offsetHeight", før);
+    }
+  });
+
+  it("V2: resultatlista og linjene har ingen bakgrunn, ramme eller avrunding (presisering: «Ingen egne bokser, brikker eller bakgrunner»)", async () => {
+    await vis(strukturert());
+    const resultat = screen.getByTestId("testpanel-sjekk-resultat");
+    const elementer = [resultat, ...within(resultat).getAllByRole("listitem"), ...Array.from(resultat.querySelectorAll<HTMLElement>("li *"))];
+    expect(elementer.length).toBeGreaterThan(2);
+    for (const el of elementer) {
+      const forbudt = el.className
+        .toString()
+        .split(/\s+/)
+        .filter((k) => /^(bg-|border|rounded)/.test(k));
+      expect(forbudt).toEqual([]);
+    }
+    for (const id of ["testpanel-sjekk-hensikt"]) {
+      expect(screen.getByTestId(id).className.split(/\s+/).filter((k: string) => /^(bg-|border|rounded)/.test(k))).toEqual([]);
+    }
   });
 });
