@@ -389,7 +389,8 @@ describe("Oppsett «Linjer» (C, ordre 2026-12-12) — begge mottakere", () => {
     velgMal("Linjer ekstern pdf");
     await waitFor(() => expect(h.state.pdfInput).toHaveLength(1));
     const inn = h.state.pdfInput[0] as Record<string, unknown>;
-    expect(inn).toMatchObject({ mottaker: "ekstern", oppsett: "linjer", ansattVisning: "nummer", linjerTekster: expect.any(Object) });
+    // RETUR 1 V4: uten posterTekster bygger api ikke linjene (kunden får stille gamle Detaljer).
+    expect(inn).toMatchObject({ mottaker: "ekstern", oppsett: "linjer", ansattVisning: "nummer", linjerTekster: expect.any(Object), posterTekster: expect.any(Object) });
     expect(inn).not.toHaveProperty("fakturaTekster");
   });
 

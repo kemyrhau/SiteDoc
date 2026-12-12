@@ -378,4 +378,42 @@ describe("Oppsett «Linjer» (C, ordre 2026-12-12) — PDF for begge mottakere",
     expect(data.ansatte.map((a) => a.navn)).toEqual(["LArbeider 1"]);
     expect(fangetHtml.at(-1)!).not.toContain(">Arbeider<");
   });
+  it("🔴 RETUR 1 V2: kunden med krysset — ingen statuskolonne og ingen statusmerke (status er intern)", async () => {
+    fanget.length = 0;
+    fangetHtml.length = 0;
+    await rapport().pdfEksport(
+      pdfInput({ mottaker: "ekstern", oppsett: "linjer", kolonner: ["dato", "ansatt", "betegnelse", "timer"], posterTekster, linjerTekster, taMedUattesterte: true }) as never,
+    );
+    const p = fanget.at(-1)!.poster!;
+    // Krysset virker ikke for kunden: bare attesterte linjer (D1 timer + maskin, D3 timer), D2 er ute.
+    const linjer = p.rader.filter((r): r is Extract<typeof r, { celler: string[] }> => r.art === "post" || r.art === "under");
+    expect(linjer).toHaveLength(3);
+    expect(linjer.some((r) => r.celler[0] === D2)).toBe(false);
+    expect(p.statusOverskrift).toBeUndefined();
+    expect(p.rader.some((r) => "status" in r && r.status)).toBe(false);
+    expect(detaljer(fangetHtml.at(-1)!)).not.toContain("kolStatus");
+  });
+
+  it("kontroll V2: intern med krysset har statuskolonnen", async () => {
+    fanget.length = 0;
+    await rapport().pdfEksport(
+      pdfInput({ mottaker: "intern", oppsett: "linjer", kolonner: ["dato", "timer"], posterTekster, linjerTekster, taMedUattesterte: true }) as never,
+    );
+    expect(fanget.at(-1)!.poster!.statusOverskrift).toBe("kolStatus");
+  });
+
+  it("🔴 RETUR 1 V3: intern med «Arbeider n» i malen — navnet står i linjene og sammendraget (B128 gjelder bare kunden)", async () => {
+    fanget.length = 0;
+    fangetHtml.length = 0;
+    await rapport().pdfEksport(
+      pdfInput({ mottaker: "intern", oppsett: "linjer", ansattVisning: "nummer", kolonner: ["dato", "ansatt", "timer"], posterTekster, linjerTekster }) as never,
+    );
+    const data = fanget.at(-1)!;
+    const linjer = data.poster!.rader.filter((r): r is Extract<typeof r, { celler: string[] }> => r.art === "post" || r.art === "under");
+    const ansatte = linjer.map((r) => r.celler[1]).filter((c) => c !== "");
+    expect(ansatte.length).toBeGreaterThan(0);
+    expect(ansatte.every((c) => c === "Arbeider")).toBe(true);
+    expect(data.ansatte.map((a) => a.navn)).toEqual(["Arbeider"]);
+    expect(fangetHtml.at(-1)!).not.toContain("LArbeider");
+  });
 });

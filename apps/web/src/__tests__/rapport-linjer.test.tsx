@@ -76,3 +76,31 @@ describe("Oppsett «Linjer» — skjermen", () => {
     expect(container.querySelector("[data-kategorisum]")).toBeNull();
   });
 });
+
+describe("RETUR 1 V5 — «Arbeider n» bare for kunden", () => {
+  const medNummer = (mottaker: "intern" | "ekstern") =>
+    render(
+      <TimerRapportDetaljer
+        detalj={detalj}
+        isLoading={false}
+        valgteRadTyper={["timer", "maskin"]}
+        mottaker={mottaker}
+        gruppering="ingen"
+        valgteKolonner={["dato", "ansatt", "timer"]}
+        oppsett="linjer"
+        ansattSomNummer
+      />,
+    );
+
+  it("🔴 intern med ansattSomNummer og Linjer: navnet står, ikke «Arbeider n»", () => {
+    const tekst = medNummer("intern").container.textContent ?? "";
+    expect(tekst).toContain("Ola");
+    expect(tekst).not.toContain("firma.timer.rapport.faktura.arbeider");
+  });
+
+  it("kontroll: kunden får «Arbeider n», ikke navnet", () => {
+    const tekst = medNummer("ekstern").container.textContent ?? "";
+    expect(tekst).toContain("firma.timer.rapport.faktura.arbeider");
+    expect(tekst).not.toContain("Ola");
+  });
+});
