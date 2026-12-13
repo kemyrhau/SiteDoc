@@ -949,8 +949,12 @@ describe("RETUR runde 63 — periode uten timer: knappen er aktiv og sier hvorfo
 });
 
 describe("Filter fra lenken (Kenneth 2026-12-13 «Ja, bestill»)", () => {
-  const sisteRapportInput = () =>
-    h.state.queryInput.filter((q) => q.navn === "timer.rapport.firmaPeriodeRapport").at(-1)!.input as Record<string, unknown>;
+  const sisteRapportInput = () => {
+    // Skjermens spørring: hver visning spør firmaPeriodeRapport fire ganger (skjerm, statuskort og kundens
+    // to), så skjermens er den første av de fire siste. Den siste har alltid taMedUattesterte: true.
+    const r = h.state.queryInput.filter((q) => q.navn === "timer.rapport.firmaPeriodeRapport");
+    return r[r.length - 4]!.input as Record<string, unknown>;
+  };
   const PERIODE = "fra=2026-11-01&til=2026-11-30";
 
   it("🔴 siden åpner med fra, til, uattesterte, prosjekt og ansatt fra adressen", () => {
@@ -1035,8 +1039,12 @@ describe("«Denne måneden» = 01. til i dag (Kenneth 2026-12-13 «denne månede
 
 describe("Runde 67: siden følger adressen når den endres utenfra", () => {
   const datoer = (c: HTMLElement) => (Array.from(c.querySelectorAll('input[type="date"]')) as HTMLInputElement[]).map((d) => d.value);
-  const rapportInput = () =>
-    h.state.queryInput.filter((q) => q.navn === "timer.rapport.firmaPeriodeRapport").at(-1)!.input as Record<string, unknown>;
+  const rapportInput = () => {
+    // Skjermens spørring: hver visning spør firmaPeriodeRapport fire ganger (skjerm, statuskort og kundens
+    // to), så skjermens er den første av de fire siste. Den siste har alltid taMedUattesterte: true.
+    const r = h.state.queryInput.filter((q) => q.navn === "timer.rapport.firmaPeriodeRapport");
+    return r[r.length - 4]!.input as Record<string, unknown>;
+  };
 
   it("🔴 ny lenke mens siden står åpen (eller tilbake/fram) setter valgene fra adressen", () => {
     h.state.adresse = "fra=2026-11-01&til=2026-11-30";
@@ -1066,6 +1074,29 @@ describe("Runde 67: siden følger adressen når den endres utenfra", () => {
     rerender(<TimerRapportSide />);
     expect(datoer(container)[0]).toBe("2026-01-03");
     expect(h.nav.replace.mock.calls.length).toBe(kall);
+  });
+
+  it("🔴 GATE D V1: A → B → tilbake til A gir valgene fra A igjen", () => {
+    const A = "fra=2026-11-01&til=2026-11-30";
+    const B = "fra=2026-10-01&til=2026-10-31&uattesterte=1";
+    h.state.adresse = A;
+    const { container, rerender } = render(<TimerRapportSide />);
+    h.state.adresse = B;
+    rerender(<TimerRapportSide />);
+    expect(datoer(container)).toEqual(["2026-10-01", "2026-10-31"]);
+    h.state.adresse = A;
+    rerender(<TimerRapportSide />);
+    expect(datoer(container)).toEqual(["2026-11-01", "2026-11-30"]);
+    expect(rapportInput()).toMatchObject({ fra: "2026-11-01", til: "2026-11-30", taMedUattesterte: false });
+  });
+
+  it("🔴 GATE D V2: ny adresse med ansatt mens siden står åpen gir ansattId i spørringen", () => {
+    h.state.ansattListe = [{ id: "a1", name: "Kari" }];
+    const { rerender } = render(<TimerRapportSide />);
+    expect(rapportInput().ansattId).toBeUndefined();
+    h.state.adresse = "fra=2026-11-01&til=2026-11-30&ansatt=a1";
+    rerender(<TimerRapportSide />);
+    expect(rapportInput()).toMatchObject({ fra: "2026-11-01", ansattId: "a1" });
   });
 
   it("🔴 tilbake til adressen uten parametere gir standardperioden", () => {
