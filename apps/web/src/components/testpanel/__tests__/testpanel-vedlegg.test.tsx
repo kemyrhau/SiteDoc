@@ -35,7 +35,7 @@ const BILDER = [
 
 describe("VAKTTEST 2026-12-13 vedlegg — panelet", () => {
   let runde: Runde;
-  let opplast: { url: string; nr: unknown; fil: unknown }[];
+  let opplast: { url: string; nr: unknown; punkt: unknown; fil: unknown }[];
   let opplastSvar: () => Response;
 
   const lagRunde = (endre?: (r: Rå) => void): Runde => {
@@ -55,7 +55,7 @@ describe("VAKTTEST 2026-12-13 vedlegg — panelet", () => {
       vi.fn(async (url: string, init?: RequestInit) => {
         if (url === "/api/testpanel/vedlegg") {
           const f = init?.body as FormData;
-          opplast.push({ url, nr: f.get("nr"), fil: f.get("fil") });
+          opplast.push({ url, nr: f.get("nr"), punkt: f.get("punkt"), fil: f.get("fil") });
           return opplastSvar();
         }
         return new Response(JSON.stringify({ runde }));
@@ -106,6 +106,45 @@ describe("VAKTTEST 2026-12-13 vedlegg — panelet", () => {
     expect(opplast[0]!.fil).toBeInstanceOf(Blob);
     expect(inn.getAttribute("data-siste")).toBe("steg1-4.jpg");
     expect(inn.getAttribute("data-status")).toBe("ok");
+  });
+
+  it("mottaket: agenten oppgir steg og punkt (data-steg/data-punkt) — brukes framfor aktivt steg og fjernes etter opplasting", async () => {
+    // Runde 67: steg 1 aktivt, agenten kjører steg 3 → bildet skal til steg 3 punkt 2, ikke steg 1.
+    await renderPanel(<Testpanel />);
+    const inn = screen.getByLabelText("Testpanel: mottak for skjermbilder");
+    expect(inn.getAttribute("data-nr")).toBe("1");
+    inn.setAttribute("data-steg", "3");
+    inn.setAttribute("data-punkt", "2");
+    await lastOpp(new File([new Uint8Array([1])], "image.png"));
+    expect(opplast.map((o) => [o.nr, o.punkt])).toEqual([["3", "2"]]);
+    expect(inn.hasAttribute("data-steg")).toBe(false);
+    expect(inn.hasAttribute("data-punkt")).toBe(false);
+    expect(inn.getAttribute("data-status")).toBe("ok");
+    // Uten attributtene: aktivt steg, uten punkt — et gammelt nummer følger aldri med.
+    await lastOpp(new File([new Uint8Array([1])], "image.png"));
+    expect(opplast.map((o) => [o.nr, o.punkt])).toEqual([
+      ["3", "2"],
+      ["1", null],
+    ]);
+    // Bare steg oppgitt.
+    inn.setAttribute("data-steg", "2");
+    await lastOpp(new File([new Uint8Array([1])], "image.png"));
+    expect(opplast[2]!.nr).toBe("2");
+    expect(opplast[2]!.punkt).toBeNull();
+  });
+
+  it("mottaket: ugyldig data-steg eller data-punkt gir feil i data-status og ingen opplasting", async () => {
+    await renderPanel(<Testpanel />);
+    const inn = screen.getByLabelText("Testpanel: mottak for skjermbilder");
+    inn.setAttribute("data-steg", "to");
+    await lastOpp(new File([new Uint8Array([1])], "image.png"));
+    expect(inn.getAttribute("data-status")).toBe("feil: ugyldig data-steg «to»");
+    inn.setAttribute("data-steg", "2");
+    inn.setAttribute("data-punkt", "0");
+    await lastOpp(new File([new Uint8Array([1])], "image.png"));
+    expect(inn.getAttribute("data-status")).toBe("feil: ugyldig data-punkt «0»");
+    expect(inn.getAttribute("data-siste")).toBe("");
+    expect(opplast).toHaveLength(0);
   });
 
   it("mottaket: feil fra serveren står i data-status, og data-siste er tom", async () => {

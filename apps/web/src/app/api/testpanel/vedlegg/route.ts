@@ -34,7 +34,7 @@ export async function GET(request: Request) {
   }
 }
 
-/** Multipart `nr` + `fil` fra panelets mottak. Størrelse og type sjekkes i `lagreVedlegg`. Svarer `{ fil }` = navnet agenten fører i `bilder`. */
+/** Multipart `nr` + `fil` (+ valgfritt `punkt`) fra panelets mottak. Størrelse og type sjekkes i `lagreVedlegg`. Svarer `{ fil }` = navnet agenten fører i `bilder`. */
 export async function POST(request: Request) {
   if (!testpanelPå()) return ikkeFunnet();
   let form: FormData;
@@ -46,9 +46,15 @@ export async function POST(request: Request) {
   const nr = Number(form.get("nr"));
   const fil = form.get("fil");
   if (!Number.isInteger(nr) || nr <= 0) return NextResponse.json({ feil: "Ugyldig nr" }, { status: 400 });
+  // `punkt` er valgfritt (RETUR hull 2026-12-13): agenten oppgir punktet bildet hører til.
+  const punktFelt = form.get("punkt");
+  const punkt = punktFelt === null || punktFelt === "" ? undefined : Number(punktFelt);
+  if (punkt !== undefined && (!Number.isInteger(punkt) || punkt <= 0)) {
+    return NextResponse.json({ feil: "Ugyldig punkt" }, { status: 400 });
+  }
   if (!(fil instanceof Blob)) return NextResponse.json({ feil: "Mangler fil" }, { status: 400 });
   try {
-    const navn = await lagreVedlegg(nr, new Uint8Array(await fil.arrayBuffer()));
+    const navn = await lagreVedlegg(nr, new Uint8Array(await fil.arrayBuffer()), punkt);
     return NextResponse.json({ fil: navn });
   } catch (e) {
     return feilsvar(e);

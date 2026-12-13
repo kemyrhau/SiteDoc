@@ -155,10 +155,11 @@ function vedleggMappe(rundeFil: string): string {
 }
 
 /**
- * Lagrer et skjermbilde for steg `nr` i den aktive runden og gir navnet tilbake (`steg<nr>-<løpenr>.<ext>`).
- * Typen avgjøres av innholdet. Runde-fila røres ikke: agenten fører `{ fil, tekst }` i `gjennomgang[].bilder`.
+ * Lagrer et skjermbilde for steg `nr` (og punkt `punkt`, når oppgitt) i den aktive runden og gir navnet
+ * tilbake: `steg<nr>-<løpenr>.<ext>`, eller `steg<nr>-p<punkt>-<løpenr>.<ext>`. Typen avgjøres av innholdet.
+ * Runde-fila røres ikke: agenten fører `{ fil, tekst }` i `gjennomgang[].bilder`.
  */
-export async function lagreVedlegg(nr: number, data: Uint8Array): Promise<string> {
+export async function lagreVedlegg(nr: number, data: Uint8Array, punkt?: number): Promise<string> {
   const fil = await aktivFil();
   if (!fil) throw new TestpanelFeil("Ingen aktiv runde", 404);
   const runde = await lesRunde(fil);
@@ -169,7 +170,7 @@ export async function lagreVedlegg(nr: number, data: Uint8Array): Promise<string
   if (!ext) throw new TestpanelFeil("Bare PNG, JPEG eller WebP", 415);
   const dir = vedleggMappe(fil);
   await fs.mkdir(dir, { recursive: true });
-  const prefiks = `steg${nr}-`;
+  const prefiks = punkt ? `steg${nr}-p${punkt}-` : `steg${nr}-`;
   const brukt = (await fs.readdir(dir))
     .filter((n) => n.startsWith(prefiks))
     .map((n) => Number.parseInt(n.slice(prefiks.length), 10))

@@ -37,9 +37,10 @@ describe("VAKTTEST 2026-12-13 vedlegg — ruten", () => {
   });
 
   const rute = () => import("@/app/api/testpanel/vedlegg/route");
-  const send = async (nr: string | null, data: Uint8Array | null) => {
+  const send = async (nr: string | null, data: Uint8Array | null, punkt?: string) => {
     const form = new FormData();
     if (nr !== null) form.append("nr", nr);
+    if (punkt !== undefined) form.append("punkt", punkt);
     if (data) form.append("fil", new Blob([new Uint8Array(data)]), "skjermbilde.png");
     const { POST } = await rute();
     return POST(new Request("http://x/api/testpanel/vedlegg", { method: "POST", body: form }));
@@ -59,6 +60,17 @@ describe("VAKTTEST 2026-12-13 vedlegg — ruten", () => {
     expect(new Uint8Array(await readFile(path.join(mappe(), "steg1-2.jpg")))).toEqual(JPG);
     // Runde-fila røres ikke: agenten fører bildene selv.
     expect(await readFile(path.join(dir, "r66.json"), "utf8")).toBe(RÅ);
+  });
+
+  it("punkt oppgitt: navnet bærer steg og punkt, eget løpenummer pr. punkt; ugyldig punkt gir 400", async () => {
+    const navn = async (r: Response) => ((await r.json()) as { fil: string }).fil;
+    expect(await navn(await send("2", PNG, "3"))).toBe("steg2-p3-1.png");
+    expect(await navn(await send("2", JPG, "3"))).toBe("steg2-p3-2.jpg");
+    expect(await navn(await send("2", PNG, "1"))).toBe("steg2-p1-1.png");
+    expect(await navn(await send("2", PNG))).toBe("steg2-1.png");
+    for (const p of ["0", "x", "1.5", "-1"]) expect((await send("2", PNG, p)).status, p).toBe(400);
+    expect((await readdir(mappe())).sort()).toEqual(["steg2-1.png", "steg2-p1-1.png", "steg2-p3-1.png", "steg2-p3-2.jpg"]);
+    expect((await hent("steg2-p3-2.jpg")).status).toBe(200);
   });
 
   it("avviser alt som ikke er PNG/JPEG/WebP (svg med script, tekst), for stort, ukjent steg og feil skjema — og skriver ingenting", async () => {
