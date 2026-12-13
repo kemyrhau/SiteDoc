@@ -1,11 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { useSession } from "next-auth/react";
 import { ChevronDown, ChevronRight, Download, X } from "lucide-react";
 import { apnePdfFane, lastNedBase64, lukkPdfFane, visPdfIFane } from "@/lib/pdf-eksport-nedlasting";
 import { trpc } from "@/lib/trpc";
+import { gyldigValg, lesRapportFilter, skrivRapportFilter } from "@/lib/rapport-filter-url";
 import {
   ALLE_RADTYPER,
   byggDetaljRader,
@@ -330,7 +332,19 @@ function byggPdfTekster(
   };
 }
 
+/**
+ * `useSearchParams()` krever Suspense-boundary under `next build`-prerender (samme mønster som
+ * `firma/timer/oppsett/page.tsx`).
+ */
 export default function TimerRapportSide() {
+  return (
+    <Suspense fallback={null}>
+      <TimerRapportSideInnhold />
+    </Suspense>
+  );
+}
+
+function TimerRapportSideInnhold() {
   const { t } = useTranslation();
   const { data: session } = useSession();
   const { valgtFirma, kanAdministrereFirma } = useFirma();
@@ -344,10 +358,16 @@ export default function TimerRapportSide() {
   const utils = trpc.useUtils();
 
   const standardPeriode = useMemo(() => førsteOgSisteIMåneden(), []);
-  const [fra, setFra] = useState(standardPeriode.fra);
-  const [til, setTil] = useState(standardPeriode.til);
-  const [valgtProsjektId, setValgtProsjektId] = useState<string>("");
-  const [valgtAnsattId, setValgtAnsattId] = useState<string>("");
+  // Filter fra lenken (Kenneth 2026-12-13 «Ja, bestill»): fra, til, uattesterte, prosjekt og ansatt står ferdig
+  // valgt når siden åpner. Ugyldige verdier gir dagens standard; uten parametere som før.
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const [fraAdressen] = useState(() => lesRapportFilter(searchParams, standardPeriode));
+  const [fra, setFra] = useState(fraAdressen.fra);
+  const [til, setTil] = useState(fraAdressen.til);
+  const [valgtProsjektId, setValgtProsjektId] = useState<string>(fraAdressen.prosjekt);
+  const [valgtAnsattId, setValgtAnsattId] = useState<string>(fraAdressen.ansatt);
   const [sortKolonne, setSortKolonne] = useState<SortKolonne>("totalTimer");
   const [sortRetning, setSortRetning] = useState<SortRetning>("desc");
   const [ekspandertUserId, setEkspandertUserId] = useState<string | null>(null);
@@ -375,7 +395,7 @@ export default function TimerRapportSide() {
   // rader). Delt av eksportmenyen og mal-redigereren; lagres i malen (config v4).
   // Filter på siden (Kenneth 2026-12-10): av = skjermen og eksporten viser bare attesterte rader.
   // Huskes ikke, som de andre filtrene (Fra, Til, Prosjekt, Ansatt).
-  const [taMedUattesterte, setTaMedUattesterte] = useState(false);
+  const [taMedUattesterte, setTaMedUattesterte] = useState(fraAdressen.uattesterte);
   // B127/B128: fakturagrunnlagets oppsett og visningen av ansatt (malens config v5).
   const [oppsett, setOppsett] = useState<FakturaOppsett>("poster");
   const [ansattVisning, setAnsattVisning] = useState<"navn" | "nummer">("navn");
@@ -402,6 +422,28 @@ export default function TimerRapportSide() {
     { organizationId: orgId! },
     { enabled: !!orgId && harTimer },
   );
+
+  // Prosjekt/ansatt fra lenken som ikke finnes i firmaets lister → «Alle». Serveren sjekker firma-grensen uansett.
+  useEffect(() => {
+    const g = gyldigValg(valgtProsjektId, prosjekter);
+    if (g !== valgtProsjektId) setValgtProsjektId(g);
+  }, [prosjekter, valgtProsjektId]);
+  useEffect(() => {
+    const g = gyldigValg(valgtAnsattId, ansatte);
+    if (g !== valgtAnsattId) setValgtAnsattId(g);
+  }, [ansatte, valgtAnsattId]);
+
+  // Adressen følger filteret, uten ny historikk; bare verdier som avviker fra standard skrives.
+  useEffect(() => {
+    const ny = skrivRapportFilter(
+      { fra, til, uattesterte: taMedUattesterte, prosjekt: valgtProsjektId, ansatt: valgtAnsattId },
+      standardPeriode,
+    );
+    if (ny === (searchParams?.toString() ?? "")) return;
+    router.replace(ny ? `${pathname}?${ny}` : pathname, { scroll: false });
+    // searchParams/router/pathname er med vilje utelatt: adressen skrives bare når filteret endres.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fra, til, taMedUattesterte, valgtProsjektId, valgtAnsattId, standardPeriode]);
   const { data: rapport, isLoading } = trpc.timer.rapport.firmaPeriodeRapport.useQuery(
     {
       organizationId: orgId!,
@@ -995,6 +1037,9 @@ export default function TimerRapportSide() {
                     valg: t("firma.timer.rapport.oppsett.ansattSomNummer"),
                     detaljer: t("timer.eksport.ark.detaljer"),
                   })}
+                </p>
+                <p className="mt-2" data-hjelp="delLenke">
+                  {t("firma.timer.rapport.hjelp.delLenke")}
                 </p>
               </HjelpFane>
             </HjelpKnapp>

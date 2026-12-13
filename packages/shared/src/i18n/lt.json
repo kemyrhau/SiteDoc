@@ -2777,6 +2777,7 @@
   "firma.timer.rapport.hjelp.tittel": "Eksportuoti",
   "firma.timer.rapport.hjelp.oppsett": "Pasirinkite, kaip abiejų gavėjų valandos bus rodomos ataskaitoje, ekrane ir faile. «{{poster}}» nurodo vieną eilutę vienam darbuotojui, dienai ir darbui: valandos ir išmokos susumuojamos pagal darbo užmokesčio rūšį ir rūšį, o kiekviena mašina yra žemiau esančioje eilutėje be datos. Gavėjo „{{ekstern}}“, „{{detteFaktureres}}“ viršuje rodoma bendra atlyginimo rūšis, mašina, pašalpa ir išlaidos. «{{linjer}}» nurodo vieną eilutę laiko juostai, mašinai, pašalpai ir išlaidoms. Data ir darbuotojas rodomi tik pirmoje kiekvieno darbo eilutėje, o bendra suma pagal kategoriją yra apačioje. Jei stulpeliuose nepasirinkta „Kelionė“, kelionės žemiau slenksčio įtraukiamos į valandinio atlyginimo eilutę tame pačiame darbe. „{{dagbilag}}“ pasirodys vėliau.",
   "firma.timer.rapport.hjelp.ansattSomNummer": "«{{valg}}»: kiekvienas darbuotojas ataskaitoje gauna fiksuotą numerį, o ne vardą, taip pat ir lape «{{detaljer}}». Pasirinkimas išsaugomas eksporto šablone.",
+  "firma.timer.rapport.hjelp.delLenke": "Adresas naršyklėje rodo laikotarpį ir filtrus, todėl galite jį nukopijuoti ir bendrinti būtent tai, kas rodoma.",
   "firma.timer.rapport.eksport.feil": "Eksportuoti nepavyko",
   "faggrupper.nyDokumentflyt": "Naujas dokumentų srautas",
   "faggrupper.nyFaggruppe": "Naujas rangovas",

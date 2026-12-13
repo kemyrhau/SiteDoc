@@ -2777,6 +2777,7 @@
   "firma.timer.rapport.hjelp.tittel": "Eksporto",
   "firma.timer.rapport.hjelp.oppsett": "Zgjidhni se si shfaqen orët në raport, në ekran dhe në skedar, për të dy marrësit. «{{poster}}» jep një rresht për punëtor, ditë dhe punë: orët dhe shtesat mblidhen për llojin dhe llojin e pagës, dhe secila makinë është në një rresht më poshtë, pa datë. Për marrësin «{{ekstern}}», «{{detteFaktureres}}» në krye tregon totalin për lloj pagash, makinë, kompensim dhe shpenzim. «{{linjer}}» jep një rresht për linjë kohore, makinë, kompensim dhe shpenzim. Data dhe punëtori tregohen vetëm në rreshtin e parë të çdo pune dhe totali për kategori është në fund. Nëse \"Udhëtimi\" nuk zgjidhet në kolona, ​​udhëtimi nën pragun i shtohet linjës së pagës për orë në të njëjtën punë. «{{dagbilag}}» vjen më vonë.",
   "firma.timer.rapport.hjelp.ansattSomNummer": "«{{valg}}»: çdo punonjës merr një numër fiks përgjatë raportit në vend të emrit, gjithashtu në fletën «{{detaljer}}». Zgjedhja ruhet në shabllonin e eksportit.",
+  "firma.timer.rapport.hjelp.delLenke": "Adresa në shfletues tregon periudhën dhe filtrat, kështu që ju mund ta kopjoni atë dhe të ndani saktësisht atë që shfaqet.",
   "firma.timer.rapport.eksport.feil": "Eksporti dështoi",
   "faggrupper.nyDokumentflyt": "Rrjedha e re e dokumenteve",
   "faggrupper.nyFaggruppe": "Grupi i ri tregtar",

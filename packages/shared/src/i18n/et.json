@@ -2777,6 +2777,7 @@
   "firma.timer.rapport.hjelp.tittel": "Ekspordi",
   "firma.timer.rapport.hjelp.oppsett": "Valige, kuidas mõlema adressaadi tunnid aruandes, ekraanil ja failis kuvatakse. «{{poster}}» annab ühe rea töötaja, päeva ja töö kohta: tunnid ja hüvitised liidetakse palgaliigi ja -liigi kaupa ning iga masin on alloleval real ilma kuupäevata. Saaja «{{ekstern}}» puhul näitab ülaosas olev «{{detteFaktureres}}» kogusummat palgaliigi, masina, hüvitise ja kulu kohta. «{{linjer}}» annab ühe rea ajarea, masina, toetuse ja kulu kohta. Kuupäev ja töötaja kuvatakse ainult iga töö esimesel real ning kategooriate kogusumma on allosas. Kui veergudes pole valitud «Reisi», lisatakse samal töökohal tunnipalga reale lävendi alla sõitmine. «{{dagbilag}}» tuleb hiljem.",
   "firma.timer.rapport.hjelp.ansattSomNummer": "«{{valg}}»: iga töötaja saab kogu aruandes kindla numbri nime asemel, ka lehel «{{detaljer}}». Valik salvestatakse ekspordimalli.",
+  "firma.timer.rapport.hjelp.delLenke": "Aadress brauseris näitab perioodi ja filtreid, nii et saate selle kopeerida ja jagada täpselt seda, mida kuvatakse.",
   "firma.timer.rapport.eksport.feil": "Eksport ebaõnnestus",
   "faggrupper.nyDokumentflyt": "Uus dokumendivoog",
   "faggrupper.nyFaggruppe": "Uus töövõtja",

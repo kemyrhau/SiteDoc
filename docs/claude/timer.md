@@ -3566,6 +3566,13 @@ model TimerRapportKonfig {
 
 **Lokasjon:** `apps/web/src/app/dashbord/firma/timer/rapport/page.tsx` (firma-kontekst). Utledbart: `find apps/web/src/app -path "*timer*rapport*" -name page.tsx`.
 
+🟡 **Filter fra lenken (Kenneth 2026-12-13 «Ja, bestill», branch `feat/rapport-filter-url`, ikke merget).** Rapportsiden leser `fra`/`til` (`YYYY-MM-DD`), `uattesterte=1`, `prosjekt` og `ansatt` fra adressen (`lesRapportFilter`, `apps/web/src/lib/rapport-filter-url.ts`).
+- Perioden tas bare inn som et gyldig par (ekte datoer, til ≥ fra); ellers gjelder standardperioden.
+- Prosjekt og ansatt som ikke finnes i firmaets lister (`hentFirmaProsjekterMedTimer`/`hentFirmaAnsatteMedTimer`), blir «Alle» (`gyldigValg`). Firma-grensen sjekkes i `firmaPeriodeRapport` som før.
+- Ved hver filterendring skriver siden adressen med `router.replace` (ingen ny historikk). Bare verdier som avviker fra standard skrives (`skrivRapportFilter`), så siden uten parametere er som før.
+- Siden er pakket i `<Suspense>` fordi `useSearchParams` krever det under `next build`. Hjelpefanen har `firma.timer.rapport.hjelp.delLenke`.
+- Fasit: `rapport-filter-url.test.ts`, `rapport-eksportmeny.test.tsx` («Filter fra lenken»).
+
 **Mønster:** Én dedikert rapport-side (ikke modal). Filter-panel + forhåndsvisning som faktisk HTML-rendering. Brukeren ser hva som genereres FØR de bestiller PDF.
 
 **Async-jobb + historikk + e-post:** Utsettes til Fase 3.5. For Fase 3 antas datavolum moderat — synkron generering er tilstrekkelig.

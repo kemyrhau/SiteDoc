@@ -2777,6 +2777,7 @@
   "firma.timer.rapport.hjelp.tittel": "Export",
   "firma.timer.rapport.hjelp.oppsett": "Alegeți cum apar orele în raport, pe ecran și în fișier, pentru ambii destinatari. „{{poster}}” oferă o linie per lucrător, zi și loc de muncă: orele și indemnizațiile sunt totalizate pe tip și tip de salariu, iar fiecare mașină este pe o linie de mai jos, fără dată. Pentru destinatarul „{{ekstern}}”, „{{detteFaktureres}}” în partea de sus arată totalul pe tip de salariu, aparat, indemnizație și cheltuială. «{{linjer}}» oferă o linie pe linie de timp, mașină, alocație și cheltuială. Data și lucrătorul sunt afișate numai pe prima linie a fiecărui loc de muncă, iar totalul pe categorie este în partea de jos. Dacă „Călătorii” nu este selectat în coloane, călătoriile sub pragul sunt adăugate la linia de salariu orar în același loc de muncă. „{{dagbilag}}” vine mai târziu.",
   "firma.timer.rapport.hjelp.ansattSomNummer": "«{{valg}}»: fiecare angajat primește un număr fix pe tot parcursul raportului în loc de nume, tot în foaia «{{detaljer}}». Alegerea este salvată în șablonul de export.",
+  "firma.timer.rapport.hjelp.delLenke": "Adresa din browser arată perioada și filtrele, astfel încât să o puteți copia și să distribuiți exact ceea ce este afișat.",
   "firma.timer.rapport.eksport.feil": "Exportul nu a reușit",
   "faggrupper.nyDokumentflyt": "Flux nou de documente",
   "faggrupper.nyFaggruppe": "Antreprenor nou",

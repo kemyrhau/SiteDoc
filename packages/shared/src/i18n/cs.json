@@ -2777,6 +2777,7 @@
   "firma.timer.rapport.hjelp.tittel": "Vývozní",
   "firma.timer.rapport.hjelp.oppsett": "Vyberte, jak se hodiny zobrazí ve zprávě, na obrazovce a v souboru pro oba příjemce. «{{poster}}» uvádí jeden řádek na pracovníka, den a práci: hodiny a příspěvky jsou sečteny podle druhu a typu mzdy a každý stroj je na řádku níže, bez data. Pro příjemce «{{ekstern}}», «{{detteFaktureres}}» nahoře ukazuje součet za mzdový druh, stroj, příspěvek a výdaj. «{{linjer}}» uvádí jeden řádek na časovou osu, stroj, příspěvek a náklady. Datum a pracovník jsou zobrazeny pouze na prvním řádku každé zakázky a součet za kategorii je dole. Není-li ve sloupcích zvoleno «Cestování», je do řádku hodinové mzdy ve stejné zakázce přidáno cestování pod prahovou hodnotu. «{{dagbilag}}» přijde později.",
   "firma.timer.rapport.hjelp.ansattSomNummer": "«{{valg}}»: každý zaměstnanec dostane v přehledu pevné číslo místo jména, také v listu «{{detaljer}}». Volba se uloží do šablony exportu.",
+  "firma.timer.rapport.hjelp.delLenke": "Adresa v prohlížeči zobrazuje období a filtry, takže ji můžete zkopírovat a sdílet přesně to, co je zobrazeno.",
   "firma.timer.rapport.eksport.feil": "Export se nezdařil",
   "faggrupper.nyDokumentflyt": "Nový tok dokumentů",
   "faggrupper.nyFaggruppe": "Nový dodavatel",

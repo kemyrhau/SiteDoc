@@ -2777,6 +2777,7 @@
   "firma.timer.rapport.hjelp.tittel": "Eksport",
   "firma.timer.rapport.hjelp.oppsett": "Wybierz sposób wyświetlania godzin w raporcie, na ekranie i w pliku dla obu odbiorców. «{{poster}}» zawiera jedną linię na pracownika, dzień i stanowisko: godziny i dodatki są sumowane według rodzaju i rodzaju wynagrodzenia, a każda maszyna znajduje się w wierszu poniżej, bez daty. Dla odbiorcy «{{ekstern}}», «{{detteFaktureres}}» u góry pokazuje sumę według rodzaju wynagrodzenia, maszyny, dodatku i wydatku. «{{linjer}}» podaje jedną linię na oś czasu, maszynę, dodatek i wydatek. Data i pracownik są wyświetlane tylko w pierwszym wierszu każdego stanowiska, a suma według kategorii znajduje się na dole. Jeśli w kolumnach nie wybrano opcji „Podróż”, podróże poniżej progu są dodawane do linii stawki godzinowej na tej samej pracy. «{{dagbilag}}» pojawi się później.",
   "firma.timer.rapport.hjelp.ansattSomNummer": "«{{valg}}»: każdy pracownik otrzymuje w raporcie stały numer zamiast nazwiska, także w arkuszu «{{detaljer}}». Wybór zostaje zapisany w szablonie eksportu.",
+  "firma.timer.rapport.hjelp.delLenke": "Adres w przeglądarce pokazuje okres i filtry, więc możesz go skopiować i udostępnić dokładnie to, co jest wyświetlane.",
   "firma.timer.rapport.eksport.feil": "Eksport nie powiódł się",
   "faggrupper.nyDokumentflyt": "Nowy obieg dokumentów",
   "faggrupper.nyFaggruppe": "Nowy wykonawca",
