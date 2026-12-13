@@ -425,6 +425,27 @@ describe("VAKTTEST 2026-12-13 gjennomgang — panelet", () => {
       expect(await høyde(226)).toBe(grunn + 100);
       const tak = Math.max(HØYDE_ÅPEN, Math.round(window.innerHeight * 0.5));
       expect(await høyde(5000)).toBe(grunn - HØYDE_ÅPEN + tak);
+
+      // Kontrollør RETUR 1 (J10): ny måling etter at panelet har vokst — beholderen har da fått tillegget,
+      // og høyden skal stå (ellers krymper panelet når man blar fra ett langt punkt til et annet).
+      const kall: (() => void)[] = [];
+      vi.stubGlobal(
+        "ResizeObserver",
+        class {
+          constructor(cb: () => void) {
+            kall.push(cb);
+          }
+          observe() {}
+          disconnect() {}
+        },
+      );
+      expect(await høyde(226)).toBe(grunn + 100);
+      expect(kall.length).toBeGreaterThan(0);
+      mål.beholder = 150 + 100;
+      await act(async () => {
+        for (const cb of kall) cb();
+      });
+      expect(Number(document.documentElement.style.getPropertyValue("--testpanel-h").replace("px", ""))).toBe(grunn + 100);
     } finally {
       if (off) Object.defineProperty(HTMLElement.prototype, "offsetHeight", off);
       if (cli) Object.defineProperty(Element.prototype, "clientHeight", cli);
