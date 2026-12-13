@@ -32,9 +32,10 @@ function Del({ tittel }: { tittel: string }) {
 /**
  * Ett punkt, likt i resymé og punktvisning (ordre 2026-12-13, Kenneth: «jeg ønsker testinformasjonen sammen
  * med lenken, slik at jeg kan lese hva agenten gjør og sjekke siden at den er visuelt bra»). Rekkefølge:
- * hensikt (sort) · «Hva agenten gjorde» (nummerert) · «Forventet → Fikk» (ok blått med grønn ✓, avvik rødt
- * med ✗, som «Sjekk nå») · testdata · «Åpne siden» nederst. Lenken er grå mens agenten kjører i fanen, som
- * «Åpne stegets startside». `stor` = punktvisningen (samme størrelse som «Sjekk nå»), ellers resymé.
+ * hensikt (sort) · «Før: … → Nå: …» (Kenneth 2026-12-13) · «Hva agenten gjorde» (nummerert) ·
+ * «Forventet → Fikk» (ok blått med grønn ✓, avvik rødt med ✗, som «Sjekk nå») · testdata · «Åpne siden»
+ * nederst. Lenken er grå mens agenten kjører i fanen, som «Åpne stegets startside». `stor` = punktvisningen
+ * (samme størrelse som «Sjekk nå»), ellers resymé.
  */
 function PunktInnhold({
   p,
@@ -56,6 +57,12 @@ function PunktInnhold({
       >
         {p.hensikt}
       </div>
+      {p.forNaa && (
+        <div data-testid="testpanel-gj-for-naa" className={`break-words text-gray-800 ${str}`}>
+          <span className="font-semibold">Før:</span> {p.forNaa.for} →{" "}
+          <span className="font-semibold">Nå:</span> {p.forNaa.naa}
+        </div>
+      )}
       {gjort.length > 0 && (
         <div data-testid="testpanel-gj-gjort">
           <Del tittel="Hva agenten gjorde" />

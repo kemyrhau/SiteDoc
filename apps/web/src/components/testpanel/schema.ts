@@ -82,6 +82,11 @@ export const gjennomgangSchema = z.object({
    * løst som `url`: feil type gir ingen liste, ikke tomt panel. Tomme linjer filtreres i visningen.
    */
   gjort: z.array(z.string()).optional().catch(undefined),
+  /**
+   * Hva brukeren så før endringen og ser nå (Kenneth 2026-12-13: «ok, selve testpanelet er nå fungerende. men
+   * ditt forslag, før og nå vil bli en forbedring»). Leses løst som `gjort`: feil form gir ingen linje.
+   */
+  forNaa: z.object({ for: z.string().min(1), naa: z.string().min(1) }).optional().catch(undefined),
 });
 export type GjennomgangPunkt = z.infer<typeof gjennomgangSchema>;
 
