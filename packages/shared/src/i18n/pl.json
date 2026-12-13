@@ -2770,6 +2770,7 @@
   "firma.timer.rapport.hjelp.tittel": "Eksport",
   "firma.timer.rapport.hjelp.oppsett": "Układ dotyczy szablonów eksportu z odbiorcą «{{ekstern}}», czyli podstawą faktury. «{{poster}}» zawiera jeden wpis na pracownika, dzień i stanowisko. Rodzaje wynagrodzeń, dodatki i wydatki znajdują się w pierwszym wierszu, a każda maszyna znajduje się w wierszu poniżej, bez daty. U góry «{{detteFaktureres}}» pokazuje sumę według rodzaju wynagrodzenia, maszyny, dodatków i wydatków. Dwie oferty pracy tego samego dnia stają się dwoma wpisami. «{{dagbilag}}» i «{{linjer}}» pojawią się później.",
   "firma.timer.rapport.hjelp.ansattSomNummer": "«{{valg}}»: każdy pracownik otrzymuje w raporcie stały numer zamiast nazwiska, także w arkuszu «{{detaljer}}». Wybór zostaje zapisany w szablonie eksportu.",
+  "firma.timer.rapport.hjelp.delLenke": "Adres w przeglądarce pokazuje okres i filtry, więc możesz go skopiować i udostępnić dokładnie to, co jest wyświetlane.",
   "firma.timer.rapport.eksport.feil": "Eksport nie powiódł się",
   "faggrupper.nyDokumentflyt": "Nowy obieg dokumentów",
   "faggrupper.nyFaggruppe": "Nowy wykonawca",

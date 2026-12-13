@@ -38,7 +38,12 @@ const h = vi.hoisted(() => {
     rapportLaster: false,
     /** RETUR runde 63: perioden har ingen timer i det hele tatt (alle firmaPeriodeRapport-spørringer tomme). */
     periodeUtenTimer: false,
+    /** Filter fra lenken (2026-12-13): sidens adresse (query uten «?») og firmaets lister. */
+    adresse: "",
+    prosjektListe: [] as Array<{ id: string; name: string }>,
+    ansattListe: [] as Array<{ id: string; name: string }>,
   };
+  const nav = { replace: vi.fn((_url: string, _opts?: unknown) => {}) };
   const fetchers: Record<string, (input: unknown) => Promise<unknown>> = {
     "timer.rapport.detaljEksport": async (input) => { state.detaljFetch.push(input); return state.detaljSvar; },
     "timer.rapport.firmaPeriodeRapport": async (input) => { state.rapportFetch.push(input); return rapport; },
@@ -58,8 +63,8 @@ const h = vi.hoisted(() => {
             "timer.rapport.firmaPeriodeRapport": rapport,
             "timer.rapport.detaljEksport": state.skjermDetalj,
             "timer.eksportOppsett.list": state.maler,
-            "timer.rapport.hentFirmaProsjekterMedTimer": [],
-            "timer.rapport.hentFirmaAnsatteMedTimer": [],
+            "timer.rapport.hentFirmaProsjekterMedTimer": state.prosjektListe,
+            "timer.rapport.hentFirmaAnsatteMedTimer": state.ansattListe,
           };
           return (input: unknown) => {
             state.queryInput.push({ navn, input });
@@ -103,10 +108,15 @@ const h = vi.hoisted(() => {
     }),
     vis: vi.fn((_f: unknown, _b64: string) => {}),
   };
-  return { trpc: lag([]), state, tomDetalj, eksport, fane };
+  return { trpc: lag([]), state, tomDetalj, eksport, fane, nav };
 });
 
 vi.mock("@/lib/trpc", () => ({ trpc: h.trpc }));
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(h.state.adresse),
+  useRouter: () => ({ replace: h.nav.replace, push: vi.fn() }),
+  usePathname: () => "/dashbord/firma/timer/rapport",
+}));
 // RETUR 3 V1: detaljtabellen virtualiseres; jsdom har ingen høyde, så alle rader rendres.
 vi.mock("@tanstack/react-virtual", () => ({
   useVirtualizer: ({ count }: { count: number }) => ({
@@ -184,6 +194,10 @@ const åpneMenyIgjen = async () => {
 };
 
 beforeEach(() => {
+  h.state.adresse = "";
+  h.state.prosjektListe = [];
+  h.state.ansattListe = [];
+  h.nav.replace.mockClear();
   h.state.detaljFetch.length = 0;
   h.state.detaljSvar = h.tomDetalj;
   h.state.pdfSvar = { tomtUtvalg: true };
@@ -819,5 +833,67 @@ describe("RETUR runde 63 — periode uten timer: knappen er aktiv og sier hvorfo
     velgMal(mal);
     await waitFor(() => expect(eksportInfo()).toBe("ingenTimer"));
     ingentingSendt();
+  });
+});
+
+describe("Filter fra lenken (Kenneth 2026-12-13 «Ja, bestill»)", () => {
+  const sisteRapportInput = () =>
+    h.state.queryInput.filter((q) => q.navn === "timer.rapport.firmaPeriodeRapport").at(-1)!.input as Record<string, unknown>;
+  const PERIODE = "fra=2026-11-01&til=2026-11-30";
+
+  it("🔴 siden åpner med fra, til, uattesterte, prosjekt og ansatt fra adressen", () => {
+    h.state.adresse = `${PERIODE}&uattesterte=1&prosjekt=p1&ansatt=a1`;
+    h.state.prosjektListe = [{ id: "p1", name: "Prosjekt 1" }];
+    h.state.ansattListe = [{ id: "a1", name: "Kari" }];
+    const { container } = render(<TimerRapportSide />);
+    const datoer = Array.from(container.querySelectorAll('input[type="date"]')) as HTMLInputElement[];
+    expect(datoer.map((d) => d.value)).toEqual(["2026-11-01", "2026-11-30"]);
+    const i = sisteRapportInput();
+    expect(i).toMatchObject({ fra: "2026-11-01", til: "2026-11-30", prosjektId: "p1", ansattId: "a1", taMedUattesterte: true });
+    // Adressen er alt riktig: ingen omskriving.
+    expect(h.nav.replace).not.toHaveBeenCalled();
+  });
+
+  it("🔴 prosjekt/ansatt som ikke finnes i firmaets lister → «Alle», og adressen rettes", () => {
+    h.state.adresse = `${PERIODE}&prosjekt=fremmed&ansatt=fremmed`;
+    h.state.prosjektListe = [{ id: "p1", name: "Prosjekt 1" }];
+    h.state.ansattListe = [{ id: "a1", name: "Kari" }];
+    render(<TimerRapportSide />);
+    const i = sisteRapportInput();
+    expect(i.prosjektId).toBeUndefined();
+    expect(i.ansattId).toBeUndefined();
+    expect(h.nav.replace).toHaveBeenLastCalledWith(`/dashbord/firma/timer/rapport?${PERIODE}`, { scroll: false });
+  });
+
+  it("🔴 ugyldig periode → dagens standard", () => {
+    h.state.adresse = "fra=2020-05-30&til=2020-05-01";
+    render(<TimerRapportSide />);
+    const i = sisteRapportInput();
+    expect(i.fra).not.toBe("2020-05-30");
+    expect(i.til).not.toBe("2020-05-01");
+    expect(h.nav.replace).toHaveBeenLastCalledWith("/dashbord/firma/timer/rapport", { scroll: false });
+  });
+
+  it("🔴 hjelpefanen sier at adressen kan deles", () => {
+    render(<TimerRapportSide />);
+    fireEvent.click(screen.getByTitle("hjelp.tittel"));
+    expect(document.querySelector("[data-hjelp='delLenke']")?.textContent).toBe("firma.timer.rapport.hjelp.delLenke");
+  });
+
+  it("🔴 uten parametere: ingen omskriving av adressen", () => {
+    render(<TimerRapportSide />);
+    expect(h.nav.replace).not.toHaveBeenCalled();
+  });
+
+  it("🔴 endring av filteret oppdaterer adressen med replace (ingen ny historikk)", () => {
+    const { container } = render(<TimerRapportSide />);
+    const [fraInput] = Array.from(container.querySelectorAll('input[type="date"]')) as HTMLInputElement[];
+    fireEvent.change(fraInput!, { target: { value: "2026-01-02" } });
+    const url = h.nav.replace.mock.calls.at(-1)![0];
+    expect(url).toMatch(/^\/dashbord\/firma\/timer\/rapport\?fra=2026-01-02&til=\d{4}-\d{2}-\d{2}$/);
+    const kryss = container.querySelector('input[type="checkbox"][title="firma.timer.rapport.eksport.taMedUattesterteHint"]')
+      ?? (screen.getByText("firma.timer.rapport.eksport.taMedUattesterte").closest("label")!.querySelector("input") as HTMLInputElement);
+    fireEvent.click(kryss!);
+    expect(h.nav.replace.mock.calls.at(-1)![0]).toMatch(/&uattesterte=1$/);
   });
 });

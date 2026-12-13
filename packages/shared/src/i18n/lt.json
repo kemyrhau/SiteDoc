@@ -2770,6 +2770,7 @@
   "firma.timer.rapport.hjelp.tittel": "Eksportuoti",
   "firma.timer.rapport.hjelp.oppsett": "Išdėstymas taikomas eksporto šablonams su gavėju «{{ekstern}}», tai yra, sąskaitos faktūros pagrindu. „{{poster}}“ suteikia vieną įrašą vienam darbuotojui, dienai ir darbui. Darbo užmokesčio rūšys, pašalpos ir išlaidos yra pirmoje eilutėje, o kiekviena mašina yra eilutėje po ja be datos. Viršuje «{{detteFaktureres}}» rodo bendrą atlyginimo rūšį, mašiną, pašalpą ir išlaidas. Du darbai tą pačią dieną tampa dviem įrašais. «{{dagbilag}}» ir «{{linjer}}» pasirodys vėliau.",
   "firma.timer.rapport.hjelp.ansattSomNummer": "«{{valg}}»: kiekvienas darbuotojas ataskaitoje gauna fiksuotą numerį, o ne vardą, taip pat ir lape «{{detaljer}}». Pasirinkimas išsaugomas eksporto šablone.",
+  "firma.timer.rapport.hjelp.delLenke": "Adresas naršyklėje rodo laikotarpį ir filtrus, todėl galite jį nukopijuoti ir bendrinti būtent tai, kas rodoma.",
   "firma.timer.rapport.eksport.feil": "Eksportuoti nepavyko",
   "faggrupper.nyDokumentflyt": "Naujas dokumentų srautas",
   "faggrupper.nyFaggruppe": "Naujas rangovas",

@@ -2770,6 +2770,7 @@
   "firma.timer.rapport.hjelp.tittel": "Viedä",
   "firma.timer.rapport.hjelp.oppsett": "Asettelu koskee vientimalleja, joiden vastaanottaja on «{{ekstern}}» eli laskun peruste. «{{poster}}» antaa yhden merkinnän työntekijää, päivää ja työtä kohti. Palkkatyypit, korvaukset ja kulut ovat ensimmäisellä rivillä, ja jokainen kone on rivillä sen alapuolella ilman päivämäärää. Yläreunassa «{{detteFaktureres}}» näyttää kokonaissumman palkkalaji, kone-, lisä- ja kulukohtaisesti. Saman päivän kahdesta työstä tulee kaksi työpaikkaa. «{{dagbilag}}» ja «{{linjer}}» tulevat myöhemmin.",
   "firma.timer.rapport.hjelp.ansattSomNummer": "«{{valg}}»: jokainen työntekijä saa kiinteän numeron koko raporttiin nimen sijaan, myös «{{detaljer}}»-arkkiin. Valinta tallennetaan vientimalliin.",
+  "firma.timer.rapport.hjelp.delLenke": "Selaimen osoite näyttää ajanjakson ja suodattimet, joten voit kopioida sen ja jakaa juuri sen, mitä näkyy.",
   "firma.timer.rapport.eksport.feil": "Vienti epäonnistui",
   "faggrupper.nyDokumentflyt": "Uusi asiakirjakulku",
   "faggrupper.nyFaggruppe": "Uusi urakoitsija",

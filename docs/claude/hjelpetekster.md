@@ -437,6 +437,7 @@ Filter på rapportsiden, av som standard. Det styrer både skjermen og eksporten
 
 - **Oppsett** (`firma.timer.rapport.hjelp.oppsett`): «Oppsett gjelder utskriftsmaler med mottaker «Ekstern», altså fakturagrunnlaget. «Poster» gir én post pr. arbeider, dag og jobb. Lønnsart, tillegg og utlegg står på første linje, og hver maskin står på en linje under, uten dato. Øverst står «Dette faktureres» med summen pr. lønnsart, maskin, tillegg og utlegg. To jobber samme dag blir to poster. «Dagbilag» og «Linjer» kommer senere.»
 - **Arbeider-nummer** (`firma.timer.rapport.hjelp.ansattSomNummer`): ««Vis ansatt som Arbeider 1, 2 …»: hver ansatt får et fast nummer gjennom hele rapporten i stedet for navnet, også i arket «Detaljer». Valget lagres i utskriftsmalen.»
+- **Del adressen** (`firma.timer.rapport.hjelp.delLenke`): «Adressen i nettleseren viser periode og filter, så du kan kopiere den og dele akkurat det som vises.»
 - I mal-redigereren (mottaker «Ekstern»): knappene «Poster», «Dagbilag (kommer)», «Linjer (kommer)» (`firma.timer.rapport.oppsett.*`), en hint-linje under valget (`…oppsett.posterHint`: «Én post pr. arbeider, dag og jobb. Maskinene står som linjer under, uten dato.») og avkrysningen «Vis ansatt som Arbeider 1, 2 …».
 
 

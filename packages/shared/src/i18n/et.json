@@ -2770,6 +2770,7 @@
   "firma.timer.rapport.hjelp.tittel": "Ekspordi",
   "firma.timer.rapport.hjelp.oppsett": "Paigutus kehtib ekspordimallidele, mille adressaat on «{{ekstern}}», st arve alus. «{{poster}}» annab ühe sissekande töötaja, päeva ja töö kohta. Esimesel real on palgaliigid, toetused ja kulud ning selle all oleval real on iga masin ilma kuupäevata. Ülaosas «{{detteFaktureres}}» näitab kogusummat palgaliigi, masina, hüvitise ja kulu kohta. Kaks tööd samal päeval muutuvad kaheks kandeks. «{{dagbilag}}» ja «{{linjer}}» tulevad hiljem.",
   "firma.timer.rapport.hjelp.ansattSomNummer": "«{{valg}}»: iga töötaja saab kogu aruandes kindla numbri nime asemel, ka lehel «{{detaljer}}». Valik salvestatakse ekspordimalli.",
+  "firma.timer.rapport.hjelp.delLenke": "Aadress brauseris näitab perioodi ja filtreid, nii et saate selle kopeerida ja jagada täpselt seda, mida kuvatakse.",
   "firma.timer.rapport.eksport.feil": "Eksport ebaõnnestus",
   "faggrupper.nyDokumentflyt": "Uus dokumendivoog",
   "faggrupper.nyFaggruppe": "Uus töövõtja",

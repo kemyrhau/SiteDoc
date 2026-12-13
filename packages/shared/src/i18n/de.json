@@ -2770,6 +2770,7 @@
   "firma.timer.rapport.hjelp.tittel": "Export",
   "firma.timer.rapport.hjelp.oppsett": "Das Layout gilt für Exportvorlagen mit Empfänger „{{ekstern}}“, also der Rechnungsbasis. «{{poster}}» gibt einen Eintrag pro Arbeitnehmer, Tag und Job. In der ersten Zeile stehen Lohnarten, Zulagen und Spesen, in einer Zeile darunter jede Maschine ohne Datum. Oben zeigt «{{detteFaktureres}}» die Gesamtsumme pro Lohnart, Maschine, Zuschuss und Aufwand an. Aus zwei Aufträgen am selben Tag werden zwei Einträge. „{{dagbilag}}“ und „{{linjer}}“ kommen später.",
   "firma.timer.rapport.hjelp.ansattSomNummer": "«{{valg}}»: Jeder Mitarbeiter erhält im gesamten Bericht anstelle des Namens eine feste Nummer, auch im Blatt «{{detaljer}}». Die Auswahl wird in der Exportvorlage gespeichert.",
+  "firma.timer.rapport.hjelp.delLenke": "Die Adresse im Browser zeigt den Zeitraum und die Filter an, sodass Sie sie kopieren und genau das teilen können, was angezeigt wird.",
   "firma.timer.rapport.eksport.feil": "Der Export ist fehlgeschlagen",
   "faggrupper.nyDokumentflyt": "Neuer Dokumentenfluss",
   "faggrupper.nyFaggruppe": "Neuer Auftragnehmer",
