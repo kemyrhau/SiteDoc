@@ -16,6 +16,8 @@ const RÅ = readFileSync(path.join(__dirname, "runde-66-gjennomgang.json"), "utf
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
 const JPG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 9, 9]);
 const WEBP = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, 7]);
+// RIFF-beholder som ikke er WebP (lyd): skal avvises selv om de fire første bytene er like.
+const WAVE = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x41, 0x56, 0x45, 7]);
 const SVG = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
 
 describe("VAKTTEST 2026-12-13 vedlegg — ruten", () => {
@@ -62,6 +64,7 @@ describe("VAKTTEST 2026-12-13 vedlegg — ruten", () => {
   it("avviser alt som ikke er PNG/JPEG/WebP (svg med script, tekst), for stort, ukjent steg og feil skjema — og skriver ingenting", async () => {
     expect((await send("1", SVG)).status).toBe(415);
     expect((await send("1", new TextEncoder().encode("hei"))).status).toBe(415);
+    expect((await send("1", WAVE)).status).toBe(415);
     const stor = new Uint8Array(BILDE_MAKS + 1);
     stor.set(PNG);
     expect((await send("1", stor)).status).toBe(413);
@@ -123,10 +126,11 @@ describe("VAKTTEST 2026-12-13 vedlegg — ruten", () => {
     expect(rundeSchema.parse(r).steg[0]!.gjennomgang![0]!.bilder).toHaveLength(2);
     expect(vedleggUrl("steg1-1.jpg")).toBe("/api/testpanel/vedlegg?fil=steg1-1.jpg");
     for (const n of ["../ond.svg", "x.svg", "a/b.png", "steg1-1.JPG", "steg 1.png"]) expect(vedleggUrl(n), n).toBeNull();
-    expect([bildeType(PNG), bildeType(JPG), bildeType(WEBP), bildeType(SVG), bildeType(new Uint8Array())]).toEqual([
+    expect([bildeType(PNG), bildeType(JPG), bildeType(WEBP), bildeType(SVG), bildeType(WAVE), bildeType(new Uint8Array())]).toEqual([
       "png",
       "jpg",
       "webp",
+      null,
       null,
       null,
     ]);

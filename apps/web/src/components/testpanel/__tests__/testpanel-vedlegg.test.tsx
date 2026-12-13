@@ -87,17 +87,22 @@ describe("VAKTTEST 2026-12-13 vedlegg — panelet", () => {
     return inn;
   };
 
-  it("mottaket: finnes for agenten, sender bildet med aktivt steg og skriver navnet serveren ga i data-siste", async () => {
+  it("mottaket: finnes for agenten, sender bildet med aktivt steg (her steg 2) og skriver navnet serveren ga i data-siste", async () => {
+    // Steg 1 er lagret, så aktivt steg er 2 — bildet skal til steg 2, ikke til første steg.
+    runde = lagRunde((r) => {
+      r.steg[0]!.status = "ferdig";
+      r.steg[0]!.kenneth = { vurdering: "godkjent", merknad: "", forbedring: "", tid: "2026-12-13T12:00:00.000Z" };
+    });
     await renderPanel(<Testpanel />);
     const inn = screen.getByLabelText("Testpanel: mottak for skjermbilder");
     expect(inn.getAttribute("data-testid")).toBe("testpanel-vedlegg-inn");
     expect(inn.getAttribute("type")).toBe("file");
-    expect(inn.getAttribute("data-nr")).toBe("1");
+    expect(inn.getAttribute("data-nr")).toBe("2");
     expect(inn.getAttribute("data-status")).toBe("klar");
     const bilde = new File([new Uint8Array([0x89, 0x50])], "image.png", { type: "image/png" });
     await lastOpp(bilde);
     expect(opplast).toHaveLength(1);
-    expect(opplast[0]!.nr).toBe("1");
+    expect(opplast[0]!.nr).toBe("2");
     expect(opplast[0]!.fil).toBeInstanceOf(Blob);
     expect(inn.getAttribute("data-siste")).toBe("steg1-4.jpg");
     expect(inn.getAttribute("data-status")).toBe("ok");
@@ -153,6 +158,13 @@ describe("VAKTTEST 2026-12-13 vedlegg — panelet", () => {
     await klikk("Neste bilde");
     expect(tekst()).toBe("3 av 3: Valgene, markert");
     expect((screen.getByRole("button", { name: "Neste bilde" }) as HTMLButtonElement).disabled).toBe(true);
+    // Pil høyre på siste bilde: blir stående på siste bilde, fullskjermen er fortsatt åpen.
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    await vent();
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    await vent();
+    expect(screen.getByTestId("testpanel-gj-fullbilde")).toBeTruthy();
+    expect(tekst()).toBe("3 av 3: Valgene, markert");
     fireEvent.keyDown(window, { key: "ArrowLeft" });
     await vent();
     fireEvent.keyDown(window, { key: "ArrowLeft" });
