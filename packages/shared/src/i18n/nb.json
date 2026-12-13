@@ -2777,6 +2777,7 @@
   "firma.timer.rapport.hjelp.tittel": "Eksport",
   "firma.timer.rapport.hjelp.oppsett": "Velg hvordan timene står i rapporten, på skjermen og i fila, for begge mottakere. «{{poster}}» gir én linje pr. arbeider, dag og jobb: timer og tillegg summeres pr. lønnsart og type, og hver maskin står på en linje under, uten dato. For mottaker «{{ekstern}}» står «{{detteFaktureres}}» øverst med summen pr. lønnsart, maskin, tillegg og utlegg. «{{linjer}}» gir én linje pr. timelinje, maskin, tillegg og utlegg. Dato og arbeider står bare på jobbens første linje, og nederst står summen pr. kategori. Er «Reise» ikke valgt i kolonnene, legges reise under terskel inn i timelønnslinjen i samme jobb. «{{dagbilag}}» kommer senere.",
   "firma.timer.rapport.hjelp.ansattSomNummer": "«{{valg}}»: hver ansatt får et fast nummer gjennom hele rapporten i stedet for navnet, også i arket «{{detaljer}}». Valget lagres i utskriftsmalen.",
+  "firma.timer.rapport.hjelp.delLenke": "Adressen i nettleseren viser periode og filter, så du kan kopiere den og dele akkurat det som vises.",
   "firma.timer.rapport.eksport.feil": "Eksporten feilet",
   "faggrupper.nyDokumentflyt": "Ny dokumentflyt",
   "faggrupper.nyFaggruppe": "Ny faggruppe",

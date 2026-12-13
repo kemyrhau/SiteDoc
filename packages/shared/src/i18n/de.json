@@ -2777,6 +2777,7 @@
   "firma.timer.rapport.hjelp.tittel": "Export",
   "firma.timer.rapport.hjelp.oppsett": "Wählen Sie aus, wie die Stunden im Bericht, auf dem Bildschirm und in der Datei für beide Empfänger angezeigt werden. „{{poster}}“ gibt eine Zeile pro Arbeiter, Tag und Job: Stunden und Zulagen werden pro Lohnart und -art summiert, und jede Maschine steht in einer Zeile darunter, ohne Datum. Für den Empfänger «{{ekstern}}» zeigt «{{detteFaktureres}}» oben die Gesamtsumme pro Lohnart, Maschine, Zuschuss und Aufwand an. «{{linjer}}» ergibt eine Zeile pro Zeitlinie, Maschine, Aufwand und Aufwand. Datum und Arbeiter werden nur in der ersten Zeile jedes Jobs angezeigt, und die Gesamtsumme pro Kategorie steht unten. Wenn in den Spalten „Reisen“ nicht ausgewählt ist, werden Reisen unter dem Schwellenwert zur Stundenlohnzeile im selben Job hinzugerechnet. «{{dagbilag}}» kommt später.",
   "firma.timer.rapport.hjelp.ansattSomNummer": "«{{valg}}»: Jeder Mitarbeiter erhält im gesamten Bericht anstelle des Namens eine feste Nummer, auch im Blatt «{{detaljer}}». Die Auswahl wird in der Exportvorlage gespeichert.",
+  "firma.timer.rapport.hjelp.delLenke": "Die Adresse im Browser zeigt den Zeitraum und die Filter an, sodass Sie sie kopieren und genau das teilen können, was angezeigt wird.",
   "firma.timer.rapport.eksport.feil": "Der Export ist fehlgeschlagen",
   "faggrupper.nyDokumentflyt": "Neuer Dokumentenfluss",
   "faggrupper.nyFaggruppe": "Neuer Auftragnehmer",

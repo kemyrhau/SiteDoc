@@ -3566,6 +3566,20 @@ model TimerRapportKonfig {
 
 **Lokasjon:** `apps/web/src/app/dashbord/firma/timer/rapport/page.tsx` (firma-kontekst). Utledbart: `find apps/web/src/app -path "*timer*rapport*" -name page.tsx`.
 
+🟡 **Filter fra lenken (Kenneth 2026-12-13 «Ja, bestill», branch `feat/rapport-filter-url`, ikke merget).** Rapportsiden leser `fra`/`til` (`YYYY-MM-DD`), `uattesterte=1`, `prosjekt` og `ansatt` fra adressen (`lesRapportFilter`, `apps/web/src/lib/rapport-filter-url.ts`).
+- Perioden tas bare inn som et gyldig par (ekte datoer, til ≥ fra); ellers gjelder standardperioden.
+- Prosjekt og ansatt som ikke finnes i firmaets lister (`hentFirmaProsjekterMedTimer`/`hentFirmaAnsatteMedTimer`), blir «Alle» (`gyldigValg`). Firma-grensen sjekkes i `firmaPeriodeRapport` som før.
+- Ved hver filterendring skriver siden adressen med `router.replace` (ingen ny historikk). Bare verdier som avviker fra standard skrives (`skrivRapportFilter`), så siden uten parametere er som før.
+- Endres adressen utenfra mens siden står åpen (ny lenke, tilbake/fram), settes valgene på nytt fra den (runde 67). Adresser siden selv har skrevet (`skrevet`-settet, også eldre skrivinger ved raske endringer) eller som alt svarer til valgene, gir ingenting, så siden går ikke i løkke med `router.replace`.
+- Siden er pakket i `<Suspense>` fordi `useSearchParams` krever det under `next build`. Hjelpefanen har `firma.timer.rapport.hjelp.delLenke`.
+- Fasit: `rapport-filter-url.test.ts`, `rapport-eksportmeny.test.tsx` («Filter fra lenken»).
+
+🟡 **«Denne måneden» = 01. til i dag (Kenneth 2026-12-13 «denne måneden 01.12 - dd.mm», branch `feat/rapport-denne-maaned`, ikke merget).** Hurtigvalgene regnes i `hurtigPeriode` (`apps/web/src/lib/rapport-periode.ts`).
+- «Denne måneden» gir første dag i måneden til og med i dag, og den er også standardperioden når siden åpner.
+- «Denne uken» (man–søn), «Forrige uke» og «Forrige måned» (hele måneden) er som før.
+- Datoene formateres i lokal tid (`lokalIsoDato`). Tidligere ga `toISOString()` av lokal midnatt dagen før øst for UTC: målt 13.12.2026 med `TZ=Europe/Oslo` ga det 2026-11-30–2026-12-30, mens maskinen på Atlantic/Canary (UTC+0) ga 01.12–31.12.
+- Fasit: `rapport-periode.test.ts`, `rapport-eksportmeny.test.tsx` («Denne måneden»).
+
 **Mønster:** Én dedikert rapport-side (ikke modal). Filter-panel + forhåndsvisning som faktisk HTML-rendering. Brukeren ser hva som genereres FØR de bestiller PDF.
 
 **Async-jobb + historikk + e-post:** Utsettes til Fase 3.5. For Fase 3 antas datavolum moderat — synkron generering er tilstrekkelig.

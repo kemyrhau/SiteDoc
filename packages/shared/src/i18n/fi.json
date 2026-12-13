@@ -2777,6 +2777,7 @@
   "firma.timer.rapport.hjelp.tittel": "Viedä",
   "firma.timer.rapport.hjelp.oppsett": "Valitse, miten tunnit näkyvät raportissa, näytöllä ja tiedostossa molemmille vastaanottajille. «{{poster}}» antaa yhden rivin työntekijää, päivää ja työtä kohti: tunnit ja korvaukset lasketaan yhteen palkkalajin ja -tyypin mukaan, ja jokainen kone on alla olevalla rivillä ilman päivämäärää. Vastaanottajan «{{ekstern}}» yläreunassa oleva «{{detteFaktureres}}» näyttää kokonaissumman palkkalaji, kone-, lisä- ja kulukohtaisesti. «{{linjer}}» antaa yhden rivin aikajanaa, konetta, korvausta ja kuluja kohti. Päivämäärä ja työntekijä näkyvät vain kunkin työn ensimmäisellä rivillä, ja luokkakohtainen kokonaissumma on alareunassa. Jos «Matka» ei ole valittuna sarakkeissa, kynnyksen alle jäävä matka lisätään tuntipalkkariville samassa työssä. «{{dagbilag}}» tulee myöhemmin.",
   "firma.timer.rapport.hjelp.ansattSomNummer": "«{{valg}}»: jokainen työntekijä saa kiinteän numeron koko raporttiin nimen sijaan, myös «{{detaljer}}»-arkkiin. Valinta tallennetaan vientimalliin.",
+  "firma.timer.rapport.hjelp.delLenke": "Selaimen osoite näyttää ajanjakson ja suodattimet, joten voit kopioida sen ja jakaa juuri sen, mitä näkyy.",
   "firma.timer.rapport.eksport.feil": "Vienti epäonnistui",
   "faggrupper.nyDokumentflyt": "Uusi asiakirjakulku",
   "faggrupper.nyFaggruppe": "Uusi urakoitsija",

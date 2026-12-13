@@ -2777,6 +2777,7 @@
   "firma.timer.rapport.hjelp.tittel": "Exporter",
   "firma.timer.rapport.hjelp.oppsett": "Choisissez comment les heures apparaissent dans le rapport, à l'écran et dans le fichier, pour les deux destinataires. « {{poster}} » donne une ligne par travailleur, jour et emploi : les heures et les indemnités sont totalisées par catégorie et type de salaire, et chaque machine est sur une ligne en dessous, sans date. Pour le destinataire « {{ekstern}} », « {{detteFaktureres}} » indique en haut le total par type de salaire, machine, indemnité et dépense. « {{linjer}} » donne une ligne par ligne de temps, machine, allocation et dépense. La date et le travailleur sont affichés uniquement sur la première ligne de chaque emploi, et le total par catégorie est en bas. Si « Déplacements » n'est pas sélectionné dans les colonnes, les déplacements sous le seuil sont ajoutés à la ligne de salaire horaire dans le même emploi. « {{dagbilag}} » arrive plus tard.",
   "firma.timer.rapport.hjelp.ansattSomNummer": "« {{valg}} » : chaque employé reçoit un numéro fixe tout au long du rapport au lieu du nom, également dans la feuille « {{detaljer}} ». Le choix est enregistré dans le modèle d'export.",
+  "firma.timer.rapport.hjelp.delLenke": "L'adresse dans le navigateur affiche la période et les filtres, vous pouvez donc la copier et partager exactement ce qui est affiché.",
   "firma.timer.rapport.eksport.feil": "Échec de l'exportation",
   "faggrupper.nyDokumentflyt": "Nouveau flux de documents",
   "faggrupper.nyFaggruppe": "Nouvel entrepreneur",

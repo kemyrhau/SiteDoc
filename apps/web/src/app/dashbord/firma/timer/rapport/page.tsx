@@ -1,11 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { useSession } from "next-auth/react";
 import { ChevronDown, ChevronRight, Download, X } from "lucide-react";
 import { apnePdfFane, lastNedBase64, lukkPdfFane, visPdfIFane } from "@/lib/pdf-eksport-nedlasting";
 import { trpc } from "@/lib/trpc";
+import { gyldigValg, lesRapportFilter, skrivRapportFilter } from "@/lib/rapport-filter-url";
+import { hurtigPeriode, type HurtigPeriode } from "@/lib/rapport-periode";
 import {
   ALLE_RADTYPER,
   byggDetaljRader,
@@ -255,16 +258,6 @@ function isoUkeNokkel(datoStr: string): string {
   return `${dag.getUTCFullYear()}-U${String(uke).padStart(2, "0")}`;
 }
 
-function førsteOgSisteIMåneden(): { fra: string; til: string } {
-  const nå = new Date();
-  const fra = new Date(nå.getFullYear(), nå.getMonth(), 1);
-  const til = new Date(nå.getFullYear(), nå.getMonth() + 1, 0);
-  return {
-    fra: fra.toISOString().slice(0, 10),
-    til: til.toISOString().slice(0, 10),
-  };
-}
-
 /** Alle oversatte PDF-overskrifter/etiketter (1:1 med teksterSchema server-side).
  *  PDF-overskrifter er synlige strenger → gjennom t(), som arknavnene. */
 function byggPdfTekster(
@@ -330,7 +323,19 @@ function byggPdfTekster(
   };
 }
 
+/**
+ * `useSearchParams()` krever Suspense-boundary under `next build`-prerender (samme mønster som
+ * `firma/timer/oppsett/page.tsx`).
+ */
 export default function TimerRapportSide() {
+  return (
+    <Suspense fallback={null}>
+      <TimerRapportSideInnhold />
+    </Suspense>
+  );
+}
+
+function TimerRapportSideInnhold() {
   const { t } = useTranslation();
   const { data: session } = useSession();
   const { valgtFirma, kanAdministrereFirma } = useFirma();
@@ -343,11 +348,17 @@ export default function TimerRapportSide() {
   const harTimer = valgtFirma?.aktiveFirmamoduler.includes("timer") ?? false;
   const utils = trpc.useUtils();
 
-  const standardPeriode = useMemo(() => førsteOgSisteIMåneden(), []);
-  const [fra, setFra] = useState(standardPeriode.fra);
-  const [til, setTil] = useState(standardPeriode.til);
-  const [valgtProsjektId, setValgtProsjektId] = useState<string>("");
-  const [valgtAnsattId, setValgtAnsattId] = useState<string>("");
+  const standardPeriode = useMemo(() => hurtigPeriode("denne-maaneden"), []);
+  // Filter fra lenken (Kenneth 2026-12-13 «Ja, bestill»): fra, til, uattesterte, prosjekt og ansatt står ferdig
+  // valgt når siden åpner. Ugyldige verdier gir dagens standard; uten parametere som før.
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const [fraAdressen] = useState(() => lesRapportFilter(searchParams, standardPeriode));
+  const [fra, setFra] = useState(fraAdressen.fra);
+  const [til, setTil] = useState(fraAdressen.til);
+  const [valgtProsjektId, setValgtProsjektId] = useState<string>(fraAdressen.prosjekt);
+  const [valgtAnsattId, setValgtAnsattId] = useState<string>(fraAdressen.ansatt);
   const [sortKolonne, setSortKolonne] = useState<SortKolonne>("totalTimer");
   const [sortRetning, setSortRetning] = useState<SortRetning>("desc");
   const [ekspandertUserId, setEkspandertUserId] = useState<string | null>(null);
@@ -375,7 +386,7 @@ export default function TimerRapportSide() {
   // rader). Delt av eksportmenyen og mal-redigereren; lagres i malen (config v4).
   // Filter på siden (Kenneth 2026-12-10): av = skjermen og eksporten viser bare attesterte rader.
   // Huskes ikke, som de andre filtrene (Fra, Til, Prosjekt, Ansatt).
-  const [taMedUattesterte, setTaMedUattesterte] = useState(false);
+  const [taMedUattesterte, setTaMedUattesterte] = useState(fraAdressen.uattesterte);
   // B127/B128: fakturagrunnlagets oppsett og visningen av ansatt (malens config v5).
   const [oppsett, setOppsett] = useState<FakturaOppsett>("poster");
   const [ansattVisning, setAnsattVisning] = useState<"navn" | "nummer">("navn");
@@ -402,6 +413,56 @@ export default function TimerRapportSide() {
     { organizationId: orgId! },
     { enabled: !!orgId && harTimer },
   );
+
+  // Prosjekt/ansatt fra lenken som ikke finnes i firmaets lister → «Alle». Serveren sjekker firma-grensen uansett.
+  useEffect(() => {
+    const g = gyldigValg(valgtProsjektId, prosjekter);
+    if (g !== valgtProsjektId) setValgtProsjektId(g);
+  }, [prosjekter, valgtProsjektId]);
+  useEffect(() => {
+    const g = gyldigValg(valgtAnsattId, ansatte);
+    if (g !== valgtAnsattId) setValgtAnsattId(g);
+  }, [ansatte, valgtAnsattId]);
+
+  // Adressen endret utenfra (lenke mens siden står åpen, tilbake/fram): valgene settes på nytt fra den
+  // (runde 67). Adressen siden selv skrev (`skrevet`), eller som alt svarer til valgene, gir ingenting,
+  // så siden går ikke i løkke med sin egen `router.replace`.
+  const adresse = searchParams?.toString() ?? "";
+  const forrigeAdresse = useRef(adresse);
+  const skrevet = useRef(new Set<string>());
+  useEffect(() => {
+    if (adresse === forrigeAdresse.current) return;
+    forrigeAdresse.current = adresse;
+    // En av sidens egne skrivinger (også en eldre, når brukeren endret to ganger før adressen kom).
+    if (skrevet.current.delete(adresse)) return;
+    const naa = skrivRapportFilter(
+      { fra, til, uattesterte: taMedUattesterte, prosjekt: valgtProsjektId, ansatt: valgtAnsattId },
+      standardPeriode,
+    );
+    if (adresse === naa) return;
+    skrevet.current.clear();
+    const f = lesRapportFilter(searchParams, standardPeriode);
+    setFra(f.fra);
+    setTil(f.til);
+    setTaMedUattesterte(f.uattesterte);
+    setValgtProsjektId(f.prosjekt);
+    setValgtAnsattId(f.ansatt);
+    // Bare adressen styrer: valgene leses inne i effekten for å sammenligne, ikke for å utløse den.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [adresse]);
+
+  // Adressen følger filteret, uten ny historikk; bare verdier som avviker fra standard skrives.
+  useEffect(() => {
+    const ny = skrivRapportFilter(
+      { fra, til, uattesterte: taMedUattesterte, prosjekt: valgtProsjektId, ansatt: valgtAnsattId },
+      standardPeriode,
+    );
+    if (ny === (searchParams?.toString() ?? "")) return;
+    skrevet.current.add(ny);
+    router.replace(ny ? `${pathname}?${ny}` : pathname, { scroll: false });
+    // searchParams/router/pathname er med vilje utelatt: adressen skrives bare når filteret endres.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fra, til, taMedUattesterte, valgtProsjektId, valgtAnsattId, standardPeriode]);
   const { data: rapport, isLoading } = trpc.timer.rapport.firmaPeriodeRapport.useQuery(
     {
       organizationId: orgId!,
@@ -563,32 +624,12 @@ export default function TimerRapportSide() {
     );
   }
 
-  function settHurtigPeriode(type: "denne-uken" | "forrige-uken" | "denne-maaneden" | "forrige-maaneden") {
-    const nå = new Date();
-    let fraDato: Date;
-    let tilDato: Date;
-    if (type === "denne-uken") {
-      const dag = (nå.getDay() + 6) % 7;
-      fraDato = new Date(nå);
-      fraDato.setDate(nå.getDate() - dag);
-      tilDato = new Date(fraDato);
-      tilDato.setDate(fraDato.getDate() + 6);
-    } else if (type === "forrige-uken") {
-      const dag = (nå.getDay() + 6) % 7;
-      fraDato = new Date(nå);
-      fraDato.setDate(nå.getDate() - dag - 7);
-      tilDato = new Date(fraDato);
-      tilDato.setDate(fraDato.getDate() + 6);
-    } else if (type === "denne-maaneden") {
-      fraDato = new Date(nå.getFullYear(), nå.getMonth(), 1);
-      tilDato = new Date(nå.getFullYear(), nå.getMonth() + 1, 0);
-    } else {
-      fraDato = new Date(nå.getFullYear(), nå.getMonth() - 1, 1);
-      tilDato = new Date(nå.getFullYear(), nå.getMonth(), 0);
-    }
-    setFra(fraDato.toISOString().slice(0, 10));
-    setTil(tilDato.toISOString().slice(0, 10));
+  function settHurtigPeriode(type: HurtigPeriode) {
+    const p = hurtigPeriode(type);
+    setFra(p.fra);
+    setTil(p.til);
   }
+
 
   function bytteSort(kolonne: SortKolonne) {
     if (sortKolonne === kolonne) {
@@ -995,6 +1036,9 @@ export default function TimerRapportSide() {
                     valg: t("firma.timer.rapport.oppsett.ansattSomNummer"),
                     detaljer: t("timer.eksport.ark.detaljer"),
                   })}
+                </p>
+                <p className="mt-2" data-hjelp="delLenke">
+                  {t("firma.timer.rapport.hjelp.delLenke")}
                 </p>
               </HjelpFane>
             </HjelpKnapp>

@@ -2777,6 +2777,7 @@
   "firma.timer.rapport.hjelp.tittel": "Eksportēt",
   "firma.timer.rapport.hjelp.oppsett": "Izvēlieties, kā abiem adresātiem tiek rādītas stundas pārskatā, ekrānā un failā. «{{poster}}» norāda vienu rindiņu katram darbiniekam, dienai un darbam: stundas un piemaksas tiek summētas katram algas veidam un veidam, un katra iekārta atrodas zemāk esošajā rindā bez datuma. Saņēmējam «{{ekstern}}» augšpusē «{{detteFaktureres}}» parāda kopsummu katram algas veidam, mašīnai, piemaksai un izdevumiem. «{{linjer}}» norāda vienu rindiņu katrai laika līnijai, mašīnai, piemaksai un izdevumiem. Datums un darbinieks tiek rādīts tikai katra darba pirmajā rindā, un apakšā ir katras kategorijas kopsumma. Ja ailēs nav atlasīts «Ceļojums», brauciens zem sliekšņa tiek pievienots stundas algas rindai tajā pašā darbā. «{{dagbilag}}» būs vēlāk.",
   "firma.timer.rapport.hjelp.ansattSomNummer": "«{{valg}}»: katrs darbinieks visā atskaitē saņem fiksētu numuru vārda vietā, arī lapā «{{detaljer}}». Izvēle tiek saglabāta eksportēšanas veidnē.",
+  "firma.timer.rapport.hjelp.delLenke": "Adrese pārlūkprogrammā parāda periodu un filtrus, lai jūs varētu to kopēt un kopīgot tieši to, kas tiek parādīts.",
   "firma.timer.rapport.eksport.feil": "Eksportēšana neizdevās",
   "faggrupper.nyDokumentflyt": "Jauna dokumentu plūsma",
   "faggrupper.nyFaggruppe": "Jauns darbuzņēmējs",
