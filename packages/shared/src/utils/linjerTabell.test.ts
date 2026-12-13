@@ -391,6 +391,39 @@ describe("Runde 65 — reise slått av i «Velg parameter»", () => {
     expect(total.art === "total" && total.celler[kol(tb, "timer")]).toBe(8);
   });
 
+  it("🔴 RETUR 2 V1: reise over terskel med samme lønnsart som arbeidet står fortsatt som egen linje", () => {
+    const k: DetaljEksportKilde = {
+      ...tom,
+      timerader: [
+        timerad({ id: "arb", fraTid: "07:00", tilTid: "15:00", timer: 7.5 }),
+        timerad({ id: "over", fraTid: "15:00", tilTid: "16:30", timer: 1.5, erReise: true, reiseRetning: "retur", reiseKjoretidMin: 90 }),
+      ],
+    };
+    const tb = bygg(k, { valgteKolonner: ["dato", "betegnelse", "fraTid", "tilTid", "timer"], gruppering: "ingen" });
+    const l = linjer(tb.rader);
+    expect(l).toHaveLength(2);
+    expect(l.map((r) => r.celler[kol(tb, "timer")]).sort()).toEqual([1.5, 7.5]);
+  });
+
+  it("🔴 RETUR 2 V2: en maskin nøstet under reisen under terskel står under den sammenslåtte timelinjen og telles med", () => {
+    const k: DetaljEksportKilde = {
+      ...tom,
+      timerader: [
+        timerad({ id: "tur", fraTid: "06:45", tilTid: "07:00", timer: 0.25, arbeidReiseRetning: "ut", maskiner: [maskin("Varebil", 0.25)] }),
+        timerad({ id: "arb", fraTid: "07:00", tilTid: "15:00", timer: 7.5 }),
+      ],
+    };
+    const tb = bygg(k, { valgteKolonner: ["dato", "betegnelse", "fraTid", "tilTid", "timer", "maskintimer"], gruppering: "ingen" });
+    const l = linjer(tb.rader);
+    expect(l).toHaveLength(2);
+    expect(l[0]!.art).toBe("post");
+    expect(l[0]!.celler[kol(tb, "timer")]).toBe(7.75);
+    expect(l[1]!.art).toBe("under");
+    expect(l[1]!.celler[kol(tb, "maskintimer")]).toBe(0.25);
+    const total = tb.rader.find((r) => r.art === "total")!;
+    expect(total.art === "total" && total.celler[kol(tb, "maskintimer")]).toBe(0.25);
+  });
+
   it("reise i en annen jobb slås ikke inn i denne jobben", () => {
     const toJobber: DetaljEksportKilde = { ...tom, timerader: [timerad({ id: "tur", kortId: "k2", timer: 0.25, arbeidReiseRetning: "ut" }), timerad({ id: "arb", timer: 7.5 })] };
     expect(linjer(bygg(toJobber, { valgteKolonner: KOL_UTEN_REISE, gruppering: "ingen" }).rader)).toHaveLength(2);

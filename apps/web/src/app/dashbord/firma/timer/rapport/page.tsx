@@ -1999,7 +1999,7 @@ function TilpassetModal({
                       aria-pressed={valgt}
                       title={t(`firma.timer.rapport.oppsett.${o}Hint`)}
                       onClick={() => setOppsett(o)}
-                      className={`flex flex-col gap-1.5 rounded-md border p-2 text-left text-sm ${
+                      className={`flex min-w-0 flex-col gap-1.5 rounded-md border p-2 text-left text-sm ${
                         valgt
                           ? "border-sitedoc-primary bg-blue-50 ring-1 ring-sitedoc-primary"
                           : "border-gray-300 bg-white hover:bg-gray-50"

@@ -432,12 +432,32 @@ describe("Oppsett «Linjer» (C, ordre 2026-12-12) — begge mottakere", () => {
     expect(vis).toEqual(["poster", "dagbilag", "linjer"]);
     const poster = valg.querySelector("[data-forhandsvisning='poster']")!;
     // Alt på én linje, maskinen på underlinjen.
-    expect(poster.querySelectorAll("tr")).toHaveLength(2);
+    expect(poster.querySelectorAll("[data-linje]")).toHaveLength(2);
     const linjer = valg.querySelector("[data-forhandsvisning='linjer']")!;
     // Hver registrering på egen linje; datoen bare på første.
-    expect(linjer.querySelectorAll("tr")).toHaveLength(4);
+    expect(linjer.querySelectorAll("[data-linje]")).toHaveLength(4);
     expect(linjer.textContent!.split("firma.timer.rapport.oppsett.eksempel.dato").length - 1).toBe(1);
     expect(valg.textContent).toContain("firma.timer.rapport.oppsett.posterUndertekst");
+  });
+
+  it("🔴 runde 66: forhåndsvisningen holder seg inne i kortet (brytes, ingen tabell, min-w-0) og har ingen skillelinje i jobben", () => {
+    // Testagenten målte 41 px utenfor kortet med tabellen. jsdom måler ikke layout, så testen krever det som
+    // holder innholdet inne: ingen tabell (kan ikke brytes), linjer som brytes, og min-w-0 i grid-kortet og roten.
+    h.state.maler = [{ id: "m1", name: "Min mal", eierId: "u-leder", config: { radTyper: ["timer"], format: "xlsx", mottaker: "intern" } }];
+    const { container } = render(<TimerRapportSide />);
+    åpneMeny();
+    fireEvent.click(screen.getAllByText("firma.timer.rapport.maler.rediger").at(-1)!);
+    const valg = container.querySelector("[data-oppsett-valg]") as HTMLElement;
+    expect(valg.querySelector("table")).toBeNull();
+    for (const kort of Array.from(valg.querySelectorAll("button"))) expect(kort.className).toMatch(/\bmin-w-0\b/);
+    for (const vis of Array.from(valg.querySelectorAll("[data-forhandsvisning]"))) {
+      expect(vis.className).toMatch(/\bmin-w-0\b/);
+      expect(vis.className).toMatch(/\bbreak-words\b/);
+      for (const l of Array.from(vis.querySelectorAll("[data-linje]"))) expect(l.className).not.toMatch(/\bborder/);
+    }
+    for (const l of Array.from(valg.querySelectorAll("[data-forhandsvisning='poster'] [data-linje], [data-forhandsvisning='linjer'] [data-linje]"))) {
+      expect(l.className).toMatch(/\bflex-wrap\b/);
+    }
   });
 
   it("🔴 kunden Excel: arket «Fakturagrunnlag» med linjene", async () => {
