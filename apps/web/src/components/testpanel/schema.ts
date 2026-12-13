@@ -10,8 +10,8 @@ export const vurderingSchema = z.enum(["godkjent", "avvik"]);
 export type Vurdering = z.infer<typeof vurderingSchema>;
 
 /**
- * `klar` (Kenneth 2026-11-28: «jeg kunne tenke meg å styre stegene i mitt tempo»): steget venter
- * på at Kenneth trykker «Start steg». Først da blir det `venter_agent`, og agenten kjører det.
+ * `klar`: steget er ikke startet. Agenten starter det selv og setter `venter_agent` (Kenneth
+ * 2026-12-13: «testagent må starte testen»; erstatter «Start steg»-knappen fra 2026-11-28).
  */
 export const stegStatusSchema = z.enum(["klar", "venter_agent", "venter_kenneth", "ferdig"]);
 

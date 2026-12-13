@@ -56,7 +56,7 @@ const knapp = (navn: string) => screen.getByRole("button", { name: navn }) as HT
 describe("VAKTTEST 2026-11-29 (Kenneth: Godkjent steg 6 i testpanelet, runde 13; «merknadvinduet er ikke aktivt. jeg kan ikke skrive der») — T1", () => {
   it.each([
     ["mens agenten kjører", lagRunde("venter_agent")],
-    ["før «Start steg»", lagRunde("klar")],
+    ["før agenten har startet steget", lagRunde("klar")],
     ["under pause mens agenten kjører", lagRunde("venter_agent", true)],
     ["under pause mens Kenneth vurderer", lagRunde("venter_kenneth", true)],
   ])("%s: merknad og forbedring kan skrives og blir stående", async (_navn, runde) => {

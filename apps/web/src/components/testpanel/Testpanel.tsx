@@ -22,7 +22,7 @@ import { useVert } from "./Vert";
 /**
  * Teksten på lenken til stegets `startUrl` (Kenneth 2026-11-29 «Gå til start -> gå til start ->
  * betyr det steg 1? eller start dette steget på nytt?»). Sier at den åpner siden steget starter
- * på — ikke steg 1, og ikke «Start steg» (som lar agenten kjøre steget).
+ * på — ikke steg 1, og ikke at steget startes (det gjør agenten selv).
  */
 export const START_TEKST = "Åpne stegets startside";
 
@@ -326,7 +326,9 @@ export function Testpanel() {
   const setForbedring = (v: string) => endreKladd({ forbedring: v });
 
   const venterAgent = steg?.status === "venter_agent";
-  // `klar`: agenten venter på «Start steg» (Kenneth 2026-11-28: «styre stegene i mitt tempo»).
+  // `klar`: agenten starter steget selv (Kenneth 2026-12-13: «testagent må starte testen»; erstatter
+  // «Start steg» fra 2026-11-28). Panelet har ingen startknapp; Godkjent/Avvik og Neste er låst til
+  // agenten er ferdig.
   const klar = steg?.status === "klar";
   // `låst` gjelder bare Godkjent/Avvik og Neste. Merknad og forbedring kan alltid skrives
   // (Kenneth 2026-11-29: «merknadvinduet er ikke aktivt. jeg kan ikke skrive der»); kladden
@@ -368,11 +370,6 @@ export function Testpanel() {
         // Lagring utilgjengelig.
       }
     }
-  }
-
-  async function startSteg() {
-    if (!steg || !klar || sender) return;
-    await send({ type: "start", nr: steg.nr });
   }
 
   // Forbedring kan lagres når som helst, også mens agenten kjører; status endres ikke.
@@ -465,7 +462,7 @@ export function Testpanel() {
               >
                 ›
               </button>
-              {klar && <span className="font-medium text-amber-800"> · venter på deg</span>}
+              {klar && <span className="font-medium text-amber-800"> · agenten starter steget</span>}
             </span>
           ) : (
             <span className="text-gray-500">Ingen aktiv runde</span>
@@ -678,7 +675,7 @@ export function Testpanel() {
                     <div className="text-xs font-semibold uppercase text-gray-500">Agenten så</div>
                     {klar ? (
                       <div className="italic text-gray-500">
-                        Steget er ikke startet. Agenten venter til du trykker «Start steg».
+                        Agenten starter steget …
                       </div>
                     ) : venterAgent ? (
                       <div className="italic text-gray-500">Agenten kjører steget …</div>
@@ -750,25 +747,14 @@ export function Testpanel() {
                       </ul>
                     )}
                   </div>
-                  {klar ? (
-                    <button
-                      type="button"
-                      disabled={sender}
-                      onClick={() => void startSteg()}
-                      className="rounded bg-green-700 px-3 py-1.5 font-semibold text-white disabled:bg-gray-300"
-                    >
-                      Start steg
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={!nesteÅpen}
-                      onClick={() => void neste()}
-                      className="rounded bg-amber-600 px-3 py-1.5 font-semibold text-white disabled:bg-gray-300"
-                    >
-                      Neste
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    disabled={!nesteÅpen}
+                    onClick={() => void neste()}
+                    className="rounded bg-amber-600 px-3 py-1.5 font-semibold text-white disabled:bg-gray-300"
+                  >
+                    Neste
+                  </button>
                 </div>
               </>
             )}
