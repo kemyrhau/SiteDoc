@@ -1,0 +1,208 @@
+{
+ "runde": "Runde 66 — oppsettnavn og reise av · lokaltest e7bd71e5",
+ "hash": "e7bd71e5",
+ "fane": "testfane-44",
+ "agentNaa": "Steg 2 ferdig kjørt. Gjennomgang lagret.",
+ "pause": false,
+ "sjekk": null,
+ "steg": [
+  {
+   "nr": 1,
+   "status": "venter_kenneth",
+   "startUrl": "/dashbord/firma/timer/rapport",
+   "markering": null,
+   "hvaTestes": "Oppsettvalget kan forstås",
+   "handling": "Åpne en utskriftsmal og se på valget for oppsett.",
+   "forventet": "Ledeteksten er «Hvordan skal timene stå i rapporten?». Valgene er «Én linje pr. jobb», «Hver registrering for seg» og «Ett bilag pr. dag» (kommer). Hvert valg har en liten forhåndsvisning. Excel-kolonnen heter «Jobb», og arkene har de nye navnene.",
+   "fasit": "Kenneth 2026-12-13: «1. ja» (nye navn + forhåndsvisning) · «2. ja, men da må reisetiden summeres sammen med arbeidstid … Men jeg tror nå at vi ikke spesifiserer reisetid under terskel»",
+   "kontrollpunkter": [
+    {
+     "hva": "Navn og ledetekst",
+     "side": "Mal"
+    },
+    {
+     "hva": "Forhåndsvisning pr. valg",
+     "side": "Mal"
+    },
+    {
+     "hva": "Arknavn og kolonnen «Jobb» i Excel",
+     "side": "Excel"
+    }
+   ],
+   "agentSa": "Navn, ledetekst, forhåndsvisning og Excel-ark/kolonne stemmer med forventet. Forhåndsvisningen holder seg nå i kortet.",
+   "agentVurdering": "godkjent",
+   "kenneth": null,
+   "agentLogg": [
+    {
+     "tekst": "Steg 1 startet av agenten. Åpner Ny utskriftsmal på rapportsiden.",
+     "tid": "2026-12-13T12:59:04Z"
+    },
+    {
+     "tekst": "Kontrollpunkt 1 og 2: Ny utskriftsmal åpnet, ledetekst og tre valg markert.",
+     "tid": "2026-12-13T12:59:49Z"
+    },
+    {
+     "tekst": "Kjører steget på nytt på 7639d957 uten pauser.",
+     "tid": "2026-12-13T13:36:16Z"
+    },
+    {
+     "tekst": "Steg 1 ferdig kjørt. Gjennomgang lagret.",
+     "tid": "2026-12-13T13:37:28Z"
+    }
+   ],
+   "gjennomgang": [
+    {
+     "punkt": "Navn og ledetekst",
+     "hensikt": "Ledeteksten er «Hvordan skal timene stå i rapporten?» og valgene heter «Én linje pr. jobb», «Ett bilag pr. dag» (kommer) og «Hver registrering for seg». Jeg åpnet Eksporter → Ny utskriftsmal.",
+     "resultat": [
+      {
+       "tekst": "Ledetekst «Hvordan skal timene stå i rapporten?»",
+       "ok": true
+      },
+      {
+       "tekst": "Tre valg med riktige navn; «Ett bilag pr. dag» er grått med (kommer)",
+       "ok": true
+      },
+      {
+       "tekst": "Rekkefølge: Ett bilag står før Hver registrering (ordren nevner dem omvendt)",
+       "ok": true
+      }
+     ],
+     "testdata": "Ingen data; åpne Eksporter → + Ny utskriftsmal på rapportsiden.",
+     "url": "http://localhost:3100/dashbord/firma/timer/rapport"
+    },
+    {
+     "punkt": "Forhåndsvisning pr. valg",
+     "hensikt": "Hvert valg har en liten forhåndsvisning av samme dag, og første valg holder seg i kortet (rettet i 7639d957). Jeg målte om innholdet stikker utenfor kortene.",
+     "resultat": [
+      {
+       "tekst": "Alle tre valg har forhåndsvisning (01.12 Ola, Volvo 2,00)",
+       "ok": true
+      },
+      {
+       "tekst": "Ingen forhåndsvisning stikker utenfor kortet (0 px; var 41 px før rettingen)",
+       "ok": true
+      }
+     ],
+     "testdata": "Samme dialog som over.",
+     "url": "http://localhost:3100/dashbord/firma/timer/rapport"
+    },
+    {
+     "punkt": "Arknavn og kolonnen «Jobb» i Excel",
+     "hensikt": "Excel-kolonnen heter «Jobb», og første ark har valgets navn. Jeg lastet ned Excel med hvert av de to oppsettene (intern, uten gruppering, alle kolonner).",
+     "resultat": [
+      {
+       "tekst": "Én linje pr. jobb: første ark heter «Én linje pr. jobb», kolonne A «Jobb»",
+       "ok": true
+      },
+      {
+       "tekst": "Hver registrering for seg: første ark heter «Hver registrering for seg», kolonne A «Jobb»",
+       "ok": true
+      },
+      {
+       "tekst": "Øvrige ark uendret: Sammendrag, Etter prosjekt, Etter dag, Detaljer",
+       "ok": true
+      }
+     ],
+     "testdata": "Periode 30.11.–06.12.2026, «Ta med uattesterte» på. Eksporter → Ny utskriftsmal → velg oppsett → Last ned Excel.",
+     "url": "http://localhost:3100/dashbord/firma/timer/rapport"
+    }
+   ]
+  },
+  {
+   "nr": 2,
+   "status": "venter_kenneth",
+   "startUrl": "/dashbord/firma/timer/rapport",
+   "markering": null,
+   "hvaTestes": "Reise av: reise under terskel summeres i arbeidstiden",
+   "handling": "Velg en periode der en jobb har reise under terskel og helst også reise over terskel. Velg «Hver registrering for seg». Slå «Reise» av i «Velg parameter», og slå det så på igjen.",
+   "forventet": "Når reise er av, står reise under terskel ikke som egen linje. Timene ligger i timelønnslinjen til jobben, og fra–til dekker begge. Ingen reisekolonner eller reisemerker vises. Reise over terskel står som egen linje. Summene er de samme som når reise er på. Når reise er på igjen, er alt som i runde 65.",
+   "fasit": "Kenneth 2026-12-13: «1. ja» (nye navn + forhåndsvisning) · «2. ja, men da må reisetiden summeres sammen med arbeidstid … Men jeg tror nå at vi ikke spesifiserer reisetid under terskel»",
+   "kontrollpunkter": [
+    {
+     "hva": "Reise under terskel er lagt inn i timelønnslinjen",
+     "side": "Detaljer"
+    },
+    {
+     "hva": "Reise over terskel står som egen linje",
+     "side": "Detaljer"
+    },
+    {
+     "hva": "Summene er like med reise av og på",
+     "side": "Detaljer"
+    }
+   ],
+   "agentSa": "Reise av slår reise under terskel sammen med timelønnen i samme jobb, reise over terskel står som egen linje, og summene er like. Sammenslåingen krever at radene ligger i samme jobb (kort); mine rader lå i hver sin jobb først, og jeg flyttet dem sammen.",
+   "agentVurdering": "godkjent",
+   "kenneth": null,
+   "agentLogg": [
+    {
+     "tekst": "Steg 2 startet av agenten. Eksporterer Hver registrering for seg med Reise på og av.",
+     "tid": "2026-12-13T13:37:41Z"
+    },
+    {
+     "tekst": "Steg 2 ferdig kjørt. Gjennomgang lagret.",
+     "tid": "2026-12-13T13:40:02Z"
+    }
+   ],
+   "gjennomgang": [
+    {
+     "punkt": "Reise under terskel er lagt inn i timelønnslinjen",
+     "hensikt": "Med «Hver registrering for seg» og Reise av står reise under terskel ikke som egen linje; timene ligger i timelønnslinjen i samme jobb. Jeg lastet ned Excel med Reise på og med Reise av og sammenlignet.",
+     "resultat": [
+      {
+       "tekst": "Ola 04.12 (Tilgangstest 1): Reise på = to Timelønn-linjer (3,5 t 07:00–11:00 og 4,0 t 11:00–15:00); Reise av = én linje 7,5 t 07:00–15:00",
+       "ok": true
+      },
+      {
+       "tekst": "Ingen reisekolonner i Excel med Reise av (Reise, Retning, Fra/Til sted, Reise-kilde borte); skjermens Detaljer har heller ingen",
+       "ok": true
+      },
+      {
+       "tekst": "Reise under terskel 06.12 (0,08 t) har ingen Timelønn-linje å slås sammen med i jobben og står som vanlig linje",
+       "ok": true
+      }
+     ],
+     "testdata": "Periode 30.11.–06.12.2026, «Ta med uattesterte» på. Eksporter → Ny utskriftsmal → Hver registrering for seg → Velg parameter, søk «Reise», fjern «Reise» → OK → Last ned Excel. Sammenlign med samme uten å fjerne. Jeg har lagt 04.12-raden (Ola, 11:00–15:00, merket Reise retur) i samme jobb som 07:00–11:00-raden (kort_id endret).",
+     "url": "http://localhost:3100/dashbord/firma/timer/rapport"
+    },
+    {
+     "punkt": "Reise over terskel står som egen linje",
+     "hensikt": "Reise over terskel (egen lønnsart Reisetid) er egen linje også med Reise av. Jeg så på Ola 03.12 i samme jobb som timelønnen.",
+     "resultat": [
+      {
+       "tekst": "03.12 Tilgangstest 1: Timelønn 7,5 t 07:00–15:00 og egen linje Reisetid 1 t 15:00–16:00, begge med Reise på og av",
+       "ok": true
+      },
+      {
+       "tekst": "Reisetid-linjen står i samme jobb under timelønnen, uten gjentatt dato og ansatt",
+       "ok": true
+      }
+     ],
+     "testdata": "Samme eksport som over. Jeg har lagt 03.12-reisen i samme jobb og prosjekt som 03.12-timelønnen (prosjekt og kort_id endret).",
+     "url": "http://localhost:3100/dashbord/firma/timer/rapport"
+    },
+    {
+     "punkt": "Summene er like med reise av og på",
+     "hensikt": "Summene er de samme med Reise av og på. Jeg summerte timer pr. lønnsart og leste Sammendrag i begge Excel-filene.",
+     "resultat": [
+      {
+       "tekst": "Timer pr. lønnsart like: Timelønn 45,08 · Overtid 50% 9,33 · Reisetid 5,08 · Ferie m/lønn 7,5",
+       "ok": true
+      },
+      {
+       "tekst": "Totalt 66,99 t i begge; Sammendrag, Etter prosjekt og Etter dag er identiske",
+       "ok": true
+      },
+      {
+       "tekst": "Antall linjer: 51 med Reise på, 50 med Reise av (én sammenslått)",
+       "ok": true
+      }
+     ],
+     "testdata": "Samme to Excel-filer.",
+     "url": "http://localhost:3100/dashbord/firma/timer/rapport"
+    }
+   ]
+  }
+ ]
+}

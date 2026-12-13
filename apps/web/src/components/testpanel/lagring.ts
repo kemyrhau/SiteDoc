@@ -100,6 +100,10 @@ export function lagreSvar(svar: Svar, nå: Date = new Date()): Promise<Runde> {
       merknad: svar.merknad.trim(),
       forbedring: svar.forbedring.trim(),
       tid: nå.toISOString(),
+      // Gjennomgang: kommentar pr. punkt. Bare når Kenneth har skrevet noe; ellers som før.
+      ...(svar.punkter && svar.punkter.length > 0
+        ? { punkter: svar.punkter.map((p) => ({ punkt: p.punkt, merknad: p.merknad.trim() })) }
+        : {}),
     };
     råSteg.status = "ferdig";
   });
