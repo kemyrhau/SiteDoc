@@ -1,6 +1,15 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { aktivSchema, aktivtSteg, rundeSchema, type Runde, type Svar } from "./schema";
+import {
+  aktivSchema,
+  aktivtSteg,
+  BILDE_MAKS,
+  bildeType,
+  rundeSchema,
+  VEDLEGG_NAVN,
+  type Runde,
+  type Svar,
+} from "./schema";
 
 /** Server-side lagring for testpanelet. Importeres kun fra app/api/testpanel/route.ts. */
 
@@ -138,4 +147,63 @@ export function lagreForbedring(nr: number, tekst: string, nå: Date = new Date(
     const før = Array.isArray(råSteg.forbedringer) ? råSteg.forbedringer : [];
     råSteg.forbedringer = [...før, { tekst: tekst.trim(), tid: nå.toISOString() }];
   });
+}
+
+/** Vedleggsmappa til en runde: `<mappe>/vedlegg/<runde-fil uten .json>/`. Ligger under relay/ (gitignorert). */
+function vedleggMappe(rundeFil: string): string {
+  return path.join(path.dirname(rundeFil), "vedlegg", path.basename(rundeFil, ".json"));
+}
+
+/**
+ * Lagrer et skjermbilde for steg `nr` i den aktive runden og gir navnet tilbake (`steg<nr>-<løpenr>.<ext>`).
+ * Typen avgjøres av innholdet. Runde-fila røres ikke: agenten fører `{ fil, tekst }` i `gjennomgang[].bilder`.
+ */
+export async function lagreVedlegg(nr: number, data: Uint8Array): Promise<string> {
+  const fil = await aktivFil();
+  if (!fil) throw new TestpanelFeil("Ingen aktiv runde", 404);
+  const runde = await lesRunde(fil);
+  if (!runde) throw new TestpanelFeil("Runde-fila finnes ikke", 404);
+  if (!runde.steg.some((s) => s.nr === nr)) throw new TestpanelFeil(`Steg ${nr} finnes ikke`, 404);
+  if (data.length > BILDE_MAKS) throw new TestpanelFeil("Bildet er større enn 1 MB", 413);
+  const ext = bildeType(data);
+  if (!ext) throw new TestpanelFeil("Bare PNG, JPEG eller WebP", 415);
+  const dir = vedleggMappe(fil);
+  await fs.mkdir(dir, { recursive: true });
+  const prefiks = `steg${nr}-`;
+  const brukt = (await fs.readdir(dir))
+    .filter((n) => n.startsWith(prefiks))
+    .map((n) => Number.parseInt(n.slice(prefiks.length), 10))
+    .filter((n) => Number.isFinite(n));
+  let løpenr = Math.max(0, ...brukt) + 1;
+  for (;;) {
+    const navn = `${prefiks}${løpenr}.${ext}`;
+    try {
+      await fs.writeFile(path.join(dir, navn), data, { flag: "wx" });
+      return navn;
+    } catch (e) {
+      // To opplastinger samtidig: neste ledige nummer.
+      if ((e as NodeJS.ErrnoException).code !== "EEXIST" || løpenr > 9999) throw e;
+      løpenr += 1;
+    }
+  }
+}
+
+const BILDE_MIME = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" } as const;
+
+/** Leser et vedlegg fra den AKTIVE rundens mappe. Bare gyldige navn; aldri en sti ut av mappa. */
+export async function lesVedlegg(navn: string): Promise<{ data: Buffer; type: string }> {
+  if (!VEDLEGG_NAVN.test(navn)) throw new TestpanelFeil("Ugyldig vedleggsnavn", 400);
+  const fil = await aktivFil();
+  if (!fil) throw new TestpanelFeil("Ingen aktiv runde", 404);
+  const dir = vedleggMappe(fil);
+  const full = path.resolve(dir, navn);
+  if (path.dirname(full) !== dir) throw new TestpanelFeil("Ugyldig vedleggsnavn", 400);
+  try {
+    const data = await fs.readFile(full);
+    const ext = navn.slice(navn.lastIndexOf(".") + 1) as keyof typeof BILDE_MIME;
+    return { data, type: BILDE_MIME[ext] };
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") throw new TestpanelFeil("Bildet finnes ikke", 404);
+    throw e;
+  }
 }

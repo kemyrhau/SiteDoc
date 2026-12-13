@@ -3,8 +3,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
-import { gjennomgangSti, punktNavn, type GjennomgangPunkt, type Steg } from "./schema";
+import { useEffect, useState } from "react";
+import { gjennomgangSti, punktNavn, vedleggUrl, type GjennomgangPunkt, type Steg } from "./schema";
 
 /**
  * Gjennomgang (Kenneth 2026-12-13: «Er det en mulighet at agenten kjører gjennom testen selv. Og linker til
@@ -93,6 +93,121 @@ function LenkeOgTestdata({ p, agentKjører }: { p: GjennomgangPunkt; agentKjøre
         </span>
       )}
     </div>
+  );
+}
+
+type Bilde = NonNullable<GjennomgangPunkt["bilder"]>[number];
+
+/** «1 bilde» / «3 bilder». */
+export function antallBilder(n: number): string {
+  return n === 1 ? "1 bilde" : `${n} bilder`;
+}
+
+/** Ett bilde; ugyldig navn eller bilde som ikke finnes (ny runde aktiv, slettet) blir en grå boks. */
+function BildeFlate({ b, stor }: { b: Bilde; stor: boolean }) {
+  const url = vedleggUrl(b.fil);
+  const [feil, setFeil] = useState(false);
+  if (!url || feil) {
+    return (
+      <div
+        data-testid="testpanel-gj-bilde-mangler"
+        className={`flex items-center justify-center bg-gray-100 px-2 text-xs italic text-gray-500 ${stor ? "h-40 w-64" : "h-24 w-32"}`}
+      >
+        Bildet finnes ikke
+      </div>
+    );
+  }
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- dev-verktøy, bildet kommer fra en lokal API-rute
+    <img
+      src={url}
+      alt={b.tekst}
+      onError={() => setFeil(true)}
+      className={stor ? "max-h-[80vh] max-w-[90vw] object-contain" : "h-24 w-auto border border-gray-300"}
+    />
+  );
+}
+
+/**
+ * Skjermbildene til punktet i rekkefølge, med agentens tekst under. Klikk = full størrelse over hele siden,
+ * med ‹ › (og piltaster), Esc og «Lukk».
+ */
+function Bilder({ bilder }: { bilder: Bilde[] }) {
+  const [åpen, setÅpen] = useState<number | null>(null);
+  useEffect(() => {
+    if (åpen === null) return;
+    const tast = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setÅpen(null);
+      else if (e.key === "ArrowLeft") setÅpen((i) => (i !== null && i > 0 ? i - 1 : i));
+      else if (e.key === "ArrowRight") setÅpen((i) => (i !== null && i < bilder.length - 1 ? i + 1 : i));
+    };
+    window.addEventListener("keydown", tast);
+    return () => window.removeEventListener("keydown", tast);
+  }, [åpen, bilder.length]);
+  const vist = åpen !== null ? bilder[åpen] : undefined;
+  return (
+    <>
+      <ol data-testid="testpanel-gj-bilder" className="mt-1 flex gap-3 overflow-x-auto pb-1">
+        {bilder.map((b, i) => (
+          <li key={`${i}-${b.fil}`} className="flex w-40 shrink-0 flex-col gap-0.5">
+            <button
+              type="button"
+              aria-label={`Vis bilde ${i + 1} i full størrelse`}
+              onClick={() => setÅpen(i)}
+              className="self-start hover:opacity-80"
+            >
+              <BildeFlate b={b} stor={false} />
+            </button>
+            <span className="break-words text-xs text-gray-700">
+              {i + 1}. {b.tekst}
+            </span>
+          </li>
+        ))}
+      </ol>
+      {vist && åpen !== null && (
+        <div
+          data-testid="testpanel-gj-fullbilde"
+          role="dialog"
+          aria-label={`Bilde ${åpen + 1} av ${bilder.length}`}
+          className="fixed inset-0 z-[10000] flex flex-col items-center justify-center gap-2 bg-black/80 p-4"
+          onClick={() => setÅpen(null)}
+        >
+          <div className="flex items-center gap-3" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              aria-label="Forrige bilde"
+              disabled={åpen === 0}
+              onClick={() => setÅpen(åpen - 1)}
+              className="rounded bg-white px-3 py-1 text-lg disabled:opacity-30"
+            >
+              ‹
+            </button>
+            <BildeFlate key={vist.fil} b={vist} stor />
+            <button
+              type="button"
+              aria-label="Neste bilde"
+              disabled={åpen === bilder.length - 1}
+              onClick={() => setÅpen(åpen + 1)}
+              className="rounded bg-white px-3 py-1 text-lg disabled:opacity-30"
+            >
+              ›
+            </button>
+          </div>
+          <div className="flex items-center gap-3 text-base text-white" onClick={(e) => e.stopPropagation()}>
+            <span data-testid="testpanel-gj-fullbilde-tekst">
+              {åpen + 1} av {bilder.length}: {vist.tekst}
+            </span>
+            <button
+              type="button"
+              onClick={() => setÅpen(null)}
+              className="rounded bg-white px-2 py-0.5 text-sm text-gray-900"
+            >
+              Lukk
+            </button>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -186,6 +301,11 @@ export function Resyme({
                       </button>
                       <PunktTekst p={p} stor={false} />
                       <LenkeOgTestdata p={p} agentKjører={agentKjører} />
+                      {(p.bilder?.length ?? 0) > 0 && (
+                        <div data-testid="testpanel-gj-antall-bilder" className="mt-0.5 text-xs text-gray-500">
+                          {antallBilder(p.bilder!.length)}
+                        </div>
+                      )}
                       {k && (
                         <div
                           data-testid="testpanel-gj-kommentar"
@@ -238,6 +358,7 @@ export function PunktVisning({
       {/* Lenke og testdata først: står synlig selv når teksten under ruller. */}
       <LenkeOgTestdata p={p} agentKjører={agentKjører} />
       <PunktTekst p={p} stor />
+      {p.bilder && p.bilder.length > 0 && <Bilder bilder={p.bilder} />}
       {steg.kenneth && (
         <div data-testid="testpanel-gj-kommentar" className="text-sm italic text-gray-700">
           {svar ? `Din kommentar: ${svar}` : "Ingen kommentar på punktet."}

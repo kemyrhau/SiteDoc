@@ -76,8 +76,33 @@ export const gjennomgangSchema = z.object({
   resultat: z.array(z.object({ tekst: z.string().min(1), ok: z.boolean() })),
   testdata: z.string().optional(),
   url: z.string().optional(),
+  /**
+   * Skjermbilder i rekkefølge (Kenneth 2026-12-13: «sjekke i et av punktene uavhengig av andre punkter.
+   * dette bare for å se -> hva skjedde her» · «kun skjermvisning»). `fil` er navnet vedlegg-ruten ga; leses
+   * løst som `url` — et ugyldig navn vises som en grå boks i stedet for å gjøre hele runde-fila ugyldig.
+   */
+  bilder: z.array(z.object({ fil: z.string(), tekst: z.string() })).optional(),
 });
 export type GjennomgangPunkt = z.infer<typeof gjennomgangSchema>;
+
+/** Navn vedlegg-ruten gir og godtar: bare et filnavn, bare bildetyper (aldri svg/html). */
+export const VEDLEGG_NAVN = /^[a-z0-9-]+\.(jpg|png|webp)$/;
+/** Største bilde ruten tar imot. Panelet komprimerer til JPEG før opplasting (typisk 150–300 KB). */
+export const BILDE_MAKS = 1024 * 1024;
+
+/** Adressen panelet viser bildet fra, eller null når navnet ikke er et gyldig vedleggsnavn. */
+export function vedleggUrl(fil: string): string | null {
+  return VEDLEGG_NAVN.test(fil) ? `/api/testpanel/vedlegg?fil=${encodeURIComponent(fil)}` : null;
+}
+
+/** Bildetypen etter innholdet (magiske bytes), ikke etter navnet. Null = ikke PNG/JPEG/WebP. */
+export function bildeType(b: Uint8Array): "png" | "jpg" | "webp" | null {
+  const er = (i: number, ...v: number[]) => v.every((x, k) => b[i + k] === x);
+  if (b.length >= 8 && er(0, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return "png";
+  if (b.length >= 3 && er(0, 0xff, 0xd8, 0xff)) return "jpg";
+  if (b.length >= 12 && er(0, 0x52, 0x49, 0x46, 0x46) && er(8, 0x57, 0x45, 0x42, 0x50)) return "webp";
+  return null;
+}
 
 export const stegSchema = z
   .object({

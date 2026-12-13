@@ -21,6 +21,7 @@ import {
   type Steg,
   type Vurdering,
 } from "./schema";
+import { VedleggMottak } from "./Vedlegg";
 import { useVert } from "./Vert";
 
 /**
@@ -303,8 +304,10 @@ export function Testpanel() {
     return () => ro.disconnect();
   }, [sjekkEl, sjekk, strukturert]);
   const sjekkTillegg = Math.max(HØYDE_SJEKK, sjekkMålt + 8);
+  // Resymé, og punkt med skjermbilder: halve vinduet, så bildene får plass.
+  const gjBilder = !!gjPunkt && (markørSteg?.gjennomgang?.[gjPunkt.i]?.bilder?.length ?? 0) > 0;
   const grunnhøyde =
-    gj && !gjPunkt && !gjSteg && typeof window !== "undefined"
+    gj && ((!gjPunkt && !gjSteg) || gjBilder) && typeof window !== "undefined"
       ? Math.max(HØYDE_ÅPEN, Math.round(window.innerHeight * RESYME_ANDEL))
       : HØYDE_ÅPEN;
   const høyde =
@@ -512,6 +515,7 @@ export function Testpanel() {
         style={{ height: høyde }}
       >
         <style>{BUNNMARG_CSS}</style>
+        <VedleggMottak nr={steg?.nr ?? null} />
         <Markering
           markering={steg?.markering ?? (visStart && !venterAgent ? (steg?.startMarkering ?? null) : null)}
         />
