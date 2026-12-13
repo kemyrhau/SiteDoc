@@ -8,6 +8,7 @@ import { ChevronDown, ChevronRight, Download, X } from "lucide-react";
 import { apnePdfFane, lastNedBase64, lukkPdfFane, visPdfIFane } from "@/lib/pdf-eksport-nedlasting";
 import { trpc } from "@/lib/trpc";
 import { gyldigValg, lesRapportFilter, skrivRapportFilter } from "@/lib/rapport-filter-url";
+import { hurtigPeriode, type HurtigPeriode } from "@/lib/rapport-periode";
 import {
   ALLE_RADTYPER,
   byggDetaljRader,
@@ -255,16 +256,6 @@ function isoUkeNokkel(datoStr: string): string {
   return `${dag.getUTCFullYear()}-U${String(uke).padStart(2, "0")}`;
 }
 
-function førsteOgSisteIMåneden(): { fra: string; til: string } {
-  const nå = new Date();
-  const fra = new Date(nå.getFullYear(), nå.getMonth(), 1);
-  const til = new Date(nå.getFullYear(), nå.getMonth() + 1, 0);
-  return {
-    fra: fra.toISOString().slice(0, 10),
-    til: til.toISOString().slice(0, 10),
-  };
-}
-
 /** Alle oversatte PDF-overskrifter/etiketter (1:1 med teksterSchema server-side).
  *  PDF-overskrifter er synlige strenger → gjennom t(), som arknavnene. */
 function byggPdfTekster(
@@ -355,7 +346,7 @@ function TimerRapportSideInnhold() {
   const harTimer = valgtFirma?.aktiveFirmamoduler.includes("timer") ?? false;
   const utils = trpc.useUtils();
 
-  const standardPeriode = useMemo(() => førsteOgSisteIMåneden(), []);
+  const standardPeriode = useMemo(() => hurtigPeriode("denne-maaneden"), []);
   // Filter fra lenken (Kenneth 2026-12-13 «Ja, bestill»): fra, til, uattesterte, prosjekt og ansatt står ferdig
   // valgt når siden åpner. Ugyldige verdier gir dagens standard; uten parametere som før.
   const searchParams = useSearchParams();
@@ -603,32 +594,12 @@ function TimerRapportSideInnhold() {
     );
   }
 
-  function settHurtigPeriode(type: "denne-uken" | "forrige-uken" | "denne-maaneden" | "forrige-maaneden") {
-    const nå = new Date();
-    let fraDato: Date;
-    let tilDato: Date;
-    if (type === "denne-uken") {
-      const dag = (nå.getDay() + 6) % 7;
-      fraDato = new Date(nå);
-      fraDato.setDate(nå.getDate() - dag);
-      tilDato = new Date(fraDato);
-      tilDato.setDate(fraDato.getDate() + 6);
-    } else if (type === "forrige-uken") {
-      const dag = (nå.getDay() + 6) % 7;
-      fraDato = new Date(nå);
-      fraDato.setDate(nå.getDate() - dag - 7);
-      tilDato = new Date(fraDato);
-      tilDato.setDate(fraDato.getDate() + 6);
-    } else if (type === "denne-maaneden") {
-      fraDato = new Date(nå.getFullYear(), nå.getMonth(), 1);
-      tilDato = new Date(nå.getFullYear(), nå.getMonth() + 1, 0);
-    } else {
-      fraDato = new Date(nå.getFullYear(), nå.getMonth() - 1, 1);
-      tilDato = new Date(nå.getFullYear(), nå.getMonth(), 0);
-    }
-    setFra(fraDato.toISOString().slice(0, 10));
-    setTil(tilDato.toISOString().slice(0, 10));
+  function settHurtigPeriode(type: HurtigPeriode) {
+    const p = hurtigPeriode(type);
+    setFra(p.fra);
+    setTil(p.til);
   }
+
 
   function bytteSort(kolonne: SortKolonne) {
     if (sortKolonne === kolonne) {

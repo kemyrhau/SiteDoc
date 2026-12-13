@@ -3545,6 +3545,12 @@ model TimerRapportKonfig {
 - Siden er pakket i `<Suspense>` fordi `useSearchParams` krever det under `next build`. Hjelpefanen har `firma.timer.rapport.hjelp.delLenke`.
 - Fasit: `rapport-filter-url.test.ts`, `rapport-eksportmeny.test.tsx` («Filter fra lenken»).
 
+🟡 **«Denne måneden» = 01. til i dag (Kenneth 2026-12-13 «denne måneden 01.12 - dd.mm», branch `feat/rapport-denne-maaned`, ikke merget).** Hurtigvalgene regnes i `hurtigPeriode` (`apps/web/src/lib/rapport-periode.ts`).
+- «Denne måneden» gir første dag i måneden til og med i dag, og den er også standardperioden når siden åpner.
+- «Denne uken» (man–søn), «Forrige uke» og «Forrige måned» (hele måneden) er som før.
+- Datoene formateres i lokal tid (`lokalIsoDato`). Tidligere ga `toISOString()` av lokal midnatt dagen før øst for UTC: målt 13.12.2026 med `TZ=Europe/Oslo` ga det 2026-11-30–2026-12-30, mens maskinen på Atlantic/Canary (UTC+0) ga 01.12–31.12.
+- Fasit: `rapport-periode.test.ts`, `rapport-eksportmeny.test.tsx` («Denne måneden»).
+
 **Mønster:** Én dedikert rapport-side (ikke modal). Filter-panel + forhåndsvisning som faktisk HTML-rendering. Brukeren ser hva som genereres FØR de bestiller PDF.
 
 **Async-jobb + historikk + e-post:** Utsettes til Fase 3.5. For Fase 3 antas datavolum moderat — synkron generering er tilstrekkelig.
