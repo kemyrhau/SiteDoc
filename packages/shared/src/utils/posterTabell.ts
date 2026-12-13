@@ -113,7 +113,9 @@ export type PosterKolonne =
   | { id: string; art: "tekst"; kol: PosterTekstKol | "aktivitetMaskin" }
   | { id: string; art: "lonnsart" | "tillegg"; navn: string }
   | { id: "maskintimer"; art: "maskintimer" }
-  | { id: "utlegg"; art: "utlegg" };
+  | { id: "utlegg"; art: "utlegg" }
+  /** Oppsett «Linjer» (C): en Detaljer-kolonne rett fra kolonnevalget (`linjerTabell.ts`). */
+  | { id: string; art: "linje"; kol: TimerKolKey };
 
 export type PosterCelle = string | number | null;
 
@@ -168,6 +170,8 @@ export function byggPosterTabell(
           return tall.maskin;
         case "utlegg":
           return tall.utlegg;
+        case "linje":
+          return null; // Poster har ingen linje-kolonner (bare «Linjer», linjerTabell.ts)
       }
     });
 
@@ -284,10 +288,14 @@ function tilDetaljNokkel(id: string): TimerKolKey | null {
  * rekkefølgen på plassene de hadde i valget; resten av valget (kolonnene uten egen kolonne i Poster) står
  * urørt. En nøkkel som ikke var valgt (Aktivitet, Timer), settes inn foran den neste i den nye rekkefølgen.
  */
-export function posterRekkefolgeTilValg(valgte: readonly TimerKolKey[], nyRekkefolge: readonly string[]): TimerKolKey[] {
+export function posterRekkefolgeTilValg(
+  valgte: readonly TimerKolKey[],
+  nyRekkefolge: readonly string[],
+  tilNokkel: (id: string) => TimerKolKey | null = tilDetaljNokkel,
+): TimerKolKey[] {
   const ny: TimerKolKey[] = [];
   for (const id of nyRekkefolge) {
-    const k = tilDetaljNokkel(id);
+    const k = tilNokkel(id);
     if (k && !ny.includes(k)) ny.push(k);
   }
   // Nøklene som var valgt, får den nye rekkefølgen på sine gamle plasser.
@@ -326,8 +334,12 @@ export function internPosterTabell(
 
 /** Er kolonnen et tall (høyrejustert)? */
 export function erPosterTall(k: PosterKolonne): boolean {
+  if (k.art === "linje") return LINJE_TALL.has(k.kol);
   return k.art !== "tekst" || k.kol === "post";
 }
+
+/** «Linjer»: tallkolonnene (samme liste som `LINJER_TALL_KOLONNER`; kopiert hit for å unngå sirkulær import). */
+const LINJE_TALL: ReadonlySet<string> = new Set(["timer", "maskintimer", "antall", "belop", "mengde", "avstandKm", "kjoretidMin"]);
 
 /**
  * Cellen som tekst: timer og maskintimer med to desimaler, tillegg som antall, utlegg som beløp
@@ -347,5 +359,8 @@ export function posterCelleTekst(k: PosterKolonne, v: PosterCelle, sprak: string
       return tallICelle("belop", v, sprak);
     case "tekst":
       return String(v);
+    case "linje":
+      // Kjøretid er hele minutter; resten etter kolonnens tallregel (`tallICelle`).
+      return k.kol === "kjoretidMin" ? String(Math.round(v)) : tallICelle(k.kol, v, sprak);
   }
 }

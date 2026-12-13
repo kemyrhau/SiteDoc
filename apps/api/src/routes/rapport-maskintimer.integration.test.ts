@@ -318,3 +318,132 @@ describe("del (b) — intern PDF: Detaljer som Poster", () => {
     expect(fangetHtml.at(-1)!).not.toContain("PAktMaskin");
   });
 });
+
+describe("Oppsett «Linjer» (C, ordre 2026-12-12) — PDF for begge mottakere", () => {
+  const posterTekster = {
+    overskrifter: {},
+    subtotal: "LSum {navn}",
+    totalsum: "LTotal",
+    herav: "LHerav {timer}",
+    statusBlandet: "{status} +",
+  };
+  const linjerTekster = {
+    overskrifter: { dato: "LDato", ansatt: "LAnsatt", betegnelse: "LBet", timer: "LTimer", maskintimer: "LMaskin" },
+    celleTekster: { "timer.eksport.maskinNoster": "↳ {navn}" },
+    avsnitt: "LAvsnitt",
+    sumKategori: "LSumKat",
+    kategori: "LKat",
+    mengde: "LMengde",
+    katLonnsart: "LKatLonn",
+    katMaskin: "LKatMaskin",
+    katTillegg: "LKatTillegg",
+    katUtlegg: "LKatUtlegg",
+    enhetTimer: "t",
+    enhetKr: "kr",
+    arbeider: "LArbeider {n}",
+  };
+  const detaljer = (h: string) => h.slice(h.lastIndexOf("<h2>"));
+
+  it("🔴 intern: linjene erstatter Detaljer — kolonnevalget, lønnsart i Betegnelse, maskintimer alltid, sum pr. kategori", async () => {
+    fanget.length = 0;
+    fangetHtml.length = 0;
+    await rapport().pdfEksport(
+      pdfInput({ mottaker: "intern", oppsett: "linjer", kolonner: ["dato", "ansatt", "betegnelse", "timer"], posterTekster, linjerTekster, taMedUattesterte: true }) as never,
+    );
+    const d = detaljer(fangetHtml.at(-1)!);
+    expect(d).toContain("<th>LDato</th><th>LAnsatt</th><th>LBet</th><th class=\"num\">LTimer</th><th class=\"num\">LMaskin</th>");
+    expect(d).toContain("LTotal");
+    expect(d).toContain('<div class="kategorisum"><h3>LSumKat</h3>');
+    // Runde 65: avsnittet heter som oppsettet.
+    expect(d.startsWith("<h2>LAvsnitt</h2>")).toBe(true);
+    expect(d).toContain("<td>LKatLonn</td>");
+    expect(d).toContain("<td>LKatMaskin</td>");
+    const p = fanget.at(-1)!.poster!;
+    // Alle linjene: D1 (timer + maskin), D2 (timer + maskin, krysset på), D3 (timer).
+    expect(p.rader.filter((r) => r.art === "post" || r.art === "under")).toHaveLength(5);
+  });
+
+  it("🔴 ekstern: bare attesterte linjer, «Arbeider n» i linjene og sammendraget, ikke fakturagrunnlagets postform", async () => {
+    fanget.length = 0;
+    fangetHtml.length = 0;
+    await rapport().pdfEksport(
+      pdfInput({ mottaker: "ekstern", oppsett: "linjer", ansattVisning: "nummer", kolonner: ["dato", "ansatt", "betegnelse", "timer"], posterTekster, linjerTekster }) as never,
+    );
+    const data = fanget.at(-1)!;
+    const p = data.poster!;
+    expect(p.kolonner.map((k) => k.overskrift)).toEqual(["LDato", "LAnsatt", "LBet", "LTimer"]);
+    const linjer = p.rader.filter((r): r is Extract<typeof r, { celler: string[] }> => r.art === "post" || r.art === "under");
+    // D2 (sendt, ikke attestert) er ute: D1 timer + maskin og D3 timer.
+    expect(linjer).toHaveLength(3);
+    expect(linjer.some((r) => r.celler[0] === D2)).toBe(false);
+    // Maskinen i seeden har ingen timerad (egen jobb), så alle tre er første linje i sin jobb.
+    expect(linjer.map((r) => r.celler[1])).toEqual(["LArbeider 1", "LArbeider 1", "LArbeider 1"]);
+    expect(data.ansatte.map((a) => a.navn)).toEqual(["LArbeider 1"]);
+    expect(fangetHtml.at(-1)!).not.toContain(">Arbeider<");
+  });
+  it("🔴 RETUR 1 V2: kunden med krysset — ingen statuskolonne og ingen statusmerke (status er intern)", async () => {
+    fanget.length = 0;
+    fangetHtml.length = 0;
+    await rapport().pdfEksport(
+      pdfInput({ mottaker: "ekstern", oppsett: "linjer", kolonner: ["dato", "ansatt", "betegnelse", "timer"], posterTekster, linjerTekster, taMedUattesterte: true }) as never,
+    );
+    const p = fanget.at(-1)!.poster!;
+    // Krysset virker ikke for kunden: bare attesterte linjer (D1 timer + maskin, D3 timer), D2 er ute.
+    const linjer = p.rader.filter((r): r is Extract<typeof r, { celler: string[] }> => r.art === "post" || r.art === "under");
+    expect(linjer).toHaveLength(3);
+    expect(linjer.some((r) => r.celler[0] === D2)).toBe(false);
+    expect(p.statusOverskrift).toBeUndefined();
+    expect(p.rader.some((r) => "status" in r && r.status)).toBe(false);
+    expect(detaljer(fangetHtml.at(-1)!)).not.toContain("kolStatus");
+  });
+
+  it("kontroll V2: intern med krysset har statuskolonnen", async () => {
+    fanget.length = 0;
+    await rapport().pdfEksport(
+      pdfInput({ mottaker: "intern", oppsett: "linjer", kolonner: ["dato", "timer"], posterTekster, linjerTekster, taMedUattesterte: true }) as never,
+    );
+    expect(fanget.at(-1)!.poster!.statusOverskrift).toBe("kolStatus");
+  });
+
+  it("🔴 runde 65: reise av — reise under terskel legges i timelønnslinjen (detaljEksport bærer arbeidReiseRetning)", async () => {
+    const D6 = "2026-12-06";
+    const sid = await nySedel(D6, "accepted");
+    const kort = randomUUID();
+    await prismaTimer.sheetTimer.create({ data: { sheetId: sid, kortId: kort, projectId: P1, lonnsartId: ORD, aktivitetId: AKT, timer: 0.25, fraTid: "06:45", tilTid: "07:00", arbeidReiseRetning: "ut", attestertStatus: "attestert" } });
+    await prismaTimer.sheetTimer.create({ data: { sheetId: sid, kortId: kort, projectId: P1, lonnsartId: ORD, aktivitetId: AKT, timer: 7.5, fraTid: "07:00", tilTid: "15:00", attestertStatus: "attestert" } });
+
+    const detalj = await rapport().detaljEksport({ organizationId: ORG, fra: D6, til: D6, fravaerEtikett: "f", utenProsjektEtikett: "u" } as never);
+    expect(detalj.timerader.map((r) => r.arbeidReiseRetning).sort()).toEqual(["ut", null].sort());
+
+    fanget.length = 0;
+    await rapport().pdfEksport(
+      pdfInput({ fra: D6, til: D6, mottaker: "intern", oppsett: "linjer", kolonner: ["dato", "betegnelse", "fraTid", "tilTid", "timer"], posterTekster, linjerTekster }) as never,
+    );
+    const p = fanget.at(-1)!.poster!;
+    const linjer = p.rader.filter((r): r is Extract<typeof r, { celler: string[] }> => r.art === "post" || r.art === "under");
+    expect(linjer).toHaveLength(1);
+    expect(linjer[0]!.celler.slice(2, 5)).toEqual(["06:45", "15:00", "7,75"]);
+
+    // Kontroll: med «Reise» valgt står de som to linjer.
+    fanget.length = 0;
+    await rapport().pdfEksport(
+      pdfInput({ fra: D6, til: D6, mottaker: "intern", oppsett: "linjer", kolonner: ["dato", "betegnelse", "fraTid", "tilTid", "timer", "reise"], posterTekster, linjerTekster }) as never,
+    );
+    expect(fanget.at(-1)!.poster!.rader.filter((r) => r.art === "post" || r.art === "under")).toHaveLength(2);
+  });
+
+  it("🔴 RETUR 1 V3: intern med «Arbeider n» i malen — navnet står i linjene og sammendraget (B128 gjelder bare kunden)", async () => {
+    fanget.length = 0;
+    fangetHtml.length = 0;
+    await rapport().pdfEksport(
+      pdfInput({ mottaker: "intern", oppsett: "linjer", ansattVisning: "nummer", kolonner: ["dato", "ansatt", "timer"], posterTekster, linjerTekster }) as never,
+    );
+    const data = fanget.at(-1)!;
+    const linjer = data.poster!.rader.filter((r): r is Extract<typeof r, { celler: string[] }> => r.art === "post" || r.art === "under");
+    const ansatte = linjer.map((r) => r.celler[1]).filter((c) => c !== "");
+    expect(ansatte.length).toBeGreaterThan(0);
+    expect(ansatte.every((c) => c === "Arbeider")).toBe(true);
+    expect(data.ansatte.map((a) => a.navn)).toEqual(["Arbeider"]);
+    expect(fangetHtml.at(-1)!).not.toContain("LArbeider");
+  });
+});

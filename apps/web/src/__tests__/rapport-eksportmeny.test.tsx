@@ -360,6 +360,118 @@ describe("B127/B128 — fakturagrunnlaget bruker postene", () => {
   });
 });
 
+describe("Oppsett «Linjer» (C, ordre 2026-12-12) — begge mottakere", () => {
+  const linjerMal = (mottaker: "intern" | "ekstern", format: "pdf" | "xlsx") => ({
+    id: `l-${mottaker}-${format}`,
+    name: `Linjer ${mottaker} ${format}`,
+    eierId: null,
+    config: { radTyper: ["timer"], format, mottaker, oppsett: "linjer", ansattVisning: "nummer" },
+  });
+
+  it("🔴 intern PDF: oppsett «linjer», linjerTekster og posterTekster sendes, ingen fakturaTekster", async () => {
+    h.state.maler = [linjerMal("intern", "pdf")];
+    render(<TimerRapportSide />);
+    åpneMeny();
+    velgMal("Linjer intern pdf");
+    await waitFor(() => expect(h.state.pdfInput).toHaveLength(1));
+    const inn = h.state.pdfInput[0] as Record<string, unknown>;
+    expect(inn).toMatchObject({ mottaker: "intern", oppsett: "linjer", linjerTekster: expect.any(Object), posterTekster: expect.any(Object) });
+    expect(inn).not.toHaveProperty("fakturaTekster");
+    const lt = inn.linjerTekster as { celleTekster: Record<string, string>; overskrifter: Record<string, string> };
+    expect(Object.keys(lt.celleTekster).length).toBeGreaterThan(5);
+    expect(lt.overskrifter.dato).toBeTruthy();
+  });
+
+  it("🔴 kunden PDF: linjene, ikke fakturagrunnlagets poster", async () => {
+    h.state.maler = [linjerMal("ekstern", "pdf")];
+    render(<TimerRapportSide />);
+    åpneMeny();
+    velgMal("Linjer ekstern pdf");
+    await waitFor(() => expect(h.state.pdfInput).toHaveLength(1));
+    const inn = h.state.pdfInput[0] as Record<string, unknown>;
+    // RETUR 1 V4: uten posterTekster bygger api ikke linjene (kunden får stille gamle Detaljer).
+    expect(inn).toMatchObject({ mottaker: "ekstern", oppsett: "linjer", ansattVisning: "nummer", linjerTekster: expect.any(Object), posterTekster: expect.any(Object) });
+    expect(inn).not.toHaveProperty("fakturaTekster");
+  });
+
+  it("🔴 intern Excel: dagens bok med oppsett «linjer» (arket «Linjer» først)", async () => {
+    h.state.detaljSvar = { ...h.tomDetalj, timerader: [EN_RAD] };
+    h.state.maler = [linjerMal("intern", "xlsx")];
+    render(<TimerRapportSide />);
+    åpneMeny();
+    velgMal("Linjer intern xlsx");
+    await waitFor(() => expect(h.eksport.xlsx).toHaveBeenCalledTimes(1));
+    expect((h.eksport.xlsx.mock.calls[0] as unknown[])[3]).toMatchObject({ oppsett: "linjer", mottaker: "intern" });
+    expect(h.eksport.faktura).not.toHaveBeenCalled();
+  });
+
+  it("🔴 mal-redigereren viser Oppsett for intern, «Linjer» kan velges, «Arbeider 1, 2 …» bare for kunden", () => {
+    h.state.maler = [{ id: "m1", name: "Min mal", eierId: "u-leder", config: { radTyper: ["timer"], format: "xlsx", mottaker: "intern" } }];
+    const { container } = render(<TimerRapportSide />);
+    åpneMeny();
+    fireEvent.click(screen.getAllByText("firma.timer.rapport.maler.rediger").at(-1)!);
+    const modal = container.querySelector("[data-mal-modal]") as HTMLElement;
+    // Velg mottaker intern i modalen (uansett hvilken mal «Rediger» åpnet).
+    fireEvent.click(Array.from(modal.querySelectorAll("button")).find((b) => b.textContent === "firma.timer.rapport.tilpasset.mottakerIntern")!);
+    const valg = container.querySelector("[data-oppsett-valg]") as HTMLElement;
+    expect(valg).not.toBeNull();
+    const linjer = Array.from(valg.querySelectorAll("button")).find((b) => b.textContent?.startsWith("firma.timer.rapport.oppsett.linjer"));
+    expect(linjer?.disabled).toBe(false);
+    expect(linjer?.textContent).not.toContain("oppsett.kommer");
+    expect(valg.textContent).not.toContain("firma.timer.rapport.oppsett.ansattSomNummer");
+  });
+
+  it("🔴 runde 65: hvert valg har en forhåndsvisning av eksempeldagen; «Én linje pr. jobb» har undertekst", () => {
+    h.state.maler = [{ id: "m1", name: "Min mal", eierId: "u-leder", config: { radTyper: ["timer"], format: "xlsx", mottaker: "intern" } }];
+    const { container } = render(<TimerRapportSide />);
+    åpneMeny();
+    fireEvent.click(screen.getAllByText("firma.timer.rapport.maler.rediger").at(-1)!);
+    const valg = container.querySelector("[data-oppsett-valg]") as HTMLElement;
+    expect(valg.textContent).toContain("firma.timer.rapport.oppsett.tittel");
+    const vis = Array.from(valg.querySelectorAll("[data-forhandsvisning]")).map((e) => e.getAttribute("data-forhandsvisning"));
+    expect(vis).toEqual(["poster", "dagbilag", "linjer"]);
+    const poster = valg.querySelector("[data-forhandsvisning='poster']")!;
+    // Alt på én linje, maskinen på underlinjen.
+    expect(poster.querySelectorAll("[data-linje]")).toHaveLength(2);
+    const linjer = valg.querySelector("[data-forhandsvisning='linjer']")!;
+    // Hver registrering på egen linje; datoen bare på første.
+    expect(linjer.querySelectorAll("[data-linje]")).toHaveLength(4);
+    expect(linjer.textContent!.split("firma.timer.rapport.oppsett.eksempel.dato").length - 1).toBe(1);
+    expect(valg.textContent).toContain("firma.timer.rapport.oppsett.posterUndertekst");
+  });
+
+  it("🔴 runde 66: forhåndsvisningen holder seg inne i kortet (brytes, ingen tabell, min-w-0) og har ingen skillelinje i jobben", () => {
+    // Testagenten målte 41 px utenfor kortet med tabellen. jsdom måler ikke layout, så testen krever det som
+    // holder innholdet inne: ingen tabell (kan ikke brytes), linjer som brytes, og min-w-0 i grid-kortet og roten.
+    h.state.maler = [{ id: "m1", name: "Min mal", eierId: "u-leder", config: { radTyper: ["timer"], format: "xlsx", mottaker: "intern" } }];
+    const { container } = render(<TimerRapportSide />);
+    åpneMeny();
+    fireEvent.click(screen.getAllByText("firma.timer.rapport.maler.rediger").at(-1)!);
+    const valg = container.querySelector("[data-oppsett-valg]") as HTMLElement;
+    expect(valg.querySelector("table")).toBeNull();
+    for (const kort of Array.from(valg.querySelectorAll("button"))) expect(kort.className).toMatch(/\bmin-w-0\b/);
+    for (const vis of Array.from(valg.querySelectorAll("[data-forhandsvisning]"))) {
+      expect(vis.className).toMatch(/\bmin-w-0\b/);
+      expect(vis.className).toMatch(/\bbreak-words\b/);
+      for (const l of Array.from(vis.querySelectorAll("[data-linje]"))) expect(l.className).not.toMatch(/\bborder/);
+    }
+    for (const l of Array.from(valg.querySelectorAll("[data-forhandsvisning='poster'] [data-linje], [data-forhandsvisning='linjer'] [data-linje]"))) {
+      expect(l.className).toMatch(/\bflex-wrap\b/);
+    }
+  });
+
+  it("🔴 kunden Excel: arket «Fakturagrunnlag» med linjene", async () => {
+    h.state.detaljSvar = { ...h.tomDetalj, timerader: [EN_RAD] };
+    h.state.maler = [linjerMal("ekstern", "xlsx")];
+    render(<TimerRapportSide />);
+    åpneMeny();
+    velgMal("Linjer ekstern xlsx");
+    await waitFor(() => expect(h.eksport.faktura).toHaveBeenCalledTimes(1));
+    expect((h.eksport.faktura.mock.calls[0] as unknown[])[3]).toMatchObject({ oppsett: "linjer", ansattSomNummer: true });
+    expect(h.eksport.xlsx).not.toHaveBeenCalled();
+  });
+});
+
 describe("RETUR 2 — hjelpeteksten (?-ikonet) beskriver Oppsett og «Arbeider 1, 2 …»", () => {
   it("🔴 ?-ikonet på rapportsiden viser eksportvalgene", () => {
     render(<TimerRapportSide />);

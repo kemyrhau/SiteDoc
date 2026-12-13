@@ -121,6 +121,10 @@ export type DetaljEksportKilde = {
      *  Valgfrie, så en eldre API-respons gir undefined; uten kortId blir raden sin egen post. */
     kortId?: string | null;
     ansattId?: string;
+    /** O12 pkt 16: reise ført som arbeidstid (under terskel) — `"ut"`/`"retur"`, ellers null. Valgfri:
+     *  eldre API-respons gir undefined. «Hver registrering for seg» slår den sammen med arbeidstiden når
+     *  «Reise» er slått av (runde 65, Kenneth 2026-12-13). */
+    arbeidReiseRetning?: string | null;
     dato: string;
     ansatt: string;
     ansattnr: string | null;
@@ -210,6 +214,13 @@ export type MaskinMerke = "noster" | "utenTimerad" | "ikkeEksporterbar" | null;
  */
 export type DetaljRad = {
   type: DetaljRadType;
+  /** «Linjer» (C, ordre 2026-12-12): jobben (prosjektkortet) linjen hører til; maskinen arver timeradens.
+   *  Valgfri, så en eldre API-respons og håndlagde rader gir undefined; uten kortId er linjen sin egen jobb. */
+  kortId?: string | null;
+  /** Ansattens id når kilden har den (skiller to ansatte med samme navn). */
+  ansattId?: string;
+  /** Reise ført som arbeidstid (under terskel): retningen, ellers null/undefined. Kun timerader. */
+  arbeidReiseRetning?: string | null;
   /** 0 = normal rad · 1 = maskin nøstet under sin timerad (renderes innrykket). */
   nivaa: 0 | 1;
   dato: string;
@@ -289,17 +300,23 @@ type Blokk = { dato: string; rader: DetaljRad[] };
 export function byggDetaljRader(
   kilde: DetaljEksportKilde,
   valgteRadTyper: readonly DetaljRadType[],
+  /** `false` = time-maskinen står på egen nøstet linje (oppsett «Linjer»: én linje pr. registrering, som
+   *  Poster). Utelatt = Detaljer-regelen (foldes inn på timeraden). */
+  opts: { foldTimeMaskin?: boolean } = {},
 ): DetaljRad[] {
   const vil = (t: DetaljRadType): boolean => valgteRadTyper.includes(t);
+  const fold = opts.foldTimeMaskin !== false;
   const blokker: Blokk[] = [];
 
   const maskinRad = (
     m: KildeMaskin,
-    id: { dato: string; ansatt: string; ansattnr: string | null; prosjekt: string } & ProsjektNumre,
+    id: { dato: string; ansatt: string; ansattnr: string | null; prosjekt: string; kortId?: string | null; ansattId?: string } & ProsjektNumre,
     nivaa: 0 | 1,
     merke: MaskinMerke,
   ): DetaljRad => ({
     type: "maskin",
+    kortId: id.kortId ?? null,
+    ...(id.ansattId !== undefined ? { ansattId: id.ansattId } : {}),
     nivaa,
     dato: id.dato,
     ansatt: id.ansatt,
@@ -339,7 +356,7 @@ export function byggDetaljRader(
   // Timerader (+ nøstede maskiner). Behandles selv når «timer» er avvalgt, fordi
   // de nøstede maskinene kan trenges når «maskin» er valgt.
   for (const r of kilde.timerader) {
-    const ident = { dato: r.dato, ansatt: r.ansatt, ansattnr: r.ansattnr, prosjekt: r.prosjekt, ...numre(r) };
+    const ident = { dato: r.dato, ansatt: r.ansatt, ansattnr: r.ansattnr, prosjekt: r.prosjekt, kortId: r.kortId, ansattId: r.ansattId, ...numre(r) };
     const rader: DetaljRad[] = [];
     if (vil("timer")) {
       // Faktureringsenheten avgjør maskinlinjas skjebne (maskin.md § STYRENDE):
@@ -348,11 +365,11 @@ export function byggDetaljRader(
       // maskinnavn-suffiks) i stedet for en egen nær-tom linje. Døgn-maskiner (og
       // maskiner uten kjent enhet — ALDRI gjettet) beholder egen nøstet linje.
       // Foldingen skjer bare når maskin-radtypen faktisk vises (vil("maskin")).
-      const foldMaskiner = vil("maskin")
+      const foldMaskiner = vil("maskin") && fold
         ? r.maskiner.filter((m) => m.utleieEnhet === "time")
         : [];
       const nostMaskiner = vil("maskin")
-        ? r.maskiner.filter((m) => m.utleieEnhet !== "time")
+        ? r.maskiner.filter((m) => !fold || m.utleieEnhet !== "time")
         : [];
       const foldMaskintimer =
         foldMaskiner.length > 0
@@ -362,6 +379,9 @@ export function byggDetaljRader(
       const enFold = foldMaskiner.length === 1 ? foldMaskiner[0]! : null;
       rader.push({
         type: "timer",
+        kortId: r.kortId ?? null,
+        arbeidReiseRetning: r.arbeidReiseRetning ?? null,
+        ...(r.ansattId !== undefined ? { ansattId: r.ansattId } : {}),
         nivaa: 0,
         dato: r.dato,
         ansatt: r.ansatt,
@@ -424,6 +444,8 @@ export function byggDetaljRader(
         rader: [
           {
             type: "tillegg",
+            kortId: r.kortId ?? null,
+            ...(r.ansattId !== undefined ? { ansattId: r.ansattId } : {}),
             nivaa: 0,
             dato: r.dato,
             ansatt: r.ansatt,
@@ -471,6 +493,8 @@ export function byggDetaljRader(
         rader: [
           {
             type: "utlegg",
+            kortId: r.kortId ?? null,
+            ...(r.ansattId !== undefined ? { ansattId: r.ansattId } : {}),
             nivaa: 0,
             dato: r.dato,
             ansatt: r.ansatt,
