@@ -1032,3 +1032,49 @@ describe("«Denne måneden» = 01. til i dag (Kenneth 2026-12-13 «denne månede
     expect(datoer.map((d) => d.value)).toEqual([iDag().fra, iDag().til]);
   });
 });
+
+describe("Runde 67: siden følger adressen når den endres utenfra", () => {
+  const datoer = (c: HTMLElement) => (Array.from(c.querySelectorAll('input[type="date"]')) as HTMLInputElement[]).map((d) => d.value);
+  const rapportInput = () =>
+    h.state.queryInput.filter((q) => q.navn === "timer.rapport.firmaPeriodeRapport").at(-1)!.input as Record<string, unknown>;
+
+  it("🔴 ny lenke mens siden står åpen (eller tilbake/fram) setter valgene fra adressen", () => {
+    h.state.adresse = "fra=2026-11-01&til=2026-11-30";
+    const { container, rerender } = render(<TimerRapportSide />);
+    expect(datoer(container)).toEqual(["2026-11-01", "2026-11-30"]);
+    h.state.adresse = "fra=2026-10-01&til=2026-10-31&uattesterte=1";
+    rerender(<TimerRapportSide />);
+    expect(datoer(container)).toEqual(["2026-10-01", "2026-10-31"]);
+    expect(rapportInput()).toMatchObject({ fra: "2026-10-01", til: "2026-10-31", taMedUattesterte: true });
+    // Adressen var allerede riktig: siden skriver den ikke om.
+    expect(h.nav.replace).not.toHaveBeenCalled();
+  });
+
+  it("🔴 ingen løkke: adressen siden selv skrev, også en eldre skriving, setter ikke valgene tilbake", () => {
+    const { container, rerender } = render(<TimerRapportSide />);
+    const [fraInput] = Array.from(container.querySelectorAll('input[type="date"]')) as HTMLInputElement[];
+    fireEvent.change(fraInput!, { target: { value: "2026-01-02" } });
+    const forste = h.nav.replace.mock.calls.at(-1)![0].split("?")[1]!;
+    fireEvent.change(fraInput!, { target: { value: "2026-01-03" } });
+    const andre = h.nav.replace.mock.calls.at(-1)![0].split("?")[1]!;
+    const kall = h.nav.replace.mock.calls.length;
+    // Navigasjonen kommer etter begge endringene: først den eldre skrivingen, så den nyeste.
+    h.state.adresse = forste;
+    rerender(<TimerRapportSide />);
+    expect(datoer(container)[0]).toBe("2026-01-03");
+    h.state.adresse = andre;
+    rerender(<TimerRapportSide />);
+    expect(datoer(container)[0]).toBe("2026-01-03");
+    expect(h.nav.replace.mock.calls.length).toBe(kall);
+  });
+
+  it("🔴 tilbake til adressen uten parametere gir standardperioden", () => {
+    h.state.adresse = "fra=2026-11-01&til=2026-11-30&prosjekt=p1";
+    h.state.prosjektListe = [{ id: "p1", name: "P1" }];
+    const { container, rerender } = render(<TimerRapportSide />);
+    h.state.adresse = "";
+    rerender(<TimerRapportSide />);
+    expect(datoer(container)[0]).toMatch(/-01$/);
+    expect(rapportInput().prosjektId).toBeUndefined();
+  });
+});
