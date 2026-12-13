@@ -121,6 +121,10 @@ export type DetaljEksportKilde = {
      *  Valgfrie, så en eldre API-respons gir undefined; uten kortId blir raden sin egen post. */
     kortId?: string | null;
     ansattId?: string;
+    /** O12 pkt 16: reise ført som arbeidstid (under terskel) — `"ut"`/`"retur"`, ellers null. Valgfri:
+     *  eldre API-respons gir undefined. «Hver registrering for seg» slår den sammen med arbeidstiden når
+     *  «Reise» er slått av (runde 65, Kenneth 2026-12-13). */
+    arbeidReiseRetning?: string | null;
     dato: string;
     ansatt: string;
     ansattnr: string | null;
@@ -215,6 +219,8 @@ export type DetaljRad = {
   kortId?: string | null;
   /** Ansattens id når kilden har den (skiller to ansatte med samme navn). */
   ansattId?: string;
+  /** Reise ført som arbeidstid (under terskel): retningen, ellers null/undefined. Kun timerader. */
+  arbeidReiseRetning?: string | null;
   /** 0 = normal rad · 1 = maskin nøstet under sin timerad (renderes innrykket). */
   nivaa: 0 | 1;
   dato: string;
@@ -374,6 +380,7 @@ export function byggDetaljRader(
       rader.push({
         type: "timer",
         kortId: r.kortId ?? null,
+        arbeidReiseRetning: r.arbeidReiseRetning ?? null,
         ...(r.ansattId !== undefined ? { ansattId: r.ansattId } : {}),
         nivaa: 0,
         dato: r.dato,

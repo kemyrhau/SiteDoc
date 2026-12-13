@@ -21,7 +21,8 @@ import {
   type Gruppering,
   type TimerKolKey,
 } from "./timerDetaljRader";
-import { byggFakturaPoster, type FakturaGrunnlag } from "./fakturaPoster";
+import { byggFakturaPoster, statusRang, type FakturaGrunnlag } from "./fakturaPoster";
+import { erArbeidstidReise } from "./arbeidstidReise";
 import { posterRekkefolgeTilValg, type PosterCelle, type PosterKolonne, type PosterRad, type PosterTabell } from "./posterTabell";
 import { TIMER_KOL_KEYS } from "./timerDetaljRader";
 import { detaljCelleVerdi, type DetaljOversett } from "./detaljCelle";
@@ -31,6 +32,25 @@ import { detaljCelleVerdi, type DetaljOversett } from "./detaljCelle";
  * statustekstkolonnene når de er valgt (Kenneth 2026-12-12: «ja, når valgt»; vedtak-timer-web.md § Fakturagrunnlag pkt 2).
  */
 export const LINJER_UTEN_KOLONNE: readonly TimerKolKey[] = [];
+
+/**
+ * Reisegruppen i «Velg parameter». Er «Reise» (`reise`) ikke valgt, er reise slått av: hele gruppen faller
+ * bort fra linjene, og reise under terskel slås sammen med arbeidstiden (runde 65, Kenneth 2026-12-13: «dersom
+ * reisen er under terskel, bør reiseraden inngå i vanlig timelønn» · «2. ja, men da må reisetiden summeres
+ * sammen med arbeidstid»). Bryteren er `reise` alene (`REISE_AV_BRYTER`).
+ */
+export const LINJER_REISE_GRUPPE: readonly TimerKolKey[] = ["reise", "retning", "fraSted", "tilSted", "avstandKm", "kjoretidMin", "reiseKilde"];
+export const REISE_AV_BRYTER: TimerKolKey = "reise";
+/**
+ * Reise over terskel (`erReise`, egen lønnsart) når reise er slått av: «egenLinje» = står som vanlig linje uten
+ * reisekolonner (orkestrators tolkning, Kenneth bekrefter); «skjul» = tas ut av linjene.
+ */
+export const REISE_OVER_TERSKEL_VED_REISE_AV: "egenLinje" | "skjul" = "egenLinje";
+
+/** Er reise slått av? Bare når malen har et eksplisitt kolonnevalg uten «Reise»; tomt valg (standardsettet) er som i dag. */
+export function reiseAvIValg(valgteKolonner?: readonly string[] | null): boolean {
+  return !!valgteKolonner && valgteKolonner.length > 0 && !valgteKolonner.includes(REISE_AV_BRYTER);
+}
 
 /** Kolonnene som er tall (høyrejustert). */
 export const LINJER_TALL_KOLONNER: readonly TimerKolKey[] = ["timer", "maskintimer", "antall", "belop", "mengde", "avstandKm", "kjoretidMin"];
@@ -57,7 +77,10 @@ export function linjerKolonner(
   mottaker: "intern" | "ekstern",
   valgteKolonner?: readonly string[] | null,
 ): TimerKolKey[] {
-  return losTimerKolonner(rader, mottaker, valgteKolonner).filter((k) => !LINJER_UTEN_KOLONNE.includes(k));
+  const reiseAv = reiseAvIValg(valgteKolonner);
+  return losTimerKolonner(rader, mottaker, valgteKolonner).filter(
+    (k) => !LINJER_UTEN_KOLONNE.includes(k) && !(reiseAv && LINJER_REISE_GRUPPE.includes(k)),
+  );
 }
 
 const TYPE_REKKE: Record<DetaljRadType, number> = { timer: 0, maskin: 1, tillegg: 2, utlegg: 3 };
@@ -112,6 +135,47 @@ export function byggLinjerTabell(
     const fra = j.blokker.map((b) => b.rader[0]!.fraTid).filter((x): x is string => !!x).sort();
     return fra[0] ?? "99:99";
   };
+  // Reise slått av: reise under terskel legges i timelinjen med samme lønnsart i samme jobb (timene summeres,
+  // fra–til spenner over begge, laveste status). Uten slik linje står reisen som vanlig timelinje.
+  // `kilder` holder de opprinnelige radene, så summene (også «herav ikke attestert») regnes av dem.
+  const kilder = new Map<DetaljRad, DetaljRad[]>();
+  if (reiseAvIValg(opts.valgteKolonner)) {
+    for (const j of jobber.values()) {
+      const beholdt: Blokk[] = [];
+      for (const b of j.blokker) {
+        const r = b.rader[0]!;
+        if (r.type === "timer" && r.erReise === true && REISE_OVER_TERSKEL_VED_REISE_AV === "skjul") continue;
+        const maal =
+          // En rad uten kortId er sin egen jobb, så den har ingen å slås sammen med.
+          r.type === "timer" && erArbeidstidReise(r)
+            ? j.blokker.find((x) => {
+                const m = x.rader[0]!;
+                return x !== b && m.type === "timer" && m.erReise !== true && !erArbeidstidReise(m) && m.betegnelse === r.betegnelse;
+              })
+            : undefined;
+        if (!maal) {
+          beholdt.push(b);
+          continue;
+        }
+        const m = maal.rader[0]!;
+        const fra = [m.fraTid, r.fraTid].filter((x): x is string => !!x).sort();
+        const til = [m.tilTid, r.tilTid].filter((x): x is string => !!x).sort();
+        const slatt: DetaljRad = {
+          ...m,
+          timer: (m.timer ?? 0) + (r.timer ?? 0),
+          fraTid: fra[0] ?? null,
+          tilTid: til[til.length - 1] ?? null,
+          status: statusRang(r.status) < statusRang(m.status) ? r.status : m.status,
+        };
+        kilder.set(slatt, [...(kilder.get(m) ?? [m]), r]);
+        kilder.delete(m);
+        maal.rader[0] = slatt;
+        // Maskiner nøstet under reisen følger timelinjen.
+        maal.rader.push(...b.rader.slice(1));
+      }
+      j.blokker = beholdt;
+    }
+  }
   for (const j of jobber.values()) {
     j.blokker.sort(
       (a, b) =>
@@ -145,7 +209,10 @@ export function byggLinjerTabell(
 
   type Sum = { tall: Map<TimerKolKey, number>; ikkeAttestert: number };
   const nySum = (): Sum => ({ tall: new Map(), ikkeAttestert: 0 });
-  const leggTil = (s: Sum, r: DetaljRad) => {
+  const leggTil = (s: Sum, linje: DetaljRad) => {
+    for (const r of kilder.get(linje) ?? [linje]) leggTilEn(s, r);
+  };
+  const leggTilEn = (s: Sum, r: DetaljRad) => {
     for (const k of LINJER_SUM_KOLONNER) {
       const v = detaljCelleVerdi(r, k, opts.t, ekstern);
       if (typeof v === "number") s.tall.set(k, (s.tall.get(k) ?? 0) + v);
@@ -185,7 +252,7 @@ export function byggLinjerTabell(
       const sistIPost = i === linjer.length - 1;
       rader.push(
         i === 0
-          ? { art: "post", nr, celler, status: r.status, statusFordeling: [{ status: r.status, timer: r.timer ?? 0 }], sistIPost }
+          ? { art: "post", nr, celler, status: r.status, statusFordeling: statusFordeling(kilder.get(r) ?? [r]), sistIPost }
           : { art: "under", nr, celler, status: r.status, egetMerke: r.status !== forsteStatus, sistIPost },
       );
     });
@@ -194,6 +261,13 @@ export function byggLinjerTabell(
   rader.push({ art: "total", celler: sumCeller(opts.sumTekst(null), totalt), ikkeAttestertTimer: rund(totalt.ikkeAttestert) });
 
   return { kolonner, rader, kategoriSum: g.detteFaktureres };
+}
+
+/** Timer pr. status (laveste først), for hover på en sammenslått linje. */
+function statusFordeling(rader: DetaljRad[]): Array<{ status: string; timer: number }> {
+  const m = new Map<string, number>();
+  for (const r of rader) m.set(r.status, (m.get(r.status) ?? 0) + (r.timer ?? 0));
+  return Array.from(m, ([status, timer]) => ({ status, timer })).sort((a, b) => statusRang(a.status) - statusRang(b.status));
 }
 
 /** Én rad i «Sum pr. kategori». `enhet` avgjør formatet (timer to desimaler + «t», antall, kroner). */

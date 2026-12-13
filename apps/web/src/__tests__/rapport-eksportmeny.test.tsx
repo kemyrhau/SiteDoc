@@ -421,6 +421,25 @@ describe("Oppsett «Linjer» (C, ordre 2026-12-12) — begge mottakere", () => {
     expect(valg.textContent).not.toContain("firma.timer.rapport.oppsett.ansattSomNummer");
   });
 
+  it("🔴 runde 65: hvert valg har en forhåndsvisning av eksempeldagen; «Én linje pr. jobb» har undertekst", () => {
+    h.state.maler = [{ id: "m1", name: "Min mal", eierId: "u-leder", config: { radTyper: ["timer"], format: "xlsx", mottaker: "intern" } }];
+    const { container } = render(<TimerRapportSide />);
+    åpneMeny();
+    fireEvent.click(screen.getAllByText("firma.timer.rapport.maler.rediger").at(-1)!);
+    const valg = container.querySelector("[data-oppsett-valg]") as HTMLElement;
+    expect(valg.textContent).toContain("firma.timer.rapport.oppsett.tittel");
+    const vis = Array.from(valg.querySelectorAll("[data-forhandsvisning]")).map((e) => e.getAttribute("data-forhandsvisning"));
+    expect(vis).toEqual(["poster", "dagbilag", "linjer"]);
+    const poster = valg.querySelector("[data-forhandsvisning='poster']")!;
+    // Alt på én linje, maskinen på underlinjen.
+    expect(poster.querySelectorAll("tr")).toHaveLength(2);
+    const linjer = valg.querySelector("[data-forhandsvisning='linjer']")!;
+    // Hver registrering på egen linje; datoen bare på første.
+    expect(linjer.querySelectorAll("tr")).toHaveLength(4);
+    expect(linjer.textContent!.split("firma.timer.rapport.oppsett.eksempel.dato").length - 1).toBe(1);
+    expect(valg.textContent).toContain("firma.timer.rapport.oppsett.posterUndertekst");
+  });
+
   it("🔴 kunden Excel: arket «Fakturagrunnlag» med linjene", async () => {
     h.state.detaljSvar = { ...h.tomDetalj, timerader: [EN_RAD] };
     h.state.maler = [linjerMal("ekstern", "xlsx")];

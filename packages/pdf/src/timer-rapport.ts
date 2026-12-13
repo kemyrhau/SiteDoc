@@ -117,6 +117,8 @@ export type TimerRapportPoster = {
     | { art: "gruppe"; navn: string }
     | { art: "post" | "under" | "sum" | "total"; celler: string[]; status?: string; sistIPost?: boolean; herav?: string }
   >;
+  /** Runde 65: avsnittets overskrift (oppsettets navn). Utelatt → «Detaljer» (`TimerRapportTekster.detaljer`). */
+  avsnitt?: string;
   /** Oppsett «Linjer» (C, ordre 2026-12-12): «Sum pr. kategori» under tabellen, ferdig formatert av api. */
   kategoriSum?: {
     overskrift: string;
@@ -691,7 +693,7 @@ export function byggTimerRapportHtml(
     <h2>${esc(t.sammendrag)}</h2>
     ${sammendragTabell(d, t)}
 
-    <h2>${esc(t.detaljer)}</h2>
+    <h2>${esc(d.poster?.avsnitt ?? t.detaljer)}</h2>
     ${d.poster ? posterTabell(d.poster, t) : detaljerTabell(d, t)}
   </div>
 </body></html>`;

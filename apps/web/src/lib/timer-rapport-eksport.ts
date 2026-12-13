@@ -764,6 +764,8 @@ export function byggLinjerPdfTekster(t: OversettFn) {
   return {
     overskrifter,
     celleTekster,
+    // Runde 65: PDF-avsnittet heter som oppsettet, ikke «Detaljer».
+    avsnitt: t("firma.timer.rapport.oppsett.linjer"),
     sumKategori: t("firma.timer.rapport.linjer.sumKategori"),
     kategori: t("firma.timer.rapport.faktura.kategori"),
     mengde: t("firma.timer.rapport.faktura.mengde"),
@@ -830,6 +832,8 @@ export function byggPosterPdfTekster(t: OversettFn) {
   overskrifter.utlegg = posterOverskrift(t, { id: "utlegg", art: "utlegg" });
   return {
     overskrifter,
+    // Runde 65: PDF-avsnittet heter som oppsettet, ikke «Detaljer».
+    avsnitt: t("firma.timer.rapport.oppsett.poster"),
     subtotal: t("firma.timer.rapport.detaljer.subtotal", { navn: "{navn}" }),
     totalsum: t("firma.timer.rapport.detaljer.grandTotal"),
     herav: t("firma.timer.rapport.detaljer.heravIkkeAttestert", { timer: "{timer}" }),

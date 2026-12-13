@@ -400,6 +400,7 @@ Fasit: `posterTabell.test.ts`.
 | `kategoriSumRader(ks)` | «Sum pr. kategori»: lønnsart/maskin i timer, tillegg i antall, utlegg i kr |
 | `linjerRekkefolgeTilValg(valgte, ny)` | Flytting i hodet → malens valg |
 | `brukerLinjer(cfg)` (`fakturaPoster.ts`) | `oppsett === "linjer"`, begge mottakere. `brukerFakturaPoster` er da `false` |
+| `reiseAvIValg(valgte)` / `REISE_AV_BRYTER` / `LINJER_REISE_GRUPPE` / `REISE_OVER_TERSKEL_VED_REISE_AV` | Runde 65: «Reise» ikke valgt (eksplisitt valg) → reisegruppen ut av linjene, reise under terskel (`erArbeidstidReise`) slås inn i timelinjen med samme lønnsart i samme jobb (timer summert, fra–til over begge, laveste status; summer av kildene). Over terskel: `egenLinje` (kan snus til `skjul`) |
 
 Fasit: `linjerTabell.test.ts`.
 

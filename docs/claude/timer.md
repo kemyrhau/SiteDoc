@@ -2130,6 +2130,24 @@ Fire funn fra gaten på `feat/kolonnevelger` (ikke feil, men ting gaten avdekket
 - **Excel:** intern → arket «Linjer» først og aktivt, så Sammendrag, Etter prosjekt, Etter dag og Detaljer (ikke «Poster»). Ekstern → arket «Fakturagrunnlag» med linjene og «Sum pr. kategori», så «Detaljer» (`eksporterFakturaXlsx` med `oppsett: "linjer"`, `linjerArk`).
 - Fasit: `linjerTabell.test.ts`, `rapport-maskintimer.integration.test.ts` (Linjer-blokken), `packages/pdf/src/timer-rapport.test.ts`, `rapport-linjer.test.tsx`.
 
+🟡 **Runde 65 — forståelige oppsettnavn og reise av (Kenneth 2026-12-13, branch `feat/fakturagrunnlag-linjer`, ikke merget).** Kenneth: «kategorien poster -> det er ingen mennesker som forstår funksjonen …» · «1. ja» · «dersom reisen er under terskel, bør reiseraden inngå i vanlig timelønn» · «2. ja, men da må reisetiden summeres sammen med arbeidstid».
+- **Navnene** (config-verdiene `poster`/`linjer`/`dagbilag` er uendret):
+  - `poster` heter «Én linje pr. jobb», med undertekst «(timer og tillegg summert pr. dag)»;
+  - `linjer` heter «Hver registrering for seg»;
+  - `dagbilag` heter «Ett bilag pr. dag» og er merket «kommer».
+  - Ledeteksten er «Hvordan skal timene stå i rapporten?».
+  - Samme navn brukes i Excel-arkene og som PDF-avsnittets overskrift (`TimerRapportPoster.avsnitt`; uten den står «Detaljer»). Kunden beholder arket «Fakturagrunnlag».
+  - Kolonnen «Post» heter «Jobb».
+  - Tellingen er «Jobber: n» og «Registreringer: n · jobber: m».
+- **Forhåndsvisning** (`OppsettForhandsvisning.tsx`): hvert valg i mal-redigereren er et kort med en liten statisk eksempeldag (Ola: Timelønn 7,50, Overtid 1,00, Diett 1, Volvo 2,00) i oppsettets form. Hint-teksten står som tooltip.
+- **Reise av** (`reiseAvIValg`, `linjerTabell.ts`): bryteren er kolonnen «Reise» (`REISE_AV_BRYTER`). Reise er av bare når malen har et eksplisitt kolonnevalg uten den; tomt valg (standardsettet) er som før.
+  - Med reise av faller hele reisegruppen (`LINJER_REISE_GRUPPE`) bort fra linjene, selv om noen av kolonnene er valgt.
+  - Reise under terskel (`erArbeidstidReise`: `erReise = false`, `arbeidReiseRetning` satt; `detaljEksport` sender feltet) legges i timelinjen med samme lønnsart i samme jobb. Timene summeres, fra–til spenner over begge, og linjen får laveste status (`statusRang`). Summene og «herav ikke attestert» regnes av de opprinnelige radene.
+  - Uten slik linje i jobben står reisen som vanlig timelinje; timene forsvinner aldri.
+  - Reise over terskel (`erReise = true`, egen lønnsart) står som egen linje uten reisekolonner. `REISE_OVER_TERSKEL_VED_REISE_AV = "egenLinje"` kan snus til `"skjul"`.
+  - Gjelder «Hver registrering for seg» på skjerm, PDF og Excel for begge mottakere. «Én linje pr. jobb» summerer allerede pr. lønnsart og har ingen reisekolonner. «Detaljer»-arket, CSV og lønn/overtid er uendret (overtidsgrunnlaget teller allerede reise under terskel, `beregnOvertidsgrunnlag`).
+- Fasit: `linjerTabell.test.ts` (describe «Runde 65»), `rapport-maskintimer.integration.test.ts`, `rapport-eksportmeny.test.tsx`, `packages/pdf/src/timer-rapport.test.ts`.
+
 ## Byggeplass-geofence (GPS-deteksjon) — ✅ 1c-server + mobil L1 IMPLEMENTERT (🟡 enhet-test gjenstår)
 
 Gir `Byggeplass` GPS-senter + radius så mobil kan identifisere **hvilken byggeplass** arbeider står på (utvider Fase 1 som kun identifiserte prosjekt/oppmøtested). Løser byggeplass-koordinat-gapet [`fase-0 T.8:990`](fase-0-beslutninger.md) — som også Fase 3 (kontor→byggeplass-reise) trenger.

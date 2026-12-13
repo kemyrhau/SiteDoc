@@ -391,6 +391,13 @@ describe("byggTimerRapportHtml — Detaljer som Poster (del (b))", () => {
     expect(byggTimerRapportHtml({ ...data("intern"), poster }, tekster)).not.toContain("kategorisum\"><h3>");
   });
 
+  it("🔴 runde 65: avsnittet heter som oppsettet; uten avsnitt «Detaljer»", () => {
+    const med = byggTimerRapportHtml({ ...data("intern"), poster: { ...poster, avsnitt: "Hver registrering for seg" } }, tekster);
+    expect(med).toContain("<h2>Hver registrering for seg</h2>");
+    expect(med).not.toContain(`<h2>${tekster.detaljer}</h2>`);
+    expect(byggTimerRapportHtml({ ...data("intern"), poster }, tekster)).toContain(`<h2>${tekster.detaljer}</h2>`);
+  });
+
   it("med statusoverskrift: statuskolonne først", () => {
     const html = byggTimerRapportHtml({ ...data("intern"), poster: { ...poster, statusOverskrift: "Status", rader: [{ art: "post" as const, celler: ["2026-12-01", "Graving", "7,50", ""], status: "Sendt +" }] } }, tekster);
     expect(html).toContain("<tr><td>Sendt +</td><td>2026-12-01</td>");

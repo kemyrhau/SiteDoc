@@ -739,6 +739,9 @@ export const rapportRouter = router({
           // B127 (Fakturagrunnlag «Poster»): jobben (prosjektkortet) og ansatt-id-en grupperer posten.
           kortId: r.kortId,
           ansattId: s.userId,
+          // Runde 65: reise under terskel (ført som arbeidstid). «Hver registrering for seg» slår den sammen
+          // med arbeidstiden når «Reise» er slått av i malen.
+          arbeidReiseRetning: r.arbeidReiseRetning ?? null,
           dato: iso(s.dato),
           ansatt: ansatt(s.userId),
           ansattnr: ansattnummerMap.get(s.userId) ?? null,
@@ -953,6 +956,8 @@ export const rapportRouter = router({
         posterTekster: z
           .object({
             overskrifter: z.record(z.string(), z.string()),
+            /** Runde 65: avsnittets overskrift i PDF-en (oppsettets navn). Utelatt (eldre klient) → «Detaljer». */
+            avsnitt: z.string().optional(),
             subtotal: z.string(),
             totalsum: z.string(),
             herav: z.string(),
@@ -965,6 +970,8 @@ export const rapportRouter = router({
           .object({
             overskrifter: z.record(z.string(), z.string()),
             celleTekster: z.record(z.string(), z.string()),
+            /** Runde 65: avsnittets overskrift i PDF-en (oppsettets navn). Utelatt (eldre klient) → «Detaljer». */
+            avsnitt: z.string().optional(),
             sumKategori: z.string(),
             kategori: z.string(),
             mengde: z.string(),
@@ -1173,6 +1180,7 @@ export const rapportRouter = router({
         const etikett = (s: string) => input.tekster.statusEtiketter[s] ?? s;
         poster = {
           kategoriSum,
+          avsnitt: lt ? lt.avsnitt : pt.avsnitt,
           kolonner: tabell.kolonner.map((k) => ({
             overskrift:
               k.art === "lonnsart" || k.art === "tillegg"

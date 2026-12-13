@@ -4,7 +4,7 @@
  * vi kan ikke benytte dato på de to linjene, slik at ddet ser ut som om at det er en egen rad».
  */
 import { describe, it, expect } from "vitest";
-import { byggLinjerTabell, kategoriSumRader, linjerKolonner, LINJER_UTEN_KOLONNE } from "./linjerTabell";
+import { byggLinjerTabell, kategoriSumRader, linjerKolonner, LINJER_UTEN_KOLONNE, LINJER_REISE_GRUPPE, REISE_AV_BRYTER, REISE_OVER_TERSKEL_VED_REISE_AV, reiseAvIValg } from "./linjerTabell";
 import { detaljCelleVerdi, oversettFraKart, detaljCelleNokler } from "./detaljCelle";
 import { erPosterTall, posterCelleTekst, type PosterRad } from "./posterTabell";
 import { brukerFakturaPoster, brukerLinjer, FAKTURA_OPPSETT_BYGGET } from "./fakturaPoster";
@@ -259,7 +259,7 @@ describe("«Linjer» — kolonner, status og mottaker", () => {
   });
 
   it("tallkolonnene er høyrejustert og formateres etter kolonnen", () => {
-    const tb = bygg({ ...tom, timerader: [timerad({ timer: 6 })] }, { valgteKolonner: ["dato", "timer", "kjoretidMin", "betegnelse"] });
+    const tb = bygg({ ...tom, timerader: [timerad({ timer: 6 })] }, { valgteKolonner: ["dato", "timer", "reise", "kjoretidMin", "betegnelse"] });
     const k = (id: string) => tb.kolonner.find((x) => x.id === id)!;
     expect([erPosterTall(k("timer")), erPosterTall(k("kjoretidMin")), erPosterTall(k("betegnelse")), erPosterTall(k("dato"))]).toEqual([true, true, false, false]);
     expect(posterCelleTekst(k("timer"), 6, "nb")).toBe("6,00");
@@ -299,5 +299,106 @@ describe("detaljCelle — oversettelse fra kart (api)", () => {
     const r = byggDetaljRader({ ...tom, timerader: [timerad({ kortId: "kX", maskiner: [maskin("Volvo", 2)] })] }, ["timer", "maskin"]);
     expect(r.map((x) => x.kortId)).toEqual(["kX", "kX"]);
     expect(linjerKolonner(r, "intern", ["dato"])).toEqual(["dato", "maskintimer"]);
+  });
+});
+
+describe("Runde 65 — reise slått av i «Velg parameter»", () => {
+  // Kenneth 2026-12-13: «dersom reisen er under terskel, bør reiseraden inngå i vanlig timelønn» ·
+  // «2. ja, men da må reisetiden summeres sammen med arbeidstid».
+  const kilde: DetaljEksportKilde = {
+    ...tom,
+    timerader: [
+      timerad({ id: "tur", fraTid: "06:45", tilTid: "07:00", timer: 0.25, arbeidReiseRetning: "ut", radstatus: "pending" }),
+      timerad({ id: "arb", fraTid: "07:00", tilTid: "15:00", timer: 7.5 }),
+      timerad({ id: "over", lonnsart: "Reisetid", fraTid: "15:00", tilTid: "16:30", timer: 1.5, erReise: true, reiseRetning: "retur", reiseKjoretidMin: 90 }),
+    ],
+  };
+  const KOL_UTEN_REISE = ["dato", "betegnelse", "fraTid", "tilTid", "timer", "retning", "kjoretidMin"];
+  const KOL_MED_REISE = [...KOL_UTEN_REISE, "reise"];
+
+  it("🔴 reise av: reisen under terskel legges i timelønnslinjen (timer summert, fra–til over begge)", () => {
+    const tb = bygg(kilde, { valgteKolonner: KOL_UTEN_REISE, gruppering: "ingen" });
+    const l = linjer(tb.rader);
+    expect(l).toHaveLength(2);
+    const timelonn = l.find((r) => r.celler[kol(tb, "betegnelse")] === "Timelønn")!;
+    expect(timelonn.celler[kol(tb, "timer")]).toBe(7.75);
+    expect(timelonn.celler[kol(tb, "fraTid")]).toBe("06:45");
+    expect(timelonn.celler[kol(tb, "tilTid")]).toBe("15:00");
+    // Laveste status av de to, og fordelingen viser begge.
+    expect(timelonn.status).toBe("pending");
+    expect(timelonn.art === "post" && timelonn.statusFordeling).toEqual([{ status: "pending", timer: 0.25 }, { status: "attestert", timer: 7.5 }]);
+  });
+
+  it("🔴 reise av: hele reisegruppen er borte fra kolonnene, selv om den er valgt", () => {
+    const tb = bygg(kilde, { valgteKolonner: KOL_UTEN_REISE, gruppering: "ingen" });
+    expect(tb.kolonner.map((k) => k.id)).toEqual(["dato", "betegnelse", "fraTid", "tilTid", "timer", "maskintimer"]);
+  });
+
+  it("🔴 reise over terskel blir egen linje (egen lønnsart), uten reisekolonner", () => {
+    const tb = bygg(kilde, { valgteKolonner: KOL_UTEN_REISE, gruppering: "ingen" });
+    expect(linjer(tb.rader).some((r) => r.celler[kol(tb, "betegnelse")] === "Reisetid")).toBe(true);
+  });
+
+  it("🔴 summene er de samme, og «herav ikke attestert» regnes av de opprinnelige radene", () => {
+    const tb = bygg(kilde, { valgteKolonner: KOL_UTEN_REISE, gruppering: "ingen" });
+    const total = tb.rader.find((r) => r.art === "total")!;
+    expect(total.art === "total" && total.celler[kol(tb, "timer")]).toBe(9.25);
+    expect(total.art === "total" && total.ikkeAttestertTimer).toBe(0.25);
+  });
+
+  it("🔴 reise på: alt som i runde 65 (tre linjer, reisekolonnene står)", () => {
+    const tb = bygg(kilde, { valgteKolonner: KOL_MED_REISE, gruppering: "ingen" });
+    expect(linjer(tb.rader)).toHaveLength(3);
+    expect(kol(tb, "retning")).toBeGreaterThan(-1);
+  });
+
+  it("tomt kolonnevalg (standardsettet) slår ikke sammen", () => {
+    expect(reiseAvIValg([])).toBe(false);
+    expect(reiseAvIValg(undefined)).toBe(false);
+    expect(linjer(bygg(kilde, { valgteKolonner: [], gruppering: "ingen" }).rader)).toHaveLength(3);
+  });
+
+  it("uten timelinje med samme lønnsart i jobben står reisen som vanlig linje (timene forsvinner aldri)", () => {
+    const alene: DetaljEksportKilde = { ...tom, timerader: [timerad({ id: "tur", timer: 0.25, arbeidReiseRetning: "ut" }), timerad({ id: "ot", lonnsart: "Overtid", timer: 2 })] };
+    const tb = bygg(alene, { valgteKolonner: KOL_UTEN_REISE, gruppering: "ingen" });
+    expect(linjer(tb.rader)).toHaveLength(2);
+    expect(linjer(tb.rader).map((r) => r.celler[kol(tb, "timer")]).sort()).toEqual([0.25, 2]);
+  });
+
+  it("reisen legges aldri i en reise over terskel, selv med samme lønnsart", () => {
+    const sammeArt: DetaljEksportKilde = {
+      ...tom,
+      timerader: [timerad({ id: "tur", timer: 0.25, arbeidReiseRetning: "ut" }), timerad({ id: "over", timer: 1.5, erReise: true, reiseRetning: "retur" })],
+    };
+    const l = linjer(bygg(sammeArt, { valgteKolonner: ["dato", "betegnelse", "timer"], gruppering: "ingen" }).rader);
+    expect(l).toHaveLength(2);
+  });
+
+  it("🔴 tur og retur under terskel går begge i timelønnslinjen (ingen timer forsvinner)", () => {
+    const begge: DetaljEksportKilde = {
+      ...tom,
+      timerader: [
+        timerad({ id: "tur", fraTid: "06:45", tilTid: "07:00", timer: 0.25, arbeidReiseRetning: "ut" }),
+        timerad({ id: "arb", fraTid: "07:00", tilTid: "15:00", timer: 7.5 }),
+        timerad({ id: "retur", fraTid: "15:00", tilTid: "15:15", timer: 0.25, arbeidReiseRetning: "retur" }),
+      ],
+    };
+    const tb = bygg(begge, { valgteKolonner: ["dato", "betegnelse", "fraTid", "tilTid", "timer"], gruppering: "ingen" });
+    const l = linjer(tb.rader);
+    expect(l).toHaveLength(1);
+    expect(l[0]!.celler.slice(2, 5)).toEqual(["06:45", "15:15", 8]);
+    const total = tb.rader.find((r) => r.art === "total")!;
+    expect(total.art === "total" && total.celler[kol(tb, "timer")]).toBe(8);
+  });
+
+  it("reise i en annen jobb slås ikke inn i denne jobben", () => {
+    const toJobber: DetaljEksportKilde = { ...tom, timerader: [timerad({ id: "tur", kortId: "k2", timer: 0.25, arbeidReiseRetning: "ut" }), timerad({ id: "arb", timer: 7.5 })] };
+    expect(linjer(bygg(toJobber, { valgteKolonner: KOL_UTEN_REISE, gruppering: "ingen" }).rader)).toHaveLength(2);
+  });
+
+  it("bryterne: «Reise» alene, over terskel som egen linje", () => {
+    expect(REISE_AV_BRYTER).toBe("reise");
+    expect(REISE_OVER_TERSKEL_VED_REISE_AV).toBe("egenLinje");
+    expect(LINJER_REISE_GRUPPE).toEqual(["reise", "retning", "fraSted", "tilSted", "avstandKm", "kjoretidMin", "reiseKilde"]);
   });
 });

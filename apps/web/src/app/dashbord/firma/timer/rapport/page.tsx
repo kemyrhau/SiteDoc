@@ -30,6 +30,7 @@ import { useFirma } from "@/kontekst/firma-kontekst";
 import { useSistBrukteMal } from "@/hooks/useSistBrukteMal";
 import { SonetonetSidehode } from "@/components/layout/SonetonetSidehode";
 import { HjelpKnapp, HjelpFane } from "@/components/hjelp/HjelpModal";
+import { OppsettForhandsvisning } from "@/components/timer/OppsettForhandsvisning";
 import { TimerRapportDetaljer } from "@/components/timer/TimerRapportDetaljer";
 import { KolonneVelger, type KolonneVelgerGruppe } from "@/components/ui/KolonneVelger";
 import { kolTekst } from "@/lib/timer-rapport-eksport";
@@ -1984,7 +1985,9 @@ function TilpassetModal({
               <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
                 {t("firma.timer.rapport.oppsett.tittel")}
               </div>
-              <div className="flex flex-wrap gap-2">
+              {/* Runde 65 (Kenneth 2026-12-13 «1. ja»): navn som sier hva du får, og en liten forhåndsvisning
+                  av samme eksempeldag under hvert valg. Config-verdiene (poster/linjer/dagbilag) er uendret. */}
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                 {FAKTURA_OPPSETT.map((o) => {
                   const bygget = FAKTURA_OPPSETT_BYGGET.includes(o);
                   const valgt = oppsett === o;
@@ -1994,15 +1997,22 @@ function TilpassetModal({
                       type="button"
                       disabled={!bygget}
                       aria-pressed={valgt}
+                      title={t(`firma.timer.rapport.oppsett.${o}Hint`)}
                       onClick={() => setOppsett(o)}
-                      className={`rounded-md border px-3 py-1.5 text-sm ${
+                      className={`flex flex-col gap-1.5 rounded-md border p-2 text-left text-sm ${
                         valgt
-                          ? "border-sitedoc-primary bg-sitedoc-primary text-white"
-                          : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+                          ? "border-sitedoc-primary bg-blue-50 ring-1 ring-sitedoc-primary"
+                          : "border-gray-300 bg-white hover:bg-gray-50"
                       } disabled:cursor-not-allowed disabled:opacity-50`}
                     >
-                      {t(`firma.timer.rapport.oppsett.${o}`)}
-                      {!bygget && <span className="ml-1 text-xs">({t("firma.timer.rapport.oppsett.kommer")})</span>}
+                      <span className="font-medium text-gray-900">
+                        {t(`firma.timer.rapport.oppsett.${o}`)}
+                        {!bygget && <span className="ml-1 text-xs font-normal">({t("firma.timer.rapport.oppsett.kommer")})</span>}
+                      </span>
+                      {o === "poster" && (
+                        <span className="text-xs text-gray-500">{t("firma.timer.rapport.oppsett.posterUndertekst")}</span>
+                      )}
+                      <OppsettForhandsvisning oppsett={o} />
                     </button>
                   );
                 })}

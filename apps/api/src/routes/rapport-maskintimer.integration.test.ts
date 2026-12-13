@@ -330,6 +330,7 @@ describe("Oppsett «Linjer» (C, ordre 2026-12-12) — PDF for begge mottakere",
   const linjerTekster = {
     overskrifter: { dato: "LDato", ansatt: "LAnsatt", betegnelse: "LBet", timer: "LTimer", maskintimer: "LMaskin" },
     celleTekster: { "timer.eksport.maskinNoster": "↳ {navn}" },
+    avsnitt: "LAvsnitt",
     sumKategori: "LSumKat",
     kategori: "LKat",
     mengde: "LMengde",
@@ -353,6 +354,8 @@ describe("Oppsett «Linjer» (C, ordre 2026-12-12) — PDF for begge mottakere",
     expect(d).toContain("<th>LDato</th><th>LAnsatt</th><th>LBet</th><th class=\"num\">LTimer</th><th class=\"num\">LMaskin</th>");
     expect(d).toContain("LTotal");
     expect(d).toContain('<div class="kategorisum"><h3>LSumKat</h3>');
+    // Runde 65: avsnittet heter som oppsettet.
+    expect(d.startsWith("<h2>LAvsnitt</h2>")).toBe(true);
     expect(d).toContain("<td>LKatLonn</td>");
     expect(d).toContain("<td>LKatMaskin</td>");
     const p = fanget.at(-1)!.poster!;
@@ -400,6 +403,33 @@ describe("Oppsett «Linjer» (C, ordre 2026-12-12) — PDF for begge mottakere",
       pdfInput({ mottaker: "intern", oppsett: "linjer", kolonner: ["dato", "timer"], posterTekster, linjerTekster, taMedUattesterte: true }) as never,
     );
     expect(fanget.at(-1)!.poster!.statusOverskrift).toBe("kolStatus");
+  });
+
+  it("🔴 runde 65: reise av — reise under terskel legges i timelønnslinjen (detaljEksport bærer arbeidReiseRetning)", async () => {
+    const D6 = "2026-12-06";
+    const sid = await nySedel(D6, "accepted");
+    const kort = randomUUID();
+    await prismaTimer.sheetTimer.create({ data: { sheetId: sid, kortId: kort, projectId: P1, lonnsartId: ORD, aktivitetId: AKT, timer: 0.25, fraTid: "06:45", tilTid: "07:00", arbeidReiseRetning: "ut", attestertStatus: "attestert" } });
+    await prismaTimer.sheetTimer.create({ data: { sheetId: sid, kortId: kort, projectId: P1, lonnsartId: ORD, aktivitetId: AKT, timer: 7.5, fraTid: "07:00", tilTid: "15:00", attestertStatus: "attestert" } });
+
+    const detalj = await rapport().detaljEksport({ organizationId: ORG, fra: D6, til: D6, fravaerEtikett: "f", utenProsjektEtikett: "u" } as never);
+    expect(detalj.timerader.map((r) => r.arbeidReiseRetning).sort()).toEqual(["ut", null].sort());
+
+    fanget.length = 0;
+    await rapport().pdfEksport(
+      pdfInput({ fra: D6, til: D6, mottaker: "intern", oppsett: "linjer", kolonner: ["dato", "betegnelse", "fraTid", "tilTid", "timer"], posterTekster, linjerTekster }) as never,
+    );
+    const p = fanget.at(-1)!.poster!;
+    const linjer = p.rader.filter((r): r is Extract<typeof r, { celler: string[] }> => r.art === "post" || r.art === "under");
+    expect(linjer).toHaveLength(1);
+    expect(linjer[0]!.celler.slice(2, 5)).toEqual(["06:45", "15:00", "7,75"]);
+
+    // Kontroll: med «Reise» valgt står de som to linjer.
+    fanget.length = 0;
+    await rapport().pdfEksport(
+      pdfInput({ fra: D6, til: D6, mottaker: "intern", oppsett: "linjer", kolonner: ["dato", "betegnelse", "fraTid", "tilTid", "timer", "reise"], posterTekster, linjerTekster }) as never,
+    );
+    expect(fanget.at(-1)!.poster!.rader.filter((r) => r.art === "post" || r.art === "under")).toHaveLength(2);
   });
 
   it("🔴 RETUR 1 V3: intern med «Arbeider n» i malen — navnet står i linjene og sammendraget (B128 gjelder bare kunden)", async () => {
