@@ -17,7 +17,7 @@ import { gjennomgangSti, punktNavn, type GjennomgangPunkt, type Steg } from "./s
 
 export const ÅPNE_SIDEN = "Åpne siden ↗";
 
-/** Plassen til et punkt i runden: steg-nr og indeks i stegets `gjennomgang[]`. */
+/** Plassen til et punkt i runden: steg-nr og indeks i stegets `gjennomgang[]`; `i: -1` = steg uten punkter. */
 export type Markør = { nr: number; i: number };
 
 function origin(): string {
@@ -161,7 +161,16 @@ export function Resyme({
               <StegStatus steg={s} />
             </div>
             {punkter.length === 0 ? (
-              <div className="pl-5 text-sm italic text-gray-500">Ingen gjennomgang ennå.</div>
+              <div className="flex items-center gap-2 pl-5 text-sm">
+                <span className="italic text-gray-500">Ingen punkter fra agenten.</span>
+                <button
+                  type="button"
+                  onClick={() => onVelg({ nr: s.nr, i: -1 })}
+                  className="rounded border border-amber-600 px-2 py-0.5 text-xs font-medium text-amber-800 hover:bg-amber-50"
+                >
+                  Åpne steg {s.nr}
+                </button>
+              </div>
             ) : (
               <ol className="mt-1 flex flex-col gap-2 pl-5">
                 {punkter.map((p, i) => {

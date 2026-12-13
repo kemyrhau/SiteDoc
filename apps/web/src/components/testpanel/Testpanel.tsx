@@ -242,10 +242,18 @@ export function Testpanel() {
   const gj = erGjennomgang(runde);
   const [markør, setMarkør] = useState<Markør | null>(null);
   useEffect(() => setMarkør(null), [rundeId]);
-  const alle: Markør[] = gj ? sortert.flatMap((s) => (s.gjennomgang ?? []).map((_, i) => ({ nr: s.nr, i }))) : [];
+  // Et steg uten punkter (agenten skrev ingen `gjennomgang[]`) får én plass med `i: -1` = vanlig stegvisning,
+  // så det kan vurderes og lagres som i dag (Kontrollør RETUR 1 V1: ellers stopper runden på det steget).
+  const alle: Markør[] = gj
+    ? sortert.flatMap((s) =>
+        (s.gjennomgang?.length ?? 0) > 0 ? s.gjennomgang!.map((_, i) => ({ nr: s.nr, i })) : [{ nr: s.nr, i: -1 }],
+      )
+    : [];
   const markørSteg = markør ? (sortert.find((s) => s.nr === markør.nr) ?? null) : null;
   const gjPunkt = markør && markørSteg?.gjennomgang?.[markør.i] ? markør : null;
-  const gjPos = gjPunkt ? alle.findIndex((m) => m.nr === gjPunkt.nr && m.i === gjPunkt.i) : -1;
+  // Steget uten punkter som vises (vanlig stegvisning i gjennomgang).
+  const gjSteg = gj && markør?.i === -1 && markørSteg && (markørSteg.gjennomgang?.length ?? 0) === 0 ? markørSteg : null;
+  const gjPos = gjPunkt || gjSteg ? alle.findIndex((m) => m.nr === markør!.nr && m.i === markør!.i) : -1;
   // Agenten kjører fortsatt i samme fane: siden flyttes ikke og lenkene er grå.
   const agentKjører = gj && sortert.some((s) => s.status === "klar" || s.status === "venter_agent");
   // Punktet som vises hører til det aktive steget: der kan Kenneth skrive og lagre.
@@ -259,7 +267,7 @@ export function Testpanel() {
   const strukturert = sjekkInfo?.strukturert ?? null;
   // Feltraden vises for det aktive steget (ikke ved bla, ikke når runden er ferdig).
   // Gjennomgang: bare i punktvisningen, og bare for det aktive steget.
-  const feltRad = gj ? gjAktiv : !!steg && !visteSteg;
+  const feltRad = gj ? gjAktiv || (!!gjSteg && gjSteg.nr === steg?.nr) : !!steg && !visteSteg;
   // Feltene vokser med teksten (to linjer, maks FELT_MAKS, deretter ruller feltet), og panelet vokser
   // like mye, så knappene under aldri skyves ut av syne.
   const merknadRef = useRef<HTMLTextAreaElement | null>(null);
@@ -296,7 +304,7 @@ export function Testpanel() {
   }, [sjekkEl, sjekk, strukturert]);
   const sjekkTillegg = Math.max(HØYDE_SJEKK, sjekkMålt + 8);
   const grunnhøyde =
-    gj && !gjPunkt && typeof window !== "undefined"
+    gj && !gjPunkt && !gjSteg && typeof window !== "undefined"
       ? Math.max(HØYDE_ÅPEN, Math.round(window.innerHeight * RESYME_ANDEL))
       : HØYDE_ÅPEN;
   const høyde =
@@ -367,7 +375,7 @@ export function Testpanel() {
     });
   }
   // Feltet «Merknad» i gjennomgang hører til punktet som vises.
-  const merknadVerdi = gj ? (gjNøkkel ? (kladd.punkter[gjNøkkel] ?? "") : "") : merknad;
+  const merknadVerdi = gj && gjNøkkel ? (kladd.punkter[gjNøkkel] ?? "") : merknad;
 
   const venterAgent = steg?.status === "venter_agent";
   // `klar`: agenten starter steget selv (Kenneth 2026-12-13: «testagent må starte testen»; erstatter
@@ -433,12 +441,17 @@ export function Testpanel() {
   async function neste() {
     if (!steg || !nesteÅpen || !vurdering) return;
     const k = nøkkel;
-    if ((await send({ type: "svar", nr: steg.nr, vurdering, merknad, forbedring })) && k) {
-      try {
-        window.localStorage.removeItem(k);
-      } catch {
-        // Lagring utilgjengelig.
+    const nr = steg.nr;
+    if (await send({ type: "svar", nr, vurdering, merknad, forbedring })) {
+      if (k) {
+        try {
+          window.localStorage.removeItem(k);
+        } catch {
+          // Lagring utilgjengelig.
+        }
       }
+      // Gjennomgang, steg uten punkter: videre til neste steg.
+      if (gjSteg) setMarkør(alle.find((m) => m.nr > nr) ?? null);
     }
   }
 
@@ -522,7 +535,9 @@ export function Testpanel() {
                   <span data-testid="testpanel-gj-plass">
                     {gjPunkt
                       ? `steg ${gjPunkt.nr} · punkt ${gjPunkt.i + 1} av ${markørSteg?.gjennomgang?.length ?? 0}`
-                      : `resymé · ${ferdige} av ${antall} steg ferdig`}
+                      : gjSteg
+                        ? `steg ${gjSteg.nr} · uten punkter`
+                        : `resymé · ${ferdige} av ${antall} steg ferdig`}
                   </span>
                   <button
                     type="button"
@@ -534,7 +549,7 @@ export function Testpanel() {
                   >
                     ›
                   </button>
-                  {gjPunkt && (
+                  {(gjPunkt || gjSteg) && (
                     <button
                       type="button"
                       onClick={() => setMarkør(null)}
@@ -706,7 +721,7 @@ export function Testpanel() {
                     : "Merknad"
               }
               value={merknadVerdi}
-              onChange={(e) => (gj ? setPunktMerknad(e.target.value) : setMerknad(e.target.value))}
+              onChange={(e) => (gj && gjNøkkel ? setPunktMerknad(e.target.value) : setMerknad(e.target.value))}
               rows={2}
               style={{ maxHeight: FELT_MAKS }}
               className="block w-full shrink-0 resize-none rounded border border-gray-300 px-2 py-1"
@@ -728,7 +743,9 @@ export function Testpanel() {
           <div className="flex min-h-0 flex-1 gap-4 overflow-y-auto p-3">
             {!runde ? (
               <p className="text-gray-500">Venter på at agenten legger en runde i aktiv.json …</p>
-            ) : gj ? (
+            ) : gjSteg && gjSteg.nr !== steg?.nr ? (
+              <StegVisning steg={gjSteg} tilbakeTekst="Til resymé" onTilbake={() => setMarkør(null)} />
+            ) : gj && !gjSteg ? (
               gjPunkt && markørSteg ? (
                 <>
                   <PunktVisning steg={markørSteg} i={gjPunkt.i} agentKjører={agentKjører} />

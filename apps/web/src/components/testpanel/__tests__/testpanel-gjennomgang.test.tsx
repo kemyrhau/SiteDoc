@@ -7,7 +7,7 @@ import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import type { AnchorHTMLAttributes } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { erGjennomgang, gjennomgangSti, rundeSchema, samletMerknad, type Runde } from "../schema";
-import { FANE_NØKKEL, HØYDE_ÅPEN, RESYME_ANDEL, Testpanel } from "../Testpanel";
+import { FANE_NØKKEL, HØYDE_ÅPEN, Testpanel } from "../Testpanel";
 import { minneLagring, renderPanel } from "./panelOppsett";
 
 /**
@@ -89,7 +89,8 @@ describe("VAKTTEST 2026-12-13 gjennomgang — schema og lagring", () => {
     expect(gjennomgangSti(`${o}${STI}`, o)).toBe(STI);
     expect(gjennomgangSti(`${o}${STI}?a=1#b`, o)).toBe(`${STI}?a=1#b`);
     expect(gjennomgangSti(STI, o)).toBe(STI);
-    for (const feil of [`http://localhost:3000${STI}`, "https://ond.no/x", "//ond.no/x", "/\\ond.no", "javascript:alert(1)", "rapport", ""]) {
+    // RETUR 1 V2: full adresse på samme vert med `//` eller `/\` i stien ville åpnet en annen vert.
+    for (const feil of [`http://localhost:3000${STI}`, `${o}//ond.no/x`, `${o}/\\ond.no`, "https://ond.no/x", "//ond.no/x", "/\\ond.no", "javascript:alert(1)", "rapport", ""]) {
       expect(gjennomgangSti(feil, o), feil).toBeNull();
     }
     expect(gjennomgangSti(undefined, o)).toBeNull();
@@ -232,7 +233,7 @@ describe("VAKTTEST 2026-12-13 gjennomgang — panelet", () => {
     expect(td[0]!.textContent).toContain("Ingen data; åpne Eksporter");
     expect(td[0]!.className).not.toMatch(/text-xs/);
     expect(document.documentElement.style.getPropertyValue("--testpanel-h")).toBe(
-      `${Math.max(HØYDE_ÅPEN, Math.round(window.innerHeight * RESYME_ANDEL))}px`,
+      `${Math.max(HØYDE_ÅPEN, Math.round(window.innerHeight * 0.5))}px`,
     );
     expect(screen.queryByLabelText("Merknad")).toBeNull();
     expect(push).not.toHaveBeenCalled();
@@ -325,6 +326,34 @@ describe("VAKTTEST 2026-12-13 gjennomgang — panelet", () => {
     await klikk("Gå gjennom");
     expect(screen.getByTestId("testpanel-gj-plass").textContent).toBe("steg 1 · punkt 1 av 3");
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it("RETUR 1 V1: aktivt steg uten punkter vises som vanlig steg, kan lagres, og runden går videre til steg 2", async () => {
+    runde = lagRunde((r) => {
+      delete r.steg[0]!.gjennomgang;
+    });
+    await vis();
+    const s1 = screen.getByTestId("testpanel-resyme-steg-1");
+    expect(within(s1).getByText("Ingen punkter fra agenten.")).toBeTruthy();
+    await klikk("Gå gjennom");
+    expect(screen.getByTestId("testpanel-gj-plass").textContent).toBe("steg 1 · uten punkter");
+    expect(screen.queryByTestId("testpanel-resyme")).toBeNull();
+    expect(screen.getByText("Oppsettvalget kan forstås")).toBeTruthy();
+    // Vanlig steghøyde, ikke resymé.
+    expect(document.documentElement.style.getPropertyValue("--testpanel-h")).toBe(`${HØYDE_ÅPEN + 20}px`);
+    fireEvent.change(screen.getByLabelText("Merknad"), { target: { value: "ledeteksten er lang" } });
+    await klikk("Avvik");
+    await klikk("Neste");
+    expect(poster).toEqual([{ type: "svar", nr: 1, vurdering: "avvik", merknad: "ledeteksten er lang", forbedring: "" }]);
+    expect(await screen.findByText("steg 2 · punkt 1 av 3")).toBeTruthy();
+    // Tilbake til steg 1: lagret, kun lesing.
+    await klikk("Forrige punkt");
+    expect(screen.getByTestId("testpanel-bla")).toBeTruthy();
+    expect(screen.getByTestId("testpanel-bla-svar").textContent).toContain("Avvik");
+    // Fra resymé kan steget åpnes direkte.
+    await klikk("Til resymé");
+    fireEvent.click(within(screen.getByTestId("testpanel-resyme-steg-1")).getByRole("button", { name: "Åpne steg 1" }));
+    expect(await screen.findByText("steg 1 · uten punkter")).toBeTruthy();
   });
 
   it("runde uten `gjennomgang` er vanlig modus (ingen resymé, vanlig Neste)", async () => {
