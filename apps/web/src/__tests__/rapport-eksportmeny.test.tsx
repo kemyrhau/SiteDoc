@@ -1009,3 +1009,26 @@ describe("Filter fra lenken (Kenneth 2026-12-13 «Ja, bestill»)", () => {
     expect(h.nav.replace.mock.calls.at(-1)![0]).toMatch(/&uattesterte=1$/);
   });
 });
+
+describe("«Denne måneden» = 01. til i dag (Kenneth 2026-12-13 «denne måneden 01.12 - dd.mm»)", () => {
+  const iDag = () => {
+    const n = new Date();
+    const p = (x: number) => String(x).padStart(2, "0");
+    return { fra: `${n.getFullYear()}-${p(n.getMonth() + 1)}-01`, til: `${n.getFullYear()}-${p(n.getMonth() + 1)}-${p(n.getDate())}` };
+  };
+
+  it("🔴 siden åpner uten parametere med første dag i måneden til i dag, i lokal tid", () => {
+    const { container } = render(<TimerRapportSide />);
+    const datoer = Array.from(container.querySelectorAll('input[type="date"]')) as HTMLInputElement[];
+    expect(datoer.map((d) => d.value)).toEqual([iDag().fra, iDag().til]);
+    expect(h.nav.replace).not.toHaveBeenCalled();
+  });
+
+  it("🔴 hurtigvalget «Denne måneden» gir det samme etter et annet valg", () => {
+    const { container } = render(<TimerRapportSide />);
+    fireEvent.click(screen.getByText("firma.timer.rapport.filter.forrigeMaaneden"));
+    fireEvent.click(screen.getByText("firma.timer.rapport.filter.denneMaaneden"));
+    const datoer = Array.from(container.querySelectorAll('input[type="date"]')) as HTMLInputElement[];
+    expect(datoer.map((d) => d.value)).toEqual([iDag().fra, iDag().til]);
+  });
+});
