@@ -61,6 +61,8 @@ export const FELT_MAKS = 130;
 const HØYDE_MINIMERT = 32;
 /** Resymé i gjennomgang: panelet tar halve vinduet (minst `HØYDE_ÅPEN`) og ruller inni. */
 export const RESYME_ANDEL = 0.5;
+/** Luft over og under punktet i innholdsfeltet (p-3 = 12 px + 12 px). */
+const PUNKT_LUFT = 24;
 // 500 ms: agenten skriver `markering`, venter 2 s og klikker — markeringen skal stå synlig ≥ 1,5 s.
 const POLL_MS = 500;
 const MINIMERT_NØKKEL = "sitedoc-testpanel-minimert";
@@ -303,10 +305,43 @@ export function Testpanel() {
     return () => ro.disconnect();
   }, [sjekkEl, sjekk, strukturert]);
   const sjekkTillegg = Math.max(HØYDE_SJEKK, sjekkMålt + 8);
-  const grunnhøyde =
-    gj && !gjPunkt && !gjSteg && typeof window !== "undefined"
+  // Punktvisningen vokser med innholdet («Hva agenten gjorde», «Forventet → Fikk», testdata, «Åpne siden»
+  // nederst) opp til samme tak som resymeet; over taket ruller den (orkestrator 2026-12-13, OK til planen).
+  // Plassen måles uten eget tillegg (beholderen vokser like mye som panelet), så målingen ikke gir en løkke.
+  const [punktEl, setPunktEl] = useState<HTMLDivElement | null>(null);
+  const [punktTillegg, setPunktTillegg] = useState(0);
+  const punktTilleggRef = useRef(0);
+  useEffect(() => {
+    const beholder = punktEl?.parentElement;
+    if (!punktEl || !beholder) {
+      punktTilleggRef.current = 0;
+      setPunktTillegg(0);
+      return;
+    }
+    const mål = () => {
+      const plass = beholder.clientHeight - PUNKT_LUFT - punktTilleggRef.current;
+      const t = plass > 0 ? Math.max(0, punktEl.offsetHeight - plass) : 0;
+      // Lagre det panelet faktisk får (taket), ellers trekkes for mye fra ved neste måling.
+      const tak = Math.max(0, Math.round(window.innerHeight * RESYME_ANDEL) - HØYDE_ÅPEN);
+      punktTilleggRef.current = Math.min(t, tak);
+      setPunktTillegg(punktTilleggRef.current);
+    };
+    mål();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(mål);
+    ro.observe(punktEl);
+    return () => ro.disconnect();
+  }, [punktEl]);
+  const tak =
+    typeof window !== "undefined"
       ? Math.max(HØYDE_ÅPEN, Math.round(window.innerHeight * RESYME_ANDEL))
       : HØYDE_ÅPEN;
+  const grunnhøyde =
+    gj && !gjPunkt && !gjSteg
+      ? tak
+      : gj && gjPunkt
+        ? Math.min(tak, HØYDE_ÅPEN + punktTillegg)
+        : HØYDE_ÅPEN;
   const høyde =
     minimert || fremmed
       ? HØYDE_MINIMERT
@@ -748,7 +783,12 @@ export function Testpanel() {
             ) : gj && !gjSteg ? (
               gjPunkt && markørSteg ? (
                 <>
-                  <PunktVisning steg={markørSteg} i={gjPunkt.i} agentKjører={agentKjører} />
+                  <PunktVisning
+                    steg={markørSteg}
+                    i={gjPunkt.i}
+                    agentKjører={agentKjører}
+                    målRef={setPunktEl}
+                  />
                   <div className="flex w-80 shrink-0 flex-col gap-2">
                     {gjAktiv ? (
                       <>
