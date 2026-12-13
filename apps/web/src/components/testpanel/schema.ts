@@ -76,6 +76,12 @@ export const gjennomgangSchema = z.object({
   resultat: z.array(z.object({ tekst: z.string().min(1), ok: z.boolean() })),
   testdata: z.string().optional(),
   url: z.string().optional(),
+  /**
+   * Hva agenten gjorde i punktet, i rekkefølge og kort (Kenneth 2026-12-13: «jeg ønsker testinformasjonen
+   * sammen med lenken, slik at jeg kan lese hva agenten gjør og sjekke siden at den er visuelt bra»). Leses
+   * løst som `url`: feil type gir ingen liste, ikke tomt panel. Tomme linjer filtreres i visningen.
+   */
+  gjort: z.array(z.string()).optional().catch(undefined),
 });
 export type GjennomgangPunkt = z.infer<typeof gjennomgangSchema>;
 

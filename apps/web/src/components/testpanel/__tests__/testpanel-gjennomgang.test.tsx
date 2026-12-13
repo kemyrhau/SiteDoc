@@ -204,7 +204,7 @@ describe("VAKTTEST 2026-12-13 gjennomgang — panelet", () => {
   };
   const nesteKnapp = () => screen.getByRole("button", { name: /^(Neste punkt|Til resymé|Lagre steg \d og gå videre)$/ });
 
-  it("resymé er standard: alle steg og punkter, sort/blå/rød, testdata ved «Åpne siden», halv høyde, siden flyttes ikke", async () => {
+  it("resymé er standard: alle steg og punkter, sort/blå/rød, testdata over «Åpne siden», halv høyde, siden flyttes ikke", async () => {
     runde = lagRunde((r) => {
       const g = r.steg[1]!.gjennomgang as { resultat: { ok: boolean }[] }[];
       g[1]!.resultat[0]!.ok = false;
@@ -223,13 +223,13 @@ describe("VAKTTEST 2026-12-13 gjennomgang — panelet", () => {
     expect(røde[0]!.textContent).toContain("03.12 Tilgangstest 1");
     expect(røde[0]!.textContent).toContain("✗");
     expect(linjer.filter((li) => li.className.includes("text-blue-700"))).toHaveLength(15);
-    // Testdata står på linjen med lenken.
+    // Testdata står på egen linje rett over lenken (ordre 2026-12-13: «Åpne siden» nederst).
     const lenker = within(resyme).getAllByTestId("testpanel-gj-lenke");
     expect(lenker).toHaveLength(6);
     for (const l of lenker) expect(l.getAttribute("href")).toBe(STI);
     const td = within(resyme).getAllByTestId("testpanel-gj-testdata");
     expect(td).toHaveLength(6);
-    expect(td[0]!.parentElement).toBe(lenker[0]!.parentElement);
+    expect(td[0]!.nextElementSibling).toBe(lenker[0]!.parentElement);
     expect(td[0]!.textContent).toContain("Ingen data; åpne Eksporter");
     expect(td[0]!.className).not.toMatch(/text-xs/);
     expect(document.documentElement.style.getPropertyValue("--testpanel-h")).toBe(
@@ -326,6 +326,109 @@ describe("VAKTTEST 2026-12-13 gjennomgang — panelet", () => {
     await klikk("Gå gjennom");
     expect(screen.getByTestId("testpanel-gj-plass").textContent).toBe("steg 1 · punkt 1 av 3");
     expect(push).not.toHaveBeenCalled();
+  });
+
+  /** Elementene i ett punkt i dokumentrekkefølge: true når hver står etter den forrige. */
+  const iRekkefølge = (els: Element[]) =>
+    els.every((e, i) => i === 0 || !!(els[i - 1]!.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING));
+  const medGjort = () =>
+    lagRunde((r) => {
+      const g = r.steg[0]!.gjennomgang as Record<string, unknown>[];
+      g[0]!.gjort = ["Åpnet rapportsiden", "  ", "Trykket Eksporter → Ny utskriftsmal"];
+    });
+
+  it("ORDRE 2026-12-13 «Hva agenten gjorde»: overskrift → gjort (nummerert) → Forventet → Fikk → testdata → «Åpne siden» nederst, i resymé og punktvisning", async () => {
+    runde = medGjort();
+    await vis();
+    const del = (rot: HTMLElement) => [
+      within(rot).getByTestId("testpanel-gj-hensikt"),
+      within(rot).getByTestId("testpanel-gj-gjort"),
+      within(rot).getByTestId("testpanel-gj-forventet"),
+      within(rot).getByTestId("testpanel-gj-testdata"),
+      within(rot).getByTestId("testpanel-gj-lenke"),
+    ];
+    const resyme = screen.getByTestId("testpanel-resyme-steg-1");
+    const punkt1 = within(resyme).getAllByRole("listitem").find((li) => li.className.includes("list-decimal") && li.querySelector("[data-testid=testpanel-gj-gjort]"))!;
+    const r = del(punkt1);
+    expect(iRekkefølge(r)).toBe(true);
+    // «Åpne siden» er siste element i punktets innhold (kommentaren til Kenneth kan stå under).
+    expect(r[4]!.parentElement!.nextElementSibling).toBeNull();
+    const gjort = r[1]!;
+    expect(gjort.textContent).toContain("Hva agenten gjorde");
+    const ol = gjort.querySelector("ol")!;
+    expect(ol.className).toContain("list-decimal");
+    expect(Array.from(ol.querySelectorAll("li")).map((li) => li.textContent)).toEqual([
+      "Åpnet rapportsiden",
+      "Trykket Eksporter → Ny utskriftsmal",
+    ]);
+    expect(r[2]!.textContent).toContain("Forventet → Fikk");
+    // Punkt uten `gjort` (gamle runder): ingen seksjon, resten som før.
+    expect(within(resyme).getAllByTestId("testpanel-gj-gjort")).toHaveLength(1);
+    expect(within(resyme).getAllByTestId("testpanel-gj-forventet")).toHaveLength(3);
+
+    await klikk("Gå gjennom");
+    const pv = screen.getByTestId("testpanel-punkt");
+    const p = del(pv);
+    expect(iRekkefølge(p)).toBe(true);
+    expect(p[4]!.parentElement!.nextElementSibling).toBeNull();
+    expect(within(p[1]!).getAllByRole("listitem")).toHaveLength(2);
+  });
+
+  it("ORDRE 2026-12-13: `gjort` med feil type tømmer ikke panelet; mens agenten kjører er «Åpne siden» grå, fortsatt nederst", async () => {
+    const r = runde66(window.location.origin);
+    const g = r.steg[0]!.gjennomgang as Record<string, unknown>[];
+    g[0]!.gjort = "Trykket Lagre";
+    g[1]!.gjort = [1, 2];
+    const tolket = rundeSchema.parse(r);
+    expect(tolket.steg[0]!.gjennomgang![0]!.gjort).toBeUndefined();
+    expect(tolket.steg[0]!.gjennomgang![1]!.gjort).toBeUndefined();
+    runde = medGjort();
+    runde = { ...runde, steg: runde.steg.map((s) => (s.nr === 1 ? { ...s, status: "venter_agent" as const } : s)) };
+    await vis();
+    const punkt1 = screen.getByTestId("testpanel-gj-gjort").parentElement!;
+    const grå = within(punkt1).getByText("Åpne siden ↗");
+    expect(grå.tagName).toBe("SPAN");
+    expect(iRekkefølge([within(punkt1).getByTestId("testpanel-gj-testdata"), grå])).toBe(true);
+    runde = rundeSchema.parse(r);
+    cleanup();
+    await vis();
+    expect(screen.getAllByTestId("testpanel-gj-hensikt")).toHaveLength(6);
+    expect(screen.queryAllByTestId("testpanel-gj-gjort")).toHaveLength(0);
+  });
+
+  it("ORDRE 2026-12-13 høyde: punktvisningen vokser med innholdet opp til halve vinduet, over det ruller den", async () => {
+    const mål = { punkt: 0, beholder: 150 };
+    const off = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight");
+    const cli = Object.getOwnPropertyDescriptor(Element.prototype, "clientHeight");
+    Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.dataset.testid === "testpanel-punkt" ? mål.punkt : 0;
+      },
+    });
+    Object.defineProperty(Element.prototype, "clientHeight", {
+      configurable: true,
+      get(this: Element) {
+        return this.querySelector(":scope > [data-testid=testpanel-punkt]") ? mål.beholder : 0;
+      },
+    });
+    const høyde = async (punkt: number) => {
+      mål.punkt = punkt;
+      cleanup();
+      await vis();
+      await klikk("Gå gjennom");
+      return Number(document.documentElement.style.getPropertyValue("--testpanel-h").replace("px", ""));
+    };
+    try {
+      const grunn = await høyde(100); // får plass: 150 − 24 luft = 126
+      expect(await høyde(126)).toBe(grunn);
+      expect(await høyde(226)).toBe(grunn + 100);
+      const tak = Math.max(HØYDE_ÅPEN, Math.round(window.innerHeight * 0.5));
+      expect(await høyde(5000)).toBe(grunn - HØYDE_ÅPEN + tak);
+    } finally {
+      if (off) Object.defineProperty(HTMLElement.prototype, "offsetHeight", off);
+      if (cli) Object.defineProperty(Element.prototype, "clientHeight", cli);
+    }
   });
 
   it("RETUR 1 V1: aktivt steg uten punkter vises som vanlig steg, kan lagres, og runden går videre til steg 2", async () => {

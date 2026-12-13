@@ -24,12 +24,30 @@ function origin(): string {
   return typeof window === "undefined" ? "" : window.location.origin;
 }
 
+/** Liten seksjonsoverskrift i punktet («Hva agenten gjorde», «Forventet → Fikk»). */
+function Del({ tittel }: { tittel: string }) {
+  return <div className="mt-1 text-xs font-semibold uppercase text-gray-500">{tittel}</div>;
+}
+
 /**
- * Punktets tekst med samme farger som «Sjekk nå»: hensikt sort, resultat som er ok blått med grønn ✓,
- * resultat som feilet rødt med ✗. `stor` = punktvisningen (samme størrelse som «Sjekk nå»), ellers resymé.
+ * Ett punkt, likt i resymé og punktvisning (ordre 2026-12-13, Kenneth: «jeg ønsker testinformasjonen sammen
+ * med lenken, slik at jeg kan lese hva agenten gjør og sjekke siden at den er visuelt bra»). Rekkefølge:
+ * hensikt (sort) · «Hva agenten gjorde» (nummerert) · «Forventet → Fikk» (ok blått med grønn ✓, avvik rødt
+ * med ✗, som «Sjekk nå») · testdata · «Åpne siden» nederst. Lenken er grå mens agenten kjører i fanen, som
+ * «Åpne stegets startside». `stor` = punktvisningen (samme størrelse som «Sjekk nå»), ellers resymé.
  */
-function PunktTekst({ p, stor }: { p: GjennomgangPunkt; stor: boolean }) {
+function PunktInnhold({
+  p,
+  stor,
+  agentKjører,
+}: {
+  p: GjennomgangPunkt;
+  stor: boolean;
+  agentKjører: boolean;
+}) {
   const str = stor ? "text-base" : "text-sm";
+  const gjort = (p.gjort ?? []).map((g) => g.trim()).filter((g) => g.length > 0);
+  const sti = gjennomgangSti(p.url, origin());
   return (
     <>
       <div
@@ -38,61 +56,65 @@ function PunktTekst({ p, stor }: { p: GjennomgangPunkt; stor: boolean }) {
       >
         {p.hensikt}
       </div>
+      {gjort.length > 0 && (
+        <div data-testid="testpanel-gj-gjort">
+          <Del tittel="Hva agenten gjorde" />
+          <ol className={`list-decimal pl-5 text-gray-800 ${str}`}>
+            {gjort.map((g, i) => (
+              <li key={`${i}-${g}`} className="break-words">
+                {g}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
       {p.resultat.length > 0 && (
-        <ul
-          data-testid="testpanel-gj-resultat"
-          className={`mt-0.5 flex flex-wrap gap-x-4 gap-y-0.5 font-semibold ${str}`}
-        >
-          {p.resultat.map((r, i) => (
-            <li
-              key={`${i}-${r.tekst}`}
-              className={`break-words ${r.ok ? "text-blue-700" : "text-red-600"}`}
-            >
-              {r.tekst}{" "}
-              <span
-                className={r.ok ? "text-green-600" : "text-red-600"}
-                aria-label={r.ok ? "ok" : "avvik"}
+        <div data-testid="testpanel-gj-forventet">
+          <Del tittel="Forventet → Fikk" />
+          <ul
+            data-testid="testpanel-gj-resultat"
+            className={`flex flex-wrap gap-x-4 gap-y-0.5 font-semibold ${str}`}
+          >
+            {p.resultat.map((r, i) => (
+              <li
+                key={`${i}-${r.tekst}`}
+                className={`break-words ${r.ok ? "text-blue-700" : "text-red-600"}`}
               >
-                {r.ok ? "✓" : "✗"}
-              </span>
-            </li>
-          ))}
-        </ul>
+                {r.tekst}{" "}
+                <span
+                  className={r.ok ? "text-green-600" : "text-red-600"}
+                  aria-label={r.ok ? "ok" : "avvik"}
+                >
+                  {r.ok ? "✓" : "✗"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {p.testdata && (
+        <div data-testid="testpanel-gj-testdata" className="mt-1 break-words text-sm text-gray-600">
+          <span className="font-semibold">Testdata:</span> {p.testdata}
+        </div>
+      )}
+      {sti && (
+        <div className="mt-1">
+          {agentKjører ? (
+            <span className="inline-block rounded border border-gray-300 px-2 py-0.5 text-xs text-gray-400">
+              {ÅPNE_SIDEN}
+            </span>
+          ) : (
+            <Link
+              href={sti}
+              data-testid="testpanel-gj-lenke"
+              className="inline-block rounded border border-amber-600 px-2 py-0.5 text-xs font-medium text-amber-800 hover:bg-amber-50"
+            >
+              {ÅPNE_SIDEN}
+            </Link>
+          )}
+        </div>
       )}
     </>
-  );
-}
-
-/**
- * «Åpne siden» og testdata på samme linje (orkestrator 2026-12-13: rapportsiden leser ikke URL-parametere, så
- * testdata sier hva som må velges — den skal stå godt synlig ved lenken). Grå lenke mens agenten kjører i
- * fanen, som «Åpne stegets startside».
- */
-function LenkeOgTestdata({ p, agentKjører }: { p: GjennomgangPunkt; agentKjører: boolean }) {
-  const sti = gjennomgangSti(p.url, origin());
-  if (!sti && !p.testdata) return null;
-  return (
-    <div className="mt-1 flex items-start gap-2 text-sm">
-      {sti &&
-        (agentKjører ? (
-          <span className="shrink-0 rounded border border-gray-300 px-2 py-0.5 text-xs text-gray-400">
-            {ÅPNE_SIDEN}
-          </span>
-        ) : (
-          <Link
-            href={sti}
-            data-testid="testpanel-gj-lenke"
-            className="shrink-0 rounded border border-amber-600 px-2 py-0.5 text-xs font-medium text-amber-800 hover:bg-amber-50"
-          >
-            {ÅPNE_SIDEN}
-          </Link>
-        ))}
-      {p.testdata && (
-        <span data-testid="testpanel-gj-testdata" className="min-w-0 break-words text-gray-600">
-          <span className="font-semibold">Testdata:</span> {p.testdata}
-        </span>
-      )}
-    </div>
   );
 }
 
@@ -184,8 +206,7 @@ export function Resyme({
                       >
                         {punktNavn(p, i)}
                       </button>
-                      <PunktTekst p={p} stor={false} />
-                      <LenkeOgTestdata p={p} agentKjører={agentKjører} />
+                      <PunktInnhold p={p} stor={false} agentKjører={agentKjører} />
                       {k && (
                         <div
                           data-testid="testpanel-gj-kommentar"
@@ -214,10 +235,13 @@ export function PunktVisning({
   steg,
   i,
   agentKjører,
+  målRef,
 }: {
   steg: Steg;
   i: number;
   agentKjører: boolean;
+  /** Testpanel måler punktets innhold og lar panelet vokse med det (opp til halve vinduet). */
+  målRef?: (el: HTMLDivElement | null) => void;
 }) {
   const p = steg.gjennomgang?.[i];
   const router = useRouter();
@@ -231,13 +255,15 @@ export function PunktVisning({
   const antall = steg.gjennomgang?.length ?? 0;
   const svar = steg.kenneth?.punkter?.find((m) => m.punkt === i + 1)?.merknad;
   return (
-    <div data-testid="testpanel-punkt" className="flex min-w-0 flex-1 flex-col gap-1">
+    <div
+      ref={målRef}
+      data-testid="testpanel-punkt"
+      className="flex min-w-0 flex-1 flex-col gap-1 self-start"
+    >
       <div className="text-xs font-semibold uppercase text-gray-500">
         Steg {steg.nr} — {steg.hvaTestes} · punkt {i + 1} av {antall}: {punktNavn(p, i)}
       </div>
-      {/* Lenke og testdata først: står synlig selv når teksten under ruller. */}
-      <LenkeOgTestdata p={p} agentKjører={agentKjører} />
-      <PunktTekst p={p} stor />
+      <PunktInnhold p={p} stor agentKjører={agentKjører} />
       {steg.kenneth && (
         <div data-testid="testpanel-gj-kommentar" className="text-sm italic text-gray-700">
           {svar ? `Din kommentar: ${svar}` : "Ingen kommentar på punktet."}
