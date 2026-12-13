@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { useSession } from "next-auth/react";
@@ -422,6 +422,33 @@ function TimerRapportSideInnhold() {
     if (g !== valgtAnsattId) setValgtAnsattId(g);
   }, [ansatte, valgtAnsattId]);
 
+  // Adressen endret utenfra (lenke mens siden står åpen, tilbake/fram): valgene settes på nytt fra den
+  // (runde 67). Adressen siden selv skrev (`skrevet`), eller som alt svarer til valgene, gir ingenting,
+  // så siden går ikke i løkke med sin egen `router.replace`.
+  const adresse = searchParams?.toString() ?? "";
+  const forrigeAdresse = useRef(adresse);
+  const skrevet = useRef(new Set<string>());
+  useEffect(() => {
+    if (adresse === forrigeAdresse.current) return;
+    forrigeAdresse.current = adresse;
+    // En av sidens egne skrivinger (også en eldre, når brukeren endret to ganger før adressen kom).
+    if (skrevet.current.delete(adresse)) return;
+    const naa = skrivRapportFilter(
+      { fra, til, uattesterte: taMedUattesterte, prosjekt: valgtProsjektId, ansatt: valgtAnsattId },
+      standardPeriode,
+    );
+    if (adresse === naa) return;
+    skrevet.current.clear();
+    const f = lesRapportFilter(searchParams, standardPeriode);
+    setFra(f.fra);
+    setTil(f.til);
+    setTaMedUattesterte(f.uattesterte);
+    setValgtProsjektId(f.prosjekt);
+    setValgtAnsattId(f.ansatt);
+    // Bare adressen styrer: valgene leses inne i effekten for å sammenligne, ikke for å utløse den.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [adresse]);
+
   // Adressen følger filteret, uten ny historikk; bare verdier som avviker fra standard skrives.
   useEffect(() => {
     const ny = skrivRapportFilter(
@@ -429,6 +456,7 @@ function TimerRapportSideInnhold() {
       standardPeriode,
     );
     if (ny === (searchParams?.toString() ?? "")) return;
+    skrevet.current.add(ny);
     router.replace(ny ? `${pathname}?${ny}` : pathname, { scroll: false });
     // searchParams/router/pathname er med vilje utelatt: adressen skrives bare når filteret endres.
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -3542,6 +3542,7 @@ model TimerRapportKonfig {
 - Perioden tas bare inn som et gyldig par (ekte datoer, til ≥ fra); ellers gjelder standardperioden.
 - Prosjekt og ansatt som ikke finnes i firmaets lister (`hentFirmaProsjekterMedTimer`/`hentFirmaAnsatteMedTimer`), blir «Alle» (`gyldigValg`). Firma-grensen sjekkes i `firmaPeriodeRapport` som før.
 - Ved hver filterendring skriver siden adressen med `router.replace` (ingen ny historikk). Bare verdier som avviker fra standard skrives (`skrivRapportFilter`), så siden uten parametere er som før.
+- Endres adressen utenfra mens siden står åpen (ny lenke, tilbake/fram), settes valgene på nytt fra den (runde 67). Adresser siden selv har skrevet (`skrevet`-settet, også eldre skrivinger ved raske endringer) eller som alt svarer til valgene, gir ingenting, så siden går ikke i løkke med `router.replace`.
 - Siden er pakket i `<Suspense>` fordi `useSearchParams` krever det under `next build`. Hjelpefanen har `firma.timer.rapport.hjelp.delLenke`.
 - Fasit: `rapport-filter-url.test.ts`, `rapport-eksportmeny.test.tsx` («Filter fra lenken»).
 
