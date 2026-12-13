@@ -4,14 +4,18 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { PunktVisning, Resyme, type Markør } from "./Gjennomgang";
 import { Markering } from "./Markering";
 import { FARGER, TegneLag, useTegning, VERKTØY, type Farge, type Verktøy } from "./Tegning";
 import {
   aktivtKontrollpunkt,
   aktivtSteg,
+  erGjennomgang,
   kanNeste,
+  samletMerknad,
   sjekkNå,
   type Post,
+  type PunktMerknad,
   type Runde,
   type Sjekk,
   type Steg,
@@ -31,7 +35,7 @@ export const START_TEKST = "Åpne stegets startside";
  * bygges aldri inn i prod (se TestpanelPort), derfor faste norske strenger uten i18n.
  */
 
-const HØYDE_ÅPEN = 260;
+export const HØYDE_ÅPEN = 260;
 /**
  * Minste ekstra høyde mens «Sjekk nå»-boksen vises (60 px boks med én linje + 8 px luft over). Boksen
  * vokser med antall linjer, og panelet vokser like mye (målt høyde + 8 px). Kenneth 2026-12-12: «jeg
@@ -55,6 +59,8 @@ export const FELT_GRUNN = 50;
 /** Et felt vokser med teksten opp til så mange px; deretter ruller feltet selv. */
 export const FELT_MAKS = 130;
 const HØYDE_MINIMERT = 32;
+/** Resymé i gjennomgang: panelet tar halve vinduet (minst `HØYDE_ÅPEN`) og ruller inni. */
+export const RESYME_ANDEL = 0.5;
 // 500 ms: agenten skriver `markering`, venter 2 s og klikker — markeringen skal stå synlig ≥ 1,5 s.
 const POLL_MS = 500;
 const MINIMERT_NØKKEL = "sitedoc-testpanel-minimert";
@@ -134,10 +140,16 @@ function skrivMinimert(v: boolean) {
  * rotårsak: feltene lå bare i React-tilstand, og en full omlasting tømte dem — bytte av bruker
  * (impersonering start/stopp setter `window.location.href`), Cmd+Shift+R eller dev-serverens
  * omlasting. Kladden lagres derfor pr. runde, hash og steg i localStorage og leses inn igjen.
- * Den slettes først når Neste er lagret.
+ * Den slettes først når Neste er lagret. `punkter` = gjennomgangens kommentar pr. punkt (nøkkel = punktets
+ * 1-baserte nummer i steget); tom utenfor gjennomgang.
  */
-type Kladd = { vurdering: Vurdering | null; merknad: string; forbedring: string };
-const TOM_KLADD: Kladd = { vurdering: null, merknad: "", forbedring: "" };
+type Kladd = { vurdering: Vurdering | null; merknad: string; forbedring: string; punkter: Record<string, string> };
+const TOM_KLADD: Kladd = { vurdering: null, merknad: "", forbedring: "", punkter: {} };
+
+function lesPunkter(v: unknown): Record<string, string> {
+  if (!v || typeof v !== "object") return {};
+  return Object.fromEntries(Object.entries(v).filter((e): e is [string, string] => typeof e[1] === "string"));
+}
 
 export function kladdNøkkel(runde: Pick<Runde, "runde" | "hash">, nr: number): string {
   return `${KLADD_PREFIKS}${runde.runde}:${runde.hash}:${nr}`;
@@ -152,6 +164,7 @@ function lesKladd(nøkkel: string): Kladd {
       vurdering: k.vurdering === "godkjent" || k.vurdering === "avvik" ? k.vurdering : null,
       merknad: typeof k.merknad === "string" ? k.merknad : "",
       forbedring: typeof k.forbedring === "string" ? k.forbedring : "",
+      punkter: lesPunkter(k.punkter),
     };
   } catch {
     return TOM_KLADD;
@@ -160,7 +173,8 @@ function lesKladd(nøkkel: string): Kladd {
 
 function skrivKladd(nøkkel: string, k: Kladd) {
   try {
-    if (k.vurdering === null && k.merknad === "" && k.forbedring === "") window.localStorage.removeItem(nøkkel);
+    const tom = k.vurdering === null && k.merknad === "" && k.forbedring === "" && Object.values(k.punkter).every((v) => v === "");
+    if (tom) window.localStorage.removeItem(nøkkel);
     else window.localStorage.setItem(nøkkel, JSON.stringify(k));
   } catch {
     // Lagring utilgjengelig — feltene virker, men overlever ikke omlasting.
@@ -223,13 +237,37 @@ export function Testpanel() {
   const sortert = runde ? [...runde.steg].sort((a, b) => a.nr - b.nr) : [];
   const visteSteg = visNr === null ? null : (sortert.find((s) => s.nr === visNr && s.nr !== steg?.nr) ?? null);
 
+  // Gjennomgang (Kenneth 2026-12-13, se Gjennomgang.tsx): agenten har kjørt runden og skrevet `gjennomgang[]`.
+  // `markør` null = resymé; ellers punktet som vises. ‹ › og Neste flytter markøren punkt for punkt.
+  const gj = erGjennomgang(runde);
+  const [markør, setMarkør] = useState<Markør | null>(null);
+  useEffect(() => setMarkør(null), [rundeId]);
+  // Et steg uten punkter (agenten skrev ingen `gjennomgang[]`) får én plass med `i: -1` = vanlig stegvisning,
+  // så det kan vurderes og lagres som i dag (Kontrollør RETUR 1 V1: ellers stopper runden på det steget).
+  const alle: Markør[] = gj
+    ? sortert.flatMap((s) =>
+        (s.gjennomgang?.length ?? 0) > 0 ? s.gjennomgang!.map((_, i) => ({ nr: s.nr, i })) : [{ nr: s.nr, i: -1 }],
+      )
+    : [];
+  const markørSteg = markør ? (sortert.find((s) => s.nr === markør.nr) ?? null) : null;
+  const gjPunkt = markør && markørSteg?.gjennomgang?.[markør.i] ? markør : null;
+  // Steget uten punkter som vises (vanlig stegvisning i gjennomgang).
+  const gjSteg = gj && markør?.i === -1 && markørSteg && (markørSteg.gjennomgang?.length ?? 0) === 0 ? markørSteg : null;
+  const gjPos = gjPunkt || gjSteg ? alle.findIndex((m) => m.nr === markør!.nr && m.i === markør!.i) : -1;
+  // Agenten kjører fortsatt i samme fane: siden flyttes ikke og lenkene er grå.
+  const agentKjører = gj && sortert.some((s) => s.status === "klar" || s.status === "venter_agent");
+  // Punktet som vises hører til det aktive steget: der kan Kenneth skrive og lagre.
+  const gjAktiv = !!gjPunkt && gjPunkt.nr === steg?.nr;
+  const gjNøkkel = gjPunkt ? String(gjPunkt.i + 1) : null;
+
   // Kontrollpunkt (Kenneth 2026-12-10: «la meg klikke fortsett når jeg fikk se og analysert det jeg
   // trenger å se»): agenten har satt pause og skrevet «SJEKK: …». Uten «SJEKK:» er pausen som før.
   const sjekkInfo = sjekkNå(runde);
   const sjekk = sjekkInfo?.tekst ?? null;
   const strukturert = sjekkInfo?.strukturert ?? null;
   // Feltraden vises for det aktive steget (ikke ved bla, ikke når runden er ferdig).
-  const feltRad = !!steg && !visteSteg;
+  // Gjennomgang: bare i punktvisningen, og bare for det aktive steget.
+  const feltRad = gj ? gjAktiv || (!!gjSteg && gjSteg.nr === steg?.nr) : !!steg && !visteSteg;
   // Feltene vokser med teksten (to linjer, maks FELT_MAKS, deretter ruller feltet), og panelet vokser
   // like mye, så knappene under aldri skyves ut av syne.
   const merknadRef = useRef<HTMLTextAreaElement | null>(null);
@@ -247,7 +285,7 @@ export function Testpanel() {
       vekst += Math.max(0, h - FELT_GRUNN);
     }
     setFeltVekst(vekst);
-  }, [kladd.merknad, kladd.forbedring, feltRad, minimert]);
+  }, [kladd.merknad, kladd.forbedring, kladd.punkter, gjNøkkel, feltRad, minimert]);
   // «Sjekk nå»-boksen måles (også når bredden endres og linjene brytes om), og panelet vokser med
   // den, så feltene og knappene under har samme plass som uten boksen. Uten layout (0) gjelder minstet.
   const [sjekkEl, setSjekkEl] = useState<HTMLDivElement | null>(null);
@@ -265,10 +303,14 @@ export function Testpanel() {
     return () => ro.disconnect();
   }, [sjekkEl, sjekk, strukturert]);
   const sjekkTillegg = Math.max(HØYDE_SJEKK, sjekkMålt + 8);
+  const grunnhøyde =
+    gj && !gjPunkt && !gjSteg && typeof window !== "undefined"
+      ? Math.max(HØYDE_ÅPEN, Math.round(window.innerHeight * RESYME_ANDEL))
+      : HØYDE_ÅPEN;
   const høyde =
     minimert || fremmed
       ? HØYDE_MINIMERT
-      : HØYDE_ÅPEN + (sjekk ? sjekkTillegg : 0) + (feltRad ? HØYDE_FELT + feltVekst : 0);
+      : grunnhøyde + (sjekk ? sjekkTillegg : 0) + (feltRad ? HØYDE_FELT + feltVekst : 0);
   useEffect(() => {
     const html = document.documentElement;
     html.setAttribute("data-testpanel", "");
@@ -324,6 +366,16 @@ export function Testpanel() {
   const setVurdering = (v: Vurdering) => endreKladd({ vurdering: v });
   const setMerknad = (v: string) => endreKladd({ merknad: v });
   const setForbedring = (v: string) => endreKladd({ forbedring: v });
+  function setPunktMerknad(v: string) {
+    if (!gjNøkkel) return;
+    setKladd((før) => {
+      const ny = { ...før, punkter: { ...før.punkter, [gjNøkkel]: v } };
+      if (nøkkel) skrivKladd(nøkkel, ny);
+      return ny;
+    });
+  }
+  // Feltet «Merknad» i gjennomgang hører til punktet som vises.
+  const merknadVerdi = gj && gjNøkkel ? (kladd.punkter[gjNøkkel] ?? "") : merknad;
 
   const venterAgent = steg?.status === "venter_agent";
   // `klar`: agenten starter steget selv (Kenneth 2026-12-13: «testagent må starte testen»; erstatter
@@ -360,15 +412,46 @@ export function Testpanel() {
     }
   }
 
+  // Gjennomgang: kommentarene pr. punkt (bare de med tekst) og samme linjer samlet i `merknad`.
+  const gjPunkter: PunktMerknad[] = Object.entries(kladd.punkter)
+    .filter(([, v]) => v.trim().length > 0)
+    .map(([k, v]) => ({ punkt: Number(k), merknad: v.trim() }))
+    .sort((a, b) => a.punkt - b.punkt);
+  const gjMerknad = gjAktiv && steg ? samletMerknad(gjPunkter, steg.gjennomgang ?? []) : "";
+  // Stegets siste punkt: Neste lagrer steget. Ellers flytter Neste til neste punkt (ingen POST).
+  const gjSiste = !!gjPunkt && !!markørSteg && gjPunkt.i === (markørSteg.gjennomgang?.length ?? 0) - 1;
+  const gjLagre = gjAktiv && gjSiste;
+  const gjLagreÅpen = gjLagre && !låst && steg?.status === "venter_kenneth" && kanNeste(vurdering, gjMerknad);
+  const gjNeste = gjPos >= 0 ? (alle[gjPos + 1] ?? null) : null;
+  async function lagreGjennomgang() {
+    if (!steg || !gjLagreÅpen || !vurdering) return;
+    const k = nøkkel;
+    const nr = steg.nr;
+    if (await send({ type: "svar", nr, vurdering, merknad: gjMerknad, forbedring, punkter: gjPunkter })) {
+      if (k) {
+        try {
+          window.localStorage.removeItem(k);
+        } catch {
+          // Lagring utilgjengelig.
+        }
+      }
+      setMarkør(alle.find((m) => m.nr > nr) ?? null);
+    }
+  }
   async function neste() {
     if (!steg || !nesteÅpen || !vurdering) return;
     const k = nøkkel;
-    if ((await send({ type: "svar", nr: steg.nr, vurdering, merknad, forbedring })) && k) {
-      try {
-        window.localStorage.removeItem(k);
-      } catch {
-        // Lagring utilgjengelig.
+    const nr = steg.nr;
+    if (await send({ type: "svar", nr, vurdering, merknad, forbedring })) {
+      if (k) {
+        try {
+          window.localStorage.removeItem(k);
+        } catch {
+          // Lagring utilgjengelig.
+        }
       }
+      // Gjennomgang, steg uten punkter: videre til neste steg.
+      if (gjSteg) setMarkør(alle.find((m) => m.nr > nr) ?? null);
     }
   }
 
@@ -437,6 +520,47 @@ export function Testpanel() {
           {runde ? (
             <span className="text-gray-600">
               {runde.runde} · <code>{runde.hash.slice(0, 8)}</code> ·{" "}
+              {gj ? (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Forrige punkt"
+                    title="Forrige punkt"
+                    disabled={gjPos < 0}
+                    onClick={() => setMarkør(gjPos > 0 ? (alle[gjPos - 1] ?? null) : null)}
+                    className="rounded px-1 font-semibold text-amber-800 hover:bg-amber-100 disabled:text-gray-300"
+                  >
+                    ‹
+                  </button>
+                  <span data-testid="testpanel-gj-plass">
+                    {gjPunkt
+                      ? `steg ${gjPunkt.nr} · punkt ${gjPunkt.i + 1} av ${markørSteg?.gjennomgang?.length ?? 0}`
+                      : gjSteg
+                        ? `steg ${gjSteg.nr} · uten punkter`
+                        : `resymé · ${ferdige} av ${antall} steg ferdig`}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Bla til neste punkt"
+                    title="Bla til neste punkt"
+                    disabled={gjPos >= 0 ? !gjNeste : alle.length === 0}
+                    onClick={() => setMarkør(gjPos >= 0 ? gjNeste : (alle[0] ?? null))}
+                    className="rounded px-1 font-semibold text-amber-800 hover:bg-amber-100 disabled:text-gray-300"
+                  >
+                    ›
+                  </button>
+                  {(gjPunkt || gjSteg) && (
+                    <button
+                      type="button"
+                      onClick={() => setMarkør(null)}
+                      className="ml-1 rounded border border-amber-600 px-2 text-amber-800 hover:bg-amber-100"
+                    >
+                      Resymé
+                    </button>
+                  )}
+                </>
+              ) : (
+              <>
               <button
                 type="button"
                 aria-label="Forrige steg"
@@ -462,6 +586,8 @@ export function Testpanel() {
               >
                 ›
               </button>
+              </>
+              )}
               {klar && <span className="font-medium text-amber-800"> · agenten starter steget</span>}
             </span>
           ) : (
@@ -587,9 +713,15 @@ export function Testpanel() {
             <textarea
               ref={merknadRef}
               aria-label="Merknad"
-              placeholder={vurdering === "avvik" ? "Merknad (påkrevd ved avvik)" : "Merknad"}
-              value={merknad}
-              onChange={(e) => setMerknad(e.target.value)}
+              placeholder={
+                gj && gjPunkt
+                  ? `Merknad til punkt ${gjPunkt.i + 1}${vurdering === "avvik" ? " (avvik krever merknad på minst ett punkt)" : ""}`
+                  : vurdering === "avvik"
+                    ? "Merknad (påkrevd ved avvik)"
+                    : "Merknad"
+              }
+              value={merknadVerdi}
+              onChange={(e) => (gj && gjNøkkel ? setPunktMerknad(e.target.value) : setMerknad(e.target.value))}
               rows={2}
               style={{ maxHeight: FELT_MAKS }}
               className="block w-full shrink-0 resize-none rounded border border-gray-300 px-2 py-1"
@@ -611,6 +743,70 @@ export function Testpanel() {
           <div className="flex min-h-0 flex-1 gap-4 overflow-y-auto p-3">
             {!runde ? (
               <p className="text-gray-500">Venter på at agenten legger en runde i aktiv.json …</p>
+            ) : gjSteg && gjSteg.nr !== steg?.nr ? (
+              <StegVisning steg={gjSteg} tilbakeTekst="Til resymé" onTilbake={() => setMarkør(null)} />
+            ) : gj && !gjSteg ? (
+              gjPunkt && markørSteg ? (
+                <>
+                  <PunktVisning steg={markørSteg} i={gjPunkt.i} agentKjører={agentKjører} />
+                  <div className="flex w-80 shrink-0 flex-col gap-2">
+                    {gjAktiv ? (
+                      <>
+                        <VurderingKnapper vurdering={vurdering} låst={låst} onVelg={setVurdering} />
+                        <ForbedringRad
+                          kan={kanLagreForbedring}
+                          onLagre={() => void lagreForbedring()}
+                          forbedringer={markørSteg.forbedringer}
+                        />
+                      </>
+                    ) : (
+                      <div data-testid="testpanel-gj-stegstatus" className="text-sm italic text-gray-500">
+                        {markørSteg.kenneth
+                          ? `Steg ${markørSteg.nr} er lagret: ${markørSteg.kenneth.vurdering === "godkjent" ? "Godkjent" : "Avvik"}.`
+                          : steg
+                            ? `Lagres etter steg ${steg.nr}.`
+                            : null}
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      disabled={gjLagre ? !gjLagreÅpen : false}
+                      onClick={() =>
+                        gjLagre ? void lagreGjennomgang() : setMarkør(gjNeste)
+                      }
+                      className="rounded bg-amber-600 px-3 py-1.5 font-semibold text-white disabled:bg-gray-300"
+                    >
+                      {gjLagre ? `Lagre steg ${markørSteg.nr} og gå videre` : gjNeste ? "Neste punkt" : "Til resymé"}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <Resyme
+                    steg={sortert}
+                    kladdNr={steg?.nr ?? null}
+                    kladd={kladd.punkter}
+                    agentKjører={agentKjører}
+                    onVelg={setMarkør}
+                  />
+                  <div className="flex w-48 shrink-0 flex-col gap-2">
+                    <button
+                      type="button"
+                      disabled={alle.length === 0}
+                      onClick={() =>
+                        setMarkør(alle.find((m) => m.nr === steg?.nr) ?? alle[0] ?? null)
+                      }
+                      className="rounded bg-amber-600 px-3 py-1.5 font-semibold text-white disabled:bg-gray-300"
+                    >
+                      Gå gjennom
+                    </button>
+                    {agentKjører && runde.agentNaa && (
+                      <div className="text-sm text-amber-800">Agenten: {runde.agentNaa}</div>
+                    )}
+                    {!steg && <div className="text-sm font-medium text-green-700">Runden er ferdig.</div>}
+                  </div>
+                </>
+              )
             ) : visteSteg ? (
               <StegVisning
                 steg={visteSteg}
@@ -701,52 +897,12 @@ export function Testpanel() {
                 </div>
 
                 <div className="flex w-80 shrink-0 flex-col gap-2">
-                  <div className="flex gap-2">
-                    {(["godkjent", "avvik"] as const).map((v) => (
-                      <button
-                        key={v}
-                        type="button"
-                        disabled={låst}
-                        aria-pressed={vurdering === v}
-                        onClick={() => setVurdering(v)}
-                        className={`flex-1 rounded border px-2 py-1 font-medium disabled:opacity-40 ${
-                          vurdering === v
-                            ? v === "godkjent"
-                              ? "border-green-600 bg-green-600 text-white"
-                              : "border-red-600 bg-red-600 text-white"
-                            : "border-gray-300 bg-white"
-                        }`}
-                      >
-                        {v === "godkjent" ? "Godkjent" : "Avvik"}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="flex items-start gap-2">
-                    <button
-                      type="button"
-                      disabled={!kanLagreForbedring}
-                      onClick={() => void lagreForbedring()}
-                      className="shrink-0 rounded border border-amber-600 px-2 py-0.5 text-amber-800 disabled:border-gray-300 disabled:text-gray-400"
-                    >
-                      Lagre forbedring
-                    </button>
-                    {steg.forbedringer && steg.forbedringer.length > 0 && (
-                      <ul
-                        data-testid="testpanel-forbedringer"
-                        className="min-w-0 text-xs text-gray-600"
-                      >
-                        {steg.forbedringer.map((f) => (
-                          <li key={f.tid} className="truncate">
-                            {new Date(f.tid).toLocaleTimeString("nb-NO", {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}{" "}
-                            {f.tekst}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
+                  <VurderingKnapper vurdering={vurdering} låst={låst} onVelg={setVurdering} />
+                  <ForbedringRad
+                    kan={kanLagreForbedring}
+                    onLagre={() => void lagreForbedring()}
+                    forbedringer={steg.forbedringer}
+                  />
                   <button
                     type="button"
                     disabled={!nesteÅpen}
@@ -763,6 +919,77 @@ export function Testpanel() {
       </div>
     </>,
     vert,
+  );
+}
+
+/** Godkjent / Avvik for steget (felles for vanlig modus og gjennomgang). */
+function VurderingKnapper({
+  vurdering,
+  låst,
+  onVelg,
+}: {
+  vurdering: Vurdering | null;
+  låst: boolean;
+  onVelg: (v: Vurdering) => void;
+}) {
+  return (
+    <div className="flex gap-2">
+      {(["godkjent", "avvik"] as const).map((v) => (
+        <button
+          key={v}
+          type="button"
+          disabled={låst}
+          aria-pressed={vurdering === v}
+          onClick={() => onVelg(v)}
+          className={`flex-1 rounded border px-2 py-1 font-medium disabled:opacity-40 ${
+            vurdering === v
+              ? v === "godkjent"
+                ? "border-green-600 bg-green-600 text-white"
+                : "border-red-600 bg-red-600 text-white"
+              : "border-gray-300 bg-white"
+          }`}
+        >
+          {v === "godkjent" ? "Godkjent" : "Avvik"}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** «Lagre forbedring» og forbedringene som alt er lagret på steget. */
+function ForbedringRad({
+  kan,
+  onLagre,
+  forbedringer,
+}: {
+  kan: boolean;
+  onLagre: () => void;
+  forbedringer: Steg["forbedringer"];
+}) {
+  return (
+    <div className="flex items-start gap-2">
+      <button
+        type="button"
+        disabled={!kan}
+        onClick={onLagre}
+        className="shrink-0 rounded border border-amber-600 px-2 py-0.5 text-amber-800 disabled:border-gray-300 disabled:text-gray-400"
+      >
+        Lagre forbedring
+      </button>
+      {forbedringer && forbedringer.length > 0 && (
+        <ul data-testid="testpanel-forbedringer" className="min-w-0 text-xs text-gray-600">
+          {forbedringer.map((f) => (
+            <li key={f.tid} className="truncate">
+              {new Date(f.tid).toLocaleTimeString("nb-NO", {
+                hour: "2-digit",
+                minute: "2-digit",
+              })}{" "}
+              {f.tekst}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 

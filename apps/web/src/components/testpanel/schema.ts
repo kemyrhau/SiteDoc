@@ -15,11 +15,20 @@ export type Vurdering = z.infer<typeof vurderingSchema>;
  */
 export const stegStatusSchema = z.enum(["klar", "venter_agent", "venter_kenneth", "ferdig"]);
 
+/**
+ * Kenneths kommentar til ett punkt i gjennomgangen (Kenneth 2026-12-13: «legge inn kommentar på rett side
+ * slik testen gjør i dag»). `punkt` = 1-basert plass i stegets `gjennomgang[]`.
+ */
+const punktMerknadSchema = z.object({ punkt: z.number().int().positive(), merknad: z.string().min(1) });
+export type PunktMerknad = z.infer<typeof punktMerknadSchema>;
+
 const kennethSvarSchema = z.object({
   vurdering: vurderingSchema,
   merknad: z.string(),
   forbedring: z.string(),
   tid: z.string().datetime(),
+  /** Gjennomgang: kommentar pr. punkt. `merknad` har de samme linjene samlet («Punkt 2 (…): …»). */
+  punkter: z.array(punktMerknadSchema).optional(),
 });
 
 /** Element agenten skal klikke neste gang. Tekst (synlig tekst / aria-label) er hovedveien, selektor reserve. */
@@ -53,6 +62,23 @@ const agentLoggSchema = z.object({ tekst: z.string().min(1), tid: z.string().dat
 const kontrollpunktSchema = z.object({ hva: z.string().min(1), side: z.string().optional() });
 export type Kontrollpunkt = z.infer<typeof kontrollpunktSchema>;
 
+/**
+ * Gjennomgang (Kenneth 2026-12-13: «Er det en mulighet at agenten kjører gjennom testen selv. Og linker til
+ * testsider kan åpnes av meg for kontroll etter testen. Jeg leser et resyme av testen, hver fortsett har en
+ * link»). Agenten kjører runden uten pauser og skriver ett element pr. kontrollpunkt. Samme farger som
+ * `sjekkSchema`. `punkt` = punktets navn (eller nummer). `url` er valgfri og leses løst (målt i runde 66:
+ * agenten skriver full adresse `http://localhost:3100/…`); panelet lenker bare til en sti i appen på samme
+ * vert (`gjennomgangSti`), ellers vises punktet uten lenke — én dårlig url skal ikke tømme panelet.
+ */
+export const gjennomgangSchema = z.object({
+  punkt: z.union([z.string().min(1), z.number().int().positive()]),
+  hensikt: z.string().min(1),
+  resultat: z.array(z.object({ tekst: z.string().min(1), ok: z.boolean() })),
+  testdata: z.string().optional(),
+  url: z.string().optional(),
+});
+export type GjennomgangPunkt = z.infer<typeof gjennomgangSchema>;
+
 export const stegSchema = z
   .object({
     nr: z.number().int().positive(),
@@ -69,6 +95,7 @@ export const stegSchema = z
     startMarkering: markeringSchema.nullable().optional(),
     agentLogg: z.array(agentLoggSchema).optional(),
     kontrollpunkter: z.array(kontrollpunktSchema).optional(),
+    gjennomgang: z.array(gjennomgangSchema).optional(),
   })
   .superRefine((s, ctx) => {
     if ((s.status === "ferdig") !== (s.kenneth !== null)) {
@@ -136,6 +163,7 @@ export const postSchema = z
       vurdering: vurderingSchema,
       merknad: z.string().default(""),
       forbedring: z.string().default(""),
+      punkter: z.array(punktMerknadSchema).optional(),
     }),
     z.object({ type: z.literal("pause"), pause: z.boolean() }),
     z.object({ type: z.literal("start"), nr: z.number().int().positive() }),
@@ -209,6 +237,46 @@ export function aktivtKontrollpunkt(
     if (treff >= 0) return treff;
   }
   return null;
+}
+
+/** Runden er en gjennomgang når minst ett steg har `gjennomgang[]` med punkter. Ellers: vanlig modus. */
+export function erGjennomgang(runde: Pick<Runde, "steg"> | null): boolean {
+  return !!runde?.steg.some((s) => (s.gjennomgang?.length ?? 0) > 0);
+}
+
+/**
+ * Stien punktets lenke åpner, eller null. En sti i appen godtas som den er (samme regel som `startUrl`);
+ * en full adresse bare når verten er den samme som panelets (`origin`), og da brukes stien. Alt annet → null.
+ */
+export function gjennomgangSti(url: string | undefined, origin: string): string | null {
+  if (!url) return null;
+  if (startUrlSchema.safeParse(url).success) return url;
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return null;
+  }
+  if (u.origin !== origin) return null;
+  const sti = `${u.pathname}${u.search}${u.hash}`;
+  return startUrlSchema.safeParse(sti).success ? sti : null;
+}
+
+/** Punktets navn i merknaden og overskriften: teksten agenten ga, ellers nummeret. */
+export function punktNavn(p: GjennomgangPunkt, i: number): string {
+  return typeof p.punkt === "string" ? p.punkt : `Punkt ${i + 1}`;
+}
+
+/** `kenneth.merknad` i gjennomgang: én linje pr. kommentert punkt, i punktenes rekkefølge. */
+export function samletMerknad(punkter: PunktMerknad[], gjennomgang: GjennomgangPunkt[]): string {
+  return [...punkter]
+    .sort((a, b) => a.punkt - b.punkt)
+    .map((m) => {
+      const p = gjennomgang[m.punkt - 1];
+      const navn = p && typeof p.punkt === "string" ? ` (${p.punkt})` : "";
+      return `Punkt ${m.punkt}${navn}: ${m.merknad.trim()}`;
+    })
+    .join("\n");
 }
 
 /** Felles vilkår for panel og rute. Leses på kjøretid i ruten, inlines ved bygg i klienten. */
