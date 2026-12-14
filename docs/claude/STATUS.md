@@ -11,7 +11,8 @@
 > - `Arbeidsanker:` — bruks-aktiv (pågående arbeid, endres ofte)
 > - Hvis ingen av delene: kort fri beskrivelse (eller tom)
 
-**Sist oppdatert:** 2026-12-13
+**Sist oppdatert:** 2026-12-14
+- 2026-12-14 — **Vedtak: testpunkt = spørsmålet Kenneth avgjør** (Kenneth «… Nå godkjenner jeg uten å vite hva jeg godkjenner»; orkestrator-ordre): `lokal-dev.md` § 7 — Testagentens regler: punkt = brukerutfall Kenneth avgjør, ikke UI-strenger (Kontrollør verifiserer dem i koden); `forventet` starter med «Godkjent betyr: …»; ett punkt pr. beslutning. Rettet på stedet: meldingens del (c) og `kontrollpunkter`-feltet i fil-tabellen.
 - 2026-12-13 — **Vedtak: reise over terskel står som egen linje når reise er av** (Kenneth «Ja»; orkestrator-ordre): `vedtak-timer-web.md` § Rapportsiden pkt 7 — ❓ rettet til vedtak; status 🟡 bygget `feat/fakturagrunnlag-linjer` @ `7639d957` (`REISE_OVER_TERSKEL_VED_REISE_AV`, `reiseAvIValg`), ikke merget.
 - 2026-12-13 — **Vedtak: oppsettnavn, overtidsgrunnlag og reise av i rapporten** (Kenneth «1. ja», «2. ja, men da må reisetiden summeres sammen med arbeidstid …»; orkestrator-ordre): `vedtak-timer-web.md` § Fakturagrunnlag pkt 2 rettet til «Hvordan skal timene stå i rapporten?» med «Én linje pr. jobb», «Hver registrering for seg», «Ett bilag pr. dag» og forhåndsvisning (🟡 w5); § Rapportsiden pkt 3 navn + ✅ `340228d4`; ny pkt 7 (reise under terskel summeres i jobben når reise er av, 🟡; ❓ reise over terskel som egen lønnsart); § Overtid pkt 2 ✅ (`beregnOvertidsgrunnlag`, `vurderOvertidSplitt`); § Reisevinduet pkt 20 peker til pkt 7.
 - 2026-12-13 — **Vedtak: testagenten starter steget selv** (Kenneth «testagent må starte testen»; orkestrator-ordre): `lokal-dev.md` § 7 rettet på stedet (statusflyt, «Kenneth styrer tempoet» erstattet, agenten setter `klar` → `venter_agent`, fane-regel, vakt venter på `ferdig`); ❓ panelet viser fortsatt «Start steg» for `klar`. Ingen nye filer.
