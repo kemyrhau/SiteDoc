@@ -7,7 +7,15 @@ import { useSession } from "next-auth/react";
 import { ChevronDown, ChevronRight, Download, X } from "lucide-react";
 import { apnePdfFane, lastNedBase64, lukkPdfFane, visPdfIFane } from "@/lib/pdf-eksport-nedlasting";
 import { trpc } from "@/lib/trpc";
-import { gyldigValg, lesRapportFilter, skrivRapportFilter } from "@/lib/rapport-filter-url";
+import {
+  gyldigValg,
+  lenkeOppsett,
+  lesEksportLenke,
+  lesRapportFilter,
+  skrivEksportLenke,
+  skrivRapportFilter,
+  type EksportLenke,
+} from "@/lib/rapport-filter-url";
 import { hurtigPeriode, type HurtigPeriode } from "@/lib/rapport-periode";
 import {
   ALLE_RADTYPER,
@@ -355,6 +363,10 @@ function TimerRapportSideInnhold() {
   const router = useRouter();
   const pathname = usePathname();
   const [fraAdressen] = useState(() => lesRapportFilter(searchParams, standardPeriode));
+  // Lenke som åpner eksportvinduet direkte (Kenneth 2026-12-14): satt mens vinduet lenken åpnet står åpent.
+  const [eksportLenke, setEksportLenke] = useState<EksportLenke<FakturaOppsett> | null>(() =>
+    lesEksportLenke(searchParams, FAKTURA_OPPSETT),
+  );
   const [fra, setFra] = useState(fraAdressen.fra);
   const [til, setTil] = useState(fraAdressen.til);
   const [valgtProsjektId, setValgtProsjektId] = useState<string>(fraAdressen.prosjekt);
@@ -435,9 +447,12 @@ function TimerRapportSideInnhold() {
     forrigeAdresse.current = adresse;
     // En av sidens egne skrivinger (også en eldre, når brukeren endret to ganger før adressen kom).
     if (skrevet.current.delete(adresse)) return;
-    const naa = skrivRapportFilter(
-      { fra, til, uattesterte: taMedUattesterte, prosjekt: valgtProsjektId, ansatt: valgtAnsattId },
-      standardPeriode,
+    const naa = skrivEksportLenke(
+      skrivRapportFilter(
+        { fra, til, uattesterte: taMedUattesterte, prosjekt: valgtProsjektId, ansatt: valgtAnsattId },
+        standardPeriode,
+      ),
+      eksportLenke,
     );
     if (adresse === naa) return;
     skrevet.current.clear();
@@ -447,22 +462,29 @@ function TimerRapportSideInnhold() {
     setTaMedUattesterte(f.uattesterte);
     setValgtProsjektId(f.prosjekt);
     setValgtAnsattId(f.ansatt);
+    // En lenke med `eksport` åpner vinduet også når siden alt står åpen.
+    const lenke = lesEksportLenke(searchParams, FAKTURA_OPPSETT);
+    setEksportLenke(lenke);
+    if (lenke) åpneFraLenke(lenke);
     // Bare adressen styrer: valgene leses inne i effekten for å sammenligne, ikke for å utløse den.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [adresse]);
 
   // Adressen følger filteret, uten ny historikk; bare verdier som avviker fra standard skrives.
   useEffect(() => {
-    const ny = skrivRapportFilter(
-      { fra, til, uattesterte: taMedUattesterte, prosjekt: valgtProsjektId, ansatt: valgtAnsattId },
-      standardPeriode,
+    const ny = skrivEksportLenke(
+      skrivRapportFilter(
+        { fra, til, uattesterte: taMedUattesterte, prosjekt: valgtProsjektId, ansatt: valgtAnsattId },
+        standardPeriode,
+      ),
+      eksportLenke,
     );
     if (ny === (searchParams?.toString() ?? "")) return;
     skrevet.current.add(ny);
     router.replace(ny ? `${pathname}?${ny}` : pathname, { scroll: false });
     // searchParams/router/pathname er med vilje utelatt: adressen skrives bare når filteret endres.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fra, til, taMedUattesterte, valgtProsjektId, valgtAnsattId, standardPeriode]);
+  }, [fra, til, taMedUattesterte, valgtProsjektId, valgtAnsattId, standardPeriode, eksportLenke]);
   const { data: rapport, isLoading } = trpc.timer.rapport.firmaPeriodeRapport.useQuery(
     {
       organizationId: orgId!,
@@ -567,6 +589,26 @@ function TimerRapportSideInnhold() {
 
   // Innebygde maler (kode) — bygges med t() for oversatt navn + Fakturagrunnlag-topptekst.
   const innebygde = useMemo(() => byggInnebygde(t), [t]);
+
+  // Lenken åpner vinduet slik «Rediger» på den innebygde malen gjør; oppsettet fra lenken brukes når det
+  // er bygget i denne versjonen, ellers malens eget. Ingenting lagres.
+  function åpneFraLenke(lenke: EksportLenke<FakturaOppsett>) {
+    const mal = innebygde.find((m) => m.id === `innebygd:${lenke.mal}`);
+    if (!mal) return;
+    åpneRedigerer(mal);
+    setOppsett(lenkeOppsett(lenke, mal.config.oppsett, FAKTURA_OPPSETT_BYGGET));
+  }
+  useEffect(() => {
+    if (eksportLenke) åpneFraLenke(eksportLenke);
+    // Bare ved åpning av siden; lenke utenfra mens siden står åpen håndteres i adresse-effekten.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Lukkes vinduet (Avbryt, Eksporter, Lagre), fjernes lenkens parametere fra adressen; filtrene står.
+  const vinduVarÅpent = useRef(false);
+  useEffect(() => {
+    if (vinduVarÅpent.current && !tilpassetÅpen) setEksportLenke(null);
+    vinduVarÅpent.current = tilpassetÅpen;
+  }, [tilpassetÅpen]);
 
   // Viktig: useMemo MÅ kalles før alle conditional returns under,
   // ellers brytes Rules of Hooks (React error #310 — flagget i memory

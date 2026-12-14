@@ -44,6 +44,8 @@ const h = vi.hoisted(() => {
     ansattListe: [] as Array<{ id: string; name: string }>,
   };
   const nav = { replace: vi.fn((_url: string, _opts?: unknown) => {}) };
+  /** Eksportlenken (2026-12-14): lagring og «sist brukt» skal ikke røres. */
+  const lagring = { mutasjon: vi.fn(async (_i?: unknown) => {}), sistBrukt: vi.fn((_n?: string, _id?: string) => {}) };
   const fetchers: Record<string, (input: unknown) => Promise<unknown>> = {
     "timer.rapport.detaljEksport": async (input) => { state.detaljFetch.push(input); return state.detaljSvar; },
     "timer.rapport.firmaPeriodeRapport": async (input) => { state.rapportFetch.push(input); return rapport; },
@@ -85,7 +87,7 @@ const h = vi.hoisted(() => {
             return { data: data[navn], isLoading: false };
           };
         }
-        if (p === "useMutation") return () => ({ mutateAsync: async () => {}, isPending: false });
+        if (p === "useMutation") return () => ({ mutateAsync: lagring.mutasjon, mutate: lagring.mutasjon, isPending: false });
         if (p === "useUtils") return () => lag([]);
         if (p === "fetch") return fetchers[navn];
         if (p === "invalidate") return () => Promise.resolve();
@@ -108,7 +110,7 @@ const h = vi.hoisted(() => {
     }),
     vis: vi.fn((_f: unknown, _b64: string) => {}),
   };
-  return { trpc: lag([]), state, tomDetalj, eksport, fane, nav };
+  return { trpc: lag([]), state, tomDetalj, eksport, fane, nav, lagring };
 });
 
 vi.mock("@/lib/trpc", () => ({ trpc: h.trpc }));
@@ -143,7 +145,7 @@ vi.mock("react-i18next", () => ({
 vi.mock("@/kontekst/firma-kontekst", () => ({
   useFirma: () => ({ valgtFirma: { id: "org1", name: "Firma", aktiveFirmamoduler: ["timer"] }, kanAdministrereFirma: true }),
 }));
-vi.mock("@/hooks/useSistBrukteMal", () => ({ useSistBrukteMal: () => ({ sistBrukt: () => null, settSistBrukt: () => {} }) }));
+vi.mock("@/hooks/useSistBrukteMal", () => ({ useSistBrukteMal: () => ({ sistBrukt: () => null, settSistBrukt: h.lagring.sistBrukt }) }));
 vi.mock("@/components/layout/SonetonetSidehode", () => ({ SonetonetSidehode: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
 // RETUR 3 V1: `ekteDetaljer` rendrer den ekte detaljtabellen (siden → komponenten), ellers null.
 vi.mock("@/components/timer/TimerRapportDetaljer", async (importOriginal) => {
@@ -198,6 +200,8 @@ beforeEach(() => {
   h.state.prosjektListe = [];
   h.state.ansattListe = [];
   h.nav.replace.mockClear();
+  h.lagring.mutasjon.mockClear();
+  h.lagring.sistBrukt.mockClear();
   h.state.detaljFetch.length = 0;
   h.state.detaljSvar = h.tomDetalj;
   h.state.pdfSvar = { tomtUtvalg: true };
@@ -1107,5 +1111,75 @@ describe("Runde 67: siden følger adressen når den endres utenfra", () => {
     rerender(<TimerRapportSide />);
     expect(datoer(container)[0]).toMatch(/-01$/);
     expect(rapportInput().prosjektId).toBeUndefined();
+  });
+});
+
+describe("Eksportlenken (Kenneth 2026-12-14: «Lenken åpner vinduet direkte»)", () => {
+  const modal = () => document.querySelector("[data-mal-modal]") as HTMLElement | null;
+  const valgtOppsett = () =>
+    Array.from(modal()!.querySelectorAll('button[aria-pressed="true"]'))
+      .map((b) => b.textContent ?? "")
+      .find((t) => t.startsWith("firma.timer.rapport.oppsett."));
+  const navn = () => (modal()!.querySelector("input[type='text'], input:not([type])") as HTMLInputElement).value;
+  const sisteAdresse = () => h.nav.replace.mock.calls.at(-1)![0];
+
+  it("🔴 eksport=faktura&oppsett=linjer åpner Fakturagrunnlag med «Linjer» valgt", () => {
+    h.state.adresse = "eksport=faktura&oppsett=linjer";
+    render(<TimerRapportSide />);
+    expect(modal()).not.toBeNull();
+    expect(navn()).toBe("firma.timer.rapport.maler.fakturagrunnlag");
+    expect(valgtOppsett()).toMatch(/^firma\.timer\.rapport\.oppsett\.linjer/);
+    // Adressen var riktig: siden skriver den ikke om mens vinduet står åpent.
+    expect(h.nav.replace).not.toHaveBeenCalled();
+  });
+
+  it("🔴 uten oppsett: malens eget oppsett («Poster»)", () => {
+    h.state.adresse = "eksport=faktura";
+    render(<TimerRapportSide />);
+    expect(valgtOppsett()).toMatch(/^firma\.timer\.rapport\.oppsett\.poster/);
+  });
+
+  it("🔴 negativkontroll: ukjent mal eller ukjent oppsett åpner ingenting og gir ingen feil", () => {
+    for (const adresse of ["eksport=tull", "eksport=faktura&oppsett=tull", "oppsett=linjer"]) {
+      h.state.adresse = adresse;
+      render(<TimerRapportSide />);
+      expect(modal()).toBeNull();
+      cleanup();
+    }
+  });
+
+  it("🔴 lukking fjerner eksport/oppsett fra adressen; filtrene står", () => {
+    h.state.adresse = "fra=2026-11-01&til=2026-11-30&eksport=faktura&oppsett=linjer";
+    render(<TimerRapportSide />);
+    expect(modal()).not.toBeNull();
+    fireEvent.click(screen.getByText("firma.timer.rapport.tilpasset.avbryt"));
+    expect(modal()).toBeNull();
+    expect(sisteAdresse()).toBe("/dashbord/firma/timer/rapport?fra=2026-11-01&til=2026-11-30");
+    expect(h.nav.replace).toHaveBeenLastCalledWith(expect.any(String), { scroll: false });
+  });
+
+  it("🔴 ingenting lagres: ingen mutasjon og ingen «sist brukt»", () => {
+    h.state.adresse = "eksport=faktura&oppsett=linjer";
+    render(<TimerRapportSide />);
+    fireEvent.click(screen.getByText("firma.timer.rapport.tilpasset.avbryt"));
+    expect(h.lagring.mutasjon).not.toHaveBeenCalled();
+    expect(h.lagring.sistBrukt).not.toHaveBeenCalled();
+  });
+
+  it("🔴 lenke utenfra mens siden står åpen åpner vinduet", () => {
+    const { rerender } = render(<TimerRapportSide />);
+    expect(modal()).toBeNull();
+    h.state.adresse = "eksport=faktura&oppsett=linjer";
+    rerender(<TimerRapportSide />);
+    expect(modal()).not.toBeNull();
+    expect(valgtOppsett()).toMatch(/^firma\.timer\.rapport\.oppsett\.linjer/);
+  });
+
+  it("vinduet åpnet fra menyen (ikke lenken) skriver ikke eksport i adressen", () => {
+    render(<TimerRapportSide />);
+    åpneMeny();
+    fireEvent.click(screen.getAllByText("firma.timer.rapport.maler.rediger").at(-1)!);
+    expect(modal()).not.toBeNull();
+    expect(h.nav.replace).not.toHaveBeenCalled();
   });
 });

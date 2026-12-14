@@ -3574,6 +3574,15 @@ model TimerRapportKonfig {
 - Siden er pakket i `<Suspense>` fordi `useSearchParams` krever det under `next build`. Hjelpefanen har `firma.timer.rapport.hjelp.delLenke`.
 - Fasit: `rapport-filter-url.test.ts`, `rapport-eksportmeny.test.tsx` («Filter fra lenken»).
 
+🟡 **Lenke som åpner eksportvinduet (Kenneth 2026-12-14: «Lenken åpner vinduet direkte», branch `feat/rapport-eksport-lenke`, ikke merget).** `?eksport=<mal>&oppsett=<oppsett>` åpner redigeringsvinduet for en innebygd mal forhåndsutfylt, som «Rediger» i Eksporter-menyen (`åpneFraLenke` → `åpneRedigerer`, rapport/page.tsx; lesing i `lesEksportLenke`, `apps/web/src/lib/rapport-filter-url.ts`). Kan kombineres med filtrene over.
+- `eksport`: `faktura` (Fakturagrunnlag), `lonn` (Lønnsgrunnlag) eller `full` (Full eksport), dvs. de innebygde malenes id uten `innebygd:`.
+- `oppsett` (valgfri): `poster`, `dagbilag` eller `linjer`. Uten den brukes malens eget oppsett. Er oppsettet kjent, men ikke bygget i versjonen (`FAKTURA_OPPSETT_BYGGET`), brukes også malens eget (`lenkeOppsett`), så samme lenke åpner vinduet i en eldre versjon.
+- Ukjent `eksport` eller ukjent `oppsett` åpner ingenting, uten feil.
+- Ingenting lagres: ingen mutasjon og ingen «sist brukt».
+- Parameterne står i adressen mens vinduet er åpent og fjernes med `router.replace(…, { scroll: false })` når det lukkes (Avbryt, Eksporter, Lagre); filtrene står (`skrivEksportLenke` i skrive-effekten).
+- En lenke med `eksport` mens siden står åpen, åpner også vinduet (runde 67).
+- Fasit: `rapport-filter-url.test.ts` og `rapport-eksportmeny.test.tsx` («Eksportlenken»).
+
 🟡 **«Denne måneden» = 01. til i dag (Kenneth 2026-12-13 «denne måneden 01.12 - dd.mm», branch `feat/rapport-denne-maaned`, ikke merget).** Hurtigvalgene regnes i `hurtigPeriode` (`apps/web/src/lib/rapport-periode.ts`).
 - «Denne måneden» gir første dag i måneden til og med i dag, og den er også standardperioden når siden åpner.
 - «Denne uken» (man–søn), «Forrige uke» og «Forrige måned» (hele måneden) er som før.

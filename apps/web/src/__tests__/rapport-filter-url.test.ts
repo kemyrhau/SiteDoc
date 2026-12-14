@@ -2,7 +2,15 @@
  * Rapportsidens filter i adressen (Kenneth 2026-12-13 «Ja, bestill»).
  */
 import { describe, it, expect } from "vitest";
-import { erIsoDato, gyldigValg, lesRapportFilter, skrivRapportFilter } from "@/lib/rapport-filter-url";
+import {
+  erIsoDato,
+  gyldigValg,
+  lenkeOppsett,
+  lesEksportLenke,
+  lesRapportFilter,
+  skrivEksportLenke,
+  skrivRapportFilter,
+} from "@/lib/rapport-filter-url";
 
 const STD = { fra: "2026-12-01", til: "2026-12-31" };
 const q = (s: string) => new URLSearchParams(s);
@@ -60,5 +68,39 @@ describe("rapport-filter-url", () => {
     expect(erIsoDato("2028-02-29")).toBe(true);
     expect(erIsoDato("2026-02-29")).toBe(false);
     expect(erIsoDato(null)).toBe(false);
+  });
+});
+
+describe("Eksportlenken (Kenneth 2026-12-14)", () => {
+  const KJENTE = ["poster", "dagbilag", "linjer"] as const;
+  const p = (s: string) => new URLSearchParams(s);
+
+  it("🔴 kjent mal, med og uten oppsett", () => {
+    expect(lesEksportLenke(p("eksport=faktura&oppsett=linjer"), KJENTE)).toEqual({ mal: "faktura", oppsett: "linjer" });
+    expect(lesEksportLenke(p("eksport=lonn"), KJENTE)).toEqual({ mal: "lonn", oppsett: null });
+    expect(lesEksportLenke(p("eksport=full&oppsett=dagbilag"), KJENTE)).toEqual({ mal: "full", oppsett: "dagbilag" });
+  });
+
+  it("🔴 negativkontroll: ukjent mal eller ukjent oppsett → null", () => {
+    expect(lesEksportLenke(p("eksport=tull"), KJENTE)).toBeNull();
+    expect(lesEksportLenke(p("eksport=innebygd:faktura"), KJENTE)).toBeNull();
+    expect(lesEksportLenke(p("eksport=faktura&oppsett=tull"), KJENTE)).toBeNull();
+    expect(lesEksportLenke(p("eksport=faktura&oppsett="), KJENTE)).toBeNull();
+    expect(lesEksportLenke(p("oppsett=linjer"), KJENTE)).toBeNull();
+    expect(lesEksportLenke(null, KJENTE)).toBeNull();
+  });
+
+  it("🔴 kjent oppsett som ikke er bygget → malens eget", () => {
+    expect(lenkeOppsett({ mal: "faktura", oppsett: "linjer" }, "poster", ["poster", "linjer"])).toBe("linjer");
+    expect(lenkeOppsett({ mal: "faktura", oppsett: "linjer" }, "poster", ["poster"])).toBe("poster");
+    expect(lenkeOppsett({ mal: "faktura", oppsett: null }, "poster", ["poster", "linjer"])).toBe("poster");
+  });
+
+  it("🔴 skriving: legges til filteret mens vinduet er åpent, borte uten lenke", () => {
+    expect(skrivEksportLenke("fra=2026-11-01&til=2026-11-30", { mal: "faktura", oppsett: "linjer" })).toBe(
+      "fra=2026-11-01&til=2026-11-30&eksport=faktura&oppsett=linjer",
+    );
+    expect(skrivEksportLenke("", { mal: "lonn", oppsett: null })).toBe("eksport=lonn");
+    expect(skrivEksportLenke("prosjekt=p1", null)).toBe("prosjekt=p1");
   });
 });

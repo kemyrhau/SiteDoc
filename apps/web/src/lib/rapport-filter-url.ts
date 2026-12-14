@@ -74,3 +74,51 @@ export function gyldigValg(id: string, liste: ReadonlyArray<{ id: string }> | un
   if (!id || !liste) return id;
   return liste.some((x) => x.id === id) ? id : "";
 }
+
+/* ---- Lenke som åpner eksportvinduet direkte (Kenneth 2026-12-14) ----
+ * «Lenken åpner vinduet direkte»: `?eksport=<mal>&oppsett=<oppsett>` åpner redigeringsvinduet for en
+ * innebygd mal forhåndsutfylt, som «Rediger» i Eksporter-menyen. Ingenting lagres. Parameterne står i
+ * adressen mens vinduet er åpent og fjernes når det lukkes.
+ */
+
+export const EKSPORT_LENKE_PARAM = { eksport: "eksport", oppsett: "oppsett" } as const;
+
+/** Verdiene er de innebygde malenes id uten «innebygd:». */
+export const EKSPORT_LENKE_MALER = ["faktura", "lonn", "full"] as const;
+export type EksportLenkeMal = (typeof EKSPORT_LENKE_MALER)[number];
+
+export interface EksportLenke<O extends string = string> {
+  mal: EksportLenkeMal;
+  /** null = malens eget oppsett. */
+  oppsett: O | null;
+}
+
+/**
+ * Ukjent mal eller ukjent oppsett → null (vinduet åpnes ikke, ingen feil). `kjenteOppsett` er alle
+ * oppsett som finnes (`FAKTURA_OPPSETT`), også de som ikke er bygget i denne versjonen.
+ */
+export function lesEksportLenke<O extends string>(
+  params: Params | null | undefined,
+  kjenteOppsett: readonly O[],
+): EksportLenke<O> | null {
+  const mal = params?.get(EKSPORT_LENKE_PARAM.eksport) ?? null;
+  if (!mal || !(EKSPORT_LENKE_MALER as readonly string[]).includes(mal)) return null;
+  const oppsett = params?.get(EKSPORT_LENKE_PARAM.oppsett) ?? null;
+  if (oppsett === null) return { mal: mal as EksportLenkeMal, oppsett: null };
+  if (!(kjenteOppsett as readonly string[]).includes(oppsett)) return null;
+  return { mal: mal as EksportLenkeMal, oppsett: oppsett as O };
+}
+
+/** Filterets query-streng med lenkens parametere lagt til (bare mens vinduet er åpent). */
+export function skrivEksportLenke(filterQs: string, lenke: EksportLenke | null): string {
+  if (!lenke) return filterQs;
+  const p = new URLSearchParams(filterQs);
+  p.set(EKSPORT_LENKE_PARAM.eksport, lenke.mal);
+  if (lenke.oppsett) p.set(EKSPORT_LENKE_PARAM.oppsett, lenke.oppsett);
+  return p.toString();
+}
+
+/** Oppsettet vinduet åpnes med: lenkens, når det er bygget i denne versjonen; ellers malens eget. */
+export function lenkeOppsett<O extends string>(lenke: EksportLenke<O>, malensOppsett: O, bygget: readonly O[]): O {
+  return lenke.oppsett !== null && bygget.includes(lenke.oppsett) ? lenke.oppsett : malensOppsett;
+}

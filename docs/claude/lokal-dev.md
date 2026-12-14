@@ -293,6 +293,10 @@ Kenneth 2026-11-27: «under vinduet til sitedoc lager vi et testvindu … Knappe
     - Hvert punkt har `forNaa` (Kenneth 2026-12-13: «ok, selve testpanelet er nå fungerende. men ditt forslag, før og nå vil bli en forbedring»): hva brukeren så før endringen (`for`) og hva brukeren ser nå (`naa`), med konkrete tall eller tekst. Er punktet en ny funksjon, er «Før» det brukeren gjorde før, eller «fantes ikke».
     - Et punkt som **lagrer**, får egne testdata (annen dato eller ansatt), så lenken til et tidligere punkt fortsatt viser det punktets tilstand. Trengs både før og etter lagring: to punkter på to like datasett, ett urørt og ett lagret.
     - Kan tilstanden ikke åpnes med en lenke (dialog, valg i en meny), står det som siste linje i `gjort` hva Kenneth skal klikke og se.
+    - **Ett punkt = én synlig forskjell** (Kenneth 2026-12-14: «beklager, men jeg finner ikke ut hva som er nytt og gammelt fra visningen. Kan vi finne en måte å vise dette?»):
+      - Forventet → Fikk gjelder bare det lenken viser.
+      - Flere kontroller i samme punkt blir egne punkter.
+      - Ligger forskjellen i et vindu, åpner lenken vinduet. Rapportsiden: `eksport=faktura|lonn|full` og valgfri `oppsett=poster|dagbilag|linjer` åpner eksportvinduet for den innebygde malen (se [timer.md § Lenke som åpner eksportvinduet](timer.md)). Finnes ingen slik lenke, står klikket som siste `gjort`-linje.
     - Testdata ryddes **først etter at Kenneth har vurdert runden**, med restore-fil.
     - Ingen skjermbilder.
   - **Modus:** panelet er i gjennomgang når minst ett steg har `gjennomgang[]` med punkter (`erGjennomgang` i `schema.ts`). Uten feltet: vanlig modus, uendret.
