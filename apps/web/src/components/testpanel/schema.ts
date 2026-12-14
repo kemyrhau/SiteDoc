@@ -86,7 +86,18 @@ export const gjennomgangSchema = z.object({
    * Hva brukeren så før endringen og ser nå (Kenneth 2026-12-13: «ok, selve testpanelet er nå fungerende. men
    * ditt forslag, før og nå vil bli en forbedring»). Leses løst som `gjort`: feil form gir ingen linje.
    */
-  forNaa: z.object({ for: z.string().min(1), naa: z.string().min(1) }).optional().catch(undefined),
+  forNaa: z
+    .object({
+      for: z.string().min(1),
+      naa: z.string().min(1),
+      /**
+       * Samme side og filtre på før-versjonen (port 3101, Kenneth 2026-12-14: «jeg fikk ikke noe å
+       * sammenligne»). Leses løst: feil form gir ingen «Åpne før», linjen står (`forSti`).
+       */
+      forUrl: z.string().optional().catch(undefined),
+    })
+    .optional()
+    .catch(undefined),
 });
 export type GjennomgangPunkt = z.infer<typeof gjennomgangSchema>;
 
@@ -271,6 +282,24 @@ export function gjennomgangSti(url: string | undefined, origin: string): string 
   if (u.origin !== origin) return null;
   const sti = `${u.pathname}${u.search}${u.hash}`;
   return startUrlSchema.safeParse(sti).success ? sti : null;
+}
+
+/**
+ * «Åpne før»: full adresse til før-versjonen (annen port, f.eks. `http://localhost:3101/…`). Bare http(s) på
+ * samme vertsnavn som panelet (lokaltest = localhost) godtas, så en rundefil ikke kan lenke ut av maskinen;
+ * ellers ingen lenke.
+ */
+export function forSti(url: string | undefined, hostname: string): string | null {
+  if (!url) return null;
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "http:" && u.protocol !== "https:") return null;
+  if (!hostname || u.hostname !== hostname) return null;
+  return u.href;
 }
 
 /** Punktets navn i merknaden og overskriften: teksten agenten ga, ellers nummeret. */

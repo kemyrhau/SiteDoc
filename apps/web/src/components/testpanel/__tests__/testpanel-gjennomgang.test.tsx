@@ -6,7 +6,7 @@ import path from "node:path";
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import type { AnchorHTMLAttributes } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { erGjennomgang, gjennomgangSti, rundeSchema, samletMerknad, type Runde } from "../schema";
+import { erGjennomgang, forSti, gjennomgangSti, rundeSchema, samletMerknad, type Runde } from "../schema";
 import { FANE_NØKKEL, HØYDE_ÅPEN, Testpanel } from "../Testpanel";
 import { minneLagring, renderPanel } from "./panelOppsett";
 
@@ -449,6 +449,80 @@ describe("VAKTTEST 2026-12-13 gjennomgang — panelet", () => {
     runde = lagRunde();
     await vis();
     expect(screen.queryAllByTestId("testpanel-gj-for-naa")).toHaveLength(0);
+  });
+
+  it("POST 2026-12-14 «Åpne før»: ved siden av «Åpne siden», egen fane, riktig adresse; uten `forUrl` ingen lenke", async () => {
+    const FØR = "http://localhost:3101/dashbord/firma/timer/rapport?fra=2026-11-30&til=2026-12-06&uattesterte=1";
+    runde = lagRunde((r) => {
+      const g = r.steg[0]!.gjennomgang as Record<string, unknown>[];
+      g[0]!.forNaa = { for: "Én linje pr. dag", naa: "Én linje pr. jobb", forUrl: FØR };
+      g[1]!.forNaa = { for: "fantes ikke", naa: "forhåndsvisning" };
+    });
+    await vis();
+    const resyme = screen.getByTestId("testpanel-resyme");
+    const før = within(resyme).getAllByTestId("testpanel-gj-lenke-for");
+    // Negativkontroll: punkt 2 har `forNaa` uten `forUrl`, de andre ingen `forNaa` — bare én lenke.
+    expect(før).toHaveLength(1);
+    const a = før[0]!;
+    expect(a.tagName).toBe("A");
+    expect(a.textContent).toBe("Åpne før ↗");
+    expect(a.getAttribute("href")).toBe(FØR);
+    expect(a.getAttribute("target")).toBe("_blank");
+    expect(a.getAttribute("rel")).toBe("noopener noreferrer");
+    // Ved siden av «Åpne siden», i samme rad nederst i punktet.
+    const siden = within(a.parentElement!).getByTestId("testpanel-gj-lenke");
+    expect(siden.nextElementSibling).toBe(a);
+    expect(a.parentElement!.nextElementSibling).toBeNull();
+
+    await klikk("Gå gjennom");
+    const pv = screen.getByTestId("testpanel-punkt");
+    expect(within(pv).getByTestId("testpanel-gj-lenke-for").getAttribute("href")).toBe(FØR);
+    await klikk("Neste punkt");
+    expect(within(screen.getByTestId("testpanel-punkt")).queryByTestId("testpanel-gj-lenke-for")).toBeNull();
+    expect(within(screen.getByTestId("testpanel-punkt")).getByTestId("testpanel-gj-for-naa")).toBeTruthy();
+  });
+
+  it("POST 2026-12-14 «Åpne før»: står også når punktet ikke har `url` (før-versjonen alene)", async () => {
+    const FØR = "http://localhost:3101/dashbord/firma/timer/rapport";
+    runde = lagRunde((r) => {
+      const g = r.steg[0]!.gjennomgang as Record<string, unknown>[];
+      delete g[0]!.url;
+      g[0]!.forNaa = { for: "a", naa: "b", forUrl: FØR };
+    });
+    await vis();
+    const a = screen.getByTestId("testpanel-gj-lenke-for");
+    expect(a.getAttribute("href")).toBe(FØR);
+    expect(within(a.parentElement!).queryByTestId("testpanel-gj-lenke")).toBeNull();
+    expect(within(a.parentElement!).queryByText("Åpne siden ↗")).toBeNull();
+  });
+
+  it("POST 2026-12-14 «Åpne før»: feil form eller annen vert gir ingen lenke, «Før → Nå» og alle punkter står", async () => {
+    const r = runde66(window.location.origin);
+    const g = r.steg[0]!.gjennomgang as Record<string, unknown>[];
+    g[0]!.forNaa = { for: "a", naa: "b", forUrl: 3101 };
+    g[1]!.forNaa = { for: "a", naa: "b", forUrl: "https://example.com/dashbord" };
+    g[2]!.forNaa = { for: "a", naa: "b", forUrl: "javascript:alert(1)" };
+    const tolket = rundeSchema.parse(r);
+    expect(tolket.steg[0]!.gjennomgang![0]!.forNaa).toEqual({ for: "a", naa: "b", forUrl: undefined });
+    runde = tolket;
+    await vis();
+    expect(screen.getAllByTestId("testpanel-gj-hensikt")).toHaveLength(6);
+    expect(screen.getAllByTestId("testpanel-gj-for-naa")).toHaveLength(3);
+    expect(screen.queryAllByTestId("testpanel-gj-lenke-for")).toHaveLength(0);
+    expect(screen.getAllByTestId("testpanel-gj-lenke")).toHaveLength(6);
+  });
+
+  it("forSti: bare http(s) på samme vertsnavn, annen port godtas", () => {
+    expect(forSti("http://localhost:3101/a?b=1", "localhost")).toBe("http://localhost:3101/a?b=1");
+    expect(forSti("https://localhost:3101/a", "localhost")).toBe("https://localhost:3101/a");
+    expect(forSti("http://127.0.0.1:3101/a", "localhost")).toBeNull();
+    expect(forSti("http://evil.localhost.com:3101/a", "localhost")).toBeNull();
+    expect(forSti("javascript:alert(1)", "localhost")).toBeNull();
+    expect(forSti("file://localhost/etc/passwd", "localhost")).toBeNull();
+    expect(forSti("ftp://localhost:3101/a", "localhost")).toBeNull();
+    expect(forSti("/dashbord", "localhost")).toBeNull();
+    expect(forSti(undefined, "localhost")).toBeNull();
+    expect(forSti("http://localhost:3101/a", "")).toBeNull();
   });
 
   it("ORDRE 2026-12-13 høyde: punktvisningen vokser med innholdet opp til halve vinduet, over det ruller den", async () => {
