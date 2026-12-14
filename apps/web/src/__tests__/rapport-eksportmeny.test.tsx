@@ -1166,13 +1166,20 @@ describe("Eksportlenken (Kenneth 2026-12-14: «Lenken åpner vinduet direkte»)"
     expect(h.lagring.sistBrukt).not.toHaveBeenCalled();
   });
 
-  it("🔴 lenke utenfra mens siden står åpen åpner vinduet", () => {
+  it("🔴 lenke utenfra mens siden står åpen åpner vinduet; Avbryt fjerner eksport/oppsett, filtrene står", () => {
+    h.state.adresse = "fra=2026-11-01&til=2026-11-30";
     const { rerender } = render(<TimerRapportSide />);
     expect(modal()).toBeNull();
-    h.state.adresse = "eksport=faktura&oppsett=linjer";
+    // Samme filtre, bare lenken kommer til: ingen filterendring som skriver adressen på nytt.
+    h.state.adresse = "fra=2026-11-01&til=2026-11-30&eksport=faktura&oppsett=linjer";
     rerender(<TimerRapportSide />);
     expect(modal()).not.toBeNull();
     expect(valgtOppsett()).toMatch(/^firma\.timer\.rapport\.oppsett\.linjer/);
+    expect(h.nav.replace).not.toHaveBeenCalled();
+    // RETUR 1 (E12): lenken utenfra må også fjernes når vinduet lukkes.
+    fireEvent.click(screen.getByText("firma.timer.rapport.tilpasset.avbryt"));
+    expect(modal()).toBeNull();
+    expect(h.nav.replace).toHaveBeenLastCalledWith("/dashbord/firma/timer/rapport?fra=2026-11-01&til=2026-11-30", { scroll: false });
   });
 
   it("vinduet åpnet fra menyen (ikke lenken) skriver ikke eksport i adressen", () => {
