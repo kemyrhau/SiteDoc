@@ -7,8 +7,15 @@ import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import type { AnchorHTMLAttributes } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { erGjennomgang, forSti, gjennomgangSti, rundeSchema, samletMerknad, type Runde } from "../schema";
-import { FANE_NØKKEL, HØYDE_ÅPEN, Testpanel } from "../Testpanel";
-import { minneLagring, renderPanel } from "./panelOppsett";
+import { FANE_NØKKEL, HØYDE_ÅPEN, panelTak, Testpanel } from "../Testpanel";
+import { minneLagring, renderPanel, HØYT_VINDU, settVindushøyde } from "./panelOppsett";
+
+// Vekst under taket måles i et høyt vindu (panelOppsett: settVindushøyde).
+let tilbakeVindu: () => void = () => {};
+beforeEach(() => {
+  tilbakeVindu = settVindushøyde(HØYT_VINDU);
+});
+afterEach(() => tilbakeVindu());
 
 /**
  * VAKTTEST 2026-12-13 — gjennomgang. Kenneth: «Er det en mulighet at agenten kjører gjennom testen selv. Og
@@ -233,11 +240,25 @@ describe("VAKTTEST 2026-12-13 gjennomgang — panelet", () => {
     expect(td[0]!.textContent).toContain("Ingen data; åpne Eksporter");
     expect(td[0]!.className).not.toMatch(/text-xs/);
     expect(document.documentElement.style.getPropertyValue("--testpanel-h")).toBe(
-      `${Math.max(HØYDE_ÅPEN, Math.round(window.innerHeight * 0.5))}px`,
+      `${panelTak(window.innerHeight)}px`,
     );
     expect(screen.queryByLabelText("Merknad")).toBeNull();
     expect(push).not.toHaveBeenCalled();
     expect(poster).toHaveLength(0);
+  });
+
+  it("ORDRE 2026-12-14: knappekolonnen blir stående øverst når innholdet rulles (resymé og punkt)", async () => {
+    await vis();
+    const sticky = () => {
+      const k = screen.getAllByTestId("testpanel-knapper");
+      expect(k).toHaveLength(1);
+      expect(k[0]!.className.split(" ")).toEqual(expect.arrayContaining(["sticky", "top-0", "self-start"]));
+      return k[0]!;
+    };
+    expect(within(sticky()).getByRole("button", { name: "Gå gjennom" })).toBeTruthy();
+    await klikk("Gå gjennom");
+    const k = sticky();
+    for (const navn of ["Godkjent", "Avvik"]) expect(within(k).getByRole("button", { name: navn })).toBeTruthy();
   });
 
   it("klikk gjennom: siden følger punktet, kommentar på punktet, Lagre steg sender punkter og går til neste steg", async () => {
@@ -525,7 +546,7 @@ describe("VAKTTEST 2026-12-13 gjennomgang — panelet", () => {
     expect(forSti("http://localhost:3101/a", "")).toBeNull();
   });
 
-  it("ORDRE 2026-12-13 høyde: punktvisningen vokser med innholdet opp til halve vinduet, over det ruller den", async () => {
+  it("ORDRE 2026-12-13 høyde: punktvisningen vokser med innholdet opp til taket (1/3 av vinduet, ordre 2026-12-14), over det ruller den", async () => {
     const mål = { punkt: 0, beholder: 150 };
     const off = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight");
     const cli = Object.getOwnPropertyDescriptor(Element.prototype, "clientHeight");
@@ -552,8 +573,7 @@ describe("VAKTTEST 2026-12-13 gjennomgang — panelet", () => {
       const grunn = await høyde(100); // får plass: 150 − 24 luft = 126
       expect(await høyde(126)).toBe(grunn);
       expect(await høyde(226)).toBe(grunn + 100);
-      const tak = Math.max(HØYDE_ÅPEN, Math.round(window.innerHeight * 0.5));
-      expect(await høyde(5000)).toBe(grunn - HØYDE_ÅPEN + tak);
+      expect(await høyde(5000)).toBe(panelTak(window.innerHeight));
 
       // Kontrollør RETUR 1 (J10): ny måling etter at panelet har vokst — beholderen har da fått tillegget,
       // og høyden skal stå (ellers krymper panelet når man blar fra ett langt punkt til et annet).

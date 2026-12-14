@@ -59,8 +59,16 @@ export const FELT_GRUNN = 50;
 /** Et felt vokser med teksten opp til så mange px; deretter ruller feltet selv. */
 export const FELT_MAKS = 130;
 const HØYDE_MINIMERT = 32;
-/** Resymé i gjennomgang: panelet tar halve vinduet (minst `HØYDE_ÅPEN`) og ruller inni. */
-export const RESYME_ANDEL = 0.5;
+/**
+ * Åpent panel er maks 1/3 av vindushøyden (`33vh`); over det ruller innholdet under topplinja. Resymeet
+ * i gjennomgang fyller taket. Kenneth 2026-12-14: «Testvinduet tar for stor plass. … jeg kan ikke scrolle
+ * vinduet å se hva testen mener» (målt: ca. 45 % av høyden med halve vinduet som tak).
+ */
+export const PANEL_ANDEL = 0.33;
+/** Taket i px (samme som `33vh`, rundet ned). */
+export function panelTak(vindushøyde: number): number {
+  return Math.floor(vindushøyde * PANEL_ANDEL);
+}
 /** Luft over og under punktet i innholdsfeltet (p-3 = 12 px + 12 px). */
 const PUNKT_LUFT = 24;
 // 500 ms: agenten skriver `markering`, venter 2 s og klikker — markeringen skal stå synlig ≥ 1,5 s.
@@ -322,7 +330,7 @@ export function Testpanel() {
       const plass = beholder.clientHeight - PUNKT_LUFT - punktTilleggRef.current;
       const t = plass > 0 ? Math.max(0, punktEl.offsetHeight - plass) : 0;
       // Lagre det panelet faktisk får (taket), ellers trekkes for mye fra ved neste måling.
-      const tak = Math.max(0, Math.round(window.innerHeight * RESYME_ANDEL) - HØYDE_ÅPEN);
+      const tak = Math.max(0, panelTak(window.innerHeight) - HØYDE_ÅPEN);
       punktTilleggRef.current = Math.min(t, tak);
       setPunktTillegg(punktTilleggRef.current);
     };
@@ -332,10 +340,17 @@ export function Testpanel() {
     ro.observe(punktEl);
     return () => ro.disconnect();
   }, [punktEl]);
-  const tak =
-    typeof window !== "undefined"
-      ? Math.max(HØYDE_ÅPEN, Math.round(window.innerHeight * RESYME_ANDEL))
-      : HØYDE_ÅPEN;
+  // Taket følger vindushøyden (også når vinduet endres).
+  const [vindushøyde, setVindushøyde] = useState(() =>
+    typeof window !== "undefined" ? window.innerHeight : 0,
+  );
+  useEffect(() => {
+    const mål = () => setVindushøyde(window.innerHeight);
+    mål();
+    window.addEventListener("resize", mål);
+    return () => window.removeEventListener("resize", mål);
+  }, []);
+  const tak = panelTak(vindushøyde);
   const grunnhøyde =
     gj && !gjPunkt && !gjSteg
       ? tak
@@ -345,7 +360,7 @@ export function Testpanel() {
   const høyde =
     minimert || fremmed
       ? HØYDE_MINIMERT
-      : grunnhøyde + (sjekk ? sjekkTillegg : 0) + (feltRad ? HØYDE_FELT + feltVekst : 0);
+      : Math.min(tak, grunnhøyde + (sjekk ? sjekkTillegg : 0) + (feltRad ? HØYDE_FELT + feltVekst : 0));
   useEffect(() => {
     const html = document.documentElement;
     html.setAttribute("data-testpanel", "");
@@ -544,7 +559,7 @@ export function Testpanel() {
         ref={setPanelEl}
         data-testid="testpanel"
         className="fixed inset-x-0 bottom-0 z-[9999] flex flex-col border-t-2 border-amber-500 bg-white text-sm text-gray-900 shadow-[0_-2px_8px_rgba(0,0,0,0.12)]"
-        style={{ height: høyde }}
+        style={{ height: høyde, maxHeight: "33vh" }}
       >
         <style>{BUNNMARG_CSS}</style>
         <Markering
@@ -715,7 +730,10 @@ export function Testpanel() {
           </button>
         </div>
 
-        {!minimert && sjekk && (
+        {/* Under topplinja: ett rulleområde (sjekk, feltrad, innhold). Topplinja står fast. */}
+        {!minimert && (
+        <div data-testid="testpanel-innhold" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        {sjekk && (
           <div
             ref={setSjekkEl}
             data-testid="testpanel-sjekk"
@@ -743,7 +761,7 @@ export function Testpanel() {
         )}
 
         {/* Feltraden: full panelbredde, under hverandre, to linjer hver (Kenneth 2026-12-11: «bredere istedenfor høyere»). */}
-        {!minimert && feltRad && (
+        {feltRad && (
           <div data-testid="testpanel-felt" className="flex shrink-0 flex-col gap-2 px-3 pt-2">
             <textarea
               ref={merknadRef}
@@ -774,8 +792,7 @@ export function Testpanel() {
           </div>
         )}
 
-        {!minimert && (
-          <div className="flex min-h-0 flex-1 gap-4 overflow-y-auto p-3">
+          <div className="flex shrink-0 grow gap-4 p-3">
             {!runde ? (
               <p className="text-gray-500">Venter på at agenten legger en runde i aktiv.json …</p>
             ) : gjSteg && gjSteg.nr !== steg?.nr ? (
@@ -789,7 +806,7 @@ export function Testpanel() {
                     agentKjører={agentKjører}
                     målRef={setPunktEl}
                   />
-                  <div className="flex w-80 shrink-0 flex-col gap-2">
+                  <div data-testid="testpanel-knapper" className="sticky top-0 flex w-80 shrink-0 flex-col gap-2 self-start">
                     {gjAktiv ? (
                       <>
                         <VurderingKnapper vurdering={vurdering} låst={låst} onVelg={setVurdering} />
@@ -829,7 +846,7 @@ export function Testpanel() {
                     agentKjører={agentKjører}
                     onVelg={setMarkør}
                   />
-                  <div className="flex w-48 shrink-0 flex-col gap-2">
+                  <div data-testid="testpanel-knapper" className="sticky top-0 flex w-48 shrink-0 flex-col gap-2 self-start">
                     <button
                       type="button"
                       disabled={alle.length === 0}
@@ -936,7 +953,7 @@ export function Testpanel() {
                   </div>
                 </div>
 
-                <div className="flex w-80 shrink-0 flex-col gap-2">
+                <div data-testid="testpanel-knapper" className="sticky top-0 flex w-80 shrink-0 flex-col gap-2 self-start">
                   <VurderingKnapper vurdering={vurdering} låst={låst} onVelg={setVurdering} />
                   <ForbedringRad
                     kan={kanLagreForbedring}
@@ -955,6 +972,7 @@ export function Testpanel() {
               </>
             )}
           </div>
+        </div>
         )}
       </div>
     </>,
@@ -1146,7 +1164,7 @@ function StegVisning({ steg, tilbakeTekst, onTilbake }: { steg: Steg; tilbakeTek
           </div>
         )}
       </div>
-      <div className="flex w-80 shrink-0 flex-col gap-2">
+      <div data-testid="testpanel-knapper" className="sticky top-0 flex w-80 shrink-0 flex-col gap-2 self-start">
         <div className="text-xs font-semibold uppercase text-gray-500">Ditt svar</div>
         {svar ? (
           <div data-testid="testpanel-bla-svar" className="flex flex-col gap-1">

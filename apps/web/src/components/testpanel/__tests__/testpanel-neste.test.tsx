@@ -3,7 +3,14 @@ import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Runde } from "../schema";
 import { HØYDE_FELT, Testpanel } from "../Testpanel";
-import { minneLagring, renderPanel } from "./panelOppsett";
+import { minneLagring, renderPanel, HØYT_VINDU, settVindushøyde } from "./panelOppsett";
+
+// Vekst under taket måles i et høyt vindu (panelOppsett: settVindushøyde).
+let tilbakeVindu: () => void = () => {};
+beforeEach(() => {
+  tilbakeVindu = settVindushøyde(HØYT_VINDU);
+});
+afterEach(() => tilbakeVindu());
 
 /** (c) i komponenten: Neste-knappens låsing, og «Agenten kjører steget …» låser feltene. */
 

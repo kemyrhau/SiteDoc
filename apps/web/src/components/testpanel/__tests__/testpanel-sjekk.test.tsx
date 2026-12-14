@@ -1,9 +1,16 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import { aktivtKontrollpunkt, rundeSchema, sjekkNå, type Runde } from "../schema";
 import { FELT_GRUNN, FELT_MAKS, HØYDE_FELT, HØYDE_SJEKK, Testpanel } from "../Testpanel";
-import { minneLagring, renderPanel } from "./panelOppsett";
+import { minneLagring, renderPanel, HØYT_VINDU, settVindushøyde } from "./panelOppsett";
+
+// Vekst under taket måles i et høyt vindu (panelOppsett: settVindushøyde).
+let tilbakeVindu: () => void = () => {};
+beforeEach(() => {
+  tilbakeVindu = settVindushøyde(HØYT_VINDU);
+});
+afterEach(() => tilbakeVindu());
 
 /**
  * ORDRE 2026-12-10 «testpanelet: tydelig «Sjekk nå» ved kontrollpunkt». FASIT (Kenneth): «be agenten
@@ -224,9 +231,10 @@ describe("VAKTTEST 2026-12-11 — feltene bredere framfor høyere (runde 58; Ken
     await vis(lag());
     const panel = screen.getByTestId("testpanel");
     const rad = screen.getByTestId("testpanel-felt");
-    // jsdom har ingen layout: bredden låses ved at raden ligger rett under panelet (full bredde, bare
-    // px-3 som resten av innholdet) og feltene fyller raden — ikke i høyrekolonnen på 320 px.
-    expect(rad.parentElement).toBe(panel);
+    // jsdom har ingen layout: bredden låses ved at raden ligger rett i panelets rulleområde (full bredde,
+    // bare px-3 som resten av innholdet) og feltene fyller raden — ikke i høyrekolonnen på 320 px.
+    expect(rad.parentElement).toBe(screen.getByTestId("testpanel-innhold"));
+    expect(rad.parentElement?.parentElement).toBe(panel);
     expect(rad.className.split(" ")).toEqual(expect.arrayContaining(["px-3", "flex-col"]));
     expect(panel.style.height).toBe(`${høyde}px`);
     expect(document.documentElement.style.getPropertyValue("--testpanel-h")).toBe(`${høyde}px`);
