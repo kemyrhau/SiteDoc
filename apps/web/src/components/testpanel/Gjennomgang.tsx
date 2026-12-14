@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { gjennomgangSti, punktNavn, type GjennomgangPunkt, type Steg } from "./schema";
+import { forSti, gjennomgangSti, punktNavn, type GjennomgangPunkt, type Steg } from "./schema";
 
 /**
  * Gjennomgang (Kenneth 2026-12-13: «Er det en mulighet at agenten kjører gjennom testen selv. Og linker til
@@ -16,6 +16,7 @@ import { gjennomgangSti, punktNavn, type GjennomgangPunkt, type Steg } from "./s
  */
 
 export const ÅPNE_SIDEN = "Åpne siden ↗";
+export const ÅPNE_FØR = "Åpne før ↗";
 
 /** Plassen til et punkt i runden: steg-nr og indeks i stegets `gjennomgang[]`; `i: -1` = steg uten punkter. */
 export type Markør = { nr: number; i: number };
@@ -34,7 +35,8 @@ function Del({ tittel }: { tittel: string }) {
  * med lenken, slik at jeg kan lese hva agenten gjør og sjekke siden at den er visuelt bra»). Rekkefølge:
  * hensikt (sort) · «Før: … → Nå: …» (Kenneth 2026-12-13) · «Hva agenten gjorde» (nummerert) ·
  * «Forventet → Fikk» (ok blått med grønn ✓, avvik rødt med ✗, som «Sjekk nå») · testdata · «Åpne siden»
- * nederst. Lenken er grå mens agenten kjører i fanen, som «Åpne stegets startside». `stor` = punktvisningen
+ * nederst, med «Åpne før ↗» (før-versjonen, ny fane) ved siden av når `forNaa.forUrl` finnes. «Åpne siden» er
+ * grå mens agenten kjører i fanen, som «Åpne stegets startside». `stor` = punktvisningen
  * (samme størrelse som «Sjekk nå»), ellers resymé.
  */
 function PunktInnhold({
@@ -49,6 +51,7 @@ function PunktInnhold({
   const str = stor ? "text-base" : "text-sm";
   const gjort = (p.gjort ?? []).map((g) => g.trim()).filter((g) => g.length > 0);
   const sti = gjennomgangSti(p.url, origin());
+  const før = forSti(p.forNaa?.forUrl, typeof window === "undefined" ? "" : window.location.hostname);
   return (
     <>
       <div
@@ -104,9 +107,9 @@ function PunktInnhold({
           <span className="font-semibold">Testdata:</span> {p.testdata}
         </div>
       )}
-      {sti && (
-        <div className="mt-1">
-          {agentKjører ? (
+      {(sti || før) && (
+        <div className="mt-1 flex flex-wrap gap-2">
+          {!sti ? null : agentKjører ? (
             <span className="inline-block rounded border border-gray-300 px-2 py-0.5 text-xs text-gray-400">
               {ÅPNE_SIDEN}
             </span>
@@ -118,6 +121,18 @@ function PunktInnhold({
             >
               {ÅPNE_SIDEN}
             </Link>
+          )}
+          {før && (
+            // Egen fane: før-versjonen er en annen server (port 3101), og fanen med panelet skal stå.
+            <a
+              href={før}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="testpanel-gj-lenke-for"
+              className="inline-block rounded border border-gray-500 px-2 py-0.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+            >
+              {ÅPNE_FØR}
+            </a>
           )}
         </div>
       )}
