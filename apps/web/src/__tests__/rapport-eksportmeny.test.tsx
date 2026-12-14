@@ -448,10 +448,35 @@ describe("Oppsett «Linjer» (C, ordre 2026-12-12) — begge mottakere", () => {
     // Alt på én linje, maskinen på underlinjen.
     expect(poster.querySelectorAll("[data-linje]")).toHaveLength(2);
     const linjer = valg.querySelector("[data-forhandsvisning='linjer']")!;
-    // Hver registrering på egen linje; datoen bare på første.
-    expect(linjer.querySelectorAll("[data-linje]")).toHaveLength(4);
-    expect(linjer.textContent!.split("firma.timer.rapport.oppsett.eksempel.dato").length - 1).toBe(1);
+    // Hver registrering for seg: to registreringer (2 + 3 linjer), dato på hver registrerings første linje.
+    expect(linjer.querySelectorAll("[data-linje]")).toHaveLength(5);
+    expect(linjer.textContent!.split("firma.timer.rapport.oppsett.eksempel.dato").length - 1).toBe(2);
     expect(valg.textContent).toContain("firma.timer.rapport.oppsett.posterUndertekst");
+  });
+
+  it("🔴 eksempelet viser forskjellen (Kenneth 2026-12-14): to registreringer for 01.12 Ola, summen 7,50 pr. jobb", () => {
+    h.state.maler = [{ id: "m1", name: "Min mal", eierId: "u-leder", config: { radTyper: ["timer"], format: "xlsx", mottaker: "intern" } }];
+    const { container } = render(<TimerRapportSide />);
+    åpneMeny();
+    fireEvent.click(screen.getAllByText("firma.timer.rapport.maler.rediger").at(-1)!);
+    const valg = container.querySelector("[data-oppsett-valg]") as HTMLElement;
+    const E = "firma.timer.rapport.oppsett.eksempel.";
+    const tekster = (vis: string) =>
+      Array.from(valg.querySelectorAll(`[data-forhandsvisning='${vis}'] [data-linje]`)).map((l) =>
+        Array.from(l.querySelectorAll("span")).map((s) => s.textContent).filter(Boolean).join(" "),
+      );
+    // «Hver registrering for seg»: to rader for 01.12 Ola, Timelønn 4,00 og 3,50.
+    expect(tekster("linjer")).toEqual([
+      `${E}dato ${E}ansatt ${E}timelonn 4,00`,
+      `${E}overtid 1,00`,
+      `${E}dato ${E}ansatt ${E}timelonn 3,50`,
+      `${E}maskin 2,00`,
+      `${E}diett 1`,
+    ]);
+    // «Én linje pr. jobb»: summen.
+    expect(tekster("poster")).toEqual([`${E}dato ${E}ansatt ${E}timelonn 7,50 ${E}overtid 1,00 ${E}diett 1`, `${E}maskin 2,00`]);
+    // «Ett bilag pr. dag» følger samme eksempeldag (dagens sum).
+    expect(valg.querySelector("[data-forhandsvisning='dagbilag']")!.textContent).toContain(`${E}timelonn 7,50`);
   });
 
   it("🔴 runde 66: forhåndsvisningen holder seg inne i kortet (brytes, ingen tabell, min-w-0) og har ingen skillelinje i jobben", () => {
