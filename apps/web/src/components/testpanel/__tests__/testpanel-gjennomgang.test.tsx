@@ -396,6 +396,61 @@ describe("VAKTTEST 2026-12-13 gjennomgang — panelet", () => {
     expect(screen.queryAllByTestId("testpanel-gj-gjort")).toHaveLength(0);
   });
 
+  it("POST 2026-12-13 «Før → Nå»: linjen står under hensikt og over «Hva agenten gjorde», i resymé og punktvisning; mangler feltet, vises ingenting", async () => {
+    runde = lagRunde((r) => {
+      const g = r.steg[0]!.gjennomgang as Record<string, unknown>[];
+      g[0]!.gjort = ["Åpnet rapportsiden"];
+      g[0]!.forNaa = { for: "Ledeteksten var «Format»", naa: "Ledeteksten er «Hvordan skal timene stå i rapporten?»" };
+    });
+    await vis();
+    const resyme = screen.getByTestId("testpanel-resyme");
+    const linjer = within(resyme).getAllByTestId("testpanel-gj-for-naa");
+    // Negativkontroll: bare punktet med feltet har linjen (de 5 andre i runde 66 mangler det).
+    expect(linjer).toHaveLength(1);
+    const fn = linjer[0]!;
+    expect(fn.textContent).toBe("Før: Ledeteksten var «Format» → Nå: Ledeteksten er «Hvordan skal timene stå i rapporten?»");
+    expect(Array.from(fn.querySelectorAll("span.font-semibold")).map((e) => e.textContent)).toEqual(["Før:", "Nå:"]);
+    const punkt1 = fn.parentElement!;
+    expect(
+      iRekkefølge([
+        within(punkt1).getByTestId("testpanel-gj-hensikt"),
+        fn,
+        within(punkt1).getByTestId("testpanel-gj-gjort"),
+      ]),
+    ).toBe(true);
+    expect(fn.previousElementSibling).toBe(within(punkt1).getByTestId("testpanel-gj-hensikt"));
+
+    await klikk("Gå gjennom");
+    const pv = screen.getByTestId("testpanel-punkt");
+    const fnPv = within(pv).getByTestId("testpanel-gj-for-naa");
+    expect(fnPv.textContent).toContain("Før: Ledeteksten var «Format»");
+    expect(fnPv.previousElementSibling).toBe(within(pv).getByTestId("testpanel-gj-hensikt"));
+    expect(fnPv.nextElementSibling).toBe(within(pv).getByTestId("testpanel-gj-gjort"));
+
+    // Neste punkt har ikke feltet: ingen linje.
+    await klikk("Neste punkt");
+    expect(screen.getByTestId("testpanel-gj-plass").textContent).toBe("steg 1 · punkt 2 av 3");
+    expect(within(screen.getByTestId("testpanel-punkt")).queryByTestId("testpanel-gj-for-naa")).toBeNull();
+  });
+
+  it("POST 2026-12-13 «Før → Nå»: feil form tømmer ikke panelet; gammel runde uten feltet har ingen linje", async () => {
+    const r = runde66(window.location.origin);
+    const g = r.steg[0]!.gjennomgang as Record<string, unknown>[];
+    g[0]!.forNaa = "før og nå";
+    g[1]!.forNaa = { for: "", naa: "noe" };
+    g[2]!.forNaa = { for: "noe" };
+    const tolket = rundeSchema.parse(r);
+    expect(tolket.steg[0]!.gjennomgang!.map((p) => p.forNaa)).toEqual([undefined, undefined, undefined]);
+    runde = tolket;
+    await vis();
+    expect(screen.getAllByTestId("testpanel-gj-hensikt")).toHaveLength(6);
+    expect(screen.queryAllByTestId("testpanel-gj-for-naa")).toHaveLength(0);
+    cleanup();
+    runde = lagRunde();
+    await vis();
+    expect(screen.queryAllByTestId("testpanel-gj-for-naa")).toHaveLength(0);
+  });
+
   it("ORDRE 2026-12-13 høyde: punktvisningen vokser med innholdet opp til halve vinduet, over det ruller den", async () => {
     const mål = { punkt: 0, beholder: 150 };
     const off = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight");
