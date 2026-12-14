@@ -3583,6 +3583,13 @@ model TimerRapportKonfig {
 - En lenke med `eksport` mens siden står åpen, åpner også vinduet (runde 67).
 - Fasit: `rapport-filter-url.test.ts` og `rapport-eksportmeny.test.tsx` («Eksportlenken»).
 
+🟡 **Lenke som viser tabellen i valgt oppsett (Kenneth 2026-12-14, branch `feat/rapport-oppsett-lenke`, stablet på `feat/rapport-eksport-lenke`, ikke merget).** `?oppsett=<poster|linjer>` **uten** `eksport` setter sidens `oppsett` når siden åpner, eller når lenken kommer mens siden står åpen (`lesVisningsOppsett`, `rapport-filter-url.ts`; rapport/page.tsx). Tabellen (`TimerRapportDetaljer oppsett={oppsett}`) følger den samme staten som vinduet skriver til, så tabellen vises i oppsettet uten at vinduet åpnes.
+- Ingenting lagres. Mottaker, gruppering og kolonner står som før; bare oppsettet settes.
+- Ukjent, tom eller ikke bygget verdi (`FAKTURA_OPPSETT_BYGGET`) gir dagens visning.
+- Med `eksport` gjelder eksportlenken over.
+- Skrive-effekten tar ikke med `oppsett`, så adressen beholder bare filtrene etter åpning.
+- Fasit: `rapport-filter-url.test.ts` («lesVisningsOppsett») og `rapport-eksportmeny.test.tsx` («Oppsettlenken»).
+
 🟡 **«Denne måneden» = 01. til i dag (Kenneth 2026-12-13 «denne måneden 01.12 - dd.mm», branch `feat/rapport-denne-maaned`, ikke merget).** Hurtigvalgene regnes i `hurtigPeriode` (`apps/web/src/lib/rapport-periode.ts`).
 - «Denne måneden» gir første dag i måneden til og med i dag, og den er også standardperioden når siden åpner.
 - «Denne uken» (man–søn), «Forrige uke» og «Forrige måned» (hele måneden) er som før.

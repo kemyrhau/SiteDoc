@@ -122,3 +122,14 @@ export function skrivEksportLenke(filterQs: string, lenke: EksportLenke | null):
 export function lenkeOppsett<O extends string>(lenke: EksportLenke<O>, malensOppsett: O, bygget: readonly O[]): O {
   return lenke.oppsett !== null && bygget.includes(lenke.oppsett) ? lenke.oppsett : malensOppsett;
 }
+
+/**
+ * `?oppsett=<…>` uten `eksport` (Kenneth 2026-12-14): tabellen på rapportsiden vises i oppsettet, uten at
+ * vinduet åpnes og uten lagring. Med `eksport` gjelder eksportlenken (null her). Oppsett som ikke er bygget
+ * i denne versjonen, eller ukjent verdi → null (dagens visning).
+ */
+export function lesVisningsOppsett<O extends string>(params: Params | null | undefined, bygget: readonly O[]): O | null {
+  if (params?.get(EKSPORT_LENKE_PARAM.eksport) != null) return null;
+  const oppsett = params?.get(EKSPORT_LENKE_PARAM.oppsett) ?? null;
+  return oppsett !== null && (bygget as readonly string[]).includes(oppsett) ? (oppsett as O) : null;
+}

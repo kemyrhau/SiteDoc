@@ -11,6 +11,7 @@ import {
   gyldigValg,
   lenkeOppsett,
   lesEksportLenke,
+  lesVisningsOppsett,
   lesRapportFilter,
   skrivEksportLenke,
   skrivRapportFilter,
@@ -400,7 +401,10 @@ function TimerRapportSideInnhold() {
   // Huskes ikke, som de andre filtrene (Fra, Til, Prosjekt, Ansatt).
   const [taMedUattesterte, setTaMedUattesterte] = useState(fraAdressen.uattesterte);
   // B127/B128: fakturagrunnlagets oppsett og visningen av ansatt (malens config v5).
-  const [oppsett, setOppsett] = useState<FakturaOppsett>("poster");
+  // `?oppsett=` uten `eksport` (Kenneth 2026-12-14): tabellen i det oppsettet, uten vinduet; ingenting lagres.
+  const [oppsett, setOppsett] = useState<FakturaOppsett>(
+    () => lesVisningsOppsett(searchParams, FAKTURA_OPPSETT_BYGGET) ?? "poster",
+  );
   const [ansattVisning, setAnsattVisning] = useState<"navn" | "nummer">("navn");
   const [visKolonneVelger, setVisKolonneVelger] = useState(false);
   // Egen åpne-tilstand for velgeren i detalj-filterraden (samme `valgteKolonner`
@@ -466,6 +470,8 @@ function TimerRapportSideInnhold() {
     const lenke = lesEksportLenke(searchParams, FAKTURA_OPPSETT);
     setEksportLenke(lenke);
     if (lenke) åpneFraLenke(lenke);
+    const visning = lesVisningsOppsett(searchParams, FAKTURA_OPPSETT_BYGGET);
+    if (visning) setOppsett(visning);
     // Bare adressen styrer: valgene leses inne i effekten for å sammenligne, ikke for å utløse den.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [adresse]);

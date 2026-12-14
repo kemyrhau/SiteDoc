@@ -7,6 +7,7 @@ import {
   gyldigValg,
   lenkeOppsett,
   lesEksportLenke,
+  lesVisningsOppsett,
   lesRapportFilter,
   skrivEksportLenke,
   skrivRapportFilter,
@@ -102,5 +103,21 @@ describe("Eksportlenken (Kenneth 2026-12-14)", () => {
     );
     expect(skrivEksportLenke("", { mal: "lonn", oppsett: null })).toBe("eksport=lonn");
     expect(skrivEksportLenke("prosjekt=p1", null)).toBe("prosjekt=p1");
+  });
+});
+
+describe("lesVisningsOppsett (Kenneth 2026-12-14: ?oppsett= uten vinduet)", () => {
+  const BYGGET = ["poster", "linjer"] as const;
+  const p = (s: string) => new URLSearchParams(s);
+  it("🔴 bygget oppsett uten eksport gir oppsettet", () => {
+    expect(lesVisningsOppsett(p("oppsett=linjer"), BYGGET)).toBe("linjer");
+    expect(lesVisningsOppsett(p("fra=2026-11-01&oppsett=poster"), BYGGET)).toBe("poster");
+  });
+  it("🔴 med eksport, ukjent, ikke bygget eller tomt → null", () => {
+    expect(lesVisningsOppsett(p("eksport=faktura&oppsett=linjer"), BYGGET)).toBeNull();
+    expect(lesVisningsOppsett(p("eksport=tull&oppsett=linjer"), BYGGET)).toBeNull();
+    expect(lesVisningsOppsett(p("oppsett=dagbilag"), BYGGET)).toBeNull();
+    expect(lesVisningsOppsett(p("oppsett=tull"), BYGGET)).toBeNull();
+    expect(lesVisningsOppsett(p(""), BYGGET)).toBeNull();
   });
 });

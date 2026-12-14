@@ -1190,3 +1190,47 @@ describe("Eksportlenken (Kenneth 2026-12-14: «Lenken åpner vinduet direkte»)"
     expect(h.nav.replace).not.toHaveBeenCalled();
   });
 });
+
+describe("Oppsettlenken (Kenneth 2026-12-14: tabellen i valgt oppsett, uten vinduet)", () => {
+  const modal = () => document.querySelector("[data-mal-modal]");
+  const linjerTabell = () => document.querySelector("[data-kategorisum]");
+  beforeEach(() => {
+    h.state.ekteDetaljer = true;
+    h.state.skjermDetalj = { ...h.tomDetalj, timerader: [EN_RAD] };
+  });
+
+  it("🔴 oppsett=linjer viser linjer-tabellen og åpner ikke vinduet; ingenting lagres", () => {
+    h.state.adresse = "fra=2026-11-01&til=2026-11-30&oppsett=linjer";
+    render(<TimerRapportSide />);
+    expect(modal()).toBeNull();
+    expect(linjerTabell()).not.toBeNull();
+    expect(h.lagring.mutasjon).not.toHaveBeenCalled();
+    expect(h.lagring.sistBrukt).not.toHaveBeenCalled();
+  });
+
+  it("🔴 negativkontroll: uten oppsett, ukjent eller ikke bygget oppsett gir dagens visning", () => {
+    for (const adresse of ["", "oppsett=tull", "oppsett=dagbilag", "oppsett=poster"]) {
+      h.state.adresse = adresse;
+      render(<TimerRapportSide />);
+      expect(modal()).toBeNull();
+      expect(linjerTabell()).toBeNull();
+      cleanup();
+    }
+  });
+
+  it("🔴 lenke utenfra mens siden står åpen bytter tabellen, uten vinduet", () => {
+    h.state.adresse = "fra=2026-11-01&til=2026-11-30";
+    const { rerender } = render(<TimerRapportSide />);
+    expect(linjerTabell()).toBeNull();
+    h.state.adresse = "fra=2026-11-01&til=2026-11-30&oppsett=linjer";
+    rerender(<TimerRapportSide />);
+    expect(modal()).toBeNull();
+    expect(linjerTabell()).not.toBeNull();
+  });
+
+  it("med eksport= gjelder eksportlenken som før: vinduet åpnes", () => {
+    h.state.adresse = "eksport=faktura&oppsett=linjer";
+    render(<TimerRapportSide />);
+    expect(modal()).not.toBeNull();
+  });
+});
