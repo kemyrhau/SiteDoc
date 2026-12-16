@@ -533,6 +533,155 @@ describe("VAKTTEST 2026-12-13 gjennomgang — panelet", () => {
     expect(screen.getAllByTestId("testpanel-gj-lenke")).toHaveLength(6);
   });
 
+  // ORDRE 2026-12-16 A — Kenneth: «det jeg savner er at testen klarer å fremheve endringene i nå, det som er
+  // annerledes enn i før». jsdom har ikke layout: sidens elementer får et fast rektangel (data-rekt).
+  describe("ORDRE 2026-12-16 «Nytt»-markering", () => {
+    let rektFør: PropertyDescriptor | undefined;
+    const SIDE = `<main id="side"><table><thead><tr><th data-ny="kolonne" data-rekt="100,40,120,20">Dato</th><th>Ansatt</th></tr></thead></table><p data-rekt="300,40,80,18"><span>Sum uke</span></p></main>`;
+    beforeEach(() => {
+      rektFør = Object.getOwnPropertyDescriptor(Element.prototype, "getBoundingClientRect");
+      Object.defineProperty(Element.prototype, "getBoundingClientRect", {
+        configurable: true,
+        value(this: Element) {
+          const el = this.closest("[data-rekt]");
+          const [top, left, width, height] = (el?.getAttribute("data-rekt") ?? "0,0,0,0").split(",").map(Number);
+          return { top, left, width, height, right: left! + width!, bottom: top! + height!, x: left, y: top, toJSON() {} };
+        },
+      });
+      window.history.pushState({}, "", STI);
+    });
+    afterEach(() => {
+      if (rektFør) Object.defineProperty(Element.prototype, "getBoundingClientRect", rektFør);
+      window.history.pushState({}, "", "/");
+    });
+    const medEndringer = (endringer: unknown) =>
+      lagRunde((r) => {
+        const g = r.steg[0]!.gjennomgang as Record<string, unknown>[];
+        g[0]!.endringer = endringer;
+      });
+    const visPunkt = async () => {
+      document.body.insertAdjacentHTML("afterbegin", SIDE);
+      await vis();
+      await klikk("Gå gjennom");
+    };
+    const rammer = () => screen.queryAllByTestId("testpanel-nytt-ramme");
+
+    it("tegner en ramme med «Nytt: <etikett>» rundt hvert treff (selektor og tekst), egen farge, siden endres ikke", async () => {
+      runde = medEndringer([
+        { selektor: "[data-ny=kolonne]", etikett: "kolonnen Dato" },
+        { tekst: "Sum uke", etikett: "ukesum" },
+      ]);
+      await visPunkt();
+      const side = document.getElementById("side")!.outerHTML;
+      const r = rammer();
+      expect(r.map((e) => e.getAttribute("data-etikett"))).toEqual(["kolonnen Dato", "ukesum"]);
+      expect(screen.getAllByTestId("testpanel-nytt-lapp").map((e) => e.textContent)).toEqual([
+        "Nytt: kolonnen Dato",
+        "Nytt: ukesum",
+      ]);
+      expect(r[0]!.style.top).toBe("96px");
+      expect(r[0]!.style.left).toBe("36px");
+      expect(r[0]!.style.width).toBe("128px");
+      expect(r[0]!.style.pointerEvents).toBe("none");
+      expect(r[0]!.style.position).toBe("fixed");
+      // Fiolett, ikke klikk-markeringens amber (#f59e0b).
+      expect(r[0]!.style.border).toContain("rgb(124, 58, 237)");
+      expect(r[0]!.style.border).not.toContain("245, 158, 11");
+      expect(screen.queryByTestId("testpanel-gj-nytt-mangler")).toBeNull();
+      expect(document.getElementById("side")!.outerHTML).toBe(side);
+    });
+
+    it("følger siden: posisjonen oppdateres når elementet flytter seg (scroll/resize)", async () => {
+      runde = medEndringer([{ selektor: "[data-ny=kolonne]", etikett: "kolonnen Dato" }]);
+      await visPunkt();
+      expect(rammer()[0]!.style.top).toBe("96px");
+      document.querySelector("[data-ny=kolonne]")!.setAttribute("data-rekt", "20,40,120,20");
+      await act(async () => {
+        await new Promise((ok) => setTimeout(ok, 300));
+      });
+      expect(rammer()[0]!.style.top).toBe("16px");
+    });
+
+    it("treffer en endring ingenting, står «Nytt: <etikett> — ikke funnet på siden» i panelet (også ugyldig selektor)", async () => {
+      runde = medEndringer([
+        { selektor: "[data-ny=kolonne]", etikett: "kolonnen Dato" },
+        { selektor: "#finnes-ikke", etikett: "kolonnen Prosjekt" },
+        { selektor: "[[ugyldig", etikett: "ugyldig" },
+        { tekst: "Finnes ikke", etikett: "tekst borte" },
+      ]);
+      await visPunkt();
+      expect(rammer()).toHaveLength(1);
+      const punkt = screen.getByTestId("testpanel-punkt");
+      expect(within(punkt).getAllByTestId("testpanel-gj-nytt-mangler").map((e) => e.textContent)).toEqual([
+        "Nytt: kolonnen Prosjekt — ikke funnet på siden",
+        "Nytt: ugyldig — ikke funnet på siden",
+        "Nytt: tekst borte — ikke funnet på siden",
+      ]);
+    });
+
+    it("på en annen side enn punktets: ingen rammer, og panelet sier hvor de vises; ikke i resymeet", async () => {
+      runde = medEndringer([{ selektor: "[data-ny=kolonne]", etikett: "kolonnen Dato" }]);
+      document.body.insertAdjacentHTML("afterbegin", SIDE);
+      await vis();
+      expect(rammer()).toHaveLength(0);
+      window.history.pushState({}, "", "/dashbord/annet");
+      await klikk("Gå gjennom");
+      expect(rammer()).toHaveLength(0);
+      expect(screen.getByTestId("testpanel-gj-nytt-venter")).toBeTruthy();
+      expect(screen.queryByTestId("testpanel-gj-nytt-mangler")).toBeNull();
+    });
+
+    it("feil form på `endringer` gir ingen rammer, men punktet står", async () => {
+      runde = medEndringer([{ etikett: "uten markering" }]);
+      await visPunkt();
+      expect(rammer()).toHaveLength(0);
+      expect(screen.getByTestId("testpanel-punkt")).toBeTruthy();
+    });
+  });
+
+  // ORDRE 2026-12-16 B — Kenneth: «jeg klarer ikke å lese lett forventet resultat».
+  it("ny form {forventet, fikk, ok} vises som tabell Forventet | Fikk | ✓/✗, mørk tekst, ✗-rader røde", async () => {
+    runde = lagRunde((r) => {
+      const g = r.steg[0]!.gjennomgang as Record<string, unknown>[];
+      g[0]!.resultat = [
+        { forventet: "Kolonnen Dato først", fikk: "Dato står først", ok: true },
+        { forventet: "Sum 7,5 t", fikk: "Sum 8,0 t", ok: false },
+        { tekst: "Gammel linje i samme punkt", ok: true },
+      ];
+    });
+    await vis();
+    const resyme = screen.getByTestId("testpanel-resyme-steg-1");
+    const tabell = within(resyme).getByTestId("testpanel-gj-tabell");
+    expect(Array.from(tabell.querySelectorAll("th")).map((t) => t.textContent)).toEqual(["Forventet", "Fikk", "✓/✗"]);
+    const rader = within(tabell).getAllByTestId("testpanel-gj-tabell-rad");
+    expect(rader.map((r) => Array.from(r.querySelectorAll("td")).map((c) => c.textContent))).toEqual([
+      ["Kolonnen Dato først", "Dato står først", "✓"],
+      ["Sum 7,5 t", "Sum 8,0 t", "✗"],
+      ["Gammel linje i samme punkt", "✓"],
+    ]);
+    expect(rader[0]!.className).toContain("text-gray-900");
+    expect(rader[0]!.className).not.toMatch(/blue|red/);
+    expect(rader[1]!.className.split(" ")).toEqual(expect.arrayContaining(["bg-red-50", "text-red-700"]));
+    expect(rader[2]!.querySelector("td")!.getAttribute("colspan")).toBe("2");
+    // Punktet uten ny form står som før (liste), og runden ellers er urørt.
+    expect(within(resyme).getAllByTestId("testpanel-gj-tabell")).toHaveLength(1);
+    expect(within(resyme).getAllByTestId("testpanel-gj-resultat").length).toBeGreaterThan(0);
+    await klikk("Gå gjennom");
+    expect(within(screen.getByTestId("testpanel-punkt")).getByTestId("testpanel-gj-tabell")).toBeTruthy();
+  });
+
+  it("gammel form {tekst, ok} vises som før (liste, blått/rødt), ingen tabell", async () => {
+    await vis();
+    expect(screen.queryAllByTestId("testpanel-gj-tabell")).toHaveLength(0);
+    expect(screen.getAllByTestId("testpanel-gj-resultat")).toHaveLength(6);
+  });
+
+  it("resultat med verken tekst eller forventet/fikk avvises (ikke stille tom linje)", () => {
+    const r = runde66();
+    (r.steg[0]!.gjennomgang as Record<string, unknown>[])[0]!.resultat = [{ forventet: "a", ok: true }];
+    expect(rundeSchema.safeParse(r).success).toBe(false);
+  });
+
   it("forSti: bare http(s) på samme vertsnavn, annen port godtas", () => {
     expect(forSti("http://localhost:3101/a?b=1", "localhost")).toBe("http://localhost:3101/a?b=1");
     expect(forSti("https://localhost:3101/a", "localhost")).toBe("https://localhost:3101/a");

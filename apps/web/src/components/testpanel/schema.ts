@@ -70,10 +70,32 @@ export type Kontrollpunkt = z.infer<typeof kontrollpunktSchema>;
  * agenten skriver full adresse `http://localhost:3100/…`); panelet lenker bare til en sti i appen på samme
  * vert (`gjennomgangSti`), ellers vises punktet uten lenke — én dårlig url skal ikke tømme panelet.
  */
+/**
+ * Én resultatlinje i et punkt. Gammel form `{ tekst, ok }` (runde 60–68b) vises som før; ny form
+ * `{ forventet, fikk, ok }` vises som tabell Forventet | Fikk | ✓/✗ (Kenneth 2026-12-16: «jeg klarer ikke å
+ * lese lett forventet resultat»).
+ */
+export const resultatLinjeSchema = z.union([
+  z.object({ forventet: z.string().min(1), fikk: z.string().min(1), ok: z.boolean() }),
+  z.object({ tekst: z.string().min(1), ok: z.boolean() }),
+]);
+export type ResultatLinje = z.infer<typeof resultatLinjeSchema>;
+
+/**
+ * Det som er nytt på nå-siden (Kenneth 2026-12-16: «det jeg savner er at testen klarer å fremheve endringene
+ * i nå, det som er annerledes enn i før»). Markering (tekst eller selektor) + `etikett` som står i lappen
+ * «Nytt: <etikett>».
+ */
+export const endringSchema = z.union([
+  z.object({ tekst: z.string().min(1), etikett: z.string().min(1) }).strict(),
+  z.object({ selektor: z.string().min(1), etikett: z.string().min(1) }).strict(),
+]);
+export type Endring = z.infer<typeof endringSchema>;
+
 export const gjennomgangSchema = z.object({
   punkt: z.union([z.string().min(1), z.number().int().positive()]),
   hensikt: z.string().min(1),
-  resultat: z.array(z.object({ tekst: z.string().min(1), ok: z.boolean() })),
+  resultat: z.array(resultatLinjeSchema),
   testdata: z.string().optional(),
   url: z.string().optional(),
   /**
@@ -98,6 +120,11 @@ export const gjennomgangSchema = z.object({
     })
     .optional()
     .catch(undefined),
+  /**
+   * Rammer «Nytt: <etikett>» rundt det som er nytt på punktets side (ordre 2026-12-16). Leses løst som `gjort`:
+   * feil form gir ingen rammer, ikke tomt panel.
+   */
+  endringer: z.array(endringSchema).optional().catch(undefined),
 });
 export type GjennomgangPunkt = z.infer<typeof gjennomgangSchema>;
 
