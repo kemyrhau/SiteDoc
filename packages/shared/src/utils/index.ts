@@ -879,7 +879,6 @@ export {
   type UtenProsjektResultat,
 } from "./utenProsjekt";
 export { erArbeidstidReise } from "./arbeidstidReise";
-export { REISE_VISNINGER, lesReiseVisning, medReiseVisning, reiseOverTerskel, type ReiseVisning } from "./reiseVisning";
 export {
   aktiveTimerRader,
   beskrivOverlapp,

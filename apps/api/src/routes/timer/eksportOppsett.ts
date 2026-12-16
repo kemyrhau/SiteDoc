@@ -24,7 +24,7 @@ import { TRPCError } from "@trpc/server";
 import { router, protectedProcedure } from "../../trpc/trpc";
 import { autoriserAdminForFirma } from "../../trpc/tilgangskontroll";
 import { krevTimerAktivert } from "../../services/timer";
-import { FAKTURA_OPPSETT, REISE_VISNINGER } from "@sitedoc/shared";
+import { FAKTURA_OPPSETT } from "@sitedoc/shared";
 
 async function verifiserFirmaAdmin(userId: string, inputOrgId: string): Promise<string> {
   await autoriserAdminForFirma(userId, inputOrgId);
@@ -82,8 +82,6 @@ export const configSchema = z.object({
   dagssum: z.boolean().optional(),
   // Kundens postform: «Fra–til» av/på (Kenneth 2026-12-16). Utelatt = på, så lagrede maler er som før.
   fraTil: z.boolean().optional(),
-  // Reisevisning (Kenneth 2026-12-16). Utelatt = «Som registrert», så lagrede maler gir samme tall som før.
-  reiseVisning: z.enum(REISE_VISNINGER).optional(),
   ansattVisning: z.enum(["navn", "nummer"]).optional(),
 });
 

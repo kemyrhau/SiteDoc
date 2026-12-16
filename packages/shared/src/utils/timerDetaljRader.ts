@@ -125,12 +125,6 @@ export type DetaljEksportKilde = {
      *  eldre API-respons gir undefined. «Hver registrering for seg» slår den sammen med arbeidstiden når
      *  «Reise» er slått av (runde 65, Kenneth 2026-12-13). */
     arbeidReiseRetning?: string | null;
-    /** Reisevisning i eksporten (Kenneth 2026-12-16): er reisen over firmaets terskel? Regnet av api fra
-     *  regel-snapshotet (`reiseOverTerskel`). `null`/utelatt = ukjent → raden står som registrert. */
-    reiseOverTerskel?: boolean | null;
-    /** Reise-lønnsarten en arbeidstid-reise ville fått som reisetid (samme oppslag som registreringen).
-     *  Brukes av «Eget tillegg». `null`/utelatt → raden står som registrert. */
-    reiseLonnsart?: { navn: string; type: string | null; satsEnhet: string | null } | null;
     dato: string;
     ansatt: string;
     ansattnr: string | null;

@@ -24,9 +24,6 @@ import {
   brukerFakturaPoster,
   brukerLinjer,
   dagssumPaa,
-  lesReiseVisning,
-  medReiseVisning,
-  type ReiseVisning,
   FAKTURA_OPPSETT,
   FAKTURA_OPPSETT_BYGGET,
   type FakturaOppsett,
@@ -122,8 +119,6 @@ type MalConfig = {
   dagssum: boolean;
   /** Kundens postform: kolonnen «Fra–til» (Kenneth 2026-12-16). Utelatt i lagret mal = på. */
   fraTil: boolean;
-  /** Reisevisning (Kenneth 2026-12-16): «Som registrert» / «I arbeidstiden» / «Eget tillegg». Utelatt = som registrert. */
-  reiseVisning: ReiseVisning;
 };
 
 /** En lagret mal slik list-endepunktet returnerer den (config er Json). */
@@ -145,7 +140,6 @@ function lesConfig(config: unknown): MalConfig {
     ansattVisning?: unknown;
     dagssum?: unknown;
     fraTil?: unknown;
-    reiseVisning?: unknown;
   };
   const radTyper = Array.isArray(c.radTyper)
     ? c.radTyper.filter((r): r is DetaljRadType =>
@@ -183,7 +177,6 @@ function lesConfig(config: unknown): MalConfig {
     ansattVisning: c.ansattVisning === "nummer" ? "nummer" : "navn",
     dagssum: dagssumPaa(typeof c.dagssum === "boolean" ? c.dagssum : undefined),
     fraTil: c.fraTil !== false,
-    reiseVisning: lesReiseVisning(c.reiseVisning),
   };
 }
 
@@ -223,7 +216,6 @@ function byggInnebygde(t: (k: string) => string): InnebygdMal[] {
         ansattVisning: "navn",
         dagssum: true,
         fraTil: true,
-        reiseVisning: "somRegistrert",
       },
     },
     {
@@ -241,7 +233,6 @@ function byggInnebygde(t: (k: string) => string): InnebygdMal[] {
         ansattVisning: "navn",
         dagssum: true,
         fraTil: true,
-        reiseVisning: "somRegistrert",
       },
     },
     {
@@ -274,7 +265,6 @@ function byggInnebygde(t: (k: string) => string): InnebygdMal[] {
         ansattVisning: "navn",
         dagssum: true,
         fraTil: true,
-        reiseVisning: "somRegistrert",
       },
     },
   ];
@@ -436,8 +426,6 @@ function TimerRapportSideInnhold() {
   const [dagssum, setDagssum] = useState(true);
   // Kundens postform: «Fra–til» av/på i «Velg parameter» (Kenneth 2026-12-16). På som standard.
   const [fraTil, setFraTil] = useState(true);
-  // Reisevisning i eksporten (Kenneth 2026-12-16), alle oppsett og begge mottakere. Standard = som registrert.
-  const [reiseVisning, setReiseVisning] = useState<ReiseVisning>("somRegistrert");
   const [visKolonneVelger, setVisKolonneVelger] = useState(false);
   // Egen åpne-tilstand for velgeren i detalj-filterraden (samme `valgteKolonner`
   // som mal-editoren, men egen popover så de to ikke slår hverandre av/på).
@@ -736,7 +724,6 @@ function TimerRapportSideInnhold() {
     ansattVisning: "navn",
     dagssum: true,
     fraTil: true,
-    reiseVisning: "somRegistrert",
   };
 
   /** `utFormat` = filtypen som produseres (csv|xlsx|pdf). `cfg` bærer fase 4-aksene
@@ -830,7 +817,6 @@ function TimerRapportSideInnhold() {
           topptekstLinjer: cfg.topptekst?.linjer,
           kolonner: cfg.kolonner.length > 0 ? cfg.kolonner : undefined,
           taMedUattesterte: kryssIEksport,
-          reiseVisning: cfg.reiseVisning,
           tekster: byggPdfTekster(t, byggStatusEtiketter(t)),
           // Del (b): intern mottaker får Detaljer som Poster.
           ...(ekstern && !linjer ? {} : { posterTekster: byggPosterPdfTekster(t) }),
@@ -856,8 +842,7 @@ function TimerRapportSideInnhold() {
       // Detalj-radene hentes KUN her (ved eksport-klikk), med SAMME filtre som
       // skjermrapporten. detaljEksport filtrerer alltid på skalEksporteres
       // (det ER lønnseksporten). .xlsx får detalj-arkene; CSV forblir sammendrag.
-      // Reisevisningen (Kenneth 2026-12-16) gjelder hele eksporten: «Som registrert» gir dataene urørt.
-      const detalj = medReiseVisning(await utils.timer.rapport.detaljEksport.fetch(detaljInput), cfg.reiseVisning);
+      const detalj = await utils.timer.rapport.detaljEksport.fetch(detaljInput);
       // Ordre 10.12 H2: samme regel som PDF-en (rapport.ts pdfEksport) — ingen rader i utvalget
       // gir meldingen og ingen fil, uansett format. Tidligere laget Excel/CSV en fil med 0,00 t.
       if (byggDetaljRader(detalj, radTyper).length === 0) {
@@ -965,7 +950,6 @@ function TimerRapportSideInnhold() {
     setAnsattVisning(cfg.ansattVisning);
     setDagssum(cfg.dagssum);
     setFraTil(cfg.fraTil);
-    setReiseVisning(cfg.reiseVisning);
   }
 
   /** Bygg config fra gjeldende modal-tilstand. Topptekst: én linje pr. rad, tomme
@@ -987,7 +971,6 @@ function TimerRapportSideInnhold() {
       ansattVisning,
       dagssum,
       fraTil,
-      reiseVisning,
     };
   }
 
@@ -1314,8 +1297,6 @@ function TimerRapportSideInnhold() {
           setDagssum={setDagssum}
           fraTil={fraTil}
           setFraTil={setFraTil}
-          reiseVisning={reiseVisning}
-          setReiseVisning={setReiseVisning}
           ansattVisning={ansattVisning}
           setAnsattVisning={setAnsattVisning}
           visKolonneVelger={visKolonneVelger}
@@ -1593,7 +1574,6 @@ function TimerRapportSideInnhold() {
                 t={t}
                 dagssum={oppsett === "linjer" ? { paa: dagssum, sett: setDagssum } : undefined}
                 fraTil={brukerFakturaPoster({ mottaker, oppsett }) ? { paa: fraTil, sett: setFraTil } : undefined}
-                reise={{ valg: reiseVisning, sett: setReiseVisning }}
               />
             </div>
           </div>
@@ -1615,7 +1595,6 @@ function TimerRapportSideInnhold() {
             oppsett={oppsett}
             dagssum={dagssum}
             fraTil={fraTil}
-            reiseVisning={reiseVisning}
           />
         </div>
       )}
@@ -1666,12 +1645,6 @@ function Segment<T extends string>({
 const DAGSSUM_VALG = "__dagssum__";
 /** Id-en til «Fra–til»-valget i kundens postform — ikke en kolonnenøkkel. */
 const FRATIL_VALG = "__fraTil__";
-/** Id-ene til de tre reisevisningene i «Velg parameter» (ett valgt om gangen) — ikke kolonnenøkler. */
-const REISE_VALG: Record<ReiseVisning, string> = {
-  somRegistrert: "__reise_somRegistrert__",
-  iArbeid: "__reise_iArbeid__",
-  egetTillegg: "__reise_egetTillegg__",
-};
 
 function TimerKolonnePanel({
   valgteKolonner,
@@ -1682,7 +1655,6 @@ function TimerKolonnePanel({
   t,
   dagssum,
   fraTil,
-  reise,
 }: {
   valgteKolonner: TimerKolKey[];
   setValgteKolonner: (v: TimerKolKey[]) => void;
@@ -1694,8 +1666,6 @@ function TimerKolonnePanel({
   dagssum?: { paa: boolean; sett: (v: boolean) => void };
   /** Kundens postform: «Fra–til» som eget valg (Kenneth 2026-12-16). Utelatt = valget vises ikke. */
   fraTil?: { paa: boolean; sett: (v: boolean) => void };
-  /** Reisevisning (Kenneth 2026-12-16): tre faste valg, ett aktivt. Utelatt = valgene vises ikke. */
-  reise?: { valg: ReiseVisning; sett: (v: ReiseVisning) => void };
 }) {
   const eksternMal = mottaker === "ekstern";
   const tilgjengeligeKoler = TIMER_KOL_KEYS.filter(
@@ -1727,31 +1697,13 @@ function TimerKolonnePanel({
   if (visning.length > 0) {
     kolonneGrupper.push({ id: "visning", navn: t("firma.timer.rapport.linjer.visning"), felter: visning.map(({ id, navn }) => ({ id, navn })) });
   }
-  if (reise) {
-    kolonneGrupper.push({
-      id: "reiseVisning",
-      navn: t("firma.timer.rapport.reiseVisning.tittel"),
-      felter: (Object.keys(REISE_VALG) as ReiseVisning[]).map((v) => ({ id: REISE_VALG[v], navn: t(`firma.timer.rapport.reiseVisning.${v}`) })),
-    });
-  }
   // Visningsvalgene står sist blant de valgte og flyttes ikke inn i kolonnevalget.
-  const aktive = [
-    ...effektivKolonner,
-    ...visning.filter((v) => v.b.paa).map((v) => v.id),
-    ...(reise ? [REISE_VALG[reise.valg]] : []),
-  ];
+  const aktive = [...effektivKolonner, ...visning.filter((v) => v.b.paa).map((v) => v.id)];
   function kolToggle(id: string) {
     if (id === "__reset__") {
       setValgteKolonner([]); // tilbake til dynamisk standardsett
       dagssum?.sett(true);
       fraTil?.sett(true);
-      reise?.sett("somRegistrert");
-      return;
-    }
-    const reiseValg = (Object.keys(REISE_VALG) as ReiseVisning[]).find((v) => REISE_VALG[v] === id);
-    if (reiseValg) {
-      // Ett valg om gangen: et klikk velger det (et klikk på det valgte gjør ingenting).
-      reise?.sett(reiseValg);
       return;
     }
     if (id === DAGSSUM_VALG) {
@@ -2058,8 +2010,6 @@ function TilpassetModal({
   setDagssum,
   fraTil,
   setFraTil,
-  reiseVisning,
-  setReiseVisning,
   ansattVisning,
   setAnsattVisning,
   visKolonneVelger,
@@ -2096,8 +2046,6 @@ function TilpassetModal({
   setDagssum: (v: boolean) => void;
   fraTil: boolean;
   setFraTil: (v: boolean) => void;
-  reiseVisning: ReiseVisning;
-  setReiseVisning: (v: ReiseVisning) => void;
   ansattVisning: "navn" | "nummer";
   setAnsattVisning: (v: "navn" | "nummer") => void;
   visKolonneVelger: boolean;
@@ -2285,7 +2233,6 @@ function TilpassetModal({
               t={t}
               dagssum={oppsett === "linjer" ? { paa: dagssum, sett: setDagssum } : undefined}
               fraTil={brukerFakturaPoster({ mottaker, oppsett }) ? { paa: fraTil, sett: setFraTil } : undefined}
-              reise={{ valg: reiseVisning, sett: setReiseVisning }}
             />
             <p className="mt-1.5 text-xs text-gray-500">
               {t("firma.timer.rapport.tilpasset.kolonnerHjelp")}
