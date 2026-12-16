@@ -2,6 +2,7 @@
 /* eslint-disable i18next/no-literal-string -- utviklerverktøy som aldri bygges inn i prod (ordre 2026-11-27 pkt 5) */
 
 import { useEffect, useState } from "react";
+import { OverPanel } from "./Markering";
 import type { Endring } from "./schema";
 
 /**
@@ -122,6 +123,7 @@ export function NyttMarkering({ endringer, sti }: { endringer: Endring[]; sti: s
           Nytt: {t.etikett} — ikke funnet på siden
         </div>
       ))}
+      <OverPanel>
       {treff.flatMap((t, ti) =>
         t.rekter.map((r, ri) => (
           <div
@@ -165,6 +167,7 @@ export function NyttMarkering({ endringer, sti }: { endringer: Endring[]; sti: s
           </div>
         )),
       )}
+      </OverPanel>
     </>
   );
 }

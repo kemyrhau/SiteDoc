@@ -631,6 +631,28 @@ describe("VAKTTEST 2026-12-13 gjennomgang — panelet", () => {
       expect(screen.queryByTestId("testpanel-gj-nytt-mangler")).toBeNull();
     });
 
+    it("RETUR 1: rammene klippes til området over panelet — et element bak panelet dekker ikke panelet og er ikke «ikke funnet»", async () => {
+      // Elementet ligger nederst i vinduet, bak panelet (vinduet er 2000 px, panelet nederst).
+      const bak = `<p data-ny="bak" data-rekt="1900,40,200,20">Sum pr. kategori</p>`;
+      document.body.insertAdjacentHTML("afterbegin", bak);
+      runde = medEndringer([
+        { selektor: "[data-ny=kolonne]", etikett: "kolonnen Dato" },
+        { selektor: "[data-ny=bak]", etikett: "Sum pr. kategori" },
+      ]);
+      await visPunkt();
+      const klipp = screen.getByTestId("testpanel-over-panel");
+      expect(klipp.style.position).toBe("fixed");
+      expect(klipp.style.top).toBe("0px");
+      expect(klipp.style.bottom).toBe("var(--testpanel-h, 0px)");
+      expect(klipp.style.overflow).toBe("hidden");
+      expect(klipp.style.pointerEvents).toBe("none");
+      const r = rammer();
+      expect(r).toHaveLength(2);
+      for (const ramme of r) expect(klipp.contains(ramme)).toBe(true);
+      expect(screen.queryByTestId("testpanel-gj-nytt-mangler")).toBeNull();
+      expect(document.documentElement.style.getPropertyValue("--testpanel-h")).not.toBe("");
+    });
+
     it("feil form på `endringer` gir ingen rammer, men punktet står", async () => {
       runde = medEndringer([{ etikett: "uten markering" }]);
       await visPunkt();

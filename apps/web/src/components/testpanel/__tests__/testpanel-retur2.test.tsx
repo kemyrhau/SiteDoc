@@ -94,6 +94,21 @@ const postBodyer = (f: ReturnType<typeof vi.fn>) =>
     .filter((i) => i?.method === "POST")
     .map((i) => JSON.parse(i!.body as string) as unknown);
 
+describe("RETUR 1 2026-12-16 — klikk-markeringen klippes til området over panelet", () => {
+  it("rammen ligger i en fast rute fra toppen til --testpanel-h med overflow hidden, så den aldri dekker panelet", () => {
+    side();
+    render(<Markering markering={{ tekst: "Lagre reise" }} />);
+    const ramme = screen.getByTestId("testpanel-markering");
+    const klipp = screen.getByTestId("testpanel-over-panel");
+    expect(klipp.contains(ramme)).toBe(true);
+    expect(klipp.style.position).toBe("fixed");
+    expect(klipp.style.top).toBe("0px");
+    expect(klipp.style.bottom).toBe("var(--testpanel-h, 0px)");
+    expect(klipp.style.overflow).toBe("hidden");
+    expect(klipp.style.pointerEvents).toBe("none");
+  });
+});
+
 describe("Testpanel — RETUR 2", () => {
   it("viser agentNaa og tegner markeringen fra steget", async () => {
     side();
