@@ -34,6 +34,8 @@ const h = vi.hoisted(() => {
     /** RETUR 3 V1: radene skjermens detaljtabell får (useQuery). */
     skjermDetalj: tomDetalj as unknown,
     ekteDetaljer: false,
+    /** RETUR 1 2026-12-16: «Velg parameter» tegnes som klikkbare felt (ellers null). */
+    ekteVelger: false,
     /** Ordre 2026-12-11: skjermens rapport (med utvalg) er ikke lastet ennå. */
     rapportLaster: false,
     /** RETUR runde 63: perioden har ingen timer i det hele tatt (alle firmaPeriodeRapport-spørringer tomme). */
@@ -156,7 +158,17 @@ vi.mock("@/components/timer/TimerRapportDetaljer", async (importOriginal) => {
   };
 });
 vi.mock("@/hooks/useTabelloppsett", () => ({ useTabelloppsett: () => ({ kolonneBredder: {}, handleBreddeEndring: () => {} }) }));
-vi.mock("@/components/ui/KolonneVelger", () => ({ KolonneVelger: () => null }));
+vi.mock("@/components/ui/KolonneVelger", () => ({
+  // RETUR 1 2026-12-16: med `ekteVelger` tegnes feltene som knapper (id + om det er valgt), så valg kan klikkes.
+  KolonneVelger: (p: { apen: boolean; aktive: Set<string>; onToggle: (id: string) => void; grupper: Array<{ felter: Array<{ id: string }> }> }) =>
+    h.state.ekteVelger && p.apen ? (
+      <div data-velger="">
+        {p.grupper.flatMap((g) => g.felter).map((f) => (
+          <button key={f.id} type="button" data-velger-felt={f.id} aria-pressed={p.aktive.has(f.id)} onClick={() => p.onToggle(f.id)} />
+        ))}
+      </div>
+    ) : null,
+}));
 // Ordre 2026-12-12: `lukkPdfFane` er den ekte; åpning og visning er spioner.
 vi.mock("@/lib/pdf-eksport-nedlasting", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/pdf-eksport-nedlasting")>()),
@@ -1316,5 +1328,77 @@ describe("«Hver registrering for seg» (Kenneth 2026-12-16): Fra/Til som standa
     velgMal("Gammel");
     await waitFor(() => expect(h.state.pdfInput).toHaveLength(1));
     expect((h.state.pdfInput[0] as { dagssum?: boolean }).dagssum).toBe(true);
+  });
+});
+
+describe("RETUR 1 2026-12-16 — «Dagssum» i «Velg parameter» (Kenneth: «den er heller ikke med som parameter»)", () => {
+  const RAD2 = { ...EN_RAD, id: "t2", fraTid: "15:30", tilTid: "16:00", timer: 0.5 };
+  const DAGSSUM = "firma.timer.rapport.linjer.dagssumLinje:";
+  const felt = (id: string, i = -1) => Array.from(document.querySelectorAll(`[data-velger-felt="${id}"]`)).at(i) as HTMLButtonElement | undefined;
+  const åpneVelger = (i = -1) => fireEvent.click(screen.getAllByText("kolonne.velgParameter").at(i)!);
+  beforeEach(() => {
+    h.state.ekteVelger = true;
+  });
+  afterEach(() => {
+    h.state.ekteVelger = false;
+  });
+
+  it("🔴 Linjer: klikk på «Dagssum» fjerner sumlinjen, nytt klikk gir den tilbake (S15)", () => {
+    h.state.ekteDetaljer = true;
+    h.state.adresse = "oppsett=linjer";
+    h.state.skjermDetalj = { ...h.tomDetalj, timerader: [EN_RAD, RAD2] };
+    const { container } = render(<TimerRapportSide />);
+    expect(container.textContent).toContain(DAGSSUM);
+    åpneVelger();
+    expect(felt("__dagssum__")!.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(felt("__dagssum__")!);
+    expect(container.textContent).not.toContain(DAGSSUM);
+    expect(felt("__dagssum__")!.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(felt("__dagssum__")!);
+    expect(container.textContent).toContain(DAGSSUM);
+  });
+
+  it("🔴 «Én linje pr. jobb» har ikke valget «Dagssum»; Linjer har det (S16)", () => {
+    h.state.ekteDetaljer = true;
+    const { unmount } = render(<TimerRapportSide />);
+    åpneVelger();
+    expect(felt("timer")).toBeDefined();
+    expect(felt("__dagssum__")).toBeUndefined();
+    unmount();
+    h.state.adresse = "oppsett=linjer";
+    render(<TimerRapportSide />);
+    åpneVelger();
+    expect(felt("__dagssum__")).toBeDefined();
+  });
+
+  it("🔴 «Lagre som min» og «Lagre» med dagssum av sender config.dagssum === false (S18)", async () => {
+    // Ny mal (create): lenken åpner Fakturagrunnlag med Linjer i vinduet.
+    h.state.adresse = "eksport=faktura&oppsett=linjer";
+    const { unmount } = render(<TimerRapportSide />);
+    åpneVelger();
+    fireEvent.click(felt("__dagssum__")!);
+    fireEvent.click(screen.getByText("firma.timer.rapport.tilpasset.lagreSomMin"));
+    await waitFor(() => expect(h.lagring.mutasjon).toHaveBeenCalledTimes(1));
+    expect((h.lagring.mutasjon.mock.calls[0]![0] as { config: { dagssum: unknown } }).config.dagssum).toBe(false);
+    unmount();
+
+    // Lagret mal (update).
+    h.lagring.mutasjon.mockClear();
+    h.state.adresse = "";
+    h.state.maler = [{ id: "m1", name: "Min mal", eierId: "u-leder", config: { radTyper: ["timer"], format: "xlsx", mottaker: "intern", oppsett: "linjer" } }];
+    render(<TimerRapportSide />);
+    åpneMeny();
+    // «Rediger» i raden til «Min mal» (ikke en innebygd).
+    let rad: HTMLElement | null = screen.getByText((tekst) => tekst.startsWith("Min mal"));
+    while (rad && !Array.from(rad.querySelectorAll("button")).some((b) => b.textContent === "firma.timer.rapport.maler.rediger")) rad = rad.parentElement;
+    fireEvent.click(Array.from(rad!.querySelectorAll("button")).find((b) => b.textContent === "firma.timer.rapport.maler.rediger")!);
+    expect((document.querySelector("[data-mal-modal] input") as HTMLInputElement).value).toBe("Min mal");
+    åpneVelger();
+    fireEvent.click(felt("__dagssum__")!);
+    fireEvent.click(screen.getByText("firma.timer.rapport.tilpasset.lagre"));
+    await waitFor(() => expect(h.lagring.mutasjon).toHaveBeenCalledTimes(1));
+    const kall = h.lagring.mutasjon.mock.calls[0]![0] as { id?: string; config: { dagssum: unknown } };
+    expect(kall.id).toBe("m1");
+    expect(kall.config.dagssum).toBe(false);
   });
 });
