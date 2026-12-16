@@ -8,6 +8,7 @@ import type { AnchorHTMLAttributes } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { erGjennomgang, forSti, gjennomgangSti, rundeSchema, samletMerknad, type Runde } from "../schema";
 import { FANE_NØKKEL, HØYDE_ÅPEN, panelTak, Testpanel } from "../Testpanel";
+import { påPunktetsSide } from "../Nytt";
 import { minneLagring, renderPanel, HØYT_VINDU, settVindushøyde } from "./panelOppsett";
 
 // Vekst under taket måles i et høyt vindu (panelOppsett: settVindushøyde).
@@ -666,6 +667,31 @@ describe("VAKTTEST 2026-12-13 gjennomgang — panelet", () => {
       expect(rammer()).toHaveLength(0);
       expect(screen.getByTestId("testpanel-gj-nytt-venter")).toBeTruthy();
       expect(screen.queryByTestId("testpanel-gj-nytt-mangler")).toBeNull();
+    });
+
+    it("POST 2026-12-16 (3): siden har fjernet en parameter fra adressen — rammene tegnes likevel", async () => {
+      // Rapportsiden fjerner ?oppsett= etter lasting; punktets url har den, adressen ikke.
+      runde = lagRunde((r) => {
+        const g = r.steg[0]!.gjennomgang as Record<string, unknown>[];
+        g[0]!.url = `${window.location.origin}${STI}?oppsett=linjer`;
+        g[0]!.endringer = [{ selektor: "[data-ny=kolonne]", etikett: "kolonnen Dato" }];
+      });
+      await visPunkt();
+      expect(window.location.search).toBe("");
+      expect(rammer().map((e) => e.getAttribute("data-etikett"))).toEqual(["kolonnen Dato"]);
+      expect(screen.queryByTestId("testpanel-gj-nytt-venter")).toBeNull();
+    });
+
+    it("POST 2026-12-16 (3): påPunktetsSide — fjernet parameter teller ikke; annen sti, annen verdi eller ukjent parameter er en annen side", () => {
+      const her = (adresse: string) => new URL(adresse, "http://localhost:3100") as unknown as Location;
+      const url = `${STI}?oppsett=linjer&uke=50`;
+      expect(påPunktetsSide(url, her(STI))).toBe(true);
+      expect(påPunktetsSide(url, her(`${STI}?uke=50`))).toBe(true);
+      expect(påPunktetsSide(url, her(`${STI}?oppsett=linjer&uke=50#topp`))).toBe(true);
+      expect(påPunktetsSide(url, her(`${STI}?oppsett=tabell`))).toBe(false);
+      expect(påPunktetsSide(url, her(`${STI}?ansatt=1`))).toBe(false);
+      expect(påPunktetsSide(url, her("/dashbord/annet"))).toBe(false);
+      expect(påPunktetsSide(STI, her(`${STI}?oppsett=linjer`))).toBe(false);
     });
 
     it("RETUR 1: rammene klippes til området over panelet — et element bak panelet dekker ikke panelet og er ikke «ikke funnet»", async () => {

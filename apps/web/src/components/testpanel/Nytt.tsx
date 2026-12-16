@@ -63,8 +63,22 @@ interface Treff {
   rekter: Rekt[];
 }
 
-function her(): string {
-  return `${window.location.pathname}${window.location.search}${window.location.hash}`;
+/**
+ * Står fanen på punktets side? Samme `pathname`, og hver parameter som står i adressen nå har samme verdi i
+ * punktets `url`. En parameter siden har fjernet etter lasting (rapportsiden fjerner `?oppsett=`), teller ikke.
+ * En parameter som ikke er i `url`, eller har en annen verdi, er en annen side. Ankeret (#) teller ikke.
+ * (POST 2026-12-16 (3): eksakt sammenligning tegnet aldri rammer på rapportsiden.)
+ */
+export function påPunktetsSide(sti: string, nå: Location = window.location): boolean {
+  const mål = new URL(sti, nå.origin);
+  if (mål.pathname !== nå.pathname) return false;
+  const nåParametre = new URLSearchParams(nå.search);
+  for (const navn of new Set(nåParametre.keys())) {
+    const a = nåParametre.getAll(navn);
+    const b = mål.searchParams.getAll(navn);
+    if (a.length !== b.length || a.some((v, i) => v !== b[i])) return false;
+  }
+  return true;
 }
 
 /**
@@ -83,7 +97,7 @@ export function NyttMarkering({ endringer, sti }: { endringer: Endring[]; sti: s
       return;
     }
     const oppdater = () => {
-      const på = !sti || her() === sti;
+      const på = !sti || påPunktetsSide(sti);
       setPåSiden(på);
       setTreff(
         på
