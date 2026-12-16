@@ -189,7 +189,7 @@ function lesKladd(nøkkel: string): Kladd {
  * Punktet og steget lå bare i React-tilstand, så panelet sto på resymeet etter omlastingen. Visningen lagres
  * derfor pr. fane og runde i sessionStorage og leses inn igjen; en gjenopprettet visning flytter ikke siden.
  */
-const VISNING_PREFIKS = "sitedoc-testpanel-visning:";
+export const VISNING_PREFIKS = "sitedoc-testpanel-visning:";
 type Visning = { markør: Markør | null; visNr: number | null };
 
 function lesVisning(rundeId: string): Visning {
