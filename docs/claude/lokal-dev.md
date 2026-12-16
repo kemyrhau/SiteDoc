@@ -299,6 +299,10 @@ Kenneth 2026-11-27: «under vinduet til sitedoc lager vi et testvindu … Knappe
     - **Før-versjonen:** eget tre `SiteDoc-for` (detached på commiten før endringen, f.eks. `654c1ef7^1` for «Linjer»), startet med `next dev --port 3101` i `apps/web`, mot samme lokale database som lokaltest, uten testpanel (`NEXT_PUBLIC_SITEDOC_TESTPANEL` ikke satt). Samme data i før og nå; lagring i før-versjonen endrer de samme radene.
     - Et punkt som **lagrer**, får egne testdata (annen dato eller ansatt), så lenken til et tidligere punkt fortsatt viser det punktets tilstand. Trengs både før og etter lagring: to punkter på to like datasett, ett urørt og ett lagret.
     - Kan tilstanden ikke åpnes med en lenke (dialog, valg i en meny), står det som siste linje i `gjort` hva Kenneth skal klikke og se.
+    - **Ett punkt = én synlig forskjell** (Kenneth 2026-12-14: «beklager, men jeg finner ikke ut hva som er nytt og gammelt fra visningen. Kan vi finne en måte å vise dette?»):
+      - Forventet → Fikk gjelder bare det lenken viser.
+      - Flere kontroller i samme punkt blir egne punkter.
+      - Ligger forskjellen i et vindu, åpner lenken vinduet. Rapportsiden: `eksport=faktura|lonn|full` og valgfri `oppsett=poster|dagbilag|linjer` åpner eksportvinduet for den innebygde malen (se [timer.md § Lenke som åpner eksportvinduet](timer.md)). Finnes ingen slik lenke, står klikket som siste `gjort`-linje.
     - Testdata ryddes **først etter at Kenneth har vurdert runden**, med restore-fil.
     - **«Nytt»-markering** (Kenneth 2026-12-16: «det jeg savner er at testen klarer å fremheve endringene i nå»): hvert punkt markerer alle endringer på nå-siden med `endringer` (selektor eller tekst, pluss etikett). Det som er umarkert, skal være likt før. 🟡 Vedtatt, feltet bygges av w1 (`feat/testpanel-…`), ikke på origin 2026-12-16.
     - **Forventet/Fikk kort** (Kenneth 2026-12-16: «jeg klarer ikke å lese lett forventet resultat»): hver resultatlinje skrives som `{ forventet, fikk, ok }`, med høyst rundt 8 ord pr. celle. Tall og detaljer står i `gjort`. 🟡 Vedtatt, bygges av w1; i dag er formen `resultat: [{ tekst, ok }]` (`PunktInnhold`).
