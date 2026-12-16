@@ -1303,6 +1303,11 @@ describe("«Hver registrering for seg» (Kenneth 2026-12-16): Fra/Til som standa
     h.state.skjermDetalj = { ...h.tomDetalj, timerader: [EN_RAD, RAD2] };
     const { container, unmount } = render(<TimerRapportSide />);
     expect(container.textContent).toContain(`${DAGSSUM}8,00`);
+    // Runde 69 steg 2: dagens Fra og Til står under kolonnene, ikke skjult under etiketten.
+    const sumRad = container.querySelector("[data-sum-etikett]")!.closest("[data-navnefelt]")!.parentElement!;
+    const celler = Array.from(sumRad.children).map((c) => c.textContent);
+    expect(celler).toContain("07:00");
+    expect(celler).toContain("16:00");
     unmount();
     h.state.skjermDetalj = { ...h.tomDetalj, timerader: [EN_RAD] };
     const { container: c2 } = render(<TimerRapportSide />);

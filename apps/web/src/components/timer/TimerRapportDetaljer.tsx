@@ -250,9 +250,19 @@ export function TimerRapportDetaljer({
     }
     const navn = String(rad.celler[0] ?? "");
     const heravTekst = herav(rad.ikkeAttestertTimer);
+    // Etiketten slutter ved første celle med innhold, så dagssummens Fra og Til står under sine kolonner
+    // (Kenneth 2026-12-16: «sumlinjen viser fra til hele dagen»; runde 69 steg 2 så dem skjult under etiketten).
+    let spennBredde = Math.max(1, etikettBredde);
+    for (let ci = 1; ci < etikettBredde; ci++) {
+      const c = rad.celler[ci];
+      if (c != null && c !== "") {
+        spennBredde = ci;
+        break;
+      }
+    }
     const sumCelle = (k: TimerTabellKolKey) => {
       const funnet = kolonneFor.get(k);
-      return funnet && funnet.i >= etikettBredde ? tekst(funnet.k, rad.celler[funnet.i] ?? null) : "";
+      return funnet && funnet.i >= spennBredde ? tekst(funnet.k, rad.celler[funnet.i] ?? null) : "";
     };
     return {
       kind: "sum",
@@ -260,7 +270,7 @@ export function TimerRapportDetaljer({
       sterk: rad.art === "total",
       spenn: {
         fra: kolonner[0]!,
-        antall: Math.max(1, etikettBredde),
+        antall: spennBredde,
         innhold: (
           <div data-sum-etikett="" className="whitespace-normal break-words">
             <div>{navn}</div>

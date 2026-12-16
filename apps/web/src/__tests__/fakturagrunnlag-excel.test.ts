@@ -7,7 +7,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import ExcelJS from "exceljs";
 import { byggFakturaPoster, type DetaljEksportKilde } from "@sitedoc/shared";
-import { fakturaArk, eksporterFakturaXlsx } from "@/lib/timer-rapport-eksport";
+import { fakturaArk, eksporterFakturaXlsx, linjerArk, linjerTabell } from "@/lib/timer-rapport-eksport";
 
 const t = (k: string, o?: Record<string, string>) => (o?.n !== undefined ? `${k}:${o.n}` : k);
 
@@ -145,5 +145,17 @@ describe("Dagssum i Excel (Kenneth 2026-12-16)", () => {
 
   it("🔴 parameteren av gir ingen sumlinje", async () => {
     expect(await ark(false)).not.toContain("Sum 06.12");
+  });
+});
+
+describe("«Hver registrering for seg» i Excel: dagssummen har dagens Fra og Til (runde 69 steg 2)", () => {
+  it("🔴 sumlinjen har 07:00 og 16:00 i Fra- og Til-kolonnene", () => {
+    const k: DetaljEksportKilde = { ...kilde, timerader: [timerad({ id: "a" }), timerad({ id: "b", fraTid: "15:30", tilTid: "16:00", timer: 0.5 })], maskinUtenTimerad: [], maskinIkkeEksporterbar: [], tillegg: [], utlegg: [] };
+    const tb = linjerTabell(k, t, { radTyper: ["timer"], mottaker: "ekstern", gruppering: "prosjekt", valgteKolonner: ["dato", "betegnelse", "fraTid", "tilTid", "timer"] });
+    const ark = linjerArk(tb, t);
+    const fra = ark.overskrift.indexOf("timer.eksport.kolFra");
+    const dag = ark.rader.find((r) => r.sum && String(r.celler[1] ?? "").includes("dagssumLinje"))!;
+    expect(fra).toBeGreaterThan(0);
+    expect([dag.celler[fra], dag.celler[fra + 1]]).toEqual(["07:00", "16:00"]);
   });
 });

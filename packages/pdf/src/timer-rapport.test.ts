@@ -398,6 +398,14 @@ describe("byggTimerRapportHtml — Detaljer som Poster (del (b))", () => {
     expect(byggTimerRapportHtml({ ...data("intern"), poster }, tekster)).toContain(`<h2>${tekster.detaljer}</h2>`);
   });
 
+  it("🔴 dagssum: Fra og Til står i egne celler under kolonnene (runde 69 steg 2)", () => {
+    const html = byggTimerRapportHtml(
+      { ...data("intern"), poster: { ...poster, rader: [...poster.rader, { art: "sum" as const, celler: ["Sum 06.12: 8,00 t", "07:00", "16:00", ""] }] } },
+      tekster,
+    );
+    expect(html).toMatch(/<tr class="sub"><td>Sum 06\.12: 8,00 t<\/td><td[^>]*>07:00<\/td><td[^>]*>16:00<\/td>/);
+  });
+
   it("med statusoverskrift: statuskolonne først", () => {
     const html = byggTimerRapportHtml({ ...data("intern"), poster: { ...poster, statusOverskrift: "Status", rader: [{ art: "post" as const, celler: ["2026-12-01", "Graving", "7,50", ""], status: "Sendt +" }] } }, tekster);
     expect(html).toContain("<tr><td>Sendt +</td><td>2026-12-01</td>");
