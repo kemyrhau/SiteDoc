@@ -46,7 +46,8 @@ describe("Markering", () => {
     side();
     const { rerender } = render(<Markering markering={{ tekst: "Lagre reise" }} />);
     const ramme = screen.getByTestId("testpanel-markering");
-    expect(ramme.style.position).toBe("fixed");
+    // absolute i klipperuten: fixed bruker viewporten og klippes ikke av overflow (Kontrollør RETUR 2).
+    expect(ramme.style.position).toBe("absolute");
     expect(ramme.style.pointerEvents).toBe("none");
     rerender(<Markering markering={null} />);
     expect(screen.queryByTestId("testpanel-markering")).toBeNull();

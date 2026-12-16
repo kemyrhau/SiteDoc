@@ -619,7 +619,8 @@ describe("VAKTTEST 2026-12-13 gjennomgang — panelet", () => {
       expect(r[0]!.style.left).toBe("36px");
       expect(r[0]!.style.width).toBe("128px");
       expect(r[0]!.style.pointerEvents).toBe("none");
-      expect(r[0]!.style.position).toBe("fixed");
+      // absolute i klipperuten: fixed bruker viewporten og klippes ikke av overflow (Kontrollør RETUR 2).
+      expect(r[0]!.style.position).toBe("absolute");
       // Fiolett, ikke klikk-markeringens amber (#f59e0b).
       expect(r[0]!.style.border).toContain("rgb(124, 58, 237)");
       expect(r[0]!.style.border).not.toContain("245, 158, 11");
@@ -687,6 +688,29 @@ describe("VAKTTEST 2026-12-13 gjennomgang — panelet", () => {
       for (const ramme of r) expect(klipp.contains(ramme)).toBe(true);
       expect(screen.queryByTestId("testpanel-gj-nytt-mangler")).toBeNull();
       expect(document.documentElement.style.getPropertyValue("--testpanel-h")).not.toBe("");
+    });
+
+    it("panelets egen tekst rammes ikke inn (bare siden under test)", async () => {
+      // «Neste punkt» og punktets hensikt står bare i panelet.
+      const hensikt = runde.steg[0]!.gjennomgang![0]!.hensikt;
+      runde = medEndringer([
+        { tekst: "Neste punkt", etikett: "panelknapp" },
+        { tekst: hensikt, etikett: "hensikt" },
+        { selektor: "[data-testid=testpanel-punkt]", etikett: "punktet" },
+      ]);
+      await visPunkt();
+      // Panelets elementer får et synlig rektangel, så bare `utenfor`-filteret kan holde dem ute.
+      screen.getByTestId("testpanel").setAttribute("data-rekt", "600,0,1440,300");
+      await act(async () => {
+        await new Promise((ok) => setTimeout(ok, 300));
+      });
+      expect(screen.getByText(hensikt)).toBeTruthy();
+      expect(rammer()).toHaveLength(0);
+      expect(screen.getAllByTestId("testpanel-gj-nytt-mangler").map((e) => e.textContent)).toEqual([
+        "Nytt: panelknapp — ikke funnet på siden",
+        "Nytt: hensikt — ikke funnet på siden",
+        "Nytt: punktet — ikke funnet på siden",
+      ]);
     });
 
     it("feil form på `endringer` gir ingen rammer, men punktet står", async () => {

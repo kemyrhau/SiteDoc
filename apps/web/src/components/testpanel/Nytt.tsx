@@ -132,7 +132,7 @@ export function NyttMarkering({ endringer, sti }: { endringer: Endring[]; sti: s
             data-etikett={t.etikett}
             aria-hidden="true"
             style={{
-              position: "fixed",
+              position: "absolute", // i OverPanel: et fixed-element klippes ikke av overflow (RETUR 2)
               top: r.top - luft,
               left: r.left - luft,
               width: r.width + luft * 2,

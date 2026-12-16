@@ -51,7 +51,9 @@ export function finnMarkert(m: MarkeringData, rot: ParentNode = document): Eleme
  * Klipper overlegg (klikk-markering og «Nytt»-rammer) til området over testpanelet (RETUR 1 2026-12-16: et
  * element bak panelet fikk rammen tegnet oppå panelet og dekket teksten og knappene). Fast rute fra toppen ned
  * til `--testpanel-h` med `overflow: hidden`: en ramme helt bak panelet vises ikke, en ramme delvis bak kappes,
- * og den kommer fram når siden scrolles. Elementet regnes fortsatt som funnet.
+ * og den kommer fram når siden scrolles. Elementet regnes fortsatt som funnet. Rammene inni er `position: absolute`
+ * (ruten starter i 0,0, så koordinatene er de samme som viewportens): et `fixed`-barn bruker viewporten som
+ * containing block og klippes ikke av `overflow` (Kontrollør RETUR 2, målt i Chromium).
  */
 export function OverPanel({ children }: { children: ReactNode }) {
   return (
@@ -136,7 +138,7 @@ export function Markering({ markering }: { markering: MarkeringData | null }) {
         data-testid="testpanel-markering"
         aria-hidden="true"
         style={{
-          position: "fixed",
+          position: "absolute", // i OverPanel: et fixed-element klippes ikke av overflow (RETUR 2)
           top: rekt.top - luft,
           left: rekt.left - luft,
           width: rekt.width + luft * 2,
