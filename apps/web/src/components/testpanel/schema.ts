@@ -70,10 +70,32 @@ export type Kontrollpunkt = z.infer<typeof kontrollpunktSchema>;
  * agenten skriver full adresse `http://localhost:3100/…`); panelet lenker bare til en sti i appen på samme
  * vert (`gjennomgangSti`), ellers vises punktet uten lenke — én dårlig url skal ikke tømme panelet.
  */
+/**
+ * Én resultatlinje i et punkt. Gammel form `{ tekst, ok }` (runde 60–68b) vises som før; ny form
+ * `{ forventet, fikk, ok }` vises som tabell Forventet | Fikk | ✓/✗ (Kenneth 2026-12-16: «jeg klarer ikke å
+ * lese lett forventet resultat»).
+ */
+export const resultatLinjeSchema = z.union([
+  z.object({ forventet: z.string().min(1), fikk: z.string().min(1), ok: z.boolean() }),
+  z.object({ tekst: z.string().min(1), ok: z.boolean() }),
+]);
+export type ResultatLinje = z.infer<typeof resultatLinjeSchema>;
+
+/**
+ * Det som er nytt på nå-siden (Kenneth 2026-12-16: «det jeg savner er at testen klarer å fremheve endringene
+ * i nå, det som er annerledes enn i før»). Markering (tekst eller selektor) + `etikett` som står i lappen
+ * «Nytt: <etikett>».
+ */
+export const endringSchema = z.union([
+  z.object({ tekst: z.string().min(1), etikett: z.string().min(1) }).strict(),
+  z.object({ selektor: z.string().min(1), etikett: z.string().min(1) }).strict(),
+]);
+export type Endring = z.infer<typeof endringSchema>;
+
 export const gjennomgangSchema = z.object({
   punkt: z.union([z.string().min(1), z.number().int().positive()]),
   hensikt: z.string().min(1),
-  resultat: z.array(z.object({ tekst: z.string().min(1), ok: z.boolean() })),
+  resultat: z.array(resultatLinjeSchema),
   testdata: z.string().optional(),
   url: z.string().optional(),
   /**
@@ -86,7 +108,23 @@ export const gjennomgangSchema = z.object({
    * Hva brukeren så før endringen og ser nå (Kenneth 2026-12-13: «ok, selve testpanelet er nå fungerende. men
    * ditt forslag, før og nå vil bli en forbedring»). Leses løst som `gjort`: feil form gir ingen linje.
    */
-  forNaa: z.object({ for: z.string().min(1), naa: z.string().min(1) }).optional().catch(undefined),
+  forNaa: z
+    .object({
+      for: z.string().min(1),
+      naa: z.string().min(1),
+      /**
+       * Samme side og filtre på før-versjonen (port 3101, Kenneth 2026-12-14: «jeg fikk ikke noe å
+       * sammenligne»). Leses løst: feil form gir ingen «Åpne før», linjen står (`forSti`).
+       */
+      forUrl: z.string().optional().catch(undefined),
+    })
+    .optional()
+    .catch(undefined),
+  /**
+   * Rammer «Nytt: <etikett>» rundt det som er nytt på punktets side (ordre 2026-12-16). Leses løst som `gjort`:
+   * feil form gir ingen rammer, ikke tomt panel.
+   */
+  endringer: z.array(endringSchema).optional().catch(undefined),
 });
 export type GjennomgangPunkt = z.infer<typeof gjennomgangSchema>;
 
@@ -271,6 +309,24 @@ export function gjennomgangSti(url: string | undefined, origin: string): string 
   if (u.origin !== origin) return null;
   const sti = `${u.pathname}${u.search}${u.hash}`;
   return startUrlSchema.safeParse(sti).success ? sti : null;
+}
+
+/**
+ * «Åpne før»: full adresse til før-versjonen (annen port, f.eks. `http://localhost:3101/…`). Bare http(s) på
+ * samme vertsnavn som panelet (lokaltest = localhost) godtas, så en rundefil ikke kan lenke ut av maskinen;
+ * ellers ingen lenke.
+ */
+export function forSti(url: string | undefined, hostname: string): string | null {
+  if (!url) return null;
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "http:" && u.protocol !== "https:") return null;
+  if (!hostname || u.hostname !== hostname) return null;
+  return u.href;
 }
 
 /** Punktets navn i merknaden og overskriften: teksten agenten ga, ellers nummeret. */

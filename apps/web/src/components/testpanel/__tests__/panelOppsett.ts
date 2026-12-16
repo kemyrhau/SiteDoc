@@ -39,3 +39,19 @@ export async function renderPanel(ui: ReactElement): Promise<RenderResult> {
     return r;
   });
 }
+
+/**
+ * Vindushøyde for testen (jsdom: 768 px). Panelet er maks 1/3 av vinduet (`panelTak`); testene som måler
+ * vekst under taket (sjekk-boks, feltrad, punkt) kjøres i et høyt vindu, så taket ikke slår inn.
+ * Taket selv er testet i `testpanel-hoyde.test.tsx`. Returnerer en funksjon som setter høyden tilbake.
+ */
+export function settVindushøyde(px: number): () => void {
+  const før = Object.getOwnPropertyDescriptor(window, "innerHeight");
+  Object.defineProperty(window, "innerHeight", { configurable: true, writable: true, value: px });
+  return () => {
+    if (før) Object.defineProperty(window, "innerHeight", før);
+  };
+}
+
+/** Høyt vindu (2000 px → tak 660 px) for vekstlogikken under taket. */
+export const HØYT_VINDU = 2000;

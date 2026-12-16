@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable i18next/no-literal-string -- utviklerverktøy som aldri bygges inn i prod (ordre 2026-11-27 pkt 5) */
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { Markering as MarkeringData } from "./schema";
 import { øversteVindu } from "./Vert";
 
@@ -44,6 +44,35 @@ export function finnMarkert(m: MarkeringData, rot: ParentNode = document): Eleme
           el.getAttribute("aria-label")?.trim() === mål ||
           (el instanceof HTMLInputElement && el.value.trim() === mål)),
     ) ?? null
+  );
+}
+
+/**
+ * Klipper overlegg (klikk-markering og «Nytt»-rammer) til området over testpanelet (RETUR 1 2026-12-16: et
+ * element bak panelet fikk rammen tegnet oppå panelet og dekket teksten og knappene). Fast rute fra toppen ned
+ * til `--testpanel-h` med `overflow: hidden`: en ramme helt bak panelet vises ikke, en ramme delvis bak kappes,
+ * og den kommer fram når siden scrolles. Elementet regnes fortsatt som funnet. Rammene inni er `position: absolute`
+ * (ruten starter i 0,0, så koordinatene er de samme som viewportens): et `fixed`-barn bruker viewporten som
+ * containing block og klippes ikke av `overflow` (Kontrollør RETUR 2, målt i Chromium).
+ */
+export function OverPanel({ children }: { children: ReactNode }) {
+  return (
+    <div
+      data-testid="testpanel-over-panel"
+      aria-hidden="true"
+      style={{
+        position: "fixed",
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: "var(--testpanel-h, 0px)",
+        overflow: "hidden",
+        pointerEvents: "none",
+        zIndex: 9998,
+      }}
+    >
+      {children}
+    </div>
   );
 }
 
@@ -104,11 +133,12 @@ export function Markering({ markering }: { markering: MarkeringData | null }) {
   return (
     <>
       <style>{"@keyframes testpanel-puls{0%,100%{box-shadow:0 0 0 0 rgba(245,158,11,.7)}50%{box-shadow:0 0 0 8px rgba(245,158,11,0)}}"}</style>
+      <OverPanel>
       <div
         data-testid="testpanel-markering"
         aria-hidden="true"
         style={{
-          position: "fixed",
+          position: "absolute", // i OverPanel: et fixed-element klippes ikke av overflow (RETUR 2)
           top: rekt.top - luft,
           left: rekt.left - luft,
           width: rekt.width + luft * 2,
@@ -120,6 +150,7 @@ export function Markering({ markering }: { markering: MarkeringData | null }) {
           animation: "testpanel-puls 1s ease-in-out 3",
         }}
       />
+      </OverPanel>
     </>
   );
 }

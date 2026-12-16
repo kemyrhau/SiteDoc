@@ -4,7 +4,15 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { gjennomgangSti, punktNavn, type GjennomgangPunkt, type Steg } from "./schema";
+import { NyttMarkering } from "./Nytt";
+import {
+  forSti,
+  gjennomgangSti,
+  punktNavn,
+  type GjennomgangPunkt,
+  type ResultatLinje,
+  type Steg,
+} from "./schema";
 
 /**
  * Gjennomgang (Kenneth 2026-12-13: «Er det en mulighet at agenten kjører gjennom testen selv. Og linker til
@@ -16,6 +24,7 @@ import { gjennomgangSti, punktNavn, type GjennomgangPunkt, type Steg } from "./s
  */
 
 export const ÅPNE_SIDEN = "Åpne siden ↗";
+export const ÅPNE_FØR = "Åpne før ↗";
 
 /** Plassen til et punkt i runden: steg-nr og indeks i stegets `gjennomgang[]`; `i: -1` = steg uten punkter. */
 export type Markør = { nr: number; i: number };
@@ -30,11 +39,59 @@ function Del({ tittel }: { tittel: string }) {
 }
 
 /**
+ * Forventet/Fikk som tabell (ordre 2026-12-16, Kenneth: «jeg klarer ikke å lese lett forventet resultat»). Brukes
+ * når minst én linje har ny form `{ forventet, fikk, ok }`. Vanlig, mørk tekst; ✗-rader røde. En linje i gammel
+ * form i samme punkt fyller Forventet og Fikk som én celle, så rekkefølgen står.
+ */
+function ResultatTabell({ linjer, str }: { linjer: ResultatLinje[]; str: string }) {
+  return (
+    <table data-testid="testpanel-gj-tabell" className={`mt-0.5 w-full border-collapse text-left ${str}`}>
+      <thead>
+        <tr className="text-xs font-semibold uppercase text-gray-500">
+          <th className="border-b border-gray-300 py-0.5 pr-3 font-semibold">Forventet</th>
+          <th className="border-b border-gray-300 py-0.5 pr-3 font-semibold">Fikk</th>
+          <th className="w-10 border-b border-gray-300 py-0.5 text-center font-semibold">✓/✗</th>
+        </tr>
+      </thead>
+      <tbody>
+        {linjer.map((l, i) => (
+          <tr
+            key={i}
+            data-testid="testpanel-gj-tabell-rad"
+            className={l.ok ? "text-gray-900" : "bg-red-50 font-semibold text-red-700"}
+          >
+            {"forventet" in l ? (
+              <>
+                <td className="break-words border-b border-gray-200 py-0.5 pr-3 align-top">{l.forventet}</td>
+                <td className="break-words border-b border-gray-200 py-0.5 pr-3 align-top">{l.fikk}</td>
+              </>
+            ) : (
+              <td colSpan={2} className="break-words border-b border-gray-200 py-0.5 pr-3 align-top">
+                {l.tekst}
+              </td>
+            )}
+            <td
+              className={`border-b border-gray-200 py-0.5 text-center align-top font-semibold ${
+                l.ok ? "text-green-600" : "text-red-600"
+              }`}
+              aria-label={l.ok ? "ok" : "avvik"}
+            >
+              {l.ok ? "✓" : "✗"}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/**
  * Ett punkt, likt i resymé og punktvisning (ordre 2026-12-13, Kenneth: «jeg ønsker testinformasjonen sammen
  * med lenken, slik at jeg kan lese hva agenten gjør og sjekke siden at den er visuelt bra»). Rekkefølge:
  * hensikt (sort) · «Før: … → Nå: …» (Kenneth 2026-12-13) · «Hva agenten gjorde» (nummerert) ·
  * «Forventet → Fikk» (ok blått med grønn ✓, avvik rødt med ✗, som «Sjekk nå») · testdata · «Åpne siden»
- * nederst. Lenken er grå mens agenten kjører i fanen, som «Åpne stegets startside». `stor` = punktvisningen
+ * nederst, med «Åpne før ↗» (før-versjonen, ny fane) ved siden av når `forNaa.forUrl` finnes. «Åpne siden» er
+ * grå mens agenten kjører i fanen, som «Åpne stegets startside». `stor` = punktvisningen
  * (samme størrelse som «Sjekk nå»), ellers resymé.
  */
 function PunktInnhold({
@@ -49,6 +106,7 @@ function PunktInnhold({
   const str = stor ? "text-base" : "text-sm";
   const gjort = (p.gjort ?? []).map((g) => g.trim()).filter((g) => g.length > 0);
   const sti = gjennomgangSti(p.url, origin());
+  const før = forSti(p.forNaa?.forUrl, typeof window === "undefined" ? "" : window.location.hostname);
   return (
     <>
       <div
@@ -78,11 +136,14 @@ function PunktInnhold({
       {p.resultat.length > 0 && (
         <div data-testid="testpanel-gj-forventet">
           <Del tittel="Forventet → Fikk" />
+          {p.resultat.some((r) => "forventet" in r) ? (
+            <ResultatTabell linjer={p.resultat} str={str} />
+          ) : (
           <ul
             data-testid="testpanel-gj-resultat"
             className={`flex flex-wrap gap-x-4 gap-y-0.5 font-semibold ${str}`}
           >
-            {p.resultat.map((r, i) => (
+            {p.resultat.map((r, i) => "tekst" in r && (
               <li
                 key={`${i}-${r.tekst}`}
                 className={`break-words ${r.ok ? "text-blue-700" : "text-red-600"}`}
@@ -97,6 +158,7 @@ function PunktInnhold({
               </li>
             ))}
           </ul>
+          )}
         </div>
       )}
       {p.testdata && (
@@ -104,9 +166,9 @@ function PunktInnhold({
           <span className="font-semibold">Testdata:</span> {p.testdata}
         </div>
       )}
-      {sti && (
-        <div className="mt-1">
-          {agentKjører ? (
+      {(sti || før) && (
+        <div className="mt-1 flex flex-wrap gap-2">
+          {!sti ? null : agentKjører ? (
             <span className="inline-block rounded border border-gray-300 px-2 py-0.5 text-xs text-gray-400">
               {ÅPNE_SIDEN}
             </span>
@@ -118,6 +180,18 @@ function PunktInnhold({
             >
               {ÅPNE_SIDEN}
             </Link>
+          )}
+          {før && (
+            // Egen fane: før-versjonen er en annen server (port 3101), og fanen med panelet skal stå.
+            <a
+              href={før}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="testpanel-gj-lenke-for"
+              className="inline-block rounded border border-gray-500 px-2 py-0.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+            >
+              {ÅPNE_FØR}
+            </a>
           )}
         </div>
       )}
@@ -242,11 +316,14 @@ export function PunktVisning({
   steg,
   i,
   agentKjører,
+  følg = true,
   målRef,
 }: {
   steg: Steg;
   i: number;
   agentKjører: boolean;
+  /** false = visningen er gjenopprettet etter omlasting: siden flyttes ikke før Kenneth klikker. */
+  følg?: boolean;
   /** Testpanel måler punktets innhold og lar panelet vokse med det (opp til halve vinduet). */
   målRef?: (el: HTMLDivElement | null) => void;
 }) {
@@ -254,10 +331,10 @@ export function PunktVisning({
   const router = useRouter();
   const sti = p ? gjennomgangSti(p.url, origin()) : null;
   useEffect(() => {
-    if (!sti || agentKjører) return;
+    if (!sti || agentKjører || !følg) return;
     const her = `${window.location.pathname}${window.location.search}${window.location.hash}`;
     if (her !== sti) router.push(sti);
-  }, [sti, agentKjører, router]);
+  }, [sti, agentKjører, følg, router]);
   if (!p) return null;
   const antall = steg.gjennomgang?.length ?? 0;
   const svar = steg.kenneth?.punkter?.find((m) => m.punkt === i + 1)?.merknad;
@@ -270,6 +347,7 @@ export function PunktVisning({
       <div className="text-xs font-semibold uppercase text-gray-500">
         Steg {steg.nr} — {steg.hvaTestes} · punkt {i + 1} av {antall}: {punktNavn(p, i)}
       </div>
+      {p.endringer && p.endringer.length > 0 && <NyttMarkering endringer={p.endringer} sti={sti} />}
       <PunktInnhold p={p} stor agentKjører={agentKjører} />
       {steg.kenneth && (
         <div data-testid="testpanel-gj-kommentar" className="text-sm italic text-gray-700">

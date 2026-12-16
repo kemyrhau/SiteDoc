@@ -46,7 +46,8 @@ describe("Markering", () => {
     side();
     const { rerender } = render(<Markering markering={{ tekst: "Lagre reise" }} />);
     const ramme = screen.getByTestId("testpanel-markering");
-    expect(ramme.style.position).toBe("fixed");
+    // absolute i klipperuten: fixed bruker viewporten og klippes ikke av overflow (Kontrollør RETUR 2).
+    expect(ramme.style.position).toBe("absolute");
     expect(ramme.style.pointerEvents).toBe("none");
     rerender(<Markering markering={null} />);
     expect(screen.queryByTestId("testpanel-markering")).toBeNull();
@@ -93,6 +94,21 @@ const postBodyer = (f: ReturnType<typeof vi.fn>) =>
     .map((k) => (k as unknown[])[1] as RequestInit | undefined)
     .filter((i) => i?.method === "POST")
     .map((i) => JSON.parse(i!.body as string) as unknown);
+
+describe("RETUR 1 2026-12-16 — klikk-markeringen klippes til området over panelet", () => {
+  it("rammen ligger i en fast rute fra toppen til --testpanel-h med overflow hidden, så den aldri dekker panelet", () => {
+    side();
+    render(<Markering markering={{ tekst: "Lagre reise" }} />);
+    const ramme = screen.getByTestId("testpanel-markering");
+    const klipp = screen.getByTestId("testpanel-over-panel");
+    expect(klipp.contains(ramme)).toBe(true);
+    expect(klipp.style.position).toBe("fixed");
+    expect(klipp.style.top).toBe("0px");
+    expect(klipp.style.bottom).toBe("var(--testpanel-h, 0px)");
+    expect(klipp.style.overflow).toBe("hidden");
+    expect(klipp.style.pointerEvents).toBe("none");
+  });
+});
 
 describe("Testpanel — RETUR 2", () => {
   it("viser agentNaa og tegner markeringen fra steget", async () => {

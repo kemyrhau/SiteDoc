@@ -59,8 +59,16 @@ export const FELT_GRUNN = 50;
 /** Et felt vokser med teksten opp til så mange px; deretter ruller feltet selv. */
 export const FELT_MAKS = 130;
 const HØYDE_MINIMERT = 32;
-/** Resymé i gjennomgang: panelet tar halve vinduet (minst `HØYDE_ÅPEN`) og ruller inni. */
-export const RESYME_ANDEL = 0.5;
+/**
+ * Åpent panel er maks 1/3 av vindushøyden (`33vh`); over det ruller innholdet under topplinja. Resymeet
+ * i gjennomgang fyller taket. Kenneth 2026-12-14: «Testvinduet tar for stor plass. … jeg kan ikke scrolle
+ * vinduet å se hva testen mener» (målt: ca. 45 % av høyden med halve vinduet som tak).
+ */
+export const PANEL_ANDEL = 0.33;
+/** Taket i px (samme som `33vh`, rundet ned). */
+export function panelTak(vindushøyde: number): number {
+  return Math.floor(vindushøyde * PANEL_ANDEL);
+}
 /** Luft over og under punktet i innholdsfeltet (p-3 = 12 px + 12 px). */
 const PUNKT_LUFT = 24;
 // 500 ms: agenten skriver `markering`, venter 2 s og klikker — markeringen skal stå synlig ≥ 1,5 s.
@@ -173,6 +181,42 @@ function lesKladd(nøkkel: string): Kladd {
   }
 }
 
+/**
+ * Visningen i fanen (POST 2026-12-16 (2), Kenneth: «jeg ser først #1, etterpå går jeg til vis før #2, gikk
+ * tilbake til #3(1) -> da var N1 endret til visning #3 uten at jeg ville det»). Rotårsak (målt i lokaltestens
+ * `.next/trace`): lokaltest fikk ny testpanel-kode 11:11:22; Fast Refresh godtar ikke testpanel-modulene
+ * («Markering.tsx is not accepted») og laster åpne faner helt på nytt (`client-full-reload` 11:11:33 og 11:11:42).
+ * Punktet og steget lå bare i React-tilstand, så panelet sto på resymeet etter omlastingen. Visningen lagres
+ * derfor pr. fane og runde i sessionStorage og leses inn igjen; en gjenopprettet visning flytter ikke siden.
+ */
+const VISNING_PREFIKS = "sitedoc-testpanel-visning:";
+type Visning = { markør: Markør | null; visNr: number | null };
+
+function lesVisning(rundeId: string): Visning {
+  try {
+    const rå = window.sessionStorage.getItem(`${VISNING_PREFIKS}${rundeId}`);
+    if (!rå) return { markør: null, visNr: null };
+    const v = JSON.parse(rå) as { markør?: unknown; visNr?: unknown };
+    const m = v.markør as { nr?: unknown; i?: unknown } | null | undefined;
+    const markør =
+      m && Number.isInteger(m.nr) && Number.isInteger(m.i) && (m.i as number) >= -1
+        ? { nr: m.nr as number, i: m.i as number }
+        : null;
+    const visNr = Number.isInteger(v.visNr) ? (v.visNr as number) : null;
+    return { markør, visNr };
+  } catch {
+    return { markør: null, visNr: null };
+  }
+}
+
+function skrivVisning(rundeId: string, v: Visning) {
+  try {
+    window.sessionStorage.setItem(`${VISNING_PREFIKS}${rundeId}`, JSON.stringify(v));
+  } catch {
+    // Lagring utilgjengelig — visningen virker, men overlever ikke omlasting.
+  }
+}
+
 function skrivKladd(nøkkel: string, k: Kladd) {
   try {
     const tom = k.vurdering === null && k.merknad === "" && k.forbedring === "" && Object.values(k.punkter).every((v) => v === "");
@@ -235,15 +279,32 @@ export function Testpanel() {
   // `null` = følg aktivt steg som før.
   const [visNr, setVisNr] = useState<number | null>(null);
   const rundeId = runde ? `${runde.runde}:${runde.hash}` : null;
-  useEffect(() => setVisNr(null), [rundeId]);
   const sortert = runde ? [...runde.steg].sort((a, b) => a.nr - b.nr) : [];
   const visteSteg = visNr === null ? null : (sortert.find((s) => s.nr === visNr && s.nr !== steg?.nr) ?? null);
 
   // Gjennomgang (Kenneth 2026-12-13, se Gjennomgang.tsx): agenten har kjørt runden og skrevet `gjennomgang[]`.
   // `markør` null = resymé; ellers punktet som vises. ‹ › og Neste flytter markøren punkt for punkt.
   const gj = erGjennomgang(runde);
-  const [markør, setMarkør] = useState<Markør | null>(null);
-  useEffect(() => setMarkør(null), [rundeId]);
+  const [markør, setMarkørRå] = useState<Markør | null>(null);
+  // Klikk flytter siden med punktet («siden følger punktet»); en gjenopprettet visning gjør det ikke.
+  const [følg, setFølg] = useState(false);
+  const setMarkør = useCallback((m: Markør | null) => {
+    setFølg(true);
+    setMarkørRå(m);
+  }, []);
+  // Ny runde: les visningen fanen hadde (tom for en ny runde). Skriv først når den er lest, ellers
+  // overskrives den lagrede visningen med den forrige rundens i samme flush.
+  const [lestFor, setLestFor] = useState<string | null>(null);
+  useEffect(() => {
+    const v = rundeId ? lesVisning(rundeId) : { markør: null, visNr: null };
+    setMarkørRå(v.markør);
+    setVisNr(v.visNr);
+    setFølg(false);
+    setLestFor(rundeId);
+  }, [rundeId]);
+  useEffect(() => {
+    if (rundeId && lestFor === rundeId) skrivVisning(rundeId, { markør, visNr });
+  }, [rundeId, lestFor, markør, visNr]);
   // Et steg uten punkter (agenten skrev ingen `gjennomgang[]`) får én plass med `i: -1` = vanlig stegvisning,
   // så det kan vurderes og lagres som i dag (Kontrollør RETUR 1 V1: ellers stopper runden på det steget).
   const alle: Markør[] = gj
@@ -322,7 +383,7 @@ export function Testpanel() {
       const plass = beholder.clientHeight - PUNKT_LUFT - punktTilleggRef.current;
       const t = plass > 0 ? Math.max(0, punktEl.offsetHeight - plass) : 0;
       // Lagre det panelet faktisk får (taket), ellers trekkes for mye fra ved neste måling.
-      const tak = Math.max(0, Math.round(window.innerHeight * RESYME_ANDEL) - HØYDE_ÅPEN);
+      const tak = Math.max(0, panelTak(window.innerHeight) - HØYDE_ÅPEN);
       punktTilleggRef.current = Math.min(t, tak);
       setPunktTillegg(punktTilleggRef.current);
     };
@@ -332,10 +393,17 @@ export function Testpanel() {
     ro.observe(punktEl);
     return () => ro.disconnect();
   }, [punktEl]);
-  const tak =
-    typeof window !== "undefined"
-      ? Math.max(HØYDE_ÅPEN, Math.round(window.innerHeight * RESYME_ANDEL))
-      : HØYDE_ÅPEN;
+  // Taket følger vindushøyden (også når vinduet endres).
+  const [vindushøyde, setVindushøyde] = useState(() =>
+    typeof window !== "undefined" ? window.innerHeight : 0,
+  );
+  useEffect(() => {
+    const mål = () => setVindushøyde(window.innerHeight);
+    mål();
+    window.addEventListener("resize", mål);
+    return () => window.removeEventListener("resize", mål);
+  }, []);
+  const tak = panelTak(vindushøyde);
   const grunnhøyde =
     gj && !gjPunkt && !gjSteg
       ? tak
@@ -345,7 +413,7 @@ export function Testpanel() {
   const høyde =
     minimert || fremmed
       ? HØYDE_MINIMERT
-      : grunnhøyde + (sjekk ? sjekkTillegg : 0) + (feltRad ? HØYDE_FELT + feltVekst : 0);
+      : Math.min(tak, grunnhøyde + (sjekk ? sjekkTillegg : 0) + (feltRad ? HØYDE_FELT + feltVekst : 0));
   useEffect(() => {
     const html = document.documentElement;
     html.setAttribute("data-testpanel", "");
@@ -544,7 +612,7 @@ export function Testpanel() {
         ref={setPanelEl}
         data-testid="testpanel"
         className="fixed inset-x-0 bottom-0 z-[9999] flex flex-col border-t-2 border-amber-500 bg-white text-sm text-gray-900 shadow-[0_-2px_8px_rgba(0,0,0,0.12)]"
-        style={{ height: høyde }}
+        style={{ height: høyde, maxHeight: "33vh" }}
       >
         <style>{BUNNMARG_CSS}</style>
         <Markering
@@ -715,7 +783,10 @@ export function Testpanel() {
           </button>
         </div>
 
-        {!minimert && sjekk && (
+        {/* Under topplinja: ett rulleområde (sjekk, feltrad, innhold). Topplinja står fast. */}
+        {!minimert && (
+        <div data-testid="testpanel-innhold" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        {sjekk && (
           <div
             ref={setSjekkEl}
             data-testid="testpanel-sjekk"
@@ -743,7 +814,7 @@ export function Testpanel() {
         )}
 
         {/* Feltraden: full panelbredde, under hverandre, to linjer hver (Kenneth 2026-12-11: «bredere istedenfor høyere»). */}
-        {!minimert && feltRad && (
+        {feltRad && (
           <div data-testid="testpanel-felt" className="flex shrink-0 flex-col gap-2 px-3 pt-2">
             <textarea
               ref={merknadRef}
@@ -774,8 +845,7 @@ export function Testpanel() {
           </div>
         )}
 
-        {!minimert && (
-          <div className="flex min-h-0 flex-1 gap-4 overflow-y-auto p-3">
+          <div className="flex shrink-0 grow gap-4 p-3">
             {!runde ? (
               <p className="text-gray-500">Venter på at agenten legger en runde i aktiv.json …</p>
             ) : gjSteg && gjSteg.nr !== steg?.nr ? (
@@ -787,9 +857,10 @@ export function Testpanel() {
                     steg={markørSteg}
                     i={gjPunkt.i}
                     agentKjører={agentKjører}
+                    følg={følg}
                     målRef={setPunktEl}
                   />
-                  <div className="flex w-80 shrink-0 flex-col gap-2">
+                  <div data-testid="testpanel-knapper" className="sticky top-0 flex w-80 shrink-0 flex-col gap-2 self-start">
                     {gjAktiv ? (
                       <>
                         <VurderingKnapper vurdering={vurdering} låst={låst} onVelg={setVurdering} />
@@ -829,7 +900,7 @@ export function Testpanel() {
                     agentKjører={agentKjører}
                     onVelg={setMarkør}
                   />
-                  <div className="flex w-48 shrink-0 flex-col gap-2">
+                  <div data-testid="testpanel-knapper" className="sticky top-0 flex w-48 shrink-0 flex-col gap-2 self-start">
                     <button
                       type="button"
                       disabled={alle.length === 0}
@@ -936,7 +1007,7 @@ export function Testpanel() {
                   </div>
                 </div>
 
-                <div className="flex w-80 shrink-0 flex-col gap-2">
+                <div data-testid="testpanel-knapper" className="sticky top-0 flex w-80 shrink-0 flex-col gap-2 self-start">
                   <VurderingKnapper vurdering={vurdering} låst={låst} onVelg={setVurdering} />
                   <ForbedringRad
                     kan={kanLagreForbedring}
@@ -955,6 +1026,7 @@ export function Testpanel() {
               </>
             )}
           </div>
+        </div>
         )}
       </div>
     </>,
@@ -1146,7 +1218,7 @@ function StegVisning({ steg, tilbakeTekst, onTilbake }: { steg: Steg; tilbakeTek
           </div>
         )}
       </div>
-      <div className="flex w-80 shrink-0 flex-col gap-2">
+      <div data-testid="testpanel-knapper" className="sticky top-0 flex w-80 shrink-0 flex-col gap-2 self-start">
         <div className="text-xs font-semibold uppercase text-gray-500">Ditt svar</div>
         {svar ? (
           <div data-testid="testpanel-bla-svar" className="flex flex-col gap-1">
