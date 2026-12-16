@@ -90,6 +90,8 @@ interface Props {
   oppsett?: FakturaOppsett;
   /** «Linjer»: dagssum under dager med flere linjer (Kenneth 2026-12-16). Utelatt = på. */
   dagssum?: boolean;
+  /** Kundens postform: `false` = uten «Fra–til» (Kenneth 2026-12-16). Utelatt = med. */
+  fraTil?: boolean;
 }
 
 export function TimerRapportDetaljer({
@@ -104,6 +106,7 @@ export function TimerRapportDetaljer({
   ansattSomNummer = false,
   oppsett: malOppsett = "poster",
   dagssum,
+  fraTil,
 }: Props) {
   const { t, i18n } = useTranslation();
   const oppsett = useTabelloppsett({ liste: "timer-rapport-detaljer", standardKolonner: TOM_SETT, kanoniskRekkefolge: [] });
@@ -136,7 +139,7 @@ export function TimerRapportDetaljer({
     if (ekstern) {
       // Kunden: fakturagrunnlagets oppsett (gruppert pr. prosjekt, faste kolonner).
       const g = byggFakturaPoster(kilde, { radTyper: valgteRadTyper });
-      const tb = byggPosterTabell(g, fakturaPosterKolonner(g), {
+      const tb = byggPosterTabell(g, fakturaPosterKolonner(g, { fraTil }), {
         maskinAlltid: false,
         ansattTekst: ansattSomNummer ? (p) => t("firma.timer.rapport.faktura.arbeider", { n: String(p.ansattNummer) }) : undefined,
         sumTekst: posterSumTekst(t),
@@ -149,7 +152,7 @@ export function TimerRapportDetaljer({
       detaljKoler: losTimerKolonner(rader, "intern", valgteKolonner),
       kategoriSum: null,
     };
-  }, [detalj, valgteRadTyper, ekstern, linjer, mottaker, gruppering, valgteKolonner, ansattSomNummer, dagssum, i18n.language, t]);
+  }, [detalj, valgteRadTyper, ekstern, linjer, mottaker, gruppering, valgteKolonner, ansattSomNummer, dagssum, fraTil, i18n.language, t]);
 
   const kolonneFor = useMemo(() => new Map(tabell.kolonner.map((k, i) => [k.id, { k, i }])), [tabell]);
   // Kolonne-id-ene er TimerTabellKolKey der de finnes i den delte lista; lønnsart/tillegg/utlegg er egne.

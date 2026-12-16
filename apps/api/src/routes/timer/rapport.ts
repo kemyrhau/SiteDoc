@@ -990,6 +990,8 @@ export const rapportRouter = router({
           .optional(),
         /** «Linjer»: dagssum under dager med flere linjer. Utelatt = på (`dagssumPaa`). */
         dagssum: z.boolean().optional(),
+        /** Kundens postform: `false` = uten «Fra–til» (Kenneth 2026-12-16). Utelatt = med. */
+        fraTil: z.boolean().optional(),
         // Rå topptekst-linjer med flettefelt {firma}/{periode}/{prosjekt} — flettes
         // server-side fra rapportfilteret (én sannhet). Tom/utelatt → standard firmatopp.
         topptekstLinjer: z.array(z.string()).optional(),
@@ -1123,6 +1125,7 @@ export const rapportRouter = router({
             prosjektFilter,
             topptekstLinjer,
             ansattSomNummer: input.ansattVisning === "nummer",
+            fraTil: input.fraTil,
             lonnsarter: g.lonnsarter,
             tillegg: g.tillegg,
             harUtlegg: g.harUtlegg,

@@ -375,14 +375,14 @@ Kenneth 2026-11-28 «Ja, begge». `foreslaDelOppFordeling` (maskin/vare forholds
 
 ### Fakturagrunnlag «Poster» (`fakturaPoster.ts`, B127/B128, 🟡 `feat/fakturagrunnlag-oppsett`)
 
-`byggFakturaPoster(kilde, { radTyper })` → `FakturaGrunnlag`: én post pr. ansatt, dag, prosjekt og jobb (`kortId`; uten `kortId` egen post), maskiner som underlinjer, «Dette faktureres», sum pr. prosjekt og fast «Arbeider n» pr. ansatt. `brukerFakturaPoster(cfg)` = mottaker «ekstern». **Del (b)** (🟡 `feat/rapport-detaljer-poster-b`): posten bærer også `status`/`statusFordeling` (laveste først, `statusRang`), `ansattnr`, `byggeplass` og de tre prosjektnumrene. Maskinlinjen bærer `status`. `opts.gruppering` gir `grupper` (prosjekt/ansatt/ingen, med `ikkeAttestertTimer`). `FAKTURA_OPPSETT` / `FAKTURA_OPPSETT_BYGGET` (`poster` og `linjer` bygget). PDF (`@sitedoc/pdf` `byggFakturagrunnlagHtml`) og Excel (web `eksporterFakturaXlsx`) leser strukturen herfra. Fasit: `fakturaPoster.test.ts`. Detaljer: `docs/claude/timer.md` § Fakturagrunnlag «Poster».
+`byggFakturaPoster(kilde, { radTyper })` → `FakturaGrunnlag`: én post pr. ansatt, dag, prosjekt og jobb (`kortId`; uten `kortId` egen post), maskiner som underlinjer, «Dette faktureres», sum pr. prosjekt og fast «Arbeider n» pr. ansatt. `brukerFakturaPoster(cfg)` = mottaker «ekstern». Postens fra–til tar med reisen, som timene (`utvidDagTid`/`nyDagTid`/`DagTid`: tidligste start, seneste slutt, over midnatt = til + 24 t; Kenneth 2026-12-16). **Del (b)** (🟡 `feat/rapport-detaljer-poster-b`): posten bærer også `status`/`statusFordeling` (laveste først, `statusRang`), `ansattnr`, `byggeplass` og de tre prosjektnumrene. Maskinlinjen bærer `status`. `opts.gruppering` gir `grupper` (prosjekt/ansatt/ingen, med `ikkeAttestertTimer`). `FAKTURA_OPPSETT` / `FAKTURA_OPPSETT_BYGGET` (`poster` og `linjer` bygget). PDF (`@sitedoc/pdf` `byggFakturagrunnlagHtml`) og Excel (web `eksporterFakturaXlsx`) leser strukturen herfra. Fasit: `fakturaPoster.test.ts`. Detaljer: `docs/claude/timer.md` § Fakturagrunnlag «Poster».
 
 ### Rapportens Poster (`posterTabell.ts`, del (b), 🟡 `feat/rapport-detaljer-poster-b`)
 
 | Funksjon | Hva |
 |----------|-----|
 | `posterKolonner(detaljKoler)` | Malens Detaljer-kolonner → Poster. Tekst- og nummerkolonnene beholdes. `aktivitet` → `aktivitetMaskin` (står alltid). Timer/Lønnsart/Type m.fl. blir `"tall"`, som står der «Timer» står, ellers der Lønnsart/Type står, ellers sist. `POSTER_UTEN_EGEN_KOLONNE` faller bort |
-| `fakturaPosterKolonner(g)` | Kundens faste kolonner (som arket «Fakturagrunnlag») |
+| `fakturaPosterKolonner(g, { fraTil? })` | Kundens faste kolonner (som arket «Fakturagrunnlag»); `fraTil: false` tar «Fra–til» bort (bryteren, Kenneth 2026-12-16) |
 | `byggPosterTabell(g, koler, {maskinAlltid, ansattTekst?, sumTekst})` | Rader `gruppe`/`post`/`under`/`sum`/`total` med celler i kolonnerekkefølgen. Underlinjen har `egetMerke` når statusen skiller seg fra postens |
 | `internPosterTabell(kilde, {radTyper, gruppering, valgteKolonner, sumTekst})` | Intern mottaker. Skjerm, intern Excel og api-PDF kaller denne |
 | `posterRekkefolgeTilValg(valgte, ny)` | Flytting i hodet → malens valg. Kolonnene uten Poster-kolonne står urørt |
@@ -400,7 +400,7 @@ Fasit: `posterTabell.test.ts`.
 | `kategoriSumRader(ks)` | «Sum pr. kategori»: lønnsart/maskin i timer, tillegg i antall, utlegg i kr |
 | `linjerRekkefolgeTilValg(valgte, ny)` | Flytting i hodet → malens valg |
 | `brukerLinjer(cfg)` (`fakturaPoster.ts`) | `oppsett === "linjer"`, begge mottakere. `brukerFakturaPoster` er da `false` |
-| `dagssumTekst` (opsjon) / `dagssumDato` / `dagssumPaa` | Dagssum (Kenneth 2026-12-16): sumlinje `{ art: "sum", dag: true }` rett under dagens linjer når en arbeider har flere enn én linje samme dag (sammenhengende i gruppen) og minst én av dem er en timelinje. Uten `dagssumTekst` ingen sumlinje. `dagssumDato` gir «dd.mm»; `dagssumPaa(undefined)` = på |
+| `dagssumTekst` (opsjon) / `dagssumDato` / `dagssumPaa` | Dagssum (Kenneth 2026-12-16): sumlinje `{ art: "sum", dag: true }` rett under dagens linjer når en arbeider har flere enn én linje samme dag (sammenhengende i gruppen) og minst én av dem er en timelinje. Uten `dagssumTekst` ingen sumlinje. `dagssumDato` gir «dd.mm»; `dagssumPaa(undefined)` = på. Sumlinjen har dagens første start og siste slutt i Fra/Til-cellene, reise med (`utvidDagTid`, POST 2026-12-16 (5)) |
 | `reiseAvIValg(valgte)` / `REISE_AV_BRYTER` / `LINJER_REISE_GRUPPE` / `REISE_OVER_TERSKEL_VED_REISE_AV` | Runde 65: «Reise» ikke valgt (eksplisitt valg) → reisegruppen ut av linjene, reise under terskel (`erArbeidstidReise`) slås inn i timelinjen med samme lønnsart i samme jobb (timer summert, fra–til over begge, laveste status; summer av kildene). Over terskel: `egenLinje` (kan snus til `skjul`) |
 
 Fasit: `linjerTabell.test.ts`.

@@ -64,6 +64,16 @@ describe("Fakturagrunnlag «Poster» — PDF", () => {
     expect(maskin!.getAttribute("data-linje")).toBe("maskin");
   });
 
+  it("🔴 fraTil: false (bryteren i «Velg parameter», Kenneth 2026-12-16) tar «Fra–til» bort fra hode, post og underlinje", () => {
+    const d = doc(byggFakturagrunnlagHtml(data({ fraTil: false }), T));
+    expect(Array.from(d.querySelectorAll("table:not(.oversikt) thead th")).map((h) => h.textContent)).not.toContain("Fra–til");
+    const [mannskap, maskin] = Array.from(d.querySelectorAll("tbody.post")[0]!.querySelectorAll("tr"));
+    expect(celler(mannskap!)).toEqual(["2026-12-04", "Kenneth Myrhaug", "Graving", "7,50", "2,00", "", "1,00"]);
+    expect(celler(maskin!)).toEqual(["", "", "Volvo EC220E", "", "", "8,00", ""]);
+    const sub = d.querySelector("tr.sub")!;
+    expect(sub.querySelector("td")!.getAttribute("colspan")).toBe("3");
+  });
+
   it("🔴 skillelinja står under posten, ikke mellom mannskap og maskin", () => {
     const html = byggFakturagrunnlagHtml(data(), T);
     expect(html).toContain("tbody.post tr:last-child td { border-bottom: 1px solid #d1d5db; }");

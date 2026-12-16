@@ -43,6 +43,8 @@ export type FakturaPdfData = {
   topptekstLinjer: string[];
   /** B128: «Arbeider 1, 2 …» i stedet for navn. */
   ansattSomNummer: boolean;
+  /** `false`: kolonnen «Fra–til» tas bort (bryteren i «Velg parameter», Kenneth 2026-12-16). Utelatt = med. */
+  fraTil?: boolean;
   lonnsarter: string[];
   tillegg: string[];
   harUtlegg: boolean;
@@ -143,12 +145,13 @@ function harBeskrivelse(d: FakturaPdfData): boolean {
 function jobberTabell(d: FakturaPdfData, t: FakturaPdfTekster): string {
   const medUnder = harUnderprosjekt(d);
   const medBeskr = harBeskrivelse(d);
+  const medFraTil = d.fraTil !== false;
   const head = [
     `<th>${esc(t.kolDato)}</th>`,
     `<th>${esc(t.kolAnsatt)}</th>`,
     ...(medUnder ? [`<th>${esc(t.kolUnderprosjekt)}</th>`] : []),
     `<th>${esc(t.kolAktivitetMaskin)}</th>`,
-    `<th>${esc(t.kolFraTil)}</th>`,
+    ...(medFraTil ? [`<th>${esc(t.kolFraTil)}</th>`] : []),
     ...d.lonnsarter.map((l) => `<th class="num">${esc(l)}</th>`),
     ...(d.harMaskin ? [`<th class="num">${esc(t.kolMaskintimer)}</th>`] : []),
     ...d.tillegg.map((g) => `<th class="num">${esc(g)}</th>`),
@@ -171,9 +174,9 @@ function jobberTabell(d: FakturaPdfData, t: FakturaPdfTekster): string {
       const linjer: string[] = [];
       const fraTil = p.fraTid && p.tilTid ? `${p.fraTid}–${p.tilTid}` : "";
       const forste = (aktivitet: string, celler: string[]) =>
-        `<tr data-linje="post"><td class="kort">${esc(p.dato)}</td><td>${esc(ansattTekst(p, d, t))}</td>${medUnder ? `<td>${esc(p.underprosjekt ?? "")}</td>` : ""}<td>${aktivitet}</td><td class="kort">${esc(fraTil)}</td>${celler.join("")}${medBeskr ? `<td>${esc(p.beskrivelse ?? "")}</td>` : ""}</tr>`;
+        `<tr data-linje="post"><td class="kort">${esc(p.dato)}</td><td>${esc(ansattTekst(p, d, t))}</td>${medUnder ? `<td>${esc(p.underprosjekt ?? "")}</td>` : ""}<td>${aktivitet}</td>${medFraTil ? `<td class="kort">${esc(fraTil)}</td>` : ""}${celler.join("")}${medBeskr ? `<td>${esc(p.beskrivelse ?? "")}</td>` : ""}</tr>`;
       const under = (navn: string, timer: number) =>
-        `<tr class="under" data-linje="maskin"><td></td><td></td>${medUnder ? "<td></td>" : ""}<td class="akt">${esc(navn)}</td><td></td>${tallCeller({}, timer, {}, null).join("")}${medBeskr ? "<td></td>" : ""}</tr>`;
+        `<tr class="under" data-linje="maskin"><td></td><td></td>${medUnder ? "<td></td>" : ""}<td class="akt">${esc(navn)}</td>${medFraTil ? "<td></td>" : ""}${tallCeller({}, timer, {}, null).join("")}${medBeskr ? "<td></td>" : ""}</tr>`;
       if (harMannskap) {
         linjer.push(forste(esc(p.aktivitet ?? ""), tallCeller(p.timer, null, p.tillegg, p.utlegg)));
         for (const m of p.maskiner) linjer.push(under(m.navn, m.timer));

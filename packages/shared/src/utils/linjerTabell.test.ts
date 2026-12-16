@@ -463,6 +463,28 @@ describe("Dagssum (Kenneth 2026-12-16: «jeg savner dagens sum når det er flere
     expect([kol(tb, "timer"), kol(tb, "antall"), kol(tb, "belop")].map((k) => d.celler[k])).toEqual([7.49, 1, 120]);
   });
 
+  it("🔴 sumlinjen viser dagens Fra/Til med reisen (Kenneth 2026-12-16 «ta med reisen i sum timer linjen»)", () => {
+    const tb = bygg(ola0612, { dagssumTekst, valgteKolonner: [...KOL, "tilTid"] });
+    const d = dagsummer(tb)[0]!;
+    expect([d.celler[kol(tb, "fraTid")], d.celler[kol(tb, "tilTid")]]).toEqual(["06:55", "14:25"]);
+  });
+
+  it("🔴 Fra/Til på sumlinjen: linje over midnatt slutter senest; Fra/Til ikke valgt gir ingen celle", () => {
+    const natt: DetaljEksportKilde = {
+      ...tom,
+      timerader: [
+        timerad({ id: "a", dato: "2026-12-06", fraTid: "18:00", tilTid: "22:00", timer: 4 }),
+        timerad({ id: "b", dato: "2026-12-06", fraTid: "22:00", tilTid: "02:00", timer: 4 }),
+      ],
+    };
+    const tb = bygg(natt, { dagssumTekst, valgteKolonner: [...KOL, "tilTid"] });
+    const d = dagsummer(tb)[0]!;
+    expect([d.celler[kol(tb, "fraTid")], d.celler[kol(tb, "tilTid")]]).toEqual(["18:00", "02:00"]);
+    const uten = bygg(ola0612, { dagssumTekst, valgteKolonner: KOL.filter((k) => k !== "fraTid") });
+    expect(kol(uten, "fraTid")).toBe(-1);
+    expect(dagsummer(uten)[0]!.celler.filter((c) => typeof c === "string")).toEqual(["Sum 06.12: 7.49 t"]);
+  });
+
   it("🔴 én linje samme dag gir ingen sumlinje", () => {
     const kilde: DetaljEksportKilde = { ...tom, timerader: [timerad({ dato: "2026-12-06" })] };
     expect(dagsummer(bygg(kilde, { dagssumTekst }))).toEqual([]);

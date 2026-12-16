@@ -947,14 +947,20 @@ export type FakturaArkRad = { celler: Array<string | number | null>; nivaa: 0 | 
  * Arket «Fakturagrunnlag» som rader (ren funksjon, testbar uten exceljs). Kolonnen «Post» står på hver rad;
  * underlinjen har tom dato, ansatt og prosjekt. Bare kolonner som finnes i perioden er med.
  */
-export function fakturaArk(g: FakturaGrunnlag, t: OversettFn, ansattSomNummer: boolean): { overskrift: string[]; rader: FakturaArkRad[] } {
+export function fakturaArk(
+  g: FakturaGrunnlag,
+  t: OversettFn,
+  ansattSomNummer: boolean,
+  /** `false`: uten «Fra–til» (bryteren i «Velg parameter», Kenneth 2026-12-16). */
+  fraTil = true,
+): { overskrift: string[]; rader: FakturaArkRad[] } {
   const k = (n: string) => t(`firma.timer.rapport.faktura.${n}`);
   const medUnder = g.prosjekter.some((p) => p.poster.some((x) => x.underprosjekt));
   const medBeskr = g.prosjekter.some((p) => p.poster.some((x) => x.beskrivelse));
   const overskrift = [
     k("kolPost"), k("kolDato"), k("kolAnsatt"), k("kolProsjekt"),
     ...(medUnder ? [k("kolUnderprosjekt")] : []),
-    k("kolAktivitetMaskin"), k("kolFraTil"),
+    k("kolAktivitetMaskin"), ...(fraTil ? [k("kolFraTil")] : []),
     ...g.lonnsarter,
     ...(g.harMaskin ? [k("kolMaskintimer")] : []),
     ...g.tillegg,
@@ -971,15 +977,15 @@ export function fakturaArk(g: FakturaGrunnlag, t: OversettFn, ansattSomNummer: b
   for (const pr of g.prosjekter) {
     for (const p of pr.poster) {
       const ansatt = ansattSomNummer ? t("firma.timer.rapport.faktura.arbeider", { n: String(p.ansattNummer) }) : p.ansattNavn;
-      const fraTil = p.fraTid && p.tilTid ? `${p.fraTid}–${p.tilTid}` : "";
+      const tid = fraTil ? [p.fraTid && p.tilTid ? `${p.fraTid}–${p.tilTid}` : ""] : [];
       const harMannskap = Object.keys(p.timer).length > 0 || Object.keys(p.tillegg).length > 0 || p.utlegg !== null;
       const linjer: FakturaArkRad[] = [];
       const forste = (betegnelse: string, tall: Array<number | null>) => ({
-        celler: [p.nr, p.dato, ansatt, pr.prosjekt, ...(medUnder ? [p.underprosjekt ?? ""] : []), betegnelse, fraTil, ...tall, ...(medBeskr ? [p.beskrivelse ?? ""] : [])],
+        celler: [p.nr, p.dato, ansatt, pr.prosjekt, ...(medUnder ? [p.underprosjekt ?? ""] : []), betegnelse, ...tid, ...tall, ...(medBeskr ? [p.beskrivelse ?? ""] : [])],
         nivaa: 0 as const, sistIPost: false, sum: false,
       });
       const under = (navn: string, timer: number) => ({
-        celler: [p.nr, "", "", "", ...(medUnder ? [""] : []), navn, "", ...tallene({}, timer, {}, null), ...(medBeskr ? [""] : [])],
+        celler: [p.nr, "", "", "", ...(medUnder ? [""] : []), navn, ...(fraTil ? [""] : []), ...tallene({}, timer, {}, null), ...(medBeskr ? [""] : [])],
         nivaa: 1 as const, sistIPost: false, sum: false,
       });
       if (harMannskap) {
@@ -994,7 +1000,7 @@ export function fakturaArk(g: FakturaGrunnlag, t: OversettFn, ansattSomNummer: b
       rader.push(...linjer);
     }
     rader.push({
-      celler: ["", "", "", `${k("sum")} ${pr.prosjekt}`, ...(medUnder ? [""] : []), "", "", ...tallene(pr.sum.timer, pr.sum.maskintimer || null, pr.sum.tillegg, pr.sum.utlegg || null), ...(medBeskr ? [""] : [])],
+      celler: ["", "", "", `${k("sum")} ${pr.prosjekt}`, ...(medUnder ? [""] : []), "", ...(fraTil ? [""] : []), ...tallene(pr.sum.timer, pr.sum.maskintimer || null, pr.sum.tillegg, pr.sum.utlegg || null), ...(medBeskr ? [""] : [])],
       nivaa: 0, sistIPost: true, sum: true,
     });
   }
@@ -1019,6 +1025,8 @@ export async function eksporterFakturaXlsx(
     oppsett?: FakturaOppsett;
     dagssum?: boolean;
     sprak?: string | null;
+    /** Kundens postform: `false` = uten «Fra–til». Utelatt = med. */
+    fraTil?: boolean;
   },
 ): Promise<void> {
   const ExcelJSModule = await import("exceljs");
@@ -1042,7 +1050,7 @@ export async function eksporterFakturaXlsx(
           }),
           t,
         )
-      : fakturaArk(g, t, opts.ansattSomNummer);
+      : fakturaArk(g, t, opts.ansattSomNummer, opts.fraTil !== false);
   const ws = wb.addWorksheet(t("firma.timer.rapport.faktura.ark"), {
     properties: { outlineProperties: { summaryBelow: false, summaryRight: false } },
   });

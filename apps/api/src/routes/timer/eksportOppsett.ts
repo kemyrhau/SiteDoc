@@ -80,6 +80,8 @@ export const configSchema = z.object({
   oppsett: z.enum(FAKTURA_OPPSETT).optional(),
   // «Linjer»: dagssum (Kenneth 2026-12-16). JSONB → ingen migrering; utelatt = på.
   dagssum: z.boolean().optional(),
+  // Kundens postform: «Fra–til» av/på (Kenneth 2026-12-16). Utelatt = på, så lagrede maler er som før.
+  fraTil: z.boolean().optional(),
   ansattVisning: z.enum(["navn", "nummer"]).optional(),
 });
 

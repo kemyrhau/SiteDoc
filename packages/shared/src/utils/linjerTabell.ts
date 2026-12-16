@@ -21,7 +21,7 @@ import {
   type Gruppering,
   type TimerKolKey,
 } from "./timerDetaljRader";
-import { byggFakturaPoster, statusRang, type FakturaGrunnlag } from "./fakturaPoster";
+import { byggFakturaPoster, nyDagTid, statusRang, utvidDagTid, type DagTid, type FakturaGrunnlag } from "./fakturaPoster";
 import { erArbeidstidReise } from "./arbeidstidReise";
 import { posterRekkefolgeTilValg, type PosterCelle, type PosterKolonne, type PosterRad, type PosterTabell } from "./posterTabell";
 import { TIMER_KOL_KEYS } from "./timerDetaljRader";
@@ -243,10 +243,15 @@ export function byggLinjerTabell(
   };
   // Dagssum: linjene til samme arbeider og dato som står etter hverandre.
   // Uten timelinjer (bare tillegg og utlegg) ingen sumlinje (Kenneth 2026-12-16: «ok»).
-  let dag: { nokkel: string; dato: string; linjer: number; harTimer: boolean; sum: Sum } | null = null;
+  // Fra/Til på sumlinjen (Kenneth 2026-12-16): første start og siste slutt for linjene som vises, reise med.
+  let dag: { nokkel: string; dato: string; linjer: number; harTimer: boolean; sum: Sum; tid: DagTid } | null = null;
+  const fraKol = koler.indexOf("fraTid");
+  const tilKol = koler.indexOf("tilTid");
   const lukkDag = () => {
     if (dag && dag.linjer > 1 && dag.harTimer && opts.dagssumTekst) {
       const celler = sumCeller(opts.dagssumTekst(dag.dato, rund(dag.sum.tall.get("timer") ?? 0)), dag.sum);
+      if (fraKol > 0 && dag.tid.fra) celler[fraKol] = dag.tid.fra;
+      if (tilKol > 0 && dag.tid.til) celler[tilKol] = dag.tid.til;
       rader.push({ art: "sum", navn: dag.dato, celler, ikkeAttestertTimer: 0, dag: true });
     }
     dag = null;
@@ -264,9 +269,10 @@ export function byggLinjerTabell(
     nr += 1;
     const linjer = j.blokker.flatMap((b) => b.rader);
     const forsteStatus = linjer[0]!.status;
-    dag ??= { nokkel: dagNokkel, dato: j.forste.dato, linjer: 0, harTimer: false, sum: nySum() };
+    dag ??= { nokkel: dagNokkel, dato: j.forste.dato, linjer: 0, harTimer: false, sum: nySum(), tid: nyDagTid() };
     linjer.forEach((r, i) => {
       dag!.linjer += 1;
+      utvidDagTid(dag!.tid, r.fraTid, r.tilTid);
       if (r.type === "timer") dag!.harTimer = true;
       leggTil(dag!.sum, r);
       leggTil(gruppe!.sum, r);
@@ -324,3 +330,4 @@ export function dagssumDato(dato: string): string {
 export function dagssumPaa(dagssum: boolean | undefined | null): boolean {
   return dagssum !== false;
 }
+

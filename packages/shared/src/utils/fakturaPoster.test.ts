@@ -144,3 +144,31 @@ describe("RETUR 3 — kanttilfeller", () => {
     expect(poster.map((p) => p.timer.Timelønn)).toEqual([7.5, 7.5]);
   });
 });
+
+describe("Postens fra–til tar med reisen (Kenneth 2026-12-16 «ta med reisen»)", () => {
+  it("🔴 Ola 06.12: reise 07:00–07:05, arbeid 07:05–14:55 og 14:55–15:00 gir 07:00–15:00; aktiviteten er uten reise", () => {
+    const g = byggFakturaPoster({
+      ...tom,
+      timerader: [
+        timerad({ id: "r", lonnsart: "Reisetid", aktivitet: "Reise", fraTid: "07:00", tilTid: "07:05", timer: 0.08, erReise: true }),
+        timerad({ id: "a", lonnsart: "Overtid 50 %", fraTid: "07:05", tilTid: "14:55", timer: 7.33 }),
+        timerad({ id: "b", fraTid: "14:55", tilTid: "15:00", timer: 0.08 }),
+      ],
+    });
+    const p = g.prosjekter[0]!.poster[0]!;
+    expect([p.fraTid, p.tilTid]).toEqual(["07:00", "15:00"]);
+    expect(p.aktivitet).toBe("Graving");
+  });
+
+  it("🔴 en linje over midnatt gir postens slutt etter midnatt", () => {
+    const g = byggFakturaPoster({
+      ...tom,
+      timerader: [
+        timerad({ id: "a", fraTid: "18:00", tilTid: "22:00", timer: 4 }),
+        timerad({ id: "b", fraTid: "22:00", tilTid: "02:00", timer: 4 }),
+      ],
+    });
+    const p = g.prosjekter[0]!.poster[0]!;
+    expect([p.fraTid, p.tilTid]).toEqual(["18:00", "02:00"]);
+  });
+});

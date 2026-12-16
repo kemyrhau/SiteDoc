@@ -15,6 +15,7 @@ import type { TimerRapportData } from "@sitedoc/pdf";
 
 const fanget: TimerRapportData[] = [];
 const fangetHtml: string[] = [];
+const fangetFaktura: string[] = [];
 vi.mock("../services/pdf-render-klient", () => ({
   renderPdfViaContainer: async () => ({ pdf: Buffer.from("pdf") }),
 }));
@@ -26,6 +27,11 @@ vi.mock("@sitedoc/pdf", async (importOriginal) => {
       fanget.push(data);
       const html = ekte.byggTimerRapportHtml(data, tekster as Parameters<typeof ekte.byggTimerRapportHtml>[1]);
       fangetHtml.push(html);
+      return html;
+    },
+    byggFakturagrunnlagHtml: (...a: Parameters<typeof ekte.byggFakturagrunnlagHtml>) => {
+      const html = ekte.byggFakturagrunnlagHtml(...a);
+      fangetFaktura.push(html);
       return html;
     },
   };
@@ -449,6 +455,8 @@ describe("Oppsett «Linjer» (C, ordre 2026-12-12) — PDF for begge mottakere",
     const sum = await kjor(medDag);
     expect(sum.map((c) => c[0])).toContain("LDag 07.12: 7,50 t");
     expect(sum.find((c) => c[0] === "LDag 07.12: 7,50 t")![4]).toBe("7,50");
+    // Dagens Fra/Til på sumlinjen (Kenneth 2026-12-16).
+    expect(sum.find((c) => c[0] === "LDag 07.12: 7,50 t")!.slice(2, 4)).toEqual(["07:00", "15:00"]);
     expect((await kjor({ ...medDag, dagssum: false })).map((c) => c[0])).not.toContain("LDag 07.12: 7,50 t");
     expect((await kjor({ linjerTekster })).some((c) => (c[0] ?? "").startsWith("LDag"))).toBe(false);
   });
@@ -466,5 +474,28 @@ describe("Oppsett «Linjer» (C, ordre 2026-12-12) — PDF for begge mottakere",
     expect(ansatte.every((c) => c === "Arbeider")).toBe(true);
     expect(data.ansatte.map((a) => a.navn)).toEqual(["Arbeider"]);
     expect(fangetHtml.at(-1)!).not.toContain("LArbeider");
+  });
+
+  it("🔴 kundens postform (Kenneth 2026-12-16): fraTil av gir PDF uten «Fra–til»; utelatt gir kolonnen som før", async () => {
+    const D8 = "2026-12-08";
+    const sid = await nySedel(D8, "accepted");
+    await prismaTimer.sheetTimer.create({ data: { sheetId: sid, kortId: randomUUID(), projectId: P1, lonnsartId: ORD, aktivitetId: AKT, timer: 4, fraTid: "07:00", tilTid: "11:00", attestertStatus: "attestert" } });
+    // fakturaTekster: hver nøkkel er sitt eget navn, «Fra–til» merket så overskriften kan finnes.
+    const ft = Object.fromEntries(
+      ["dokumentTittel", "periode", "prosjekt", "alle", "detteFaktureres", "jobber", "kategori", "mengde", "katLonnsart", "katMaskin",
+        "katTillegg", "katUtlegg", "enhetTimer", "enhetKr", "kolDato", "kolAnsatt", "kolUnderprosjekt", "kolAktivitetMaskin", "kolFraTil",
+        "kolMaskintimer", "kolUtlegg", "kolBeskrivelse", "sum", "arbeider"].map((k) => [k, k === "kolFraTil" ? "KolFraTil" : k]),
+    );
+    const kjor = async (ekstra: Record<string, unknown>) => {
+      fangetFaktura.length = 0;
+      await rapport().pdfEksport(pdfInput({ fra: D8, til: D8, mottaker: "ekstern", oppsett: "poster", fakturaTekster: ft, ...ekstra }) as never);
+      return fangetFaktura.at(-1)!;
+    };
+    const med = await kjor({});
+    expect(med).toContain("KolFraTil");
+    expect(med).toContain("07:00–11:00");
+    const uten = await kjor({ fraTil: false });
+    expect(uten).not.toContain("KolFraTil");
+    expect(uten).not.toContain("07:00–11:00");
   });
 });

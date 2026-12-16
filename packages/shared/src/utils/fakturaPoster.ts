@@ -129,7 +129,7 @@ type Rå = {
   underprosjekt: string | null;
   aktiviteter: string[];
   fra: string[];
-  til: string[];
+  tid: DagTid;
   timer: Record<string, number>;
   tillegg: Record<string, number>;
   utlegg: number | null;
@@ -171,7 +171,7 @@ export function byggFakturaPoster(
           eksternProsjektnr: r.eksternProsjektnr?.trim() || null,
           sitedocNr: r.sitedocNr?.trim() || null,
         },
-        underprosjekt: r.underprosjekt ?? null, aktiviteter: [], fra: [], til: [],
+        underprosjekt: r.underprosjekt ?? null, aktiviteter: [], fra: [], tid: nyDagTid(),
         timer: {}, tillegg: {}, utlegg: null, beskrivelser: [], maskiner: [],
       };
       poster.set(nokkel, p);
@@ -195,10 +195,11 @@ export function byggFakturaPoster(
       legg(p.timer, r.lonnsart, r.timer);
       tellStatus(p, visningsStatus(r.radstatus, r.seddelstatus), r.timer);
       nyKol(lonnsarter, r.lonnsart);
+      // Fra–til tar med reisen, som timene gjør (Kenneth 2026-12-16: «ta med reisen»). Aktiviteten gjør det ikke.
+      utvidDagTid(p.tid, r.fraTid, r.tilTid);
       if (!r.erReise) {
         p.aktiviteter.push(r.aktivitet);
         if (r.fraTid) p.fra.push(r.fraTid);
-        if (r.tilTid) p.til.push(r.tilTid);
       }
       if (r.beskrivelse) p.beskrivelser.push(r.beskrivelse);
     }
@@ -299,9 +300,8 @@ function tellStatus(p: Rå, status: string, timer: number): void {
 }
 
 function tilPost(p: Rå, nr: number, ansattNummer: number): FakturaPost {
-  const fra = [...p.fra].sort()[0] ?? null;
-  const tilSortert = [...p.til].sort();
-  const til = tilSortert[tilSortert.length - 1] ?? null;
+  const fra = p.tid.fra;
+  const til = p.tid.til;
   const fordeling: StatusAndel[] = Array.from(p.statuser.entries())
     .map(([status, timer]) => ({ status, timer: rund(timer) }))
     .sort((a, b) => statusRang(a.status) - statusRang(b.status) || a.status.localeCompare(b.status));
@@ -395,4 +395,28 @@ export function brukerFakturaPoster(cfg: { mottaker?: "intern" | "ekstern"; opps
 /** Oppsett «Linjer» (C, ordre 2026-12-12): gjelder alle mottakere (vedtak § Rapportsiden pkt 3). */
 export function brukerLinjer(cfg: { oppsett?: FakturaOppsett }): boolean {
   return cfg.oppsett === "linjer";
+}
+
+/**
+ * Fra–til over flere linjer (postens fra–til og dagssummens Fra/Til, Kenneth 2026-12-16): tidligste start,
+ * og slutten som ligger senest — en linje over midnatt (til < fra) slutter til + 24 t.
+ */
+export type DagTid = { fra: string | null; til: string | null; slutt: number };
+
+function minutter(kl: string): number {
+  const [t, m] = kl.split(":").map(Number);
+  return (t ?? 0) * 60 + (m ?? 0);
+}
+
+export const nyDagTid = (): DagTid => ({ fra: null, til: null, slutt: -1 });
+
+export function utvidDagTid(d: DagTid, fra: string | null | undefined, til: string | null | undefined): void {
+  if (fra && (!d.fra || fra < d.fra)) d.fra = fra;
+  if (til) {
+    const slutt = minutter(til) + (fra && til < fra ? 1440 : 0);
+    if (slutt > d.slutt) {
+      d.slutt = slutt;
+      d.til = til;
+    }
+  }
 }

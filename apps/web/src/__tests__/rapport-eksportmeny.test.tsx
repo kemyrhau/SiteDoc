@@ -1402,3 +1402,75 @@ describe("RETUR 1 2026-12-16 — «Dagssum» i «Velg parameter» (Kenneth: «de
     expect(kall.config.dagssum).toBe(false);
   });
 });
+
+describe("Fra–til i kundens postform (Kenneth 2026-12-16: «entreprenøren skal kunne ta Fra/Til bort -> ved hjelp av parametre»)", () => {
+  const harKol = (c: HTMLElement) => c.querySelector('[data-kolonne="fraTil"]') !== null;
+  const felt = (id: string) => Array.from(document.querySelectorAll(`[data-velger-felt="${id}"]`)).at(-1) as HTMLButtonElement | undefined;
+  const åpneVelger = () => fireEvent.click(screen.getAllByText("kolonne.velgParameter").at(-1)!);
+  const kundemal = (ekstra: Record<string, unknown>) => [
+    { id: "m1", name: "Kundemal", eierId: null, config: { radTyper: ["timer"], format: "pdf", mottaker: "ekstern", ...ekstra } },
+  ];
+  beforeEach(() => {
+    h.state.ekteDetaljer = true;
+    h.state.skjermDetalj = { ...h.tomDetalj, timerader: [EN_RAD] };
+  });
+  afterEach(() => {
+    h.state.ekteVelger = false;
+  });
+
+  it("🔴 lagret kunde-mal uten feltet (eldre) viser «Fra–til» som før, og PDF-en får fraTil: true", async () => {
+    h.state.maler = kundemal({});
+    const { container } = render(<TimerRapportSide />);
+    åpneMeny();
+    velgMal("Kundemal");
+    await waitFor(() => expect(h.state.pdfInput).toHaveLength(1));
+    expect((h.state.pdfInput[0] as { fraTil?: boolean }).fraTil).toBe(true);
+    expect(harKol(container)).toBe(true);
+    expect(container.textContent).toContain("07:00–15:00");
+  });
+
+  it("🔴 kunde-mal med fraTil av: ingen kolonne på skjermen, PDF og Excel får fraTil: false", async () => {
+    h.state.maler = kundemal({ fraTil: false });
+    h.state.detaljSvar = { ...h.tomDetalj, timerader: [EN_RAD] };
+    const { container } = render(<TimerRapportSide />);
+    åpneMeny();
+    velgMal("Kundemal");
+    await waitFor(() => expect(h.state.pdfInput).toHaveLength(1));
+    expect((h.state.pdfInput[0] as { fraTil?: boolean }).fraTil).toBe(false);
+    expect(harKol(container)).toBe(false);
+    expect(container.textContent).not.toContain("07:00–15:00");
+    await åpneMenyIgjen();
+    fireEvent.click(screen.getByText("firma.timer.rapport.eksport.excel"));
+    await waitFor(() => expect(h.eksport.faktura).toHaveBeenCalledTimes(1));
+    expect(((h.eksport.faktura.mock.calls[0] as unknown[])[3] as { fraTil?: boolean }).fraTil).toBe(false);
+  });
+
+  it("🔴 «Velg parameter»: «Fra–til» finnes bare i kundens postform; klikk tar kolonnen bort og tilbake; «Lagre som min» sender fraTil: false", async () => {
+    h.state.ekteVelger = true;
+    // Kundens postform: lenken åpner Fakturagrunnlag i vinduet.
+    h.state.adresse = "eksport=faktura";
+    const { container, unmount } = render(<TimerRapportSide />);
+    åpneVelger();
+    expect(felt("__fraTil__")!.getAttribute("aria-pressed")).toBe("true");
+    expect(felt("__dagssum__")).toBeUndefined();
+    expect(harKol(container)).toBe(true);
+    fireEvent.click(felt("__fraTil__")!);
+    expect(harKol(container)).toBe(false);
+    fireEvent.click(felt("__fraTil__")!);
+    expect(harKol(container)).toBe(true);
+    fireEvent.click(felt("__fraTil__")!);
+    fireEvent.click(screen.getByText("firma.timer.rapport.tilpasset.lagreSomMin"));
+    await waitFor(() => expect(h.lagring.mutasjon).toHaveBeenCalledTimes(1));
+    expect((h.lagring.mutasjon.mock.calls[0]![0] as { config: { fraTil: unknown } }).config.fraTil).toBe(false);
+    unmount();
+    // Linjer og intern har ikke valget.
+    for (const adresse of ["eksport=faktura&oppsett=linjer", ""]) {
+      h.state.adresse = adresse;
+      const r = render(<TimerRapportSide />);
+      åpneVelger();
+      expect(felt("timer")).toBeDefined();
+      expect(felt("__fraTil__")).toBeUndefined();
+      r.unmount();
+    }
+  });
+});

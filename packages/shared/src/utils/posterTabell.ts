@@ -94,8 +94,11 @@ export function posterKolonner(detaljKoler: readonly TimerKolKey[]): PosterKol[]
   return ut;
 }
 
-/** Fakturagrunnlagets faste kolonner (kunden; kolonnevalget styrer dem ikke) — som arket «Fakturagrunnlag». */
-export function fakturaPosterKolonner(g: FakturaGrunnlag): PosterKol[] {
+/**
+ * Fakturagrunnlagets faste kolonner (kunden; kolonnevalget styrer dem ikke) — som arket «Fakturagrunnlag».
+ * `fraTil: false` tar bort «Fra–til» (bryteren i «Velg parameter», Kenneth 2026-12-16); utelatt = med.
+ */
+export function fakturaPosterKolonner(g: FakturaGrunnlag, opts: { fraTil?: boolean } = {}): PosterKol[] {
   const alle = g.grupper.flatMap((x) => x.poster);
   return [
     "dato",
@@ -103,7 +106,7 @@ export function fakturaPosterKolonner(g: FakturaGrunnlag): PosterKol[] {
     "prosjekt",
     ...(alle.some((p) => p.underprosjekt) ? (["underprosjekt"] as const) : []),
     "aktivitetMaskin",
-    "fraTil",
+    ...(opts.fraTil === false ? [] : (["fraTil"] as const)),
     "tall",
     ...(alle.some((p) => p.beskrivelse) ? (["beskrivelse"] as const) : []),
   ];

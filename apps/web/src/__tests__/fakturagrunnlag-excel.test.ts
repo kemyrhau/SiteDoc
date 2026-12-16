@@ -43,6 +43,16 @@ describe("fakturaArk — radene i arket «Fakturagrunnlag»", () => {
     expect(sum!.sum).toBe(true);
   });
 
+  it("🔴 «Fra–til» står etter betegnelsen, og fraTil: false tar den bort fra overskrift, post, underlinje og sum (Kenneth 2026-12-16)", () => {
+    expect(ark.overskrift[5]).toBe("firma.timer.rapport.faktura.kolFraTil");
+    expect(ark.rader[0]!.celler[5]).toBe("07:00–15:00");
+    const uten = fakturaArk(byggFakturaPoster(kilde), t, false, false);
+    expect(uten.overskrift).not.toContain("firma.timer.rapport.faktura.kolFraTil");
+    expect(uten.overskrift).toHaveLength(ark.overskrift.length - 1);
+    expect(uten.rader.map((r) => r.celler.length)).toEqual(ark.rader.map((r) => r.celler.length - 1));
+    expect(uten.rader.flatMap((r) => r.celler)).not.toContain("07:00–15:00");
+  });
+
   it("🔴 kanten står bare under posten, ikke mellom mannskap og maskin", () => {
     expect(ark.rader.map((r) => r.sistIPost)).toEqual([false, true, true, true]);
   });
@@ -76,6 +86,25 @@ describe("eksporterFakturaXlsx — boka", () => {
     expect(detaljer).not.toContain("Kenneth Myrhaug");
     expect(detaljer).toContain("firma.timer.rapport.faktura.arbeider:1");
     expect(detaljer).toContain("firma.timer.rapport.faktura.arbeider:2");
+  });
+});
+
+describe("Fra–til i kundens Excel (Kenneth 2026-12-16)", () => {
+  afterEach(() => vi.restoreAllMocks());
+  const bok = async (opts: { fraTil?: boolean }) => {
+    let blob: Blob | null = null;
+    URL.createObjectURL = vi.fn((b: Blob) => { blob = b; return "blob:x"; }) as typeof URL.createObjectURL;
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    await eksporterFakturaXlsx({ fra: "2026-11-30", til: "2026-12-30", firmanavn: "Firma" }, { ...kilde, timerader: kilde.timerader.map((r) => ({ ...r, internProsjektnr: null, eksternProsjektnr: null, sitedocNr: null })) } as never, t, { ansattSomNummer: false, ...opts });
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await blob!.arrayBuffer());
+    return JSON.stringify(wb.worksheets[0]!.getRow(1).values);
+  };
+
+  it("🔴 fraTil: false gir arket «Fakturagrunnlag» uten «Fra–til»; utelatt gir den som før", async () => {
+    expect(await bok({})).toContain("firma.timer.rapport.faktura.kolFraTil");
+    expect(await bok({ fraTil: false })).not.toContain("firma.timer.rapport.faktura.kolFraTil");
   });
 });
 
