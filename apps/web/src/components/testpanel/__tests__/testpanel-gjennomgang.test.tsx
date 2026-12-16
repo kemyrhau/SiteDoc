@@ -261,6 +261,42 @@ describe("VAKTTEST 2026-12-13 gjennomgang — panelet", () => {
     for (const navn of ["Godkjent", "Avvik"]) expect(within(k).getByRole("button", { name: navn })).toBeTruthy();
   });
 
+  // POST 2026-12-16 (2), Kenneth: «jeg ser først #1, etterpå går jeg til vis før #2, gikk tilbake til #3(1) -> da var
+  // N1 endret til visning #3 uten at jeg ville det». Målt: lokaltest fikk ny testpanel-kode og lastet fanen helt
+  // på nytt (`client-full-reload`); punktet lå bare i React-tilstand. Avmontering + ny montering = omlasting.
+  it("etter omlasting står panelet på samme punkt, og siden flyttes ikke før Kenneth klikker", async () => {
+    await vis();
+    await klikk("Gå gjennom");
+    await klikk("Neste punkt");
+    expect(screen.getByTestId("testpanel-gj-plass").textContent).toBe("steg 1 · punkt 2 av 3");
+    // Omlasting mens Kenneth står på en annen side i fanen.
+    cleanup();
+    push.mockClear();
+    window.history.pushState({}, "", "/dashbord/annet");
+    try {
+      await renderPanel(<Testpanel />);
+      await screen.findByTestId("testpanel-punkt");
+      expect(screen.getByTestId("testpanel-gj-plass").textContent).toBe("steg 1 · punkt 2 av 3");
+      expect(screen.queryByTestId("testpanel-resyme")).toBeNull();
+      expect(push).not.toHaveBeenCalled();
+      // Første klikk etter omlastingen: siden følger punktet igjen.
+      await klikk("Neste punkt");
+      expect(screen.getByTestId("testpanel-gj-plass").textContent).toBe("steg 1 · punkt 3 av 3");
+      expect(push).toHaveBeenCalledWith(STI);
+    } finally {
+      window.history.pushState({}, "", "/");
+    }
+  });
+
+  it("visningen er pr. runde: ny runde (annen hash) starter på resymeet", async () => {
+    await vis();
+    await klikk("Gå gjennom");
+    cleanup();
+    runde = { ...runde, hash: "ffffffff" };
+    await vis();
+    expect(screen.getByTestId("testpanel-resyme")).toBeTruthy();
+  });
+
   it("klikk gjennom: siden følger punktet, kommentar på punktet, Lagre steg sender punkter og går til neste steg", async () => {
     await vis();
     await klikk("Gå gjennom");
@@ -736,6 +772,9 @@ describe("VAKTTEST 2026-12-13 gjennomgang — panelet", () => {
     const høyde = async (punkt: number) => {
       mål.punkt = punkt;
       cleanup();
+      // Hver måling starter fra resymeet (visningen lagres pr. fane og ville ellers gjenopprettes).
+      const nøkler = Array.from({ length: sessionStorage.length }, (_, i) => sessionStorage.key(i));
+      for (const k of nøkler) if (k?.startsWith("sitedoc-testpanel-visning:")) sessionStorage.removeItem(k);
       await vis();
       await klikk("Gå gjennom");
       return Number(document.documentElement.style.getPropertyValue("--testpanel-h").replace("px", ""));

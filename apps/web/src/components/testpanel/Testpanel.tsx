@@ -181,6 +181,42 @@ function lesKladd(nøkkel: string): Kladd {
   }
 }
 
+/**
+ * Visningen i fanen (POST 2026-12-16 (2), Kenneth: «jeg ser først #1, etterpå går jeg til vis før #2, gikk
+ * tilbake til #3(1) -> da var N1 endret til visning #3 uten at jeg ville det»). Rotårsak (målt i lokaltestens
+ * `.next/trace`): lokaltest fikk ny testpanel-kode 11:11:22; Fast Refresh godtar ikke testpanel-modulene
+ * («Markering.tsx is not accepted») og laster åpne faner helt på nytt (`client-full-reload` 11:11:33 og 11:11:42).
+ * Punktet og steget lå bare i React-tilstand, så panelet sto på resymeet etter omlastingen. Visningen lagres
+ * derfor pr. fane og runde i sessionStorage og leses inn igjen; en gjenopprettet visning flytter ikke siden.
+ */
+const VISNING_PREFIKS = "sitedoc-testpanel-visning:";
+type Visning = { markør: Markør | null; visNr: number | null };
+
+function lesVisning(rundeId: string): Visning {
+  try {
+    const rå = window.sessionStorage.getItem(`${VISNING_PREFIKS}${rundeId}`);
+    if (!rå) return { markør: null, visNr: null };
+    const v = JSON.parse(rå) as { markør?: unknown; visNr?: unknown };
+    const m = v.markør as { nr?: unknown; i?: unknown } | null | undefined;
+    const markør =
+      m && Number.isInteger(m.nr) && Number.isInteger(m.i) && (m.i as number) >= -1
+        ? { nr: m.nr as number, i: m.i as number }
+        : null;
+    const visNr = Number.isInteger(v.visNr) ? (v.visNr as number) : null;
+    return { markør, visNr };
+  } catch {
+    return { markør: null, visNr: null };
+  }
+}
+
+function skrivVisning(rundeId: string, v: Visning) {
+  try {
+    window.sessionStorage.setItem(`${VISNING_PREFIKS}${rundeId}`, JSON.stringify(v));
+  } catch {
+    // Lagring utilgjengelig — visningen virker, men overlever ikke omlasting.
+  }
+}
+
 function skrivKladd(nøkkel: string, k: Kladd) {
   try {
     const tom = k.vurdering === null && k.merknad === "" && k.forbedring === "" && Object.values(k.punkter).every((v) => v === "");
@@ -243,15 +279,32 @@ export function Testpanel() {
   // `null` = følg aktivt steg som før.
   const [visNr, setVisNr] = useState<number | null>(null);
   const rundeId = runde ? `${runde.runde}:${runde.hash}` : null;
-  useEffect(() => setVisNr(null), [rundeId]);
   const sortert = runde ? [...runde.steg].sort((a, b) => a.nr - b.nr) : [];
   const visteSteg = visNr === null ? null : (sortert.find((s) => s.nr === visNr && s.nr !== steg?.nr) ?? null);
 
   // Gjennomgang (Kenneth 2026-12-13, se Gjennomgang.tsx): agenten har kjørt runden og skrevet `gjennomgang[]`.
   // `markør` null = resymé; ellers punktet som vises. ‹ › og Neste flytter markøren punkt for punkt.
   const gj = erGjennomgang(runde);
-  const [markør, setMarkør] = useState<Markør | null>(null);
-  useEffect(() => setMarkør(null), [rundeId]);
+  const [markør, setMarkørRå] = useState<Markør | null>(null);
+  // Klikk flytter siden med punktet («siden følger punktet»); en gjenopprettet visning gjør det ikke.
+  const [følg, setFølg] = useState(false);
+  const setMarkør = useCallback((m: Markør | null) => {
+    setFølg(true);
+    setMarkørRå(m);
+  }, []);
+  // Ny runde: les visningen fanen hadde (tom for en ny runde). Skriv først når den er lest, ellers
+  // overskrives den lagrede visningen med den forrige rundens i samme flush.
+  const [lestFor, setLestFor] = useState<string | null>(null);
+  useEffect(() => {
+    const v = rundeId ? lesVisning(rundeId) : { markør: null, visNr: null };
+    setMarkørRå(v.markør);
+    setVisNr(v.visNr);
+    setFølg(false);
+    setLestFor(rundeId);
+  }, [rundeId]);
+  useEffect(() => {
+    if (rundeId && lestFor === rundeId) skrivVisning(rundeId, { markør, visNr });
+  }, [rundeId, lestFor, markør, visNr]);
   // Et steg uten punkter (agenten skrev ingen `gjennomgang[]`) får én plass med `i: -1` = vanlig stegvisning,
   // så det kan vurderes og lagres som i dag (Kontrollør RETUR 1 V1: ellers stopper runden på det steget).
   const alle: Markør[] = gj
@@ -804,6 +857,7 @@ export function Testpanel() {
                     steg={markørSteg}
                     i={gjPunkt.i}
                     agentKjører={agentKjører}
+                    følg={følg}
                     målRef={setPunktEl}
                   />
                   <div data-testid="testpanel-knapper" className="sticky top-0 flex w-80 shrink-0 flex-col gap-2 self-start">

@@ -316,11 +316,14 @@ export function PunktVisning({
   steg,
   i,
   agentKjører,
+  følg = true,
   målRef,
 }: {
   steg: Steg;
   i: number;
   agentKjører: boolean;
+  /** false = visningen er gjenopprettet etter omlasting: siden flyttes ikke før Kenneth klikker. */
+  følg?: boolean;
   /** Testpanel måler punktets innhold og lar panelet vokse med det (opp til halve vinduet). */
   målRef?: (el: HTMLDivElement | null) => void;
 }) {
@@ -328,10 +331,10 @@ export function PunktVisning({
   const router = useRouter();
   const sti = p ? gjennomgangSti(p.url, origin()) : null;
   useEffect(() => {
-    if (!sti || agentKjører) return;
+    if (!sti || agentKjører || !følg) return;
     const her = `${window.location.pathname}${window.location.search}${window.location.hash}`;
     if (her !== sti) router.push(sti);
-  }, [sti, agentKjører, router]);
+  }, [sti, agentKjører, følg, router]);
   if (!p) return null;
   const antall = steg.gjennomgang?.length ?? 0;
   const svar = steg.kenneth?.punkter?.find((m) => m.punkt === i + 1)?.merknad;

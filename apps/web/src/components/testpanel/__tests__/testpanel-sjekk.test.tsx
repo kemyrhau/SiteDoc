@@ -9,6 +9,8 @@ import { minneLagring, renderPanel, HØYT_VINDU, settVindushøyde } from "./pane
 let tilbakeVindu: () => void = () => {};
 beforeEach(() => {
   tilbakeVindu = settVindushøyde(HØYT_VINDU);
+  // Visningen lagres pr. fane (sessionStorage); fersk fane pr. test.
+  vi.stubGlobal("sessionStorage", minneLagring());
 });
 afterEach(() => tilbakeVindu());
 
