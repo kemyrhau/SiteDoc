@@ -358,11 +358,68 @@ describe("Runde 65 — reise slått av i «Velg parameter»", () => {
     expect(linjer(bygg(kilde, { valgteKolonner: [], gruppering: "ingen" }).rader)).toHaveLength(3);
   });
 
-  it("uten timelinje med samme lønnsart i jobben står reisen som vanlig linje (timene forsvinner aldri)", () => {
-    const alene: DetaljEksportKilde = { ...tom, timerader: [timerad({ id: "tur", timer: 0.25, arbeidReiseRetning: "ut" }), timerad({ id: "ot", lonnsart: "Overtid", timer: 2 })] };
+  it("uten arbeidslinje i jobben står reisen som vanlig linje (timene forsvinner aldri)", () => {
+    const alene: DetaljEksportKilde = {
+      ...tom,
+      timerader: [timerad({ id: "tur", timer: 0.25, arbeidReiseRetning: "ut" }), timerad({ id: "ot", kortId: "k2", lonnsart: "Overtid", timer: 2 })],
+    };
     const tb = bygg(alene, { valgteKolonner: KOL_UTEN_REISE, gruppering: "ingen" });
     expect(linjer(tb.rader)).toHaveLength(2);
     expect(linjer(tb.rader).map((r) => r.celler[kol(tb, "timer")]).sort()).toEqual([0.25, 2]);
+  });
+
+  describe("RETUR 2026-12-16: reisen går i den tilstøtende arbeidslinjen (ut → første, retur → siste)", () => {
+    const KOL = ["dato", "betegnelse", "fraTid", "tilTid", "timer"];
+    const vis = (rader: Timerad[]) => {
+      const tb = bygg({ ...tom, timerader: rader }, { valgteKolonner: KOL, gruppering: "ingen" });
+      const c = (id: string) => kol(tb, id);
+      return linjer(tb.rader).map((r) => [r.celler[c("betegnelse")], r.celler[c("fraTid")], r.celler[c("tilTid")], r.celler[c("timer")]]);
+    };
+
+    it("🔴 «Reise» på: reisekolonnen sier «Ja» også på reise ført som arbeidstid (V2 spesifisert)", () => {
+      const tb = bygg(
+        { ...tom, timerader: [timerad({ id: "tur", fraTid: "07:00", tilTid: "07:04", timer: 0.07, arbeidReiseRetning: "ut" }), timerad({ id: "a", fraTid: "07:04", tilTid: "15:00" })] },
+        { valgteKolonner: [...KOL, "reise"], gruppering: "ingen" },
+      );
+      expect(linjer(tb.rader).map((r) => r.celler[kol(tb, "reise")])).toEqual(["timer.eksport.reiseJa", "timer.eksport.reiseNei"]);
+    });
+
+    it("🔴 A ukedag: én linje 07:00–15:00, 7,5 — avrundet, ikke 7.500000000000001", () => {
+      expect(
+        vis([
+          timerad({ id: "tur", fraTid: "07:00", tilTid: "07:04", timer: 0.07, arbeidReiseRetning: "ut" }),
+          timerad({ id: "a", fraTid: "07:04", tilTid: "14:56", timer: 7.36 }),
+          timerad({ id: "ret", fraTid: "14:56", tilTid: "15:00", timer: 0.07, arbeidReiseRetning: "retur" }),
+        ]),
+      ).toEqual([["Timelønn", "07:00", "15:00", 7.5]]);
+    });
+
+    it("🔴 Ola søndag 06.12: returen går i Overtid-linjen; turen ført som reisetid står for seg", () => {
+      expect(
+        vis([
+          timerad({ id: "tur", dato: "2026-12-06", lonnsart: "Reisetid", fraTid: "07:00", tilTid: "07:05", timer: 0.08, erReise: true, reiseRetning: "ut" }),
+          timerad({ id: "a", dato: "2026-12-06", lonnsart: "Overtid 50 %", fraTid: "07:05", tilTid: "14:55", timer: 7.83 }),
+          timerad({ id: "ret", dato: "2026-12-06", fraTid: "14:55", tilTid: "15:00", timer: 0.08, arbeidReiseRetning: "retur" }),
+        ]),
+      ).toEqual([
+        ["Reisetid", "07:00", "07:05", 0.08],
+        ["Overtid 50 %", "07:05", "15:00", 7.91],
+      ]);
+    });
+
+    it("🔴 C Timelønn + Overtid: turen i Timelønn, returen i Overtid — fra–til henger sammen", () => {
+      expect(
+        vis([
+          timerad({ id: "tur", fraTid: "07:00", tilTid: "07:04", timer: 0.07, arbeidReiseRetning: "ut" }),
+          timerad({ id: "a1", fraTid: "07:04", tilTid: "14:30", timer: 7.43 }),
+          timerad({ id: "a2", lonnsart: "Overtid 50 %", fraTid: "14:30", tilTid: "16:56", timer: 2.43 }),
+          timerad({ id: "ret", fraTid: "16:56", tilTid: "17:00", timer: 0.07, arbeidReiseRetning: "retur" }),
+        ]),
+      ).toEqual([
+        ["Timelønn", "07:00", "14:30", 7.5],
+        ["Overtid 50 %", "14:30", "17:00", 2.5],
+      ]);
+    });
   });
 
   it("reisen legges aldri i en reise over terskel, selv med samme lønnsart", () => {

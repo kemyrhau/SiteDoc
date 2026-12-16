@@ -7,6 +7,7 @@
  */
 import type { DetaljRad, DetaljRadType, TimerKolKey } from "./timerDetaljRader";
 import { timerStatusEtikett } from "./timerStatus";
+import { erArbeidstidReise } from "./arbeidstidReise";
 
 /** Oversetter: nøkkel + flettefelt → tekst. Samme form som web-ens `OversettFn`. */
 export type DetaljOversett = (nokkel: string, opts?: Record<string, string>) => string;
@@ -105,7 +106,12 @@ export function detaljCelleVerdi(r: DetaljRad, k: TimerKolKey, t: DetaljOversett
     case "enhet":
       return r.enhet ?? "";
     case "reise":
-      return r.erReise === true ? t("timer.eksport.reiseJa") : r.erReise === false ? t("timer.eksport.reiseNei") : "";
+      // Reise ført som arbeidstid (under terskel) er også reise (RETUR 2026-12-16, vedtak pkt 7: «Reise» på = spesifisert).
+      return r.erReise === true || erArbeidstidReise(r)
+        ? t("timer.eksport.reiseJa")
+        : r.erReise === false
+          ? t("timer.eksport.reiseNei")
+          : "";
     case "retning":
       return r.reiseRetning ? t(`timer.reise.retning.${r.reiseRetning}`) : "";
     case "fraSted":

@@ -401,7 +401,7 @@ Fasit: `posterTabell.test.ts`.
 | `linjerRekkefolgeTilValg(valgte, ny)` | Flytting i hodet → malens valg |
 | `brukerLinjer(cfg)` (`fakturaPoster.ts`) | `oppsett === "linjer"`, begge mottakere. `brukerFakturaPoster` er da `false` |
 | `dagssumTekst` (opsjon) / `dagssumDato` / `dagssumPaa` | Dagssum (Kenneth 2026-12-16): sumlinje `{ art: "sum", dag: true }` rett under dagens linjer når en arbeider har flere enn én linje samme dag (sammenhengende i gruppen) og minst én av dem er en timelinje. Uten `dagssumTekst` ingen sumlinje. `dagssumDato` gir «dd.mm»; `dagssumPaa(undefined)` = på. Sumlinjen har dagens første start og siste slutt i Fra/Til-cellene, reise med (`utvidDagTid`, POST 2026-12-16 (5)) |
-| `reiseAvIValg(valgte)` / `REISE_AV_BRYTER` / `LINJER_REISE_GRUPPE` / `REISE_OVER_TERSKEL_VED_REISE_AV` | Runde 65: «Reise» ikke valgt (eksplisitt valg) → reisegruppen ut av linjene, reise under terskel (`erArbeidstidReise`) slås inn i timelinjen med samme lønnsart i samme jobb (timer summert, fra–til over begge, laveste status; summer av kildene). Over terskel: `egenLinje` (kan snus til `skjul`) |
+| `reiseAvIValg(valgte)` / `REISE_AV_BRYTER` / `LINJER_REISE_GRUPPE` / `REISE_OVER_TERSKEL_VED_REISE_AV` | Runde 65: «Reise» ikke valgt (eksplisitt valg) → reisegruppen ut av linjene, reise under terskel (`erArbeidstidReise`) slås inn i den tilstøtende arbeidslinjen i jobben (ut → første, retur → siste; RETUR 2026-12-16) (timer summert, fra–til over begge, laveste status; summer av kildene). Over terskel: `egenLinje` (kan snus til `skjul`) |
 
 Fasit: `linjerTabell.test.ts`.
 

@@ -142,8 +142,9 @@ export function byggLinjerTabell(
     const fra = j.blokker.map((b) => b.rader[0]!.fraTid).filter((x): x is string => !!x).sort();
     return fra[0] ?? "99:99";
   };
-  // Reise slått av: reise under terskel legges i timelinjen med samme lønnsart i samme jobb (timene summeres,
-  // fra–til spenner over begge, laveste status). Uten slik linje står reisen som vanlig timelinje.
+  // Reise slått av: reise under terskel legges i den tilstøtende arbeidslinjen i jobben — ut-reisen i den
+  // første, returen i den siste (RETUR 2026-12-16; overtid regnes av arbeid + reise, § Overtid pkt 2). Timene
+  // summeres, fra–til spenner over begge, laveste status. Uten arbeidslinje står reisen som vanlig timelinje.
   // `kilder` holder de opprinnelige radene, så summene (også «herav ikke attestert») regnes av dem.
   const kilder = new Map<DetaljRad, DetaljRad[]>();
   if (reiseAvIValg(opts.valgteKolonner)) {
@@ -152,14 +153,17 @@ export function byggLinjerTabell(
       for (const b of j.blokker) {
         const r = b.rader[0]!;
         if (r.type === "timer" && r.erReise === true && REISE_OVER_TERSKEL_VED_REISE_AV === "skjul") continue;
-        const maal =
-          // En rad uten kortId er sin egen jobb, så den har ingen å slås sammen med.
+        // En rad uten kortId er sin egen jobb, så den har ingen å slås sammen med.
+        const arbeid =
           r.type === "timer" && erArbeidstidReise(r)
-            ? j.blokker.find((x) => {
-                const m = x.rader[0]!;
-                return x !== b && m.type === "timer" && m.erReise !== true && !erArbeidstidReise(m) && m.betegnelse === r.betegnelse;
-              })
-            : undefined;
+            ? j.blokker
+                .filter((x) => {
+                  const m = x.rader[0]!;
+                  return x !== b && m.type === "timer" && m.erReise !== true && !erArbeidstidReise(m);
+                })
+                .sort((x, y) => (x.rader[0]!.fraTid ?? "99:99").localeCompare(y.rader[0]!.fraTid ?? "99:99") || x.i - y.i)
+            : [];
+        const maal = r.arbeidReiseRetning === "retur" ? arbeid[arbeid.length - 1] : arbeid[0];
         if (!maal) {
           beholdt.push(b);
           continue;
@@ -169,7 +173,8 @@ export function byggLinjerTabell(
         const til = [m.tilTid, r.tilTid].filter((x): x is string => !!x).sort();
         const slatt: DetaljRad = {
           ...m,
-          timer: (m.timer ?? 0) + (r.timer ?? 0),
+          // Avrundet bort flyttallsstøy (0,07 + 7,36 + 0,07 = 7.500000000000001).
+          timer: Math.round(((m.timer ?? 0) + (r.timer ?? 0)) * 1e6) / 1e6,
           fraTid: fra[0] ?? null,
           tilTid: til[til.length - 1] ?? null,
           status: statusRang(r.status) < statusRang(m.status) ? r.status : m.status,
