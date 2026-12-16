@@ -6,7 +6,10 @@ import { formaterTimer, type FakturaOppsett } from "@sitedoc/shared";
 /**
  * Liten statisk forhåndsvisning av rapportens oppsett (runde 65, Kenneth 2026-12-13: «kategorien poster -> det er
  * ingen mennesker som forstår funksjonen …» · «1. ja» til nye navn med forhåndsvisning). Samme eksempeldag i alle
- * tre: Ola, Timelønn 7,5, Overtid 1,0, Diett 1 og Volvo 2,0. Viser formen, ikke data.
+ * tre: Ola har to registreringer på samme jobb (Timelønn 4,00 + Overtid 1,00, og Timelønn 3,50 + Volvo 2,00 +
+ * Diett 1). Kenneth 2026-12-14: «eksemplet vist i bildet sier ikke dette. Det viser ingen forskjeller.» —
+ * «Én linje pr. jobb» og «Ett bilag pr. dag» viser summen (Timelønn 7,50), «Hver registrering for seg» viser de
+ * to registreringene hver for seg. Viser formen, ikke data.
  *
  * Runde 66: ingen tabell — linjene er flex-rader som brytes, så forhåndsvisningen holder seg inne i kortet ved
  * rapportsidens bredde (`min-w-0` på roten og kortet). Ingen kantlinje inne i jobben (Kenneth 12.12: «vi kan ikke
@@ -39,18 +42,24 @@ export function OppsettForhandsvisning({ oppsett }: { oppsett: FakturaOppsett })
     );
   }
   if (oppsett === "linjer") {
-    // Hver registrering på egen linje; dato og arbeider bare på første.
-    const linjer: Array<[string, string]> = [
-      [e("timelonn"), tt(7.5)],
-      [e("overtid"), tt(1)],
-      [e("maskin"), tt(2)],
-      [e("diett"), "1"],
+    // Hver registrering for seg: dato og arbeider på registreringens første linje, resten innrykket under.
+    const registreringer: Array<Array<[string, string]>> = [
+      [
+        [e("timelonn"), tt(4)],
+        [e("overtid"), tt(1)],
+      ],
+      [
+        [e("timelonn"), tt(3.5)],
+        [e("maskin"), tt(2)],
+        [e("diett"), "1"],
+      ],
     ];
+    const linjer = registreringer.flatMap((reg, r) => reg.map(([navn, verdi], i) => ({ navn, verdi, forste: i === 0, key: `${r}-${i}` })));
     return (
       <div className={rot} data-forhandsvisning="linjer">
-        {linjer.map(([navn, verdi], i) => (
-          <div key={navn} className={linje} data-linje="">
-            {i === 0 ? (
+        {linjer.map(({ navn, verdi, forste, key }) => (
+          <div key={key} className={linje} data-linje="">
+            {forste ? (
               <>
                 <span>{dato}</span>
                 <span>{ola}</span>
