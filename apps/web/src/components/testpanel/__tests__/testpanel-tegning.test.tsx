@@ -2,8 +2,8 @@
 import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { Runde } from "../schema";
-import { Testpanel } from "../Testpanel";
-import { renderPanel } from "./panelOppsett";
+import { Testpanel, VISNING_PREFIKS } from "../Testpanel";
+import { minneLagring, renderPanel } from "./panelOppsett";
 
 /** TILLEGG 4 (Kenneth 2026-11-27): tegneverktøy over SiteDoc, lagres ikke. */
 
@@ -150,8 +150,14 @@ describe("Testpanel — tegning", () => {
     expect(screen.queryByTestId("testpanel-tegning")).toBeNull();
   });
 
-  it("lagres ikke: ingen localStorage-skriving og ingen POST under en tegneøkt", async () => {
-    const setItem = vi.spyOn(Storage.prototype, "setItem");
+  it("lagres ikke: tegningen skrives ikke til localStorage/sessionStorage, og ingen POST under en tegneøkt", async () => {
+    // Egen lagring pr. test (panelOppsett). Spionen på jsdoms Storage.prototype så ingenting lokalt (Node 25:
+    // lagringen er uten metoder), men fanget visningslagringen (steg og punkt, dcb2f97a) i CI (Node 20) — rød
+    // bare i CI. POST 2026-12-16 (4).
+    const lager = [minneLagring(), minneLagring()];
+    vi.stubGlobal("localStorage", lager[0]);
+    vi.stubGlobal("sessionStorage", lager[1]);
+    const spioner = lager.map((l) => vi.spyOn(l, "setItem"));
     await vis();
     fireEvent.click(tegnKnapp());
     for (const v of ["Pil", "Linje", "Rektangel", "Ellipse", "Frihånd"]) {
@@ -161,7 +167,11 @@ describe("Testpanel — tegning", () => {
     fireEvent.click(screen.getByRole("button", { name: "Angre" }));
     fireEvent.click(screen.getByRole("button", { name: "Tøm" }));
     fireEvent.keyDown(window, { key: "Escape" });
-    expect(setItem).not.toHaveBeenCalled();
+    const nøkler = spioner.flatMap((s) => s.mock.calls.map((k) => String(k[0])));
+    // Spionen ser lagringen: panelets visning (steg og punkt, vedtatt 2026-12-16) skrives i økten.
+    expect(nøkler.some((n) => n.startsWith(VISNING_PREFIKS))).toBe(true);
+    // Ingenting annet skrives — heller ikke tegningen.
+    expect(nøkler.filter((n) => !n.startsWith(VISNING_PREFIKS))).toEqual([]);
     const metoder = fetchMock.mock.calls.map((k) => k[1]?.method);
     expect(metoder.filter((m) => m && m !== "GET")).toEqual([]);
   });
