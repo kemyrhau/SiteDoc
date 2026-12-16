@@ -34,6 +34,11 @@ import {
   byggLinjerTabell,
   dagssumDato,
   dagssumPaa,
+  erArbeidstidReise,
+  løsReiseLonnsartId,
+  medReiseVisning,
+  reiseOverTerskel,
+  REISE_VISNINGER,
   kategoriSumRader,
   oversettFraKart,
   type PosterTabell,
@@ -727,6 +732,37 @@ export const rapportRouter = router({
         gyldige: readonly T[],
       ): T | null => (v != null && (gyldige as readonly string[]).includes(v) ? (v as T) : null);
 
+      // Reisevisning i eksporten (Kenneth 2026-12-16): over terskel fra snapshotet, og reise-lønnsarten en
+      // arbeidstid-reise ville fått som reisetid — samme oppslag som registreringen (`reiseManuell.ts`).
+      const harArbeidstidReise = sedler.some((s) => s.timer.some((r) => erArbeidstidReise(r)));
+      const [reiseSetting, reiseGrenser] = harArbeidstidReise
+        ? await Promise.all([
+            prisma.organizationSetting.findUnique({ where: { organizationId: orgId }, select: { reiseLonnsartId: true } }),
+            prisma.organizationReiseGrense.findMany({ where: { organizationId: orgId }, select: { grenseM: true, lonnsartId: true } }),
+          ])
+        : [null, []];
+      const reiseLonnsartIder = new Set<string>();
+      for (const s of sedler) {
+        for (const r of s.timer) {
+          if (!erArbeidstidReise(r)) continue;
+          const id = løsReiseLonnsartId(r.reiseAvstandM, reiseGrenser, reiseSetting?.reiseLonnsartId ?? null);
+          if (id) reiseLonnsartIder.add(id);
+        }
+      }
+      const reiseLonnsartMap = new Map(
+        (reiseLonnsartIder.size > 0
+          ? await ctx.prismaTimer.lonnsart.findMany({
+              where: { organizationId: orgId, id: { in: Array.from(reiseLonnsartIder) } },
+              select: { id: true, navn: true, type: true, satsEnhet: true },
+            })
+          : []
+        ).map((l) => [l.id, { navn: l.navn, type: l.type, satsEnhet: l.satsEnhet }]),
+      );
+      const reiseLonnsartFor = (r: { reiseAvstandM: number | null }) => {
+        const id = løsReiseLonnsartId(r.reiseAvstandM, reiseGrenser, reiseSetting?.reiseLonnsartId ?? null);
+        return id ? (reiseLonnsartMap.get(id) ?? null) : null;
+      };
+
       const timerader = sedler.flatMap((s) =>
         s.timer.filter(eksporterbar).map((r) => {
           // fra/til-sted: `reiseFraTilSted` (K5-orienteringen + O17 kontor ↔ kontor fra ruten).
@@ -744,6 +780,8 @@ export const rapportRouter = router({
           // Runde 65: reise under terskel (ført som arbeidstid). «Hver registrering for seg» slår den sammen
           // med arbeidstiden når «Reise» er slått av i malen.
           arbeidReiseRetning: r.arbeidReiseRetning ?? null,
+          reiseOverTerskel: r.erReise || erArbeidstidReise(r) ? reiseOverTerskel(r) : null,
+          reiseLonnsart: erArbeidstidReise(r) ? reiseLonnsartFor(r) : null,
           dato: iso(s.dato),
           ansatt: ansatt(s.userId),
           ansattnr: ansattnummerMap.get(s.userId) ?? null,
@@ -992,6 +1030,8 @@ export const rapportRouter = router({
         dagssum: z.boolean().optional(),
         /** Kundens postform: `false` = uten «Fra–til» (Kenneth 2026-12-16). Utelatt = med. */
         fraTil: z.boolean().optional(),
+        /** Reisevisning (Kenneth 2026-12-16): «Som registrert» (utelatt) / «I arbeidstiden» / «Eget tillegg». */
+        reiseVisning: z.enum(REISE_VISNINGER).optional(),
         // Rå topptekst-linjer med flettefelt {firma}/{periode}/{prosjekt} — flettes
         // server-side fra rapportfilteret (én sannhet). Tom/utelatt → standard firmatopp.
         topptekstLinjer: z.array(z.string()).optional(),
@@ -1038,7 +1078,8 @@ export const rapportRouter = router({
       };
       const caller = rapportRouter.createCaller(ctx);
       const aggregat = await caller.firmaPeriodeRapport({ ...filtre, kunEksporterbare: true });
-      const detalj = await caller.detaljEksport(filtre);
+      // Reisevisningen gjelder alle oppsett og begge mottakere; «Som registrert» (utelatt) gir dataene urørt.
+      const detalj = medReiseVisning(await caller.detaljEksport(filtre), input.reiseVisning);
 
       const prosjektFilter = input.prosjektId
         ? (aggregat.prosjekter.find((p) => p.id === input.prosjektId)?.navn ?? null)

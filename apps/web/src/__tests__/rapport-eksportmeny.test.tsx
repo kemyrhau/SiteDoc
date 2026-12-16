@@ -1474,3 +1474,81 @@ describe("Fra–til i kundens postform (Kenneth 2026-12-16: «entreprenøren ska
     }
   });
 });
+
+describe("Reisevisning i eksporten (Kenneth 2026-12-16: «Jeg tror valg filtrering i eksport er det viktigste. Ikke selve registreringen»)", () => {
+  // Ola søndag 06.12: ut-reisen ført som reisetid, returen som arbeidstid, arbeidet er overtid.
+  const OLA = [
+    { ...EN_RAD, id: "tur", kortId: "k1", ansattId: "u1", ansatt: "Ola", dato: "2026-12-06", lonnsart: "Reisetid", fraTid: "07:00", tilTid: "07:05", timer: 0.08, erReise: true, reiseRetning: "ut", reiseOverTerskel: false },
+    { ...EN_RAD, id: "a", kortId: "k1", ansattId: "u1", ansatt: "Ola", dato: "2026-12-06", lonnsart: "Overtid 50 %", fraTid: "07:05", tilTid: "14:55", timer: 7.33 },
+    { ...EN_RAD, id: "retur", kortId: "k1", ansattId: "u1", ansatt: "Ola", dato: "2026-12-06", lonnsart: "Timelønn", fraTid: "14:55", tilTid: "15:00", timer: 0.08, arbeidReiseRetning: "retur", reiseOverTerskel: false, reiseLonnsart: { navn: "Reisetid", type: "reise", satsEnhet: null } },
+  ];
+  const felt = (id: string) => Array.from(document.querySelectorAll(`[data-velger-felt="${id}"]`)).at(-1) as HTMLButtonElement | undefined;
+  const åpneVelger = () => fireEvent.click(screen.getAllByText("kolonne.velgParameter").at(-1)!);
+  const valgt = () => ["somRegistrert", "iArbeid", "egetTillegg"].filter((v) => felt(`__reise_${v}__`)?.getAttribute("aria-pressed") === "true");
+  afterEach(() => {
+    h.state.ekteVelger = false;
+  });
+
+  it("🔴 lagret mal uten feltet (eldre) gir «Som registrert»: PDF-en får det, og Excel får radene urørt", async () => {
+    h.state.detaljSvar = { ...h.tomDetalj, timerader: OLA };
+    h.state.maler = [{ id: "m1", name: "Gammel", eierId: null, config: { radTyper: ["timer"], format: "pdf", mottaker: "intern" } }];
+    render(<TimerRapportSide />);
+    åpneMeny();
+    velgMal("Gammel");
+    await waitFor(() => expect(h.state.pdfInput).toHaveLength(1));
+    expect((h.state.pdfInput[0] as { reiseVisning?: string }).reiseVisning).toBe("somRegistrert");
+    await åpneMenyIgjen();
+    fireEvent.click(screen.getByText("firma.timer.rapport.eksport.excel"));
+    await waitFor(() => expect(h.eksport.xlsx).toHaveBeenCalledTimes(1));
+    const rader = ((h.eksport.xlsx.mock.calls[0] as unknown[])[1] as { timerader: Array<{ lonnsart: string }> }).timerader;
+    expect(rader.map((r) => r.lonnsart)).toEqual(["Reisetid", "Overtid 50 %", "Timelønn"]);
+  });
+
+  it("🔴 mal med «I arbeidstiden»: Excel får reisen som arbeid i arbeidets lønnsart, PDF-en får valget", async () => {
+    h.state.detaljSvar = { ...h.tomDetalj, timerader: OLA };
+    h.state.maler = [{ id: "m1", name: "V1", eierId: null, config: { radTyper: ["timer"], format: "xlsx", mottaker: "ekstern", reiseVisning: "iArbeid" } }];
+    render(<TimerRapportSide />);
+    åpneMeny();
+    velgMal("V1");
+    await waitFor(() => expect(h.eksport.faktura).toHaveBeenCalledTimes(1));
+    const rader = ((h.eksport.faktura.mock.calls[0] as unknown[])[1] as { timerader: Array<{ lonnsart: string; timer: number }> }).timerader;
+    expect(rader.map((r) => r.lonnsart)).toEqual(["Overtid 50 %", "Overtid 50 %", "Overtid 50 %"]);
+    expect(rader.reduce((s, r) => s + r.timer, 0)).toBeCloseTo(7.49);
+    await åpneMenyIgjen();
+    fireEvent.click(screen.getByText("firma.timer.rapport.eksport.pdf"));
+    await waitFor(() => expect(h.state.pdfInput).toHaveLength(1));
+    expect((h.state.pdfInput[0] as { reiseVisning?: string }).reiseVisning).toBe("iArbeid");
+  });
+
+  it("🔴 «Velg parameter»: tre valg, ett aktivt, for begge mottakere; «Eget tillegg» endrer tabellen; lagring sender valget", async () => {
+    h.state.ekteVelger = true;
+    h.state.ekteDetaljer = true;
+    h.state.skjermDetalj = { ...h.tomDetalj, timerader: OLA };
+    h.state.adresse = "eksport=faktura&oppsett=linjer";
+    const { container } = render(<TimerRapportSide />);
+    åpneVelger();
+    expect(valgt()).toEqual(["somRegistrert"]);
+    const reiselinjer = () => (container.textContent?.match(/Reisetid/g) ?? []).length;
+    const før = reiselinjer();
+    fireEvent.click(felt("__reise_egetTillegg__")!);
+    expect(valgt()).toEqual(["egetTillegg"]);
+    expect(reiselinjer()).toBeGreaterThan(før);
+    fireEvent.click(felt("__reise_iArbeid__")!);
+    expect(valgt()).toEqual(["iArbeid"]);
+    expect(reiselinjer()).toBe(0);
+    fireEvent.click(screen.getByText("firma.timer.rapport.tilpasset.lagreSomMin"));
+    await waitFor(() => expect(h.lagring.mutasjon).toHaveBeenCalledTimes(1));
+    expect((h.lagring.mutasjon.mock.calls[0]![0] as { config: { reiseVisning: unknown } }).config.reiseVisning).toBe("iArbeid");
+  });
+
+  it("🔴 valget finnes også i lønnsgrunnlaget (intern) og i kundens postform", () => {
+    h.state.ekteVelger = true;
+    for (const adresse of ["", "eksport=faktura"]) {
+      h.state.adresse = adresse;
+      const r = render(<TimerRapportSide />);
+      åpneVelger();
+      expect(valgt()).toEqual(["somRegistrert"]);
+      r.unmount();
+    }
+  });
+});

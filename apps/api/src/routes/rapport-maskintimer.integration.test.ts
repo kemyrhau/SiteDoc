@@ -50,6 +50,7 @@ const ORD = id("41");
 const AKT = id("42");
 const TL = id("43");
 const KAT = id("44");
+const REISE = id("45"); // reise-lønnsarten for «Eget tillegg» (reisevisning 2026-12-16)
 
 const BRUKERE = [USER, FADMIN];
 
@@ -112,7 +113,7 @@ async function ryddOpp() {
     }
     await prismaTimer.dailySheet.deleteMany({ where: { id: { in: sids } } });
   }
-  await prismaTimer.lonnsart.deleteMany({ where: { id: ORD } });
+  await prismaTimer.lonnsart.deleteMany({ where: { id: { in: [ORD, REISE] } } });
   await prismaTimer.aktivitet.deleteMany({ where: { id: AKT } });
   await prismaTimer.tillegg.deleteMany({ where: { id: TL } });
   await prismaTimer.expenseCategory.deleteMany({ where: { id: KAT } });
@@ -497,5 +498,36 @@ describe("Oppsett «Linjer» (C, ordre 2026-12-12) — PDF for begge mottakere",
     const uten = await kjor({ fraTil: false });
     expect(uten).not.toContain("KolFraTil");
     expect(uten).not.toContain("07:00–11:00");
+  });
+
+  it("🔴 reisevisning (Kenneth 2026-12-16): raden bærer over-terskel og reise-lønnsart; PDF-en viser valget", async () => {
+    const D9 = "2026-12-09";
+    await prismaTimer.lonnsart.create({ data: { id: REISE, organizationId: ORG, type: "reise", navn: "Reisetid", aktiv: true } });
+    await prisma.organizationSetting.upsert({
+      where: { organizationId: ORG },
+      update: { reiseLonnsartId: REISE },
+      create: { organizationId: ORG, reiseLonnsartId: REISE },
+    });
+    const regel = { enhet: "km", terskelMin: 30, terskelM: 50_000, underType: "arbeidstid", overType: "reisetid", kategori: "arbeidstid", grensepunktTreff: false };
+    const sid = await nySedel(D9, "accepted");
+    const kort = randomUUID();
+    await prismaTimer.sheetTimer.create({ data: { sheetId: sid, kortId: kort, projectId: P1, lonnsartId: ORD, aktivitetId: AKT, timer: 7, fraTid: "07:00", tilTid: "14:00", attestertStatus: "attestert" } });
+    await prismaTimer.sheetTimer.create({ data: { sheetId: sid, kortId: kort, projectId: P1, lonnsartId: ORD, aktivitetId: AKT, timer: 0.5, fraTid: "14:00", tilTid: "14:30", attestertStatus: "attestert", arbeidReiseRetning: "retur", reiseRegel: regel } });
+
+    const detalj = await rapport().detaljEksport({ organizationId: ORG, fra: D9, til: D9 });
+    const retur = detalj.timerader.find((r) => r.arbeidReiseRetning === "retur")!;
+    expect(retur.reiseOverTerskel).toBe(false);
+    expect(retur.reiseLonnsart).toEqual({ navn: "Reisetid", type: "reise", satsEnhet: null });
+    expect(detalj.timerader.find((r) => r.arbeidReiseRetning == null)!.reiseOverTerskel).toBeNull();
+
+    const betegnelser = async (ekstra: Record<string, unknown>) => {
+      fanget.length = 0;
+      await rapport().pdfEksport(
+        pdfInput({ fra: D9, til: D9, mottaker: "intern", oppsett: "linjer", kolonner: ["dato", "betegnelse", "timer", "reise"], posterTekster, linjerTekster, ...ekstra }) as never,
+      );
+      return fanget.at(-1)!.poster!.rader.filter((r): r is Extract<typeof r, { celler: string[] }> => r.art === "post" || r.art === "under").map((r) => r.celler[1]);
+    };
+    expect(await betegnelser({})).toEqual(["Timelønn", "Timelønn"]);
+    expect(await betegnelser({ reiseVisning: "egetTillegg" })).toEqual(["Timelønn", "Reisetid"]);
   });
 });

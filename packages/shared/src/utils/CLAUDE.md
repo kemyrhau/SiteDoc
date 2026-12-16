@@ -405,6 +405,16 @@ Fasit: `posterTabell.test.ts`.
 
 Fasit: `linjerTabell.test.ts`.
 
+### Reisevisning i eksporten (`reiseVisning.ts`, SVAR 2026-12-16 (3))
+
+| Funksjon | Hva |
+|----------|-----|
+| `REISE_VISNINGER` / `ReiseVisning` / `lesReiseVisning(v)` | `somRegistrert` / `iArbeid` / `egetTillegg`; utelatt eller ukjent = `somRegistrert` |
+| `reiseOverTerskel({ reiseRegel, reiseAvstandM, reiseKjoretidMin })` → `boolean \| null` | Regelens svar fra snapshotet (`regelKategori ?? kategori` mot `overType` når typene er ulike), ellers målingen mot terskelen (`≥`). Api setter feltet på eksportradene |
+| `medReiseVisning(kilde, valg)` | `iArbeid`: reise under terskel → arbeid i lønnsarten til jobbens første (ut) / siste (retur) arbeidslinje, samme arbeider, dag og `kortId`. `egetTillegg`: arbeidstid-reise under terskel → reise i `reiseLonnsart`. Timer og fra–til står. Over terskel, ukjent terskel eller ingen arbeidslinje/reise-lønnsart: urørt |
+
+Fasit: `reiseVisning.test.ts`. Detaljer: `docs/claude/timer.md` § Reisevisning i eksporten.
+
 ## Fallgruver
 
 - `gpsTilTegning` clamper til 0-100 — bruk `erInnenforTegning` for å sjekke gyldighet først

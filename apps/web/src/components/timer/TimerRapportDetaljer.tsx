@@ -17,6 +17,8 @@ import {
   byggPosterTabell,
   erBlandetStatus,
   fakturaPosterKolonner,
+  medReiseVisning,
+  type ReiseVisning,
   losTimerKolonner,
   posterRekkefolgeTilValg,
   timerStatusEtikett,
@@ -92,6 +94,8 @@ interface Props {
   dagssum?: boolean;
   /** Kundens postform: `false` = uten «Fra–til» (Kenneth 2026-12-16). Utelatt = med. */
   fraTil?: boolean;
+  /** Reisevisning (Kenneth 2026-12-16). Utelatt = som registrert. */
+  reiseVisning?: ReiseVisning;
 }
 
 export function TimerRapportDetaljer({
@@ -107,6 +111,7 @@ export function TimerRapportDetaljer({
   oppsett: malOppsett = "poster",
   dagssum,
   fraTil,
+  reiseVisning,
 }: Props) {
   const { t, i18n } = useTranslation();
   const oppsett = useTabelloppsett({ liste: "timer-rapport-detaljer", standardKolonner: TOM_SETT, kanoniskRekkefolge: [] });
@@ -121,7 +126,7 @@ export function TimerRapportDetaljer({
     detaljKoler: TimerKolKey[];
     kategoriSum: KategoriSum | null;
   } => {
-    const kilde = detalj ?? TOM_KILDE;
+    const kilde = medReiseVisning(detalj ?? TOM_KILDE, reiseVisning);
     const rader = byggDetaljRader(kilde, valgteRadTyper);
     if (linjer) {
       // Oppsett «Linjer» (C, ordre 2026-12-12): én linje pr. registrering, dato og ansatt én gang pr. jobb.
@@ -152,7 +157,7 @@ export function TimerRapportDetaljer({
       detaljKoler: losTimerKolonner(rader, "intern", valgteKolonner),
       kategoriSum: null,
     };
-  }, [detalj, valgteRadTyper, ekstern, linjer, mottaker, gruppering, valgteKolonner, ansattSomNummer, dagssum, fraTil, i18n.language, t]);
+  }, [detalj, valgteRadTyper, ekstern, linjer, mottaker, gruppering, valgteKolonner, ansattSomNummer, dagssum, fraTil, reiseVisning, i18n.language, t]);
 
   const kolonneFor = useMemo(() => new Map(tabell.kolonner.map((k, i) => [k.id, { k, i }])), [tabell]);
   // Kolonne-id-ene er TimerTabellKolKey der de finnes i den delte lista; lønnsart/tillegg/utlegg er egne.
