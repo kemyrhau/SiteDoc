@@ -407,6 +407,20 @@ describe("Runde 65 — reise slått av i «Velg parameter»", () => {
       ]);
     });
 
+    it("🔴 arbeidslinjene i omvendt rekkefølge i kilden: ut i Timelønn, retur i Overtid (sortert på fra-tid)", () => {
+      expect(
+        vis([
+          timerad({ id: "a2", lonnsart: "Overtid 50 %", fraTid: "15:00", tilTid: "17:00", timer: 2 }),
+          timerad({ id: "a1", fraTid: "07:00", tilTid: "15:00", timer: 8 }),
+          timerad({ id: "tur", fraTid: "06:55", tilTid: "07:00", timer: 0.08, arbeidReiseRetning: "ut" }),
+          timerad({ id: "ret", fraTid: "17:00", tilTid: "17:05", timer: 0.08, arbeidReiseRetning: "retur" }),
+        ]),
+      ).toEqual([
+        ["Timelønn", "06:55", "15:00", 8.08],
+        ["Overtid 50 %", "15:00", "17:05", 2.08],
+      ]);
+    });
+
     it("🔴 C Timelønn + Overtid: turen i Timelønn, returen i Overtid — fra–til henger sammen", () => {
       expect(
         vis([
