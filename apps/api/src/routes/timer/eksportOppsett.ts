@@ -78,6 +78,8 @@ export const configSchema = z.object({
   // (poster | dagbilag | linjer; utelatt = poster) og ansatt som navn eller «Arbeider 1, 2 …».
   // JSONB → ingen migrering; gamle maler uten feltene leses som poster og navn.
   oppsett: z.enum(FAKTURA_OPPSETT).optional(),
+  // «Linjer»: dagssum (Kenneth 2026-12-16). JSONB → ingen migrering; utelatt = på.
+  dagssum: z.boolean().optional(),
   ansattVisning: z.enum(["navn", "nummer"]).optional(),
 });
 

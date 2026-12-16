@@ -1234,3 +1234,62 @@ describe("Oppsettlenken (Kenneth 2026-12-14: tabellen i valgt oppsett, uten vind
     expect(modal()).not.toBeNull();
   });
 });
+
+describe("«Hver registrering for seg» (Kenneth 2026-12-16): Fra/Til som standard + dagssum", () => {
+  const RAD2 = { ...EN_RAD, id: "t2", fraTid: "15:30", tilTid: "16:00", timer: 0.5 };
+  const DAGSSUM = "firma.timer.rapport.linjer.dagssumLinje:";
+  const STANDARD_FAKTURA = ["dato", "prosjekt", "type", "betegnelse", "aktivitet", "fraTid", "tilTid", "timer", "maskintimer", "antall", "belop", "mengde", "enhet", "beskrivelse"];
+
+  it("🔴 Fakturagrunnlag: Fra og Til står etter Aktivitet, før Timer, i eksporten", async () => {
+    render(<TimerRapportSide />);
+    åpneMeny();
+    velgMal("firma.timer.rapport.maler.fakturagrunnlag");
+    await waitFor(() => expect(h.state.pdfInput).toHaveLength(1));
+    expect((h.state.pdfInput[0] as { kolonner: string[] }).kolonner).toEqual(STANDARD_FAKTURA);
+  });
+
+  it("🔴 Fakturagrunnlag med «Hver registrering for seg»: tabellen har Fra og Til mellom Aktivitet og Timer", () => {
+    h.state.ekteDetaljer = true;
+    h.state.skjermDetalj = { ...h.tomDetalj, timerader: [{ ...EN_RAD, radstatus: "attestert" }] };
+    h.state.adresse = "eksport=faktura&oppsett=linjer";
+    const { container } = render(<TimerRapportSide />);
+    // Hodets kolonner (unike, i rekkefølge); kolonne-id-ene er Detaljer-nøklene.
+    const hode = Array.from(new Set(Array.from(container.querySelectorAll("[data-kolonne]")).map((e) => e.getAttribute("data-kolonne"))));
+    const i = (k: string) => hode.indexOf(k);
+    expect(i("aktivitet")).toBeGreaterThan(-1);
+    expect(hode.slice(i("aktivitet"), i("aktivitet") + 4)).toEqual(["aktivitet", "fraTid", "tilTid", "timer"]);
+  });
+
+  it("🔴 to linjer samme dag: sumlinjen står i tabellen; én linje gir ingen", () => {
+    h.state.ekteDetaljer = true;
+    h.state.adresse = "oppsett=linjer";
+    h.state.skjermDetalj = { ...h.tomDetalj, timerader: [EN_RAD, RAD2] };
+    const { container, unmount } = render(<TimerRapportSide />);
+    expect(container.textContent).toContain(`${DAGSSUM}8,00`);
+    unmount();
+    h.state.skjermDetalj = { ...h.tomDetalj, timerader: [EN_RAD] };
+    const { container: c2 } = render(<TimerRapportSide />);
+    expect(c2.textContent).not.toContain(DAGSSUM);
+  });
+
+  it("🔴 mal med dagssum av: ingen sumlinje i tabellen, og eksporten får dagssum: false", async () => {
+    h.state.ekteDetaljer = true;
+    h.state.skjermDetalj = { ...h.tomDetalj, timerader: [EN_RAD, RAD2] };
+    h.state.maler = [{ id: "m1", name: "Uten dagssum", eierId: null, config: { radTyper: ["timer"], format: "pdf", mottaker: "intern", oppsett: "linjer", dagssum: false } }];
+    const { container } = render(<TimerRapportSide />);
+    åpneMeny();
+    velgMal("Uten dagssum");
+    await waitFor(() => expect(h.state.pdfInput).toHaveLength(1));
+    expect((h.state.pdfInput[0] as { dagssum?: boolean }).dagssum).toBe(false);
+    expect(container.textContent).not.toContain(DAGSSUM);
+  });
+
+  it("kontroll: lagret mal uten feltet (eldre) gir dagssum på", async () => {
+    h.state.maler = [{ id: "m1", name: "Gammel", eierId: null, config: { radTyper: ["timer"], format: "pdf", mottaker: "intern", oppsett: "linjer" } }];
+    render(<TimerRapportSide />);
+    åpneMeny();
+    velgMal("Gammel");
+    await waitFor(() => expect(h.state.pdfInput).toHaveLength(1));
+    expect((h.state.pdfInput[0] as { dagssum?: boolean }).dagssum).toBe(true);
+  });
+});

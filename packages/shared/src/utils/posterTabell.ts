@@ -123,7 +123,8 @@ export type PosterRad =
   | { art: "gruppe"; navn: string }
   | { art: "post"; nr: number; celler: PosterCelle[]; status: string; statusFordeling: StatusAndel[]; sistIPost: boolean }
   | { art: "under"; nr: number; celler: PosterCelle[]; status: string; egetMerke: boolean; sistIPost: boolean }
-  | { art: "sum"; navn: string; celler: PosterCelle[]; ikkeAttestertTimer: number }
+  /** `dag`: dagssummen i «Linjer» (Kenneth 2026-12-16), ellers gruppesummen. */
+  | { art: "sum"; navn: string; celler: PosterCelle[]; ikkeAttestertTimer: number; dag?: true }
   | { art: "total"; celler: PosterCelle[]; ikkeAttestertTimer: number };
 
 export type PosterTabell = { kolonner: PosterKolonne[]; rader: PosterRad[] };

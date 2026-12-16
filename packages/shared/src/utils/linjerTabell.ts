@@ -99,6 +99,13 @@ export function byggLinjerTabell(
     /** B128: kunden ser «Arbeider n» — får ansattens navn og nummer. */
     ansattTekst?: (navn: string, nummer: number) => string;
     sumTekst: (navn: string | null) => string;
+    /**
+     * Dagssum (Kenneth 2026-12-16): har en arbeider flere enn én linje samme dag, står en sumlinje rett under
+     * dagens linjer med denne teksten i første kolonne («Sum 06.12: 7,49 t»). Utelatt = parameteren er av.
+     * Dagen er linjene som står etter hverandre for samme arbeider og dato i gruppen; sorteringen gir pr.
+     * prosjekt og dag, unntatt gruppering «Etter ansatt», der den går på tvers av prosjektene.
+     */
+    dagssumTekst?: (dato: string, timer: number) => string;
   },
 ): LinjerTabell {
   const ekstern = opts.mottaker === "ekstern";
@@ -234,9 +241,20 @@ export function byggLinjerTabell(
       rader.push({ art: "sum", navn: gruppe.navn, celler: sumCeller(opts.sumTekst(gruppe.navn), gruppe.sum), ikkeAttestertTimer: rund(gruppe.sum.ikkeAttestert) });
     }
   };
+  // Dagssum: linjene til samme arbeider og dato som står etter hverandre.
+  let dag: { nokkel: string; dato: string; linjer: number; sum: Sum } | null = null;
+  const lukkDag = () => {
+    if (dag && dag.linjer > 1 && opts.dagssumTekst) {
+      const celler = sumCeller(opts.dagssumTekst(dag.dato, rund(dag.sum.tall.get("timer") ?? 0)), dag.sum);
+      rader.push({ art: "sum", navn: dag.dato, celler, ikkeAttestertTimer: 0, dag: true });
+    }
+    dag = null;
+  };
   let nr = 0;
   for (const j of sortert) {
     const navn = gruppeNavn(j.forste);
+    const dagNokkel = `${j.forste.ansattId ?? j.forste.ansatt}\u0000${j.forste.dato}`;
+    if (!gruppe || gruppe.navn !== navn || !dag || dag.nokkel !== dagNokkel) lukkDag();
     if (!gruppe || gruppe.navn !== navn) {
       lukkGruppe();
       gruppe = { navn, sum: nySum() };
@@ -245,7 +263,10 @@ export function byggLinjerTabell(
     nr += 1;
     const linjer = j.blokker.flatMap((b) => b.rader);
     const forsteStatus = linjer[0]!.status;
+    dag ??= { nokkel: dagNokkel, dato: j.forste.dato, linjer: 0, sum: nySum() };
     linjer.forEach((r, i) => {
+      dag!.linjer += 1;
+      leggTil(dag!.sum, r);
       leggTil(gruppe!.sum, r);
       leggTil(totalt, r);
       const celler = koler.map((k) => celle(r, k, i === 0));
@@ -257,6 +278,7 @@ export function byggLinjerTabell(
       );
     });
   }
+  lukkDag();
   lukkGruppe();
   rader.push({ art: "total", celler: sumCeller(opts.sumTekst(null), totalt), ikkeAttestertTimer: rund(totalt.ikkeAttestert) });
 
@@ -288,4 +310,15 @@ export function linjerRekkefolgeTilValg(valgte: readonly TimerKolKey[], nyRekkef
   return posterRekkefolgeTilValg(valgte, nyRekkefolge, (id) =>
     (TIMER_KOL_KEYS as readonly string[]).includes(id) ? (id as TimerKolKey) : null,
   );
+}
+
+/** Dato i dagssummen: «dd.mm» fra ISO (`2026-12-06` → `06.12`); annet står som det er. */
+export function dagssumDato(dato: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(dato);
+  return m ? `${m[3]}.${m[2]}` : dato;
+}
+
+/** Dagssum som standard: på i «Linjer» når malen ikke har valgt (`dagssum` utelatt). */
+export function dagssumPaa(dagssum: boolean | undefined | null): boolean {
+  return dagssum !== false;
 }

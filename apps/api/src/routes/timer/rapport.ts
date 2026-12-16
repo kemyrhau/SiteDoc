@@ -32,6 +32,8 @@ import {
   tallICelle,
   brukerLinjer,
   byggLinjerTabell,
+  dagssumDato,
+  dagssumPaa,
   kategoriSumRader,
   oversettFraKart,
   type PosterTabell,
@@ -982,8 +984,12 @@ export const rapportRouter = router({
             enhetTimer: z.string(),
             enhetKr: z.string(),
             arbeider: z.string(),
+            /** Dagssum (Kenneth 2026-12-16): «Sum {dato}: {timer} t». Utelatt (eldre klient) → ingen sumlinje. */
+            dagssum: z.string().optional(),
           })
           .optional(),
+        /** «Linjer»: dagssum under dager med flere linjer. Utelatt = på (`dagssumPaa`). */
+        dagssum: z.boolean().optional(),
         // Rå topptekst-linjer med flettefelt {firma}/{periode}/{prosjekt} — flettes
         // server-side fra rapportfilteret (én sannhet). Tom/utelatt → standard firmatopp.
         topptekstLinjer: z.array(z.string()).optional(),
@@ -1145,6 +1151,7 @@ export const rapportRouter = router({
       let tabell: PosterTabell | undefined;
       let kategoriSum: TimerRapportPoster["kategoriSum"];
       if (pt && lt) {
+        const dagMal = lt.dagssum;
         const lin = byggLinjerTabell(detalj, {
           radTyper: valgteRadTyper,
           mottaker,
@@ -1153,6 +1160,10 @@ export const rapportRouter = router({
           t: oversettFraKart(lt.celleTekster),
           ansattTekst: ansattSomNummer ? (_navn, nr) => lt.arbeider.replace("{n}", String(nr)) : undefined,
           sumTekst,
+          dagssumTekst:
+            dagMal && dagssumPaa(input.dagssum)
+              ? (dato, timer) => dagMal.replace("{dato}", dagssumDato(dato)).replace("{timer}", tallICelle("timer", timer, "nb"))
+              : undefined,
         });
         tabell = lin;
         const katNavn = { lonnsart: lt.katLonnsart, maskin: lt.katMaskin, tillegg: lt.katTillegg, utlegg: lt.katUtlegg };

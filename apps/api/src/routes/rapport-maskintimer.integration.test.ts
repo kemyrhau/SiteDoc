@@ -432,6 +432,27 @@ describe("Oppsett «Linjer» (C, ordre 2026-12-12) — PDF for begge mottakere",
     expect(fanget.at(-1)!.poster!.rader.filter((r) => r.art === "post" || r.art === "under")).toHaveLength(2);
   });
 
+  it("🔴 dagssum (Kenneth 2026-12-16): to linjer samme dag gir sumlinjen i PDF-en; av eller eldre klient gir ingen", async () => {
+    const D7 = "2026-12-07";
+    const sid = await nySedel(D7, "accepted");
+    const kort = randomUUID();
+    await prismaTimer.sheetTimer.create({ data: { sheetId: sid, kortId: kort, projectId: P1, lonnsartId: ORD, aktivitetId: AKT, timer: 4, fraTid: "07:00", tilTid: "11:00", attestertStatus: "attestert" } });
+    await prismaTimer.sheetTimer.create({ data: { sheetId: sid, kortId: kort, projectId: P1, lonnsartId: ORD, aktivitetId: AKT, timer: 3.5, fraTid: "11:30", tilTid: "15:00", attestertStatus: "attestert" } });
+    const kjor = async (ekstra: Record<string, unknown>) => {
+      fanget.length = 0;
+      await rapport().pdfEksport(
+        pdfInput({ fra: D7, til: D7, mottaker: "intern", oppsett: "linjer", kolonner: ["dato", "betegnelse", "fraTid", "tilTid", "timer"], posterTekster, ...ekstra }) as never,
+      );
+      return fanget.at(-1)!.poster!.rader.filter((r): r is Extract<typeof r, { celler: string[] }> => r.art === "sum").map((r) => r.celler);
+    };
+    const medDag = { linjerTekster: { ...linjerTekster, dagssum: "LDag {dato}: {timer} t" } };
+    const sum = await kjor(medDag);
+    expect(sum.map((c) => c[0])).toContain("LDag 07.12: 7,50 t");
+    expect(sum.find((c) => c[0] === "LDag 07.12: 7,50 t")![4]).toBe("7,50");
+    expect((await kjor({ ...medDag, dagssum: false })).map((c) => c[0])).not.toContain("LDag 07.12: 7,50 t");
+    expect((await kjor({ linjerTekster })).some((c) => (c[0] ?? "").startsWith("LDag"))).toBe(false);
+  });
+
   it("🔴 RETUR 1 V3: intern med «Arbeider n» i malen — navnet står i linjene og sammendraget (B128 gjelder bare kunden)", async () => {
     fanget.length = 0;
     fangetHtml.length = 0;

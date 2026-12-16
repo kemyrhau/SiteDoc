@@ -23,6 +23,7 @@ import {
   byggDetaljRader,
   brukerFakturaPoster,
   brukerLinjer,
+  dagssumPaa,
   FAKTURA_OPPSETT,
   FAKTURA_OPPSETT_BYGGET,
   type FakturaOppsett,
@@ -114,6 +115,8 @@ type MalConfig = {
    *  og ansatt som navn eller «Arbeider 1, 2 …». */
   oppsett: FakturaOppsett;
   ansattVisning: "navn" | "nummer";
+  /** «Linjer»: sumlinje under dager med flere linjer (Kenneth 2026-12-16). Utelatt i lagret mal = på. */
+  dagssum: boolean;
 };
 
 /** En lagret mal slik list-endepunktet returnerer den (config er Json). */
@@ -133,6 +136,7 @@ function lesConfig(config: unknown): MalConfig {
     kolonner?: unknown;
     oppsett?: unknown;
     ansattVisning?: unknown;
+    dagssum?: unknown;
   };
   const radTyper = Array.isArray(c.radTyper)
     ? c.radTyper.filter((r): r is DetaljRadType =>
@@ -168,6 +172,7 @@ function lesConfig(config: unknown): MalConfig {
     // v1–v4-maler uten feltene: poster og navn (B127/B128).
     oppsett: (FAKTURA_OPPSETT as readonly unknown[]).includes(c.oppsett) ? (c.oppsett as FakturaOppsett) : "poster",
     ansattVisning: c.ansattVisning === "nummer" ? "nummer" : "navn",
+    dagssum: dagssumPaa(typeof c.dagssum === "boolean" ? c.dagssum : undefined),
   };
 }
 
@@ -205,6 +210,7 @@ function byggInnebygde(t: (k: string) => string): InnebygdMal[] {
         kolonner: [...TIMER_KOL_KEYS_UTEN_PROSJEKTNUMMER],
         oppsett: "poster",
         ansattVisning: "navn",
+        dagssum: true,
       },
     },
     {
@@ -220,6 +226,7 @@ function byggInnebygde(t: (k: string) => string): InnebygdMal[] {
         kolonner: [...TIMER_KOL_KEYS_UTEN_PROSJEKTNUMMER],
         oppsett: "poster",
         ansattVisning: "navn",
+        dagssum: true,
       },
     },
     {
@@ -244,11 +251,13 @@ function byggInnebygde(t: (k: string) => string): InnebygdMal[] {
         // ofte ikke vises på fakturaen — Kenneth 2026-09-01). Ansattnr/status droppes
         // uansett strukturelt av ekstern-regelen.
         kolonner: [
-          "dato", "prosjekt", "type", "betegnelse", "aktivitet",
+          // Fra og Til (Kenneth 2026-12-16): etter Aktivitet, før Timer.
+          "dato", "prosjekt", "type", "betegnelse", "aktivitet", "fraTid", "tilTid",
           "timer", "maskintimer", "antall", "belop", "mengde", "enhet", "beskrivelse",
         ],
         oppsett: "poster",
         ansattVisning: "navn",
+        dagssum: true,
       },
     },
   ];
@@ -345,7 +354,7 @@ export default function TimerRapportSide() {
 }
 
 function TimerRapportSideInnhold() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { data: session } = useSession();
   const { valgtFirma, kanAdministrereFirma } = useFirma();
   const orgId = valgtFirma?.id;
@@ -406,6 +415,8 @@ function TimerRapportSideInnhold() {
     () => lesVisningsOppsett(searchParams, FAKTURA_OPPSETT_BYGGET) ?? "poster",
   );
   const [ansattVisning, setAnsattVisning] = useState<"navn" | "nummer">("navn");
+  // «Linjer»: dagssum under dager med flere linjer (Kenneth 2026-12-16). På som standard.
+  const [dagssum, setDagssum] = useState(true);
   const [visKolonneVelger, setVisKolonneVelger] = useState(false);
   // Egen åpne-tilstand for velgeren i detalj-filterraden (samme `valgteKolonner`
   // som mal-editoren, men egen popover så de to ikke slår hverandre av/på).
@@ -702,6 +713,7 @@ function TimerRapportSideInnhold() {
     kolonner: [],
     oppsett: "poster",
     ansattVisning: "navn",
+    dagssum: true,
   };
 
   /** `utFormat` = filtypen som produseres (csv|xlsx|pdf). `cfg` bærer fase 4-aksene
@@ -803,7 +815,7 @@ function TimerRapportSideInnhold() {
             ? { oppsett: cfg.oppsett, ansattVisning: cfg.ansattVisning, fakturaTekster: byggFakturaTekster(t) }
             : {}),
           // Oppsett «Linjer» (C): begge mottakere; api bygger linjene og trenger tekstene.
-          ...(linjer ? { oppsett: "linjer" as const, ansattVisning: cfg.ansattVisning, linjerTekster: byggLinjerPdfTekster(t) } : {}),
+          ...(linjer ? { oppsett: "linjer" as const, ansattVisning: cfg.ansattVisning, linjerTekster: byggLinjerPdfTekster(t), dagssum: cfg.dagssum } : {}),
         });
         if (res.tomtUtvalg) {
           // Årsaken trenger radene i samme utvalg (malens radtyper mot alle).
@@ -847,6 +859,8 @@ function TimerRapportSideInnhold() {
           gruppering: cfg.gruppering,
           valgteKolonner: cfg.kolonner.length > 0 ? cfg.kolonner : undefined,
           oppsett: "linjer",
+          dagssum: cfg.dagssum,
+          sprak: i18n.language,
         });
         return;
       }
@@ -890,6 +904,8 @@ function TimerRapportSideInnhold() {
           // Ordre 11.12: med krysset og mottaker intern står «Status» i Detaljer.
           valgteKolonner: cfg.kolonner.length > 0 ? kolonnerMedStatus(cfg.kolonner, cfg.mottaker, kryssIEksport) : undefined,
           oppsett: cfg.oppsett,
+          dagssum: cfg.dagssum,
+          sprak: i18n.language,
         });
       }
     } catch (e) {
@@ -921,6 +937,7 @@ function TimerRapportSideInnhold() {
     setValgteKolonner([...cfg.kolonner]);
     setOppsett(cfg.oppsett);
     setAnsattVisning(cfg.ansattVisning);
+    setDagssum(cfg.dagssum);
   }
 
   /** Bygg config fra gjeldende modal-tilstand. Topptekst: én linje pr. rad, tomme
@@ -940,6 +957,7 @@ function TimerRapportSideInnhold() {
       kolonner: valgteKolonner,
       oppsett,
       ansattVisning,
+      dagssum,
     };
   }
 
@@ -1262,6 +1280,8 @@ function TimerRapportSideInnhold() {
           setValgteKolonner={setValgteKolonner}
           oppsett={oppsett}
           setOppsett={setOppsett}
+          dagssum={dagssum}
+          setDagssum={setDagssum}
           ansattVisning={ansattVisning}
           setAnsattVisning={setAnsattVisning}
           visKolonneVelger={visKolonneVelger}
@@ -1537,6 +1557,7 @@ function TimerRapportSideInnhold() {
                 apen={visKolonneVelgerDetalj}
                 setApen={setVisKolonneVelgerDetalj}
                 t={t}
+                dagssum={oppsett === "linjer" ? { paa: dagssum, sett: setDagssum } : undefined}
               />
             </div>
           </div>
@@ -1556,6 +1577,7 @@ function TimerRapportSideInnhold() {
             taMedUattesterte={taMedUattesterte}
             ansattSomNummer={ansattVisning === "nummer"}
             oppsett={oppsett}
+            dagssum={dagssum}
           />
         </div>
       )}
@@ -1602,6 +1624,9 @@ function Segment<T extends string>({
  * standardsettet så velgeren har noe å vise; første endring materialiserer et
  * eksplisitt sett. Dato er alltid-på (låst).
  */
+/** Id-en til dagssum-valget i «Velg parameter» — ikke en kolonnenøkkel. */
+const DAGSSUM_VALG = "__dagssum__";
+
 function TimerKolonnePanel({
   valgteKolonner,
   setValgteKolonner,
@@ -1609,6 +1634,7 @@ function TimerKolonnePanel({
   apen,
   setApen,
   t,
+  dagssum,
 }: {
   valgteKolonner: TimerKolKey[];
   setValgteKolonner: (v: TimerKolKey[]) => void;
@@ -1616,6 +1642,8 @@ function TimerKolonnePanel({
   apen: boolean;
   setApen: (v: boolean) => void;
   t: (k: string) => string;
+  /** «Linjer»: dagssum som eget valg (Kenneth 2026-12-16). Utelatt = valget vises ikke (andre oppsett). */
+  dagssum?: { paa: boolean; sett: (v: boolean) => void };
 }) {
   const eksternMal = mottaker === "ekstern";
   const tilgjengeligeKoler = TIMER_KOL_KEYS.filter(
@@ -1638,10 +1666,20 @@ function TimerKolonnePanel({
         laast: k === "dato",
       })),
     },
+    ...(dagssum
+      ? [{ id: "visning", navn: t("firma.timer.rapport.linjer.visning"), felter: [{ id: DAGSSUM_VALG, navn: t("firma.timer.rapport.linjer.dagssum") }] }]
+      : []),
   ];
+  // Dagssum er ikke en kolonne: den står sist blant de valgte og flyttes ikke inn i kolonnevalget.
+  const aktive = dagssum?.paa ? [...effektivKolonner, DAGSSUM_VALG] : effektivKolonner;
   function kolToggle(id: string) {
     if (id === "__reset__") {
       setValgteKolonner([]); // tilbake til dynamisk standardsett
+      dagssum?.sett(true);
+      return;
+    }
+    if (id === DAGSSUM_VALG) {
+      dagssum?.sett(!dagssum.paa);
       return;
     }
     const base = effektivKolonner;
@@ -1668,14 +1706,14 @@ function TimerKolonnePanel({
       <KolonneVelger
         apen={apen}
         onLukk={() => setApen(false)}
-        aktive={new Set(effektivKolonner)}
+        aktive={new Set(aktive)}
         onToggle={kolToggle}
         grupper={kolonneGrupper}
         sokPlaceholder={t("firma.timer.rapport.tilpasset.kolonnerSok")}
         nullstillTekst={t("handling.nullstill")}
         okTekst={t("handling.ok")}
         sorterbar
-        rekkefolge={effektivKolonner}
+        rekkefolge={aktive}
         onRekkefolgeEndring={kolReorder}
       />
     </div>
@@ -1936,6 +1974,8 @@ function TilpassetModal({
   setValgteKolonner,
   oppsett,
   setOppsett,
+  dagssum,
+  setDagssum,
   ansattVisning,
   setAnsattVisning,
   visKolonneVelger,
@@ -1968,6 +2008,8 @@ function TilpassetModal({
   setValgteKolonner: (v: TimerKolKey[]) => void;
   oppsett: FakturaOppsett;
   setOppsett: (v: FakturaOppsett) => void;
+  dagssum: boolean;
+  setDagssum: (v: boolean) => void;
   ansattVisning: "navn" | "nummer";
   setAnsattVisning: (v: "navn" | "nummer") => void;
   visKolonneVelger: boolean;
@@ -2153,6 +2195,7 @@ function TilpassetModal({
               apen={visKolonneVelger}
               setApen={setVisKolonneVelger}
               t={t}
+              dagssum={oppsett === "linjer" ? { paa: dagssum, sett: setDagssum } : undefined}
             />
             <p className="mt-1.5 text-xs text-gray-500">
               {t("firma.timer.rapport.tilpasset.kolonnerHjelp")}

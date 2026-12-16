@@ -4,7 +4,7 @@
  * vi kan ikke benytte dato på de to linjene, slik at ddet ser ut som om at det er en egen rad».
  */
 import { describe, it, expect } from "vitest";
-import { byggLinjerTabell, kategoriSumRader, linjerKolonner, LINJER_UTEN_KOLONNE, LINJER_REISE_GRUPPE, REISE_AV_BRYTER, REISE_OVER_TERSKEL_VED_REISE_AV, reiseAvIValg } from "./linjerTabell";
+import { byggLinjerTabell, kategoriSumRader, linjerKolonner, LINJER_UTEN_KOLONNE, LINJER_REISE_GRUPPE, REISE_AV_BRYTER, REISE_OVER_TERSKEL_VED_REISE_AV, reiseAvIValg, dagssumDato, dagssumPaa } from "./linjerTabell";
 import { detaljCelleVerdi, oversettFraKart, detaljCelleNokler } from "./detaljCelle";
 import { erPosterTall, posterCelleTekst, type PosterRad } from "./posterTabell";
 import { brukerFakturaPoster, brukerLinjer, FAKTURA_OPPSETT_BYGGET } from "./fakturaPoster";
@@ -433,5 +433,71 @@ describe("Runde 65 — reise slått av i «Velg parameter»", () => {
     expect(REISE_AV_BRYTER).toBe("reise");
     expect(REISE_OVER_TERSKEL_VED_REISE_AV).toBe("egenLinje");
     expect(LINJER_REISE_GRUPPE).toEqual(["reise", "retning", "fraSted", "tilSted", "avstandKm", "kjoretidMin", "reiseKilde"]);
+  });
+});
+
+describe("Dagssum (Kenneth 2026-12-16: «jeg savner dagens sum når det er flere enn en linje»)", () => {
+  const dagssumTekst = (dato: string, timer: number) => `Sum ${dagssumDato(dato)}: ${timer} t`;
+  type Sum = Extract<PosterRad, { art: "sum" }>;
+  const dagsummer = (tb: ReturnType<typeof bygg>) => tb.rader.filter((r): r is Sum => r.art === "sum" && r.dag === true);
+  // Ola 06.12 som i lokaltest: reise 0,08 + arbeid 7,33 + reise 0,08 = 7,49, pluss et tillegg og et utlegg.
+  const ola0612: DetaljEksportKilde = {
+    ...tom,
+    timerader: [
+      timerad({ id: "r1", dato: "2026-12-06", lonnsart: "Reise", fraTid: "06:55", tilTid: "07:00", timer: 0.08, erReise: true }),
+      timerad({ id: "a", dato: "2026-12-06", fraTid: "07:00", tilTid: "14:20", timer: 7.33 }),
+      timerad({ id: "r2", dato: "2026-12-06", lonnsart: "Reise", fraTid: "14:20", tilTid: "14:25", timer: 0.08, erReise: true }),
+    ],
+    tillegg: [tillegg({ dato: "2026-12-06", antall: 1 })],
+    utlegg: [utlegg({ dato: "2026-12-06", belop: 120 })],
+  };
+
+  it("🔴 flere linjer samme dag: sumlinje rett under dagens linjer, «Sum 06.12: 7,49 t», tillegg i antall og utlegg i kr", () => {
+    const tb = bygg(ola0612, { dagssumTekst });
+    const i = tb.rader.findIndex((r) => r.art === "sum" && r.dag === true);
+    expect(i).toBeGreaterThan(0);
+    expect(tb.rader[i - 1]!.art === "post" || tb.rader[i - 1]!.art === "under").toBe(true);
+    expect(tb.rader.slice(i + 1).some((r) => r.art === "post" || r.art === "under")).toBe(false);
+    const d = tb.rader[i] as Sum;
+    expect(d.celler[0]).toBe("Sum 06.12: 7.49 t");
+    expect([kol(tb, "timer"), kol(tb, "antall"), kol(tb, "belop")].map((k) => d.celler[k])).toEqual([7.49, 1, 120]);
+  });
+
+  it("🔴 én linje samme dag gir ingen sumlinje", () => {
+    const kilde: DetaljEksportKilde = { ...tom, timerader: [timerad({ dato: "2026-12-06" })] };
+    expect(dagsummer(bygg(kilde, { dagssumTekst }))).toEqual([]);
+  });
+
+  it("🔴 parameteren av (ingen dagssumTekst) gir ingen sumlinje", () => {
+    expect(dagsummer(bygg(ola0612))).toEqual([]);
+  });
+
+  it("🔴 to arbeidere og to dager: én sumlinje pr. arbeider og dag med flere linjer", () => {
+    const kilde: DetaljEksportKilde = {
+      ...tom,
+      timerader: [
+        timerad({ id: "a1", dato: "2026-12-06", timer: 4 }),
+        timerad({ id: "a2", dato: "2026-12-06", fraTid: "12:00", timer: 3 }),
+        timerad({ id: "b1", dato: "2026-12-06", ansattId: "u2", ansatt: "Kari", kortId: "k2", timer: 5 }),
+        timerad({ id: "c1", dato: "2026-12-07", timer: 2 }),
+        timerad({ id: "c2", dato: "2026-12-07", kortId: "k3", fraTid: "14:00", timer: 1 }),
+      ],
+    };
+    expect(dagsummer(bygg(kilde, { dagssumTekst })).map((d) => d.celler[0])).toEqual(["Sum 06.12: 7 t", "Sum 07.12: 3 t"]);
+  });
+
+  it("gruppering «Etter ansatt» summerer dagen på tvers av prosjektene", () => {
+    const kilde: DetaljEksportKilde = {
+      ...tom,
+      timerader: [timerad({ id: "a", dato: "2026-12-06", timer: 4 }), timerad({ id: "b", dato: "2026-12-06", prosjekt: "P2", kortId: "k2", timer: 3 })],
+    };
+    expect(dagsummer(bygg(kilde, { dagssumTekst, gruppering: "ansatt" })).map((d) => d.celler[0])).toEqual(["Sum 06.12: 7 t"]);
+    expect(dagsummer(bygg(kilde, { dagssumTekst, gruppering: "prosjekt" }))).toEqual([]);
+  });
+
+  it("dagssumDato og standard", () => {
+    expect(dagssumDato("2026-12-06")).toBe("06.12");
+    expect(dagssumDato("06.12.2026")).toBe("06.12.2026");
+    expect([dagssumPaa(undefined), dagssumPaa(true), dagssumPaa(false)]).toEqual([true, true, false]);
   });
 });

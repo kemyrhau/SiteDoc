@@ -88,6 +88,8 @@ interface Props {
   ansattSomNummer?: boolean;
   /** B127: malens oppsett. «linjer» (C) gir linjene for alle mottakere; ellers Poster. */
   oppsett?: FakturaOppsett;
+  /** «Linjer»: dagssum under dager med flere linjer (Kenneth 2026-12-16). Utelatt = på. */
+  dagssum?: boolean;
 }
 
 export function TimerRapportDetaljer({
@@ -101,6 +103,7 @@ export function TimerRapportDetaljer({
   taMedUattesterte = false,
   ansattSomNummer = false,
   oppsett: malOppsett = "poster",
+  dagssum,
 }: Props) {
   const { t, i18n } = useTranslation();
   const oppsett = useTabelloppsett({ liste: "timer-rapport-detaljer", standardKolonner: TOM_SETT, kanoniskRekkefolge: [] });
@@ -125,6 +128,8 @@ export function TimerRapportDetaljer({
         gruppering,
         valgteKolonner,
         ansattSomNummer: ekstern && ansattSomNummer,
+        dagssum,
+        sprak: i18n.language,
       });
       return { antallRader: rader.length, tabell: tb, detaljKoler: linjerKolonner(rader, mottaker, valgteKolonner), kategoriSum: tb.kategoriSum };
     }
@@ -144,7 +149,7 @@ export function TimerRapportDetaljer({
       detaljKoler: losTimerKolonner(rader, "intern", valgteKolonner),
       kategoriSum: null,
     };
-  }, [detalj, valgteRadTyper, ekstern, linjer, mottaker, gruppering, valgteKolonner, ansattSomNummer, t]);
+  }, [detalj, valgteRadTyper, ekstern, linjer, mottaker, gruppering, valgteKolonner, ansattSomNummer, dagssum, i18n.language, t]);
 
   const kolonneFor = useMemo(() => new Map(tabell.kolonner.map((k, i) => [k.id, { k, i }])), [tabell]);
   // Kolonne-id-ene er TimerTabellKolKey der de finnes i den delte lista; lønnsart/tillegg/utlegg er egne.

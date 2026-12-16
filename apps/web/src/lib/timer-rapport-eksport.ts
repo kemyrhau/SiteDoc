@@ -45,6 +45,8 @@ import {
   type FakturaOppsett,
   kategoriSumRader,
   tallICelle,
+  dagssumDato,
+  dagssumPaa,
   POSTER_TEKST_KOLONNER,
 } from "@sitedoc/shared";
 
@@ -59,6 +61,9 @@ export type EksportOpts = {
   valgteKolonner?: string[];
   /** B127: malens oppsett. «linjer» (C) gir arket «Linjer» først i stedet for «Poster» (ordre 2026-12-12). */
   oppsett?: FakturaOppsett;
+  /** «Linjer»: dagssum (Kenneth 2026-12-16); utelatt = på. `sprak` formaterer timene i sumlinjen. */
+  dagssum?: boolean;
+  sprak?: string | null;
 };
 
 type StatusFordeling = { kladd: number; sent: number; attestert: number };
@@ -621,7 +626,14 @@ export async function eksporterXlsx(
   // og aktivt, samme tabell som skjermen. Arkene under er uendret.
   // Oppsett «Linjer» (C, ordre 2026-12-12; skjerm = eksport): arket «Linjer» først, samme tabell som skjermen.
   if (!ekstern && opts.oppsett === "linjer") {
-    const tabell = linjerTabell(detalj, t, { radTyper: valgteRadTyper, mottaker, gruppering, valgteKolonner: opts.valgteKolonner });
+    const tabell = linjerTabell(detalj, t, {
+      radTyper: valgteRadTyper,
+      mottaker,
+      gruppering,
+      valgteKolonner: opts.valgteKolonner,
+      dagssum: opts.dagssum,
+      sprak: opts.sprak,
+    });
     skrivPosterArk(wb.addWorksheet(t("firma.timer.rapport.linjer.ark")), linjerArk(tabell, t));
   } else if (!ekstern) {
     const tabell = internPosterTabell(detalj, t, { radTyper: valgteRadTyper, gruppering, valgteKolonner: opts.valgteKolonner });
@@ -724,6 +736,9 @@ export function linjerTabell(
     gruppering: Gruppering;
     valgteKolonner?: readonly string[];
     ansattSomNummer?: boolean;
+    /** Dagssum (Kenneth 2026-12-16); utelatt = på (`dagssumPaa`). */
+    dagssum?: boolean;
+    sprak?: string | null;
   },
 ): LinjerTabell {
   return byggLinjerTabell(detalj, {
@@ -734,7 +749,14 @@ export function linjerTabell(
     t,
     ansattTekst: opts.ansattSomNummer ? (_navn, n) => t("firma.timer.rapport.faktura.arbeider", { n: String(n) }) : undefined,
     sumTekst: posterSumTekst(t),
+    dagssumTekst: dagssumPaa(opts.dagssum) ? dagssumTekst(t, opts.sprak) : undefined,
   });
+}
+
+/** «Sum 06.12: 7,49 t» — dagssummen i «Linjer». */
+export function dagssumTekst(t: OversettFn, sprak: string | null | undefined): (dato: string, timer: number) => string {
+  return (dato, timer) =>
+    t("firma.timer.rapport.linjer.dagssumLinje", { dato: dagssumDato(dato), timer: tallICelle("timer", timer, sprak) });
 }
 
 /** Kategorien i «Sum pr. kategori» (samme tekster som «Dette faktureres»). */
@@ -776,6 +798,8 @@ export function byggLinjerPdfTekster(t: OversettFn) {
     enhetTimer: t("firma.timer.rapport.faktura.enhetTimer"),
     enhetKr: t("firma.timer.rapport.faktura.enhetKr"),
     arbeider: t("firma.timer.rapport.faktura.arbeider", { n: "{n}" }),
+    // Dagssum: api fletter inn dato og timer.
+    dagssum: t("firma.timer.rapport.linjer.dagssumLinje", { dato: "{dato}", timer: "{timer}" }),
   };
 }
 
@@ -993,6 +1017,8 @@ export async function eksporterFakturaXlsx(
     valgteKolonner?: string[];
     /** «linjer» (C): arket «Fakturagrunnlag» får linjene og «Sum pr. kategori» i stedet for postene. */
     oppsett?: FakturaOppsett;
+    dagssum?: boolean;
+    sprak?: string | null;
   },
 ): Promise<void> {
   const ExcelJSModule = await import("exceljs");
@@ -1011,6 +1037,8 @@ export async function eksporterFakturaXlsx(
             gruppering: opts.gruppering ?? "prosjekt",
             valgteKolonner: opts.valgteKolonner,
             ansattSomNummer: opts.ansattSomNummer,
+            dagssum: opts.dagssum,
+            sprak: opts.sprak,
           }),
           t,
         )

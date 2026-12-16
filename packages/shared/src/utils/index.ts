@@ -303,6 +303,8 @@ export {
   REISE_AV_BRYTER,
   REISE_OVER_TERSKEL_VED_REISE_AV,
   reiseAvIValg,
+  dagssumDato,
+  dagssumPaa,
   type KategoriSumRad,
   type KategoriSum,
   type LinjerTabell,

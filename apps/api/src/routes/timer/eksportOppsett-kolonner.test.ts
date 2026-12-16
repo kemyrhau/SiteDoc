@@ -53,3 +53,12 @@ describe("RETUR 3 V2 — feltene beholdes etter parsing", () => {
     expect(r.oppsett).toBe("dagbilag");
   });
 });
+
+describe("Dagssum i malen (Kenneth 2026-12-16)", () => {
+  it("🔴 dagssum: false lagres og leses; utelatt er fortsatt gyldig", () => {
+    const base = { radTyper: ["timer"], format: "pdf", oppsett: "linjer" };
+    expect(configSchema.parse({ ...base, dagssum: false }).dagssum).toBe(false);
+    expect(configSchema.parse(base).dagssum).toBeUndefined();
+    expect(() => configSchema.parse({ ...base, dagssum: "nei" })).toThrow();
+  });
+});

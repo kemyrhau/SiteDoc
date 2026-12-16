@@ -78,3 +78,43 @@ describe("eksporterFakturaXlsx — boka", () => {
     expect(detaljer).toContain("firma.timer.rapport.faktura.arbeider:2");
   });
 });
+
+describe("Dagssum i Excel (Kenneth 2026-12-16)", () => {
+  afterEach(() => vi.restoreAllMocks());
+  const tDag = (k: string, o?: Record<string, string>) => (o?.dato !== undefined ? `Sum ${o.dato}: ${o.timer} t` : t(k, o));
+  // Ola 06.12: to linjer samme dag (4,00 + 3,50), Berit 08.12: én linje.
+  const toLinjer: DetaljEksportKilde = {
+    ...kilde,
+    timerader: [
+      timerad({ id: "a", dato: "2026-12-06", ansatt: "Ola", timer: 4, fraTid: "07:00", tilTid: "11:00" }),
+      timerad({ id: "b", dato: "2026-12-06", ansatt: "Ola", timer: 3.5, fraTid: "11:30", tilTid: "15:00" }),
+      timerad({ id: "c", kortId: "k2", dato: "2026-12-08", ansattId: "u2", ansatt: "Berit" }),
+    ].map((r) => ({ ...r, internProsjektnr: null, eksternProsjektnr: null, sitedocNr: null })),
+  };
+  const ark = async (dagssum?: boolean) => {
+    let blob: Blob | null = null;
+    URL.createObjectURL = vi.fn((b: Blob) => { blob = b; return "blob:x"; }) as typeof URL.createObjectURL;
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    await eksporterFakturaXlsx({ fra: "2026-12-01", til: "2026-12-31", firmanavn: "Firma" }, toLinjer as never, tDag, {
+      ansattSomNummer: false,
+      oppsett: "linjer",
+      valgteKolonner: ["dato", "ansatt", "fraTid", "tilTid", "timer"],
+      dagssum,
+      sprak: "nb",
+    });
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await blob!.arrayBuffer());
+    return JSON.stringify(wb.worksheets[0]!.getSheetValues());
+  };
+
+  it("🔴 to linjer samme dag gir «Sum 06.12: 7,50 t» i arket; én linje (08.12) gir ingen", async () => {
+    const v = await ark();
+    expect(v).toContain("Sum 06.12: 7,50 t");
+    expect(v).not.toContain("Sum 08.12");
+  });
+
+  it("🔴 parameteren av gir ingen sumlinje", async () => {
+    expect(await ark(false)).not.toContain("Sum 06.12");
+  });
+});
