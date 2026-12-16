@@ -242,9 +242,10 @@ export function byggLinjerTabell(
     }
   };
   // Dagssum: linjene til samme arbeider og dato som står etter hverandre.
-  let dag: { nokkel: string; dato: string; linjer: number; sum: Sum } | null = null;
+  // Uten timelinjer (bare tillegg og utlegg) ingen sumlinje (Kenneth 2026-12-16: «ok»).
+  let dag: { nokkel: string; dato: string; linjer: number; harTimer: boolean; sum: Sum } | null = null;
   const lukkDag = () => {
-    if (dag && dag.linjer > 1 && opts.dagssumTekst) {
+    if (dag && dag.linjer > 1 && dag.harTimer && opts.dagssumTekst) {
       const celler = sumCeller(opts.dagssumTekst(dag.dato, rund(dag.sum.tall.get("timer") ?? 0)), dag.sum);
       rader.push({ art: "sum", navn: dag.dato, celler, ikkeAttestertTimer: 0, dag: true });
     }
@@ -263,9 +264,10 @@ export function byggLinjerTabell(
     nr += 1;
     const linjer = j.blokker.flatMap((b) => b.rader);
     const forsteStatus = linjer[0]!.status;
-    dag ??= { nokkel: dagNokkel, dato: j.forste.dato, linjer: 0, sum: nySum() };
+    dag ??= { nokkel: dagNokkel, dato: j.forste.dato, linjer: 0, harTimer: false, sum: nySum() };
     linjer.forEach((r, i) => {
       dag!.linjer += 1;
+      if (r.type === "timer") dag!.harTimer = true;
       leggTil(dag!.sum, r);
       leggTil(gruppe!.sum, r);
       leggTil(totalt, r);
