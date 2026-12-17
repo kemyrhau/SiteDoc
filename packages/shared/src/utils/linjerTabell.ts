@@ -232,8 +232,8 @@ export function byggLinjerTabell(
     if (r.timer !== null && !erAttestertStatus(r.status)) s.ikkeAttestert += r.timer;
   };
   const rund = (n: number) => Math.round(n * 100) / 100;
-  const sumCeller = (tekst: string, s: Sum): PosterCelle[] => {
-    const celler: PosterCelle[] = koler.map((k) => (LINJER_SUM_KOLONNER.includes(k) ? rund(s.tall.get(k) ?? 0) : null));
+  const sumCeller = (tekst: string, s: Sum, sumKoler: readonly TimerKolKey[] = LINJER_SUM_KOLONNER): PosterCelle[] => {
+    const celler: PosterCelle[] = koler.map((k) => (sumKoler.includes(k) ? rund(s.tall.get(k) ?? 0) : null));
     if (celler.length > 0) celler[0] = tekst;
     return celler;
   };
@@ -247,14 +247,16 @@ export function byggLinjerTabell(
     }
   };
   // Dagssum: linjene til samme arbeider og dato som står etter hverandre.
-  // Uten timelinjer (bare tillegg og utlegg) ingen sumlinje (Kenneth 2026-12-16: «ok»).
+  // Bare når dagen har minst to TIMELINJER (arbeidstid, reise, overtid); tillegg, maskin, vare og
+  // utlegg teller ikke, og sumlinjen viser bare timer (Kenneth 2026-12-17: «dersom dette inneholder
+  // antall eller m2/m3 så nei»). Kari 06.12 (Reisetid + Kost + Overtidsmat) får ingen sumlinje.
   // Fra/Til på sumlinjen (Kenneth 2026-12-16): første start og siste slutt for linjene som vises, reise med.
-  let dag: { nokkel: string; dato: string; linjer: number; harTimer: boolean; sum: Sum; tid: DagTid } | null = null;
+  let dag: { nokkel: string; dato: string; timelinjer: number; sum: Sum; tid: DagTid } | null = null;
   const fraKol = koler.indexOf("fraTid");
   const tilKol = koler.indexOf("tilTid");
   const lukkDag = () => {
-    if (dag && dag.linjer > 1 && dag.harTimer && opts.dagssumTekst) {
-      const celler = sumCeller(opts.dagssumTekst(dag.dato, rund(dag.sum.tall.get("timer") ?? 0)), dag.sum);
+    if (dag && dag.timelinjer >= 2 && opts.dagssumTekst) {
+      const celler = sumCeller(opts.dagssumTekst(dag.dato, rund(dag.sum.tall.get("timer") ?? 0)), dag.sum, ["timer"]);
       if (fraKol > 0 && dag.tid.fra) celler[fraKol] = dag.tid.fra;
       if (tilKol > 0 && dag.tid.til) celler[tilKol] = dag.tid.til;
       rader.push({ art: "sum", navn: dag.dato, celler, ikkeAttestertTimer: 0, dag: true });
@@ -274,11 +276,10 @@ export function byggLinjerTabell(
     nr += 1;
     const linjer = j.blokker.flatMap((b) => b.rader);
     const forsteStatus = linjer[0]!.status;
-    dag ??= { nokkel: dagNokkel, dato: j.forste.dato, linjer: 0, harTimer: false, sum: nySum(), tid: nyDagTid() };
+    dag ??= { nokkel: dagNokkel, dato: j.forste.dato, timelinjer: 0, sum: nySum(), tid: nyDagTid() };
     linjer.forEach((r, i) => {
-      dag!.linjer += 1;
       utvidDagTid(dag!.tid, r.fraTid, r.tilTid);
-      if (r.type === "timer") dag!.harTimer = true;
+      if (r.type === "timer") dag!.timelinjer += 1;
       leggTil(dag!.sum, r);
       leggTil(gruppe!.sum, r);
       leggTil(totalt, r);

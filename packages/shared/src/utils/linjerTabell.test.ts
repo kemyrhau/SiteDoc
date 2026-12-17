@@ -523,7 +523,7 @@ describe("Dagssum (Kenneth 2026-12-16: «jeg savner dagens sum når det er flere
     utlegg: [utlegg({ dato: "2026-12-06", belop: 120 })],
   };
 
-  it("🔴 flere linjer samme dag: sumlinje rett under dagens linjer, «Sum 06.12: 7,49 t», tillegg i antall og utlegg i kr", () => {
+  it("🔴 flere timelinjer samme dag: sumlinje rett under dagens linjer, «Sum 06.12: 7,49 t», bare timer (antall og kr tomme)", () => {
     const tb = bygg(ola0612, { dagssumTekst });
     const i = tb.rader.findIndex((r) => r.art === "sum" && r.dag === true);
     expect(i).toBeGreaterThan(0);
@@ -531,7 +531,8 @@ describe("Dagssum (Kenneth 2026-12-16: «jeg savner dagens sum når det er flere
     expect(tb.rader.slice(i + 1).some((r) => r.art === "post" || r.art === "under")).toBe(false);
     const d = tb.rader[i] as Sum;
     expect(d.celler[0]).toBe("Sum 06.12: 7.49 t");
-    expect([kol(tb, "timer"), kol(tb, "antall"), kol(tb, "belop")].map((k) => d.celler[k])).toEqual([7.49, 1, 120]);
+    // POST 2026-12-17 (7) A: «Sumlinjen viser timer, ikke antall».
+    expect([kol(tb, "timer"), kol(tb, "antall"), kol(tb, "belop")].map((k) => d.celler[k])).toEqual([7.49, null, null]);
   });
 
   it("🔴 sumlinjen viser dagens Fra/Til med reisen (Kenneth 2026-12-16 «ta med reisen i sum timer linjen»)", () => {
@@ -579,7 +580,7 @@ describe("Dagssum (Kenneth 2026-12-16: «jeg savner dagens sum når det er flere
     expect(dagsummer(bygg(kilde, { dagssumTekst })).map((d) => d.celler[0])).toEqual(["Sum 06.12: 7 t", "Sum 07.12: 3 t"]);
   });
 
-  it("🔴 bare tillegg og utlegg samme dag (Kari 06.12: Kost + Overtidsmat) gir ingen sumlinje; med en timelinje gir den", () => {
+  it("🔴 bare tillegg og utlegg samme dag (Kost + Overtidsmat) gir ingen sumlinje", () => {
     const kari = { ansattId: "u2", ansatt: "Kari", dato: "2026-12-06" };
     const bareTillegg: DetaljEksportKilde = {
       ...tom,
@@ -587,8 +588,24 @@ describe("Dagssum (Kenneth 2026-12-16: «jeg savner dagens sum når det er flere
       utlegg: [utlegg({ ...kari, kortId: "c" })],
     };
     expect(dagsummer(bygg(bareTillegg, { dagssumTekst }))).toEqual([]);
-    const medTimer: DetaljEksportKilde = { ...bareTillegg, timerader: [timerad({ ...kari, id: "t", kortId: "d", timer: 1 })] };
-    expect(dagsummer(bygg(medTimer, { dagssumTekst })).map((d) => d.celler[0])).toEqual(["Sum 06.12: 1 t"]);
+  });
+
+  it("🔴 POST 2026-12-17 (7) A: Kari 06.12 (Reisetid 1,00 + Kost 1,0 + Overtidsmat 1,0) har én timelinje → ingen sumlinje; to timelinjer gir den", () => {
+    const kari = { ansattId: "u2", ansatt: "Kari", dato: "2026-12-06" };
+    const kari0612: DetaljEksportKilde = {
+      ...tom,
+      timerader: [timerad({ ...kari, id: "r", kortId: "a", lonnsart: "Reisetid", fraTid: "06:00", tilTid: "07:00", timer: 1, erReise: true })],
+      tillegg: [tillegg({ ...kari, id: "k1", kortId: "a", tillegg: "Kost", antall: 1 }), tillegg({ ...kari, id: "k2", kortId: "a", tillegg: "Overtidsmat", antall: 1 })],
+    };
+    expect(dagsummer(bygg(kari0612, { dagssumTekst }))).toEqual([]);
+    const toTimelinjer: DetaljEksportKilde = {
+      ...kari0612,
+      timerader: [...kari0612.timerader, timerad({ ...kari, id: "t", kortId: "a", fraTid: "07:00", tilTid: "15:00", timer: 7.5 })],
+    };
+    const tb = bygg(toTimelinjer, { dagssumTekst });
+    const d = dagsummer(tb);
+    expect(d.map((x) => x.celler[0])).toEqual(["Sum 06.12: 8.5 t"]);
+    expect(d[0]!.celler[kol(tb, "antall")]).toBeNull();
   });
 
   it("gruppering «Etter ansatt» summerer dagen på tvers av prosjektene", () => {
