@@ -81,6 +81,14 @@ describe("dagFraTil — dagsradens fra–til", () => {
   it("ingen klokkeslett → null", () => {
     expect(dagFraTil([linje()])).toBeNull();
   });
+  it("linje over midnatt (til før fra) gir siste til neste døgn", () => {
+    expect(
+      dagFraTil([
+        linje({ fraTid: "15:00", tilTid: "22:00" }),
+        linje({ fraTid: "22:00", tilTid: "01:30" }),
+      ]),
+    ).toBe("15:00–01:30");
+  });
 });
 
 describe("hover på dagsradens deler", () => {

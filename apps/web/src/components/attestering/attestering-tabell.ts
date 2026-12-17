@@ -1413,14 +1413,24 @@ export function ukeValgbare(rader: readonly UkelisteRad[], kanVelges: (dag: AttD
 
 /** Dagens fra–til på dagsraden: første «fra» og siste «til» blant linjene med klokkeslett. */
 export function dagFraTil(linjer: readonly AttLinje[]): string | null {
+  const min = (hhmm: string) => {
+    const [h, m] = hhmm.split(":").map(Number);
+    return (h ?? 0) * 60 + (m ?? 0);
+  };
   let fra: string | null = null;
   let til: string | null = null;
+  let tilMin = -1;
   for (const l of linjer) {
     const f = l.linje.fraTid;
     const t = l.linje.tilTid;
     if (!f || !t) continue;
-    if (fra === null || f < fra) fra = f;
-    if (til === null || t > til) til = t;
+    if (fra === null || min(f) < min(fra)) fra = f;
+    // En linje over midnatt (til før fra) slutter neste døgn: den regnes etter alle andre.
+    const slutt = min(t) < min(f) ? min(t) + 1440 : min(t);
+    if (slutt > tilMin) {
+      tilMin = slutt;
+      til = t;
+    }
   }
   return fra && til ? `${fra}–${til}` : null;
 }

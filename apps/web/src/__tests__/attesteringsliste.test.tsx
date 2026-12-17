@@ -322,3 +322,57 @@ describe("sortering", () => {
     expect(container.querySelectorAll("[data-linje]").length).toBe(5);
   });
 });
+
+describe("RETUR 1 (gate 13): hover pr. del, merkene, «Etter prosjekt», lesetilgang", () => {
+  const hoverTekst = (el: Element | null) => {
+    const id = (el?.getAttribute("aria-describedby") ?? "").split(" ").find(Boolean);
+    const boks = id ? document.getElementById(id) : null;
+    return boks?.querySelector("[data-beskrivelse-hover]")?.textContent ?? null;
+  };
+  const MASKIN = { id: "m1", vehicleId: "v1", timer: "3", mengde: null, enhet: null, kortId: "kA", projectId: "pA", project: P, attestertStatus: "pending", timerRadId: null } as never;
+  const VARE = { id: "v1", navn: "Pukk 6-32", enhet: "tonn", antall: 18, projectId: "pA", sheetTimerId: null, kortId: "kA", attestert: false } as never;
+
+  it("hover på Maskin viser maskinen og varen", () => {
+    medOppsett(["dato", "ansatt", "prosjekt", "timer", "maskintimer", "avvik"]);
+    const { container } = vis([sedel({ id: "s1", uke: lagUke(), maskiner: [MASKIN], varer: [VARE] })]);
+    fireEvent.click(ukerad(container));
+    const tekst = hoverTekst(dagsrader(container)[0]!.querySelector('[data-dag-hover="maskin"]'));
+    expect(tekst).toContain("Gravemaskin");
+    expect(tekst).toContain("Pukk 6-32");
+  });
+
+  it("hover på Overtid viser lønnsartene", () => {
+    medOppsett(["dato", "ansatt", "prosjekt", "timer", "overtid", "avvik"]);
+    const { container } = vis([sedel({ id: "s1", uke: lagUke() })]);
+    fireEvent.click(ukerad(container));
+    expect(hoverTekst(dagsrader(container)[0]!.querySelector('[data-dag-hover="overtid"]'))).toContain("Ordinær");
+  });
+
+  it("lønnsartmerkene står i avvik-cella på den lukkede dagsraden", () => {
+    medOppsett(["dato", "ansatt", "prosjekt", "timer", "avvik"]);
+    const { container } = vis([sedel({ id: "s1", uke: lagUke() })]);
+    fireEvent.click(ukerad(container));
+    const dag = dagsrader(container)[0]!;
+    expect(dag.getAttribute("aria-expanded")).toBe("false");
+    expect(dag.querySelector("[data-lonnsart-oversikt]")?.textContent).toContain("Ordinær");
+  });
+
+  it("«Etter prosjekt»: linjene står bare når jobben er åpnet", () => {
+    const { container } = vis(ukeSedler(lagUke()), false, "prosjekt");
+    expect(container.querySelector("[data-linje]")).toBeNull();
+    const jobb = dagsrader(container)[0]!;
+    fireEvent.click(jobb);
+    expect(container.querySelectorAll("[data-linje]").length).toBeGreaterThan(0);
+  });
+
+  it("lesetilgang gir ingen «Attester uke», selv med dager som ellers kan velges («Klar for lønn»)", () => {
+    // «Klar for lønn» (B118 lev. 2) kan velges uten egne ventende linjer — bare readOnly-vakten stopper den.
+    const klar = () => ukeSedler(lagUke()).map((s) => ({ ...s, status: "sent", timer: s.timer.map((t) => ({ ...t, attestertStatus: "attestert" })) }));
+    const { container, unmount } = vis(klar());
+    expect(ukeKnapp(container)).toBeTruthy();
+    unmount();
+    const { container: c2 } = vis(klar(), true);
+    expect(c2.querySelector("[data-ukerad]")).toBeTruthy();
+    expect(ukeKnapp(c2)).toBeNull();
+  });
+});
