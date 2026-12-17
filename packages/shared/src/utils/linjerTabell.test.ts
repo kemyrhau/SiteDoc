@@ -557,6 +557,22 @@ describe("Dagssum (Kenneth 2026-12-16: «jeg savner dagens sum når det er flere
     expect(dagsummer(uten)[0]!.celler.filter((c) => typeof c === "string")).toEqual(["Sum 06.12: 7.49 t"]);
   });
 
+  it("🔴 POST 2026-12-17 (7) B: timer fra minuttene (5/60 + 440/60 + 5/60) gir «Sum 06.12: 7.5 t», ikke 7,49", () => {
+    const kilde: DetaljEksportKilde = {
+      ...tom,
+      timerader: [
+        timerad({ id: "r1", dato: "2026-12-06", fraTid: "07:00", tilTid: "07:05", timer: 5 / 60 }),
+        timerad({ id: "a", dato: "2026-12-06", fraTid: "07:05", tilTid: "14:55", timer: 440 / 60 }),
+        timerad({ id: "r2", dato: "2026-12-06", fraTid: "14:55", tilTid: "15:00", timer: 5 / 60 }),
+      ],
+    };
+    const tb = bygg(kilde, { dagssumTekst });
+    const d = dagsummer(tb)[0]!;
+    expect(d.celler[0]).toBe("Sum 06.12: 7.5 t");
+    expect(d.celler[kol(tb, "timer")]).toBe(7.5);
+    expect(tb.rader.find((r) => r.art === "total")!.celler[kol(tb, "timer")]).toBe(7.5);
+  });
+
   it("🔴 én linje samme dag gir ingen sumlinje", () => {
     const kilde: DetaljEksportKilde = { ...tom, timerader: [timerad({ dato: "2026-12-06" })] };
     expect(dagsummer(bygg(kilde, { dagssumTekst }))).toEqual([]);

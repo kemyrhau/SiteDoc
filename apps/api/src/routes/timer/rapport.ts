@@ -36,6 +36,7 @@ import {
   dagssumPaa,
   kategoriSumRader,
   oversettFraKart,
+  timerFraMinutter,
   type PosterTabell,
 } from "@sitedoc/shared";
 import { esc, byggTimerRapportHtml, byggFakturagrunnlagHtml, type TimerRapportData, type TimerRapportPoster } from "@sitedoc/pdf";
@@ -359,7 +360,9 @@ export const rapportRouter = router({
           ) {
             continue;
           }
-          const radTimer = Number(t.timer);
+          // POST 2026-12-17 (7) B: summene regnes fra minuttene (Kenneth: «egentlig er dette 7,5,
+          // ikke 7,49»). Lagret `timer` er avrundet pr. rad; lagret verdi og attesteringen røres ikke.
+          const radTimer = timerFraMinutter(t);
           sedelTimer += radTimer;
           const nokkel = t.projectId === null && t.erReise ? REISE_UTEN_PROSJEKT_NOKKEL : t.projectId;
           a.perProsjekt.set(nokkel, (a.perProsjekt.get(nokkel) ?? 0) + radTimer);
@@ -758,7 +761,8 @@ export const rapportRouter = router({
           // T.4 per-rad klokkeslett "HH:MM" (kun timer-rader har det).
           fraTid: r.fraTid,
           tilTid: r.tilTid,
-          timer: Number(r.timer),
+          // POST 2026-12-17 (7) B: uavrundet fra minuttene; avrundes én gang ved visning (summene blir 7,50).
+          timer: timerFraMinutter(r),
           beskrivelse: r.beskrivelse,
           // LAG 2 D2 — reise-sporet (K5). erReise er Boolean @default(false) → alltid
           // boolean. De øvrige følger raden slik L2-A/L2-B skrev dem; gamle rader har

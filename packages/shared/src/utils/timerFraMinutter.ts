@@ -6,8 +6,9 @@
 //
 //  Lagret `timer` er avrundet pr. rad (7,33 + 0,08 + 0,08 = 7,49). Her regnes radens timer av
 //  minuttene (til − fra − pause) uten avrunding; summen avrundes én gang der den vises
-//  (`formaterTimer`). Bare visning: lønn, eksport, attestering og maskinregelen
-//  (`arbeidUtenReise`) bruker lagret `timer` som før.
+//  (`formaterTimer`). Timer-rapporten (skjerm, PDF, Excel) bruker den også (POST 2026-12-17 (7) B,
+//  `rapport.ts`). Lagret `timer`, attesteringen og maskinregelen (`arbeidUtenReise`) bruker lagret
+//  `timer` som før.
 // ============================================================================
 
 /** Rad som kan regnes fra minutter. `pauseMin` må være kjent — ellers brukes lagret `timer`. */

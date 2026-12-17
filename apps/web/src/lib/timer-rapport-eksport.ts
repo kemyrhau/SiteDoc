@@ -603,6 +603,21 @@ function byggDetaljerArk(
  * timer.rapport.detaljEksport hentet ved eksport-klikk, filtrert på `valgteRadTyper`
  * (radvalget fra Tilpasset-modalen; default = alle fire typer).
  */
+/**
+ * POST 2026-12-17 (7) B: timer regnet fra minuttene (`timerFraMinutter`) er uavrundet (7,3333…). Celler med
+ * flere enn to desimaler får tallformatet «0.00», så Excel viser 0,08 / 7,33 mens verdien under gir 7,50 når
+ * kunden summerer. Alle lagrede tall har høyst to desimaler (Decimal(…, 2)), så bare minuttverdiene berøres.
+ */
+export function settTimerTallformat(wb: import("exceljs").Workbook): void {
+  wb.eachSheet((ws) => {
+    ws.eachRow((rad) => {
+      rad.eachCell((c) => {
+        if (typeof c.value === "number" && Math.round(c.value * 100) / 100 !== c.value) c.numFmt = "0.00";
+      });
+    });
+  });
+}
+
 export async function eksporterXlsx(
   input: EksportInput,
   detalj: DetaljEksport,
@@ -694,6 +709,7 @@ export async function eksporterXlsx(
     opts.valgteKolonner,
   );
 
+  settTimerTallformat(wb);
   const buffer = await wb.xlsx.writeBuffer();
   lastNed(
     new Blob([buffer], {
@@ -1084,6 +1100,7 @@ export async function eksporterFakturaXlsx(
   // Fila åpner på «Fakturagrunnlag».
   wb.views = [{ x: 0, y: 0, width: 10000, height: 20000, firstSheet: 0, activeTab: 0, visibility: "visible" }];
 
+  settTimerTallformat(wb);
   const buffer = await wb.xlsx.writeBuffer();
   lastNed(
     new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),

@@ -7,7 +7,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import ExcelJS from "exceljs";
 import { byggFakturaPoster, type DetaljEksportKilde } from "@sitedoc/shared";
-import { fakturaArk, eksporterFakturaXlsx, linjerArk, linjerTabell } from "@/lib/timer-rapport-eksport";
+import { fakturaArk, eksporterFakturaXlsx, linjerArk, linjerTabell, settTimerTallformat } from "@/lib/timer-rapport-eksport";
 
 const t = (k: string, o?: Record<string, string>) => (o?.n !== undefined ? `${k}:${o.n}` : k);
 
@@ -157,5 +157,18 @@ describe("«Hver registrering for seg» i Excel: dagssummen har dagens Fra og Ti
     const dag = ark.rader.find((r) => r.sum && String(r.celler[1] ?? "").includes("dagssumLinje"))!;
     expect(fra).toBeGreaterThan(0);
     expect([dag.celler[fra], dag.celler[fra + 1]]).toEqual(["07:00", "16:00"]);
+  });
+});
+
+describe("POST 2026-12-17 (7) B: timer fra minuttene får tallformat 0.00 i Excel", () => {
+  it("🔴 uavrundet timer (440/60) får «0.00» og beholder verdien; lagrede tall (7,5 / 1,25) og tekst står urørt", () => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("x");
+    ws.addRow(["Timer", 440 / 60, 5 / 60, 7.5, 1.25, 3]);
+    settTimerTallformat(wb);
+    const c = (i: number) => ws.getRow(1).getCell(i);
+    expect([c(2).numFmt, c(3).numFmt]).toEqual(["0.00", "0.00"]);
+    expect(c(2).value).toBe(440 / 60);
+    expect([c(1).numFmt, c(4).numFmt, c(5).numFmt, c(6).numFmt].every((f) => f === undefined || f === "General")).toBe(true);
   });
 });
