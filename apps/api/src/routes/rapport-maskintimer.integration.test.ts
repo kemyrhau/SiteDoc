@@ -498,4 +498,22 @@ describe("Oppsett «Linjer» (C, ordre 2026-12-12) — PDF for begge mottakere",
     expect(uten).not.toContain("KolFraTil");
     expect(uten).not.toContain("07:00–11:00");
   });
+
+  it("🔴 POST 2026-12-17 (7) C: «Timer» i malens kolonnevalg gir kolonnen «Timer» i kundens PDF; uten «timer» ingen", async () => {
+    const D9 = "2026-12-09";
+    const sid = await nySedel(D9, "accepted");
+    await prismaTimer.sheetTimer.create({ data: { sheetId: sid, kortId: randomUUID(), projectId: P1, lonnsartId: ORD, aktivitetId: AKT, timer: 4, fraTid: "07:00", tilTid: "11:00", attestertStatus: "attestert" } });
+    const ft = Object.fromEntries(
+      ["dokumentTittel", "periode", "prosjekt", "alle", "detteFaktureres", "jobber", "kategori", "mengde", "katLonnsart", "katMaskin",
+        "katTillegg", "katUtlegg", "enhetTimer", "enhetKr", "kolDato", "kolAnsatt", "kolUnderprosjekt", "kolAktivitetMaskin", "kolFraTil",
+        "kolMaskintimer", "kolUtlegg", "kolBeskrivelse", "sum", "arbeider"].map((k) => [k, k]),
+    );
+    const kjor = async (kolonner: string[]) => {
+      fangetFaktura.length = 0;
+      await rapport().pdfEksport(pdfInput({ fra: D9, til: D9, mottaker: "ekstern", oppsett: "poster", fakturaTekster: { ...ft, kolTimer: "KolTimerSum" }, kolonner }) as never);
+      return fangetFaktura.at(-1)!;
+    };
+    expect(await kjor(["dato", "ansatt", "timer"])).toContain("KolTimerSum");
+    expect(await kjor(["dato", "ansatt"])).not.toContain("KolTimerSum");
+  });
 });

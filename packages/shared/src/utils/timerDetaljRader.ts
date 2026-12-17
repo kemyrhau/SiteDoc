@@ -1157,6 +1157,15 @@ export function losTimerKolonner(
   return koler;
 }
 
+/**
+ * Kundens postform (Ekstern, én linje pr. jobb): er «Timer» med i det effektive kolonnevalget — det
+ * avkrysningen i «Velg parameter» viser (tomt valg = standardsettet)? Da får posten kolonnen «Timer»
+ * med postens sum timer (POST 2026-12-17 (7) C). Skjerm, Excel og api-PDF bruker denne.
+ */
+export function kundeTimerValgt(rader: DetaljRad[], valgteKolonner?: readonly string[] | null): boolean {
+  return losTimerKolonner(rader, "ekstern", valgteKolonner).includes("timer");
+}
+
 /* ------------------------------------------------------------------ */
 /*  Fase 4 — gruppering (presentasjonslag OVER byggDetaljRader)        */
 /* ------------------------------------------------------------------ */

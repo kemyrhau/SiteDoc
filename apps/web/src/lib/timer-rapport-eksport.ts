@@ -10,6 +10,7 @@
 
 import {
   byggDetaljRader,
+  kundeTimerValgt,
   grupperDetaljRader,
   losTimerKolonner,
   TIMER_KOL_KEYS_UTEN_PROSJEKTNUMMER,
@@ -890,6 +891,8 @@ export function posterOverskrift(t: OversettFn, k: PosterKolonne): string {
       return k.navn;
     case "maskintimer":
       return t(`timer.eksport.${TIMER_KOL_I18N.maskintimer}`);
+    case "timerSum":
+      return t(`timer.eksport.${TIMER_KOL_I18N.timer}`);
     case "utlegg":
       return f("kolUtlegg");
     case "linje":
@@ -948,12 +951,19 @@ export function byggFakturaTekster(t: OversettFn) {
     kolAktivitetMaskin: k("kolAktivitetMaskin"),
     kolFraTil: k("kolFraTil"),
     kolMaskintimer: k("kolMaskintimer"),
+    kolTimer: t(`timer.eksport.${TIMER_KOL_I18N.timer}`),
     kolUtlegg: k("kolUtlegg"),
     kolBeskrivelse: k("kolBeskrivelse"),
     sum: k("sum"),
     // `{n}` erstattes med ansattens nummer (PDF-pakken har ingen i18n).
     arbeider: t("firma.timer.rapport.faktura.arbeider", { n: "{n}" }),
   };
+}
+
+/** Postens sum timer (summen av lønnsartene); `null` når posten ikke har timer. */
+function sumTimer(timer: Record<string, number>): number | null {
+  const v = Object.values(timer);
+  return v.length > 0 ? v.reduce((a, b) => a + b, 0) : null;
 }
 
 /** Én rad i arket «Fakturagrunnlag». `nivaa` 1 = maskinens underlinje (outline), `sistIPost` = kant under. */
@@ -969,6 +979,8 @@ export function fakturaArk(
   ansattSomNummer: boolean,
   /** `false`: uten «Fra–til» (bryteren i «Velg parameter», Kenneth 2026-12-16). */
   fraTil = true,
+  /** «Timer» valgt: kolonnen «Timer» (postens sum) rett etter lønnsartene (POST 2026-12-17 (7) C). */
+  timerSum = false,
 ): { overskrift: string[]; rader: FakturaArkRad[] } {
   const k = (n: string) => t(`firma.timer.rapport.faktura.${n}`);
   const medUnder = g.prosjekter.some((p) => p.poster.some((x) => x.underprosjekt));
@@ -978,6 +990,7 @@ export function fakturaArk(
     ...(medUnder ? [k("kolUnderprosjekt")] : []),
     k("kolAktivitetMaskin"), ...(fraTil ? [k("kolFraTil")] : []),
     ...g.lonnsarter,
+    ...(timerSum ? [t(`timer.eksport.${TIMER_KOL_I18N.timer}`)] : []),
     ...(g.harMaskin ? [k("kolMaskintimer")] : []),
     ...g.tillegg,
     ...(g.harUtlegg ? [k("kolUtlegg")] : []),
@@ -985,6 +998,7 @@ export function fakturaArk(
   ];
   const tallene = (timer: Record<string, number>, maskin: number | null, tillegg: Record<string, number>, utlegg: number | null) => [
     ...g.lonnsarter.map((l) => timer[l] ?? null),
+    ...(timerSum ? [sumTimer(timer)] : []),
     ...(g.harMaskin ? [maskin] : []),
     ...g.tillegg.map((x) => tillegg[x] ?? null),
     ...(g.harUtlegg ? [utlegg] : []),
@@ -1066,7 +1080,7 @@ export async function eksporterFakturaXlsx(
           }),
           t,
         )
-      : fakturaArk(g, t, opts.ansattSomNummer, opts.fraTil !== false);
+      : fakturaArk(g, t, opts.ansattSomNummer, opts.fraTil !== false, kundeTimerValgt(byggDetaljRader(detalj, opts.radTyper ?? ALLE_RADTYPER), opts.valgteKolonner));
   const ws = wb.addWorksheet(t("firma.timer.rapport.faktura.ark"), {
     properties: { outlineProperties: { summaryBelow: false, summaryRight: false } },
   });

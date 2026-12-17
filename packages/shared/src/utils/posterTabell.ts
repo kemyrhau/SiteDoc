@@ -116,6 +116,8 @@ export type PosterKolonne =
   | { id: string; art: "tekst"; kol: PosterTekstKol | "aktivitetMaskin" }
   | { id: string; art: "lonnsart" | "tillegg"; navn: string }
   | { id: "maskintimer"; art: "maskintimer" }
+  /** Kundens postform: postens sum timer (summen av lønnsartkolonnene), når «Timer» er valgt (POST 2026-12-17 (7) C). */
+  | { id: "timer"; art: "timerSum" }
   | { id: "utlegg"; art: "utlegg" }
   /** Oppsett «Linjer» (C): en Detaljer-kolonne rett fra kolonnevalget (`linjerTabell.ts`). */
   | { id: string; art: "linje"; kol: TimerKolKey };
@@ -145,7 +147,13 @@ export function erBlandetStatus(p: Pick<FakturaPost, "statusFordeling">): boolea
 export function byggPosterTabell(
   g: FakturaGrunnlag,
   koler: readonly PosterKol[],
-  opts: { maskinAlltid: boolean; ansattTekst?: (p: FakturaPost) => string; sumTekst: (navn: string | null) => string },
+  opts: {
+    maskinAlltid: boolean;
+    ansattTekst?: (p: FakturaPost) => string;
+    sumTekst: (navn: string | null) => string;
+    /** «Timer» valgt i «Velg parameter»: kolonnen «Timer» rett etter lønnsartene, før Maskintimer (POST 2026-12-17 (7) C). */
+    timerSum?: boolean;
+  },
 ): PosterTabell {
   const medMaskin = opts.maskinAlltid || g.harMaskin;
   const kolonner: PosterKolonne[] = [];
@@ -155,6 +163,7 @@ export function byggPosterTabell(
       continue;
     }
     for (const navn of g.lonnsarter) kolonner.push({ id: `lonnsart:${navn}`, art: "lonnsart", navn });
+    if (opts.timerSum) kolonner.push({ id: "timer", art: "timerSum" });
     if (medMaskin) kolonner.push({ id: "maskintimer", art: "maskintimer" });
     for (const navn of g.tillegg) kolonner.push({ id: `tillegg:${navn}`, art: "tillegg", navn });
     if (g.harUtlegg) kolonner.push({ id: "utlegg", art: "utlegg" });
@@ -168,6 +177,10 @@ export function byggPosterTabell(
           return tekst(c.kol);
         case "lonnsart":
           return tall.timer[c.navn] ?? null;
+        case "timerSum": {
+          const v = Object.values(tall.timer);
+          return v.length > 0 ? v.reduce((a, b) => a + b, 0) : null;
+        }
         case "tillegg":
           return tall.tillegg[c.navn] ?? null;
         case "maskintimer":
@@ -354,6 +367,7 @@ export function posterCelleTekst(k: PosterKolonne, v: PosterCelle, sprak: string
   if (typeof v === "string") return v;
   switch (k.art) {
     case "lonnsart":
+    case "timerSum":
       return tallICelle("timer", v, sprak);
     case "maskintimer":
       return tallICelle("maskintimer", v, sprak);

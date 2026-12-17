@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import {
   byggDetaljRader,
+  kundeTimerValgt,
   byggFakturaPoster,
   brukerLinjer,
   kategoriSumRader,
@@ -143,6 +144,7 @@ export function TimerRapportDetaljer({
         maskinAlltid: false,
         ansattTekst: ansattSomNummer ? (p) => t("firma.timer.rapport.faktura.arbeider", { n: String(p.ansattNummer) }) : undefined,
         sumTekst: posterSumTekst(t),
+        timerSum: kundeTimerValgt(rader, valgteKolonner),
       });
       return { antallRader: rader.length, tabell: tb, detaljKoler: [] as TimerKolKey[], kategoriSum: null };
     }

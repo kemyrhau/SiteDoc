@@ -232,6 +232,7 @@ export {
   timerTabellVerdi,
   vareOgMengdeTekst,
   antallUnderlinjer,
+  kundeTimerValgt,
 } from "./timerDetaljRader";
 export type {
   DetaljRadType,

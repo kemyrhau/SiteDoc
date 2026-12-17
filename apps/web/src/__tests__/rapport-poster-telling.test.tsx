@@ -79,3 +79,25 @@ describe("Del (b) RETUR 1 V4 — kundens kolonner kan ikke flyttes", () => {
     expect(container.querySelectorAll('[aria-label="kolonne.flytt"]').length).toBeGreaterThan(0);
   });
 });
+
+describe("POST 2026-12-17 (7) C — «Timer» på kundens jobblinje (skjerm)", () => {
+  const vis = (valgteKolonner: string[]) =>
+    render(
+      <TimerRapportDetaljer
+        detalj={detalj}
+        isLoading={false}
+        valgteRadTyper={["timer"]}
+        mottaker="ekstern"
+        gruppering="ingen"
+        valgteKolonner={valgteKolonner as never}
+      />,
+    ).container.textContent ?? "";
+
+  it("🔴 «Timer» valgt: jobblinjen viser postens sum (6 + 1,5 = 7,50)", () => {
+    expect(vis(["dato", "ansatt", "timer"])).toContain("7,50");
+  });
+
+  it("🔴 «Timer» ikke valgt: ingen sum-kolonne", () => {
+    expect(vis(["dato", "ansatt"])).not.toContain("7,50");
+  });
+});

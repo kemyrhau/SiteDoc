@@ -4,7 +4,8 @@
  */
 import { describe, it, expect } from "vitest";
 import { byggFakturaPoster, statusRang } from "./fakturaPoster";
-import { byggPosterTabell, posterKolonner, posterRekkefolgeTilValg, fakturaPosterKolonner, POSTER_UTEN_EGEN_KOLONNE } from "./posterTabell";
+import { byggPosterTabell, posterKolonner, posterRekkefolgeTilValg, fakturaPosterKolonner, posterCelleTekst, POSTER_UTEN_EGEN_KOLONNE } from "./posterTabell";
+import { byggDetaljRader, kundeTimerValgt } from "./timerDetaljRader";
 import type { DetaljEksportKilde, TimerKolKey } from "./timerDetaljRader";
 
 type Timerad = DetaljEksportKilde["timerader"][number];
@@ -194,5 +195,49 @@ describe("Poster — flytting i hodet skriver malens valg", () => {
     const valgte: TimerKolKey[] = ["dato", "aktivitet", "timer", "beskrivelse"];
     expect(posterRekkefolgeTilValg(valgte, ["lonnsart:A", "maskintimer", "dato", "aktivitetMaskin", "beskrivelse"]))
       .toEqual(["timer", "dato", "aktivitet", "beskrivelse"]);
+  });
+});
+
+describe("POST 2026-12-17 (7) C: «Timer» på jobblinjen i kundens postform", () => {
+  // Ola 06.12: tur 0,08 + jobb 7,33 + hjem 0,08 (fra minuttene: 5/60 + 440/60 + 5/60) i én jobb.
+  const ola: DetaljEksportKilde = {
+    ...tom,
+    timerader: [
+      timerad({ id: "r1", lonnsart: "Reisetid", fraTid: "07:00", tilTid: "07:05", timer: 5 / 60 }),
+      timerad({ id: "a", fraTid: "07:05", tilTid: "14:55", timer: 440 / 60, maskiner: [maskin("Volvo", 2)] }),
+      timerad({ id: "r2", lonnsart: "Reisetid", fraTid: "14:55", tilTid: "15:00", timer: 5 / 60 }),
+    ],
+  };
+
+  it("🔴 «Timer» valgt: kolonnen «Timer» rett etter lønnsartene, før Maskintimer; posten og summene har 7,50", () => {
+    const g = byggFakturaPoster(ola);
+    const t = byggPosterTabell(g, fakturaPosterKolonner(g), { maskinAlltid: false, sumTekst, timerSum: true });
+    const ider = t.kolonner.map((k) => k.id);
+    expect(ider.slice(ider.indexOf("fraTil") + 1)).toEqual([...g.lonnsarter.map((l) => `lonnsart:${l}`), "timer", "maskintimer"]);
+    expect(g.lonnsarter).toHaveLength(2);
+    const i = ider.indexOf("timer");
+    const post = t.rader.find((r) => r.art === "post")!;
+    expect(post.art === "post" && post.celler[i]).toBeCloseTo(7.5, 9);
+    expect(posterCelleTekst(t.kolonner[i]!, post.art === "post" ? post.celler[i]! : null, "nb")).toBe("7,50");
+    // Maskinens underlinje har ingen timer; ingen ny linje.
+    const under = t.rader.filter((r) => r.art === "under");
+    expect(under).toHaveLength(1);
+    expect(under[0]!.art === "under" && under[0]!.celler[i]).toBeNull();
+    const total = t.rader.find((r) => r.art === "total")!;
+    expect(total.art === "total" && total.celler[i]).toBeCloseTo(7.5, 9);
+  });
+
+  it("🔴 «Timer» ikke valgt: ingen kolonne", () => {
+    const g = byggFakturaPoster(ola);
+    const t = byggPosterTabell(g, fakturaPosterKolonner(g), { maskinAlltid: false, sumTekst });
+    expect(t.kolonner.map((k) => k.id)).not.toContain("timer");
+  });
+
+  it("🔴 kundeTimerValgt følger det effektive valget: eksplisitt med/uten «timer», tomt = standardsettet (med timer)", () => {
+    const rader = byggDetaljRader(ola, ["timer", "maskin", "tillegg", "utlegg"]);
+    expect(kundeTimerValgt(rader, ["dato", "timer"])).toBe(true);
+    expect(kundeTimerValgt(rader, ["dato", "ansatt"])).toBe(false);
+    expect(kundeTimerValgt(rader, [])).toBe(true);
+    expect(kundeTimerValgt(rader, undefined)).toBe(true);
   });
 });

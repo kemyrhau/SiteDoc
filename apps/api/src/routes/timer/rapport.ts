@@ -37,6 +37,7 @@ import {
   kategoriSumRader,
   oversettFraKart,
   timerFraMinutter,
+  kundeTimerValgt,
   type PosterTabell,
 } from "@sitedoc/shared";
 import { esc, byggTimerRapportHtml, byggFakturagrunnlagHtml, type TimerRapportData, type TimerRapportPoster } from "@sitedoc/pdf";
@@ -955,6 +956,8 @@ export const rapportRouter = router({
             kolUnderprosjekt: z.string(), kolAktivitetMaskin: z.string(), kolFraTil: z.string(),
             kolMaskintimer: z.string(), kolUtlegg: z.string(), kolBeskrivelse: z.string(), sum: z.string(),
             arbeider: z.string(),
+            // POST 2026-12-17 (7) C: overskriften «Timer». Valgfri for eldre klienter.
+            kolTimer: z.string().optional(),
           })
           .optional(),
         // Del (b) (Kenneth 2026-12-11 «Ja til begge»): intern mottaker får Detaljer som Poster. Oversatte
@@ -1130,6 +1133,7 @@ export const rapportRouter = router({
             topptekstLinjer,
             ansattSomNummer: input.ansattVisning === "nummer",
             fraTil: input.fraTil,
+            timerSum: kundeTimerValgt(byggDetaljRader(detalj, valgteRadTyper), input.kolonner),
             lonnsarter: g.lonnsarter,
             tillegg: g.tillegg,
             harUtlegg: g.harUtlegg,

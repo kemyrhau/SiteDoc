@@ -172,3 +172,19 @@ describe("POST 2026-12-17 (7) B: timer fra minuttene får tallformat 0.00 i Exce
     expect([c(1).numFmt, c(4).numFmt, c(5).numFmt, c(6).numFmt].every((f) => f === undefined || f === "General")).toBe(true);
   });
 });
+
+describe("POST 2026-12-17 (7) C: «Timer» i arket «Fakturagrunnlag»", () => {
+  it("🔴 timerSum: overskriften «Timer» rett etter lønnsartene og før Maskintimer; posten har sum timer, maskinlinjen tom", () => {
+    const g = byggFakturaPoster(kilde);
+    const uten = fakturaArk(g, t, false);
+    const med = fakturaArk(g, t, false, true, true);
+    const i = med.overskrift.indexOf("timer.eksport.kolTimer");
+    expect(i).toBe(uten.overskrift.indexOf("firma.timer.rapport.faktura.kolMaskintimer"));
+    expect(med.overskrift[i + 1]).toBe("firma.timer.rapport.faktura.kolMaskintimer");
+    expect(uten.overskrift).not.toContain("timer.eksport.kolTimer");
+    const [mannskap, maskin] = med.rader;
+    expect(mannskap!.celler[i]).toBe(kilde.timerader[0]!.timer);
+    expect(maskin!.celler[i]).toBeNull();
+    expect(med.rader.map((r) => r.celler.length)).toEqual(uten.rader.map((r) => r.celler.length + 1));
+  });
+});

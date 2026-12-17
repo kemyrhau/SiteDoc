@@ -108,3 +108,23 @@ describe("Fakturagrunnlag «Poster» — tomme summer", () => {
     expect(sum[sum.length - 1]).toBe("");
   });
 });
+
+describe("POST 2026-12-17 (7) C: «Timer» på jobblinjen", () => {
+  it("🔴 timerSum + kolTimer: «Timer» rett etter lønnsartene, før Maskintimer; posten 9,50, maskinlinjen tom, sum 19,00", () => {
+    const d = doc(byggFakturagrunnlagHtml(data({ timerSum: true }), { ...T, kolTimer: "Timer" }));
+    const hode = Array.from(d.querySelectorAll("table:not(.oversikt) thead th")).map((h) => h.textContent);
+    expect(hode.slice(hode.indexOf("Overtid 50 %") + 1, hode.indexOf("Overtid 50 %") + 3)).toEqual(["Timer", "Maskintimer"]);
+    const [mannskap, maskin] = Array.from(d.querySelectorAll("tbody.post")[0]!.querySelectorAll("tr"));
+    expect(celler(mannskap!)).toEqual(["2026-12-04", "Kenneth Myrhaug", "Graving", "07:00–17:00", "7,50", "2,00", "9,50", "", "1,00"]);
+    expect(celler(maskin!)).toEqual(["", "", "Volvo EC220E", "", "", "", "", "8,00", ""]);
+    const sub = d.querySelector("tr.sub")!;
+    expect(sub.querySelector("td")!.getAttribute("colspan")).toBe("4");
+    expect(celler(sub)).toContain("19,00");
+  });
+
+  it("🔴 uten timerSum (eller eldre klient uten kolTimer): ingen «Timer»-kolonne", () => {
+    for (const html of [byggFakturagrunnlagHtml(data(), { ...T, kolTimer: "Timer" }), byggFakturagrunnlagHtml(data({ timerSum: true }), T)]) {
+      expect(Array.from(doc(html).querySelectorAll("table:not(.oversikt) thead th")).map((h) => h.textContent)).not.toContain("Timer");
+    }
+  });
+});
