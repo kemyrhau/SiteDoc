@@ -19,6 +19,8 @@ import { dagsseddelRouter } from "./dagsseddel";
  * D4  En erstattet linje holder ikke dagen åpen — dagen blir «accepted».
  * D5  Firma-admin via attesterDager: alle linjer, også fravær uten prosjekt → «accepted».
  * D6  Dag uten lederens linjer hoppes over (hoppetOver); bare slike dager → nøkkelfeil.
+ * D8  «Attester uke» (Kenneth 2026-12-17): ukas dager i ett kall — lederens dager attesteres,
+ *     en dag uten hans linjer og en attestert dag hoppes over, uten feil.
  * D7  GATE R vilkår 1 (R4/R7): dag med timer, tillegg og maskinlinje.
  *     (a) attesterDager attesterer alle tre artene → «accepted» (R4: tillegg-løkka i ventendeMedRett).
  *     (b) attesterRader med bare timerne → «Attester hele dagen.» (R7: dagsvakten ser alle artene).
@@ -257,6 +259,24 @@ describe("B118 — attestering pr. dag mot ekte Postgres", () => {
       message: "Ingen linjer å attestere på dagen.",
       cause: expect.objectContaining({ feilNokkel: "timer.feil.ingenLinjerAaAttestere" }),
     });
+  });
+
+  it("D8: «Attester uke» — ukas dager i ett kall; dag uten lederens linjer og attestert dag hoppes over", async () => {
+    const egne = [await nySedel(), await nySedel(), await nySedel()];
+    const egneRader = [];
+    for (const s of egne) egneRader.push(await arbeid(s, P1, "07:00", "08:00"));
+    const andres = await nySedel();
+    const b1 = await arbeid(andres, P2, "07:00", "08:00");
+    const ferdig = await nySedel();
+    await arbeid(ferdig, P1, "07:00", "08:00", "attestert");
+    await prismaTimer.dailySheet.update({ where: { id: ferdig }, data: { status: "accepted" } });
+    const svar = await dag(LEDER_A).attesterDager({ sheetIds: [...egne, andres, ferdig] });
+    expect(svar.antallAttestert).toBe(3);
+    expect([...svar.hoppetOver].sort()).toEqual([andres, ferdig].sort());
+    expect(await radStatus(egneRader)).toEqual(["attestert", "attestert", "attestert"]);
+    for (const s of egne) expect(await status(s)).toBe("accepted");
+    expect(await radStatus([b1])).toEqual(["pending"]);
+    expect(await status(andres)).toBe("sent");
   });
 
   it("D7a (GATE R, R4): attesterDager attesterer timer, tillegg og maskinlinje — dagen blir «accepted»", async () => {

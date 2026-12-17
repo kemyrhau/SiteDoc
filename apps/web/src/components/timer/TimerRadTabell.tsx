@@ -69,7 +69,19 @@ export type TimerRadTabellRad<R> =
    * `tone: "uke"` (A4b): ukelinja i attesteringen — mørk blå (`sitedoc-primary`) med hvit tekst,
    * som skissen `v22-uke.png`. Utelatt = lys grå gruppeoverskrift som før.
    */
-  | { kind: "overskrift"; nokkel: string; innhold: ReactNode; tone?: "uke" }
+  | {
+      kind: "overskrift";
+      nokkel: string;
+      innhold: ReactNode;
+      tone?: "uke";
+      /**
+       * Attesteringslista (Kenneth 2026-12-17 «attestere en uke av gangen pr ansatt»): ukeraden er
+       * lukket og åpner den ansattes dager. Klikk på knapper og felt i raden åpner ikke.
+       * Utelatt → overskriften er ikke klikkbar, som før.
+       */
+      onKlikk?: () => void;
+      aapen?: boolean;
+    }
   /** w5 (bilde 7): innhold under en linje i tabellens synlige bredde (registreringen åpnet). */
   | { kind: "panel"; nokkel: string; innhold: ReactNode; blokk?: TimerRadBlokk }
   | {
@@ -430,6 +442,7 @@ function Tabell<R>({
           const kantH = blokk ? "border-r border-gray-300" : "";
 
           if (rad.kind === "overskrift") {
+            const klikk = rad.onKlikk;
             return (
               <div
                 key={vi.key}
@@ -437,12 +450,32 @@ function Tabell<R>({
                 ref={virtualizer.measureElement}
                 style={plass}
                 data-tone={rad.tone}
-                className={
+                data-aapen={klikk && rad.aapen ? "" : undefined}
+                {...(klikk
+                  ? {
+                      role: "button",
+                      tabIndex: 0,
+                      "aria-expanded": !!rad.aapen,
+                      onClick: (e: ReactMouseEvent) => {
+                        if ((e.target as HTMLElement).closest(INTERAKTIV) !== e.currentTarget) return;
+                        klikk();
+                      },
+                      onKeyDown: (e: ReactKeyboardEvent) => {
+                        if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+                        e.preventDefault();
+                        klikk();
+                      },
+                    }
+                  : {})}
+                className={`${
                   rad.tone === "uke"
                     ? "flex items-center border-b border-sitedoc-primary bg-sitedoc-primary px-3 py-1.5 text-xs font-semibold text-white"
                     : "flex items-center border-b border-gray-200 bg-gray-100 px-3 py-1.5 text-xs font-semibold text-gray-700"
-                }
+                }${klikk ? " cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-300" : ""}`}
               >
+                {klikk && (
+                  <span aria-hidden className="mr-2 text-base leading-none" data-pil="">{rad.aapen ? "▾" : "▸"}</span>
+                )}
                 {rad.innhold}
               </div>
             );

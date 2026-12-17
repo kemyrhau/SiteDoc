@@ -1382,3 +1382,100 @@ export function linjerForLonnsansvarlig(
     );
   });
 }
+
+// ============================================================================
+//  Attesteringslista (Kenneth 2026-12-06 B125 «en rad pr dag … mulig å åpne opp dagen»;
+//  17.12 «Vi må også attestere en uke av gangen pr ansatt»): én lukket rad pr. ansatt (uka),
+//  én lukket rad pr. dag, og hover på hver del av dagsraden. Rene funksjoner; komponenten tegner.
+// ============================================================================
+
+/** En rad under den åpnede ansatte: dagen med føring, eller en arbeidsdag uten føring. */
+export type UkelisteRad = { type: "dag"; dato: string; dag: AttDag } | { type: "ingenForing"; dato: string };
+
+/**
+ * Dagene til én ansatt i uka, sortert på dato. Arbeidsdagene serveren sier mangler
+ * (`uke.manglerDager`) og som ikke har en dag i lista, står som «Ingen føring».
+ */
+export function ukelisteRader(dager: readonly AttDag[], uke: AttUke | null | undefined): UkelisteRad[] {
+  const ut: UkelisteRad[] = dager.map((dag) => ({ type: "dag" as const, dato: dag.dato, dag }));
+  const har = new Set(dager.map((d) => d.dato));
+  for (const iso of uke?.manglerDager ?? []) if (!har.has(iso)) ut.push({ type: "ingenForing", dato: iso });
+  return ut.sort((a, b) => a.dato.localeCompare(b.dato));
+}
+
+/**
+ * «Attester uke (N dager)»: dagene i uka som kan attesteres (samme regel som avkrysningen,
+ * `kanVelges`). Dager uten føring, attesterte og låste dager er ikke med.
+ */
+export function ukeValgbare(rader: readonly UkelisteRad[], kanVelges: (dag: AttDag) => boolean): string[] {
+  return rader.flatMap((r) => (r.type === "dag" && kanVelges(r.dag) ? [r.dag.sedel.id] : []));
+}
+
+/** Dagens fra–til på dagsraden: første «fra» og siste «til» blant linjene med klokkeslett. */
+export function dagFraTil(linjer: readonly AttLinje[]): string | null {
+  let fra: string | null = null;
+  let til: string | null = null;
+  for (const l of linjer) {
+    const f = l.linje.fraTid;
+    const t = l.linje.tilTid;
+    if (!f || !t) continue;
+    if (fra === null || f < fra) fra = f;
+    if (til === null || t > til) til = t;
+  }
+  return fra && til ? `${fra}–${til}` : null;
+}
+
+/** Tallformatene hoveren trenger (komponenten sender dem med språket). */
+export interface DagHoverTall {
+  timer: (n: number) => string;
+  mengde: (n: number) => string;
+  belop: (n: number) => string;
+}
+
+/** Hover på Maskin-cella: maskinene med timer, så varene med mengde — hver én gang. */
+export function dagMaskinHover(linjer: readonly AttLinje[], tall: DagHoverTall): string[] {
+  const maskiner = new Map<string, { navn: string; timer: number }>();
+  const varer = new Map<string, { navn: string; enhet: string | null; mengde: number | null }>();
+  for (const l of linjer) {
+    for (const m of l.linje.maskiner) {
+      const navn = m.navn ?? "";
+      const g = maskiner.get(navn) ?? { navn, timer: 0 };
+      g.timer += m.timer ?? 0;
+      maskiner.set(navn, g);
+    }
+    for (const v of l.linje.varer) {
+      const navn = v.navn ?? "";
+      const nokkel = `${navn}|${v.enhet ?? ""}`;
+      const g = varer.get(nokkel) ?? { navn, enhet: v.enhet, mengde: null };
+      if (v.mengde != null) g.mengde = (g.mengde ?? 0) + v.mengde;
+      varer.set(nokkel, g);
+    }
+  }
+  return [
+    ...[...maskiner.values()].filter((m) => m.navn).map((m) => (m.timer > 0 ? `${m.navn} · ${tall.timer(m.timer)}` : m.navn)),
+    ...[...varer.values()].filter((v) => v.navn).map((v) =>
+      v.mengde != null ? `${v.navn} · ${[tall.mengde(v.mengde), v.enhet].filter(Boolean).join(" ")}` : v.navn,
+    ),
+  ];
+}
+
+/** Hover på Timer- og Overtid-cella: lønnsartene med timer, tilleggene og utleggene. */
+export function dagTimerHover(linjer: readonly AttLinje[], tall: DagHoverTall): string[] {
+  const lonnsarter = new Map<string, number>();
+  const tillegg = new Map<string, number>();
+  const utlegg = new Map<string, number>();
+  const leggTil = (m: Map<string, number>, k: string, n: number) => {
+    if (k) m.set(k, (m.get(k) ?? 0) + n);
+  };
+  for (const l of linjer) {
+    const k = l.linje.betegnelse;
+    if (l.kilde.type === "timer") leggTil(lonnsarter, k, l.linje.timer ?? 0);
+    else if (l.kilde.type === "tillegg") leggTil(tillegg, k, l.linje.antall ?? 1);
+    else if (l.kilde.type === "utlegg") leggTil(utlegg, k, l.linje.belop ?? 0);
+  }
+  return [
+    ...[...lonnsarter].map(([navn, t]) => `${navn} · ${tall.timer(t)}`),
+    ...[...tillegg].map(([navn, n]) => (n !== 1 ? `${navn} · ${tall.mengde(n)}` : navn)),
+    ...[...utlegg].map(([navn, b]) => `${navn} · ${tall.belop(b)}`),
+  ];
+}

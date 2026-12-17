@@ -482,6 +482,7 @@ export default function AttesteringSide() {
             <p className="mt-2">{t("timer.attestering.hjelp.omfang")}</p>
             <p className="mt-2">{t("timer.attestering.hjelp.tilRetting")}</p>
             <p className="mt-2">{t("timer.attestering.tabell.hjelp.struktur")}</p>
+            <p className="mt-2">{t("timer.attestering.tabell.hjelp.liste")}</p>
             <p className="mt-2">{t("timer.attestering.tabell.hjelp.dato")} {t("timer.attestering.tabell.hjelp.aar")}</p>
             <p className="mt-2">{t("timer.attestering.tabell.hjelp.handlinger")}</p>
             <p className="mt-2">{t("timer.attestering.tabell.hjelp.attestertMerke")}</p>
@@ -543,6 +544,7 @@ export default function AttesteringSide() {
         </div>
       ) : (
         <AttesteringTabell
+          enLinje
           dager={dager}
           orgId={orgId}
           readOnly={readOnly}

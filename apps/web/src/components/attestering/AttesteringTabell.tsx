@@ -34,6 +34,7 @@ import { RedigerRadModal } from "./RedigerRadModal";
 import { Kvitteringer } from "./Kvitteringer";
 import { AttestertMerke, StatusForklaring, StatusPrikker } from "./StatusIkon";
 import { RegistreringPanel, jobbensBeskrivelser } from "./RegistreringPanel";
+import { BeskrivelseHover } from "@/components/timer/BeskrivelseHover";
 import { useBareOversikt } from "./useBareOversikt";
 import { dagKanTrekkes, ukeFor, ukeMerker, type AttUke, type UkeMerke, type UkeTekster } from "./ukelinje";
 import {
@@ -62,6 +63,13 @@ import {
   sumLinjer,
   kortIdAv,
   visDato,
+  dagFraTil,
+  dagMaskinHover,
+  dagTimerHover,
+  ukelisteRader,
+  ukeValgbare,
+  type DagHoverTall,
+  type UkelisteRad,
   type AttDag,
   type AttKort,
   type AttLinje,
@@ -194,9 +202,16 @@ interface Props {
    * Siden lager merket (tallet kommer fra serveren); null = ingen slettede linjer, intet merke.
    */
   slettetMerke?: (sheetId: string) => ReactNode;
+  /**
+   * Attesteringslista (Kenneth 2026-12-06 B125 «en rad pr dag … mulig å åpne opp dagen»; 17.12
+   * «ved 50+ ansatte … Vi må også attestere en uke av gangen pr ansatt»): én lukket rad pr. ansatt
+   * («Etter ansatt») og pr. dag, med «Attester uke». Satt på attesteringssiden; sedelsiden og
+   * prosjektets detalj viser dagen åpen som før.
+   */
+  enLinje?: boolean;
 }
 
-export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt, gruppering = "dag", sedelUrl, onReturnerDag, prosjektKontekst, slettetMerke }: Props) {
+export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt, gruppering = "dag", sedelUrl, onReturnerDag, prosjektKontekst, slettetMerke, enLinje = false }: Props) {
   const { t, i18n } = useTranslation();
   const utils = trpc.useUtils();
   const oppsett = useTabelloppsett({
@@ -235,6 +250,16 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
   // prosjektkortet), så paret står også etter omlasting. Kort-id-ene er unike, så sedlenes par
   // kan slås sammen. Er et kort i et par åpent, står partneren ved siden av; ✕ lukker paret.
   const [aapenKort, setAapenKort] = useState<string | null>(null);
+  // Attesteringslista (Kenneth 2026-12-17): ansatte og dager som er åpnet. Besøkets tilstand;
+  // alt er lukket som standard.
+  const [aapneAnsatte, setAapneAnsatte] = useState<Set<string>>(new Set());
+  const [aapneDager, setAapneDager] = useState<Set<string>>(new Set());
+  const vekslAnsatt = (nokkel: string) =>
+    setAapneAnsatte((v) => {
+      const ny = new Set(v);
+      if (!ny.delete(nokkel)) ny.add(nokkel);
+      return ny;
+    });
   const delPar = useDelOppPar({ delOppPar: dager.flatMap((d) => d.sedel.delOppPar ?? []) });
   const partnerNokkel = (kort: Pick<AttKort, "nokkel" | "sheetId">): string | null => {
     const p = delPar.partner(kortIdAv(kort));
@@ -747,6 +772,72 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
    * A4b: linja er mørk blå med hvit tekst (`tone: "uke"`, skissen v22-uke.png); merkene står i
    * lyse kapsler, så det gule leses mot den mørke bakgrunnen.
    */
+  /**
+   * Attesteringslista (B125 «mulig å åpne opp dagen»): trykk på dagsraden åpner dagen som før —
+   * med én jobb også registreringen under raden — og trykk igjen lukker den.
+   */
+  function vekslDag(dag: AttDag, enKort: AttKort | undefined) {
+    const id = dag.sedel.id;
+    const aapen = aapneDager.has(id);
+    setAapneDager((v) => {
+      const ny = new Set(v);
+      if (aapen) ny.delete(id);
+      else ny.add(id);
+      return ny;
+    });
+    if (aapen) {
+      if (aapenKort && dag.kort.some((k) => k.nokkel === aapenKort)) setAapenKort(null);
+    } else if (enKort) {
+      setAapenKort(enKort.nokkel);
+    }
+  }
+
+  /**
+   * Ukeraden (Kenneth 2026-12-17 «attestere en uke av gangen pr ansatt»): én lukket rad pr. ansatt
+   * med ukesum mot norm, fordeling, maskin og avvik (ukelinja), og «Attester uke (N dager)» —
+   * dagene attestanten kan ta (samme regel som avkrysningen), gjennom `attesterDager`. Egne timer:
+   * merket i stedet for knappen.
+   */
+  function ukerad(tittel: string, uke: AttUke | null, gDager: readonly AttDag[], rader: readonly UkelisteRad[], gSum: { timer: number; maskintimer: number }): ReactNode {
+    const valgbare = readOnly ? [] : ukeValgbare(rader, dagKanVelges);
+    const egen = gDager.some((d) => d.sedel.egneTimer === true);
+    const hoyre = egen ? (
+      <span className="ml-auto shrink-0">{egenMerke(gDager.find((d) => d.sedel.egneTimer === true)!.sedel)}</span>
+    ) : valgbare.length > 0 ? (
+      <Button
+        size="sm"
+        variant="secondary"
+        className="ml-auto shrink-0 whitespace-nowrap"
+        data-attester-uke=""
+        onClick={() => attesterDager(valgbare)}
+        disabled={opptatt}
+        title={t("timer.attestering.tabell.attesterUkeHjelp")}
+      >
+        <Check className="mr-1 h-3.5 w-3.5" />
+        {t("timer.attestering.tabell.attesterUke", { count: valgbare.length })}
+      </Button>
+    ) : null;
+    return (
+      <span data-ukerad="" className="flex w-full items-center gap-3">
+        <span className="min-w-0 flex-1">
+          {uke ? (
+            ukelinje(tittel, uke, gDager, gSum.maskintimer)
+          ) : (
+            <span className="flex flex-wrap items-center gap-x-3">
+              {kryss(gDager, t("timer.attestering.tabell.uke.velgUka"))}
+              <span>{tittel}</span>
+              <span data-gruppesum="" className="tabular-nums">
+                {t("timer.attestering.tabell.gruppeSum", { timer: formaterTimer(gSum.timer) })}
+                {gSum.maskintimer > 0 ? ` · ${t("timer.attestering.tabell.sumMaskin", { timer: formaterTimer(gSum.maskintimer) })}` : ""}
+              </span>
+            </span>
+          )}
+        </span>
+        {hoyre}
+      </span>
+    );
+  }
+
   function ukelinje(tittel: string, uke: AttUke, gDager: readonly AttDag[], maskintimer: number): ReactNode {
     const r = uke.regnestykke;
     const merker = ukeMerker(uke, ukeTekster, formaterTimer);
@@ -857,7 +948,7 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
    * underprosjekt. Nummer, byggeplass, underprosjekt og «Hva gjorde du?» står i hoveren på navnet
    * (`ProsjektHover`) i stedet for på linje 2. For langt navn kuttes med «…».
    */
-  function navnInnhold(kort: AttKort): ReactNode {
+  function navnInnhold(kort: AttKort, medUnderprosjekt = false): ReactNode {
     // Låst dag (Kenneth 2026-12-02): jobbraden til et kort fra en deling får «Kort A»/«Kort B».
     const parRolle = delPar.rolleFor(kortIdAv(kort));
     return (
@@ -865,6 +956,10 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
         <span data-prosjektnavn="" className="flex min-w-0 items-baseline gap-1">
           <span className="truncate font-semibold">{kort.prosjekt}</span>
           {kort.underprosjekt && <span data-underprosjekt-pil="" aria-hidden className="shrink-0 font-normal text-gray-500">↳</span>}
+          {/* Attesteringslista: på dagsraden står underprosjektets navn etter pila. */}
+          {kort.underprosjekt && medUnderprosjekt && (
+            <span data-underprosjekt="" className="truncate font-normal text-gray-600">{kort.underprosjekt}</span>
+          )}
           {parRolle && <LaastParMerke rolle={parRolle} />}
         </span>
       </ProsjektHover>
@@ -1013,15 +1108,26 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
     });
     const grupper = grupperModell(synlige, gruppering) ?? [{ nokkel: "", tittel: "", dager: synlige }];
     for (const gruppe of grupper) {
+    // A4 (B50 A): «Etter ansatt» har ukelinja med ukas regnestykke fra serveren.
+    const uke = gruppering === "ansatt" ? ukeFor(gruppe.dager) : null;
+    // Attesteringslista (Kenneth 2026-12-17): «Etter ansatt» er én lukket rad pr. ansatt (uka);
+    // trykk åpner dagene, én lukket rad pr. dag, med «Ingen føring» der arbeidsdagen mangler.
+    const ansattRad = enLinje && gruppering === "ansatt" && !!gruppe.nokkel;
+    // Sortert tabell er en flat liste av linjer (WM82): da står alt åpent, ellers ble den tom.
+    const ansattAapen = ansattRad && (!!sortering || aapneAnsatte.has(gruppe.nokkel));
+    const radListe: UkelisteRad[] = ansattRad
+      ? ukelisteRader(gruppe.dager, uke)
+      : gruppe.dager.map((d) => ({ type: "dag" as const, dato: d.dato, dag: d }));
     if (gruppe.nokkel) {
       const gSum = sumLinjer(gruppe.dager.flatMap((d) => d.kort.flatMap((k) => k.linjer)));
-      // A4 (B50 A): «Etter ansatt» har ukelinja med ukas regnestykke fra serveren.
-      const uke = gruppering === "ansatt" ? ukeFor(gruppe.dager) : null;
       ut.push({
         kind: "overskrift",
         nokkel: `g:${gruppe.nokkel}`,
-        ...(uke ? { tone: "uke" as const } : {}),
-        innhold: uke ? (
+        ...(uke || ansattRad ? { tone: "uke" as const } : {}),
+        ...(ansattRad ? { onKlikk: () => vekslAnsatt(gruppe.nokkel), aapen: ansattAapen } : {}),
+        innhold: ansattRad ? (
+          ukerad(gruppe.tittel, uke, gruppe.dager, radListe, gSum)
+        ) : uke ? (
           ukelinje(gruppe.tittel, uke, gruppe.dager, gSum.maskintimer)
         ) : (
           <span className="flex items-center justify-between gap-4">
@@ -1035,7 +1141,24 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
         ),
       });
     }
-    for (const dag of gruppe.dager) {
+    if (ansattRad && !ansattAapen) continue;
+    for (const rad of radListe) {
+      if (rad.type === "ingenForing") {
+        // «Ingen føring»: arbeidsdagen uten dagsseddel — ingen avkrysning, ingen knapper.
+        const ingNf = navnefelt(<span data-ingen-foring="" className="font-normal italic text-gray-500">{t("timer.attestering.tabell.ingenForing")}</span>);
+        ut.push({
+          kind: "sum",
+          nokkel: `i:${gruppe.nokkel}:${rad.dato}`,
+          spenn: ingNf.spenn,
+          celle: (k) => {
+            const nc = ingNf.navnCelle(k, "");
+            if (nc !== undefined) return nc;
+            return k === "dato" ? ukedagDato(rad.dato) : "";
+          },
+        });
+        continue;
+      }
+      const dag = rad.dag;
       const s = dag.sedel;
 
       // «Etter prosjekt» viser bare prosjektets del av dagen — en dagsrad der ville villede (T28).
@@ -1077,7 +1200,8 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
               }
             },
           });
-          linjerFor(kort, s, KORT_KANT[0]);
+          // Én linje pr. jobb (Kenneth 2026-12-17): linjene står bare når jobben er åpnet.
+          if (!enLinje || sortering || aapne(kort).aapen) linjerFor(kort, s, KORT_KANT[0]);
           avsluttBlokk();
         }
         continue;
@@ -1103,7 +1227,29 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
       ].filter((x): x is string => !!x);
       const dagOvertid = overtidFor(alle);
       // O13 (pkt 2): med én jobb står prosjektnavnet i dagsraden; med flere «N jobber» der.
-      const dagNf = navnefelt(enKort ? navnInnhold(enKort) : antallJobber(dag));
+      // Attesteringslista: underprosjektet står med navn etter «↳» (plassen for F4-varselet).
+      const dagNf = navnefelt(enKort ? navnInnhold(enKort, enLinje) : antallJobber(dag));
+      const dagAapen = !enLinje || !!sortering || aapneDager.has(s.id);
+      // Lønnsartmerkene står i avvik/merker-cella på den lukkede dagsraden (Fra–til viser dagens tid).
+      const dagAvvik = () => (
+        <span className="flex flex-wrap items-center gap-1 font-normal">
+          {lonnsartMerker(helDag(dag), lonnsart).map((m) => <LonnsartMerkeVis key={m.nokkel} merke={m} />)}
+          {avvikCelle(dagMerker, dagTekster)}
+        </span>
+      );
+      const hoverTall: DagHoverTall = {
+        timer: (n) => t("timer.attestering.tabell.hover.timer", { timer: formaterTimer(n) }),
+        mengde: (n) => tallICelle("varemengde", n),
+        belop: (n) => t("timer.attestering.tabell.hover.belop", { belop: tallICelle("belop", n) }),
+      };
+      const timerHover = dagTimerHover(helDag(dag), hoverTall);
+      const maskinHover = dagMaskinHover(helDag(dag), hoverTall);
+      const medHover = (innhold: ReactNode, linjer: readonly string[], felt: string) =>
+        linjer.length === 0 ? innhold : (
+          <BeskrivelseHover beskrivelser={linjer} wrapperClassName="relative block min-w-0">
+            <span data-dag-hover={felt} className="block truncate">{innhold}</span>
+          </BeskrivelseHover>
+        );
       ut.push({
         kind: "sum",
         nokkel: `d:${s.id}`,
@@ -1112,30 +1258,58 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
         // B118: krysset står bare på dagen.
         venstre: kryss([dag], t("timer.attestering.tabell.velgDagen")),
         hoyre: dagHandlinger(dag, enKort),
-        // Flere jobber: dagsraden er ikke én jobb og åpner ingenting; jobbradene gjør det.
-        ...(enKort ? aapne(enKort) : {}),
-        // A1: lønnsartmerkene for hele dagen (alle jobbene; filteret skjuler ingen timer her).
-        spenn: [...dagNf.spenn, ...lonnsartFelt(helDag(dag), avvikKol === "betegnelse" ? avvikCelle(dagMerker, dagTekster) : undefined)],
+        // Attesteringslista (B125 «mulig å åpne opp dagen»): dagsraden er lukket; trykk åpner dagen
+        // som før — med én jobb også registreringen, med flere jobber jobbradene.
+        ...(enLinje
+          ? { onKlikk: () => vekslDag(dag, enKort), aapen: dagAapen, spenn: dagNf.spenn }
+          : {
+              // Flere jobber: dagsraden er ikke én jobb og åpner ingenting; jobbradene gjør det.
+              ...(enKort ? aapne(enKort) : {}),
+              // A1: lønnsartmerkene for hele dagen (alle jobbene; filteret skjuler ingen timer her).
+              spenn: [...dagNf.spenn, ...lonnsartFelt(helDag(dag), avvikKol === "betegnelse" ? avvikCelle(dagMerker, dagTekster) : undefined)],
+            }),
         celle: (k) => {
+          if (!enLinje) {
+            const nc = dagNf.navnCelle(k, dag.ansatt);
+            if (nc !== undefined) return nc;
+            const pn = nummerCelle(k, enKort ?? null);
+            if (pn !== undefined) return pn;
+            const ro = reiseOvertidCelle(k, dagSum.reise, dagOvertid);
+            if (ro !== undefined) return ro;
+            switch (k) {
+              case "dato": return ukedagDato(dag.dato);
+              case "ansatt": return dag.ansatt;
+              case "ansattnr": return dag.ansattnr ?? "";
+              case "timer": return formaterTimer(dagSum.timer);
+              case "maskintimer": return dagSum.maskintimer > 0 ? formaterTimer(dagSum.maskintimer) : "";
+              default:
+                return k === avvikKol ? avvikCelle(dagMerker, dagTekster) : "";
+            }
+          }
           const nc = dagNf.navnCelle(k, dag.ansatt);
           if (nc !== undefined) return nc;
           const pn = nummerCelle(k, enKort ?? null);
           if (pn !== undefined) return pn;
           const ro = reiseOvertidCelle(k, dagSum.reise, dagOvertid);
-          if (ro !== undefined) return ro;
+          if (ro !== undefined) return k === "overtid" ? medHover(ro, timerHover, "overtid") : ro;
           switch (k) {
             case "dato": return ukedagDato(dag.dato);
             case "ansatt": return dag.ansatt;
             case "ansattnr": return dag.ansattnr ?? "";
-            case "timer": return formaterTimer(dagSum.timer);
-            case "maskintimer": return dagSum.maskintimer > 0 ? formaterTimer(dagSum.maskintimer) : "";
+            case "fraTil": return dagFraTil(helDag(dag)) ?? "";
+            case "timer": return medHover(formaterTimer(dagSum.timer), timerHover, "timer");
+            case "maskintimer": return dagSum.maskintimer > 0 || maskinHover.length > 0 ? medHover(dagSum.maskintimer > 0 ? formaterTimer(dagSum.maskintimer) : "", maskinHover, "maskin") : "";
             default:
-              if (k === avvikKol) return avvikCelle(dagMerker, dagTekster);
+              if (k === avvikKol) return dagAvvik();
               return "";
           }
         },
       });
 
+      if (!dagAapen) {
+        avsluttBlokk();
+        continue;
+      }
       dag.kort.forEach((kort, i) => {
         const kant = KORT_KANT[i % KORT_KANT.length]!;
         // Flere jobber samme dag (Kenneths tillegg til B14): hver jobb sin jobbrad og sin kantfarge.
@@ -1172,7 +1346,7 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
     }
     return ut;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- handlingene leser fersk tilstand ved klikk
-  }, [synlige, gruppering, bareOversikt, t, readOnly, opptatt, plass, sumPlass, lPlass, kolonner, avvikKol, prosjektKontekst, medAar, aapenKort, delPar, lonnsarter, lonnsart, overtidsnivaa, i18n.language, valgte, tidsrunding, dagFor]);
+  }, [synlige, gruppering, bareOversikt, t, readOnly, opptatt, plass, sumPlass, lPlass, kolonner, avvikKol, prosjektKontekst, medAar, aapenKort, delPar, lonnsarter, lonnsart, overtidsnivaa, i18n.language, valgte, tidsrunding, dagFor, aapneAnsatte, aapneDager, enLinje, sortering]);
 
   /* ---------------- Filter i hodet (R8) ---------------- */
 
