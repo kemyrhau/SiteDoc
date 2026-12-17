@@ -374,7 +374,7 @@ export const rapportRouter = router({
         // Maskintimer (vedtak 2026-12-11): samme radutvalg som detaljEksport sine maskiner.
         let sedelMaskin = 0;
         for (const m of sedel.maskiner) {
-          if (input.kunEksporterbare && !radMed(m.attestertStatus)) continue;
+          if (input.kunEksporterbare && !radMed(m.attestertStatus, sedel.status)) continue;
           const mt = Number(m.timer);
           sedelMaskin += mt;
           a.maskinPerProsjekt.set(m.projectId, (a.maskinPerProsjekt.get(m.projectId) ?? 0) + mt);
