@@ -2,21 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { ChevronDown, Plus } from "lucide-react";
-import { trpc } from "@/lib/trpc";
-import { useByggeplass } from "@/kontekst/byggeplass-kontekst";
-import { lesTimerModus } from "@sitedoc/shared";
-import {
-  byggeplassForRegistrering,
-  gyldigRegistrerDato,
-  nyKortId,
-  registrerLenke,
-  standardAktivitetId,
-  visDagDato,
-} from "@/lib/registrerTimer";
+import { gyldigRegistrerDato } from "@/lib/registrerTimer";
 import { lokalIsoDato, medRetur } from "@/lib/tilbake-adresse";
+import { REGISTRER_AKTIV_KLASSE, RegistrerDatoFelt, useRegistrerTimer } from "./RegistrerDato";
 
 /**
  * w2 (B1): «+ Registrer timer» — ett trykk fra Timer-sidene til utfylt jobb.
@@ -47,9 +37,7 @@ export function RegistrerTimerKnapp({
   dato?: string | null;
 }) {
   const { t } = useTranslation();
-  const router = useRouter();
-  const orgId = organizationId ?? undefined;
-  const [feil, setFeil] = useState<string | null>(null);
+  const reg = useRegistrerTimer({ organizationId, projectId, retur });
   const [velgerAapen, setVelgerAapen] = useState(false);
   const [valgtDato, setValgtDato] = useState<string>("");
   const velgerRef = useRef<HTMLDivElement>(null);
@@ -71,41 +59,11 @@ export function RegistrerTimerKnapp({
     };
   }, [velgerAapen]);
 
-  const { data: ansattStatus } = trpc.timer.dagsseddel.kanFoereTimer.useQuery({
-    organizationId: orgId,
-  });
-  const kanFoereTimer = ansattStatus?.kanFoere ?? true;
-  const ansattFirmanavn = ansattStatus?.firmanavn ?? "";
-
-  const { data: arbeidstid } = trpc.organisasjon.hentArbeidstidDefaults.useQuery(
-    { organizationId: organizationId ?? "" },
-    { enabled: !!organizationId },
-  );
-  const prosjektkortModus =
-    lesTimerModus(arbeidstid?.timerRegistreringsmodus) === "prosjektkort";
-
-  const { data: aktiviteter } = trpc.timer.aktivitet.list.useQuery(
-    { organizationId: orgId },
-    { enabled: prosjektkortModus },
-  );
-  const { data: prosjekterRaw } = trpc.prosjekt.hentForTimer.useQuery(
-    { organizationId: orgId },
-    { enabled: prosjektkortModus },
-  );
-  const { data: byggeplasser } = trpc.bygning.hentForFirma.useQuery(
-    { organizationId: organizationId ?? "" },
-    { enabled: prosjektkortModus && !!organizationId },
-  );
-  const { aktivByggeplass } = useByggeplass();
-
-  const opprett = trpc.timer.dagsseddel.opprett.useMutation({
-    onError: (e: { message: string }) => setFeil(e.message),
-  });
+  const { kanFoereTimer, ansattFirmanavn, prosjektkortModus, klar } = reg;
 
   const deaktivertKlasse =
     "inline-flex shrink-0 cursor-not-allowed items-center gap-1 rounded bg-gray-200 px-3 py-2 text-sm font-medium text-gray-400";
-  const aktivKlasse =
-    "inline-flex shrink-0 items-center gap-1 rounded bg-sitedoc-primary px-3 py-2 text-sm font-medium text-white hover:bg-sitedoc-primary/90 disabled:opacity-60";
+  const aktivKlasse = REGISTRER_AKTIV_KLASSE;
 
   // Kenneth-vedtak 2026-10-09 (2): deaktivert (synlig) hvis ikke ansatt i firmaet.
   if (!kanFoereTimer) {
@@ -126,12 +84,6 @@ export function RegistrerTimerKnapp({
     );
   }
 
-  const prosjekter = (prosjekterRaw ?? []) as unknown as { id: string }[];
-  const kjentProsjekt =
-    projectId && prosjekter.some((p) => p.id === projectId) ? projectId : null;
-  const aktivitetId = standardAktivitetId(aktiviteter);
-  const klar = !!aktivitetId && !!prosjekterRaw;
-
   const iDag = lokalIsoDato(new Date());
 
   function aapneVelger() {
@@ -141,38 +93,9 @@ export function RegistrerTimerKnapp({
 
   /** `iso` = dagen jobben føres på (YYYY-MM-DD). Finnes seddelen, åpnes den (`eksisterte`). */
   function registrer(iso: string) {
-    if (!aktivitetId) return;
-    setFeil(null);
     setVelgerAapen(false);
-    opprett.mutate(
-      {
-        clientUuid: nyKortId(),
-        aktivitetId,
-        projectId: kjentProsjekt,
-        byggeplassId: byggeplassForRegistrering({
-          toppbarByggeplassId: aktivByggeplass?.id ?? null,
-          projectId: kjentProsjekt,
-          byggeplasser: byggeplasser as { id: string; projectId: string }[] | undefined,
-        }),
-        dato: iso,
-        organizationId: orgId,
-      },
-      {
-        // TS2589: eksplisitt param-type (opprett-outputen bærer Json-felt).
-        onSuccess: (sheet: { id: string; eksisterte?: boolean }) =>
-          router.push(
-            registrerLenke({
-              sheetId: sheet.id,
-              projectId: kjentProsjekt,
-              eksisterte: !!sheet.eksisterte,
-              retur,
-            }),
-          ),
-      },
-    );
+    reg.registrer(iso);
   }
-
-  const datoGyldig = gyldigRegistrerDato(valgtDato, new Date());
 
   return (
     <div ref={velgerRef} className="relative flex shrink-0 flex-col items-end gap-1">
@@ -180,7 +103,7 @@ export function RegistrerTimerKnapp({
         <button
           type="button"
           onClick={() => registrer(lokalIsoDato(new Date()))}
-          disabled={!klar || opprett.isPending}
+          disabled={!klar || reg.opptatt}
           title={t("timer.registrerDato.iDagHint")}
           className={`${aktivKlasse} rounded-r-none`}
         >
@@ -190,7 +113,7 @@ export function RegistrerTimerKnapp({
         <button
           type="button"
           onClick={aapneVelger}
-          disabled={!klar || opprett.isPending}
+          disabled={!klar || reg.opptatt}
           title={t("timer.registrerDato.velgDato")}
           aria-label={t("timer.registrerDato.velgDato")}
           aria-expanded={velgerAapen}
@@ -205,31 +128,16 @@ export function RegistrerTimerKnapp({
           aria-label={t("timer.registrerDato.velgDato")}
           className="absolute right-0 top-full z-20 mt-1 w-64 rounded-lg border border-gray-200 bg-white p-3 text-left shadow-lg"
         >
-          <label className="mb-1 block text-sm font-medium text-gray-700" htmlFor="registrer-dato">
-            {t("timer.felt.dato")}
-          </label>
-          <input
+          <RegistrerDatoFelt
             id="registrer-dato"
-            type="date"
-            value={valgtDato}
-            max={iDag}
-            onChange={(e) => setValgtDato(e.target.value)}
-            className="w-full rounded border border-gray-300 px-2 py-1.5 text-sm"
+            valgtDato={valgtDato}
+            settValgtDato={setValgtDato}
+            onRegistrer={registrer}
+            opptatt={reg.opptatt}
           />
-          <p className="mt-2 text-xs text-gray-500">{t("timer.registrerDato.hint")}</p>
-          <button
-            type="button"
-            onClick={() => registrer(valgtDato)}
-            disabled={!datoGyldig || opprett.isPending}
-            className={`${aktivKlasse} mt-3 w-full justify-center`}
-          >
-            {datoGyldig
-              ? t("timer.registrerDato.registrer", { dato: visDagDato(valgtDato, false) })
-              : t("timer.registrerTimer")}
-          </button>
         </div>
       )}
-      {feil && <p className="max-w-xs text-right text-xs text-red-600">{feil}</p>}
+      {reg.feil && <p className="max-w-xs text-right text-xs text-red-600">{reg.feil}</p>}
     </div>
   );
 }
