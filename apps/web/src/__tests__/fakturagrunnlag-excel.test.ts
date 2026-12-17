@@ -108,6 +108,28 @@ describe("Fra–til i kundens Excel (Kenneth 2026-12-16)", () => {
   });
 });
 
+describe("RETUR 2026-12-17 (8) C7: «Timer» i Excel-fila for kunden (eksporterFakturaXlsx)", () => {
+  afterEach(() => vi.restoreAllMocks());
+  const hode = async (valgteKolonner: string[]) => {
+    let blob: Blob | null = null;
+    URL.createObjectURL = vi.fn((b: Blob) => { blob = b; return "blob:x"; }) as typeof URL.createObjectURL;
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    await eksporterFakturaXlsx({ fra: "2026-11-30", til: "2026-12-30", firmanavn: "Firma" }, { ...kilde, timerader: kilde.timerader.map((r) => ({ ...r, internProsjektnr: null, eksternProsjektnr: null, sitedocNr: null })) } as never, t, { ansattSomNummer: false, valgteKolonner });
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await blob!.arrayBuffer());
+    return (wb.worksheets[0]!.getRow(1).values as unknown[]).filter((v) => typeof v === "string");
+  };
+
+  it("🔴 «timer» i valgteKolonner: «Timer» i overskriften på arket «Fakturagrunnlag», rett før Maskintimer; uten «timer» ingen kolonne", async () => {
+    const med = await hode(["dato", "ansatt", "timer"]);
+    const i = med.indexOf("timer.eksport.kolTimer");
+    expect(i).toBeGreaterThan(0);
+    expect(med[i + 1]).toBe("firma.timer.rapport.faktura.kolMaskintimer");
+    expect(await hode(["dato", "ansatt"])).not.toContain("timer.eksport.kolTimer");
+  });
+});
+
 describe("Dagssum i Excel (Kenneth 2026-12-16)", () => {
   afterEach(() => vi.restoreAllMocks());
   const tDag = (k: string, o?: Record<string, string>) => (o?.dato !== undefined ? `Sum ${o.dato}: ${o.timer} t` : t(k, o));
