@@ -29,6 +29,7 @@ import { BekreftSlettRad } from "@/components/timer/BekreftSlettRad";
 import { ForslagValgSeksjon } from "@/components/timer/ForslagValgSeksjon";
 import { NyProsjektDialog } from "@/components/timer/NyProsjektDialog";
 import { OppmoteSporsmaalModal } from "@/components/timer/OppmoteSporsmaalModal";
+import { GjenaapneAnnenDato } from "@/components/timer/RegistrerDato";
 import { useProsjekt } from "@/kontekst/prosjekt-kontekst";
 import { useFirma } from "@/kontekst/firma-kontekst";
 import { TilbakeLenke, useTilbakeAdresse } from "@/components/nivaa/TilbakeLenke";
@@ -2659,6 +2660,18 @@ export default function DagsseddelDetaljSide() {
                 {t("timer.gjenaapne.bekreftKnapp")}
               </Button>
             </div>
+            {/* POST 2026-12-17 (5) del A: åpne en annen dato herfra — samme felt og vei som
+                «+ Registrer timer». «Gjenåpne» over gjelder fortsatt denne dagen. */}
+            <GjenaapneAnnenDato
+              organizationId={sheet.organizationId ?? null}
+              projectId={nyttProsjektParam ?? toppProsjektId ?? null}
+              retur={searchParams.get("retur")}
+              dagDato={new Date(sheet.dato).toISOString().slice(0, 10)}
+              foerNavigering={() => {
+                setVisGjenaapneModal(false);
+                setRegistrer(null);
+              }}
+            />
           </div>
         </Modal>
       )}

@@ -7,6 +7,7 @@ import { trpc } from "@/lib/trpc";
 import { Spinner } from "@sitedoc/ui";
 import { useFirma } from "@/kontekst/firma-kontekst";
 import { IngenFirmaValgt } from "@/components/firma/IngenFirmaValgt";
+import { firmaTimerSidebredde } from "@/lib/sidebredde";
 
 export default function FirmaTimerLayout({
   children,
@@ -74,8 +75,9 @@ export default function FirmaTimerLayout({
     );
   }
 
+  // Bredderegel (ui-standarder.md § Sidebredde): tabellsidene får hele bredden, skjemasidene som før.
   return (
-    <div className="mx-auto max-w-7xl">
+    <div className={firmaTimerSidebredde(pathname)}>
       <div className="mb-6">
         <h1 className="text-2xl font-semibold text-gray-900">
           {t("firma.timer.tittel")}
@@ -86,7 +88,8 @@ export default function FirmaTimerLayout({
       </div>
 
       <div className="mb-4 border-b border-gray-200">
-        <nav className="-mb-px flex gap-6">
+        {/* Små skjermer: fanene ruller sideveis i stedet for å kuttes. */}
+        <nav className="-mb-px flex gap-6 overflow-x-auto">
           {filtrert.map((fane) => {
             // Hjem-fanen (base-ruta) matcher KUN eksakt — ellers ville
             // startsWith("/dashbord/firma/timer/") slått til på alle undersider.
@@ -98,7 +101,7 @@ export default function FirmaTimerLayout({
               <Link
                 key={fane.href}
                 href={fane.href}
-                className={`border-b-2 px-1 pb-3 text-sm font-medium transition-colors ${
+                className={`shrink-0 whitespace-nowrap border-b-2 px-1 pb-3 text-sm font-medium transition-colors ${
                   aktiv
                     ? "border-sitedoc-primary text-sitedoc-primary"
                     : "border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700"
