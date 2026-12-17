@@ -169,7 +169,8 @@ export function byggPosterTabell(
     if (g.harUtlegg) kolonner.push({ id: "utlegg", art: "utlegg" });
   }
 
-  type Tall = { timer: Record<string, number>; maskin: number | null; tillegg: Record<string, number>; utlegg: number | null };
+  // `timerTotal`: sum timer regnet av uavrundede lønnsarter (RETUR 2026-12-17 (9)); aldri summen av de avrundede cellene.
+  type Tall = { timer: Record<string, number>; timerTotal: number | null; maskin: number | null; tillegg: Record<string, number>; utlegg: number | null };
   const rad = (tekst: (k: PosterTekstKol | "aktivitetMaskin") => PosterCelle, tall: Tall): PosterCelle[] =>
     kolonner.map((c) => {
       switch (c.art) {
@@ -177,10 +178,8 @@ export function byggPosterTabell(
           return tekst(c.kol);
         case "lonnsart":
           return tall.timer[c.navn] ?? null;
-        case "timerSum": {
-          const v = Object.values(tall.timer);
-          return v.length > 0 ? v.reduce((a, b) => a + b, 0) : null;
-        }
+        case "timerSum":
+          return tall.timerTotal;
         case "tillegg":
           return tall.tillegg[c.navn] ?? null;
         case "maskintimer":
@@ -231,6 +230,7 @@ export function byggPosterTabell(
   const sumRad = (tekst: string, s: FakturaSum): PosterCelle[] => {
     const celler = rad(() => "", {
       timer: s.timer,
+      timerTotal: s.timerTotal,
       maskin: medMaskin ? s.maskintimer : null,
       tillegg: s.tillegg,
       utlegg: g.harUtlegg ? s.utlegg : null,
@@ -248,7 +248,7 @@ export function byggPosterTabell(
       const under = (m: FakturaPost["maskiner"][number]): PosterRad => ({
         art: "under",
         nr: p.nr,
-        celler: rad(underTekst(p, m.navn), { timer: {}, maskin: m.timer, tillegg: {}, utlegg: null }),
+        celler: rad(underTekst(p, m.navn), { timer: {}, timerTotal: null, maskin: m.timer, tillegg: {}, utlegg: null }),
         status: m.status,
         egetMerke: m.status !== p.status,
         sistIPost: false,
@@ -259,6 +259,7 @@ export function byggPosterTabell(
           nr: p.nr,
           celler: rad(postTekst(p, p.aktivitet ?? ""), {
             timer: p.timer,
+            timerTotal: p.timerTotal,
             maskin: null, // maskinen står på underlinjen; 0,00 vises i sumradene
             tillegg: p.tillegg,
             utlegg: p.utlegg,
@@ -274,7 +275,7 @@ export function byggPosterTabell(
           linjer.push({
             art: "post",
             nr: p.nr,
-            celler: rad(postTekst(p, m0.navn), { timer: {}, maskin: m0.timer, tillegg: {}, utlegg: null }),
+            celler: rad(postTekst(p, m0.navn), { timer: {}, timerTotal: null, maskin: m0.timer, tillegg: {}, utlegg: null }),
             status: p.status,
             statusFordeling: p.statusFordeling,
             sistIPost: false,

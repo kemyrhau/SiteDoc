@@ -128,3 +128,20 @@ describe("POST 2026-12-17 (7) C: «Timer» på jobblinjen", () => {
     }
   });
 });
+
+describe("RETUR 2026-12-17 (9): «Timer» bruker timerTotal (uavrundet sum), ikke summen av avrundede lønnsarter", () => {
+  it("🔴 lønnsarter 0,08 + 0,08 + 7,33 med timerTotal 7,5 gir 7,50 på posten og i summen", () => {
+    const timer = { "Reise ut": 0.08, Timelønn: 7.33, "Reise hjem": 0.08 };
+    const d = doc(byggFakturagrunnlagHtml(data({
+      timerSum: true, harMaskin: false, tillegg: [], lonnsarter: ["Reise ut", "Timelønn", "Reise hjem"],
+      prosjekter: [{
+        prosjekt: "P", poster: [post({ timer, timerTotal: 7.5, tillegg: {}, maskiner: [] })],
+        sum: { timer, timerTotal: 7.5, maskintimer: 0, tillegg: {}, utlegg: 0 },
+      }],
+    }), { ...T, kolTimer: "Timer" }));
+    const mannskap = d.querySelectorAll("tbody.post")[0]!.querySelector("tr")!;
+    expect(celler(mannskap)).toContain("7,50");
+    expect(celler(mannskap)).not.toContain("7,49");
+    expect(celler(d.querySelector("tr.sub")!)).toContain("7,50");
+  });
+});

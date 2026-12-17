@@ -21,6 +21,8 @@ export type FakturaPdfPost = {
   fraTid: string | null;
   tilTid: string | null;
   timer: Record<string, number>;
+  /** Postens sum timer av uavrundede lønnsarter, avrundet én gang (RETUR 2026-12-17 (9)). Utelatt: summen av `timer`. */
+  timerTotal?: number | null;
   tillegg: Record<string, number>;
   utlegg: number | null;
   beskrivelse: string | null;
@@ -29,6 +31,8 @@ export type FakturaPdfPost = {
 
 export type FakturaPdfSum = {
   timer: Record<string, number>;
+  /** Som `FakturaPdfPost.timerTotal`. */
+  timerTotal?: number;
   maskintimer: number;
   tillegg: Record<string, number>;
   utlegg: number;
@@ -165,9 +169,10 @@ function jobberTabell(d: FakturaPdfData, t: FakturaPdfTekster): string {
     ...(medBeskr ? [`<th>${esc(t.kolBeskrivelse)}</th>`] : []),
   ];
   const antallKol = head.length;
-  const tallCeller = (timer: Record<string, number>, maskin: number | null, tillegg: Record<string, number>, utlegg: number | null) => [
+  const sumAv = (timer: Record<string, number>) => (Object.keys(timer).length > 0 ? Object.values(timer).reduce((a, b) => a + b, 0) : null);
+  const tallCeller = (timer: Record<string, number>, maskin: number | null, tillegg: Record<string, number>, utlegg: number | null, timerTotal?: number | null) => [
     ...d.lonnsarter.map((l) => `<td class="num">${tallEllerTom(timer[l])}</td>`),
-    ...(medTimer ? [`<td class="num">${tallEllerTom(Object.keys(timer).length > 0 ? Object.values(timer).reduce((a, b) => a + b, 0) : null)}</td>`] : []),
+    ...(medTimer ? [`<td class="num">${tallEllerTom(timerTotal !== undefined ? timerTotal : sumAv(timer))}</td>`] : []),
     ...(d.harMaskin ? [`<td class="num">${tallEllerTom(maskin)}</td>`] : []),
     ...d.tillegg.map((g) => `<td class="num">${tallEllerTom(tillegg[g])}</td>`),
     ...(d.harUtlegg ? [`<td class="num">${tallEllerTom(utlegg)}</td>`] : []),
@@ -185,7 +190,7 @@ function jobberTabell(d: FakturaPdfData, t: FakturaPdfTekster): string {
       const under = (navn: string, timer: number) =>
         `<tr class="under" data-linje="maskin"><td></td><td></td>${medUnder ? "<td></td>" : ""}<td class="akt">${esc(navn)}</td>${medFraTil ? "<td></td>" : ""}${tallCeller({}, timer, {}, null).join("")}${medBeskr ? "<td></td>" : ""}</tr>`;
       if (harMannskap) {
-        linjer.push(forste(esc(p.aktivitet ?? ""), tallCeller(p.timer, null, p.tillegg, p.utlegg)));
+        linjer.push(forste(esc(p.aktivitet ?? ""), tallCeller(p.timer, null, p.tillegg, p.utlegg, p.timerTotal)));
         for (const m of p.maskiner) linjer.push(under(m.navn, m.timer));
       } else {
         // Maskin uten timerad: posten er maskinen; første maskin står på postens første linje.
@@ -197,7 +202,7 @@ function jobberTabell(d: FakturaPdfData, t: FakturaPdfTekster): string {
     }
     const etikettSpenn = antallKol - (d.lonnsarter.length + (medTimer ? 1 : 0) + (d.harMaskin ? 1 : 0) + d.tillegg.length + (d.harUtlegg ? 1 : 0)) - (medBeskr ? 1 : 0);
     deler.push(
-      `<tbody><tr class="sub"><td colspan="${etikettSpenn}">${esc(t.sum)} ${esc(pr.prosjekt)}</td>${tallCeller(pr.sum.timer, pr.sum.maskintimer || null, pr.sum.tillegg, pr.sum.utlegg || null).join("")}${medBeskr ? "<td></td>" : ""}</tr></tbody>`,
+      `<tbody><tr class="sub"><td colspan="${etikettSpenn}">${esc(t.sum)} ${esc(pr.prosjekt)}</td>${tallCeller(pr.sum.timer, pr.sum.maskintimer || null, pr.sum.tillegg, pr.sum.utlegg || null, pr.sum.timerTotal).join("")}${medBeskr ? "<td></td>" : ""}</tr></tbody>`,
     );
   }
   return `<table><thead><tr>${head.join("")}</tr></thead>${deler.join("")}</table>`;

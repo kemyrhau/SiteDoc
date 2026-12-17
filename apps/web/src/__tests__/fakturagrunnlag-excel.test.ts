@@ -210,3 +210,20 @@ describe("POST 2026-12-17 (7) C: «Timer» i arket «Fakturagrunnlag»", () => {
     expect(med.rader.map((r) => r.celler.length)).toEqual(uten.rader.map((r) => r.celler.length + 1));
   });
 });
+
+describe("RETUR 2026-12-17 (9): «Timer» i arket er 7,50 for Ola 06.12 (ikke 7,49)", () => {
+  it("🔴 posten og prosjektsummen har 7,5 i «Timer»", () => {
+    const ola: DetaljEksportKilde = {
+      ...kilde,
+      timerader: [
+        timerad({ id: "r1", lonnsart: "Reise ut", fraTid: "07:00", tilTid: "07:05", timer: 5 / 60 }),
+        timerad({ id: "a", lonnsart: "Timelønn", fraTid: "07:05", tilTid: "14:55", timer: 440 / 60 }),
+        timerad({ id: "r2", lonnsart: "Reise hjem", fraTid: "14:55", tilTid: "15:00", timer: 5 / 60 }),
+      ],
+    };
+    const ark = fakturaArk(byggFakturaPoster(ola), t, false, true, true);
+    const i = ark.overskrift.indexOf("timer.eksport.kolTimer");
+    expect(ark.rader.filter((r) => !r.sum).map((r) => r.celler[i])).toEqual([7.5]);
+    expect(ark.rader.filter((r) => r.sum).map((r) => r.celler[i])).toEqual([7.5]);
+  });
+});

@@ -41,6 +41,11 @@ export type FakturaPost = {
   tilTid: string | null;
   /** Timer pr. lønnsart (nøkkel = lønnsartens navn). */
   timer: Record<string, number>;
+  /**
+   * Postens sum timer, regnet av de uavrundede lønnsartene og avrundet én gang (RETUR 2026-12-17 (9), Kenneth:
+   * «egentlig er dette 7,5, ikke 7,49»). `null` når posten ikke har timer. Kolonnen «Timer» bruker den.
+   */
+  timerTotal: number | null;
   /** Antall pr. tillegg (nøkkel = tilleggets navn). */
   tillegg: Record<string, number>;
   /** Utlegg i kr, null når posten ikke har utlegg. */
@@ -64,6 +69,8 @@ export type FakturaPost = {
 
 export type FakturaSum = {
   timer: Record<string, number>;
+  /** Sum timer av de uavrundede lønnsartene, avrundet én gang (RETUR 2026-12-17 (9)). */
+  timerTotal: number;
   maskintimer: number;
   tillegg: Record<string, number>;
   utlegg: number;
@@ -110,7 +117,9 @@ export function statusRang(status: string): number {
 }
 
 const rund = (n: number): number => Math.round(n * 100) / 100;
-const tomSum = (): FakturaSum => ({ timer: {}, maskintimer: 0, tillegg: {}, utlegg: 0 });
+const tomSum = (): FakturaSum => ({ timer: {}, timerTotal: 0, maskintimer: 0, tillegg: {}, utlegg: 0 });
+/** Summen av uavrundede timer (lønnsartene). */
+const sumAv = (r: Record<string, number>): number => Object.values(r).reduce((a, b) => a + b, 0);
 const legg = (r: Record<string, number>, k: string, n: number) => {
   r[k] = (r[k] ?? 0) + n;
 };
@@ -321,6 +330,7 @@ function tilPost(p: Rå, nr: number, ansattNummer: number): FakturaPost {
     fraTid: fra,
     tilTid: til,
     timer: rundRecord(p.timer),
+    timerTotal: Object.keys(p.timer).length > 0 ? rund(sumAv(p.timer)) : null,
     tillegg: rundRecord(p.tillegg),
     utlegg: p.utlegg === null ? null : rund(p.utlegg),
     beskrivelse: unik(p.beskrivelser).join(" · ") || null,
@@ -374,7 +384,7 @@ function rundRecord(r: Record<string, number>): Record<string, number> {
   return Object.fromEntries(Object.entries(r).map(([k, v]) => [k, rund(v)]));
 }
 function rundSum(s: FakturaSum): FakturaSum {
-  return { timer: rundRecord(s.timer), maskintimer: rund(s.maskintimer), tillegg: rundRecord(s.tillegg), utlegg: rund(s.utlegg) };
+  return { timer: rundRecord(s.timer), timerTotal: rund(sumAv(s.timer)), maskintimer: rund(s.maskintimer), tillegg: rundRecord(s.tillegg), utlegg: rund(s.utlegg) };
 }
 
 /** Oppsettene for fakturagrunnlaget (B127). «dagbilag» (B) er vedtatt, ikke bygget. */

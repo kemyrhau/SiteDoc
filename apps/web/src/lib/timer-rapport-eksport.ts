@@ -960,12 +960,6 @@ export function byggFakturaTekster(t: OversettFn) {
   };
 }
 
-/** Postens sum timer (summen av lønnsartene); `null` når posten ikke har timer. */
-function sumTimer(timer: Record<string, number>): number | null {
-  const v = Object.values(timer);
-  return v.length > 0 ? v.reduce((a, b) => a + b, 0) : null;
-}
-
 /** Én rad i arket «Fakturagrunnlag». `nivaa` 1 = maskinens underlinje (outline), `sistIPost` = kant under. */
 export type FakturaArkRad = { celler: Array<string | number | null>; nivaa: 0 | 1; sistIPost: boolean; sum: boolean };
 
@@ -996,9 +990,10 @@ export function fakturaArk(
     ...(g.harUtlegg ? [k("kolUtlegg")] : []),
     ...(medBeskr ? [k("kolBeskrivelse")] : []),
   ];
-  const tallene = (timer: Record<string, number>, maskin: number | null, tillegg: Record<string, number>, utlegg: number | null) => [
+  // `timerTotal`: postens/summens timer regnet av uavrundede lønnsarter (RETUR 2026-12-17 (9)).
+  const tallene = (timer: Record<string, number>, maskin: number | null, tillegg: Record<string, number>, utlegg: number | null, timerTotal: number | null = null) => [
     ...g.lonnsarter.map((l) => timer[l] ?? null),
-    ...(timerSum ? [sumTimer(timer)] : []),
+    ...(timerSum ? [timerTotal] : []),
     ...(g.harMaskin ? [maskin] : []),
     ...g.tillegg.map((x) => tillegg[x] ?? null),
     ...(g.harUtlegg ? [utlegg] : []),
@@ -1019,7 +1014,7 @@ export function fakturaArk(
         nivaa: 1 as const, sistIPost: false, sum: false,
       });
       if (harMannskap) {
-        linjer.push(forste(p.aktivitet ?? "", tallene(p.timer, null, p.tillegg, p.utlegg)));
+        linjer.push(forste(p.aktivitet ?? "", tallene(p.timer, null, p.tillegg, p.utlegg, p.timerTotal)));
         for (const m of p.maskiner) linjer.push(under(m.navn, m.timer));
       } else {
         const [m0, ...resten] = p.maskiner;
@@ -1030,7 +1025,7 @@ export function fakturaArk(
       rader.push(...linjer);
     }
     rader.push({
-      celler: ["", "", "", `${k("sum")} ${pr.prosjekt}`, ...(medUnder ? [""] : []), "", ...(fraTil ? [""] : []), ...tallene(pr.sum.timer, pr.sum.maskintimer || null, pr.sum.tillegg, pr.sum.utlegg || null), ...(medBeskr ? [""] : [])],
+      celler: ["", "", "", `${k("sum")} ${pr.prosjekt}`, ...(medUnder ? [""] : []), "", ...(fraTil ? [""] : []), ...tallene(pr.sum.timer, pr.sum.maskintimer || null, pr.sum.tillegg, pr.sum.utlegg || null, pr.sum.timerTotal), ...(medBeskr ? [""] : [])],
       nivaa: 0, sistIPost: true, sum: true,
     });
   }

@@ -93,7 +93,7 @@ describe("byggFakturaPoster — én post pr. ansatt, dag og jobb", () => {
       ["Internt arbeid", { "Overtid 50 %": 2 }, 0, 0],
       ["Sitedoc Boligfelt B12", { Timelønn: 15 }, 14.5, 120],
     ]);
-    expect(g.totalt).toEqual({ timer: { Timelønn: 15, "Overtid 50 %": 2 }, maskintimer: 14.5, tillegg: {}, utlegg: 120 });
+    expect(g.totalt).toEqual({ timer: { Timelønn: 15, "Overtid 50 %": 2 }, timerTotal: 17, maskintimer: 14.5, tillegg: {}, utlegg: 120 });
   });
 
   it("🔴 B128: hver ansatt får et fast nummer gjennom rapporten, etter første forekomst", () => {

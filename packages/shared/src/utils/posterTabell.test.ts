@@ -241,3 +241,30 @@ describe("POST 2026-12-17 (7) C: «Timer» på jobblinjen i kundens postform", (
     expect(kundeTimerValgt(rader, undefined)).toBe(true);
   });
 });
+
+describe("RETUR 2026-12-17 (9): «Timer» summerer uavrundede lønnsarter (Ola 06.12 = 7,50, ikke 7,49)", () => {
+  // Ola 06.12 på lokaltest: tre lønnsarter i én jobb, 0,0833 + 0,0833 + 7,3333 (vises 0,08 / 0,08 / 7,33).
+  const ola: DetaljEksportKilde = {
+    ...tom,
+    timerader: [
+      timerad({ id: "r1", lonnsart: "Reise ut", fraTid: "07:00", tilTid: "07:05", timer: 5 / 60 }),
+      timerad({ id: "a", lonnsart: "Timelønn", fraTid: "07:05", tilTid: "14:55", timer: 440 / 60 }),
+      timerad({ id: "r2", lonnsart: "Reise hjem", fraTid: "14:55", tilTid: "15:00", timer: 5 / 60 }),
+    ],
+  };
+
+  it("🔴 postens Timer, prosjektsummen og totalsummen er 7,50; lønnsartcellene og -summene er hver for seg rundet én gang", () => {
+    const g = byggFakturaPoster(ola, { gruppering: "prosjekt" });
+    expect(g.prosjekter[0]!.poster[0]!.timerTotal).toBe(7.5);
+    expect(g.prosjekter[0]!.sum.timerTotal).toBe(7.5);
+    expect(g.totalt.timerTotal).toBe(7.5);
+    const t = byggPosterTabell(g, fakturaPosterKolonner(g), { maskinAlltid: false, sumTekst, timerSum: true });
+    const i = t.kolonner.findIndex((k) => k.id === "timer");
+    const tall = (art: string) => t.rader.filter((r) => r.art === art).map((r) => ("celler" in r ? r.celler[i] : undefined));
+    expect(tall("post")).toEqual([7.5]);
+    expect(tall("sum")).toEqual([7.5]);
+    expect(tall("total")).toEqual([7.5]);
+    // Lønnsartkolonnenes summer er regnet av uavrundede timer og rundet én gang.
+    expect(g.prosjekter[0]!.sum.timer).toEqual({ "Reise ut": 0.08, Timelønn: 7.33, "Reise hjem": 0.08 });
+  });
+});
