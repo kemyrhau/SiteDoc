@@ -100,9 +100,10 @@ function sedel(over: Partial<AttSedel> = {}): AttSedel {
   };
 }
 
-function vis(sedler: AttSedel[], readOnly = false, gruppering: "ansatt" | "prosjekt" | "dag" = "ansatt") {
+function vis(sedler: AttSedel[], readOnly = false, gruppering: "ansatt" | "prosjekt" | "dag" = "ansatt", attesterteIUka?: (ansattId: string) => readonly string[]) {
   return render(
     <AttesteringTabell
+      attesterteIUka={attesterteIUka}
       dager={byggAttesteringModell(sedler, deps)}
       orgId="org1"
       readOnly={readOnly}
@@ -546,5 +547,92 @@ describe("F4: underprosjekt tydelig i lista (Kenneth 2026-12-18)", () => {
     const dag = dagsrader(container)[0]!;
     expect(dag.querySelector("[data-underprosjekt-meny]")?.textContent).toContain('meny{"count":2}');
     expect(merkeTekster(dag)).toEqual([]);
+  });
+});
+
+describe("ukestatus: attesterte dager på ukeraden og dagsraden (Kenneth 2026-12-18)", () => {
+  // Hele dagen attestert: serveren har satt `accepted`; på «Venter» står den låst (attestertVisning).
+  const attestertLinje = { attestertStatus: "attestert", attestertAvNavn: "Kenneth", attestertVed: "2026-12-18T13:33:00" } as Partial<AttTimer>;
+  const attestertDag = (s: AttSedel): AttSedel => ({ ...s, status: "accepted", attestertVisning: true, timer: s.timer.map((t) => ({ ...t, ...attestertLinje })) });
+  const ukeStatus = (c: HTMLElement) => ukerad(c).querySelector("[data-uke-attestert]");
+
+  it("ingen dager attestert: ingen merke, knappen som før", () => {
+    const { container } = vis(ukeSedler(lagUke(), 4));
+    expect(ukeStatus(container)).toBeNull();
+    expect(ukeKnapp(container)?.textContent).toBe('timer.attestering.tabell.attesterUke{"count":4}');
+  });
+
+  it("noen dager attestert: «2 av 4 dager attestert» og knappen for resten", () => {
+    const sedler = ukeSedler(lagUke(), 4).map((s, i) => (i < 2 ? attestertDag(s) : s));
+    const { container } = vis(sedler);
+    expect(ukeStatus(container)?.getAttribute("data-uke-attestert")).toBe("delvis");
+    expect(ukeStatus(container)?.textContent).toBe('timer.attestering.tabell.uke.attestertDelvis{"antall":2,"count":4}');
+    expect(ukeKnapp(container)?.textContent).toBe('timer.attestering.tabell.attesterUke{"count":2}');
+  });
+
+  it("svar A: attesterte dager som ikke står i lista («Venter») telles likevel", () => {
+    const { container } = vis(ukeSedler(lagUke(), 2), false, "ansatt", (id) => (id === "u1" ? ["a1", "a2"] : []));
+    expect(ukeStatus(container)?.textContent).toBe('timer.attestering.tabell.uke.attestertDelvis{"antall":2,"count":4}');
+    expect(ukeKnapp(container)?.textContent).toBe('timer.attestering.tabell.attesterUke{"count":2}');
+  });
+
+  it("alle dager attestert: grønt «✓ Attestert 3 av 3 dager» i stedet for knappen", () => {
+    const sedler = ukeSedler(lagUke(), 3).map(attestertDag);
+    const { container } = vis(sedler, true, "ansatt", () => sedler.map((s) => s.id));
+    expect(ukeStatus(container)?.getAttribute("data-uke-attestert")).toBe("alle");
+    expect(ukeStatus(container)?.textContent).toBe('timer.attestering.tabell.uke.attestertAlle{"antall":3,"count":3}');
+    expect(ukeKnapp(container)).toBeNull();
+  });
+
+  it("«Ingen føring» telles ikke, og delvis attestert dag teller ikke som attestert", () => {
+    // Uka mangler fredag («Ingen føring»); mandag er attestert, tirsdag bare delvis (status sent).
+    const sedler = ukeSedler(lagUke(false), 4).map((s, i) =>
+      i === 0 ? attestertDag(s) : i === 1 ? { ...s, timer: [...s.timer.map((t) => ({ ...t, ...attestertLinje })), timer("tx", { kortId: "k2b" })] } : s,
+    );
+    const { container } = vis(sedler);
+    expect(ukeStatus(container)?.textContent).toBe('timer.attestering.tabell.uke.attestertDelvis{"antall":1,"count":4}');
+    fireEvent.click(ukerad(container));
+    expect(container.querySelector("[data-ingen-foring]")).toBeTruthy();
+  });
+
+  it("dagsraden: attestert dag har «✓ Attestert · navn dd.mm» under navnet, de andre ikke", () => {
+    const sedler = ukeSedler(lagUke(), 3).map((s, i) => (i === 0 ? attestertDag(s) : s));
+    const { container } = vis(sedler);
+    fireEvent.click(ukerad(container));
+    const [man, tir] = dagsrader(container);
+    const merke = man!.querySelector("[data-dag-navn] [data-dag-attestert] [data-testid='attestert-merke']");
+    expect(merke?.textContent).toBe('timer.attestering.status.merke{"navn":"Kenneth","dato":"18.12"}');
+    // Én jobb: merket står ikke i tillegg i handlingscella.
+    expect(man!.querySelectorAll("[data-testid='attestert-merke']")).toHaveLength(1);
+    expect(tir!.querySelector("[data-dag-attestert]")).toBeNull();
+  });
+
+  it("dagsraden med flere jobber får merket når hele dagen er attestert", () => {
+    const s = attestertDag(sedel({ id: "s1", uke: lagUke(), timer: [
+      timer("t1", { kortId: "k1", fraTid: "07:00", tilTid: "11:00", timer: "4", pauseMin: 0 }),
+      timer("t2", { kortId: "k2", fraTid: "11:00", tilTid: "15:00", timer: "4", pauseMin: 0, projectId: "pB", project: { ...P, id: "pB", name: "Prosjekt B" } }),
+    ] }));
+    const { container } = vis([s]);
+    fireEvent.click(ukerad(container));
+    expect(dagsrader(container)[0]!.querySelector("[data-dag-attestert]")?.textContent).toBe('timer.attestering.status.merke{"navn":"Kenneth","dato":"18.12"}');
+  });
+
+  it("overlapp: «✓ Attestert» og «Uten bevis» står begge på jobbraden, merket brytes i sin celle", () => {
+    const s = attestertDag(sedel({ id: "s1", uke: lagUke(), manglerMaskinforerbevis: true, timer: [
+      timer("t1", { kortId: "k1", fraTid: "07:00", tilTid: "11:00", timer: "4", pauseMin: 0 }),
+      timer("t2", { kortId: "k2", fraTid: "11:00", tilTid: "15:00", timer: "4", pauseMin: 0 }),
+    ] }));
+    s.maskiner = [{ id: "m1", vehicleId: "v1", timer: "3", mengde: null, enhet: null, kortId: "k1", projectId: "pA", project: P, attestertStatus: "attestert", timerRadId: "t1", attestertAvNavn: "Kenneth", attestertVed: "2026-12-18T13:33:00" } as never];
+    const { container } = vis([s]);
+    fireEvent.click(ukerad(container));
+    fireEvent.click(dagsrader(container)[0]!);
+    const jobb = container.querySelector('[data-rad="jobb"]') as HTMLElement;
+    const merke = jobb.querySelector("[data-testid='attestert-merke']") as HTMLElement;
+    expect(merke.textContent).toContain("timer.attestering.status.merke");
+    expect(jobb.textContent).toContain("Uten førerbevis");
+    // Merket bryter linjen i handlingscella i stedet for å bli bredere enn den (og legge seg over Avvik).
+    const pille = merke.querySelector("button > span") as HTMLElement;
+    expect(pille.className).not.toContain("whitespace-nowrap");
+    expect(pille.className).toContain("leading-tight");
   });
 });

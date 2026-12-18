@@ -4,7 +4,7 @@
 // prikker i dagsraden og en forklaringslinje over tabellen. Hvem/når står i hoverteksten; trykk på
 // ikonet viser samme tekst (mobil har ingen hover). Skisse: relay/attestering-status-forslag.html.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -110,6 +110,19 @@ export function attestertMerkeTekst(t: TFunction, navn: string | null, dato: str
 }
 
 /**
+ * Det grønne «✓ Attestert»-merket (B118 S3). Teksten brytes innenfor cella (ordre 2026-12-18
+ * «overlapp»): på én linje var det bredere enn handlingscella og la seg over «Uten bevis» i Avvik.
+ */
+export function GronnMerke({ children, ...data }: { children: ReactNode } & Record<`data-${string}`, string>) {
+  return (
+    <span {...data} className="inline-flex items-center gap-1 rounded-2xl border border-green-700 bg-green-50 px-2 py-0.5 text-left text-xs font-medium leading-tight text-green-800">
+      <Check className="h-3 w-3 shrink-0" strokeWidth={3} />
+      <span>{children}</span>
+    </span>
+  );
+}
+
+/**
  * Jobbens ikon (eller B118-merket når `merke` er gitt). Trykk viser teksten ved siden av (berøringsskjerm); `title` gir hoveren.
  * RETUR 8 punkt 3 (runde 18): boblen tegnes i en portal på `document.body` med `position: fixed`,
  * så raden under eller tabellens overflow aldri ligger over eller klipper den.
@@ -147,10 +160,7 @@ export function StatusIkon({ status, merke }: { status: JobbStatus; merke?: stri
       <button ref={knapp} type="button" title={tekst} aria-label={tekst} aria-expanded={vis} onClick={(e) => { e.stopPropagation(); veksle(); }} className="inline-flex cursor-help rounded-full">
         {merke ? (
           // B118 (S3): merket «✓ Attestert · navn dd.mm» i stedet for det runde ikonet; hover/trykk som før.
-          <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-green-700 bg-green-50 px-2 py-0.5 text-xs font-medium text-green-800">
-            <Check className="h-3 w-3" strokeWidth={3} />
-            {merke}
-          </span>
+          <GronnMerke>{merke}</GronnMerke>
         ) : (
           <Ikon type={status.type} />
         )}

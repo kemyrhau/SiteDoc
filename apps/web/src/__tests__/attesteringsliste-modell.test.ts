@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
+  ukeAttestStatus,
+  dagAttestert,
   ukelisteRader,
   ukeValgbare,
   dagFraTil,
@@ -136,5 +138,21 @@ describe("F4: underprosjektene i uka", () => {
     expect(underprosjektMerkeFra({ externalCostObjectId: "e1", underprosjekt: { proAdmId: null, kortNavn: "Kum 3", navn: null } })).toEqual({ id: "e1", kode: "Kum 3", navn: null });
     expect(underprosjektMerkeFra({ externalCostObjectId: "e1", underprosjekt: { proAdmId: "12", kortNavn: null, navn: "12" } })).toEqual({ id: "e1", kode: "12", navn: null });
     expect(underprosjektMerkeFra({ externalCostObjectId: null, underprosjekt: { proAdmId: "12", kortNavn: "X", navn: null } })).toBeNull();
+  });
+});
+
+describe("ukeAttestStatus (ordre 2026-12-18)", () => {
+  const dag = (id: string, status?: string) => ({ sedel: { id, status } }) as never;
+  it("teller dager med seddel; accepted = attestert, sent (også delvis) = ikke", () => {
+    expect(ukeAttestStatus([dag("a", "accepted"), dag("b", "sent"), dag("c", "sent")], [])).toEqual({ attestert: 1, dager: 3 });
+    expect(ukeAttestStatus([], [])).toEqual({ attestert: 0, dager: 0 });
+  });
+  it("svar A: attesterte dager utenfor lista telles med, uten dobbelttelling", () => {
+    expect(ukeAttestStatus([dag("a", "accepted"), dag("b", "sent")], ["a", "x"])).toEqual({ attestert: 2, dager: 3 });
+  });
+  it("dagAttestert er serverens status", () => {
+    expect(dagAttestert({ status: "accepted" })).toBe(true);
+    expect(dagAttestert({ status: "sent" })).toBe(false);
+    expect(dagAttestert({})).toBe(false);
   });
 });

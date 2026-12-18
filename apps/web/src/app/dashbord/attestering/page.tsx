@@ -341,6 +341,18 @@ export default function AttesteringSide() {
     return [...rader, ...(ekstra as unknown as AttesteringRad[])];
   }, [aktivFane, visning, rader, acceptedRader]);
 
+  // Ukestatus (Kenneth 2026-12-18, svar A): ansattens attesterte dager i uka teller på ukeraden
+  // også på «Venter», der de ikke står som rader.
+  const attesterteIUka = useMemo(() => {
+    const m = new Map<string, string[]>();
+    for (const s of acceptedRader) {
+      const id = s.ansatt?.id;
+      if (!id) continue;
+      m.set(id, [...(m.get(id) ?? []), s.id]);
+    }
+    return (ansattId: string) => m.get(ansattId) ?? [];
+  }, [acceptedRader]);
+
   // Avdelingen gjelder hele firmaet — bare for firma-admin (w10b). Ukevarselet ser begge (B54 A).
   const dager = useAttesteringModell(orgId, visteRader as unknown as AttSedel[], {
     medAvdeling: erFirmaAdmin,
@@ -566,6 +578,7 @@ export default function AttesteringSide() {
           sedelUrl={sedelUrl}
           onReturnerDag={(id) => setReturnerId(id)}
           slettetMerke={slettetMerke}
+          attesterteIUka={attesterteIUka}
         />
       )}
 

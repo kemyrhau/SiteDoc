@@ -1470,6 +1470,34 @@ export function ukeValgbare(rader: readonly UkelisteRad[], kanVelges: (dag: AttD
   return rader.flatMap((r) => (r.type === "dag" && kanVelges(r.dag) ? [r.dag.sedel.id] : []));
 }
 
+/** Ukeradens attesteringsstatus: attesterte dager av dagene med seddel i uka. */
+export interface UkeAttestStatus {
+  attestert: number;
+  dager: number;
+}
+
+/**
+ * Ukestatus (Kenneth 2026-12-18 «der vises ikke ukeraden at uken /deler av uken er godkjent»):
+ * dagene med seddel i uka — de som står i lista (`dager`, aldri «Ingen føring») og ansattens
+ * attesterte dager fra fanen «Attestert» (`attesterteUtenfor`, sedel-id-er; svar A: de teller selv
+ * om de ikke står som rader). En dag er attestert når hele dagen er det (`status === "accepted"`);
+ * delvis attestert dag er fortsatt `sent` og teller ikke.
+ */
+export function ukeAttestStatus(dager: readonly AttDag[], attesterteUtenfor: readonly string[]): UkeAttestStatus {
+  const alle = new Set(dager.map((d) => d.sedel.id));
+  const attestert = new Set(dager.filter((d) => dagAttestert(d.sedel)).map((d) => d.sedel.id));
+  for (const id of attesterteUtenfor) {
+    alle.add(id);
+    attestert.add(id);
+  }
+  return { attestert: attestert.size, dager: alle.size };
+}
+
+/** Hele dagen er attestert (serverens `DailySheet.status`). */
+export function dagAttestert(s: Pick<AttSedel, "status">): boolean {
+  return s.status === "accepted";
+}
+
 /** Dagens fra–til på dagsraden: første «fra» og siste «til» blant linjene med klokkeslett. */
 export function dagFraTil(linjer: readonly AttLinje[]): string | null {
   const min = (hhmm: string) => {
