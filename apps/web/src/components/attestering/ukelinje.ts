@@ -16,6 +16,9 @@ export interface AttUke {
   komplett: boolean;
   /** Arbeidsdagene uten sendt eller attestert dagsseddel (ISO). */
   manglerDager: string[];
+  /** Ukeraden «N av M arbeidsdager registrert»: arbeidsdager (man–fre med norm) og de med seddel, uansett status. */
+  arbeidsdager?: number;
+  registrerteDager?: number;
 }
 
 export interface UkeMerke {

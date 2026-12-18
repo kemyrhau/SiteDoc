@@ -3399,6 +3399,12 @@ export interface UkeInfo {
   komplett: boolean;
   /** Arbeidsdagene uten sendt eller attestert dagsseddel (ISO). */
   manglerDager: string[];
+  /**
+   * Ukeraden (Kenneth 2026-12-18 «"1 av 5 arbeidsdager registrert"»): arbeidsdagene i uka (man–fre
+   * med norm, samme grunnlag som ukenormen) og hvor mange av dem som har dagsseddel, uansett status.
+   */
+  arbeidsdager: number;
+  registrerteDager: number;
 }
 
 /** Dagens dato i Norge (ISO) — avgjør om uka er over. */
@@ -3450,7 +3456,7 @@ export async function lastUkeOvertid(
 
   // Ukens aktive timer-rader for brukeren (org-isolert, ikke-erstattet) på sendte og
   // attesterte dager. Utkast og returnerte dager er «dager som mangler» (B53 A).
-  const [rader, sendteDager] = await Promise.all([
+  const [rader, sedlerIUka] = await Promise.all([
     prismaTimer.sheetTimer.findMany({
       where: {
         attestertStatus: { not: "erstattet" },
@@ -3466,9 +3472,10 @@ export async function lastUkeOvertid(
         lonnsart: { select: { overtidsnivaa: true, type: true } },
       },
     }),
+    // Alle statuser: «registrert» teller enhver seddel; «sendt» (komplett/mangler) bare sent/accepted.
     prismaTimer.dailySheet.findMany({
-      where: { organizationId, userId, status: { in: ["sent", "accepted"] }, dato: ukeVindu },
-      select: { dato: true },
+      where: { organizationId, userId, dato: ukeVindu },
+      select: { dato: true, status: true },
     }),
   ]);
 
@@ -3496,13 +3503,18 @@ export async function lastUkeOvertid(
 
   // B53 A: uka er komplett når alle arbeidsdager (man–fre med norm) er sendt eller
   // attestert, eller uka er over.
-  const sendt = new Set(sendteDager.map((d) => d.dato.toISOString().slice(0, 10)));
-  const manglerDager = uke.perDag.filter((d) => d.dagsnorm > 0 && !sendt.has(d.dato)).map((d) => d.dato);
+  const iso = (d: { dato: Date }) => d.dato.toISOString().slice(0, 10);
+  const sendt = new Set(sedlerIUka.filter((d) => d.status === "sent" || d.status === "accepted").map(iso));
+  const registrert = new Set(sedlerIUka.map(iso));
+  const arbeidsdagListe = uke.perDag.filter((d) => d.dagsnorm > 0);
+  const manglerDager = arbeidsdagListe.filter((d) => !sendt.has(d.dato)).map((d) => d.dato);
+  const arbeidsdager = arbeidsdagListe.length;
+  const registrerteDager = arbeidsdagListe.filter((d) => registrert.has(d.dato)).length;
   const komplett = manglerDager.length === 0 || idagOslo() > ukeslutt;
   return {
     // A4 RETUR vilkår 2: `komplett` og dagene som mangler fryses sammen med regnestykket.
     grunnlag: { ...grunnlag, ukeregnestykke: regnestykke, ukeKomplett: komplett, ukeManglerDager: manglerDager },
-    uke: { ukestart, regnestykke, komplett, manglerDager },
+    uke: { ukestart, regnestykke, komplett, manglerDager, arbeidsdager, registrerteDager },
     rader: avvikRader,
     dagsnorm: dagsnormMap,
   };

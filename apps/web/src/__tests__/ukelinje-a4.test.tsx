@@ -176,12 +176,12 @@ describe("A4 — ukelinja i «Etter ansatt»", () => {
     expect(DATOER.filter((d) => d !== DATOER[1]).map((d) => dagKanTrekkes(lagUke(), d))).toEqual([0, 0, 0, 0]);
   });
 
-  it("uka er ikke komplett: «Uka så langt» og dagene som mangler i grått, ingen dagsmerker", () => {
+  it("uka er ikke komplett: merkene i grått, ingen dagsmerker — og ikke «Uka så langt · … mangler» (B125)", () => {
     const { container } = vis(ukeSedler(lagUke(false), 4));
     const linje = container.querySelector('[data-ukelinje="saaLangt"]') as HTMLElement;
     expect(linje).toBeTruthy();
-    expect(linje.querySelector("[data-uke-saa-langt]")?.textContent).toContain("timer.attestering.tabell.uke.saaLangt");
-    expect(linje.querySelector("[data-uke-saa-langt]")?.textContent).toContain("timer.attestering.tabell.uke.mangler");
+    expect(linje.querySelector("[data-uke-saa-langt]")).toBeNull();
+    expect(linje.textContent).not.toContain("timer.attestering.tabell.uke.mangler");
     expect(linje.querySelectorAll('[data-ukevarsel="gul"]')).toHaveLength(0);
     expect(linje.querySelectorAll('[data-ukevarsel="graa"]').length).toBeGreaterThan(0);
     expect(container.textContent).not.toContain(DAG_MERKE);

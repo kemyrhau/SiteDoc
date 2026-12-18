@@ -23,7 +23,7 @@ H1d rører appen. Dagskort-modus endres bare i H1d (B87 ja).
 - B125 besvart: «spørsmål 1 ja, men jeg vil ha attesteringen til å gjenspeile det bildet du viser meg. en rad pr dag. I dag er det mange linjer under en dag som ikke kolapser ->med en hover over ulike deler av linja som sier noe mer utfyllende om dagen. ->mulig å åpne opp dagen for å se/redigere dagen»
 
 **B125 = ja:** teksten «Uka så langt · … mangler» tas ut av ukelinja. Ingenting annet i ukelinja endres
-([8-apne-sporsmal.md § 8.31](8-apne-sporsmal.md)). 🟡 Vedtatt, ikke bestilt, ikke bygget.
+([8-apne-sporsmal.md § 8.31](8-apne-sporsmal.md)). 🟢 Bygget (🟡 `feat/attestering-ukerad-tekst`, ikke merget, Kenneth 2026-12-18 «er støy»): `ukelinje` i `AttesteringTabell.tsx` viser ikke lenger `uke.saaLangt`/`uke.mangler` (nøklene er fjernet fra språkfilene); dagene uten føring står som «Ingen føring»-rader. I stedet (Kenneth 2026-12-18 «"1 av 5 arbeidsdager registrert" istedenfor …») står «N av M arbeidsdager registrert» (`…tabell.uke.registrert`, `data-uke-registrert`) på samme vilkår (uka ikke komplett): M = arbeidsdagene (man–fre med norm, samme grunnlag som ukenormen), N = av dem dager med dagsseddel uansett status — serverens `uke.arbeidsdager`/`uke.registrerteDager` fra `lastUkeOvertid` (`dagsseddel.ts`). Linjetelleren «N av M linjer» (`tabell.teller`) over tabellen er tatt ut (Kenneth: «den gir ingen mening for meg»), nøkkelen fjernet. Samme ordre: «30,00 t under ukenorm» (`timer.attestering.tabell.uke.underNorm` = «{{timer}} t under ukenorm»).
 **B126 (åpen):** én rad pr. dag, lukket som standard, hover på delene av raden og dagen kan åpnes for å se og
 redigere. Spesifikasjonen med radtall og bilder står i [8-apne-sporsmal.md § 8.32](8-apne-sporsmal.md). Ingen kode
 er bestilt.
@@ -115,9 +115,9 @@ Lest i koden, ikke kjørt. Forkortelsene er de samme som i del A; linjenumrene g
 | AM5 | A2 `c76b838d` | Kolonnen «Prosjekt» med navnet erstatter «Pr.nr.» og «Underprosjekt» i standardoppsettet; «↳» når jobben har underprosjekt (B56 A). Hover på navnet med nummer, byggeplass, underprosjekt og «Hva gjorde du?»; flere jobber gir én blokk pr. jobb. Hoveren på hele raden er tatt ut av attesteringen. Ny listenøkkel. | `timerDetaljRader.ts:758–766`, `AT:95`, `:764–793`, `PH:23–50` |
 | AM7 | A3 `c76b838d` | Merket «Reise under terskel» med gul reiselinje og hover «Reisen er … Firmaets terskel er …». Se del D for regelen slik den er bygget. Ingen serverendring. | `RT:37–53`, `MT:405–407`, `:651`, `UM:43–53` |
 | AM10, AM14 | A4 `b69918a9` | «Etter ansatt» er standardvisningen, med én ukelinje pr. ansatt. Prosjektlederen ser ukelinja med ukas totaltall og dagstallene bare for dager han ser (B54 A). | `AS:164–167`, `AT:670–699`, `:897–899`, `D:7667–7672` |
-| AM11 | A4 `b69918a9` | Ukelinja sier hvor mye: «Under ukenorm N t», «N t av M t overtid kan trekkes» og «+N t over ukenorm», med hele regnestykket ved hover. Dagen får «N t kan trekkes». | `UL:55–72`, `:79–82`, `AT:654–661`, `:917–918`, `:957–958` |
+| AM11 | A4 `b69918a9` | Ukelinja sier hvor mye: «N t under ukenorm», «N t av M t overtid kan trekkes» og «+N t over ukenorm», med hele regnestykket ved hover. Dagen får «N t kan trekkes». | `UL:55–72`, `:79–82`, `AT:654–661`, `:917–918`, `:957–958` |
 | AM12 | A4 `b69918a9` | Ett regnestykke mandag–søndag uten reise på serveren; skjermen viser serverens tall og regner ikke uka selv. Regnestykket fryses i snapshotet ved attestering, med «komplett» og dagene som mangler. `Avviksbadge.tsx` er fjernet. | `OG:469` (`beregnUkeregnestykke`), `D:2314–2401`, `:8004–8007`, `UL:1–6` |
-| AM13 | A4 `b69918a9` | Ukevarselet er gult først når uka er komplett; før det «Uka så langt» og dagene som mangler, i grått (B53 A). | `D:2393–2397`, `UL:66`, `AT:690–695` |
+| AM13 | A4 `b69918a9` | Ukevarselet er gult først når uka er komplett; før det i grått (B53 A). «Uka så langt» og dagene som mangler er erstattet av «N av M arbeidsdager registrert» (B125, 🟡 `feat/attestering-ukerad-tekst`). | `D:2393–2397`, `UL:66`, `AT:690–695` |
 | — | A4 `b69918a9` | Krysset på ukelinja velger alle dagene til den ansatte (B57). | `AT:560`, `:678` |
 | — | A4 `b69918a9` | En attestert dag med «kan trekkes» i en komplett uke med ukevarsel står under ukelinja på fanen «Venter», med ↺ (B53 A). | `UL:99–107`, `AS:320–323` |
 | — | A4 `b69918a9` | Banneret i detaljen følger uka. | `AT:1367`, `AttesteringDetalj.tsx:388` |
@@ -180,7 +180,7 @@ timelinjene (`:241–249`). § 4.17 endrer ikke kortet. `v22-uke.png` viser tirs
   trekkes -> det er jo en feil påstand. 1 time kan trekkes … men det er riktig at det er totalt 2,5 timer
   overtid over normen.»
 - **Etter rettingen:** attestanten har gjort om 1,0 t til ordinær tid. Ført overtid er 1,5 t og godtatt overtid
-  1,5 t, så merket «kan trekkes» er borte. «Under ukenorm 1,0 t» står, fordi ukesummen ikke endres når
+  1,5 t, så merket «kan trekkes» er borte. «1,0 t under ukenorm» står, fordi ukesummen ikke endres når
   lønnsarten byttes.
 - ⚠️ Erstatter «det minste av ført overtid og timene uka mangler» (2026-11-23). Den ga samme tall før
   rettingen, men aldri 0 etter den. Første utgave av versjon 22 hadde «ført overtid minus beregnet overtid».
@@ -189,7 +189,7 @@ timelinjene (`:241–249`). § 4.17 endrer ikke kortet. `v22-uke.png` viser tirs
   og 1,5 t kan trekkes.
 - **Ukesummen** er arbeid (ordinært og overtid) pluss fravær som fyller normen, uten reise. I eksempelet:
   26,5 t ordinært + 2,5 t overtid + 7,5 t egenmelding = 36,5 t.
-- **Ukelinja** viser det én gang, i to merker: «Under ukenorm 1,0 t» og «1,0 t av 2,5 t overtid kan trekkes».
+- **Ukelinja** viser det én gang, i to merker: «1,0 t under ukenorm» og «1,0 t av 2,5 t overtid kan trekkes».
 - **Hver dag med overtid i uka** får merket «1,0 t kan trekkes» ved siden av normmerket («+2,5 t»), og
   overtidslinja er gul. Slik ser attestanten hvor overtiden står. Dagen viser ukas tall, men aldri mer enn
   overtiden som er ført den dagen. Har flere dager overtid, kan dagenes tall til sammen være større enn ukas
@@ -333,7 +333,7 @@ Målt mot develop @ `9533908f` (lest, ikke kjørt):
 | **A2** | **Prosjekt og hover.** Kolonnen «Prosjekt» med navnet erstatter «Pr.nr.» og «Underprosjekt» i standardoppsettet. Hover på prosjektnavnet med nummer, byggeplass, underprosjekt og beskrivelse. Hoveren på hele raden tas ut av attesteringen. Lagrede kolonneoppsett nullstilles én gang (ny listenøkkel, som B26 A). «Velg parameter» har fortsatt alle kolonnene. Punkt 5. ⚠️ Endrer kjernekolonnene i Bilde 6 (del H). | `AT`, ny hover-komponent i `attestering/`, i18n, hjelpeteksten. `BeskrivelseHover` og dagssiden røres ikke. | ✅ **Merget** `c76b838d` (2026-11-24; B56 A: merket «↳» ved prosjektnavnet når jobben har underprosjekt). Del A2. |
 | **A3** | **Reise under terskel** (B55, del D). Ren regel i `packages/shared` som leser `reiseRegel` på reiselinja. Merke på oversiktsraden, gul reiselinje, hover. Punkt 7. | `packages/shared`, `MT`, `AT`, i18n, hjelpeteksten. Ingen serverendring. | ✅ **Merget** `c76b838d` (2026-11-24; `reiseUnderTerskel` i `packages/shared`, merket krever måling, del D; merket uten handling — handlingen i varselet er A3b). |
 | **A3b** | **«✎ Før som arbeidstid …»** på merket «Reise under terskel» (B83 ja, del D). Vindu med begge endringene: reiselinja slettes, og jobbens Fra–til utvides. Én lagring i én transaksjon. Arbeideren ser «Korrigert av». | `D` (ny mutasjon som bygger settet og går gjennom `utforRedigerSedelRader`), `AT`, `MT`, nytt vindu i `attestering/`, i18n, hjelpeteksten. Ingen migrering. Ikke `apps/mobile`. | **Kan bestilles** (A3 er merget). Koderen leverer løsning med skjermbilde før kode. Regel 10 i gaten: en lønnslinje slettes, og timer flyttes. |
-| **A4** | **Ukelinja.** «Etter ansatt» er standardvisningen, med ukelinje pr. ansatt (B50 A). Firmaets ukenorm for alle (B52 A). «Under ukenorm N t» og «N t av M t overtid kan trekkes» etter regelen i del B. Merket «N t kan trekkes» på dagene. Krysset som velger uka (B57). Ett regnestykke mandag–søndag uten reise. Dager som mangler, og attesterte dager med ↺ (B53 A). Prosjektlederen ser ukelinja med ukas totaltall, uten navn på andre prosjekter (B54 A). Punkt 4. | `D` (ukas rader og dagstatus), `OG`, `AS`, `AT`, `MT`, `Ukeoversikt.tsx`, i18n, hjelpeteksten | ✅ **Merget** `b69918a9` (2026-11-24; B85 ja, § 8.28). Ukeregnestykket fryses i snapshotet med «komplett» og dagene som mangler (`D:2399–2401`). Del A2. |
+| **A4** | **Ukelinja.** «Etter ansatt» er standardvisningen, med ukelinje pr. ansatt (B50 A). Firmaets ukenorm for alle (B52 A). «N t under ukenorm» og «N t av M t overtid kan trekkes» etter regelen i del B. Merket «N t kan trekkes» på dagene. Krysset som velger uka (B57). Ett regnestykke mandag–søndag uten reise. Dager som mangler, og attesterte dager med ↺ (B53 A). Prosjektlederen ser ukelinja med ukas totaltall, uten navn på andre prosjekter (B54 A). Punkt 4. | `D` (ukas rader og dagstatus), `OG`, `AS`, `AT`, `MT`, `Ukeoversikt.tsx`, i18n, hjelpeteksten | ✅ **Merget** `b69918a9` (2026-11-24; B85 ja, § 8.28). Ukeregnestykket fryses i snapshotet med «komplett» og dagene som mangler (`D:2399–2401`). Del A2. |
 | **A4b** | **Kenneths testfunn på `c203e501`:** linjevarselet «N t av M t overtid kan trekkes» begrenset til linjas overtid, ukelinja mørk blå som skissen, og normkortet med én opplysning pr. linje (del B). | `AS`, `AT`, `MT`, `UL`, `TR`, i18n, hjelpeteksten | ✅ **Merget** `98427663` (2026-11-24). |
 | **A5** | **Hurtigvalg** (del J, B59 A): statuslinja «54 venter · 46 uten varsel · 8 med varsel», handling i varselet (B60 A), ferdige returgrunner (B61 A), ✂ på jobbraden (B62 A). ⚠️ «Attester N uten varsel» er utgått (B57). ⚠️ Merket «Helg» / «Helligdag» (B58 A) er flyttet til H1a, der dagtypen lages. | `AT`, `MT`, i18n, hjelpeteksten | **Neste** (A4 er merget). ✂ på raden åpner «Del opp» i kortet (§ 4.16 del G) og går etter D2a. |
 | ~~**D1**~~ | ⚠️ **Utgått 2026-11-23 (B70 ja).** Vinduet «Del opp» med kort A og kort B bygges ikke. «Del opp» med begge kortene åpne går i D2a–D2f (§ 4.16 del G). | — | Konflikten mellom kort (del I: varselet, sperren i attesteringen og vakten på serveren) er leveranse KF1 (B65–B67 A). |
@@ -380,12 +380,12 @@ dekker, er ikke målt her; gaten gjorde det.
   under terskel». En reise over terskelen gir ikke merket, heller ikke når den ligger midt i arbeidsdagen. En
   reise uten `reiseRegel` gir ikke merket. En reise ført som arbeidstid før punkt 20 beholder «Reise · Timelønn»
   uten gult (vakt).
-- **A4:** eksempeluka gir «Under ukenorm 1,0 t» og «1,0 t av 2,5 t overtid kan trekkes» på ukelinja, og «1,0 t
+- **A4:** eksempeluka gir «1,0 t under ukenorm» og «1,0 t av 2,5 t overtid kan trekkes» på ukelinja, og «1,0 t
   kan trekkes» bare på tirsdag. En uke på eller over ukenorm med ført overtid gir ikke merket. En uke der to
   arbeidsdager mangler, har ikke gult ukevarsel. En attestert dag med overtid står under ukelinja med ↺ når uka
   har ukevarsel. Overtid ført lørdag pekes ut. Reise teller ikke i ukesummen. En prosjektleder ser ikke navn på
   andre prosjekter. Etter at 1,0 t er gjort om til ordinær tid, er «kan trekkes» borte fra ukelinja og dagen,
-  og «Under ukenorm 1,0 t» står (B85 ja). En uke som mangler 1,0 t, med 2,0 t over dagsnorm og 2,5 t ført
+  og «1,0 t under ukenorm» står (B85 ja). En uke som mangler 1,0 t, med 2,0 t over dagsnorm og 2,5 t ført
   som overtid, gir «1,5 t kan trekkes». Negativkontroll mot develop for hver.
 - **A3b:** en dag med jobb 07:00–14:00 (6,5 t Timelønn) og reise 14:00–15:00 med merket «Reise under terskel».
   Etter «Lagre» finnes ikke reiselinja, jobbens linje er 07:00–15:00 med 7,5 t, og arbeideren ser «Korrigert
