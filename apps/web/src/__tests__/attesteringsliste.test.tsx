@@ -321,6 +321,14 @@ describe("sortering", () => {
     fireEvent.click(hode);
     expect(container.querySelectorAll("[data-linje]").length).toBe(5);
   });
+
+  it("sortering viser linjene også med «Bare oversiktsrader» på (standard, runde 71)", () => {
+    localStorage.setItem(VIS_LINJER, "true");
+    const { container } = vis(ukeSedler(lagUke()));
+    const hode = container.querySelector('[data-kolonne="timer"] button, [data-kolonne="timer"]') as HTMLElement;
+    fireEvent.click(hode);
+    expect(container.querySelectorAll("[data-linje]").length).toBe(5);
+  });
 });
 
 describe("RETUR 1 (gate 13): hover pr. del, merkene, «Etter prosjekt», lesetilgang", () => {

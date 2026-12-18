@@ -1085,7 +1085,9 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
           blokk: { kant },
         });
       }
-      if (bareOversikt) return;
+      // Sortert tabell er en flat liste av linjer (WM82): «Bare oversiktsrader» (standard på) ga
+      // da tom tabell (runde 71). Sorteringen viser linjene uansett.
+      if (bareOversikt && !sortering) return;
       for (const l of kort.linjer) {
         const skjul = skjulPaaLinje(l, kort);
         // O13 (B14c B): linjas navn over de tomme cellene foran Betegnelse, så det ikke kuttes.
