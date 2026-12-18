@@ -259,14 +259,6 @@ describe("dagsraden — lukket, trykk åpner dagen som før", () => {
     expect(dagsrader(container)[0]!.textContent).toContain("07:00–15:30");
   });
 
-  it("underprosjektet står med navn etter «↳» på dagsraden", () => {
-    const s = sedel({ id: "s1", uke: lagUke(), timer: [timer("t1", { externalCostObjectId: "eco1", underprosjekt: { proAdmId: "12", kortNavn: "Kum 3", navn: null } })] });
-    const { container } = vis([s]);
-    fireEvent.click(ukerad(container));
-    const navn = dagsrader(container)[0]!.querySelector("[data-underprosjekt]");
-    expect(navn?.textContent).toContain("Kum 3");
-  });
-
   it("hover: Timer viser lønnsartene, Maskin viser maskinene og varene", () => {
     medOppsett(["dato", "ansatt", "prosjekt", "timer", "maskintimer", "avvik"]);
     h.data["timer.lonnsart.list"] = [{ id: "l1", navn: "Ordinær", satsEnhet: null }];
@@ -382,5 +374,96 @@ describe("RETUR 1 (gate 13): hover pr. del, merkene, «Etter prosjekt», lesetil
     const { container: c2 } = vis(klar(), true);
     expect(c2.querySelector("[data-ukerad]")).toBeTruthy();
     expect(ukeKnapp(c2)).toBeNull();
+  });
+});
+
+describe("F4: underprosjekt tydelig i lista (Kenneth 2026-12-18)", () => {
+  const up = (id: string, kortNavn: string, navn: string | null = null) =>
+    ({ externalCostObjectId: id, underprosjekt: { proAdmId: "12", kortNavn, navn } }) as Partial<AttTimer>;
+  const merkeTekster = (el: Element) => Array.from(el.querySelectorAll("[data-underprosjekt-merke]")).map((m) => m.textContent);
+  const jobbrader = (c: HTMLElement) => Array.from(c.querySelectorAll('[data-rad="jobb"]')) as HTMLElement[];
+
+  it("ukeraden har «Underprosjekt KODE» etter ukevarselet", () => {
+    const { container } = vis([sedel({ id: "s1", uke: lagUke(), timer: [timer("t1", up("eco1", "AGT-U1"))] })]);
+    const rad = container.querySelector("[data-ukerad]")!;
+    expect(merkeTekster(rad)).toEqual(['timer.attestering.tabell.underprosjekt.merke{"kode":"AGT-U1"}']);
+    expect(rad.querySelector("[data-underprosjekt-meny]")).toBeNull();
+  });
+
+  it("dagsraden (lukket) har merket med kortnavnet, uten «↳»", () => {
+    const { container } = vis([sedel({ id: "s1", uke: lagUke(), timer: [timer("t1", up("eco1", "AGT-U1"))] })]);
+    fireEvent.click(ukerad(container));
+    const dag = dagsrader(container)[0]!;
+    expect(merkeTekster(dag)).toEqual(["AGT-U1"]);
+    expect(dag.querySelector("[data-underprosjekt-pil]")).toBeNull();
+  });
+
+  it("jobbraden i en åpnet dag har det oransje merket i stedet for «↳»", () => {
+    const s = sedel({ id: "s1", uke: lagUke(), timer: [
+      timer("t1", { kortId: "k1", fraTid: "07:00", tilTid: "11:00", timer: "4", pauseMin: 0 }),
+      timer("t2", { kortId: "k2", fraTid: "11:00", tilTid: "15:00", timer: "4", pauseMin: 0, ...up("eco1", "AGT-U1", "Underprosjekt U1") }),
+    ] });
+    const { container } = vis([s]);
+    fireEvent.click(ukerad(container));
+    fireEvent.click(dagsrader(container)[0]!);
+    const jobber = jobbrader(container);
+    expect(jobber).toHaveLength(2);
+    expect(merkeTekster(jobber[0]!)).toEqual([]);
+    expect(merkeTekster(jobber[1]!)).toEqual(["AGT-U1"]);
+    expect(container.querySelector("[data-underprosjekt-pil]")).toBeNull();
+  });
+
+  it("uten underprosjekt: ingen merke og ingen meny", () => {
+    const { container } = vis(ukeSedler(lagUke()));
+    fireEvent.click(ukerad(container));
+    expect(container.querySelector("[data-underprosjekt-merke]")).toBeNull();
+    expect(container.querySelector("[data-underprosjekt-meny]")).toBeNull();
+  });
+
+  it("samme underprosjekt to dager er ett merke på ukeraden, ingen meny", () => {
+    const sedler = ukeSedler(lagUke(), 2).map((s, i) => ({ ...s, timer: [timer(`t${i + 1}`, { kortId: `k${i + 1}`, ...up("eco1", "AGT-U1") })] }));
+    const { container } = vis(sedler);
+    const rad = container.querySelector("[data-ukerad]")!;
+    expect(merkeTekster(rad)).toEqual(['timer.attestering.tabell.underprosjekt.merke{"kode":"AGT-U1"}']);
+    expect(rad.querySelector("[data-underprosjekt-meny]")).toBeNull();
+  });
+
+  it("to ulike underprosjekter i uka gir menyen «Underprosjekter (2)»; et valg åpner dagen", () => {
+    const sedler = ukeSedler(lagUke(), 3).map((s, i) => ({
+      ...s,
+      timer: [timer(`t${i + 1}`, { kortId: `k${i + 1}`, ...(i === 0 ? up("eco1", "AGT-U1") : i === 2 ? up("eco2", "AGT-U2") : {}) })],
+    }));
+    const { container } = vis(sedler);
+    const rad = container.querySelector("[data-ukerad]")!;
+    expect(merkeTekster(rad)).toEqual([]);
+    const meny = rad.querySelector("[data-underprosjekt-meny]") as HTMLElement;
+    expect(meny.textContent).toContain('underprosjekt.meny{"count":2}');
+    // Trykk på menyen åpner ikke ukeraden.
+    fireEvent.click(meny);
+    expect(dagsrader(container)).toHaveLength(0);
+    const valg = Array.from(document.querySelectorAll("[data-underprosjekt-valg]"));
+    expect(valg.map((v) => v.getAttribute("data-underprosjekt-valg"))).toEqual(["eco1", "eco2"]);
+    fireEvent.click(valg[1]!);
+    // Ansatten og dagen med AGT-U2 (tredje dag) står åpne; de andre dagene er lukket.
+    expect(dagsrader(container)).toHaveLength(3);
+    expect(container.querySelectorAll("[data-linje]")).toHaveLength(1);
+    const linje = container.querySelector("[data-linje]")!;
+    const dager = dagsrader(container);
+    // Linja står under den tredje dagen (AGT-U2), ikke under de to første.
+    expect(dager[2]!.compareDocumentPosition(linje) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(dager[1]!.compareDocumentPosition(linje) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(merkeTekster(dager[2]!)).toEqual(["AGT-U2"]);
+  });
+
+  it("en dag med to ulike underprosjekter har menyen på dagsraden", () => {
+    const s = sedel({ id: "s1", uke: lagUke(), timer: [
+      timer("t1", { kortId: "k1", fraTid: "07:00", tilTid: "11:00", timer: "4", pauseMin: 0, ...up("eco1", "AGT-U1") }),
+      timer("t2", { kortId: "k2", fraTid: "11:00", tilTid: "15:00", timer: "4", pauseMin: 0, ...up("eco2", "AGT-U2") }),
+    ] });
+    const { container } = vis([s]);
+    fireEvent.click(ukerad(container));
+    const dag = dagsrader(container)[0]!;
+    expect(dag.querySelector("[data-underprosjekt-meny]")?.textContent).toContain('meny{"count":2}');
+    expect(merkeTekster(dag)).toEqual([]);
   });
 });
