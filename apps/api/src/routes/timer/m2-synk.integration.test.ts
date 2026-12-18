@@ -397,7 +397,11 @@ describe("M2 SVAR RETUR 3 — delvis attestering når telefonen ved vanlig synk"
     });
     const felles = { sheetId, aktivitetId: AKT, projectId: P, kortId, lonnsartId: TL, pauseMin: 0 };
     const a = await prismaTimer.sheetTimer.create({ data: { ...felles, fraTid: "07:00", tilTid: "11:00", timer: 4 } });
-    const b = await prismaTimer.sheetTimer.create({ data: { ...felles, fraTid: "12:00", tilTid: "15:00", timer: 3 } });
+    // B118: dagsvakten nekter attestanten å la en av SINE ventende linjer ligge. Den andre linja står
+    // derfor uten prosjekt (fravær = lønnsansvarlig, ATT har ikke retten) — fortsatt en delvis dag.
+    const b = await prismaTimer.sheetTimer.create({
+      data: { ...felles, projectId: null, utenProsjekt: true, fraTid: "12:00", tilTid: "15:00", timer: 3 },
+    });
     // Telefonens markør: etter at dagen ble skrevet (siste synk), før attesteringen.
     const foer = await prismaTimer.dailySheet.findUniqueOrThrow({ where: { id: sheetId } });
     const markor = new Date(foer.updatedAt.getTime() + 1).toISOString();
