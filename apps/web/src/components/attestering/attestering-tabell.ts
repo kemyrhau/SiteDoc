@@ -241,6 +241,12 @@ export interface AttKort {
   sitedocNr: string;
   prosjekt: string;
   underprosjekt: string | null;
+  /**
+   * F4 (Kenneth 2026-12-18: «Ved attestering trenger vi tydelig varsel»): underprosjektet for
+   * merket i attesteringslista — `id` skiller underprosjektene, `kode` står i merket
+   * (kortnavn, ellers ProAdm-id), `navn` i hoveren. Null når jobben ikke har underprosjekt.
+   */
+  underprosjektMerke: UnderprosjektMerke | null;
   byggeplass: string | null;
   /**
    * Kortet har bare reiserader: reise alene i et kort (w12, § 4.11 C7) eller den gamle blokken
@@ -282,6 +288,49 @@ export function visDato(iso: string, medAar: boolean): string {
 /** Har tabellen dager fra mer enn ett kalenderår? Da må året stå i datoen. */
 export function spennerFlereAar(dager: readonly { dato: string }[]): boolean {
   return new Set(dager.map((d) => d.dato.slice(0, 4))).size > 1;
+}
+
+/** F4: ett underprosjekt slik merket viser det. */
+export interface UnderprosjektMerke {
+  id: string;
+  kode: string;
+  navn: string | null;
+}
+
+/** F4: merket for en rad med underprosjekt — koden (ProAdm-id, ellers kortnavn); `navn` er kortnavnet til hoveren. */
+export function underprosjektMerkeFra(rad: Partial<Beriket> & { externalCostObjectId?: string | null }): UnderprosjektMerke | null {
+  const id = rad.externalCostObjectId;
+  const u = rad.underprosjekt;
+  if (!id || !u) return null;
+  // Skissen (Kenneth 2026-12-18): merket viser koden (ProAdm-id, «AGT-U1»); uten den kortnavnet.
+  const kode = u.proAdmId?.trim() || u.kortNavn?.trim() || u.navn?.trim();
+  if (!kode) return null;
+  const navn = u.kortNavn?.trim() || u.navn?.trim() || null;
+  return { id, kode, navn: navn && navn !== kode ? navn : null };
+}
+
+/** F4: ett underprosjekt i uka (eller dagen) med datoene det er ført på. */
+export interface UnderprosjektIUka extends UnderprosjektMerke {
+  datoer: string[];
+}
+
+/**
+ * F4: de ulike underprosjektene i dagene, i rekkefølgen de først står (dato, så jobb). Samme
+ * underprosjekt flere dager er ett innslag med alle datoene. Ett innslag → merket; to eller
+ * flere → nedtrekksmenyen «Underprosjekter (N)» (Kenneth 2026-12-18).
+ */
+export function underprosjekterIDager(dager: readonly { dato: string; kort: readonly { underprosjektMerke: UnderprosjektMerke | null }[] }[]): UnderprosjektIUka[] {
+  const ut = new Map<string, UnderprosjektIUka>();
+  for (const d of [...dager].sort((a, b) => a.dato.localeCompare(b.dato))) {
+    for (const k of d.kort) {
+      const m = k.underprosjektMerke;
+      if (!m) continue;
+      const funnet = ut.get(m.id);
+      if (!funnet) ut.set(m.id, { ...m, datoer: [d.dato] });
+      else if (!funnet.datoer.includes(d.dato)) funnet.datoer.push(d.dato);
+    }
+  }
+  return [...ut.values()];
 }
 
 function underprosjektTekst(rad: Partial<Beriket> & { externalCostObjectId?: string | null }, tilByggherre: string): string | null {
@@ -579,6 +628,15 @@ function byggDag(s: AttSedel, deps: AttDeps): AttDag {
   };
 
   const kort: AttKort[] = [];
+  // F4: merket hentes fra første timer- eller maskinrad i kortet som har underprosjekt.
+  const merkeFor = (linjer: readonly AttLinje[]): UnderprosjektMerke | null => {
+    for (const l of linjer) {
+      if (l.kilde.type !== "timer" && l.kilde.type !== "maskin") continue;
+      const m = underprosjektMerkeFra(l.kilde.rad);
+      if (m) return m;
+    }
+    return null;
+  };
   const erReiselinje = (l: AttLinje) => l.kilde.type === "timer" && l.kilde.rad.erReise === true;
   const leggTilKort = (nokkel: string, linjer: AttLinje[]) => {
     if (linjer.length === 0) return;
@@ -601,6 +659,7 @@ function byggDag(s: AttSedel, deps: AttDeps): AttDag {
       sitedocNr: forste.sitedocNr ?? "",
       prosjekt: forste.prosjekt,
       underprosjekt: forste.underprosjekt,
+      underprosjektMerke: forste.underprosjekt ? merkeFor(linjer) : null,
       byggeplass: forste.byggeplass,
       reise,
       linjer,

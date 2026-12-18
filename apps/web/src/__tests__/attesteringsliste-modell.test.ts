@@ -5,6 +5,8 @@ import {
   dagFraTil,
   dagMaskinHover,
   dagTimerHover,
+  underprosjekterIDager,
+  underprosjektMerkeFra,
   type AttDag,
   type AttLinje,
 } from "@/components/attestering/attestering-tabell";
@@ -114,5 +116,25 @@ describe("hover på dagsradens deler", () => {
   });
   it("ingen maskin eller vare → tom (ingen hover)", () => {
     expect(dagMaskinHover([linje({ betegnelse: "Ordinær", timer: 2 })], tall)).toEqual([]);
+  });
+});
+
+describe("F4: underprosjektene i uka", () => {
+  const kort = (id: string | null, kode = "U") => ({ underprosjektMerke: id ? { id, kode, navn: null } : null });
+  it("samme underprosjekt to dager er ett innslag med begge datoene; rekkefølge etter første dato", () => {
+    const liste = underprosjekterIDager([
+      { dato: "2026-12-10", kort: [kort("b", "B"), kort("a", "A")] },
+      { dato: "2026-12-09", kort: [kort("a", "A"), kort(null)] },
+    ]);
+    expect(liste.map((u) => [u.id, u.datoer])).toEqual([["a", ["2026-12-09", "2026-12-10"]], ["b", ["2026-12-10"]]]);
+  });
+  it("uten underprosjekt: tom liste", () => {
+    expect(underprosjekterIDager([{ dato: "2026-12-09", kort: [kort(null)] }])).toEqual([]);
+  });
+  it("merket bruker koden (ProAdm-id), ellers kortnavnet; navnet (kortnavnet) bare når det er annet enn koden", () => {
+    expect(underprosjektMerkeFra({ externalCostObjectId: "e1", underprosjekt: { proAdmId: "AGT-U1", kortNavn: "Underprosjekt U1 (agent-test)", navn: null } })).toEqual({ id: "e1", kode: "AGT-U1", navn: "Underprosjekt U1 (agent-test)" });
+    expect(underprosjektMerkeFra({ externalCostObjectId: "e1", underprosjekt: { proAdmId: null, kortNavn: "Kum 3", navn: null } })).toEqual({ id: "e1", kode: "Kum 3", navn: null });
+    expect(underprosjektMerkeFra({ externalCostObjectId: "e1", underprosjekt: { proAdmId: "12", kortNavn: null, navn: "12" } })).toEqual({ id: "e1", kode: "12", navn: null });
+    expect(underprosjektMerkeFra({ externalCostObjectId: null, underprosjekt: { proAdmId: "12", kortNavn: "X", navn: null } })).toBeNull();
   });
 });
