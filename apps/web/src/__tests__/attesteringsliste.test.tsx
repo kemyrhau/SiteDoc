@@ -480,6 +480,23 @@ describe("F4: underprosjekt tydelig i lista (Kenneth 2026-12-18)", () => {
     expect(container.querySelectorAll('[data-rad="jobb"]')).toHaveLength(2);
   });
 
+  it.each(["ansatt", "prosjekt"] as const)("utenfor lista (uten enLinje, «%s») står «↳» som før, uten merke og meny", (gruppering) => {
+    const sedler = [
+      sedel({ id: "s1", dato: DATOER[0]!, timer: [timer("t1", { kortId: "k1", ...up("eco1", "AGT-U1") })] }),
+      sedel({ id: "s2", dato: DATOER[1]!, timer: [
+        timer("t2", { kortId: "k2", fraTid: "07:00", tilTid: "11:00", timer: "4", pauseMin: 0 }),
+        timer("t3", { kortId: "k3", fraTid: "11:00", tilTid: "15:00", timer: "4", pauseMin: 0, ...up("eco2", "AGT-U2") }),
+      ] }),
+    ];
+    const { container } = render(
+      <AttesteringTabell dager={byggAttesteringModell(sedler, deps)} orgId="org1" readOnly={false} verktoy={null} gruppering={gruppering} sedelUrl={(id) => `/sedel/${id}`} onReturnerDag={() => {}} />,
+    );
+    // Én pil pr. jobb med underprosjekt (dagsraden med én jobb, jobbraden i dagen med to).
+    expect(container.querySelectorAll("[data-underprosjekt-pil]")).toHaveLength(2);
+    expect(container.querySelector("[data-underprosjekt-merke]")).toBeNull();
+    expect(container.querySelector("[data-underprosjekt-meny]")).toBeNull();
+  });
+
   it("en dag med to ulike underprosjekter har menyen på dagsraden", () => {
     const s = sedel({ id: "s1", uke: lagUke(), timer: [
       timer("t1", { kortId: "k1", fraTid: "07:00", tilTid: "11:00", timer: "4", pauseMin: 0, ...up("eco1", "AGT-U1") }),
