@@ -212,7 +212,11 @@ export type AttKilde =
  * Et merke med forklaring på hover. `linjer` (A4b): forklaringen vist som én opplysning pr.
  * linje uten bryting inne i linja; `forklaring` er de samme delene på én linje (tekstflater).
  */
-export type AvvikMerke = { tekst: string; forklaring: string | null; linjer?: readonly string[] };
+/**
+ * `heleDagen`: merket gjelder dagen, ikke bare linja (ordre 2026-12-18 pkt C, «Tilleggskrav»): det
+ * står på dagsraden også når dagen har flere jobber, eller tillegget ligger i en annen jobb.
+ */
+export type AvvikMerke = { tekst: string; forklaring: string | null; linjer?: readonly string[]; heleDagen?: true };
 
 export interface AttLinje {
   nokkel: string;
@@ -577,7 +581,7 @@ function byggDag(s: AttSedel, deps: AttDeps): AttDag {
       if (s.tilleggHarKrav) {
         const navn = [...new Set(s.tillegg.map((x) => deps.tilleggNavn(x.tilleggId)))].join(", ");
         const forklaring = deps.tekst.tilleggskravForklaring?.(navn) ?? null;
-        leggTilAvvik(deps.tekst.tilleggskrav, { tekst: deps.tekst.tilleggskrav, forklaring });
+        leggTilAvvik(deps.tekst.tilleggskrav, { tekst: deps.tekst.tilleggskrav, forklaring, heleDagen: true });
       }
       return {
         ...base,

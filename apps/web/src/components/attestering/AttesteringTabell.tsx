@@ -1329,7 +1329,8 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
         ...(dt ? [dt] : []),
         ...(norm ? [norm] : []),
         ...(trekkes ? [trekkes] : []),
-        ...(enKort ? unikeMerker(enKort.linjer.flatMap((l) => l.avvikMerker)) : []),
+        // Pkt C: med flere jobber står dagens merker (Tilleggskrav) på dagsraden; jobbradene har resten.
+        ...unikeMerker(enKort ? enKort.linjer.flatMap((l) => l.avvikMerker) : helDag(dag).flatMap((l) => l.avvikMerker).filter((m) => m.heleDagen)),
       ];
       const dagTekster = [
         dag.sperre,
@@ -1395,14 +1396,16 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
             if (nc !== undefined) return nc;
             const pn = nummerCelle(k, enKort ?? null);
             if (pn !== undefined) return pn;
+            // Ordre 2026-12-18 pkt A (Kenneth: «hover mangler på attestert dagslinje»): sedelsidens
+            // dagsrad har samme hover på Timer, Maskin og Overtid som dagsraden i lista.
             const ro = reiseOvertidCelle(k, dagSum.reise, dagOvertid);
-            if (ro !== undefined) return ro;
+            if (ro !== undefined) return k === "overtid" ? medHover(ro, timerHover, "overtid") : ro;
             switch (k) {
               case "dato": return ukedagDato(dag.dato);
               case "ansatt": return dag.ansatt;
               case "ansattnr": return dag.ansattnr ?? "";
-              case "timer": return formaterTimer(dagSum.timer);
-              case "maskintimer": return dagSum.maskintimer > 0 ? formaterTimer(dagSum.maskintimer) : "";
+              case "timer": return medHover(formaterTimer(dagSum.timer), timerHover, "timer");
+              case "maskintimer": return dagSum.maskintimer > 0 || maskinHover.length > 0 ? medHover(dagSum.maskintimer > 0 ? formaterTimer(dagSum.maskintimer) : "", maskinHover, "maskin") : "";
               default:
                 return k === avvikKol ? avvikCelle(dagMerker, dagTekster) : "";
             }

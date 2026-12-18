@@ -754,11 +754,60 @@ describe("lesbarhet (Kenneth 2026-12-18)", () => {
     const s = sedel({ id: "s1", tilleggHarKrav: true, tillegg: [{ id: "g1", tilleggId: "x", antall: "1", kortId: "kA", projectId: "pA", project: P, attestertStatus: "pending", externalCostObjectId: null } as never] });
     const dager = byggAttesteringModell([s], medForklaring);
     const merker = dager.flatMap((d) => d.kort.flatMap((k) => k.linjer.flatMap((l) => l.avvikMerker)));
-    expect(merker).toContainEqual({ tekst: "Tilleggskrav", forklaring: "forklaring:Smusstillegg" });
+    expect(merker).toContainEqual({ tekst: "Tilleggskrav", forklaring: "forklaring:Smusstillegg", heleDagen: true });
     // Med forklaring tegnes det som et merke med hover (Tooltip), ikke som ren tekst.
     const { container } = render(
       <AttesteringTabell dager={dager} orgId="org1" readOnly={false} verktoy={null} gruppering="ansatt" sedelUrl={(id) => `/sedel/${id}`} onReturnerDag={() => {}} />,
     );
     expect(Array.from(container.querySelectorAll("[data-avvik-merke]")).map((m) => m.textContent)).toContain("Tilleggskrav");
+  });
+});
+
+describe("hover på dagsraden (Kenneth 2026-12-18, test 6956cb72)", () => {
+  const md: AttDeps = { ...deps, tekst: { ...deps.tekst, tilleggskravForklaring: (x: string) => `F:${x}` } };
+  const G = (o: object = {}) => ({ id: "g1", tilleggId: "x", antall: "2", kortId: "kA", projectId: "pA", project: P, attestertStatus: "pending", externalCostObjectId: null, ...o }) as never;
+  const sedelside = (sd: AttSedel[]) =>
+    render(<AttesteringTabell dager={byggAttesteringModell(sd, md)} orgId="org1" readOnly verktoy={null} gruppering="ansatt" sedelUrl={(id) => `/sedel/${id}`} onReturnerDag={() => {}} />);
+  const listen = (sd: AttSedel[]) =>
+    render(<AttesteringTabell enLinje dager={byggAttesteringModell(sd, md)} orgId="org1" readOnly={false} verktoy={null} gruppering="ansatt" sedelUrl={(id) => `/sedel/${id}`} onReturnerDag={() => {}} />);
+  const hover = (rad: Element) => Array.from(rad.querySelectorAll("[data-dag-hover]")).map((x) => x.getAttribute("data-dag-hover"));
+  const merker = (rad: Element) => Array.from(rad.querySelectorAll("[data-avvik-merke]")).map((x) => x.textContent);
+
+  it("A «hover mangler på attestert dagslinje»: sedelsidens dagsrad (attestert) har hover på Timer og Maskin", () => {
+    medOppsett(["dato", "ansatt", "prosjekt", "timer", "maskintimer", "avvik"]);
+    try {
+      const sd = sedel({ status: "accepted", timer: [timer("t1", { attestertStatus: "attestert" })], maskiner: [{ id: "m1", maskinId: "v1", maskinNavn: "Volvo", timer: "2", kortId: "kA", projectId: "pA", project: P, attestertStatus: "attestert", sheetTimerId: "t1" } as never] });
+      const { container } = sedelside([sd]);
+      expect(hover(dagsrader(container)[0]!)).toEqual(expect.arrayContaining(["timer"]));
+    } finally {
+      delete h.data["bruker.hentTabelloppsett"];
+    }
+  });
+
+  it("C «ikke synlig på dagsrad»: tillegg uten prosjekt (egen jobb) gir «Tilleggskrav» med hover på den lukkede dagsraden", () => {
+    medOppsett(["dato", "ansatt", "prosjekt", "timer", "avvik"]);
+    try {
+      const { container } = listen([sedel({ tilleggHarKrav: true, tillegg: [G({ kortId: null, projectId: null, project: null })] })]);
+      fireEvent.click(ukerad(container));
+      expect(merker(dagsrader(container)[0]!)).toEqual(["Tilleggskrav"]);
+    } finally {
+      delete h.data["bruker.hentTabelloppsett"];
+    }
+  });
+
+  it("C: flere jobber og tillegget i den ene — merket på dagsraden; uten tillegg intet merke", () => {
+    medOppsett(["dato", "ansatt", "prosjekt", "timer", "avvik"]);
+    try {
+      const B = { kortId: "kB", projectId: "pB", project: { ...P, id: "pB", name: "Prosjekt B" } } as Partial<AttTimer>;
+      const { container, unmount } = listen([sedel({ tilleggHarKrav: true, timer: [timer("t1"), timer("t2", B)], tillegg: [G()] })]);
+      fireEvent.click(ukerad(container));
+      expect(merker(dagsrader(container)[0]!)).toContain("Tilleggskrav");
+      unmount();
+      const uten = listen([sedel({ timer: [timer("t1"), timer("t2", B)] })]);
+      fireEvent.click(ukerad(uten.container));
+      expect(merker(dagsrader(uten.container)[0]!)).not.toContain("Tilleggskrav");
+    } finally {
+      delete h.data["bruker.hentTabelloppsett"];
+    }
   });
 });

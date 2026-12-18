@@ -16,6 +16,8 @@ const h = vi.hoisted(() => ({
   data: {} as Record<string, unknown>,
   sok: "",
   replace: vi.fn(),
+  push: vi.fn(),
+  status: null as string | null,
 }));
 
 vi.mock("@/kontekst/firma-kontekst", () => ({
@@ -27,7 +29,7 @@ vi.mock("@/kontekst/prosjekt-kontekst", () => ({
 }));
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: () => {}, replace: h.replace, back: () => {} }),
+  useRouter: () => ({ push: h.push, replace: h.replace, back: () => {} }),
   useParams: () => ({ id: "s1" }),
   useSearchParams: () => new URLSearchParams(h.sok),
   usePathname: () => "/dashbord/timer/s1",
@@ -88,13 +90,15 @@ const RETUR = "/dashbord/timer/mine";
 function rendre(sok: string) {
   h.sok = sok;
   h.replace.mockClear();
+  h.push.mockClear();
   const kunJobb1 = <T extends { kortId?: string | null }>(rader: readonly T[]) =>
     rader.filter((r) => r.kortId === "k1");
   h.data = {
     ...dag7Data("prosjektkort"),
     "timer.dagsseddel.hentMedId": {
       ...DAG7_SEDEL,
-      timer: kunJobb1(DAG7_SEDEL.timer),
+      ...(h.status ? { status: h.status } : {}),
+      timer: kunJobb1(DAG7_SEDEL.timer).map((r) => (h.status ? { ...r, attestertStatus: "pending" } : r)),
       maskiner: kunJobb1(DAG7_SEDEL.maskiner),
       tillegg: kunJobb1(DAG7_SEDEL.tillegg),
       utlegg: kunJobb1(DAG7_SEDEL.utlegg),
@@ -143,5 +147,30 @@ describe("w15a — kortet er åpent etter «+ Registrer timer»", () => {
     expect(knapper).toHaveLength(1);
     expect(knapper[0]!.getAttribute("aria-expanded")).toBe("true");
     expect(h.replace).not.toHaveBeenCalled();
+  });
+});
+
+describe("ordre 2026-12-18 pkt D — «Gjenåpne dagsseddel?» Avbryt (Kenneth: «da kommer jeg ikke tilbake til timer oversikt der jeg kom fra»)", () => {
+  afterEach(() => {
+    cleanup();
+    h.status = null;
+  });
+
+  it("åpnet av «+ Registrer timer» (sendt dag): Avbryt går tilbake til lista brukeren kom fra", async () => {
+    h.status = "sent";
+    rendre(`registrer=1&nyttProsjekt=p1&eksisterte=1&retur=${encodeURIComponent(RETUR)}`);
+    const vindu = await screen.findByRole("dialog", { name: "timer.gjenaapne.bekreftTittel" });
+    within(vindu).getByRole("button", { name: "handling.avbryt" }).click();
+    await vi.waitFor(() => expect(h.push).toHaveBeenCalledWith(RETUR));
+  });
+
+  it("negativkontroll: brukeren trykket «Gjenåpne» på sedelen selv — Avbryt lukker bare vinduet", async () => {
+    h.status = "sent";
+    rendre(`retur=${encodeURIComponent(RETUR)}`);
+    screen.getByRole("button", { name: /timer\.gjenaapne\.knapp/ }).click();
+    const vindu = await screen.findByRole("dialog", { name: "timer.gjenaapne.bekreftTittel" });
+    within(vindu).getByRole("button", { name: "handling.avbryt" }).click();
+    await vi.waitFor(() => expect(screen.queryByRole("dialog", { name: "timer.gjenaapne.bekreftTittel" })).toBeNull());
+    expect(h.push).not.toHaveBeenCalled();
   });
 });

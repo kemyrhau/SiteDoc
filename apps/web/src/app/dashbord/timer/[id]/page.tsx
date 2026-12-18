@@ -1142,6 +1142,16 @@ export default function DagsseddelDetaljSide() {
     router.replace(adresseEtterRegistrering(`/dashbord/timer/${params.id}`, searchParams.toString()), {
       scroll: false,
     });
+  // Ordre 2026-12-18 pkt D (Kenneth: «ved avbryt, da kommer jeg ikke tilbake til timer oversikt der
+  // jeg kom fra»): åpnet registrer-flyten vinduet (`registrer=1` fra «+ Registrer timer» på Mine
+  // timer / prosjektets timer, eller «annen dato» i vinduet), går Avbryt tilbake dit — samme adresse
+  // som tilbake-knappen. Trykket brukeren «Gjenåpne» på sedelen selv, lukker Avbryt bare vinduet.
+  const avbrytGjenaapne = () => {
+    setVisGjenaapneModal(false);
+    const fraFlyten = registrer !== null;
+    setRegistrer(null);
+    if (fraFlyten) router.push(tilbake?.href ?? RESERVE_MINE_TIMER.href);
+  };
   registrerFlyt.current = () => {
     if (!registrer || !arbeidstidDefaults || !prosjekterRaw) return;
     if (!prosjektkortModus) {
@@ -2628,11 +2638,7 @@ export default function DagsseddelDetaljSide() {
       {visGjenaapneModal && (
         <Modal
           open={true}
-          onClose={() => {
-            setVisGjenaapneModal(false);
-            if (registrer) ryddRegistrerAdresse();
-            setRegistrer(null);
-          }}
+          onClose={avbrytGjenaapne}
           title={t("timer.gjenaapne.bekreftTittel")}
         >
           <div className="space-y-4">
@@ -2645,11 +2651,7 @@ export default function DagsseddelDetaljSide() {
             <div className="flex justify-end gap-2">
               <Button
                 variant="secondary"
-                onClick={() => {
-                  setVisGjenaapneModal(false);
-                  if (registrer) ryddRegistrerAdresse();
-                  setRegistrer(null);
-                }}
+                onClick={avbrytGjenaapne}
               >
                 {t("handling.avbryt")}
               </Button>
