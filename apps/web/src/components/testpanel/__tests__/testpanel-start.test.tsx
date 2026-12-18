@@ -2,7 +2,7 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { act, cleanup, fireEvent, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import type { AnchorHTMLAttributes } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { rundeSchema, startUrlSchema, type Runde } from "../schema";
@@ -12,6 +12,8 @@ import { minneLagring, renderPanel } from "./panelOppsett";
 /**
  * Kenneth 2026-11-28 (testpanelets forbedringer, godkjent av orkestrator):
  * R8 steg 5: «jeg kunne tenke meg å styre stegene i mitt tempo» → status `klar` + «Start steg».
+ *   Erstattet 2026-12-13 (Kenneth: «testagent må starte testen»): agenten starter steget, panelet har
+ *   ingen startknapp. POST `start` (`lagreStart`) står fortsatt i API-et.
  * R9 steg 2: «en knapp som sier -> gå til start test … da kan jeg selv prøve» → `startUrl` + `startMarkering`.
  */
 
@@ -129,20 +131,27 @@ describe("VAKTTEST 2026-11-28 (Kenneth: «styre stegene i mitt tempo», «gå ti
     await screen.findByText("Steg 1");
   };
 
-  it("klar: «Start steg» i stedet for Neste, vurdering låst, trykk sender start", async () => {
+  it("VAKTTEST 2026-12-13 (Kenneth: «testagent må starte testen») — klar: ingen «Start steg», «Agenten starter steget …», vurdering og Neste låst, ingen POST", async () => {
     await vis();
-    expect(screen.queryByRole("button", { name: "Neste" })).toBeNull();
-    expect(screen.getByText(/venter på deg/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Start steg" })).toBeNull();
+    expect(screen.queryByText(/Start steg/)).toBeNull();
+    expect(screen.queryByText(/venter på deg/)).toBeNull();
+    expect(screen.getByText("Agenten starter steget …")).toBeTruthy();
+    expect(screen.getByText(/· agenten starter steget/)).toBeTruthy();
     expect((screen.getByRole("button", { name: "Godkjent" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Avvik" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Neste" }) as HTMLButtonElement).disabled).toBe(true);
     // Kenneth 2026-11-29: «merknadvinduet er ikke aktivt. jeg kan ikke skrive der» — merknaden er åpen.
     expect((screen.getByLabelText("Merknad") as HTMLTextAreaElement).disabled).toBe(false);
     expect((screen.getByLabelText("Forbedring") as HTMLTextAreaElement).disabled).toBe(false);
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Start steg" }));
-    });
-    const post = fetchMock.mock.calls.find((k) => (k[1] as RequestInit | undefined)?.method === "POST");
-    expect(JSON.parse((post![1] as RequestInit).body as string)).toEqual({ type: "start", nr: 1 });
-    await screen.findByText("Agenten kjører steget …");
+    expect(fetchMock.mock.calls.some((k) => (k[1] as RequestInit | undefined)?.method === "POST")).toBe(false);
+  });
+
+  it("agenten starter: klar → venter_agent i fila viser «Agenten kjører steget …» uten trykk", async () => {
+    await vis();
+    runde = lagRunde("venter_agent");
+    await screen.findByText("Agenten kjører steget …", undefined, { timeout: 2000 });
+    expect(fetchMock.mock.calls.some((k) => (k[1] as RequestInit | undefined)?.method === "POST")).toBe(false);
   });
 
   it("«Åpne stegets startside» lenker til startUrl og rammer inn startMarkering; panelet klikker ikke", async () => {

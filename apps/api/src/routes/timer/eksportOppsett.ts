@@ -24,6 +24,7 @@ import { TRPCError } from "@trpc/server";
 import { router, protectedProcedure } from "../../trpc/trpc";
 import { autoriserAdminForFirma } from "../../trpc/tilgangskontroll";
 import { krevTimerAktivert } from "../../services/timer";
+import { FAKTURA_OPPSETT } from "@sitedoc/shared";
 
 async function verifiserFirmaAdmin(userId: string, inputOrgId: string): Promise<string> {
   await autoriserAdminForFirma(userId, inputOrgId);
@@ -50,7 +51,10 @@ async function verifiserFirmaAdmin(userId: string, inputOrgId: string): Promise<
 // Zod-enumen kan ikke ta en readonly-tuple direkte). Reise-/lønnsart-kolonnene lagt
 // til så malens kolonnevalg round-tripper; skjerm/Excel projiserer dem, PDF ignorerer.
 const KOLONNE_KEYS = [
-  "dato", "ansatt", "ansattnr", "prosjekt", "byggeplass", "underprosjekt", "type", "betegnelse",
+  "dato", "ansatt", "ansattnr", "prosjekt",
+  // RETUR 2 (fix/prosjektnr-uten-sd): de tre valgfrie nummerkolonnene (PROSJEKTNUMMER_KOLONNER).
+  "prosjektnummer", "eksterntProsjektnr", "sitedocNr",
+  "byggeplass", "underprosjekt", "type", "betegnelse",
   "lonnsartType", "satsEnhet", "aktivitet",
   "fraTid", "tilTid", "timer", "maskintimer", "antall", "belop", "mengde", "enhet",
   "reise", "retning", "fraSted", "tilSted", "avstandKm", "kjoretidMin",
@@ -58,7 +62,8 @@ const KOLONNE_KEYS = [
   "beskrivelse", "status",
 ] as const;
 
-const configSchema = z.object({
+// Eksportert for testen (RETUR 3 M16): de nye nøklene godtas, og en gammel mal leses fortsatt.
+export const configSchema = z.object({
   radTyper: z.array(z.enum(["timer", "maskin", "tillegg", "utlegg"])).min(1),
   format: z.enum(["xlsx", "pdf"]),
   mottaker: z.enum(["intern", "ekstern"]).optional(),
@@ -69,9 +74,14 @@ const configSchema = z.object({
   // configVersion 4 (ordre (31), 2026-11-16): avkryssingen «Ta med uattesterte».
   // JSONB → ingen migrering. Utelatt → false = bare attesterte rader (eksport-standard).
   taMedUattesterte: z.boolean().optional(),
+  // configVersion 5 (B127/B128, Kenneth 2026-12-10 «Ja til alt»): fakturagrunnlagets oppsett
+  // (poster | dagbilag | linjer; utelatt = poster) og ansatt som navn eller «Arbeider 1, 2 …».
+  // JSONB → ingen migrering; gamle maler uten feltene leses som poster og navn.
+  oppsett: z.enum(FAKTURA_OPPSETT).optional(),
+  ansattVisning: z.enum(["navn", "nummer"]).optional(),
 });
 
-const CONFIG_VERSION = 4;
+const CONFIG_VERSION = 5;
 
 const NIVAA = ["firma", "personlig"] as const;
 

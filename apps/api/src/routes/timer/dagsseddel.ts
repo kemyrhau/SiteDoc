@@ -4,6 +4,7 @@ import { TRPCError } from "@trpc/server";
 import { Prisma, type PrismaClient as PrismaClientTimer } from "@sitedoc/db-timer";
 import { prisma } from "@sitedoc/db";
 import { attestantFelt, hentAttestantNavn, mottakerUtenProsjekt, type AttesteresAv } from "../../services/timer/attestantStatus";
+import { hentAttesteringTrinn } from "../../services/timer/attesteringTrinn";
 import { router, protectedProcedure } from "../../trpc/trpc";
 import { NokkelFeil, nokkelFeil, type FeilParam } from "../../trpc/feilformat";
 import type { Context } from "../../trpc/context";
@@ -3398,6 +3399,12 @@ export interface UkeInfo {
   komplett: boolean;
   /** Arbeidsdagene uten sendt eller attestert dagsseddel (ISO). */
   manglerDager: string[];
+  /**
+   * Ukeraden (Kenneth 2026-12-18 «"1 av 5 arbeidsdager registrert"»): arbeidsdagene i uka (man–fre
+   * med norm, samme grunnlag som ukenormen) og hvor mange av dem som har dagsseddel, uansett status.
+   */
+  arbeidsdager: number;
+  registrerteDager: number;
 }
 
 /** Dagens dato i Norge (ISO) — avgjør om uka er over. */
@@ -3449,7 +3456,7 @@ export async function lastUkeOvertid(
 
   // Ukens aktive timer-rader for brukeren (org-isolert, ikke-erstattet) på sendte og
   // attesterte dager. Utkast og returnerte dager er «dager som mangler» (B53 A).
-  const [rader, sendteDager] = await Promise.all([
+  const [rader, sedlerIUka] = await Promise.all([
     prismaTimer.sheetTimer.findMany({
       where: {
         attestertStatus: { not: "erstattet" },
@@ -3465,9 +3472,10 @@ export async function lastUkeOvertid(
         lonnsart: { select: { overtidsnivaa: true, type: true } },
       },
     }),
+    // Alle statuser: «registrert» teller enhver seddel; «sendt» (komplett/mangler) bare sent/accepted.
     prismaTimer.dailySheet.findMany({
-      where: { organizationId, userId, status: { in: ["sent", "accepted"] }, dato: ukeVindu },
-      select: { dato: true },
+      where: { organizationId, userId, dato: ukeVindu },
+      select: { dato: true, status: true },
     }),
   ]);
 
@@ -3495,13 +3503,18 @@ export async function lastUkeOvertid(
 
   // B53 A: uka er komplett når alle arbeidsdager (man–fre med norm) er sendt eller
   // attestert, eller uka er over.
-  const sendt = new Set(sendteDager.map((d) => d.dato.toISOString().slice(0, 10)));
-  const manglerDager = uke.perDag.filter((d) => d.dagsnorm > 0 && !sendt.has(d.dato)).map((d) => d.dato);
+  const iso = (d: { dato: Date }) => d.dato.toISOString().slice(0, 10);
+  const sendt = new Set(sedlerIUka.filter((d) => d.status === "sent" || d.status === "accepted").map(iso));
+  const registrert = new Set(sedlerIUka.map(iso));
+  const arbeidsdagListe = uke.perDag.filter((d) => d.dagsnorm > 0);
+  const manglerDager = arbeidsdagListe.filter((d) => !sendt.has(d.dato)).map((d) => d.dato);
+  const arbeidsdager = arbeidsdagListe.length;
+  const registrerteDager = arbeidsdagListe.filter((d) => registrert.has(d.dato)).length;
   const komplett = manglerDager.length === 0 || idagOslo() > ukeslutt;
   return {
     // A4 RETUR vilkår 2: `komplett` og dagene som mangler fryses sammen med regnestykket.
     grunnlag: { ...grunnlag, ukeregnestykke: regnestykke, ukeKomplett: komplett, ukeManglerDager: manglerDager },
-    uke: { ukestart, regnestykke, komplett, manglerDager },
+    uke: { ukestart, regnestykke, komplett, manglerDager, arbeidsdager, registrerteDager },
     rader: avvikRader,
     dagsnorm: dagsnormMap,
   };
@@ -6701,6 +6714,360 @@ const KVITTERING_PDF_FOR_STOR = {
   message: `PDF-kvitteringen er større enn ${KVITTERING_PDF_MAKS_MB} MB.`,
   path: ["fileSize"],
 };
+
+/** Linjestatuser som gjør at dagen ikke er ferdig attestert (erstattet = historikk, S5). */
+const IKKE_FERDIG = ["pending", "returnert"] as const;
+
+/** B118 leveranse 2: «Klar for lønn» — sendt, ingen ventende/returnerte linjer, minst én attestert. */
+function erKlarForLonnSedel(s: {
+  status: string;
+  timer: { attestertStatus: string | null }[];
+  tillegg: { attestertStatus: string | null }[];
+  maskiner: { attestertStatus: string | null }[];
+}): boolean {
+  const linjer = [...s.timer, ...s.tillegg, ...s.maskiner].filter((l) => l.attestertStatus !== "erstattet");
+  return (
+    s.status === "sent" &&
+    linjer.some((l) => l.attestertStatus === "attestert") &&
+    !linjer.some((l) => (IKKE_FERDIG as readonly string[]).includes(l.attestertStatus ?? "pending"))
+  );
+}
+
+type RadIderInput = { timerIder: string[]; tilleggIder: string[]; maskinIder: string[] };
+
+/**
+ * B118: de ventende timer-, tillegg- og maskinlinjene pr. dag som `userId` har attesteringsrett
+ * til — prosjektlederen sine prosjekter, firma-admin alle. Retten avgjøres av samme regel som
+ * `krevAttesteringsrettForRader` (én sjekk pr. dag, prosjekt og art), så utvalget og vakten
+ * aldri kan avvike fra det `attesterRader` godtar.
+ */
+async function ventendeMedRett(
+  prismaTimer: PrismaClientTimer,
+  userId: string,
+  sheetIds: readonly string[],
+): Promise<Map<string, RadIderInput>> {
+  const hvor = { where: { sheetId: { in: [...sheetIds] }, attestertStatus: "pending" } };
+  const [timer, tillegg, maskin] = await Promise.all([
+    prismaTimer.sheetTimer.findMany({ ...hvor, select: { id: true, sheetId: true, projectId: true, erReise: true } }),
+    prismaTimer.sheetTillegg.findMany({ ...hvor, select: { id: true, sheetId: true, projectId: true } }),
+    prismaTimer.sheetMachine.findMany({ ...hvor, select: { id: true, sheetId: true, projectId: true } }),
+  ]);
+  const rett = new Map<string, boolean>();
+  const harRett = async (r: { sheetId: string; projectId: string | null; tilleggUtenProsjekt?: boolean; erReise?: boolean | null }) => {
+    const nokkel = `${r.sheetId}|${r.projectId}|${r.tilleggUtenProsjekt === true}|${r.projectId === null && r.erReise === true}`;
+    let ok = rett.get(nokkel);
+    if (ok === undefined) {
+      try {
+        await krevAttesteringsrettForRader(prismaTimer, userId, [r]);
+        ok = true;
+      } catch (e) {
+        if (!(e instanceof TRPCError) || e.code !== "FORBIDDEN") throw e;
+        ok = false;
+      }
+      rett.set(nokkel, ok);
+    }
+    return ok;
+  };
+  const ut = new Map<string, RadIderInput>(sheetIds.map((id) => [id, { timerIder: [], tilleggIder: [], maskinIder: [] }]));
+  for (const r of timer) if (await harRett(r)) ut.get(r.sheetId)!.timerIder.push(r.id);
+  for (const r of tillegg) if (await harRett({ ...r, tilleggUtenProsjekt: r.projectId === null })) ut.get(r.sheetId)!.tilleggIder.push(r.id);
+  for (const r of maskin) if (await harRett(r)) ut.get(r.sheetId)!.maskinIder.push(r.id);
+  return ut;
+}
+
+/**
+ * B118 leveranse 2 (S2 B): kan kalleren sette dagen «accepted»? Ett trinn: ja (leveranse 1).
+ * To trinn: bare lønnsansvarlig — firma-admin eller sitedoc_admin (`attesteringsOmfang` «alle»).
+ */
+async function kanSetteDagenAttestert(
+  ctx: { prisma: Context["prisma"]; userId: string },
+  organizationId: string | null,
+  cache: Map<string, boolean>,
+): Promise<boolean> {
+  const nokkel = organizationId ?? "";
+  const kjent = cache.get(nokkel);
+  if (kjent !== undefined) return kjent;
+  const svar =
+    (await hentAttesteringTrinn(ctx.prisma, organizationId)) === "ett" ||
+    (organizationId !== null && (await attesteringsOmfang(ctx.userId, organizationId)).type === "alle");
+  cache.set(nokkel, svar);
+  return svar;
+}
+
+/**
+ * B118 leveranse 2 — trinn 2 i `attesterDager`: lønnsansvarlig attesterer en «Klar for lønn»-dag
+ * (`sent`, ingen ventende eller returnerte linjer, ingen egne linjer å ta). Samme vakter som
+ * linjeattesteringen: rett i firmaet, ikke egen dag, dagen hos attestanten, overlapp (A-4/B88) og
+ * normtak (B10). Vaktene kjøres først; `attester()` skrives etter linjeattesteringen i samme kall,
+ * så en sperre på én dag aldri gir et halvt resultat. Dager kalleren ikke kan ta, er ikke med.
+ */
+async function attesterKlareDager(
+  ctx: { prisma: Context["prisma"]; prismaTimer: PrismaClientTimer; userId: string },
+  sheetIds: readonly string[],
+): Promise<{ ider: string[]; attester: () => Promise<void> }> {
+  const ingen = { ider: [] as string[], attester: async () => {} };
+  if (sheetIds.length === 0) return ingen;
+  const uferdig = { none: { attestertStatus: { in: [...IKKE_FERDIG] } } };
+  const kandidater = await ctx.prismaTimer.dailySheet.findMany({
+    where: { id: { in: [...sheetIds] }, status: "sent", timer: uferdig, tillegg: uferdig, maskiner: uferdig },
+    select: { id: true, organizationId: true, dato: true },
+  });
+  const omfang = new Map<string, boolean>();
+  const klare: typeof kandidater = [];
+  for (const d of kandidater) {
+    if (!d.organizationId) continue;
+    let alle = omfang.get(d.organizationId);
+    if (alle === undefined) {
+      alle = (await attesteringsOmfang(ctx.userId, d.organizationId)).type === "alle";
+      omfang.set(d.organizationId, alle);
+    }
+    if (alle) klare.push(d);
+  }
+  if (klare.length === 0) return ingen;
+  const ider = klare.map((d) => d.id);
+  await krevIkkeEgenSedelPaaId(ctx.prismaTimer, ctx.userId, ider);
+  await krevDagHosAttestant(ctx.prismaTimer, ider, ["sent"]);
+  await krevIngenUavklartOverlapp(ctx.prismaTimer, ider);
+  await krevIngenNormtakBrudd(
+    ctx.prismaTimer,
+    klare.map((d) => ({ id: d.id, organizationId: d.organizationId!, dato: d.dato })),
+  );
+  return {
+    ider,
+    attester: async () => {
+      const naa = new Date();
+      await ctx.prismaTimer.dailySheet.updateMany({
+        where: { id: { in: ider }, status: "sent" },
+        data: { status: "accepted", attestertAvUserId: ctx.userId, attestertVed: naa, updatedAt: naa },
+      });
+    },
+  };
+}
+
+/**
+ * Attesterer linjene (`attesterRader` og `attesterDager`): samme vakter, snapshot og «accepted».
+ * `dagsvakt` (B118): hver berørt dag må tas helt for kallerens linjer.
+ */
+async function utforAttesterRader(
+  ctx: { prisma: Context["prisma"]; prismaTimer: PrismaClientTimer; userId: string },
+  radIder: RadIderInput,
+  dagsvakt: boolean,
+): Promise<{ antallAttestert: number; ferdigeSedler: string[] }> {
+      const { timerIder, tilleggIder, maskinIder } = radIder;
+      if (timerIder.length + tilleggIder.length + maskinIder.length === 0) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Ingen rader valgt for attestering",
+        });
+      }
+
+      const [timerRader, tilleggRader, maskinRader] = await Promise.all([
+        ctx.prismaTimer.sheetTimer.findMany({
+          where: { id: { in: timerIder } },
+          include: { lonnsart: true, aktivitet: true },
+        }),
+        ctx.prismaTimer.sheetTillegg.findMany({
+          where: { id: { in: tilleggIder } },
+          include: { tillegg: true },
+        }),
+        ctx.prismaTimer.sheetMachine.findMany({
+          where: { id: { in: maskinIder } },
+        }),
+      ]);
+
+      if (
+        timerRader.length !== timerIder.length ||
+        tilleggRader.length !== tilleggIder.length ||
+        maskinRader.length !== maskinIder.length
+      ) {
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "Én eller flere rader finnes ikke",
+        });
+      }
+
+      const alle = [
+        ...timerRader.map((r) => ({ sheetId: r.sheetId, projectId: r.projectId, attestertStatus: r.attestertStatus, erReise: r.erReise })),
+        ...tilleggRader.map((r) => ({
+          sheetId: r.sheetId,
+          projectId: r.projectId,
+          attestertStatus: r.attestertStatus,
+          tilleggUtenProsjekt: r.projectId === null,
+        })),
+        ...maskinRader.map((r) => ({ sheetId: r.sheetId, projectId: r.projectId, attestertStatus: r.attestertStatus })),
+      ];
+
+      if (alle.some((r) => r.attestertStatus !== "pending")) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: "Kun rader med status «pending» kan attesteres",
+        });
+      }
+
+      // Auth: attesteringsrett per (sedel-firma, prosjekt) — H1.
+      await krevAttesteringsrettForRader(ctx.prismaTimer, ctx.userId, alle);
+      await krevIkkeEgenSedelPaaId(ctx.prismaTimer, ctx.userId, alle.map((r) => r.sheetId));
+      await krevDagHosAttestant(ctx.prismaTimer, alle.map((r) => r.sheetId), ["sent"]);
+
+      // B118 (Kenneth 2026-12-06 «vi må attestere pr dag»; S1): hver dag som berøres, attesteres
+      // helt — alle ventende linjer kalleren har rett til. En eldre app krysser av alle som standard
+      // og passerer; et utvalg som etterlater egne linjer på dagen, avvises.
+      if (dagsvakt) {
+        const valgteIder = new Set([...timerIder, ...tilleggIder, ...maskinIder]);
+        const egne = await ventendeMedRett(ctx.prismaTimer, ctx.userId, Array.from(new Set(alle.map((r) => r.sheetId))));
+        const mangler = [...egne.values()].some((d) =>
+          [...d.timerIder, ...d.tilleggIder, ...d.maskinIder].some((id) => !valgteIder.has(id)),
+        );
+        if (mangler) {
+          throw nokkelFeil("PRECONDITION_FAILED", "Attester hele dagen.", "timer.feil.attesterHeleDagen");
+        }
+      }
+
+      const naa = new Date();
+      const uniqueSheetIds = Array.from(new Set(alle.map((r) => r.sheetId)));
+
+      // V19.5 (A-4): attesteringen blokkeres mens en sedel har uavklart overlapp
+      // (PC ↔ mobil). Gjelder også delvis rad-attestering — ingen del av en sedel
+      // med ventende valg skal attesteres. Delt helper (samme i `attester`).
+      await krevIngenUavklartOverlapp(ctx.prismaTimer, uniqueSheetIds);
+
+      // ORDRE 2 STEG 1 — uke-nivå overtidsgrunnlag per sedel (etterprøvbart
+      // snapshot). Cache per (bruker + uke) så samme uke ikke beregnes flere
+      // ganger. sheetGrunnlag: sheetId → grunnlag (null hvis org mangler).
+      const sheetInfo = await ctx.prismaTimer.dailySheet.findMany({
+        where: { id: { in: uniqueSheetIds } },
+        select: { id: true, dato: true, userId: true, organizationId: true },
+      });
+      // B10 (F9 = A): en dato i brudd attesteres ikke — hele datoen, også arbeidsradene.
+      await krevIngenNormtakBrudd(ctx.prismaTimer, sheetInfo);
+      const ukeCache = new Map<string, Overtidsgrunnlag>();
+      const sheetGrunnlag = new Map<string, Overtidsgrunnlag | null>();
+      for (const sh of sheetInfo) {
+        if (!sh.organizationId) {
+          sheetGrunnlag.set(sh.id, null);
+          continue;
+        }
+        const key = `${sh.userId}-${mandagIso(sh.dato)}`;
+        let g = ukeCache.get(key);
+        if (!g) {
+          g = await byggUkeOvertidsgrunnlag(
+            ctx.prismaTimer,
+            sh.organizationId,
+            sh.userId,
+            sh.dato,
+          );
+          ukeCache.set(key, g);
+        }
+        sheetGrunnlag.set(sh.id, g);
+      }
+
+      // Bygg snapshot-operasjoner per rad (Fase 0 A.7)
+      const operations = [
+        ...timerRader.map((rad) =>
+          ctx.prismaTimer.sheetTimer.update({
+            where: { id: rad.id },
+            data: {
+              attestertStatus: "attestert",
+              attestertAvUserId: ctx.userId,
+              attestertVed: naa,
+              attestertSnapshot: {
+                lonnsartId: rad.lonnsart.id,
+                kode: rad.lonnsart.kode,
+                navn: rad.lonnsart.navn,
+                type: rad.lonnsart.type,
+                prisMotKunde: rad.lonnsart.prisMotKunde?.toString() ?? null,
+                internkostnad: rad.lonnsart.internkostnad?.toString() ?? null,
+                sats: rad.lonnsart.sats?.toString() ?? null,
+                satsEnhet: rad.lonnsart.satsEnhet,
+                aktivitetId: rad.aktivitet.id,
+                aktivitetKode: rad.aktivitet.kode,
+                aktivitetNavn: rad.aktivitet.navn,
+                // ORDRE 2 STEG 1: etterprøvbart overtidsgrunnlag (uke-nivå).
+                overtidsgrunnlag: (sheetGrunnlag.get(rad.sheetId) ?? null) as unknown as Prisma.InputJsonValue,
+                attestertVed: naa.toISOString(),
+              },
+            },
+          }),
+        ),
+        ...tilleggRader.map((rad) =>
+          ctx.prismaTimer.sheetTillegg.update({
+            where: { id: rad.id },
+            data: {
+              attestertStatus: "attestert",
+              attestertAvUserId: ctx.userId,
+              attestertVed: naa,
+              attestertSnapshot: {
+                tilleggId: rad.tillegg.id,
+                kode: rad.tillegg.kode,
+                navn: rad.tillegg.navn,
+                type: rad.tillegg.type,
+                prisMotKunde: rad.tillegg.prisMotKunde?.toString() ?? null,
+                internkostnad: rad.tillegg.internkostnad?.toString() ?? null,
+                attestertVed: naa.toISOString(),
+              },
+            },
+          }),
+        ),
+        ...maskinRader.map((rad) =>
+          ctx.prismaTimer.sheetMachine.update({
+            where: { id: rad.id },
+            data: {
+              attestertStatus: "attestert",
+              attestertAvUserId: ctx.userId,
+              attestertVed: naa,
+              attestertSnapshot: {
+                vehicleId: rad.vehicleId,
+                timer: rad.timer.toString(),
+                mengde: rad.mengde !== null ? rad.mengde.toString() : null,
+                enhet: rad.enhet,
+                attestertVed: naa.toISOString(),
+              },
+            },
+          }),
+        ),
+        // M2 RETUR 3 (Kenneth 2026-12-02 «Vi mangler dette på telefon»): delvis attestering
+        // rører ellers ikke sedelen, og telefonens delta-pull (`updatedAt > sistSynk`) henter
+        // da aldri «Attestert». Samme bump som `touchSedel`/`gjenaapneRader`.
+        ctx.prismaTimer.dailySheet.updateMany({
+          where: { id: { in: uniqueSheetIds } },
+          data: { updatedAt: naa },
+        }),
+      ];
+
+      await ctx.prismaTimer.$transaction(operations);
+
+      // Post-transaction: dagen blir "accepted" når ingen linje står ventende eller returnert
+      // (B118: «når siste linje er attestert»). En erstattet linje (S5) er historikk og teller ikke.
+      // B118 leveranse 2: i et firma med to trinn setter bare lønnsansvarlig dagen «accepted»;
+      // ellers står den «Klar for lønn» (`sent`, alle linjer attestert).
+      const trinnCache = new Map<string, boolean>();
+      for (const sheetId of uniqueSheetIds) {
+        const [pendingT, pendingTL, pendingM] = await Promise.all([
+          ctx.prismaTimer.sheetTimer.count({
+            where: { sheetId, attestertStatus: { in: [...IKKE_FERDIG] } },
+          }),
+          ctx.prismaTimer.sheetTillegg.count({
+            where: { sheetId, attestertStatus: { in: [...IKKE_FERDIG] } },
+          }),
+          ctx.prismaTimer.sheetMachine.count({
+            where: { sheetId, attestertStatus: { in: [...IKKE_FERDIG] } },
+          }),
+        ]);
+        const org = sheetInfo.find((sh) => sh.id === sheetId)?.organizationId ?? null;
+        if (pendingT + pendingTL + pendingM === 0 && (await kanSetteDagenAttestert(ctx, org, trinnCache))) {
+          await ctx.prismaTimer.dailySheet.update({
+            where: { id: sheetId },
+            data: {
+              status: "accepted",
+              attestertAvUserId: ctx.userId,
+              attestertVed: naa,
+            },
+          });
+        }
+      }
+
+      return { antallAttestert: alle.length, ferdigeSedler: uniqueSheetIds };
+}
 
 export const dagsseddelRouter = router({
   // List dagssedler for innlogget bruker, eller for et prosjekt (admin-perspektiv senere).
@@ -10389,7 +10756,7 @@ export const dagsseddelRouter = router({
           omfang.type === "prosjekter"
             ? { id: { in: omfang.prosjektIder } }
             : prosjektTilhørerFirmaWhere(input.organizationId),
-        select: { id: true, name: true, projectNumber: true, internalProjectNumber: true },
+        select: { id: true, name: true, projectNumber: true, internalProjectNumber: true, externalProjectNumber: true },
       });
       const prosjektIder = prosjekter.map((p) => p.id);
       // Firma-admin uten prosjekter har likevel sedler med bare «uten prosjekt» (fravær, tillegg).
@@ -10502,7 +10869,7 @@ export const dagsseddelRouter = router({
         radProjectIder.size > 0
           ? prisma.project.findMany({
               where: { id: { in: Array.from(radProjectIder) } },
-              select: { id: true, name: true, projectNumber: true, internalProjectNumber: true },
+              select: { id: true, name: true, projectNumber: true, internalProjectNumber: true, externalProjectNumber: true },
             })
           : Promise.resolve([]),
         prisma.organizationSetting.findUnique({
@@ -10705,6 +11072,8 @@ export const dagsseddelRouter = router({
           lagtTil: lagtTilFor(lagtTilPrSedel.get(s.id), [s.timer, s.tillegg, s.maskiner, s.utlegg, kort.varer.get(s.id) ?? []]),
           // w7 (B15): sedelen er den innloggedes egen og firmaet sier Nei — PC/telefon skjuler knappene.
           egneTimer: egne.has(s.id),
+          // B118 leveranse 2 (to trinn): sendt, alle linjer attestert — venter på lønnsansvarlig.
+          klarForLonn: erKlarForLonnSedel(s),
           timer: timerMedProsjekt,
           tillegg: tilleggMedProsjekt,
           maskiner: maskinerMedProsjekt,
@@ -10941,14 +11310,14 @@ export const dagsseddelRouter = router({
           projectId
             ? ctx.prisma.project.findUnique({
                 where: { id: projectId },
-                select: { id: true, name: true, projectNumber: true, internalProjectNumber: true },
+                select: { id: true, name: true, projectNumber: true, internalProjectNumber: true, externalProjectNumber: true },
               })
             : Promise.resolve(null),
           // T7-2d: per-rad prosjekt-lookup
           alleProjectIds.length > 0
             ? ctx.prisma.project.findMany({
                 where: { id: { in: alleProjectIds } },
-                select: { id: true, name: true, projectNumber: true, internalProjectNumber: true },
+                select: { id: true, name: true, projectNumber: true, internalProjectNumber: true, externalProjectNumber: true },
               })
             : Promise.resolve([]),
           prisma.user.findUnique({
@@ -11018,7 +11387,7 @@ export const dagsseddelRouter = router({
         (utleggProsjektIder.length > 0
           ? await ctx.prisma.project.findMany({
               where: { id: { in: utleggProsjektIder } },
-              select: { id: true, name: true, projectNumber: true, internalProjectNumber: true },
+              select: { id: true, name: true, projectNumber: true, internalProjectNumber: true, externalProjectNumber: true },
             })
           : []
         ).map((p) => [p.id, p]),
@@ -11068,7 +11437,11 @@ export const dagsseddelRouter = router({
         !(await harGyldigMaskinforerbevis(sheet.userId, sheet.organizationId));
 
       const ukeRa = kortBerikelse.uke.get(sheet.id) ?? null;
-      const detaljOmfang = ukeRa ? await attesteringsOmfang(ctx.userId, sheet.organizationId) : null;
+      // B118 leveranse 2: «lonnsansvarlig» = omfang «alle» — telefonen viser «Attester dagen» på
+      // en «Klar for lønn»-dag bare for lønnsansvarlig (serveren avgjør likevel i `attesterDager`).
+      const omfangDetalj = await attesteringsOmfang(ctx.userId, sheet.organizationId);
+      const lonnsansvarlig = omfangDetalj.type === "alle";
+      const detaljOmfang = ukeRa ? omfangDetalj : null;
       const sedelIso = sheet.dato.toISOString().slice(0, 10);
       const ukeDetalj: UkeInfo | null =
         ukeRa && detaljOmfang?.type !== "alle"
@@ -11132,6 +11505,7 @@ export const dagsseddelRouter = router({
         tilleggHarKrav: tillegg.length > 0,
         ansatt,
         redigerTillatt,
+        lonnsansvarlig,
         // Slice 4b-2: terskel for arbeidstids-varsel-badge i attestering.
         arbeidstidVarselTimer: orgSetting?.arbeidstidVarselTimer ?? 13,
         // T.11: flagg for leder — maskinarbeid uten gyldig maskinførerbevis.
@@ -12167,202 +12541,44 @@ export const dagsseddelRouter = router({
         }),
       }),
     )
+    .mutation(async ({ ctx, input }) => utforAttesterRader(ctx, input.radIder, true)),
+
+  /**
+   * B118 (Kenneth 2026-12-06 «vi må attestere pr dag»; S1): attesterer hele dager — på hver dag
+   * alle ventende linjer kalleren har rett til (prosjektlederen sine prosjekter, firma-admin alle).
+   * Serveren velger linjene. En dag uten egne ventende linjer hoppes over og meldes i `hoppetOver`.
+   * Web («Attester», «Attester valgte dager») og telefonen («Attester dagen») bruker denne.
+   */
+  attesterDager: protectedProcedure
+    .input(z.object({ sheetIds: z.array(z.string().uuid()).min(1).max(400) }))
     .mutation(async ({ ctx, input }) => {
-      const { timerIder, tilleggIder, maskinIder } = input.radIder;
-      if (timerIder.length + tilleggIder.length + maskinIder.length === 0) {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message: "Ingen rader valgt for attestering",
-        });
-      }
-
-      const [timerRader, tilleggRader, maskinRader] = await Promise.all([
-        ctx.prismaTimer.sheetTimer.findMany({
-          where: { id: { in: timerIder } },
-          include: { lonnsart: true, aktivitet: true },
-        }),
-        ctx.prismaTimer.sheetTillegg.findMany({
-          where: { id: { in: tilleggIder } },
-          include: { tillegg: true },
-        }),
-        ctx.prismaTimer.sheetMachine.findMany({
-          where: { id: { in: maskinIder } },
-        }),
-      ]);
-
-      if (
-        timerRader.length !== timerIder.length ||
-        tilleggRader.length !== tilleggIder.length ||
-        maskinRader.length !== maskinIder.length
-      ) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Én eller flere rader finnes ikke",
-        });
-      }
-
-      const alle = [
-        ...timerRader.map((r) => ({ sheetId: r.sheetId, projectId: r.projectId, attestertStatus: r.attestertStatus, erReise: r.erReise })),
-        ...tilleggRader.map((r) => ({
-          sheetId: r.sheetId,
-          projectId: r.projectId,
-          attestertStatus: r.attestertStatus,
-          tilleggUtenProsjekt: r.projectId === null,
-        })),
-        ...maskinRader.map((r) => ({ sheetId: r.sheetId, projectId: r.projectId, attestertStatus: r.attestertStatus })),
-      ];
-
-      if (alle.some((r) => r.attestertStatus !== "pending")) {
-        throw new TRPCError({
-          code: "PRECONDITION_FAILED",
-          message: "Kun rader med status «pending» kan attesteres",
-        });
-      }
-
-      // Auth: attesteringsrett per (sedel-firma, prosjekt) — H1.
-      await krevAttesteringsrettForRader(ctx.prismaTimer, ctx.userId, alle);
-      await krevIkkeEgenSedelPaaId(ctx.prismaTimer, ctx.userId, alle.map((r) => r.sheetId));
-      await krevDagHosAttestant(ctx.prismaTimer, alle.map((r) => r.sheetId), ["sent"]);
-
-      const naa = new Date();
-      const uniqueSheetIds = Array.from(new Set(alle.map((r) => r.sheetId)));
-
-      // V19.5 (A-4): attesteringen blokkeres mens en sedel har uavklart overlapp
-      // (PC ↔ mobil). Gjelder også delvis rad-attestering — ingen del av en sedel
-      // med ventende valg skal attesteres. Delt helper (samme i `attester`).
-      await krevIngenUavklartOverlapp(ctx.prismaTimer, uniqueSheetIds);
-
-      // ORDRE 2 STEG 1 — uke-nivå overtidsgrunnlag per sedel (etterprøvbart
-      // snapshot). Cache per (bruker + uke) så samme uke ikke beregnes flere
-      // ganger. sheetGrunnlag: sheetId → grunnlag (null hvis org mangler).
-      const sheetInfo = await ctx.prismaTimer.dailySheet.findMany({
-        where: { id: { in: uniqueSheetIds } },
-        select: { id: true, dato: true, userId: true, organizationId: true },
-      });
-      // B10 (F9 = A): en dato i brudd attesteres ikke — hele datoen, også arbeidsradene.
-      await krevIngenNormtakBrudd(ctx.prismaTimer, sheetInfo);
-      const ukeCache = new Map<string, Overtidsgrunnlag>();
-      const sheetGrunnlag = new Map<string, Overtidsgrunnlag | null>();
-      for (const sh of sheetInfo) {
-        if (!sh.organizationId) {
-          sheetGrunnlag.set(sh.id, null);
+      const sheetIds = Array.from(new Set(input.sheetIds));
+      const egne = await ventendeMedRett(ctx.prismaTimer, ctx.userId, sheetIds);
+      const radIder: RadIderInput = { timerIder: [], tilleggIder: [], maskinIder: [] };
+      const hoppetOver: string[] = [];
+      for (const id of sheetIds) {
+        const d = egne.get(id)!;
+        if (d.timerIder.length + d.tilleggIder.length + d.maskinIder.length === 0) {
+          hoppetOver.push(id);
           continue;
         }
-        const key = `${sh.userId}-${mandagIso(sh.dato)}`;
-        let g = ukeCache.get(key);
-        if (!g) {
-          g = await byggUkeOvertidsgrunnlag(
-            ctx.prismaTimer,
-            sh.organizationId,
-            sh.userId,
-            sh.dato,
-          );
-          ukeCache.set(key, g);
-        }
-        sheetGrunnlag.set(sh.id, g);
+        radIder.timerIder.push(...d.timerIder);
+        radIder.tilleggIder.push(...d.tilleggIder);
+        radIder.maskinIder.push(...d.maskinIder);
       }
-
-      // Bygg snapshot-operasjoner per rad (Fase 0 A.7)
-      const operations = [
-        ...timerRader.map((rad) =>
-          ctx.prismaTimer.sheetTimer.update({
-            where: { id: rad.id },
-            data: {
-              attestertStatus: "attestert",
-              attestertAvUserId: ctx.userId,
-              attestertVed: naa,
-              attestertSnapshot: {
-                lonnsartId: rad.lonnsart.id,
-                kode: rad.lonnsart.kode,
-                navn: rad.lonnsart.navn,
-                type: rad.lonnsart.type,
-                prisMotKunde: rad.lonnsart.prisMotKunde?.toString() ?? null,
-                internkostnad: rad.lonnsart.internkostnad?.toString() ?? null,
-                sats: rad.lonnsart.sats?.toString() ?? null,
-                satsEnhet: rad.lonnsart.satsEnhet,
-                aktivitetId: rad.aktivitet.id,
-                aktivitetKode: rad.aktivitet.kode,
-                aktivitetNavn: rad.aktivitet.navn,
-                // ORDRE 2 STEG 1: etterprøvbart overtidsgrunnlag (uke-nivå).
-                overtidsgrunnlag: (sheetGrunnlag.get(rad.sheetId) ?? null) as unknown as Prisma.InputJsonValue,
-                attestertVed: naa.toISOString(),
-              },
-            },
-          }),
-        ),
-        ...tilleggRader.map((rad) =>
-          ctx.prismaTimer.sheetTillegg.update({
-            where: { id: rad.id },
-            data: {
-              attestertStatus: "attestert",
-              attestertAvUserId: ctx.userId,
-              attestertVed: naa,
-              attestertSnapshot: {
-                tilleggId: rad.tillegg.id,
-                kode: rad.tillegg.kode,
-                navn: rad.tillegg.navn,
-                type: rad.tillegg.type,
-                prisMotKunde: rad.tillegg.prisMotKunde?.toString() ?? null,
-                internkostnad: rad.tillegg.internkostnad?.toString() ?? null,
-                attestertVed: naa.toISOString(),
-              },
-            },
-          }),
-        ),
-        ...maskinRader.map((rad) =>
-          ctx.prismaTimer.sheetMachine.update({
-            where: { id: rad.id },
-            data: {
-              attestertStatus: "attestert",
-              attestertAvUserId: ctx.userId,
-              attestertVed: naa,
-              attestertSnapshot: {
-                vehicleId: rad.vehicleId,
-                timer: rad.timer.toString(),
-                mengde: rad.mengde !== null ? rad.mengde.toString() : null,
-                enhet: rad.enhet,
-                attestertVed: naa.toISOString(),
-              },
-            },
-          }),
-        ),
-        // M2 RETUR 3 (Kenneth 2026-12-02 «Vi mangler dette på telefon»): delvis attestering
-        // rører ellers ikke sedelen, og telefonens delta-pull (`updatedAt > sistSynk`) henter
-        // da aldri «Attestert». Samme bump som `touchSedel`/`gjenaapneRader`.
-        ctx.prismaTimer.dailySheet.updateMany({
-          where: { id: { in: uniqueSheetIds } },
-          data: { updatedAt: naa },
-        }),
-      ];
-
-      await ctx.prismaTimer.$transaction(operations);
-
-      // Post-transaction: marker sedler som "accepted" hvis alle rader er attestert
-      for (const sheetId of uniqueSheetIds) {
-        const [pendingT, pendingTL, pendingM] = await Promise.all([
-          ctx.prismaTimer.sheetTimer.count({
-            where: { sheetId, attestertStatus: { not: "attestert" } },
-          }),
-          ctx.prismaTimer.sheetTillegg.count({
-            where: { sheetId, attestertStatus: { not: "attestert" } },
-          }),
-          ctx.prismaTimer.sheetMachine.count({
-            where: { sheetId, attestertStatus: { not: "attestert" } },
-          }),
-        ]);
-        if (pendingT + pendingTL + pendingM === 0) {
-          await ctx.prismaTimer.dailySheet.update({
-            where: { id: sheetId },
-            data: {
-              status: "accepted",
-              attestertAvUserId: ctx.userId,
-              attestertVed: naa,
-            },
-          });
-        }
+      // B118 leveranse 2 (trinn 2): en dag uten egne ventende linjer som står «Klar for lønn»,
+      // attesteres av lønnsansvarlig her — samme vei og samme vakter, ingen egen prosedyre.
+      const klare = await attesterKlareDager(ctx, hoppetOver);
+      const ikkeTatt = hoppetOver.filter((id) => !klare.ider.includes(id));
+      if (ikkeTatt.length === sheetIds.length) {
+        throw nokkelFeil("PRECONDITION_FAILED", "Ingen linjer å attestere på dagen.", "timer.feil.ingenLinjerAaAttestere");
       }
-
-      return { antallAttestert: alle.length, ferdigeSedler: uniqueSheetIds };
+      const svar =
+        radIder.timerIder.length + radIder.tilleggIder.length + radIder.maskinIder.length > 0
+          ? await utforAttesterRader(ctx, radIder, false)
+          : { antallAttestert: 0, ferdigeSedler: [] as string[] };
+      await klare.attester();
+      return { ...svar, ferdigeSedler: [...svar.ferdigeSedler, ...klare.ider], hoppetOver: ikkeTatt };
     }),
 
   returnerRader: protectedProcedure
@@ -12845,6 +13061,24 @@ export const dagsseddelRouter = router({
       await krevIkkeEgenSedelPaaId(ctx.prismaTimer, ctx.userId, alle.map((r) => r.sheetId));
       // En attestert linje på en returnert dag gjenåpnes ikke: dagen er arbeiderens (R33-L).
       await krevDagHosAttestant(ctx.prismaTimer, alle.map((r) => r.sheetId), ["sent", "accepted"]);
+      // B118 leveranse 2: i to trinn er en attestert dag lønnsansvarliges. Prosjektlederen kan
+      // trekke tilbake sin attestering fram til trinn 2, ikke etter.
+      const attesterteDager = await ctx.prismaTimer.dailySheet.findMany({
+        where: { id: { in: [...new Set(alle.map((r) => r.sheetId))] }, status: "accepted" },
+        select: { organizationId: true },
+      });
+      for (const orgId of new Set(attesterteDager.map((d) => d.organizationId))) {
+        if (
+          (await hentAttesteringTrinn(ctx.prisma, orgId)) === "to" &&
+          (!orgId || (await attesteringsOmfang(ctx.userId, orgId)).type !== "alle")
+        ) {
+          throw nokkelFeil(
+            "PRECONDITION_FAILED",
+            "Dagen er attestert av lønnsansvarlig. Bare lønnsansvarlig kan gjenåpne den.",
+            "timer.feil.gjenaapneEtterTrinn2",
+          );
+        }
+      }
 
       const naa = new Date();
       const sheetIder = [...new Set(alle.map((r) => r.sheetId))];
@@ -13585,6 +13819,7 @@ export const dagsseddelRouter = router({
 
       // ORDRE 2 STEG 1: uke-nivå overtidsgrunnlag for etterprøvbart snapshot.
       // Enkelt-sedel → én beregning. null hvis org mangler (defensivt).
+      const settAttestert = await kanSetteDagenAttestert(ctx, sheet.organizationId, new Map());
       const ukeGrunnlag: Overtidsgrunnlag | null = sheet.organizationId
         ? await byggUkeOvertidsgrunnlag(
             ctx.prismaTimer,
@@ -13657,14 +13892,18 @@ export const dagsseddelRouter = router({
             },
           }),
         ),
-        ctx.prismaTimer.dailySheet.update({
-          where: { id: input.id },
-          data: {
-            status: "accepted",
-            attestertAvUserId: ctx.userId,
-            attestertVed: naa,
-          },
-        }),
+        // B118 leveranse 2: i to trinn setter bare lønnsansvarlig dagen «accepted»; ellers står
+        // den «Klar for lønn» (samme regel som `utforAttesterRader`).
+        settAttestert
+          ? ctx.prismaTimer.dailySheet.update({
+              where: { id: input.id },
+              data: {
+                status: "accepted",
+                attestertAvUserId: ctx.userId,
+                attestertVed: naa,
+              },
+            })
+          : ctx.prismaTimer.dailySheet.update({ where: { id: input.id }, data: { updatedAt: naa } }),
       ]);
 
       return ctx.prismaTimer.dailySheet.findUniqueOrThrow({
@@ -16214,7 +16453,7 @@ export const dagsseddelRouter = router({
           ? []
           : await prisma.project.findMany({
               where: { id: { in: projektIder } },
-              select: { id: true, name: true, projectNumber: true },
+              select: { id: true, name: true },
             });
       const prosjektMap = new Map(prosjekter.map((p) => [p.id, p]));
 
@@ -16222,7 +16461,6 @@ export const dagsseddelRouter = router({
         sheetId: r.sheetId,
         projectId: r.projectId,
         projectNavn: r.projectId ? (prosjektMap.get(r.projectId)?.name ?? null) : null,
-        projectNummer: r.projectId ? (prosjektMap.get(r.projectId)?.projectNumber ?? null) : null,
         status: r.status,
         timer: r.timer,
       }));

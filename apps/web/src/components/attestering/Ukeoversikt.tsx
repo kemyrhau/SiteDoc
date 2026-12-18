@@ -161,7 +161,8 @@ export function DagKort({ dager, prosjektId }: { dager: AttDag[]; prosjektId?: s
             {kort.map((k) => (
               <div key={k.nokkel} className="mb-1.5 rounded border border-gray-100 p-1.5 last:mb-0">
                 <div className="mb-0.5 font-medium text-gray-800">
-                  {[k.prosjektnummer, k.prosjekt].filter(Boolean).join(" ")}
+                  {/* RETUR 2 (Kenneth 2026-12-10: «det holder med prosjektnavnet»): bare prosjektnavnet. */}
+                  {k.prosjekt}
                   {k.underprosjekt && <span className="font-normal text-gray-500"> · {k.underprosjekt}</span>}
                 </div>
                 {k.linjer.map((l) => (

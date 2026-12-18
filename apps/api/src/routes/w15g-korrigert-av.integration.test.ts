@@ -355,7 +355,8 @@ describe("w15g pkt. 37 — «Korrigert av» for sted", () => {
     await dag(KARI).rettRadFelt({ radType: "timer", radId: reise, felter: { projectId: P2 } });
     const k = await korrigeringer(sid);
     expect(felt(k.timer[reise], "projectId")).toMatchObject({
-      foer: P1, etter: P2, foerTekst: "1050 Sitedoc Boligfelt B12", etterTekst: "1060 Kontor Narvik",
+      // Kenneth 2026-12-10: «det holder med prosjektnavnet» — teksten er bare navnet, uten nummer.
+      foer: P1, etter: P2, foerTekst: "Sitedoc Boligfelt B12", etterTekst: "Kontor Narvik",
     });
   });
 });

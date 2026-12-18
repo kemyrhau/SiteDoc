@@ -92,6 +92,16 @@ på oppgavens detaljside i web og mobil, slik sjekklisten gjør — ikke å fjer
 
 - **Renest mulig UI** — hvert element må rettferdiggjøre sin eksistens. Unngå toasts/bannere/animasjoner uten tydelig behov; foretrekk subtile signaler.
 
+### Sidebredde — tabellsider brede, skjemasider smale (Kenneth-vedtak 2026-12-17)
+
+Hjemmel: «jeg kunne tenke meg en fast regel. i dag har mange firmaer brede skjermer for å vise brede rader, ikke det at vi nødvendigvis må programmere alt bredere, men vi må tilby bredere visning ved behov … Hva når webleseren til en telefon benyttes» → «Ja, bestill begge» / «1 ja».
+
+- **Tabellsider** (rapport, lister): full bredde (`BRED_SIDE` = `w-full min-w-0`), så tabellen følger sidefeltet når det kollapses.
+- **Skjema- og innstillingssider:** dagens smale bredde (`SMAL_SIDE` = `mx-auto max-w-7xl`, eller sidens egen smalere bredde).
+- **Små skjermer:** full bredde uansett. En tabell bredere enn skjermen ruller sideveis i sin ramme (`overflow-x-auto` på rammen rundt `<table>`, ikke `overflow-hidden`, som kutter kolonner). Fanerader ruller sideveis (`overflow-x-auto`, fanene `shrink-0 whitespace-nowrap`).
+- **Kode:** `apps/web/src/lib/sidebredde.ts`. Gjennomført for Firma → Timer (`firma/timer/layout.tsx`, `firmaTimerSidebredde`): Rapport, Lønnsarter, Aktiviteter og Tillegg er tabellsider; Oversikt, Oppsett og Utleggskategorier er skjema. Attesteringen hadde full bredde fra før og er ikke berørt. Andre seksjoner følger regelen når de bygges om. 🟡 `feat/gjenaapne-dato-bredde` (2026-12-17, ikke merget).
+- **Målt før/etter** (1024 px, 1920 px, 1920 px med slankt sidefelt, mobil 375 px): før kuttet Lønnsarter siste kolonne (Status/Handlinger) ved 1024 px, og på mobil var tabellene i Lønnsarter, Aktiviteter, Tillegg og Rapport kuttet og fanene etter Aktiviteter utilgjengelige; etter ruller de. Ved 1920 px går tabellsidene fra 1280 til 1652 px (1812 px med slankt sidefelt). Skjemasidene er uendret.
+
 ### Slett-bekreftelse i UI
 
 Bruk alltid ekte modal-komponent (ikke native `confirm()`) for slett-operasjoner. `confirm()` blokkerer browser-automatisering og testing.

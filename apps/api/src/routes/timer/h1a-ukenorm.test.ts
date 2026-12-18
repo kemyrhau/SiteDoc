@@ -47,7 +47,7 @@ function prismaTimer() {
         })),
       ),
     },
-    dailySheet: { findMany: vi.fn(async () => dager.map((d) => ({ dato: new Date(`${d}T00:00:00Z`) }))) },
+    dailySheet: { findMany: vi.fn(async () => dager.map((d) => ({ dato: new Date(`${d}T00:00:00Z`), status: "sent" }))) },
   } as never;
 }
 
@@ -99,7 +99,7 @@ describe("VAKTTEST 2026-12-06 (Kenneth: «en uke kan ikke øke») — helgenorme
           })),
         ),
       },
-      dailySheet: { findMany: vi.fn(async () => iso5.map((d) => ({ dato: new Date(`${d}T00:00:00Z`) }))) },
+      dailySheet: { findMany: vi.fn(async () => iso5.map((d) => ({ dato: new Date(`${d}T00:00:00Z`), status: "sent" }))) },
     } as never;
   }
 
@@ -151,5 +151,33 @@ describe("H1a — dagensNormAv (mutant P6)", () => {
 
   it("svar med dagensNorm: kjent, også når normen er 0", () => {
     expect(dagensNormAv({ dagsnorm: 7.5, dagensNorm: 0, dagtype: "sondag" })).toEqual({ norm: 0, kjent: true, dagtype: "sondag" });
+  });
+});
+
+/**
+ * Ukeraden (Kenneth 2026-12-18 «"1 av 5 arbeidsdager registrert"»): arbeidsdagene (man–fre med
+ * norm) og hvor mange av dem som har dagsseddel uansett status. «Mangler» (komplett) teller som
+ * før bare sendte og attesterte dager.
+ */
+describe("ukeraden — «N av M arbeidsdager registrert»", () => {
+  it("🔴 fredag helligdag: 4 arbeidsdager; seddel man (sendt), tir (kladd), ons (returnert) → 3 registrert", async () => {
+    const fredag = iso(4);
+    mocks.arbeidstid.mockImplementation(async (_org: string, dato: Date) => {
+      const d = dato.toISOString().slice(0, 10);
+      const dag = dato.getUTCDay();
+      if (d === fredag) return { dagsnorm: 7.5, dagensNorm: 0, dagtype: "helligdag" };
+      return { dagsnorm: 7.5, dagensNorm: dag === 6 || dag === 0 ? 0 : 7.5, dagtype: dag === 6 ? "lordag" : dag === 0 ? "sondag" : "hverdag" };
+    });
+    const sedler = [
+      { dato: new Date(`${iso(0)}T00:00:00Z`), status: "sent" },
+      { dato: new Date(`${iso(1)}T00:00:00Z`), status: "draft" },
+      { dato: new Date(`${iso(2)}T00:00:00Z`), status: "returned" },
+      { dato: new Date(`${iso(5)}T00:00:00Z`), status: "sent" }, // lørdag: ikke arbeidsdag
+    ];
+    const pt = { sheetTimer: { findMany: vi.fn(async () => []) }, dailySheet: { findMany: vi.fn(async () => sedler) } } as never;
+    const { uke: u } = await lastUkeOvertid(pt, "org", "bruker", new Date(`${iso(2)}T00:00:00Z`));
+    expect(u.arbeidsdager).toBe(4);
+    expect(u.registrerteDager).toBe(3);
+    expect(u.manglerDager).toEqual([iso(1), iso(2), iso(3)]);
   });
 });

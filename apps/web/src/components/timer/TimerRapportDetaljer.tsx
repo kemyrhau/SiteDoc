@@ -4,48 +4,58 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import {
   byggDetaljRader,
-  grupperDetaljRader,
-  flatDetaljRader,
+  byggFakturaPoster,
+  brukerLinjer,
+  kategoriSumRader,
+  linjerKolonner,
+  linjerRekkefolgeTilValg,
+  TIMER_KOL_BREDDE,
+  type FakturaOppsett,
+  type KategoriSum,
+  erPosterTall,
+  posterCelleTekst,
+  byggPosterTabell,
+  erBlandetStatus,
+  fakturaPosterKolonner,
   losTimerKolonner,
-  type DetaljRad,
+  posterRekkefolgeTilValg,
+  timerStatusEtikett,
   type DetaljRadType,
-  type DetaljSubtotal,
   type Gruppering,
+  type PosterKolonne,
+  type PosterRad,
+  type StatusAndel,
   type TimerKolKey,
   type TimerTabellKolKey,
-  TIMER_TABELL_KOL,
 } from "@sitedoc/shared";
 import {
   type DetaljEksport,
-  typeEtikett,
-  betegnelse,
-  lonnsartTypeEtikett,
-  satsEnhetEtikett,
-  formaterNorsk,
   byggStatusEtiketter,
+  internPosterTabell,
+  posterOverskrift,
+  posterSumTekst,
+  linjerTabell,
+  kategoriTekst,
+  kategoriVerdiTekst,
 } from "@/lib/timer-rapport-eksport";
-import { TimerRadTabell, type TimerRadTabellRad } from "@/components/timer/TimerRadTabell";
+import { Badge } from "@sitedoc/ui";
+import { TimerRadTabell, type KolInfo, type TimerRadTabellRad } from "@/components/timer/TimerRadTabell";
 import { tallICelle } from "@/lib/tallformat";
 import { useTabelloppsett } from "@/hooks/useTabelloppsett";
 
 /**
- * Detaljvisning på timer-rapporten — SKJERMENS speiling av det Excel/PDF skriver ut.
- * Tredje konsument av de delte `byggDetaljRader`/`grupperDetaljRader` fra
- * `@sitedoc/shared` (Excel og PDF er de to andre) → «én sannhet»: radene på skjermen
- * ER radene i dokumentet. Kolonnerekkefølge og mottaker-regel (ekstern skjuler
- * Ansattnr + Status, demper maskin-anomalimerker, beholder ↳-innrykk) speiler PDF/Excel
- * via de delte celle-hjelperne (`typeEtikett`/`betegnelse`), ikke en egen skjerm-kopi.
+ * Detaljer på timer-rapporten som «Poster» (del (b), Kenneth 2026-12-11 «Ja til begge» og «ja til begge,
+ * ingen import leser lønnsfila»): én post pr. ansatt, dag, prosjekt og jobb, maskin som underlinje uten dato.
+ * Tabellen bygges av `byggPosterTabell` i `@sitedoc/shared` — samme tabell som intern Excel (arket «Poster»)
+ * og intern PDF, så skjermen og dokumentet er like.
  *
- * Tabellen er den delte `TimerRadTabell` (spec prosjektkort-kortid R1/R19): samme
- * komponent og kolonneliste som attesteringen. Bredden dras i hodet og lagres pr. bruker
- * (liste `timer-rapport-detaljer`); flytting i hodet skriver malens kolonnevalg, samme
- * som «Velg parameter». Ingen sortering eller kolonnefilter her — «Eksporter» skriver ut
- * det skjermen viser, og eksporten kjenner ingen av delene (R19).
+ * - Intern: malens kolonnevalg oversettes med `posterKolonner` (tekstkolonnene vises, skjules og flyttes;
+ *   tallblokken står alltid). Flytting i hodet skriver malens valg (`posterRekkefolgeTilValg`).
+ * - Ekstern (kunden): fakturagrunnlagets faste kolonner og «Arbeider n», som fila. Ikke flyttbar.
+ * - Med «Ta med uattesterte» står statusmerket i den faste venstrekolonnen: postens laveste status, «Sendt +»
+ *   når linjene har ulik status (fordelingen ved hover), og eget merke på en underlinje med annen status.
  *
- * Radsettet virtualiseres (`@tanstack/react-virtual`) — et stort firma over
- * inneværende måned er tusenvis av rader, og et egendefinert år-spenn titusener.
- * Ingen terskel, ingen stille avkorting: hele radsettet er i DOM-modellen, kun de
- * synlige radene rendres. Radtellingen over tabellen er alltid det fulle antallet.
+ * Radsettet virtualiseres i `TimerRadTabell`; ingen terskel, ingen avkorting.
  */
 
 type Mottaker = "intern" | "ekstern";
@@ -58,17 +68,9 @@ const TOM_KILDE: DetaljEksport = {
   utlegg: [],
 };
 
-type KolKey = TimerKolKey;
 const TOM_SETT = new Set<string>();
 
-/** Hvilket subtotal-felt kolonnen summerer (om noen). Overskrift, justering og bredde
- *  leses fra den delte kolonnelista `TIMER_TABELL_KOL` i `TimerRadTabell` (R16). */
-const SUB_FELT: Partial<Record<KolKey, keyof DetaljSubtotal>> = {
-  timer: "timer",
-  maskintimer: "maskintimer",
-  antall: "antall",
-  belop: "belop",
-};
+type LinjeData = Extract<PosterRad, { art: "post" | "under" }>;
 
 interface Props {
   detalj: DetaljEksport | undefined;
@@ -78,8 +80,14 @@ interface Props {
   gruppering: Gruppering;
   /** Malens `config.kolonner` — valgt kolonnesett + rekkefølge. Tom → standardsett. */
   valgteKolonner?: string[];
-  /** Flytting i hodet: ny kolonnerekkefølge — samme kolonnevalg som «Velg parameter» (R19). */
+  /** Flytting i hodet: nytt kolonnevalg — samme som «Velg parameter» (R19). */
   onKolonneRekkefolge?: (ny: TimerKolKey[]) => void;
+  /** Ordre 11.12: «Ta med uattesterte» på — statusmerker og «herav ikke attestert». */
+  taMedUattesterte?: boolean;
+  /** B128: kunden ser «Arbeider n» i stedet for navnet (malens ansattVisning). */
+  ansattSomNummer?: boolean;
+  /** B127: malens oppsett. «linjer» (C) gir linjene for alle mottakere; ellers Poster. */
+  oppsett?: FakturaOppsett;
 }
 
 export function TimerRapportDetaljer({
@@ -90,109 +98,120 @@ export function TimerRapportDetaljer({
   gruppering,
   valgteKolonner,
   onKolonneRekkefolge,
+  taMedUattesterte = false,
+  ansattSomNummer = false,
+  oppsett: malOppsett = "poster",
 }: Props) {
-  const { t } = useTranslation();
-  // Bare bredden lagres her (pr. bruker). Kolonnevalget er malens (`valgteKolonner`).
+  const { t, i18n } = useTranslation();
   const oppsett = useTabelloppsett({ liste: "timer-rapport-detaljer", standardKolonner: TOM_SETT, kanoniskRekkefolge: [] });
 
   const ekstern = mottaker === "ekstern";
+  const linjer = brukerLinjer({ oppsett: malOppsett });
   const statusMap = useMemo(() => byggStatusEtiketter(t), [t]);
 
-  // Bygg radsettet med SAMME delte funksjoner som eksporten, og flat grupperingen
-  // til én indeksert liste virtualiseringen kan iterere over.
-  const { rader, flate, aktiveKoler } = useMemo(() => {
-    const byggeteRader = byggDetaljRader(detalj ?? TOM_KILDE, valgteRadTyper);
-    const grupper = grupperDetaljRader(byggeteRader, gruppering);
-    const flatListe = flatDetaljRader(grupper);
-
-    // ÉN sannhet med PDF/Excel: malens kolonnevalg styrer settet + rekkefølgen
-    // (ordrett, ingen drop-tom); mangler det, dagens dynamiske sett (alltid-kolonner
-    // + kolonner med innhold). Ekstern-regelen (Ansattnr/Status) vinner strukturelt.
-    const koler = losTimerKolonner(byggeteRader, mottaker, valgteKolonner);
-
-    return { rader: byggeteRader, flate: flatListe, aktiveKoler: koler };
-  }, [detalj, valgteRadTyper, gruppering, mottaker, valgteKolonner]);
-
-  function celle(k: KolKey, r: DetaljRad): string {
-    switch (k) {
-      case "dato":
-        return r.dato;
-      case "ansatt":
-        return r.ansatt;
-      case "ansattnr":
-        return r.ansattnr ?? "";
-      case "prosjekt":
-        return r.prosjekt;
-      case "byggeplass":
-        return r.byggeplass ?? "";
-      case "underprosjekt":
-        return r.underprosjekt ?? "";
-      case "type":
-        return typeEtikett(t, r.type);
-      case "betegnelse":
-        return betegnelse(t, r, ekstern);
-      case "aktivitet":
-        return r.aktivitet ?? "";
-      case "fraTid":
-        return r.fraTid ?? "";
-      case "tilTid":
-        return r.tilTid ?? "";
-      case "timer":
-        return r.timer !== null ? tallICelle("timer", r.timer) : "";
-      case "maskintimer":
-        return r.maskintimer !== null ? tallICelle("maskintimer", r.maskintimer) : "";
-      case "antall":
-        return r.antall !== null ? tallICelle("antall", r.antall) : "";
-      case "belop":
-        return r.belop !== null ? formaterNorsk(r.belop) : "";
-      case "mengde":
-        return r.mengde !== null ? tallICelle("mengde", r.mengde) : "";
-      case "enhet":
-        return r.enhet ?? "";
-      case "lonnsartType":
-        return lonnsartTypeEtikett(t, r.lonnsartType);
-      case "satsEnhet":
-        return satsEnhetEtikett(t, r.satsEnhet);
-      case "reise":
-        return r.erReise === true
-          ? t("timer.eksport.reiseJa")
-          : r.erReise === false
-            ? t("timer.eksport.reiseNei")
-            : "";
-      case "retning":
-        return r.reiseRetning ? t(`timer.reise.retning.${r.reiseRetning}`) : "";
-      case "fraSted":
-        return r.fraSted ?? "";
-      case "tilSted":
-        return r.tilSted ?? "";
-      case "avstandKm":
-        return r.reiseAvstandM != null ? formaterNorsk(r.reiseAvstandM / 1000) : "";
-      case "kjoretidMin":
-        return r.reiseKjoretidMin != null ? String(r.reiseKjoretidMin) : "";
-      case "reiseKilde":
-        return r.reiseKilde ? t(`timer.reise.kilde.${r.reiseKilde}`) : "";
-      case "tidKilde":
-        return r.tidKilde ? t(`timer.reise.tidKilde.${r.tidKilde}`) : "";
-      case "normStatus":
-        return r.normStatus ? t(`timer.reise.norm.${r.normStatus}`) : "";
-      case "beskrivelse":
-        return r.beskrivelse ?? "";
-      case "status":
-        return statusMap[r.status] ?? r.status;
+  const { antallRader, tabell, detaljKoler, kategoriSum } = useMemo((): {
+    antallRader: number;
+    tabell: ReturnType<typeof internPosterTabell>;
+    detaljKoler: TimerKolKey[];
+    kategoriSum: KategoriSum | null;
+  } => {
+    const kilde = detalj ?? TOM_KILDE;
+    const rader = byggDetaljRader(kilde, valgteRadTyper);
+    if (linjer) {
+      // Oppsett «Linjer» (C, ordre 2026-12-12): én linje pr. registrering, dato og ansatt én gang pr. jobb.
+      const tb = linjerTabell(kilde, t, {
+        radTyper: valgteRadTyper,
+        mottaker,
+        gruppering,
+        valgteKolonner,
+        ansattSomNummer: ekstern && ansattSomNummer,
+      });
+      return { antallRader: rader.length, tabell: tb, detaljKoler: linjerKolonner(rader, mottaker, valgteKolonner), kategoriSum: tb.kategoriSum };
     }
+    if (ekstern) {
+      // Kunden: fakturagrunnlagets oppsett (gruppert pr. prosjekt, faste kolonner).
+      const g = byggFakturaPoster(kilde, { radTyper: valgteRadTyper });
+      const tb = byggPosterTabell(g, fakturaPosterKolonner(g), {
+        maskinAlltid: false,
+        ansattTekst: ansattSomNummer ? (p) => t("firma.timer.rapport.faktura.arbeider", { n: String(p.ansattNummer) }) : undefined,
+        sumTekst: posterSumTekst(t),
+      });
+      return { antallRader: rader.length, tabell: tb, detaljKoler: [] as TimerKolKey[], kategoriSum: null };
+    }
+    return {
+      antallRader: rader.length,
+      tabell: internPosterTabell(kilde, t, { radTyper: valgteRadTyper, gruppering, valgteKolonner }),
+      detaljKoler: losTimerKolonner(rader, "intern", valgteKolonner),
+      kategoriSum: null,
+    };
+  }, [detalj, valgteRadTyper, ekstern, linjer, mottaker, gruppering, valgteKolonner, ansattSomNummer, t]);
+
+  const kolonneFor = useMemo(() => new Map(tabell.kolonner.map((k, i) => [k.id, { k, i }])), [tabell]);
+  // Kolonne-id-ene er TimerTabellKolKey der de finnes i den delte lista; lønnsart/tillegg/utlegg er egne.
+  const kolonner = tabell.kolonner.map((k) => k.id as TimerTabellKolKey);
+
+  function kolInfo(id: string): KolInfo | undefined {
+    const funnet = kolonneFor.get(id);
+    if (!funnet) return undefined;
+    const { k } = funnet;
+    if (k.art === "linje") {
+      const b = TIMER_KOL_BREDDE[k.kol];
+      return { overskrift: posterOverskrift(t, k), num: erPosterTall(k), min: b.min, vekt: b.vekt };
+    }
+    if (k.art === "lonnsart" || k.art === "tillegg" || k.art === "utlegg") {
+      return { overskrift: posterOverskrift(t, k), num: erPosterTall(k), min: 90, vekt: 0 };
+    }
+    if (k.art === "tekst" && (k.kol === "aktivitetMaskin" || k.kol === "post")) {
+      return { overskrift: posterOverskrift(t, k), num: k.kol === "post", min: k.kol === "post" ? 56 : 150, vekt: k.kol === "post" ? 0 : 2 };
+    }
+    return undefined;
   }
 
-  function subtotalCelle(k: KolKey, sub: DetaljSubtotal): string {
-    const felt = SUB_FELT[k];
-    if (!felt) return "";
-    const verdi = sub[felt];
-    if (verdi === null) return "";
-    // Desimalregelen: timer to desimaler, antall én; beløp som før.
-    return tallICelle(felt, verdi);
+  function tekst(k: PosterKolonne, v: string | number | null): string {
+    return posterCelleTekst(k, v, i18n.language);
   }
 
-  // Første tekst-kolonne subtotalen kan henge etiketten sin på (etter dato/ansatt).
-  const etikettKol: KolKey = aktiveKoler.includes("betegnelse") ? "betegnelse" : "ansatt";
+  function celle(id: string, r: LinjeData): string {
+    const funnet = kolonneFor.get(id);
+    return funnet ? tekst(funnet.k, r.celler[funnet.i] ?? null) : "";
+  }
+
+  function andelTekst(a: StatusAndel): string {
+    const navn = statusMap[a.status] ?? a.status;
+    return a.timer > 0 ? t("firma.timer.rapport.poster.statusAndel", { status: navn, timer: tallICelle("timer", a.timer) }) : navn;
+  }
+
+  function merke(status: string, blandet: StatusAndel[] | null) {
+    const navn = statusMap[status] ?? status;
+    return (
+      <Badge
+        variant={timerStatusEtikett(status).variant}
+        data-status={status}
+        title={blandet ? blandet.map(andelTekst).join(" · ") : undefined}
+      >
+        {blandet ? t("firma.timer.rapport.poster.statusBlandet", { status: navn }) : navn}
+      </Badge>
+    );
+  }
+
+  const statusKolonne = taMedUattesterte
+    ? {
+        bredde: 96,
+        ren: true,
+        hode: t("timer.eksport.kolStatus"),
+        celle: (r: LinjeData) =>
+          r.art === "post"
+            ? merke(r.status, erBlandetStatus(r) ? r.statusFordeling : null)
+            : r.egetMerke
+              ? merke(r.status, null)
+              : null,
+      }
+    : undefined;
+
+  function herav(timer: number): string {
+    if (!taMedUattesterte || timer <= 0) return "";
+    return t("firma.timer.rapport.detaljer.heravIkkeAttestert", { timer: tallICelle("timer", timer) });
+  }
 
   if (isLoading) {
     return (
@@ -202,7 +221,7 @@ export function TimerRapportDetaljer({
     );
   }
 
-  if (rader.length === 0) {
+  if (antallRader === 0) {
     return (
       <div className="rounded-lg border border-gray-200 bg-white p-8 text-center text-sm text-gray-400">
         {t("firma.timer.rapport.detaljer.ingenRader")}
@@ -210,38 +229,102 @@ export function TimerRapportDetaljer({
     );
   }
 
-  const tabellRader: TimerRadTabellRad<DetaljRad>[] = flate.map((rad, i) => {
-    if (rad.kind === "header") return { kind: "overskrift", nokkel: `h${i}`, innhold: rad.overskrift };
-    if (rad.kind === "rad") return { kind: "linje", nokkel: `r${i}`, data: rad.rad, underlinjer: 1 };
-    const erGrand = rad.kind === "grandtotal";
+  // Sum-etiketten står i ett felt over kolonnene foran den første tallkolonnen (runde 59 steg 1).
+  const forsteTall = tabell.kolonner.findIndex((k) => (k.art === "linje" ? erPosterTall(k) : k.art !== "tekst"));
+  const etikettBredde = forsteTall === -1 ? kolonner.length : forsteTall;
+  const antallPoster = tabell.rader.filter((r) => r.art === "post").length;
+  const antallLinjer = tabell.rader.filter((r) => r.art === "post" || r.art === "under").length;
+
+  const tabellRader: TimerRadTabellRad<LinjeData>[] = tabell.rader.map((rad, i) => {
+    if (rad.art === "gruppe") return { kind: "overskrift", nokkel: `g${i}`, innhold: rad.navn };
+    if (rad.art === "post" || rad.art === "under") {
+      return { kind: "linje", nokkel: `${rad.art}${i}`, data: rad, underlinjer: 1 };
+    }
+    const navn = String(rad.celler[0] ?? "");
+    const heravTekst = herav(rad.ikkeAttestertTimer);
+    const sumCelle = (k: TimerTabellKolKey) => {
+      const funnet = kolonneFor.get(k);
+      return funnet && funnet.i >= etikettBredde ? tekst(funnet.k, rad.celler[funnet.i] ?? null) : "";
+    };
     return {
       kind: "sum",
       nokkel: `s${i}`,
-      sterk: erGrand,
-      celle: (k: TimerTabellKolKey) =>
-        k === etikettKol
-          ? erGrand
-            ? t("firma.timer.rapport.detaljer.grandTotal")
-            : t("firma.timer.rapport.detaljer.subtotal", { navn: rad.kind === "subtotal" ? rad.nokkel : "" })
-          : subtotalCelle(k as KolKey, rad.subtotal),
+      sterk: rad.art === "total",
+      spenn: {
+        fra: kolonner[0]!,
+        antall: Math.max(1, etikettBredde),
+        innhold: (
+          <div data-sum-etikett="" className="whitespace-normal break-words">
+            <div>{navn}</div>
+            {heravTekst && (
+              <div data-herav="" className="text-xs font-normal text-gray-600">
+                {heravTekst}
+              </div>
+            )}
+          </div>
+        ),
+      },
+      celle: sumCelle,
     };
   });
 
   return (
     <div>
-      <div className="mb-2 text-xs font-medium text-gray-500">
-        {t("firma.timer.rapport.detaljer.radtelling", { count: rader.length })}
+      <div className="mb-2 text-xs font-medium text-gray-500" data-posttelling="">
+        {linjer
+          ? t("firma.timer.rapport.linjer.telling", { count: antallLinjer, jobber: String(antallPoster) })
+          : t("firma.timer.rapport.poster.telling", { count: antallPoster })}
       </div>
       <TimerRadTabell
-        kolonner={aktiveKoler}
+        kolonner={kolonner}
         rader={tabellRader}
-        celle={(k, r) => celle(k as KolKey, r)}
-        celleTittel={(k, r) => (TIMER_TABELL_KOL[k].num ? undefined : celle(k as KolKey, r))}
-        innrykk={(k, r) => k === "betegnelse" && r.nivaa === 1}
+        celle={(k, r) => celle(k, r)}
+        venstre={statusKolonne}
+        celleTittel={(k, r) => (kolInfo(k)?.num ? undefined : celle(k, r) || undefined)}
+        innrykk={(k, r) => k === ("aktivitetMaskin" as TimerTabellKolKey) && r.art === "under"}
+        linjeKlasse={(r) => (r.sistIPost ? "border-b border-gray-300" : undefined)}
+        kolInfo={kolInfo}
         bredder={oppsett.kolonneBredder}
         onBreddeEndring={oppsett.handleBreddeEndring}
-        onRekkefolgeEndring={onKolonneRekkefolge ? (ny) => onKolonneRekkefolge(ny as KolKey[]) : undefined}
+        onRekkefolgeEndring={
+          onKolonneRekkefolge && linjer
+            ? (ny) => onKolonneRekkefolge(linjerRekkefolgeTilValg(detaljKoler, ny))
+            : onKolonneRekkefolge && !ekstern
+              ? (ny) => onKolonneRekkefolge(posterRekkefolgeTilValg(detaljKoler, ny))
+              : undefined
+        }
       />
+      {kategoriSum && <KategoriSumTabell ks={kategoriSum} />}
+    </div>
+  );
+}
+
+/** «Sum pr. kategori» under linjene (oppsett «Linjer»): timer pr. lønnsart, maskintimer pr. maskin, tillegg, utlegg. */
+function KategoriSumTabell({ ks }: { ks: KategoriSum }) {
+  const { t, i18n } = useTranslation();
+  const rader = kategoriSumRader(ks);
+  if (rader.length === 0) return null;
+  return (
+    <div className="mt-4 max-w-md" data-kategorisum="">
+      <div className="mb-1 text-sm font-semibold text-gray-700">{t("firma.timer.rapport.linjer.sumKategori")}</div>
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-b border-gray-300 text-left text-xs text-gray-500">
+            <th className="py-1 pr-3 font-medium">{t("firma.timer.rapport.faktura.kategori")}</th>
+            <th className="py-1 pr-3 font-medium" />
+            <th className="py-1 text-right font-medium">{t("firma.timer.rapport.faktura.mengde")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rader.map((r, i) => (
+            <tr key={i} className="border-b border-gray-100" data-kategori={r.kategori}>
+              <td className="py-1 pr-3 text-gray-600">{kategoriTekst(t, r)}</td>
+              <td className="py-1 pr-3">{r.navn}</td>
+              <td className="py-1 text-right tabular-nums">{kategoriVerdiTekst(t, r, i18n.language)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

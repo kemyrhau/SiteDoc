@@ -60,6 +60,8 @@ describe("VAKTTEST 2026-12-02 — bla frem og tilbake i stegene", () => {
   beforeEach(() => {
     runde = structuredClone(RUNDE);
     vi.stubGlobal("localStorage", minneLagring());
+    // Visningen lagres pr. fane (sessionStorage); fersk fane pr. test.
+    vi.stubGlobal("sessionStorage", minneLagring());
     fetchMock = vi.fn(async () => new Response(JSON.stringify({ runde })));
     vi.stubGlobal("fetch", fetchMock);
   });
@@ -85,6 +87,16 @@ describe("VAKTTEST 2026-12-02 — bla frem og tilbake i stegene", () => {
     const tom = structuredClone(RUNDE);
     tom.steg[0]!.agentLogg = [{ tekst: "", tid: TID }];
     expect(rundeSchema.safeParse(tom).success).toBe(false);
+  });
+
+  it("POST 2026-12-16 (2): steget Kenneth blar til, står etter omlasting", async () => {
+    await renderPanel(<Testpanel />);
+    await screen.findByText("Steg 3");
+    await klikk("Forrige steg");
+    expect(screen.getByText(/viser steg 2 av 3/)).toBeTruthy();
+    cleanup();
+    await renderPanel(<Testpanel />);
+    expect(await screen.findByText(/viser steg 2 av 3/)).toBeTruthy();
   });
 
   it("‹ viser forrige steg med agentens kommentarer og Kenneths svar, kun til lesing", async () => {

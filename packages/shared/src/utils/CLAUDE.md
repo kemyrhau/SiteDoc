@@ -369,6 +369,41 @@ Kenneth 2026-11-28 «Ja, begge». `foreslaDelOppFordeling` (maskin/vare forholds
 
 `timerFraMinutter(rad)` → radens timer regnet av (til − fra − pause)/60 (over midnatt + 24 t), uten avrunding; uten fra/til, uten kjent `pauseMin` eller med avvik mot lagret `timer` over 0,01 t → lagret `timer`. Bare visning: `arbeidOgReiseVisning` (`reiseSkille.ts`), `beregnKortSummer`, `sumIDag`, `sumlinjeMotNorm` (`prosjektkort.ts`). `arbeidOgReise`/`arbeidUtenReise` (lønn, attestering, maskinregelen) bruker lagret `timer`. `dagssumFraMinutter(rader)` (🟡 `fix/dagssum-lista`) = summen av `timerFraMinutter` — listesummene: mobil `timerListeLokal.ts` (liste + ukesum) og `dagsseddel.list` (`totaltimer`, web «Mine timer»). Fasit: `timerFraMinutter.test.ts`. Detaljer: `docs/claude/timer.md` § Dagssum fra minutter.
 
+### Status i rapportens Detaljer (`timerDetaljRader.ts`, ordre 11.12, 🟡 `feat/rapport-skjerm-lik-eksport`)
+
+`visningsStatus(radstatus, seddelstatus?)`: en rad som venter (`pending`) viser sedelens status (`sent`/`draft`/`returned`), ellers radens egen. Uten sedelstatus (eldre API-respons) som før. `erAttestertStatus(status)`: `attestert` eller `accepted`. `kolonnerMedStatus(kolonner, mottaker, taMedUattesterte)`: legger «status» til malens kolonner når mottaker er intern og krysset er på. `DetaljSubtotal.ikkeAttestertTimer` (valgfri): timer i gruppen som ikke er attestert. Fasit: `timerDetaljRader-status.test.ts`. `medMaskintimerIntern(kolonner, mottaker)` (vedtak 2026-12-11, 🟡 `feat/rapport-detaljer-poster`): intern mottaker får «maskintimer» rett etter «timer» (ellers sist) også når malen ikke har den; `losTimerKolonner` bruker den og tar maskintimer med i standardsettet for intern uansett innhold. Ekstern uendret.
+
+### Fakturagrunnlag «Poster» (`fakturaPoster.ts`, B127/B128, 🟡 `feat/fakturagrunnlag-oppsett`)
+
+`byggFakturaPoster(kilde, { radTyper })` → `FakturaGrunnlag`: én post pr. ansatt, dag, prosjekt og jobb (`kortId`; uten `kortId` egen post), maskiner som underlinjer, «Dette faktureres», sum pr. prosjekt og fast «Arbeider n» pr. ansatt. `brukerFakturaPoster(cfg)` = mottaker «ekstern». **Del (b)** (🟡 `feat/rapport-detaljer-poster-b`): posten bærer også `status`/`statusFordeling` (laveste først, `statusRang`), `ansattnr`, `byggeplass` og de tre prosjektnumrene. Maskinlinjen bærer `status`. `opts.gruppering` gir `grupper` (prosjekt/ansatt/ingen, med `ikkeAttestertTimer`). `FAKTURA_OPPSETT` / `FAKTURA_OPPSETT_BYGGET` (`poster` og `linjer` bygget). PDF (`@sitedoc/pdf` `byggFakturagrunnlagHtml`) og Excel (web `eksporterFakturaXlsx`) leser strukturen herfra. Fasit: `fakturaPoster.test.ts`. Detaljer: `docs/claude/timer.md` § Fakturagrunnlag «Poster».
+
+### Rapportens Poster (`posterTabell.ts`, del (b), 🟡 `feat/rapport-detaljer-poster-b`)
+
+| Funksjon | Hva |
+|----------|-----|
+| `posterKolonner(detaljKoler)` | Malens Detaljer-kolonner → Poster. Tekst- og nummerkolonnene beholdes. `aktivitet` → `aktivitetMaskin` (står alltid). Timer/Lønnsart/Type m.fl. blir `"tall"`, som står der «Timer» står, ellers der Lønnsart/Type står, ellers sist. `POSTER_UTEN_EGEN_KOLONNE` faller bort |
+| `fakturaPosterKolonner(g)` | Kundens faste kolonner (som arket «Fakturagrunnlag») |
+| `byggPosterTabell(g, koler, {maskinAlltid, ansattTekst?, sumTekst})` | Rader `gruppe`/`post`/`under`/`sum`/`total` med celler i kolonnerekkefølgen. Underlinjen har `egetMerke` når statusen skiller seg fra postens |
+| `internPosterTabell(kilde, {radTyper, gruppering, valgteKolonner, sumTekst})` | Intern mottaker. Skjerm, intern Excel og api-PDF kaller denne |
+| `posterRekkefolgeTilValg(valgte, ny)` | Flytting i hodet → malens valg. Kolonnene uten Poster-kolonne står urørt |
+| `posterCelleTekst` / `erPosterTall` | Cellen som tekst (`tallICelle`) / høyrejustert |
+
+Fasit: `posterTabell.test.ts`.
+
+### Oppsett «Linjer» (`linjerTabell.ts`, `detaljCelle.ts`, ordre 2026-12-12, 🟡 `feat/fakturagrunnlag-linjer`)
+
+| Funksjon | Hva |
+|----------|-----|
+| `detaljCelleVerdi(r, k, t, ekstern)` | Én celle i Detaljer (alle `TimerKolKey`); tall forblir tall. Web-Excel «Detaljer» og Linjer bruker den. `t` er en `DetaljOversett`; api bruker `oversettFraKart(kart)` med `detaljCelleNokler()` oversatt i klienten |
+| `byggLinjerTabell(kilde, {radTyper, mottaker, gruppering, valgteKolonner, t, ansattTekst?, sumTekst})` | `PosterTabell` med kolonnearten `linje` + `kategoriSum`. Jobb = ansatt, dag, prosjekt, `kortId`; jobbkolonnene (`LINJER_JOBB_KOLONNER`) bare på første linje |
+| `linjerKolonner` / `LINJER_UTEN_KOLONNE` | Malens kolonner (`losTimerKolonner`) minus `LINJER_UTEN_KOLONNE` (tom: Kenneth 2026-12-12 «ja, når valgt») |
+| `kategoriSumRader(ks)` | «Sum pr. kategori»: lønnsart/maskin i timer, tillegg i antall, utlegg i kr |
+| `linjerRekkefolgeTilValg(valgte, ny)` | Flytting i hodet → malens valg |
+| `brukerLinjer(cfg)` (`fakturaPoster.ts`) | `oppsett === "linjer"`, begge mottakere. `brukerFakturaPoster` er da `false` |
+| `reiseAvIValg(valgte)` / `REISE_AV_BRYTER` / `LINJER_REISE_GRUPPE` / `REISE_OVER_TERSKEL_VED_REISE_AV` | Runde 65: «Reise» ikke valgt (eksplisitt valg) → reisegruppen ut av linjene, reise under terskel (`erArbeidstidReise`) slås inn i timelinjen med samme lønnsart i samme jobb (timer summert, fra–til over begge, laveste status; summer av kildene). Over terskel: `egenLinje` (kan snus til `skjul`) |
+
+Fasit: `linjerTabell.test.ts`.
+
 ## Fallgruver
 
 - `gpsTilTegning` clamper til 0-100 — bruk `erInnenforTegning` for å sjekke gyldighet først

@@ -330,9 +330,13 @@ describe("w1 — datoen som «17.11.»", () => {
   });
 
   it("eksporten (Excel/CSV/PDF) bruker ikke skjermens formatering — året står", () => {
+    // Cellene bor i @sitedoc/shared `detaljCelleVerdi` (Excel «Detaljer» og «Linjer», ordre 2026-12-12).
     const eksport = readFileSync(resolve(__dirname, "../lib/timer-rapport-eksport.ts"), "utf8");
-    expect(eksport).toContain('dato: { i18n: "kolDato", verdi: (r) => r.dato }');
+    const celle = readFileSync(resolve(__dirname, "../../../../packages/shared/src/utils/detaljCelle.ts"), "utf8");
+    expect(eksport).toContain("detaljCelleVerdi(r, k, t, ekstern)");
+    expect(celle).toMatch(/case "dato":\s*return r\.dato;/);
     expect(eksport).not.toContain("visDato");
+    expect(celle).not.toContain("visDato");
   });
 });
 

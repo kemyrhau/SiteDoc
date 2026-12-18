@@ -4,7 +4,7 @@
 // prikker i dagsraden og en forklaringslinje over tabellen. Hvem/når står i hoverteksten; trykk på
 // ikonet viser samme tekst (mobil har ingen hover). Skisse: relay/attestering-status-forslag.html.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -86,11 +86,48 @@ function Ikon({ type }: { type: IkonType }) {
 }
 
 /**
- * Jobbens ikon. Trykk viser teksten ved siden av (berøringsskjerm); `title` gir hoveren.
+ * B118 (S3, Kenneth 2026-12-06 «Som anbefalt»): en ferdig attestert jobb viser merket
+ * «✓ Attestert · navn dd.mm» — «Attestert», aldri «Godkjent» (godkjenning er byggherrens kostnad).
+ * Egen attestering står med eget navn. Hover har full tekst med klokkeslett (K3). Alle andre
+ * statuser (ventende, blandet jobb) viser K3-ikonet som før.
+ */
+export function AttestertMerke({ status, egetNavn }: { status: JobbStatus; egetNavn: string | null }) {
+  const { t } = useTranslation();
+  if ((status.type !== "attestertAvDeg" && status.type !== "attestertAvAndre") || (status.deler && status.deler.length > 0)) {
+    return <StatusIkon status={status} />;
+  }
+  const navn = status.type === "attestertAvDeg" ? egetNavn : status.navn;
+  const d = status.ved ? new Date(status.ved) : null;
+  const dato = d ? `${toSiffer(d.getDate())}.${toSiffer(d.getMonth() + 1)}` : null;
+  return <StatusIkon status={status} merke={attestertMerkeTekst(t, navn, dato)} />;
+}
+
+/** «Attestert · Per 04.12», «Attestert · Per», «Attestert». */
+export function attestertMerkeTekst(t: TFunction, navn: string | null, dato: string | null): string {
+  if (navn && dato) return t("timer.attestering.status.merke", { navn, dato });
+  if (navn) return t("timer.attestering.status.merkeUtenDato", { navn });
+  return t("timer.attestering.status.merkeUtenNavn");
+}
+
+/**
+ * Det grønne «✓ Attestert»-merket (B118 S3). Teksten brytes innenfor cella (ordre 2026-12-18
+ * «overlapp»): på én linje var det bredere enn handlingscella og la seg over «Uten bevis» i Avvik.
+ */
+export function GronnMerke({ children, ...data }: { children: ReactNode } & Record<`data-${string}`, string>) {
+  return (
+    <span {...data} className="inline-flex items-center gap-1 rounded-2xl border border-green-700 bg-green-50 px-2 py-0.5 text-left text-xs font-medium leading-tight text-green-800">
+      <Check className="h-3 w-3 shrink-0" strokeWidth={3} />
+      <span>{children}</span>
+    </span>
+  );
+}
+
+/**
+ * Jobbens ikon (eller B118-merket når `merke` er gitt). Trykk viser teksten ved siden av (berøringsskjerm); `title` gir hoveren.
  * RETUR 8 punkt 3 (runde 18): boblen tegnes i en portal på `document.body` med `position: fixed`,
  * så raden under eller tabellens overflow aldri ligger over eller klipper den.
  */
-export function StatusIkon({ status }: { status: JobbStatus }) {
+export function StatusIkon({ status, merke }: { status: JobbStatus; merke?: string }) {
   const { t } = useTranslation();
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
   const knapp = useRef<HTMLButtonElement>(null);
@@ -117,11 +154,16 @@ export function StatusIkon({ status }: { status: JobbStatus }) {
     <span
       className="relative inline-flex items-center"
       // R10: samme kjennetegn som det gamle merket «Attesteres av lønnsansvarlig».
-      data-testid={status.type === "sendesVidere" && status.attesteresAv === "lonnsansvarlig" ? "attesteres-av-lonnsansvarlig" : "jobb-status"}
+      data-testid={merke ? "attestert-merke" : status.type === "sendesVidere" && status.attesteresAv === "lonnsansvarlig" ? "attesteres-av-lonnsansvarlig" : "jobb-status"}
       data-status={status.type}
     >
       <button ref={knapp} type="button" title={tekst} aria-label={tekst} aria-expanded={vis} onClick={(e) => { e.stopPropagation(); veksle(); }} className="inline-flex cursor-help rounded-full">
-        <Ikon type={status.type} />
+        {merke ? (
+          // B118 (S3): merket «✓ Attestert · navn dd.mm» i stedet for det runde ikonet; hover/trykk som før.
+          <GronnMerke>{merke}</GronnMerke>
+        ) : (
+          <Ikon type={status.type} />
+        )}
       </button>
       {pos &&
         typeof document !== "undefined" &&

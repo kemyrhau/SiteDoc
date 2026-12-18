@@ -417,6 +417,11 @@ model OrganizationSetting {
   // attestant attesterer, returnerer, gjenåpner, retter eller deler sedler der eieren er seg selv
   // (`krevIkkeEgenSedel` i dagsseddel.ts). Default false; migrering 20261118120000 satte alle til false.
   tillattSelvAttestering       Boolean @default(false) @map("tillatt_selv_attestering")
+  // B118 leveranse 2 (Kenneth 2026-12-06, S2 B): «Rekkefølge for attestering». "ett" = dagen er
+  // attestert når siste linje er attestert (standard, dagens atferd). "to" = prosjektlederne, så
+  // lønnsansvarlig (firma_admin) attesterer dagen. Manglende rad / ukjent verdi leses som "ett"
+  // (`hentAttesteringTrinn`). Migrering 20261206120000, additiv, ingen backfill.
+  attesteringTrinn             String  @default("ett") @map("attestering_trinn")
   // Antall dager før dagsseddel låses for endring (NULL = ingen alders-grense, status styrer låsing)
   timerLockEtterDager          Int?    @map("timer_lock_etter_dager")
   // T.5 (2026-05-11) — Tidsrunding i minutter ved timer-registrering.

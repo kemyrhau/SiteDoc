@@ -18,11 +18,27 @@ import {
   ALLE_RADTYPER,
   TIMER_KOL_BREDDE,
   kontorReiseRute,
+  byggFakturaPoster,
+  brukerFakturaPoster,
+  FAKTURA_OPPSETT,
   type DetaljRadType,
   type Gruppering,
+  kolonnerMedStatus,
+  medMaskintimerIntern,
+  internPosterTabell,
+  erPosterTall,
+  posterCelleTekst,
+  erBlandetStatus,
+  tallICelle,
+  brukerLinjer,
+  byggLinjerTabell,
+  kategoriSumRader,
+  oversettFraKart,
+  type PosterTabell,
 } from "@sitedoc/shared";
-import { esc, byggTimerRapportHtml, type TimerRapportData } from "@sitedoc/pdf";
+import { esc, byggTimerRapportHtml, byggFakturagrunnlagHtml, type TimerRapportData, type TimerRapportPoster } from "@sitedoc/pdf";
 import { router, protectedProcedure } from "../../trpc/trpc";
+import { hentAttesteringTrinn, linjeTilLonn, sedelUtvalgLonn } from "../../services/timer/attesteringTrinn";
 import { autoriserAdminForFirma } from "../../trpc/tilgangskontroll";
 import { krevTimerAktivert } from "../../services/timer";
 import { reiseFraTilSted } from "./reise-steder";
@@ -130,6 +146,10 @@ const teksterSchema = z.object({
   kolDato: z.string(),
   kolByggeplass: z.string(),
   kolUnderprosjekt: z.string(),
+  // RETUR 2: overskriftene for de tre valgfrie nummerkolonnene (valgfrie = eldre klient virker).
+  kolInterntProsjektnr: z.string().optional(),
+  kolEksterntProsjektnr: z.string().optional(),
+  kolSitedocNr: z.string().optional(),
   kolType: z.string(),
   kolBetegnelse: z.string(),
   kolAktivitet: z.string(),
@@ -163,15 +183,18 @@ export const rapportRouter = router({
   firmaPeriodeRapport: protectedProcedure
     // kunEksporterbare: eksport-veien (aggregat-arkene) setter den → time-summene
     // ekskluderer lønnsarter med skalEksporteres=false, så aggregatet matcher
-    // detalj-arkene (ingen «to sannheter»). SKJERMEN kaller uten flagget = alle
-    // timer (attestering/oversikt trenger å se alt). Ordren gjelder eksporter.
-    // taMedUattesterte (ordre (31)) virker bare sammen med kunEksporterbare: eksport-
-    // veiens aggregat bruker SAMME radutvalg som detaljEksport. Skjermen er uendret.
+    // detalj-arkene (ingen «to sannheter»). taMedUattesterte (ordre (31)) virker bare
+    // sammen med kunEksporterbare: aggregatet bruker SAMME radutvalg som detaljEksport.
+    // Skjerm = eksport (Kenneth 2026-12-10): rapportsiden kaller også med flaggene, så
+    // skjermen og eksporten viser det samme. Uten flagg = alle sedler (rapportsidens
+    // statuskort, som teller det som venter).
     .input(periodeSchema.extend({ kunEksporterbare: z.boolean().optional(), ...eksportUtvalgSchema }))
     .query(async ({ ctx, input }) => {
       if (!ctx.userId) throw new TRPCError({ code: "UNAUTHORIZED" });
       const orgId = await verifiserFirmaAdmin(ctx.userId, input.organizationId);
       await krevTimerAktivert(orgId);
+      // B118 leveranse 2: i to trinn går en linje til lønn først når dagen er attestert.
+      const trinn = await hentAttesteringTrinn(ctx.prisma, orgId);
 
       const fraDato = new Date(input.fra);
       const tilDato = new Date(input.til);
@@ -188,7 +211,7 @@ export const rapportRouter = router({
           primaryOrganizationId: orgId,
           ...(input.prosjektId ? { id: input.prosjektId } : {}),
         },
-        select: { id: true, name: true, projectNumber: true, internalProjectNumber: true },
+        select: { id: true, name: true, projectNumber: true, internalProjectNumber: true, externalProjectNumber: true },
       });
       const prosjektIder = prosjekter.map((p) => p.id);
       const prosjektMap = new Map(prosjekter.map((p) => [p.id, p]));
@@ -198,6 +221,7 @@ export const rapportRouter = router({
           ansatte: [],
           prosjekter: [],
           totalTimer: 0,
+          totalMaskintimer: 0,
           antallSedler: 0,
           statusFordeling: { kladd: 0, sent: 0, attestert: 0 },
         };
@@ -248,12 +272,12 @@ export const rapportRouter = router({
       // kladd/sendt/attestert) bare sedler med minst én rad i eksporttabellen — samme
       // radutvalg som detaljEksport (timer, maskin, tillegg, utlegg). Skjermen teller alle.
       const kunAttesterte = !input.taMedUattesterte;
-      const radMed = (attestertStatus: string | null) =>
-        !kunAttesterte || attestertStatus === RAD_ATTESTERT;
+      const radMed = (attestertStatus: string | null, sedelStatus: string) =>
+        !kunAttesterte || linjeTilLonn(attestertStatus, sedelStatus, trinn);
       const harRadIEksporttabellen = (s: (typeof sedler)[number]): boolean =>
-        s.timer.some((t) => t.lonnsart?.skalEksporteres !== false && radMed(t.attestertStatus)) ||
-        s.maskiner.some((m) => radMed(m.attestertStatus)) ||
-        s.tillegg.some((t) => t.tillegg?.skalEksporteres === true && radMed(t.attestertStatus)) ||
+        s.timer.some((t) => t.lonnsart?.skalEksporteres !== false && radMed(t.attestertStatus, s.status)) ||
+        s.maskiner.some((m) => radMed(m.attestertStatus, s.status)) ||
+        s.tillegg.some((t) => t.tillegg?.skalEksporteres === true && radMed(t.attestertStatus, s.status)) ||
         (s.utlegg.length > 0 && (!kunAttesterte || s.status === SEDEL_ATTESTERT));
       let antallSedler = 0;
 
@@ -277,6 +301,12 @@ export const rapportRouter = router({
         email: string;
         ansattnummer: string | null;
         totalTimer: number;
+        // Vedtak 2026-12-11 (Kenneth «Ja til begge»): maskintimer vises alltid internt — egen størrelse,
+        // aldri lagt i timer. Samme utvalg som timene: eksportveien tar bare attesterte, med mindre
+        // krysset er på (samme radStatusFilter som detaljEksport).
+        maskintimer: number;
+        maskinPerProsjekt: Map<string, number>;
+        maskinPerDag: Map<string, number>;
         perProsjekt: Map<string | null, number>; // prosjektId → timer (null = fravær uten prosjekt; REISE_UTEN_PROSJEKT_NOKKEL = reise uten prosjekt)
         perDag: Map<string, number>; // YYYY-MM-DD → timer
         statusFordeling: { kladd: number; sent: number; attestert: number };
@@ -286,6 +316,7 @@ export const rapportRouter = router({
 
       const ansattMap = new Map<string, AnsattAggregat>();
       let totalTimer = 0;
+      let totalMaskintimer = 0;
       const statusFordeling = { kladd: 0, sent: 0, attestert: 0 };
 
       for (const sedel of sedler) {
@@ -297,6 +328,9 @@ export const rapportRouter = router({
             email: bruker?.email ?? "(ukjent)",
             ansattnummer: ansattnummerMap.get(sedel.userId) ?? null,
             totalTimer: 0,
+            maskintimer: 0,
+            maskinPerProsjekt: new Map(),
+            maskinPerDag: new Map(),
             perProsjekt: new Map(),
             perDag: new Map(),
             statusFordeling: { kladd: 0, sent: 0, attestert: 0 },
@@ -322,7 +356,7 @@ export const rapportRouter = router({
           if (
             input.kunEksporterbare &&
             !input.taMedUattesterte &&
-            t.attestertStatus !== RAD_ATTESTERT
+            !linjeTilLonn(t.attestertStatus, sedel.status, trinn)
           ) {
             continue;
           }
@@ -337,6 +371,18 @@ export const rapportRouter = router({
         const datoNok = sedel.dato.toISOString().slice(0, 10);
         a.perDag.set(datoNok, (a.perDag.get(datoNok) ?? 0) + sedelTimer);
 
+        // Maskintimer (vedtak 2026-12-11): samme radutvalg som detaljEksport sine maskiner.
+        let sedelMaskin = 0;
+        for (const m of sedel.maskiner) {
+          if (input.kunEksporterbare && !radMed(m.attestertStatus, sedel.status)) continue;
+          const mt = Number(m.timer);
+          sedelMaskin += mt;
+          a.maskinPerProsjekt.set(m.projectId, (a.maskinPerProsjekt.get(m.projectId) ?? 0) + mt);
+        }
+        a.maskintimer += sedelMaskin;
+        totalMaskintimer += sedelMaskin;
+        a.maskinPerDag.set(datoNok, (a.maskinPerDag.get(datoNok) ?? 0) + sedelMaskin);
+
         // Ordre (37): eksportveien teller bare sedler med rad i eksporttabellen.
         if (!input.kunEksporterbare || harRadIEksporttabellen(sedel)) {
           const status = statusNokkel(sedel.status);
@@ -345,7 +391,10 @@ export const rapportRouter = router({
           a.antallSedler += 1;
           antallSedler += 1;
         }
-        if (!a.sistRegistrert || sedel.dato > a.sistRegistrert) {
+        // Skjerm = eksport (RETUR 2): «Sist registrert» følger utvalget, så den siste dagen er den siste
+        // dagen med rader i utvalget (uten kryss: siste attesterte). Uten utvalg: alle sedler, som før.
+        const iUtvalget = !input.kunEksporterbare || harRadIEksporttabellen(sedel);
+        if (iUtvalget && (!a.sistRegistrert || sedel.dato > a.sistRegistrert)) {
           a.sistRegistrert = sedel.dato;
         }
       }
@@ -357,10 +406,17 @@ export const rapportRouter = router({
         email: a.email,
         ansattnummer: a.ansattnummer,
         totalTimer: a.totalTimer,
+        maskintimer: a.maskintimer,
         antallSedler: a.antallSedler,
         sistRegistrert: a.sistRegistrert,
         statusFordeling: a.statusFordeling,
-        perProsjekt: Array.from(a.perProsjekt.entries()).map(([nokkel, timer]) => {
+        perProsjekt: [
+          ...Array.from(a.perProsjekt.entries()),
+          // Prosjekt med bare maskintimer får egen linje (timer 0), så maskinsummen ikke forsvinner.
+          ...Array.from(a.maskinPerProsjekt.keys())
+            .filter((pid) => !a.perProsjekt.has(pid))
+            .map((pid) => [pid, 0] as [string | null, number]),
+        ].map(([nokkel, timer]) => {
           const pid = nokkel === REISE_UTEN_PROSJEKT_NOKKEL ? null : nokkel;
           return {
           prosjektId: pid,
@@ -370,29 +426,39 @@ export const rapportRouter = router({
               : pid === null
               ? (input.fravaerEtikett ?? FRAVAER_ETIKETT_STANDARD)
               : (prosjektMap.get(pid)?.name ?? "(ukjent)"),
-          // SD (prosjektNummer) beholdes for Excel-eksport (stabil, unik nøkkel
-          // til regnskap). Internt vises brukervendt. Beslutning 3 + terminologi.md.
-          prosjektNummer: pid === null ? null : (prosjektMap.get(pid)?.projectNumber ?? null),
+          // Prosjektets tre numre til arket «Etter prosjekt». De vises bare når brukerens mal har valgt
+          // kolonnene (Kenneth 2026-12-10: «kan vi gjøre det valgfritt å vise prosjektnummer,
+          // eksternt/internt sd-», «som en instilling pr bruker»). Erstatter «Beslutning 3»
+          // (SD-nummeret fast med som regnskapsnøkkel).
           internProsjektNummer:
             pid === null ? null : (prosjektMap.get(pid)?.internalProjectNumber ?? null),
+          eksternProsjektNummer:
+            pid === null ? null : (prosjektMap.get(pid)?.externalProjectNumber ?? null),
+          sitedocNummer: pid === null ? null : (prosjektMap.get(pid)?.projectNumber ?? null),
           timer,
+          maskintimer: pid === null ? 0 : (a.maskinPerProsjekt.get(pid) ?? 0),
           };
         }),
         perDag: Array.from(a.perDag.entries())
           .sort(([a1], [b1]) => a1.localeCompare(b1))
-          .map(([dato, timer]) => ({ dato, timer })),
+          .map(([dato, timer]) => ({ dato, timer, maskintimer: a.maskinPerDag.get(dato) ?? 0 })),
       }));
 
       ansatte.sort((a, b) => b.totalTimer - a.totalTimer);
+      // Skjerm = eksport (Kenneth 2026-12-10: «det som vises i vinduet -> skal med i eksport»): med
+      // utvalget på står bare ansatte som har rader i utvalget, så skjermens tabell og eksportens
+      // Sammendrag er like og «ingen rader» betyr tomt også her.
+      const ansatteIUtvalget = input.kunEksporterbare ? ansatte.filter((a) => a.antallSedler > 0) : ansatte;
 
       return {
-        ansatte,
+        ansatte: ansatteIUtvalget,
         prosjekter: prosjekter.map((p) => ({
           id: p.id,
           navn: p.name,
           nummer: p.projectNumber,
         })),
         totalTimer,
+        totalMaskintimer,
         antallSedler,
         statusFordeling,
       };
@@ -420,6 +486,7 @@ export const rapportRouter = router({
       if (!ctx.userId) throw new TRPCError({ code: "UNAUTHORIZED" });
       const orgId = await verifiserFirmaAdmin(ctx.userId, input.organizationId);
       await krevTimerAktivert(orgId);
+      const trinn = await hentAttesteringTrinn(ctx.prisma, orgId);
 
       const fraDato = new Date(input.fra);
       const tilDato = new Date(input.til);
@@ -435,7 +502,7 @@ export const rapportRouter = router({
           primaryOrganizationId: orgId,
           ...(input.prosjektId ? { id: input.prosjektId } : {}),
         },
-        select: { id: true, name: true, projectNumber: true, internalProjectNumber: true },
+        select: { id: true, name: true, projectNumber: true, internalProjectNumber: true, externalProjectNumber: true },
       });
       const prosjektIder = prosjekter.map((p) => p.id);
       const prosjektMap = new Map(prosjekter.map((p) => [p.id, p]));
@@ -468,6 +535,9 @@ export const rapportRouter = router({
           ...sedelUtvalgRapport(orgId, prosjektIder, input.prosjektId),
           dato: { gte: fraDato, lte: tilDato },
           ...(input.ansattId ? { userId: input.ansattId } : {}),
+          // B118 leveranse 2: i to trinn bare attesterte dager (`linjeTilLonn`); gjelder timer,
+          // maskin, tillegg og utlegg likt.
+          ...sedelUtvalgLonn(kunAttesterte, trinn),
         },
         include: {
           // erstattet-filter: audit-rader fra rediger-mutasjoner ekskluderes
@@ -503,6 +573,7 @@ export const rapportRouter = router({
             where: radProsjektFilter,
             select: {
               id: true,
+              kortId: true,
               belop: true,
               kommentar: true,
               projectId: true,
@@ -542,7 +613,7 @@ export const rapportRouter = router({
       if (ekstraIder.length > 0) {
         const ekstra = await prisma.project.findMany({
           where: { id: { in: ekstraIder } },
-          select: { id: true, name: true, projectNumber: true, internalProjectNumber: true },
+          select: { id: true, name: true, projectNumber: true, internalProjectNumber: true, externalProjectNumber: true },
         });
         for (const p of ekstra) prosjektMap.set(p.id, p);
       }
@@ -554,6 +625,16 @@ export const rapportRouter = router({
             ? (input.utenProsjektEtikett ?? UTEN_PROSJEKT_ETIKETT_STANDARD)
             : (input.fravaerEtikett ?? FRAVAER_ETIKETT_STANDARD)
           : (prosjektMap.get(id)?.name ?? "(ukjent)");
+      // RETUR 2 (Kenneth 2026-12-10: «kan vi gjøre det valgfritt å vise prosjektnummer, eksternt/internt sd-»):
+      // de tre numrene følger raden; kolonnene er av som standard og vises bare når malen velger dem.
+      const prosjektNumre = (id: string | null) => {
+        const p = id === null ? undefined : prosjektMap.get(id);
+        return {
+          internProsjektnr: p?.internalProjectNumber ?? null,
+          eksternProsjektnr: p?.externalProjectNumber ?? null,
+          sitedocNr: p?.projectNumber ?? null,
+        };
+      };
 
       // Maskin-navn (kryss-modul → db-maskin). Samme navn-form som dagskortet.
       // utleieEnhet ("time" | "doegn" | null) styrer om en nøstet maskin foldes
@@ -662,10 +743,17 @@ export const rapportRouter = router({
           );
           return {
           id: r.id,
+          // B127 (Fakturagrunnlag «Poster»): jobben (prosjektkortet) og ansatt-id-en grupperer posten.
+          kortId: r.kortId,
+          ansattId: s.userId,
+          // Runde 65: reise under terskel (ført som arbeidstid). «Hver registrering for seg» slår den sammen
+          // med arbeidstiden når «Reise» er slått av i malen.
+          arbeidReiseRetning: r.arbeidReiseRetning ?? null,
           dato: iso(s.dato),
           ansatt: ansatt(s.userId),
           ansattnr: ansattnummerMap.get(s.userId) ?? null,
           prosjekt: prosjektNavn(r.projectId, r.erReise),
+          ...prosjektNumre(r.projectId),
           byggeplass: effektivByggeplass(s, r),
           underprosjekt: underprosjektNavn(r.externalCostObjectId),
           lonnsart: r.lonnsart?.navn ?? "(ukjent)",
@@ -693,6 +781,8 @@ export const rapportRouter = router({
           // raden er attestert; en sedel kan stå "sent" mens enkeltrader er
           // returnert. null → "pending" (Prisma-default).
           radstatus: r.attestertStatus ?? "pending",
+          // Ordre 11.12: sedelens status, så rapporten skiller «Sendt»/«Utkast» fra attestert.
+          seddelstatus: s.status,
           // Nøsting: maskin-rader ført med DENNE (eksporterbare) timeraden.
           maskiner: s.maskiner
             .filter((m) => m.sheetTimerId === r.id)
@@ -707,6 +797,7 @@ export const rapportRouter = router({
               mengde: m.mengde === null ? null : Number(m.mengde),
               enhet: m.enhet,
               radstatus: m.attestertStatus ?? "pending",
+              seddelstatus: s.status,
               utleieEnhet: utleieEnhetMap.get(m.vehicleId) ?? null,
             })),
           };
@@ -719,10 +810,13 @@ export const rapportRouter = router({
         m: (typeof sedler)[number]["maskiner"][number],
       ) => ({
         id: m.id,
+        kortId: m.kortId,
+        ansattId: s.userId,
         dato: iso(s.dato),
         ansatt: ansatt(s.userId),
         ansattnr: ansattnummerMap.get(s.userId) ?? null,
         prosjekt: prosjektNavn(m.projectId),
+        ...prosjektNumre(m.projectId),
         byggeplass: effektivByggeplass(s, m),
         underprosjekt: underprosjektNavn(m.externalCostObjectId),
         navn: utstyrMap.get(m.vehicleId) ?? m.vehicleId,
@@ -730,6 +824,7 @@ export const rapportRouter = router({
         mengde: m.mengde === null ? null : Number(m.mengde),
         enhet: m.enhet,
         radstatus: m.attestertStatus ?? "pending",
+        seddelstatus: s.status,
         // Løse maskiner står på egen linje uansett enhet — men KildeMaskin-typen
         // krever feltet, så vi bærer den ekte verdien (aldri brukt til folding her).
         utleieEnhet: utleieEnhetMap.get(m.vehicleId) ?? null,
@@ -764,10 +859,13 @@ export const rapportRouter = router({
       const tillegg = sedler.flatMap((s) =>
         s.tillegg.map((r) => ({
           id: r.id,
+          kortId: r.kortId,
+          ansattId: s.userId,
           dato: iso(s.dato),
           ansatt: ansatt(s.userId),
           ansattnr: ansattnummerMap.get(s.userId) ?? null,
           prosjekt: prosjektNavn(r.projectId),
+          ...prosjektNumre(r.projectId),
           byggeplass: effektivByggeplass(s, r),
           underprosjekt: underprosjektNavn(r.externalCostObjectId),
           ...(r.projectId === null
@@ -778,6 +876,7 @@ export const rapportRouter = router({
           kommentar: r.kommentar,
           // T.3 rad-status (som timerader).
           radstatus: r.attestertStatus ?? "pending",
+          seddelstatus: s.status,
         })),
       );
 
@@ -787,12 +886,15 @@ export const rapportRouter = router({
         .flatMap((s) =>
           s.utlegg.map((r) => ({
             id: r.id,
+            kortId: r.kortId,
+            ansattId: s.userId,
             dato: iso(s.dato),
             ansatt: ansatt(s.userId),
             ansattnr: ansattnummerMap.get(s.userId) ?? null,
             // RETUR 4 R9: utlegg uten prosjekt står alltid på en reise uten prosjekt (server +
             // CHECK) — linjen heter «Uten prosjekt», aldri «Fravær», og arver ikke sedelens byggeplass.
             prosjekt: prosjektNavn(r.projectId, r.projectId === null),
+            ...prosjektNumre(r.projectId),
             byggeplass: r.projectId === null ? null : effektivByggeplass(s, r),
             underprosjekt: underprosjektNavn(r.externalCostObjectId),
             kategori: r.expenseCategory?.navn ?? "(ukjent)",
@@ -841,6 +943,54 @@ export const rapportRouter = router({
         mottaker: z.enum(["intern", "ekstern"]).optional(),
         gruppering: z.enum(["ingen", "ansatt", "prosjekt"]).optional(),
         orientering: z.enum(["auto", "staaende", "liggende"]).optional(),
+        // B127/B128 (configVersion 5): fakturagrunnlagets oppsett og visningen av ansatt. Gjelder mottaker
+        // «ekstern»; utelatt oppsett = «poster». `fakturaTekster` er de oversatte strengene for postene.
+        oppsett: z.enum(FAKTURA_OPPSETT).optional(),
+        ansattVisning: z.enum(["navn", "nummer"]).optional(),
+        fakturaTekster: z
+          .object({
+            dokumentTittel: z.string(), periode: z.string(), prosjekt: z.string(), alle: z.string(),
+            detteFaktureres: z.string(), jobber: z.string(), kategori: z.string(), mengde: z.string(),
+            katLonnsart: z.string(), katMaskin: z.string(), katTillegg: z.string(), katUtlegg: z.string(),
+            enhetTimer: z.string(), enhetKr: z.string(), kolDato: z.string(), kolAnsatt: z.string(),
+            kolUnderprosjekt: z.string(), kolAktivitetMaskin: z.string(), kolFraTil: z.string(),
+            kolMaskintimer: z.string(), kolUtlegg: z.string(), kolBeskrivelse: z.string(), sum: z.string(),
+            arbeider: z.string(),
+          })
+          .optional(),
+        // Del (b) (Kenneth 2026-12-11 «Ja til begge»): intern mottaker får Detaljer som Poster. Oversatte
+        // overskrifter pr. kolonne-id og maler med {navn}/{status}/{timer}. Utelatt (eldre klient) → Detaljer.
+        posterTekster: z
+          .object({
+            overskrifter: z.record(z.string(), z.string()),
+            /** Runde 65: avsnittets overskrift i PDF-en (oppsettets navn). Utelatt (eldre klient) → «Detaljer». */
+            avsnitt: z.string().optional(),
+            subtotal: z.string(),
+            totalsum: z.string(),
+            herav: z.string(),
+            statusBlandet: z.string(),
+          })
+          .optional(),
+        // Oppsett «Linjer» (C, ordre 2026-12-12): tekstene api trenger for å bygge linjene (ingen server-i18n).
+        // `celleTekster` er kartet `detaljCelleVerdi` oversettes med (`detaljCelleNokler` i shared).
+        linjerTekster: z
+          .object({
+            overskrifter: z.record(z.string(), z.string()),
+            celleTekster: z.record(z.string(), z.string()),
+            /** Runde 65: avsnittets overskrift i PDF-en (oppsettets navn). Utelatt (eldre klient) → «Detaljer». */
+            avsnitt: z.string().optional(),
+            sumKategori: z.string(),
+            kategori: z.string(),
+            mengde: z.string(),
+            katLonnsart: z.string(),
+            katMaskin: z.string(),
+            katTillegg: z.string(),
+            katUtlegg: z.string(),
+            enhetTimer: z.string(),
+            enhetKr: z.string(),
+            arbeider: z.string(),
+          })
+          .optional(),
         // Rå topptekst-linjer med flettefelt {firma}/{periode}/{prosjekt} — flettes
         // server-side fra rapportfilteret (én sannhet). Tom/utelatt → standard firmatopp.
         topptekstLinjer: z.array(z.string()).optional(),
@@ -849,7 +999,10 @@ export const rapportRouter = router({
         kolonner: z
           .array(
             z.enum([
-              "dato", "ansatt", "ansattnr", "prosjekt", "byggeplass", "underprosjekt",
+              "dato", "ansatt", "ansattnr", "prosjekt",
+              // RETUR 2: de tre valgfrie nummerkolonnene (speiler PROSJEKTNUMMER_KOLONNER).
+              "prosjektnummer", "eksterntProsjektnr", "sitedocNr",
+              "byggeplass", "underprosjekt",
               "type", "betegnelse",
               // LAG 2 D2 — speiler TIMER_KOL_KEYS (@sitedoc/shared). PDF ignorerer
               // reise-nøkler den ikke rendrer; enumet må godta hele kol-settet så
@@ -878,7 +1031,9 @@ export const rapportRouter = router({
         til: input.til,
         prosjektId: input.prosjektId,
         ansattId: input.ansattId,
-        taMedUattesterte: input.taMedUattesterte,
+        // Ordre 11.12 (Kenneth: «ja, bare attesterte til kunden»): mottaker ekstern får bare
+        // attesterte rader, uansett krysset. Intern følger krysset.
+        taMedUattesterte: input.mottaker === "ekstern" ? false : input.taMedUattesterte,
       };
       const caller = rapportRouter.createCaller(ctx);
       const aggregat = await caller.firmaPeriodeRapport({ ...filtre, kunEksporterbare: true });
@@ -914,6 +1069,9 @@ export const rapportRouter = router({
           ansatt: r.ansatt,
           ansattnr: r.ansattnr,
           prosjekt: r.prosjekt,
+          internProsjektnr: r.internProsjektnr,
+          eksternProsjektnr: r.eksternProsjektnr,
+          sitedocNr: r.sitedocNr,
           byggeplass: r.byggeplass,
           underprosjekt: r.underprosjekt,
           betegnelse: r.betegnelse,
@@ -953,23 +1111,135 @@ export const rapportRouter = router({
         .map((l) => l.replace(/\{firma\}|\{periode\}|\{prosjekt\}/g, (m) => flettefelt[m] ?? m))
         .filter((l) => l.trim().length > 0);
 
+      // B127 A «Poster»: fakturagrunnlaget (mottaker ekstern) er én post pr. ansatt, dag og jobb.
+      // Full eksport og Lønnsgrunnlag (intern) går videre til dagens rader under.
+      const stil0 = "font-family:Arial,Helvetica,sans-serif;font-size:7px;color:#6b7280";
+      if (brukerFakturaPoster({ mottaker, oppsett: input.oppsett }) && input.fakturaTekster) {
+        const g = byggFakturaPoster(detalj, { radTyper: valgteRadTyper });
+        const html = byggFakturagrunnlagHtml(
+          {
+            firmanavn: input.firmanavn,
+            fra: input.fra,
+            til: input.til,
+            prosjektFilter,
+            topptekstLinjer,
+            ansattSomNummer: input.ansattVisning === "nummer",
+            lonnsarter: g.lonnsarter,
+            tillegg: g.tillegg,
+            harUtlegg: g.harUtlegg,
+            harMaskin: g.harMaskin,
+            detteFaktureres: g.detteFaktureres,
+            prosjekter: g.prosjekter,
+            totalt: g.totalt,
+          },
+          input.fakturaTekster,
+        );
+        const header = `<div style="width:100%;box-sizing:border-box;padding:0 16mm;${stil0};text-align:right">${esc(input.firmanavn)} · ${esc(input.fra)}–${esc(input.til)}</div>`;
+        const footer = `<div style="width:100%;box-sizing:border-box;padding:0 16mm;${stil0};display:flex;justify-content:space-between"><span>${esc(input.footerGenerert)}</span><span>${esc(input.footerSide)} <span class="pageNumber"></span> ${esc(input.footerAv)} <span class="totalPages"></span></span></div>`;
+        // Postene har mange tallkolonner: liggende med mindre malen sier stående.
+        const { pdf } = await renderPdfViaContainer(html, header, footer, orientering !== "staaende");
+        return { tomtUtvalg: false as const, pdf: pdf.toString("base64"), filnavn: input.filnavn };
+      }
+
+      // Del (b): intern mottaker får Detaljer som Poster — samme tabell som skjermen og Excel-arket «Poster».
+      // Oppsett «Linjer» (C, ordre 2026-12-12): begge mottakere får linjene — samme tabell som skjermen og
+      // Excel-arket «Linjer»/«Fakturagrunnlag» (`byggLinjerTabell`).
+      let poster: TimerRapportPoster | undefined;
+      const pt = input.posterTekster;
+      const lt = brukerLinjer({ oppsett: input.oppsett }) ? input.linjerTekster : undefined;
+      const sumTekst = (navn: string | null) => (navn ? pt!.subtotal.replace("{navn}", navn) : pt!.totalsum);
+      const ansattSomNummer = mottaker === "ekstern" && input.ansattVisning === "nummer";
+      let tabell: PosterTabell | undefined;
+      let kategoriSum: TimerRapportPoster["kategoriSum"];
+      if (pt && lt) {
+        const lin = byggLinjerTabell(detalj, {
+          radTyper: valgteRadTyper,
+          mottaker,
+          gruppering,
+          valgteKolonner: input.kolonner,
+          t: oversettFraKart(lt.celleTekster),
+          ansattTekst: ansattSomNummer ? (_navn, nr) => lt.arbeider.replace("{n}", String(nr)) : undefined,
+          sumTekst,
+        });
+        tabell = lin;
+        const katNavn = { lonnsart: lt.katLonnsart, maskin: lt.katMaskin, tillegg: lt.katTillegg, utlegg: lt.katUtlegg };
+        const rader = kategoriSumRader(lin.kategoriSum).map((k) => ({
+          kategori: katNavn[k.kategori],
+          navn: k.navn,
+          verdi:
+            k.enhet === "timer"
+              ? `${tallICelle("timer", k.verdi, "nb")} ${lt.enhetTimer}`
+              : k.enhet === "kr"
+                ? `${tallICelle("belop", k.verdi, "nb")} ${lt.enhetKr}`
+                : tallICelle("antall", k.verdi, "nb"),
+        }));
+        if (rader.length > 0) kategoriSum = { overskrift: lt.sumKategori, kolKategori: lt.kategori, kolMengde: lt.mengde, rader };
+      } else if (mottaker === "intern" && pt) {
+        tabell = internPosterTabell(detalj, {
+          radTyper: valgteRadTyper,
+          gruppering,
+          valgteKolonner: input.kolonner,
+          sumTekst,
+        });
+      }
+      if (tabell && pt) {
+        const medStatus = mottaker === "intern" && filtre.taMedUattesterte === true;
+        const etikett = (s: string) => input.tekster.statusEtiketter[s] ?? s;
+        poster = {
+          kategoriSum,
+          avsnitt: lt ? lt.avsnitt : pt.avsnitt,
+          kolonner: tabell.kolonner.map((k) => ({
+            overskrift:
+              k.art === "lonnsart" || k.art === "tillegg"
+                ? k.navn
+                : k.art === "linje"
+                  ? (lt?.overskrifter[k.kol] ?? k.kol)
+                  : (pt.overskrifter[k.id] ?? k.id),
+            num: erPosterTall(k),
+          })),
+          aktivitetKolonne: tabell.kolonner.findIndex((k) => k.id === "aktivitetMaskin"),
+          statusOverskrift: medStatus ? input.tekster.kolStatus : undefined,
+          rader: tabell.rader.map((r) => {
+            if (r.art === "gruppe") return r;
+            const celler = r.celler.map((c, i) => posterCelleTekst(tabell!.kolonner[i]!, c, "nb"));
+            if (r.art === "post") {
+              const navn = etikett(r.status);
+              return { art: r.art, celler, sistIPost: r.sistIPost, status: medStatus ? (erBlandetStatus(r) ? pt.statusBlandet.replace("{status}", navn) : navn) : undefined };
+            }
+            if (r.art === "under") {
+              return { art: r.art, celler, sistIPost: r.sistIPost, status: medStatus && r.egetMerke ? etikett(r.status) : undefined };
+            }
+            const herav = medStatus && r.ikkeAttestertTimer > 0 ? pt.herav.replace("{timer}", tallICelle("timer", r.ikkeAttestertTimer, "nb")) : undefined;
+            return { art: r.art, celler, herav };
+          }),
+        };
+      }
+
+      const arbeiderNr =
+        lt && ansattSomNummer
+          ? new Map(byggFakturaPoster(detalj, { radTyper: valgteRadTyper }).prosjekter.flatMap((x) => x.poster).map((p) => [p.ansattNavn, p.ansattNummer]))
+          : null;
       const data: TimerRapportData = {
+        poster,
         firmanavn: input.firmanavn,
         fra: input.fra,
         til: input.til,
         prosjektFilter,
         ansattFilter,
         mottaker,
-        valgteKolonner: input.kolonner,
+        // Ordre 11.12: med «Ta med uattesterte» og mottaker intern står «Status» i Detaljer.
+        valgteKolonner: input.kolonner && input.kolonner.length > 0 ? medMaskintimerIntern(kolonnerMedStatus(input.kolonner, mottaker, filtre.taMedUattesterte === true), mottaker) : input.kolonner,
         // Bredde-vekt pr. kolonne (flateparitet): PDF importerer bevisst ikke
         // @sitedoc/shared, så den delte bredde-intensjonen sendes inn som data.
         // ORDRE (36): sendes ordrett — vekt 0 = kort kolonne (nowrap), ellers tekst.
         kolBredder: TIMER_KOL_BREDDE,
         topptekstLinjer,
         ansatte: aggregat.ansatte.map((a) => ({
-          navn: a.navn ?? a.email,
+          // B128 med «Linjer»: kunden ser «Arbeider n» også i sammendraget, ikke navnet.
+          navn: arbeiderNr ? lt!.arbeider.replace("{n}", String(arbeiderNr.get(a.navn ?? a.email) ?? "")) : (a.navn ?? a.email),
           ansattnr: a.ansattnummer,
           totalTimer: a.totalTimer,
+          maskintimer: a.maskintimer,
           antallSedler: a.antallSedler,
           sistRegistrert: a.sistRegistrert
             ? a.sistRegistrert.toISOString().slice(0, 10)

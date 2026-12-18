@@ -28,6 +28,8 @@ export type TimerRapportAnsatt = {
   navn: string;
   ansattnr: string | null;
   totalTimer: number;
+  /** Vedtak 2026-12-11: maskintimer vises alltid internt (også 0,00). */
+  maskintimer?: number;
   antallSedler: number;
   sistRegistrert: string | null; // YYYY-MM-DD eller null
   kladd: number;
@@ -54,6 +56,10 @@ export type TimerRapportDetaljRad = {
   ansatt: string;
   ansattnr: string | null;
   prosjekt: string;
+  /** RETUR 2 (fix/prosjektnr-uten-sd): prosjektets tre numre — valgfrie kolonner, bare når malen velger dem. */
+  internProsjektnr?: string | null;
+  eksternProsjektnr?: string | null;
+  sitedocNr?: string | null;
   /** B8: effektiv byggeplass + underprosjekt (navn). Valgfritt = bakoverkompatibelt. */
   byggeplass?: string | null;
   underprosjekt?: string | null;
@@ -96,6 +102,32 @@ export type TimerRapportGruppe = {
  *  begge tabeller (Detaljer OG Sammendrag) — regel, ikke avhuking (designlås 1). */
 export type TimerRapportMottaker = "intern" | "ekstern";
 
+/**
+ * Del (b) (Kenneth 2026-12-11 «Ja til begge»): Detaljer som Poster for intern mottaker. Tabellen bygges av
+ * api med @sitedoc/shared `internPosterTabell` (samme som skjermen og Excel-arket «Poster») og kommer hit
+ * ferdig formatert; pakken bare rendrer. `status` er merketeksten («Sendt +») når «Ta med uattesterte» er på.
+ */
+export type TimerRapportPoster = {
+  kolonner: Array<{ overskrift: string; num: boolean }>;
+  /** Kolonnen «Aktivitet / maskin» (indeks): underlinjens maskinnavn rykkes inn der. */
+  aktivitetKolonne: number;
+  /** Overskriften til statuskolonnen (først) når krysset er på; utelatt = ingen statuskolonne. */
+  statusOverskrift?: string;
+  rader: Array<
+    | { art: "gruppe"; navn: string }
+    | { art: "post" | "under" | "sum" | "total"; celler: string[]; status?: string; sistIPost?: boolean; herav?: string }
+  >;
+  /** Runde 65: avsnittets overskrift (oppsettets navn). Utelatt → «Detaljer» (`TimerRapportTekster.detaljer`). */
+  avsnitt?: string;
+  /** Oppsett «Linjer» (C, ordre 2026-12-12): «Sum pr. kategori» under tabellen, ferdig formatert av api. */
+  kategoriSum?: {
+    overskrift: string;
+    kolKategori: string;
+    kolMengde: string;
+    rader: Array<{ kategori: string; navn: string; verdi: string }>;
+  };
+};
+
 export type TimerRapportData = {
   firmanavn: string;
   fra: string;
@@ -107,6 +139,8 @@ export type TimerRapportData = {
   grupper: TimerRapportGruppe[];
   /** Fase 4: hvem dokumentet går til (ekstern skjuler status). */
   mottaker: TimerRapportMottaker;
+  /** Del (b): satt → avsnittet «Detaljer» er Poster (erstatter `grupper`-tabellen). */
+  poster?: TimerRapportPoster;
   /** configVersion 3: malens valgte kolonner + rekkefølge (kanoniske nøkler, som
    *  @sitedoc/shared `TimerKolKey`). Satt → ordrett brukervalg (ingen drop-tom);
    *  tom/utelatt → dagens dynamiske sett (tomme kolonner droppes). Ekstern-regelen
@@ -148,6 +182,10 @@ export type TimerRapportTekster = {
   kolDato: string;
   kolByggeplass: string;
   kolUnderprosjekt: string;
+  /** RETUR 2: overskriftene for de tre nummerkolonnene. Valgfrie = bakoverkompatibelt. */
+  kolInterntProsjektnr?: string;
+  kolEksterntProsjektnr?: string;
+  kolSitedocNr?: string;
   kolType: string;
   kolBetegnelse: string;
   kolAktivitet: string;
@@ -199,6 +237,8 @@ body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: #111827; fon
 .meta span { margin-right: 16px; }
 .meta b { color: #111827; }
 h2 { font-size: 12px; color: #26327e; margin: 18px 0 6px; border-bottom: 1px solid #e5e7eb; padding-bottom: 3px; }
+.kategorisum { max-width: 110mm; margin-top: 12px; page-break-inside: avoid; }
+.kategorisum h3 { font-size: 10.5px; color: #26327e; margin: 0 0 4px; }
 table { width: 100%; border-collapse: collapse; }
 /* ORDRE (36) — Detaljer med delte kolonnebredder (auto-layout): korte kolonner
    (.kort: dato, kode, tall) brytes aldri og får innholdets bredde; tekstkolonnene
@@ -221,6 +261,11 @@ tr { break-inside: avoid; }
 /* Fase 4: gruppe-overskrift + subtotal i Detaljer. */
 .grp td { background: #eef1f8; font-weight: 700; color: #26327e; font-size: 9px; padding: 5px; border-top: 1px solid #c7d0ea; }
 .sub td { font-weight: 600; border-top: 1px solid #d1d5db; background: #fafbfe; }
+/* Del (b): Poster — underlinjen (maskin) uten dato, strek under hver post. */
+.under td { color: #4b5563; }
+.under td.akt { padding-left: 16px; }
+.postslutt td { border-bottom: 1px solid #9ca3af; }
+.herav { font-weight: 400; font-size: 8px; color: #4b5563; }
 `;
 
 /* ------------------------------------------------------------------ */
@@ -245,6 +290,7 @@ function sammendragTabell(d: TimerRapportData, t: TimerRapportTekster): string {
       <td>${esc(a.navn)}</td>
       ${ekstern ? "" : `<td>${esc(a.ansattnr ?? "")}</td>`}
       <td class="num">${tall(a.totalTimer)}</td>
+      ${ekstern ? "" : `<td class="num">${tall(a.maskintimer ?? 0)}</td>`}
       <td class="num">${a.antallSedler}</td>
       <td>${esc(a.sistRegistrert ?? "")}</td>
       ${ekstern ? "" : `<td class="num">${a.kladd}</td><td class="num">${a.sent}</td><td class="num">${a.attestert}</td>`}
@@ -253,12 +299,16 @@ function sammendragTabell(d: TimerRapportData, t: TimerRapportTekster): string {
     .join("");
   const sumTimer = d.ansatte.reduce((s, a) => s + a.totalTimer, 0);
   const sumSedler = d.ansatte.reduce((s, a) => s + a.antallSedler, 0);
+  // Vedtak 2026-12-11: intern får «Maskintimer» etter Total timer, også 0,00. Kunden uendret.
+  const sumMaskin = d.ansatte.reduce((s, a) => s + (a.maskintimer ?? 0), 0);
+  const maskinHead = ekstern ? [] : [t.kolMaskintimer];
+  const sumMaskinCelle = ekstern ? "" : `<td class="num">${tall(sumMaskin)}</td>`;
   const sumNrCelle = ekstern ? "" : "<td></td>";
   const sumStatusCeller = ekstern ? "" : "<td></td><td></td><td></td>";
   return `<table>
-    <thead>${th(t.ansatt, ...nrHead, t.kolTotalTimer, t.kolSedler, t.kolSistRegistrert, ...statusHead)}</thead>
+    <thead>${th(t.ansatt, ...nrHead, t.kolTotalTimer, ...maskinHead, t.kolSedler, t.kolSistRegistrert, ...statusHead)}</thead>
     <tbody>${rader}
-      <tr class="sum"><td>${esc(t.sum)}</td>${sumNrCelle}<td class="num">${tall(sumTimer)}</td><td class="num">${sumSedler}</td><td></td>${sumStatusCeller}</tr>
+      <tr class="sum"><td>${esc(t.sum)}</td>${sumNrCelle}<td class="num">${tall(sumTimer)}</td>${sumMaskinCelle}<td class="num">${sumSedler}</td><td></td>${sumStatusCeller}</tr>
     </tbody>
   </table>`;
 }
@@ -284,6 +334,8 @@ type KolDef = {
    *  hvilken subtotal-størrelse gruppens subtotal-rad henter (fase 4). */
   felt?: keyof TimerRapportSubtotal;
   sum?: (rader: TimerRapportDetaljRad[]) => number;
+  /** RETUR 2: kolonnen vises bare når malen har valgt den — aldri i det dynamiske standardsettet. */
+  kunValgt?: boolean;
 };
 
 function typeEtikett(r: TimerRapportDetaljRad, t: TimerRapportTekster): string {
@@ -345,6 +397,23 @@ function kolonner(t: TimerRapportTekster, mottaker: TimerRapportMottaker): KolDe
       ? []
       : [{ id: "ansattnr", header: t.kolAnsattnr, num: false, alltid: true, tilstede: () => true, celle: (r: TimerRapportDetaljRad) => esc(r.ansattnr ?? "") } as KolDef]),
     { id: "prosjekt", header: t.prosjekt, num: false, alltid: true, tilstede: () => true, celle: (r) => esc(r.prosjekt) },
+    // RETUR 2 (Kenneth 2026-12-10: «kan vi gjøre det valgfritt å vise prosjektnummer, eksternt/internt sd-»):
+    // de tre numrene er av som standard og vises bare når malen har valgt dem.
+    {
+      id: "prosjektnummer", header: t.kolInterntProsjektnr ?? "", num: false, alltid: false, kunValgt: true,
+      tilstede: (rader) => rader.some((r) => harTekst(r.internProsjektnr ?? null)),
+      celle: (r) => esc(r.internProsjektnr ?? ""),
+    },
+    {
+      id: "eksterntProsjektnr", header: t.kolEksterntProsjektnr ?? "", num: false, alltid: false, kunValgt: true,
+      tilstede: (rader) => rader.some((r) => harTekst(r.eksternProsjektnr ?? null)),
+      celle: (r) => esc(r.eksternProsjektnr ?? ""),
+    },
+    {
+      id: "sitedocNr", header: t.kolSitedocNr ?? "", num: false, alltid: false, kunValgt: true,
+      tilstede: (rader) => rader.some((r) => harTekst(r.sitedocNr ?? null)),
+      celle: (r) => esc(r.sitedocNr ?? ""),
+    },
     // B8 (tillegg-utlegg-prosjektkort-spec § 6): sted-dimensjonen, kun når radene bærer den.
     {
       id: "byggeplass", header: t.kolByggeplass, num: false, alltid: false,
@@ -380,7 +449,8 @@ function kolonner(t: TimerRapportTekster, mottaker: TimerRapportMottaker): KolDe
       sum: (rader) => rader.reduce((s, r) => s + (r.timer ?? 0), 0),
     },
     {
-      id: "maskintimer", header: t.kolMaskintimer, num: true, alltid: false, felt: "maskintimer",
+      // Vedtak 2026-12-11: maskintimer står alltid for intern mottaker (også 0,00); kunden uendret.
+      id: "maskintimer", header: t.kolMaskintimer, num: true, alltid: mottaker !== "ekstern", felt: "maskintimer",
       tilstede: (rader) => rader.some((r) => harTall(r.maskintimer)),
       celle: (r) => tallEllerTom(r.maskintimer),
       sum: (rader) => rader.reduce((s, r) => s + (r.maskintimer ?? 0), 0),
@@ -461,8 +531,11 @@ function detaljerTabell(d: TimerRapportData, t: TimerRapportTekster): string {
   // skjermens regel (`kolonnerMedInnhold`): tekst null/"" · tall kun null (0 er verdi).
   // `alltid`-kolonner har `tilstede: () => true`, så de måles på cellens innhold
   // (fanger tomt ansattnr). Er alle valgte tomme: vis valget som før.
+  // Vedtak 2026-12-11: TILLEGG (36) gjelder ikke maskintimer for intern mottaker — kolonnen står med 0,00.
   const harVerdi = (k: KolDef): boolean =>
-    k.alltid ? alleRader.some((r) => k.celle(r, t) !== "") : k.tilstede(alleRader);
+    k.id === "maskintimer" && d.mottaker !== "ekstern"
+      ? true
+      : k.alltid ? alleRader.some((r) => k.celle(r, t) !== "") : k.tilstede(alleRader);
   const valgteKols =
     valgt && valgt.length > 0
       ? valgt.map((id) => alle.find((k) => k.id === id)).filter((k): k is KolDef => k !== undefined)
@@ -472,7 +545,7 @@ function detaljerTabell(d: TimerRapportData, t: TimerRapportTekster): string {
     ? valgteMedVerdi.length > 0
       ? valgteMedVerdi
       : valgteKols
-    : alle.filter((k) => k.alltid || k.tilstede(alleRader));
+    : alle.filter((k) => !k.kunValgt && (k.alltid || k.tilstede(alleRader)));
 
 
   // Kolonnebredder (flateparitet, ORDRE (36)): delt bredde-intensjon fra
@@ -546,6 +619,46 @@ function detaljerTabell(d: TimerRapportData, t: TimerRapportTekster): string {
 }
 
 /* ------------------------------------------------------------------ */
+/*  Del (b): Detaljer som Poster                                       */
+/* ------------------------------------------------------------------ */
+
+function posterTabell(p: TimerRapportPoster, t: TimerRapportTekster): string {
+  const harLinjer = p.rader.some((r) => r.art === "post");
+  if (!harLinjer) return `<p class="tom">${esc(t.ingenData)}</p>`;
+  const medStatus = p.statusOverskrift !== undefined;
+  const bredde = p.kolonner.length + (medStatus ? 1 : 0);
+  const head = `<tr>${medStatus ? `<th>${esc(p.statusOverskrift ?? "")}</th>` : ""}${p.kolonner
+    .map((k) => `<th${k.num ? ' class="num"' : ""}>${esc(k.overskrift)}</th>`)
+    .join("")}</tr>`;
+  const body = p.rader
+    .map((r) => {
+      if (r.art === "gruppe") return `<tr class="grp"><td colspan="${bredde}">${esc(r.navn)}</td></tr>`;
+      const klasse =
+        r.art === "sum" ? "sub" : r.art === "total" ? "sum" : [r.art === "under" ? "under" : "", r.sistIPost ? "postslutt" : ""].filter(Boolean).join(" ");
+      const statusCelle = medStatus ? `<td>${esc(r.status ?? "")}</td>` : "";
+      const celler = r.celler
+        .map((c, i) => {
+          const k = p.kolonner[i];
+          const herav = i === 0 && r.herav ? `<div class="herav">${esc(r.herav)}</div>` : "";
+          const kl = [k?.num ? "num" : "", r.art === "under" && i === p.aktivitetKolonne ? "akt" : ""].filter(Boolean).join(" ");
+          return `<td${kl ? ` class="${kl}"` : ""}>${esc(c)}${herav}</td>`;
+        })
+        .join("");
+      return `<tr${klasse ? ` class="${klasse}"` : ""}>${statusCelle}${celler}</tr>`;
+    })
+    .join("");
+  return `<table><thead>${head}</thead><tbody>${body}</tbody></table>${p.kategoriSum ? kategoriSumTabell(p.kategoriSum) : ""}`;
+}
+
+/** «Sum pr. kategori» (oppsett «Linjer»): kategori, navn, mengde. */
+function kategoriSumTabell(k: NonNullable<TimerRapportPoster["kategoriSum"]>): string {
+  const rader = k.rader
+    .map((r) => `<tr><td>${esc(r.kategori)}</td><td>${esc(r.navn)}</td><td class="num">${esc(r.verdi)}</td></tr>`)
+    .join("");
+  return `<div class="kategorisum"><h3>${esc(k.overskrift)}</h3><table><thead><tr><th>${esc(k.kolKategori)}</th><th></th><th class="num">${esc(k.kolMengde)}</th></tr></thead><tbody>${rader}</tbody></table></div>`;
+}
+
+/* ------------------------------------------------------------------ */
 /*  Dokument                                                          */
 /* ------------------------------------------------------------------ */
 
@@ -580,8 +693,8 @@ export function byggTimerRapportHtml(
     <h2>${esc(t.sammendrag)}</h2>
     ${sammendragTabell(d, t)}
 
-    <h2>${esc(t.detaljer)}</h2>
-    ${detaljerTabell(d, t)}
+    <h2>${esc(d.poster?.avsnitt ?? t.detaljer)}</h2>
+    ${d.poster ? posterTabell(d.poster, t) : detaljerTabell(d, t)}
   </div>
 </body></html>`;
 }

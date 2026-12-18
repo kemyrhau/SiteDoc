@@ -28,6 +28,72 @@ Legenda: 🔴 ikke startet · 🟡 delvis · ⏸️ parkert · ❓ trenger avkla
 måle den mot kode først.** ⚠️ **Det gjelder også — særlig — når posten støtter konklusjonen du
 allerede har.**
 
+## 🟢 PROADM — IMPORT AV PROSJEKTER OG UNDERPROSJEKTER (Kenneth 2026-12-10, ikke bestilt)
+
+> **Kenneth 2026-12-10, ordrett:** *«Spørs om det kunne vært en ide å benytte proadm prosjektnummer og prosjektnavn i import av endringer, jeg mistenker dette kan bli en del av api vi må tilrettelegge»* · *«Kanskje vi må lage en tabell som benyttes dersom et firma benytter proadm, slik at vi lager et valg i firmainstillinger?»* · *«Kunden vil aldri benytte SD- nummeret- det er et nummer i db for sitedoc. Kunden kommer til å opprette sitt prosjektnavn basert på nummer og navn i proadm.»* · på spørsmålet om å bestille og legge i BACKLOG: *«Ja til begge»*.
+
+**Retning (Kenneth):** når ProAdm er aktivt under Integrasjoner, styrer ProAdm prosjektnummer og prosjektnavn. Uten ProAdm legges prosjekter inn for hånd som i dag. Utredes før koding: hvilket API ProAdm tilbyr.
+
+**Finnes i dag (målt 2026-12-10):**
+- `OrganizationIntegration` (`packages/db/prisma/schema.prisma`): `type` «proadm», `url`, `apiKey` (kryptert), `config`, `aktiv`, unik pr. firma og type. Firma → Innstillinger → Integrasjoner: `apps/web/src/app/dashbord/firma/innstillinger/integrasjoner/page.tsx`, router `apps/api/src/routes/firma-integrasjon.ts`.
+- `ExternalCostObject` med `proAdmId`, `proAdmIdAtImport` og `kilde` «proadm_import» | «manuell» | «felt_opprettet», unik på `[organizationId, proAdmId]`.
+- `Project.internalProjectNumber` og `externalProjectNumber`; `Project.projectNumber` er SD-nummeret (`SD-YYYYMMDD-XXXX`, `packages/shared/src/utils/index.ts`). I timer-attestering og -rapport er de tre numrene valgfrie kolonner, av som standard (Internt prosjektnr, Eksternt prosjektnr, SiteDoc-nr; Kenneth 2026-12-10: «kan vi gjøre det valgfritt å vise prosjektnummer, eksternt/internt sd-», «det holder med prosjektnavnet», «som en instilling pr bruker»; 🟡 `fix/prosjektnr-uten-sd`).
+- Integrasjonsnøkkelen kan ikke lagres uten `SITEDOC_INTEGRATION_KEY`: `packages/db/src/encryption.ts` (`hentMasterKey`) kaster ved kall (egen post i denne fila, søk `encryption.ts:23`).
+
+**Mangler:**
+- Import av prosjekter og underprosjekter fra ProAdm.
+- ProAdm-referanse og kilde på `Project` (som `proAdmId`/`kilde` på `ExternalCostObject`).
+- Regler for hva som skjer når et prosjekt endres eller avsluttes i ProAdm.
+- Hvem som eier prosjektnavn og prosjektnummer når ProAdm er aktivt (Kenneths retning: ProAdm).
+
+### 🔵 Forslag, ikke vedtatt: integrasjons-API SiteDoc ↔ ProAdm
+
+> **Kenneth 2026-12-10, ordrett:** *«Jeg likte api forslaget du laget til proadm. Det var veldig bra»* · *«legg API-forslaget inn i BACKLOG under ProAdm-punktet»*.
+
+Kilde: orkestrators Claude Doc «SiteDoc ↔ ProAdm: skisse av integrasjons-API» (privat, bare Kenneth kan åpne den: https://claude.ai/artifact/2MQFX2MHcs9G9BZvZGeUN5). Sammendraget under står på egne ben. Ingenting av dette er bygget. At ProAdm ikke har REST-API, er forslagets premiss og er ikke bekreftet av ProAdm.
+
+**Grunnprinsipper:**
+- ProAdm har ikke noe REST-API. SiteDoc tilbyr endepunktene, og ProAdm kaller dem.
+- ProAdm eier prosjekter og underprosjekter. SiteDoc eier feltdataene.
+- Bare attestert tid går til lønn.
+- Postene kobles på ProAdms nøkler: prosjektnummer, underprosjekt-ID, ansattnummer og lønnsartkode.
+- Firmaene er isolert fra hverandre.
+
+**Hva som utveksles:**
+- Inn fra ProAdm: prosjekter, underprosjekter, og valgfritt ansatte og lønnsarter.
+- Ut til ProAdm: timer, maskintimer, mannskap, tillegg, utlegg (med kvitteringslenke), samt sjekklister, oppgaver og HMS (status og PDF-lenke).
+
+**Teknisk:**
+- REST/JSON over HTTPS på `/integrasjon/v1/`.
+- API-nøkkel pr. firma under Firma → Innstillinger → Integrasjoner. Nøkkelen kan roteres. OAuth 2.0 client credentials er et alternativ.
+- Henting med `endretEtter`/`cursor` i sider på 500.
+- Stabil `id` + `versjon` pr. post. Slettede poster kommer med `status: "slettet"`.
+- Idempotent PUT på ProAdms nøkler.
+- `POST /kvittering` markerer poster som overført. Rettede poster kommer igjen med samme ID.
+- Webhook er valgfritt og kommer senere.
+- Filalternativ som første steg: CSV eller XML.
+
+**Endepunkter:**
+- `PUT /prosjekter/{nr}` · `PUT /prosjekter/{nr}/underprosjekter/{id}` · `PUT /ansatte/{nr}`
+- `GET /timer` · `GET /maskintimer` · `GET /mannskap` · `GET /tillegg` · `GET /utlegg` · `GET /dokumenter`
+- `POST /kvittering`
+
+**Sikkerhet:**
+- Nøkkelen lagres kryptert. Krypteringsnøkkelen mangler i dag (`SITEDOC_INTEGRATION_KEY`, egen post i denne fila, søk `encryption.ts:23`).
+- Kall-logg pr. firma.
+- Databehandleravtale mellom firma, SiteDoc og ProAdm.
+- Kvitteringer og bilder via tidsbegrensede lenker.
+
+**Foreslått rekkefølge:** 1. Prosjekter inn. 2. Attesterte timer ut. 3. Maskin, tillegg og utlegg. 4. Mannskap. 5. Sjekklister, oppgaver og HMS.
+
+**Spørsmål til ProAdm:**
+- Kan ProAdm kalle et API, eller leser de bare filer?
+- Hvilke nøkler bruker de?
+- Hvilke felt kreves i lønn?
+- Hvordan behandles en timerad som er rettet etter innlesing?
+- Kan ProAdm sende prosjekter til SiteDoc?
+- Skal maskin, tillegg og utlegg sendes som egne poster eller som linjer?
+
 ## 🟢 TIMER — TIMELISTE TIL KUNDEN: REISE UNDER TERSKEL KAN FORSTYRRE (Kenneth 2026-12-08, ikke bestilt)
 
 > **Kenneth 2026-12-08, ordrett** (svar «nei» på firmavalg om egen «Reise»-linje eller sammenslått med arbeidstiden): *«ok, vi kan vente. men det kan forstyrre timelisten som sendes til kunden. men slik vi har det nå er ikke feil.»*

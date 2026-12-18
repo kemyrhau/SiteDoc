@@ -405,10 +405,11 @@ describe("RU3 — oppdaterTimerRad: brukeren bestemmer ved lagring", () => {
 describe("RU4 — attestering (b): den som attesterer sedelen, pluss firma-admin", () => {
   it("prosjektlederen på sedelens prosjekt attesterer reisen uten prosjekt (firmavalget av)", async () => {
     const sid = await nySedel("sent");
-    await arbeid(sid, P1);
+    const a = await arbeid(sid, P1);
     const r = await reiseUtenProsjekt(sid);
     expect((await dag(LEDER).hentForAttestering({ id: sid })).fravaerKanAttesteres).toBe(true);
-    await dag(LEDER).attesterRader({ radIder: { timerIder: [r] } });
+    // B118: dagsvakten krever hele dagen — lederen har også rett til arbeidsraden på P1.
+    await dag(LEDER).attesterRader({ radIder: { timerIder: [a, r] } });
     expect((await rad(r))?.attestertStatus).toBe("attestert");
   });
   it("negativkontroll: fravær på samme slags sedel følger F1 — prosjektlederen avvises", async () => {
@@ -731,13 +732,14 @@ describe("RETUR 6 punkt 3 (alternativ A) — egen ✓ for «Ingen»-tillegget p�
 
   it("🔴 prosjektlederen får retten for tillegget, ikke for fraværet — detalj og firmaliste sier det samme, og serveren godtar tillegget", async () => {
     const sid = await nySedel("sent");
-    await arbeid(sid, P1);
+    const a = await arbeid(sid, P1);
     await fravaer(sid);
     const t = await ingenTillegg(sid);
     const detalj = (await dag(LEDER).hentForAttestering({ id: sid })) as unknown as MedRett;
     expect(detalj).toMatchObject({ fravaerKanAttesteres: false, tilleggUtenProsjektKanAttesteres: true });
     expect(await iFirmalista(LEDER, sid)).toMatchObject({ fravaerKanAttesteres: false, tilleggUtenProsjektKanAttesteres: true });
-    await dag(LEDER).attesterRader({ radIder: { tilleggIder: [t] } });
+    // B118: dagsvakten krever hele dagen — arbeidsraden på P1 er også lederens (fraværet er ikke).
+    await dag(LEDER).attesterRader({ radIder: { timerIder: [a], tilleggIder: [t] } });
     expect((await prismaTimer.sheetTillegg.findUnique({ where: { id: t } }))?.attestertStatus).toBe("attestert");
   });
 });

@@ -70,9 +70,10 @@ vi.mock("@/components/SignertBilde", () => ({
   SignertBilde: ({ url, alt }: { url: string; alt?: string }) => <img data-url={url} alt={alt} />,
 }));
 
-import { TIMER_TABELL_KOL_KEYS } from "@sitedoc/shared";
+import { TIMER_TABELL_KOL, TIMER_TABELL_KOL_KEYS } from "@sitedoc/shared";
 import { AttesteringTabell } from "@/components/attestering/AttesteringTabell";
 import { byggAttesteringModell, filtrerModell, jobbStatus, AVVIK_FILTER, type AttDeps, type AttSedel, type AttTimer } from "@/components/attestering/attestering-tabell";
+import { DagKort } from "@/components/attestering/Ukeoversikt";
 import { statusTekst } from "@/components/attestering/StatusIkon";
 
 const deps: AttDeps = {
@@ -146,44 +147,45 @@ vi.stubGlobal("localStorage", {
 beforeEach(() => { h.kall.length = 0; h.velger.props = null; h.data["timer.lonnsart.list"] = [{ id: "l1", navn: "Ordinær", satsEnhet: null }]; lager.clear(); localStorage.setItem(VIS_LINJER, "false"); h.bruker.id = "u-leder"; });
 afterEach(cleanup);
 
-describe("T43 — «Attester utvalget»", () => {
-  it("sender de synlige ventende linjene i ett kall; linjer med sperre står og meldingen teller dem", () => {
-    const { getByRole, getByText } = vis([
+describe("T43 / B118 — «Attester valgte dager»", () => {
+  it("🔴 sender de valgbare dagene i ett kall (attesterDager); en dag med sperre kan ikke velges", () => {
+    const { getByRole } = vis([
       sedel({ id: "s1", timer: [timer("t1"), timer("t2", { attestertStatus: "attestert" })] }),
       sedel({ id: "sperret", dato: "2026-11-17", timer: [timer("t3")] }),
     ]);
-    fireEvent.click(getByRole("button", { name: /attesterUtvalget/ }));
-    const k = kallTil("attesterRader");
-    expect(k).toHaveLength(1);
-    expect(k[0]!.input).toEqual({ radIder: { timerIder: ["t1"], maskinIder: [], tilleggIder: [] } });
-    expect(getByText(/timer\.attestering\.tabell\.stoende\{"count":1\}/)).toBeTruthy();
-  });
-
-  it("w10a (B30 A): avkryssede jobber er utvalget; knappen teller jobber", () => {
-    const { container, getByRole } = vis([toProsjekter()]);
-    expect(getByRole("button", { name: /attesterUtvalget/ }).textContent).toContain('{"antall":2}');
-    const jobb = Array.from(container.querySelectorAll('[data-rad="jobb"]')) as HTMLElement[];
-    fireEvent.click(within(jobb[1]!).getByRole("checkbox", { name: "timer.attestering.tabell.velgJobb" }));
-    const knapp = getByRole("button", { name: /attesterUtvalget/ });
+    const knapp = getByRole("button", { name: /attesterValgteDager/ });
     expect(knapp.textContent).toContain('{"antall":1}');
     fireEvent.click(knapp);
-    expect(kallTil("attesterRader")[0]!.input).toEqual({ radIder: { timerIder: ["t2"], maskinIder: [], tilleggIder: [] } });
+    const k = kallTil("attesterDager");
+    expect(k).toHaveLength(1);
+    expect(k[0]!.input).toEqual({ sheetIds: ["s1"] });
+    expect(kallTil("attesterRader")).toHaveLength(0);
   });
 
-  it("w10a: kryss på dagsraden velger alle jobbene på dagen", () => {
+  it("🔴 kryss på én dag: bare den dagen sendes; knappen teller dager", () => {
     const { container, getByRole } = vis([toProsjekter(), sedel({ id: "s2", dato: "2026-11-17", timer: [timer("t9")] })]);
-    fireEvent.click(within(dagsrad(container, 0)).getByRole("checkbox", { name: "timer.attestering.tabell.velgDagen" }));
-    const jobb = Array.from(container.querySelectorAll('[data-rad="jobb"]')) as HTMLElement[];
-    for (const j of jobb) expect((within(j).getByRole("checkbox") as HTMLInputElement).checked).toBe(true);
-    fireEvent.click(getByRole("button", { name: /attesterUtvalget/ }));
-    expect(kallTil("attesterRader")[0]!.input).toEqual({ radIder: { timerIder: ["t1", "t2"], maskinIder: [], tilleggIder: [] } });
+    expect(getByRole("button", { name: /attesterValgteDager/ }).textContent).toContain('{"antall":2}');
+    fireEvent.click(within(dagsrad(container, 1)).getByRole("checkbox", { name: "timer.attestering.tabell.velgDagen" }));
+    const knapp = getByRole("button", { name: /attesterValgteDager/ });
+    expect(knapp.textContent).toContain('{"antall":1}');
+    fireEvent.click(knapp);
+    expect(kallTil("attesterDager")[0]!.input).toEqual({ sheetIds: ["s2"] });
   });
 
-  it("i attestert-fanen finnes ingen ✓ og ingen «Attester utvalget»", () => {
+  it("🔴 jobbradene har verken kryss eller ✓ — dagen attesteres samlet", () => {
+    const { container } = vis([toProsjekter()]);
+    for (const j of Array.from(container.querySelectorAll('[data-rad="jobb"]')) as HTMLElement[]) {
+      expect(within(j).queryByRole("checkbox")).toBeNull();
+      expect(within(j).queryByRole("button", { name: "timer.attestering.tabell.attesterKort" })).toBeNull();
+    }
+    expect(within(dagsrad(container)).getByRole("checkbox", { name: "timer.attestering.tabell.velgDagen" })).toBeTruthy();
+  });
+
+  it("i attestert-fanen finnes ingen ✓ og ingen «Attester valgte dager»", () => {
     const { queryAllByRole, queryByRole } = vis([sedel({ timer: [timer("t1", { attestertStatus: "attestert" })] })], true);
     expect(queryAllByRole("button", { name: "timer.attestering.attester" })).toHaveLength(0);
     expect(queryAllByRole("button", { name: "timer.attestering.tabell.attesterKort" })).toHaveLength(0);
-    expect(queryByRole("button", { name: /attesterUtvalget|attesterDagen/ })).toBeNull();
+    expect(queryByRole("button", { name: /attesterValgteDager|attesterUtvalget|attesterDagen/ })).toBeNull();
   });
 });
 
@@ -353,7 +355,7 @@ describe("T60/T73 (w10a) — faste kanter; avkrysning og knapper på de blå rad
     expect(hoyre.style.right).toBe("0px");
     expect(within(hoyre).queryAllByRole("button")).toHaveLength(0);
     const d = dagsrad(container);
-    expect(within(d).getByRole("checkbox", { name: "timer.attestering.tabell.velgJobb" })).toBeTruthy();
+    expect(within(d).getByRole("checkbox", { name: "timer.attestering.tabell.velgDagen" })).toBeTruthy();
     // Avkrysningen åpner ikke kortet.
     fireEvent.click(within(d).getByRole("checkbox"));
     expect(container.querySelector("[data-registrering]")).toBeNull();
@@ -459,7 +461,7 @@ describe("R10 — rader uten prosjekt attesteres av lønnsansvarlig", () => {
     const { container, getByRole, getByText } = visMed([medUtenProsjekt("lonnsansvarlig")], { prosjektKontekst: new Set(["pA"]) });
     expect(container.querySelector('[data-testid="attesteres-av-lonnsansvarlig"]')).not.toBeNull();
     fireEvent.click(getByRole("button", { name: /attesterDineProsjekter/ }));
-    expect(kallTil("attesterRader")[0]!.input).toEqual({ radIder: { timerIder: ["t1"], maskinIder: [], tilleggIder: [] } });
+    expect(kallTil("attesterDager")[0]!.input).toEqual({ sheetIds: ["s1"] });
     expect(getByText(/staarIgjenLonnsansvarlig/)).toBeTruthy();
   });
 
@@ -477,7 +479,7 @@ describe("R10 — rader uten prosjekt attesteres av lønnsansvarlig", () => {
 });
 
 describe("T30/R13 — prosjektlederen er låst til sine prosjekter", () => {
-  it("🔴 mengde: linjene på pA og pB kan velges, pC står nedtonet; dagens Attester tar pA og pB", () => {
+  it("🔴 mengde: pA og pB er hans, pC står nedtonet; dagens Attester sender dagen (serveren tar pA og pB)", () => {
     const { container, getByRole } = visMed([treProsjekter()], { prosjektKontekst: new Set(["pA", "pB"]) });
     expect(linje(container, "s1:timer:t2").className).not.toMatch(/opacity-50/);
     const annen = linje(container, "s1:timer:t3");
@@ -485,42 +487,43 @@ describe("T30/R13 — prosjektlederen er låst til sine prosjekter", () => {
     expect(within(annen).queryByRole("checkbox")).toBeNull();
     fireEvent.click(getByRole("button", { name: /attesterDineProsjekter/ }));
     expect(kallTil("attester")).toHaveLength(0);
-    expect(kallTil("attesterRader")[0]!.input).toEqual({ radIder: { timerIder: ["t1", "t2"], maskinIder: [], tilleggIder: [] } });
+    expect(kallTil("attesterDager")[0]!.input).toEqual({ sheetIds: ["s1"] });
   });
 
-  it("linja på et annet prosjekt står nedtonet uten avkrysning og handlinger; utvalget tar bare prosjektets linjer", () => {
+  it("linja på et annet prosjekt står nedtonet uten avkrysning og handlinger; dagen kan velges", () => {
     const { container, getByRole } = visMed([toProsjekter()], { prosjektKontekst: new Set(["pA"]) });
     const annen = linje(container, "s1:timer:t2");
     expect(annen.className).toMatch(/opacity-50/);
     expect(within(annen).queryByRole("checkbox")).toBeNull();
     expect(within(annen).queryAllByRole("button")).toHaveLength(0);
-    const jobb = Array.from(container.querySelectorAll('[data-rad="jobb"]')) as HTMLElement[];
-    expect(within(jobb[0]!).getByRole("checkbox")).toBeTruthy();
-    expect(within(jobb[1]!).queryByRole("checkbox")).toBeNull();
-    fireEvent.click(getByRole("button", { name: /attesterUtvalget/ }));
-    expect(kallTil("attesterRader")[0]!.input).toEqual({ radIder: { timerIder: ["t1"], maskinIder: [], tilleggIder: [] } });
+    expect(within(dagsrad(container)).getByRole("checkbox", { name: "timer.attestering.tabell.velgDagen" })).toBeTruthy();
+    fireEvent.click(getByRole("button", { name: /attesterValgteDager/ }));
+    expect(kallTil("attesterDager")[0]!.input).toEqual({ sheetIds: ["s1"] });
   });
 
-  it("dagsumraden attesterer prosjektets del — aldri hele sedelen", () => {
+  it("dagsumraden attesterer prosjektets del via attesterDager — aldri hele-sedel-kallet", () => {
     const { getByRole, queryByRole } = visMed([toProsjekter()], { prosjektKontekst: new Set(["pA"]) });
     expect(queryByRole("button", { name: /attesterDagen/ })).toBeNull();
     fireEvent.click(getByRole("button", { name: /attesterDineProsjekter/ }));
     expect(kallTil("attester")).toHaveLength(0);
-    expect(kallTil("attesterRader")[0]!.input).toEqual({ radIder: { timerIder: ["t1"], maskinIder: [], tilleggIder: [] } });
+    expect(kallTil("attesterDager")[0]!.input).toEqual({ sheetIds: ["s1"] });
   });
 
-  it("negativkontroll: uten kontekst (firmaet) kan begge linjene velges", () => {
+  it("negativkontroll: uten kontekst (firmaet) er ingen linje nedtonet, og dagen kan velges", () => {
     const { container } = visMed([toProsjekter()]);
     expect(linje(container, "s1:timer:t2").className).not.toMatch(/opacity-50/);
-    for (const j of Array.from(container.querySelectorAll('[data-rad="jobb"]')) as HTMLElement[]) expect(within(j).getByRole("checkbox")).toBeTruthy();
+    expect(within(dagsrad(container)).getByRole("checkbox", { name: "timer.attestering.tabell.velgDagen" })).toBeTruthy();
   });
 });
 
 describe("R12 — «Etter prosjekt» og «Etter ansatt» er grupperinger av samme rader", () => {
   it("«Etter prosjekt» har én grupperad pr. prosjekt med prosjektets sum, og ingen dagsumrad (T28)", () => {
-    const { getByText, queryByText, container } = visMed([toProsjekter()], { gruppering: "prosjekt" });
-    expect(getByText("1001 Prosjekt A")).toBeTruthy();
-    expect(getByText("SD-2 Prosjekt B")).toBeTruthy();
+    const { getAllByText, queryByText, container } = visMed([toProsjekter()], { gruppering: "prosjekt" });
+    // RETUR 2 (Kenneth 2026-12-10: «det holder med prosjektnavnet»): gruppeoverskriften er bare navnet.
+    expect(getAllByText("Prosjekt A").length).toBeGreaterThan(0);
+    expect(queryByText("1001 Prosjekt A")).toBeNull();
+    expect(getAllByText("Prosjekt B").length).toBeGreaterThan(0);
+    expect(container.textContent).not.toContain("SD-2");
     expect(queryByText(/timer\.attestering\.tabell\.dagsum/)).toBeNull();
     expect(linje(container, "s1:timer:t1")).toBeTruthy();
     expect(linje(container, "s1:timer:t2")).toBeTruthy();
@@ -922,7 +925,7 @@ describe("w5b — dagsvisningen, alternativ A", () => {
     expect(l.textContent).toContain("7,50");
   });
 
-  it("to jobber: én dagsrad, så hver jobb med egen jobbrad, egen kantfarge og egne knapper", () => {
+  it("to jobber: én dagsrad, så hver jobb med egen jobbrad og egen kantfarge; ✓ bare på dagen (B118)", () => {
     const { container } = vis([toProsjekter()]);
     const [dag] = dagsrader(container);
     const jobb = jobbrader(container);
@@ -937,10 +940,11 @@ describe("w5b — dagsvisningen, alternativ A", () => {
     expect(jobb[1]!.textContent).toContain("Prosjekt B");
     expect(jobb[1]!.textContent).not.toContain("SD-2");
     for (const j of jobb) {
-      expect(within(j).getByRole("button", { name: "timer.attestering.tabell.attesterKort" })).toBeTruthy();
+      expect(within(j).queryByRole("button", { name: "timer.attestering.tabell.attesterKort" })).toBeNull();
       // R33-L del B: retur gjelder hele dagen — ↩ står på dagsraden, ikke på jobbraden.
       expect(within(j).queryByRole("button", { name: "timer.attestering.returnerDag" })).toBeNull();
     }
+    expect(within(dag!).getByRole("button", { name: "timer.attestering.tabell.attesterDagen" })).toBeTruthy();
     // Rekkefølgen: dagsrad, jobb A, linja på A, jobb B, linja på B.
     const rekke = Array.from(container.querySelectorAll("[data-rad], [data-linje]")).map((e) => e.getAttribute("data-rad") ?? e.getAttribute("data-linje"));
     expect(rekke).toEqual(["dag", "jobb", "s1:timer:t1", "jobb", "s1:timer:t2"]);
@@ -1010,7 +1014,9 @@ describe("w5b — dagsvisningen, alternativ A", () => {
       expect(b.textContent).toContain("16.11.");
       expect(b.textContent).toContain("Kari Nordmann");
       expect(b.textContent).not.toMatch(/antallJobber/);
-      expect(within(b).getByRole("button", { name: "timer.attestering.tabell.attesterKort" })).toBeTruthy();
+      // B118: blokken har ingen ✓ pr. jobb; krysset velger dagen blokken hører til.
+      expect(within(b).queryByRole("button", { name: "timer.attestering.tabell.attesterKort" })).toBeNull();
+      expect(within(b).getByRole("checkbox", { name: "timer.attestering.tabell.velgDagen" })).toBeTruthy();
     }
     expect(container.querySelectorAll("[data-blokk-slutt]")).toHaveLength(2);
   });
@@ -1053,10 +1059,10 @@ describe("w7 (B15) — egne timer: synlige, merket, uten handlinger", () => {
     expect(getAllByRole("button", { name: "timer.attestering.tabell.attesterDagen" })).toHaveLength(1);
   });
 
-  it("«Attester utvalget» hopper over egen sedel", () => {
+  it("«Attester valgte dager» hopper over egen sedel", () => {
     const { getByRole } = visMed([egen(), andres()]);
-    fireEvent.click(getByRole("button", { name: /attesterUtvalget/ }));
-    expect(kallTil("attesterRader")[0]!.input).toEqual({ radIder: { timerIder: ["a1"], maskinIder: [], tilleggIder: [] } });
+    fireEvent.click(getByRole("button", { name: /attesterValgteDager/ }));
+    expect((kallTil("attesterDager")[0]!.input as { sheetIds: string[] }).sheetIds).toEqual([andres().id]);
   });
 
   it("attestert-fanen: ingen «Gjenåpne dagen» og ingen ↺ på egen sedel", () => {
@@ -1244,14 +1250,14 @@ describe("w10a (A8) — kvitteringen står også i kortet under «Utlegg»", () 
   });
 });
 
-describe("w10a (A10) — reiseblokken får avkrysning og ✓ ↩ som en jobbrad", () => {
-  it("reisen og jobben har hver sin rad med kryss, ✓ og ↩; reisekortet viser «—» i del 3", () => {
+describe("w10a (A10) — reiseblokken er en egen jobbrad", () => {
+  it("reisen og jobben har hver sin rad, uten kryss og ✓ (B118: dagen attesteres samlet); reisekortet viser «—» i del 3", () => {
     const { container } = vis([sedel({ timer: [timer("r1", { erReise: true, kortId: null, fraTid: "06:30", tilTid: "07:00", timer: "0.5", pauseMin: 0 }), timer("t1")] })]);
     const jobb = Array.from(container.querySelectorAll('[data-rad="jobb"]')) as HTMLElement[];
     expect(jobb).toHaveLength(2);
     for (const j of jobb) {
-      expect(within(j).getByRole("checkbox", { name: "timer.attestering.tabell.velgJobb" })).toBeTruthy();
-      expect(within(j).getByRole("button", { name: "timer.attestering.tabell.attesterKort" })).toBeTruthy();
+      expect(within(j).queryByRole("checkbox")).toBeNull();
+      expect(within(j).queryByRole("button", { name: "timer.attestering.tabell.attesterKort" })).toBeNull();
       // R33-L del B: retur gjelder hele dagen — ↩ står på dagsraden, ikke på jobbraden.
       expect(within(j).queryByRole("button", { name: "timer.attestering.returnerDag" })).toBeNull();
     }
@@ -1294,7 +1300,7 @@ describe("w12 (§ 4.11 C) — reiselinja i jobben, del 8 «Reise» og «Føres p
     expect(l.textContent).toContain("timer.attestering.tabell.type.reise");
   });
 
-  it("✓ på jobbraden sender reisens id sammen med jobbens; jobbraden viser arbeidstimer og reisen i Reise (O13)", () => {
+  it("jobbraden viser arbeidstimer og reisen i Reise (O13); dagens ✓ sender dagen (B118)", () => {
     const { container } = vis([sedel({ timer: [reise(), timer("t1"), timer("t2", { kortId: "kB", fraTid: "15:00", tilTid: "16:00", timer: "1", pauseMin: 0 })] })]);
     const [jobbA] = Array.from(container.querySelectorAll('[data-rad="jobb"]')) as HTMLElement[];
     // O13 (pkt 3): den grå «reise X t» er gått ut; reisen står i Reise-kolonnen.
@@ -1302,9 +1308,8 @@ describe("w12 (§ 4.11 C) — reiselinja i jobben, del 8 «Reise» og «Føres p
     expect(jobbA!.querySelector('[data-tall="reise"]')!.textContent).toBe("1,00");
     expect(jobbA!.textContent).toContain("7,50");
     expect(jobbA!.textContent).not.toContain("8,50");
-    fireEvent.click(within(jobbA!).getByRole("button", { name: "timer.attestering.tabell.attesterKort" }));
-    const ider = (kallTil("attesterRader")[0]!.input as { radIder: { timerIder: string[] } }).radIder.timerIder;
-    expect([...ider].sort()).toEqual(["r1", "t1"]);
+    fireEvent.click(within(dagsrad(container)).getByRole("button", { name: "timer.attestering.tabell.attesterDagen" }));
+    expect(kallTil("attesterDager")[0]!.input).toEqual({ sheetIds: ["s1"] });
   });
 
   it("del 1–7 er uendret av reisen; del 8 viser reisen", () => {
@@ -1404,7 +1409,7 @@ describe("w15f — reiselinja i del 8 og «Rett reisen»", () => {
     const { container } = visMed([sedel({ timer: [timer("t1"), reise()] })]);
     const p = aapne(container);
     const d8 = del8(p);
-    expect(d8.querySelector("[data-reise-tekst]")!.textContent).toBe("06:25–07:00 · Ordinær · 1001 Prosjekt A · A sør · timer.prosjektkort.utenUnderprosjekt");
+    expect(d8.querySelector("[data-reise-tekst]")!.textContent).toBe("06:25–07:00 · Ordinær · Prosjekt A · A sør · timer.prosjektkort.utenUnderprosjekt"); // RETUR 2: bare navnet
     expect(d8.querySelectorAll("input, select")).toHaveLength(0);
     expect(d8.querySelector("[data-fores-paa]")).toBeNull();
     expect(penn(p)).toBeTruthy();
@@ -1890,7 +1895,10 @@ describe("O13 — attesteringen etter vedtaksfila § Dagsvisningen pkt 2 og 3", 
       medOppsett(["dato", "ansatt", "prosjektnummer", "underprosjekt", "timer", "betegnelse", "fraTil"]);
       const { container } = vis([sedel()]);
       const dag = dagsrad(container);
-      expect((dag.querySelector("[data-navnefelt]") as HTMLElement).style.gridColumn).toBe("span 2");
+      // RETUR 2 (Kenneth 2026-12-10: «kan vi gjøre det valgfritt å vise prosjektnummer, eksternt/internt sd-»): Internt prosjektnr står utenfor feltet med
+      // jobbens nummer; feltet dekker bare Underprosjekt.
+      expect((dag.querySelector("[data-navnefelt]") as HTMLElement).style.gridColumn).toBe("span 1");
+      expect(celle(dag, "prosjektnummer")!.textContent).toBe("1001");
       const lf = dag.querySelector("[data-lonnsartfelt]") as HTMLElement;
       expect(lf.style.gridColumn).toBe("span 2");
       expect(lf.textContent).toBe("Ordinær 7,50");
@@ -1917,7 +1925,8 @@ describe("O13 — attesteringen etter vedtaksfila § Dagsvisningen pkt 2 og 3", 
       medOppsett(["dato", "ansatt", "prosjektnummer", "underprosjekt", "betegnelse", "fraTil", "timer"]);
       const en = vis([sedel({ id: "sperret", dagsnorm: 7.5, timer: [timer("t1", { timer: "8" })] })]);
       const dag = dagsrad(en.container);
-      expect((dag.querySelector("[data-navnefelt]") as HTMLElement).style.gridColumn).toBe("span 2");
+      // RETUR 2: Internt prosjektnr står utenfor feltet (nummeret), feltet dekker Underprosjekt.
+      expect((dag.querySelector("[data-navnefelt]") as HTMLElement).style.gridColumn).toBe("span 1");
       expect(dag.querySelector("[data-prosjektnavn]")!.textContent).toBe("Prosjekt A");
       // A1: Betegnelse og Fra–til er lønnsartfeltet; avviket står etter lønnsartmerkene.
       const b = dag.querySelector("[data-lonnsartfelt]") as HTMLElement;
@@ -1925,10 +1934,10 @@ describe("O13 — attesteringen etter vedtaksfila § Dagsvisningen pkt 2 og 3", 
       expect(b.textContent).toContain("Fravær over dagsnorm");
       expect(b.textContent).toContain('normMerke{"avvik":"+0,50"}');
       cleanup();
-      // Flere jobber: Betegnelse er cella rett etter feltet (span 2 over Pr.nr. og Underprosjekt).
+      // Flere jobber: Betegnelse er cella rett etter feltet (RETUR 2: span 1 over Underprosjekt).
       const etterFeltet = (rad: HTMLElement) => {
         const felt = rad.querySelector("[data-navnefelt]") as HTMLElement;
-        expect(felt.style.gridColumn).toBe("span 2");
+        expect(felt.style.gridColumn).toBe("span 1");
         return felt.nextElementSibling as HTMLElement;
       };
       const to = vis([{ ...toProsjekter(), id: "sperret" }]);
@@ -1950,14 +1959,36 @@ describe("O13 — attesteringen etter vedtaksfila § Dagsvisningen pkt 2 og 3", 
       expect(celle(dag, "betegnelse")!.textContent).toContain("Fravær over dagsnorm");
     });
 
-    it("A2: Prosjekt bærer navnefeltet; Byggeplass og Pr.nr. utenfor feltet står tomme i dagsrad og jobbrad", () => {
+    it("A2: Prosjekt bærer navnefeltet; Byggeplass står tom i dagsrad og jobbrad; Internt prosjektnr viser jobbens nummer (RETUR 2)", () => {
       medOppsett(["dato", "ansatt", "prosjekt", "byggeplass", "prosjektnummer", "betegnelse", "timer"]);
       const { container } = vis([toProsjekter()]);
-      for (const rad of [dagsrad(container), ...Array.from(container.querySelectorAll<HTMLElement>('[data-rad="jobb"]'))]) {
+      const jobber = Array.from(container.querySelectorAll<HTMLElement>('[data-rad="jobb"]'));
+      for (const rad of [dagsrad(container), ...jobber]) {
         expect(celle(rad, "prosjekt")!.hasAttribute("data-navnefelt")).toBe(true);
         expect(celle(rad, "byggeplass")?.textContent ?? "").toBe("");
-        expect(celle(rad, "prosjektnummer")?.textContent ?? "").toBe("");
       }
+      // RETUR 2 (Kenneth 2026-12-10: «kan vi gjøre det valgfritt å vise prosjektnummer, eksternt/internt sd-»): dagsraden med to jobber står tom; jobbradene
+      // viser sitt interne nummer (Prosjekt B har ikke noe).
+      expect(celle(dagsrad(container), "prosjektnummer")?.textContent ?? "").toBe("");
+      expect(jobber.map((j) => celle(j, "prosjektnummer")?.textContent ?? "")).toEqual(["1001", ""]);
+    });
+
+    // RETUR 3 M13 (Kenneth 2026-12-10: «kan vi gjøre det valgfritt å vise prosjektnummer, eksternt/internt sd-»):
+    // hver av de tre cellene i oversiktsraden viser sitt eget felt — ikke et annet nummer.
+    it("RETUR 3 M13: Internt prosjektnr, Eksternt prosjektnr og SiteDoc-nr viser hvert sitt felt i dagsrad og jobbrad", () => {
+      medOppsett(["dato", "ansatt", "prosjekt", "prosjektnummer", "eksterntProsjektnr", "sitedocNr", "betegnelse", "timer"]);
+      const PA = { ...P, externalProjectNumber: "BH-9" };
+      const QB = { id: "pB", name: "Prosjekt B", internalProjectNumber: "2002", externalProjectNumber: "BH-8", projectNumber: "SD-2" };
+      const en = vis([sedel({ timer: [timer("t1", { project: PA })] })]);
+      const dag = dagsrad(en.container);
+      expect(["prosjektnummer", "eksterntProsjektnr", "sitedocNr"].map((k) => celle(dag, k)?.textContent)).toEqual(["1001", "BH-9", "SD-1"]);
+      cleanup();
+      const to = vis([sedel({ timer: [timer("t1", { project: PA }), timer("t2", { projectId: "pB", project: QB, kortId: "kB" })] })]);
+      const jobber = Array.from(to.container.querySelectorAll<HTMLElement>('[data-rad="jobb"]'));
+      expect(jobber.map((j) => ["prosjektnummer", "eksterntProsjektnr", "sitedocNr"].map((k) => celle(j, k)?.textContent))).toEqual([
+        ["1001", "BH-9", "SD-1"],
+        ["2002", "BH-8", "SD-2"],
+      ]);
     });
   });
 
@@ -2107,6 +2138,48 @@ describe("O15 — «Del opp» og attesteringen etter Kenneths test på 722d394b"
     expect(merke).toBeTruthy();
     expect(merke.textContent).toBe("timer.attestering.tabell.type.reise·Ordinær");
     expect(linje(container, "s1:timer:t2").querySelector("[data-tall]")).toBeNull();
+  });
+
+  // Ordre 2026-12-18 pkt 4 (Kenneth: «bør også disse linjer si at det er reise»): hover på merket i
+  // tabellen og merket + hover i registreringen. Firmaets terskel, siden raden ikke bærer den.
+  const UNDER = 'timer.attestering.registrering.reiseArbeid.underTerskel{"terskel":"timer.reiseTerskel.min{\\"min\\":45}","art":"Ordinær"}';
+  it("reise ført som arbeidstid: hover «Reise under terskel (45 min) — betales som Ordinær …» i tabellen", () => {
+    h.data["organisasjon.hentArbeidstidDefaults"] = { reiseTerskelEnhet: "minutter", reiseTerskelMin: 45 };
+    try {
+      const { container } = vis([sedel({ timer: [timer("t1"), timer("t2", ARBEID_REISE)] })]);
+      fireEvent.click(dagsrad(container));
+      expect((linje(container, "s1:timer:t2").querySelector("[data-reise-arbeid]") as HTMLElement).title).toBe(UNDER);
+    } finally {
+      delete h.data["organisasjon.hentArbeidstidDefaults"];
+    }
+  });
+
+  it("registreringen: lønnsartlinja har «Reise · Ordinær» med hoveren; vanlig linje uten merke", () => {
+    h.data["organisasjon.hentArbeidstidDefaults"] = { reiseTerskelEnhet: "minutter", reiseTerskelMin: 45 };
+    try {
+      const { container } = vis([sedel({ timer: [timer("t1"), timer("t2", ARBEID_REISE)] })]);
+      fireEvent.click(dagsrad(container));
+      const panel = container.querySelector("[data-registrering]") as HTMLElement;
+      const reise = panel.querySelector('[data-timelinje="s1:timer:t2"] [data-reise-arbeid]') as HTMLElement;
+      expect(reise.textContent).toBe("timer.attestering.tabell.type.reise·Ordinær");
+      expect(reise.title).toBe(UNDER);
+      expect(panel.querySelector('[data-timelinje="s1:timer:t1"] [data-reise-arbeid]')).toBeNull();
+    } finally {
+      delete h.data["organisasjon.hentArbeidstidDefaults"];
+    }
+  });
+
+  it("over firmaets minutter-terskel eller km-terskel: «Reise ført som arbeidstid — betales som Ordinær …»", () => {
+    for (const oppsett of [{ reiseTerskelEnhet: "minutter", reiseTerskelMin: 20 }, { reiseTerskelEnhet: "km", reiseTerskelMin: 45 }]) {
+      h.data["organisasjon.hentArbeidstidDefaults"] = oppsett;
+      const { container, unmount } = vis([sedel({ timer: [timer("t1"), timer("t2", ARBEID_REISE)] })]);
+      fireEvent.click(dagsrad(container));
+      expect((linje(container, "s1:timer:t2").querySelector("[data-reise-arbeid]") as HTMLElement).title).toBe(
+        'timer.attestering.registrering.reiseArbeid.somArbeid{"art":"Ordinær"}',
+      );
+      unmount();
+    }
+    delete h.data["organisasjon.hentArbeidstidDefaults"];
   });
 
   it("pkt 5 — kort med bare reise telles for seg: «2 jobber · 1 reise»; uten reise uendret", () => {
@@ -2745,6 +2818,24 @@ describe("K3 (Kenneth 2026-11-30, alternativ B) — statusikon pr. jobb, prikker
     expect(status(sedel({ timer: [timer("t1", { attestertStatus: "returnert" })] }), "kA")).toEqual({ type: "ikkeAttestert", returnert: true });
   });
 
+  it("🔴 B118 (S3): attestert jobb viser merket «✓ Attestert · navn dd.mm»; ventende jobb har intet merke", () => {
+    const s = sedel({
+      timer: [
+        timer("t1"),
+        timer("t2", { projectId: "pB", project: Q, kortId: "kB", attestertStatus: "attestert", attestertAvNavn: "Kari A.", attestertAvDeg: false, attestertVed: "2026-11-30T13:02:00.000Z" } as Partial<AttTimer>),
+      ],
+    });
+    const { container } = visMed([s], { prosjektKontekst: kontekst });
+    const merker = container.querySelectorAll('[data-testid="attestert-merke"]');
+    expect(merker).toHaveLength(1);
+    expect(merker[0]!.textContent).toBe('timer.attestering.status.merke{"navn":"Kari A.","dato":"30.11"}');
+  });
+  it("🔴 B118 (S3): egen attestering står med eget navn (sesjonen)", () => {
+    const s = sedel({ id: "laast", attestertVisning: true, timer: [timer("t1", { attestertStatus: "attestert", attestertAvDeg: true, attestertVed: "2026-12-04T09:00:00.000Z" } as Partial<AttTimer>)] } as Partial<AttSedel>);
+    const { container } = visMed([s]);
+    expect(container.querySelector('[data-testid="attestert-merke"]')!.textContent).toBe('timer.attestering.status.merke{"navn":"Kari Leder","dato":"04.12"}');
+  });
+
   it("🔴 jobbraden: ikonet bærer hvem/når i hoveren, og trykk viser samme tekst", () => {
     const s = sedel({
       timer: [
@@ -3082,5 +3173,105 @@ describe("R33-L — en returnert dag har ingen gjenåpning (serveren avviser den
   it("negativkontroll: sendt dag har fortsatt ↺ på den attesterte jobben", () => {
     const { getAllByRole } = visMed([paaRetting("sent")]);
     expect(getAllByRole("button", { name: "timer.attestering.tabell.gjenaapneKort" }).length).toBeGreaterThan(0);
+  });
+});
+
+/**
+ * RETUR 2 fix/prosjektnr-uten-sd (Kenneth 2026-12-10: «kan vi gjøre det valgfritt å vise prosjektnummer,
+ * eksternt/internt sd-», «det holder med prosjektnavnet», «som en instilling pr bruker»). Tre valgfrie
+ * kolonner i «Velg parameter»: Internt prosjektnr (nøkkelen `prosjektnummer`), Eksternt prosjektnr og
+ * SiteDoc-nr. Av som standard; valget lagres pr. bruker i `tabelloppsett` som andre kolonner.
+ */
+describe("RETUR 2 — prosjektnumrene er valgfrie kolonner i attesteringen", () => {
+  const hode = (c: HTMLElement) =>
+    [...new Set(Array.from(c.querySelectorAll("[data-kolonne]")).map((e) => e.getAttribute("data-kolonne")))];
+  const PN = { ...P, externalProjectNumber: "BH-9" };
+  const medNumre = () => sedel({ timer: [timer("t1", { project: PN })] });
+  afterEach(() => { delete h.data["bruker.hentTabelloppsett"]; });
+
+  it("🔴 standard: ingen av de tre kolonnene, og ingen av numrene i tabellen", () => {
+    const { container } = vis([medNumre()]);
+    const k = hode(container);
+    for (const n of ["prosjektnummer", "eksterntProsjektnr", "sitedocNr"]) expect(k).not.toContain(n);
+    expect(container.textContent).not.toContain("BH-9");
+    expect(container.textContent).not.toContain("SD-1");
+  });
+
+  it("🔴 slått på: hver kolonne viser sitt felt (internt · eksternt · SiteDoc)", () => {
+    h.data["bruker.hentTabelloppsett"] = {
+      kolonner: ["dato", "ansatt", "prosjektnummer", "eksterntProsjektnr", "sitedocNr", "betegnelse", "timer"],
+      rekkefolge: true, bredder: {}, sortering: null,
+    };
+    const { container } = vis([medNumre()]);
+    expect(hode(container)).toEqual(expect.arrayContaining(["prosjektnummer", "eksterntProsjektnr", "sitedocNr"]));
+    const tekst = container.textContent ?? "";
+    expect(tekst).toContain("1001");
+    expect(tekst).toContain("BH-9");
+    expect(tekst).toContain("SD-1");
+  });
+
+  it("🔴 «Velg parameter»: de tre har navnene Internt prosjektnr, Eksternt prosjektnr og SiteDoc-nr", () => {
+    expect(TIMER_TABELL_KOL.prosjektnummer.i18n).toBe("kolInterntProsjektnr");
+    expect(TIMER_TABELL_KOL.eksterntProsjektnr.i18n).toBe("kolEksterntProsjektnr");
+    expect(TIMER_TABELL_KOL.sitedocNr.i18n).toBe("kolSitedocNr");
+    const nb = JSON.parse(readFileSync(resolve(__dirname, "../../../../packages/shared/src/i18n/nb.json"), "utf8")) as Record<string, string>;
+    expect(nb["timer.eksport.kolInterntProsjektnr"]).toBe("Internt prosjektnr");
+    expect(nb["timer.eksport.kolEksterntProsjektnr"]).toBe("Eksternt prosjektnr");
+    expect(nb["timer.eksport.kolSitedocNr"]).toBe("SiteDoc-nr");
+  });
+
+  it("🔴 gammelt lagret oppsett med `prosjektnummer` på gir «Internt prosjektnr» — det interne nummeret, ikke SD", () => {
+    h.data["bruker.hentTabelloppsett"] = { kolonner: ["dato", "ansatt", "prosjektnummer", "betegnelse", "timer"], rekkefolge: true, bredder: {}, sortering: null };
+    const { container } = vis([medNumre()]);
+    expect(hode(container)).toContain("prosjektnummer");
+    expect(hode(container)).not.toContain("sitedocNr");
+    expect(container.textContent).toContain("1001");
+    expect(container.textContent).not.toContain("SD-1");
+    expect(container.textContent).not.toContain("BH-9");
+  });
+
+  // RETUR 3 M14 (Kenneth 2026-12-10: «det holder med prosjektnavnet»): registreringspanelets tittel.
+  it("RETUR 3 M14: registreringspanelets tittel er bare prosjektnavnet", () => {
+    const { container } = vis([medNumre()]);
+    fireEvent.click(dagsrad(container));
+    const panel = container.querySelector("[data-registrering]") as HTMLElement;
+    // Hodet: «p.font-semibold > span.truncate» bærer `tittelTekst(kort)`.
+    const tittel = panel.querySelector("p.font-semibold > span.truncate");
+    expect(tittel?.textContent).toBe("Prosjekt A");
+    expect(panel.textContent).not.toMatch(/1001 Prosjekt A|BH-9|SD-1/);
+  });
+
+  // RETUR 3 M15 (Kenneth 2026-12-10: «det holder med prosjektnavnet»): hoverkortet i ukeoversikten.
+  it("RETUR 3 M15: ukeoversiktens dagkort viser bare prosjektnavnet", () => {
+    const dager = byggAttesteringModell([medNumre()], deps);
+    const { container } = render(<DagKort dager={dager} />);
+    expect(container.textContent).toContain("Prosjekt A");
+    expect(container.textContent).not.toMatch(/1001|BH-9|SD-1/);
+  });
+});
+
+/**
+ * GATE-RETUR K8 (Kenneth 2026-12-10: «når velg parameter benyttes. da er en del av valgene skjult nederst»).
+ * Attesteringens velger står ikke ved knappen i DOM-en; uten `anker` regnes den fra `parentElement`, som var
+ * selve feilen RETUR 4 rettet. Velgerens props fra tabellen rendres i den ekte `KolonneVelger`, og panelet
+ * skal stå rett under «Velg parameter»-knappen (rect mocket).
+ */
+describe("«Velg parameter» i attesteringen regnes fra knappen (anker, K8)", () => {
+  it("🔴 panelet står under knappens rect", async () => {
+    const { getByText } = vis([sedel()]);
+    const knapp = getByText("timer.attestering.tabell.velgParameter").closest("button")!;
+    knapp.getBoundingClientRect = () =>
+      ({ top: 200, bottom: 230, left: 120, right: 220, width: 100, height: 30, x: 120, y: 200, toJSON: () => ({}) }) as DOMRect;
+    Object.defineProperty(window, "innerHeight", { value: 900, configurable: true });
+    Object.defineProperty(window, "innerWidth", { value: 1280, configurable: true });
+    const { KolonneVelger: Ekte } = await vi.importActual<typeof import("@/components/ui/KolonneVelger")>(
+      "@/components/ui/KolonneVelger",
+    );
+    const props = h.velger.props as unknown as Parameters<typeof Ekte>[0];
+    const { container } = render(<div><Ekte {...props} apen /></div>);
+    const panel = container.querySelector<HTMLElement>("[data-kolonnevelger]")!;
+    expect(panel.getAttribute("data-kolonnevelger")).toBe("ned");
+    expect(panel.style.top).toBe("238px"); // knappens bunn 230 + marg 8
+    expect(panel.style.left).toBe("120px");
   });
 });

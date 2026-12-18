@@ -49,7 +49,9 @@ type Beriket = {
   attestertVed?: Date | string | null;
   attesteresAv?: "prosjektleder" | "lonnsansvarlig";
 };
-type MedProsjektnummer = { project?: (NonNullable<RadProsjekt> & { projectNumber?: string | null }) | null };
+type MedProsjektnummer = {
+  project?: (NonNullable<RadProsjekt> & { projectNumber?: string | null; externalProjectNumber?: string | null }) | null;
+};
 
 export type AttTimer = TimerRad & Beriket & MedProsjektnummer;
 export type AttMaskin = MaskinRad & Beriket & MedProsjektnummer & { utleieEnhet?: string | null; manglerTimerad?: boolean };
@@ -173,6 +175,12 @@ export interface AttDeps {
     /** w9 (B21 A / B23 B): jobbens maskiner har flere timer enn arbeidet. */
     merkeMaskinOverArbeid: string;
     tilleggskrav: string;
+    /**
+     * Ordre 2026-12-18 pkt 3 (Kenneth: «lag hover for tilleggskrav»): forklaringen på merket.
+     * Merket settes når dagen har tillegg (`tilleggHarKrav` = serverens `tillegg.length > 0`);
+     * forklaringen nevner tilleggene. Utelatt → merket uten hover som før.
+     */
+    tilleggskravForklaring?: (tillegg: string) => string;
     tilByggherre: string;
     fravaerUtenProsjekt: string;
     /** «Uten prosjekt», aldri «Fravær»: reise uten prosjekt (dagskort-modus punkt 4) og tillegg uten prosjekt (V4). Utelatt → fravær-teksten. */
@@ -232,9 +240,19 @@ export interface AttKort {
   sheetId: string;
   /** Kortets prosjekt (K2: ett prosjekt pr. kort); null = fravær uten prosjekt. */
   projectId: string | null;
+  /** Firmaets interne nummer (kolonnen «Internt prosjektnr»). */
   prosjektnummer: string;
+  /** RETUR 2: byggherrens eksterne nummer og SiteDoc-nummeret (valgfrie kolonner, av som standard). */
+  eksterntProsjektnr: string;
+  sitedocNr: string;
   prosjekt: string;
   underprosjekt: string | null;
+  /**
+   * F4 (Kenneth 2026-12-18: «Ved attestering trenger vi tydelig varsel»): underprosjektet for
+   * merket i attesteringslista — `id` skiller underprosjektene, `kode` står i merket
+   * (kortnavn, ellers ProAdm-id), `navn` i hoveren. Null når jobben ikke har underprosjekt.
+   */
+  underprosjektMerke: UnderprosjektMerke | null;
   byggeplass: string | null;
   /**
    * Kortet har bare reiserader: reise alene i et kort (w12, § 4.11 C7) eller den gamle blokken
@@ -276,6 +294,49 @@ export function visDato(iso: string, medAar: boolean): string {
 /** Har tabellen dager fra mer enn ett kalenderår? Da må året stå i datoen. */
 export function spennerFlereAar(dager: readonly { dato: string }[]): boolean {
   return new Set(dager.map((d) => d.dato.slice(0, 4))).size > 1;
+}
+
+/** F4: ett underprosjekt slik merket viser det. */
+export interface UnderprosjektMerke {
+  id: string;
+  kode: string;
+  navn: string | null;
+}
+
+/** F4: merket for en rad med underprosjekt — koden (ProAdm-id, ellers kortnavn); `navn` er kortnavnet til hoveren. */
+export function underprosjektMerkeFra(rad: Partial<Beriket> & { externalCostObjectId?: string | null }): UnderprosjektMerke | null {
+  const id = rad.externalCostObjectId;
+  const u = rad.underprosjekt;
+  if (!id || !u) return null;
+  // Skissen (Kenneth 2026-12-18): merket viser koden (ProAdm-id, «AGT-U1»); uten den kortnavnet.
+  const kode = u.proAdmId?.trim() || u.kortNavn?.trim() || u.navn?.trim();
+  if (!kode) return null;
+  const navn = u.kortNavn?.trim() || u.navn?.trim() || null;
+  return { id, kode, navn: navn && navn !== kode ? navn : null };
+}
+
+/** F4: ett underprosjekt i uka (eller dagen) med datoene det er ført på. */
+export interface UnderprosjektIUka extends UnderprosjektMerke {
+  datoer: string[];
+}
+
+/**
+ * F4: de ulike underprosjektene i dagene, i rekkefølgen de først står (dato, så jobb). Samme
+ * underprosjekt flere dager er ett innslag med alle datoene. Ett innslag → merket; to eller
+ * flere → nedtrekksmenyen «Underprosjekter (N)» (Kenneth 2026-12-18).
+ */
+export function underprosjekterIDager(dager: readonly { dato: string; kort: readonly { underprosjektMerke: UnderprosjektMerke | null }[] }[]): UnderprosjektIUka[] {
+  const ut = new Map<string, UnderprosjektIUka>();
+  for (const d of [...dager].sort((a, b) => a.dato.localeCompare(b.dato))) {
+    for (const k of d.kort) {
+      const m = k.underprosjektMerke;
+      if (!m) continue;
+      const funnet = ut.get(m.id);
+      if (!funnet) ut.set(m.id, { ...m, datoer: [d.dato] });
+      else if (!funnet.datoer.includes(d.dato)) funnet.datoer.push(d.dato);
+    }
+  }
+  return [...ut.values()];
 }
 
 function underprosjektTekst(rad: Partial<Beriket> & { externalCostObjectId?: string | null }, tilByggherre: string): string | null {
@@ -356,6 +417,16 @@ export function maskinOverArbeidMerker(s: AttSedel, deps: AttDeps): Map<string, 
   );
 }
 
+/**
+ * B118 leveranse 2 (S2 B, to trinn): dagen står «Klar for lønn» — sendt, og alle linjer med
+ * handling er attestert (ingen ventende eller returnert). Lønnsansvarlig attesterer dagen.
+ */
+export function erKlarForLonn(dag: AttDag): boolean {
+  if (dag.sedel.status !== "sent") return false;
+  const linjer = dag.kort.flatMap((k) => k.linjer).filter((l) => l.harHandling);
+  return linjer.length > 0 && linjer.every((l) => l.attestert);
+}
+
 /** Bygg dag → kort → linjer for sedlene (sortert på dato, så ansatt). */
 export function byggAttesteringModell(sedler: readonly AttSedel[], deps: AttDeps): AttDag[] {
   const sortert = [...sedler].sort(
@@ -391,7 +462,11 @@ function byggDag(s: AttSedel, deps: AttDeps): AttDag {
     dato,
     ansatt,
     ansattnr,
+    // RETUR 2 (Kenneth 2026-12-10: «kan vi gjøre det valgfritt å vise prosjektnummer, eksternt/internt sd-»):
+    // tre valgfrie kolonner, av som standard, lagret pr. bruker i `tabelloppsett`.
     prosjektnummer: visProsjektnummer(prosjekt ?? null) || null,
+    eksterntProsjektnr: prosjekt?.externalProjectNumber?.trim() || null,
+    sitedocNr: prosjekt?.projectNumber?.trim() || null,
     prosjekt:
       prosjekt?.name ??
       (projectId === null
@@ -499,7 +574,11 @@ function byggDag(s: AttSedel, deps: AttDeps): AttDag {
     if (g.type === "tillegg") {
       const r = g.rad;
       if (sperre) leggTilAvvik(sperre);
-      if (s.tilleggHarKrav) leggTilAvvik(deps.tekst.tilleggskrav);
+      if (s.tilleggHarKrav) {
+        const navn = [...new Set(s.tillegg.map((x) => deps.tilleggNavn(x.tilleggId)))].join(", ");
+        const forklaring = deps.tekst.tilleggskravForklaring?.(navn) ?? null;
+        leggTilAvvik(deps.tekst.tilleggskrav, { tekst: deps.tekst.tilleggskrav, forklaring });
+      }
       return {
         ...base,
         kilde: { type: "tillegg", rad: r },
@@ -559,6 +638,15 @@ function byggDag(s: AttSedel, deps: AttDeps): AttDag {
   };
 
   const kort: AttKort[] = [];
+  // F4: merket hentes fra første timer- eller maskinrad i kortet som har underprosjekt.
+  const merkeFor = (linjer: readonly AttLinje[]): UnderprosjektMerke | null => {
+    for (const l of linjer) {
+      if (l.kilde.type !== "timer" && l.kilde.type !== "maskin") continue;
+      const m = underprosjektMerkeFra(l.kilde.rad);
+      if (m) return m;
+    }
+    return null;
+  };
   const erReiselinje = (l: AttLinje) => l.kilde.type === "timer" && l.kilde.rad.erReise === true;
   const leggTilKort = (nokkel: string, linjer: AttLinje[]) => {
     if (linjer.length === 0) return;
@@ -577,8 +665,11 @@ function byggDag(s: AttSedel, deps: AttDeps): AttDag {
       sheetId: s.id,
       projectId: linjer[0]!.projectId,
       prosjektnummer: forste.prosjektnummer ?? "",
+      eksterntProsjektnr: forste.eksterntProsjektnr ?? "",
+      sitedocNr: forste.sitedocNr ?? "",
       prosjekt: forste.prosjekt,
       underprosjekt: forste.underprosjekt,
+      underprosjektMerke: forste.underprosjekt ? merkeFor(linjer) : null,
       byggeplass: forste.byggeplass,
       reise,
       linjer,
@@ -626,6 +717,8 @@ function tomLinje(id: string, type: TimerTabellLinje["type"], over: Partial<Time
     type,
     ansattnr: null,
     prosjektnummer: null,
+    eksterntProsjektnr: null,
+    sitedocNr: null,
     avdeling: null,
     byggeplass: null,
     underprosjekt: null,
@@ -821,7 +914,9 @@ export function lonnsartMerker(linjer: readonly AttLinje[], lonnsart: LonnsartOp
  * en del av navnefeltet. A2: Prosjekt-kolonnen er navnefeltets hjem i standardoppsettet; Pr.nr. og
  * Underprosjekt, valgt i «Velg parameter», står i feltet når de står ved siden av.
  */
-export const NAVNEFELT_KOLONNER: readonly TimerTabellKolKey[] = ["prosjekt", "prosjektnummer", "underprosjekt"];
+// RETUR 2 (Kenneth 2026-12-10: «kan vi gjøre det valgfritt å vise prosjektnummer, eksternt/internt sd-»): de tre
+// nummerkolonnene er ikke lenger i feltet — en bruker som slår dem på, skal se nummeret i jobbraden.
+export const NAVNEFELT_KOLONNER: readonly TimerTabellKolKey[] = ["prosjekt", "underprosjekt"];
 
 /** A1: lønnsartmerkene i oversiktsraden står i Betegnelse og over Fra–til når den står rett etter. */
 export const LONNSART_KOLONNER: readonly TimerTabellKolKey[] = ["betegnelse", "fraTil"];
@@ -854,7 +949,8 @@ export type NavnefeltPlass =
   | { type: "kolonne"; kolonne: TimerTabellKolKey; tomme: ReadonlySet<TimerTabellKolKey> }
   | { type: "ansatt"; tomme: ReadonlySet<TimerTabellKolKey> };
 
-const IKKE_NAVNEKOLONNE: ReadonlySet<TimerTabellKolKey> = new Set<TimerTabellKolKey>(["dato", "ansatt", "ansattnr", "avvik"]);
+// RETUR 2: nummerkolonnene bærer nummeret, aldri navnet.
+const IKKE_NAVNEKOLONNE: ReadonlySet<TimerTabellKolKey> = new Set<TimerTabellKolKey>(["dato", "ansatt", "ansattnr", "avvik", "prosjektnummer", "eksterntProsjektnr", "sitedocNr"]);
 
 export function navnefeltPlass(
   kolonner: readonly TimerTabellKolKey[],
@@ -915,7 +1011,7 @@ export const AVVIK_FILTER = { kreverVurdering: "kreverVurdering", harAvvik: "har
 
 /** Kolonner med avkrysningsfilter (verdiene som finnes i utvalget). */
 export const FILTER_KOLONNER: readonly TimerTabellKolKey[] = [
-  "dato", "ansatt", "ansattnr", "prosjektnummer", "prosjekt", "avdeling", "byggeplass", "underprosjekt",
+  "dato", "ansatt", "ansattnr", "prosjektnummer", "eksterntProsjektnr", "sitedocNr", "prosjekt", "avdeling", "byggeplass", "underprosjekt",
   "type", "betegnelse", "aktivitet", "maskin", "enhet", "vare", "vareenhet", "status",
 ];
 
@@ -1107,35 +1203,6 @@ export function byggUtvalg(
   return { radIder: slaaSammen(sendes), antallLinjer: sendes.length, stoende: kandidater.length - sendes.length };
 }
 
-/**
- * «Attester utvalget» tar hele jobber (w10a, B30 A): de avkryssede blant `synligeKort`, eller
- * alle når ingen er krysset av. Hver jobb slås opp i den UFILTRERTE modellen (`dager`), så
- * linjer som filteret skjuler, sendes med. Linjene går så gjennom `byggUtvalg` som før:
- * ventende, i kontekst, uten sperre. `antallJobber` teller jobber med minst én linje som sendes.
- */
-export function byggJobbUtvalg(
-  dager: readonly AttDag[],
-  synligeKort: readonly string[],
-  valgte: ReadonlySet<string>,
-  sedelFor: (sheetId: string) => AttSedel | undefined,
-  prosjektKontekst?: ReadonlySet<string>,
-): { radIder: RadIder; antallJobber: number; stoende: number } {
-  const kortFor = new Map<string, AttKort>();
-  for (const d of dager) for (const k of d.kort) kortFor.set(k.nokkel, k);
-  const krysset = synligeKort.filter((n) => valgte.has(n));
-  const grunnlag = krysset.length > 0 ? krysset : synligeKort;
-  const linjer: AttLinje[] = [];
-  let antallJobber = 0;
-  for (const n of grunnlag) {
-    const kort = kortFor.get(n);
-    if (!kort) continue;
-    if (byggUtvalg(kort.linjer, sedelFor, prosjektKontekst).antallLinjer > 0) antallJobber++;
-    linjer.push(...kort.linjer);
-  }
-  const u = byggUtvalg(linjer, sedelFor, prosjektKontekst);
-  return { radIder: u.radIder, antallJobber, stoende: u.stoende };
-}
-
 /* ------------------------------------------------------------------ */
 /*  Grupperinger (R12, d2b-2): dag · prosjekt · ansatt                   */
 /* ------------------------------------------------------------------ */
@@ -1181,13 +1248,16 @@ export function grupperModell(dager: readonly AttDag[], gruppering: Gruppering):
       for (const pid of pider) {
         const linjer = k.linjer.filter((l) => pidAv(l) === pid);
         const forste = linjer[0]!.linje;
-        const tittel = [forste.prosjektnummer, forste.prosjekt].filter(Boolean).join(" ");
+        // RETUR 2 (Kenneth 2026-12-10: «det holder med prosjektnavnet»): overskriften er bare prosjektnavnet.
+        const tittel = forste.prosjekt;
         const g = iGruppe(pid, tittel);
         const delKort: AttKort = {
           ...k,
           nokkel: pider.length > 1 ? `${k.nokkel}:${pid}` : k.nokkel,
           projectId: pid === UTEN_PROSJEKT ? null : pid,
           prosjektnummer: forste.prosjektnummer ?? "",
+          eksterntProsjektnr: forste.eksterntProsjektnr ?? "",
+          sitedocNr: forste.sitedocNr ?? "",
           prosjekt: forste.prosjekt,
           linjer,
         };
@@ -1256,7 +1326,8 @@ export function byggUkeoversikt(dager: readonly AttDag[], akse: "ansatt" | "pros
         if (l.linje.type !== "timer") continue;
         const timer = l.linje.timer ?? 0;
         const pid = l.projectId ?? UTEN_PROSJEKT;
-        const pNavn = [l.linje.prosjektnummer, l.linje.prosjekt].filter(Boolean).join(" ");
+        // RETUR 2 (Kenneth 2026-12-10: «det holder med prosjektnavnet»): ukeoversikten viser bare prosjektnavnet.
+        const pNavn = l.linje.prosjekt;
         const ansatt = { nokkel: ansattId, navn: d.ansatt, ansattId };
         const prosjekt = { nokkel: pid, navn: pNavn, ansattId: null };
         const [topp, under] = akse === "ansatt" ? [ansatt, prosjekt] : [prosjekt, ansatt];
@@ -1379,4 +1450,139 @@ export function linjerForLonnsansvarlig(
       !linjeIKontekst(l, s, prosjektKontekst)
     );
   });
+}
+
+// ============================================================================
+//  Attesteringslista (Kenneth 2026-12-06 B125 «en rad pr dag … mulig å åpne opp dagen»;
+//  17.12 «Vi må også attestere en uke av gangen pr ansatt»): én lukket rad pr. ansatt (uka),
+//  én lukket rad pr. dag, og hover på hver del av dagsraden. Rene funksjoner; komponenten tegner.
+// ============================================================================
+
+/** En rad under den åpnede ansatte: dagen med føring, eller en arbeidsdag uten føring. */
+export type UkelisteRad = { type: "dag"; dato: string; dag: AttDag } | { type: "ingenForing"; dato: string };
+
+/**
+ * Dagene til én ansatt i uka, sortert på dato. Arbeidsdagene serveren sier mangler
+ * (`uke.manglerDager`) og som ikke har en dag i lista, står som «Ingen føring».
+ */
+export function ukelisteRader(dager: readonly AttDag[], uke: AttUke | null | undefined): UkelisteRad[] {
+  const ut: UkelisteRad[] = dager.map((dag) => ({ type: "dag" as const, dato: dag.dato, dag }));
+  const har = new Set(dager.map((d) => d.dato));
+  for (const iso of uke?.manglerDager ?? []) if (!har.has(iso)) ut.push({ type: "ingenForing", dato: iso });
+  return ut.sort((a, b) => a.dato.localeCompare(b.dato));
+}
+
+/**
+ * «Attester uke (N dager)»: dagene i uka som kan attesteres (samme regel som avkrysningen,
+ * `kanVelges`). Dager uten føring, attesterte og låste dager er ikke med.
+ */
+export function ukeValgbare(rader: readonly UkelisteRad[], kanVelges: (dag: AttDag) => boolean): string[] {
+  return rader.flatMap((r) => (r.type === "dag" && kanVelges(r.dag) ? [r.dag.sedel.id] : []));
+}
+
+/** Ukeradens attesteringsstatus: attesterte dager av dagene med seddel i uka. */
+export interface UkeAttestStatus {
+  attestert: number;
+  dager: number;
+}
+
+/**
+ * Ukestatus (Kenneth 2026-12-18 «der vises ikke ukeraden at uken /deler av uken er godkjent»):
+ * dagene med seddel i uka — de som står i lista (`dager`, aldri «Ingen føring») og ansattens
+ * attesterte dager fra fanen «Attestert» (`attesterteUtenfor`, sedel-id-er; svar A: de teller selv
+ * om de ikke står som rader). En dag er attestert når hele dagen er det (`status === "accepted"`);
+ * delvis attestert dag er fortsatt `sent` og teller ikke.
+ */
+export function ukeAttestStatus(dager: readonly AttDag[], attesterteUtenfor: readonly string[]): UkeAttestStatus {
+  const alle = new Set(dager.map((d) => d.sedel.id));
+  const attestert = new Set(dager.filter((d) => dagAttestert(d.sedel)).map((d) => d.sedel.id));
+  for (const id of attesterteUtenfor) {
+    alle.add(id);
+    attestert.add(id);
+  }
+  return { attestert: attestert.size, dager: alle.size };
+}
+
+/** Hele dagen er attestert (serverens `DailySheet.status`). */
+export function dagAttestert(s: Pick<AttSedel, "status">): boolean {
+  return s.status === "accepted";
+}
+
+/** Dagens fra–til på dagsraden: første «fra» og siste «til» blant linjene med klokkeslett. */
+export function dagFraTil(linjer: readonly AttLinje[]): string | null {
+  const min = (hhmm: string) => {
+    const [h, m] = hhmm.split(":").map(Number);
+    return (h ?? 0) * 60 + (m ?? 0);
+  };
+  let fra: string | null = null;
+  let til: string | null = null;
+  let tilMin = -1;
+  for (const l of linjer) {
+    const f = l.linje.fraTid;
+    const t = l.linje.tilTid;
+    if (!f || !t) continue;
+    if (fra === null || min(f) < min(fra)) fra = f;
+    // En linje over midnatt (til før fra) slutter neste døgn: den regnes etter alle andre.
+    const slutt = min(t) < min(f) ? min(t) + 1440 : min(t);
+    if (slutt > tilMin) {
+      tilMin = slutt;
+      til = t;
+    }
+  }
+  return fra && til ? `${fra}–${til}` : null;
+}
+
+/** Tallformatene hoveren trenger (komponenten sender dem med språket). */
+export interface DagHoverTall {
+  timer: (n: number) => string;
+  mengde: (n: number) => string;
+  belop: (n: number) => string;
+}
+
+/** Hover på Maskin-cella: maskinene med timer, så varene med mengde — hver én gang. */
+export function dagMaskinHover(linjer: readonly AttLinje[], tall: DagHoverTall): string[] {
+  const maskiner = new Map<string, { navn: string; timer: number }>();
+  const varer = new Map<string, { navn: string; enhet: string | null; mengde: number | null }>();
+  for (const l of linjer) {
+    for (const m of l.linje.maskiner) {
+      const navn = m.navn ?? "";
+      const g = maskiner.get(navn) ?? { navn, timer: 0 };
+      g.timer += m.timer ?? 0;
+      maskiner.set(navn, g);
+    }
+    for (const v of l.linje.varer) {
+      const navn = v.navn ?? "";
+      const nokkel = `${navn}|${v.enhet ?? ""}`;
+      const g = varer.get(nokkel) ?? { navn, enhet: v.enhet, mengde: null };
+      if (v.mengde != null) g.mengde = (g.mengde ?? 0) + v.mengde;
+      varer.set(nokkel, g);
+    }
+  }
+  return [
+    ...[...maskiner.values()].filter((m) => m.navn).map((m) => (m.timer > 0 ? `${m.navn} · ${tall.timer(m.timer)}` : m.navn)),
+    ...[...varer.values()].filter((v) => v.navn).map((v) =>
+      v.mengde != null ? `${v.navn} · ${[tall.mengde(v.mengde), v.enhet].filter(Boolean).join(" ")}` : v.navn,
+    ),
+  ];
+}
+
+/** Hover på Timer- og Overtid-cella: lønnsartene med timer, tilleggene og utleggene. */
+export function dagTimerHover(linjer: readonly AttLinje[], tall: DagHoverTall): string[] {
+  const lonnsarter = new Map<string, number>();
+  const tillegg = new Map<string, number>();
+  const utlegg = new Map<string, number>();
+  const leggTil = (m: Map<string, number>, k: string, n: number) => {
+    if (k) m.set(k, (m.get(k) ?? 0) + n);
+  };
+  for (const l of linjer) {
+    const k = l.linje.betegnelse;
+    if (l.kilde.type === "timer") leggTil(lonnsarter, k, l.linje.timer ?? 0);
+    else if (l.kilde.type === "tillegg") leggTil(tillegg, k, l.linje.antall ?? 1);
+    else if (l.kilde.type === "utlegg") leggTil(utlegg, k, l.linje.belop ?? 0);
+  }
+  return [
+    ...[...lonnsarter].map(([navn, t]) => `${navn} · ${tall.timer(t)}`),
+    ...[...tillegg].map(([navn, n]) => (n !== 1 ? `${navn} · ${tall.mengde(n)}` : navn)),
+    ...[...utlegg].map(([navn, b]) => `${navn} · ${tall.belop(b)}`),
+  ];
 }

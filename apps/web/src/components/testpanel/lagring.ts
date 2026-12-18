@@ -100,14 +100,19 @@ export function lagreSvar(svar: Svar, nå: Date = new Date()): Promise<Runde> {
       merknad: svar.merknad.trim(),
       forbedring: svar.forbedring.trim(),
       tid: nå.toISOString(),
+      // Gjennomgang: kommentar pr. punkt. Bare når Kenneth har skrevet noe; ellers som før.
+      ...(svar.punkter && svar.punkter.length > 0
+        ? { punkter: svar.punkter.map((p) => ({ punkt: p.punkt, merknad: p.merknad.trim() })) }
+        : {}),
     };
     råSteg.status = "ferdig";
   });
 }
 
 /**
- * «Start steg»: endrer kun `status` fra `klar` til `venter_agent`, og bare på aktivt steg.
- * Agenten starter aldri et steg før dette (Kenneth 2026-11-28: «styre stegene i mitt tempo»).
+ * POST `start`: endrer kun `status` fra `klar` til `venter_agent`, og bare på aktivt steg. Panelet
+ * sender den ikke lenger (Kenneth 2026-12-13: «testagent må starte testen» — agenten starter steget
+ * selv i runde-fila); endepunktet står for bakoverkompatibilitet.
  */
 export function lagreStart(nr: number): Promise<Runde> {
   return patchRå((rå, runde) => {

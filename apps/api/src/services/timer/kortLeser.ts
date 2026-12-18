@@ -614,7 +614,7 @@ async function slaaOppTekster(k: KorrigeringKlienter, organizationId: string, fe
     ider("lonnsartId").length ? k.prismaTimer.lonnsart.findMany({ where: { id: { in: ider("lonnsartId") } }, select: { id: true, navn: true } }) : [],
     ider("aktivitetId").length ? k.prismaTimer.aktivitet.findMany({ where: { id: { in: ider("aktivitetId") } }, select: { id: true, navn: true } }) : [],
     ider("projectId").length
-      ? k.prisma.project.findMany({ where: { id: { in: ider("projectId") } }, select: { id: true, name: true, projectNumber: true, internalProjectNumber: true } })
+      ? k.prisma.project.findMany({ where: { id: { in: ider("projectId") } }, select: { id: true, name: true } })
       : [],
     hentByggeplassNavn(k.prisma, ider("byggeplassId")),
     hentUnderprosjektNavn(k.prisma, ider("externalCostObjectId"), organizationId),
@@ -623,7 +623,7 @@ async function slaaOppTekster(k: KorrigeringKlienter, organizationId: string, fe
   const tekst = new Map<string, string>();
   for (const l of lonnsart) tekst.set(`lonnsartId:${l.id}`, l.navn);
   for (const a of aktivitet) tekst.set(`aktivitetId:${a.id}`, a.navn);
-  for (const p of prosjekt) tekst.set(`projectId:${p.id}`, [p.internalProjectNumber ?? p.projectNumber, p.name].filter(Boolean).join(" "));
+  for (const p of prosjekt) tekst.set(`projectId:${p.id}`, p.name); // bare navnet (Kenneth 2026-12-10: «det holder med prosjektnavnet»)
   for (const [id, n] of byggeplass) tekst.set(`byggeplassId:${id}`, n);
   for (const [id, n] of eco) tekst.set(`externalCostObjectId:${id}`, n.navn);
   for (const [id, n] of utstyr.navn) tekst.set(`vehicleId:${id}`, n);

@@ -69,7 +69,19 @@ export type TimerRadTabellRad<R> =
    * `tone: "uke"` (A4b): ukelinja i attesteringen — mørk blå (`sitedoc-primary`) med hvit tekst,
    * som skissen `v22-uke.png`. Utelatt = lys grå gruppeoverskrift som før.
    */
-  | { kind: "overskrift"; nokkel: string; innhold: ReactNode; tone?: "uke" }
+  | {
+      kind: "overskrift";
+      nokkel: string;
+      innhold: ReactNode;
+      tone?: "uke";
+      /**
+       * Attesteringslista (Kenneth 2026-12-17 «attestere en uke av gangen pr ansatt»): ukeraden er
+       * lukket og åpner den ansattes dager. Klikk på knapper og felt i raden åpner ikke.
+       * Utelatt → overskriften er ikke klikkbar, som før.
+       */
+      onKlikk?: () => void;
+      aapen?: boolean;
+    }
   /** w5 (bilde 7): innhold under en linje i tabellens synlige bredde (registreringen åpnet). */
   | { kind: "panel"; nokkel: string; innhold: ReactNode; blokk?: TimerRadBlokk }
   | {
@@ -146,8 +158,10 @@ interface Props<R> {
   /** Styrt sortering (brikke med × over tabellen). Utelatt → tabellen holder den selv. */
   sortering?: TimerRadTabellSortering | null;
   onSortering?: (s: TimerRadTabellSortering | null) => void;
-  /** Fast venstrekolonne (avkrysning). Bredde i px. */
-  venstre?: { bredde: number; hode?: ReactNode; celle: (data: R) => ReactNode };
+  /** Fast venstrekolonne (avkrysning). Bredde i px. `ren` (rapportens statusmerke, Kontrollør-gate
+   *  `f8386fb1`): ingen blå venstrestripe, ugjennomsiktig hvit bunn og en skillestrek mot kolonnene som
+   *  ruller under. Utelatt → attesteringens utseende som før. */
+  venstre?: { bredde: number; hode?: ReactNode; celle: (data: R) => ReactNode; ren?: boolean };
   /** Fast høyrekolonne (knapper). Bredde i px. */
   hoyre?: { bredde: number; hode?: ReactNode; celle: (data: R) => ReactNode };
   /** Ekstra klasse på linja (f.eks. markert ved avvik). */
@@ -177,20 +191,28 @@ interface Props<R> {
   hodeBrytes?: boolean;
   /** Kortere overskrift pr. kolonne i hodet; full tittel vises ved hover. */
   hodeTekst?: (k: TimerTabellKolKey) => string | undefined;
+  /**
+   * Del (b), rapportens Poster: kolonner utenfor den delte lista (én pr. lønnsart og tillegg). Gir
+   * kolonnen overskrift, tall-justering og bredde; utelatt eller `undefined` → `TIMER_TABELL_KOL`.
+   */
+  kolInfo?: (k: string) => KolInfo | undefined;
 }
+
+/** Del (b): en kolonne som ikke står i `TIMER_TABELL_KOL` (overskriften er ferdig oversatt eller data). */
+export type KolInfo = { overskrift: string; num: boolean; min: number; vekt: number };
 
 /** Klikk på disse i en linje er cellens egne og åpner ikke registreringen. */
 const INTERAKTIV = "button,input,select,textarea,a,label,[role=button],[data-avvik-merke]";
 
 const UNDERLINJE_HOYDE = 30;
 
-function minBredde(k: TimerTabellKolKey, egne?: Partial<Record<TimerTabellKolKey, number>>): number {
-  return egne?.[k] ?? TIMER_TABELL_KOL_BREDDE[k].min;
+function minBredde(k: TimerTabellKolKey, egne?: Partial<Record<TimerTabellKolKey, number>>, info?: KolInfo): number {
+  return egne?.[k] ?? info?.min ?? TIMER_TABELL_KOL_BREDDE[k].min;
 }
 
-function standardBredde(k: TimerTabellKolKey, egne?: Partial<Record<TimerTabellKolKey, number>>): string {
-  const b = TIMER_TABELL_KOL_BREDDE[k];
-  const min = minBredde(k, egne);
+function standardBredde(k: TimerTabellKolKey, egne?: Partial<Record<TimerTabellKolKey, number>>, info?: KolInfo): string {
+  const b = info ?? TIMER_TABELL_KOL_BREDDE[k];
+  const min = minBredde(k, egne, info);
   return b.vekt === 0 ? `${min}px` : `minmax(${min}px, ${b.vekt}fr)`;
 }
 
@@ -237,6 +259,7 @@ function Tabell<R>({
   onLinjeKlikk,
   erAapen,
   standardBredder,
+  kolInfo,
   hodeBrytes = false,
   hodeTekst,
 }: Props<R>) {
@@ -297,7 +320,8 @@ function Tabell<R>({
     return () => obs.disconnect();
   }, []);
 
-  const midtKolonner = kolonner.map((k) => (breddeAlle[k] ? `${breddeAlle[k]}px` : standardBredde(k, standardBredder)));
+  const erTall = (k: TimerTabellKolKey): boolean => kolInfo?.(k)?.num ?? TIMER_TABELL_KOL[k].num;
+  const midtKolonner = kolonner.map((k) => (breddeAlle[k] ? `${breddeAlle[k]}px` : standardBredde(k, standardBredder, kolInfo?.(k))));
   const gridTemplate = [
     ...(venstre ? [`${venstre.bredde}px`] : []),
     ...midtKolonner,
@@ -306,7 +330,7 @@ function Tabell<R>({
   const totalBredde =
     (venstre?.bredde ?? 0) +
     (hoyre?.bredde ?? 0) +
-    kolonner.reduce((s, k) => s + (breddeAlle[k] ?? minBredde(k, standardBredder)), 0);
+    kolonner.reduce((s, k) => s + (breddeAlle[k] ?? minBredde(k, standardBredder, kolInfo?.(k))), 0);
   const forskyvning = venstre ? 1 : 0;
 
   const virtualizer = useVirtualizer({
@@ -342,7 +366,7 @@ function Tabell<R>({
         style={{ gridTemplateColumns: gridTemplate, minWidth: totalBredde }}
       >
         {venstre && (
-          <div className="flex items-center bg-gray-50 px-2 py-2" style={fastVenstre}>
+          <div className={`flex items-center bg-gray-50 px-2 py-2 ${venstre.ren ? "border-r border-gray-200" : ""}`} style={fastVenstre}>
             {venstre.hode}
           </div>
         )}
@@ -350,9 +374,9 @@ function Tabell<R>({
           <Hodecelle
             key={k}
             k={k}
-            overskrift={t(`timer.eksport.${TIMER_TABELL_KOL[k].i18n}`)}
+            overskrift={kolInfo?.(k)?.overskrift ?? t(`timer.eksport.${TIMER_TABELL_KOL[k].i18n}`)}
             kort={hodeTekst?.(k)}
-            num={TIMER_TABELL_KOL[k].num}
+            num={erTall(k)}
             flyttbar={!!onRekkefolgeEndring}
             sortRetning={sort?.k === k ? sort.retning : null}
             onSorter={sorterVerdi ? () => klikkSorter(k) : undefined}
@@ -418,6 +442,7 @@ function Tabell<R>({
           const kantH = blokk ? "border-r border-gray-300" : "";
 
           if (rad.kind === "overskrift") {
+            const klikk = rad.onKlikk;
             return (
               <div
                 key={vi.key}
@@ -425,12 +450,32 @@ function Tabell<R>({
                 ref={virtualizer.measureElement}
                 style={plass}
                 data-tone={rad.tone}
-                className={
+                data-aapen={klikk && rad.aapen ? "" : undefined}
+                {...(klikk
+                  ? {
+                      role: "button",
+                      tabIndex: 0,
+                      "aria-expanded": !!rad.aapen,
+                      onClick: (e: ReactMouseEvent) => {
+                        if ((e.target as HTMLElement).closest(INTERAKTIV) !== e.currentTarget) return;
+                        klikk();
+                      },
+                      onKeyDown: (e: ReactKeyboardEvent) => {
+                        if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+                        e.preventDefault();
+                        klikk();
+                      },
+                    }
+                  : {})}
+                className={`${
                   rad.tone === "uke"
                     ? "flex items-center border-b border-sitedoc-primary bg-sitedoc-primary px-3 py-1.5 text-xs font-semibold text-white"
                     : "flex items-center border-b border-gray-200 bg-gray-100 px-3 py-1.5 text-xs font-semibold text-gray-700"
-                }
+                }${klikk ? " cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-300" : ""}`}
               >
+                {klikk && (
+                  <span aria-hidden className="mr-2 text-base leading-none" data-pil="">{rad.aapen ? "▾" : "▸"}</span>
+                )}
                 {rad.innhold}
               </div>
             );
@@ -487,7 +532,7 @@ function Tabell<R>({
                 {venstre && (
                   // w10a (A7): avkrysningen og pila står sammen på de blå radene; med begge er
                   // innrykket smalere, så de får plass i 36 px.
-                  <div className={`${klikk && rad.venstre ? "flex items-center gap-1 px-1" : "px-2"} py-1.5 ${bg} ${kantV}`} style={fastVenstre}>
+                  <div className={`${klikk && rad.venstre ? "flex items-center gap-1 px-1" : "px-2"} py-1.5 ${venstre.ren ? "border-r border-gray-200 bg-white" : `${bg} ${kantV}`}`} style={fastVenstre}>
                     {klikk && rad.venstre}
                     {klikk ? (
                       <span aria-hidden className="text-base leading-none text-blue-700" data-pil="">{aapenRad ? "▾" : "▸"}</span>
@@ -509,7 +554,7 @@ function Tabell<R>({
                   return (
                     <div
                       key={k}
-                      className={`min-w-0 truncate ${celleX} py-1.5 ${TIMER_TABELL_KOL[k].num ? "text-right tabular-nums" : "text-left"}`}
+                      className={`min-w-0 truncate ${celleX} py-1.5 ${erTall(k) ? "text-right tabular-nums" : "text-left"}`}
                     >
                       {rad.celle(k)}
                     </div>
@@ -547,7 +592,11 @@ function Tabell<R>({
             >
               {venstre && (
                 <div
-                  className={`flex items-start border-l-4 ${blokk?.kant ?? "border-blue-300"} px-2 py-1.5 ${bg}`}
+                  className={
+                    venstre.ren
+                      ? "flex items-start border-r border-gray-200 bg-white px-2 py-1.5"
+                      : `flex items-start border-l-4 ${blokk?.kant ?? "border-blue-300"} px-2 py-1.5 ${bg}`
+                  }
                   style={{ ...fastVenstre, gridColumn: 1, gridRow: `1 / span ${n}` }}
                 >
                   {venstre.celle(d)}
@@ -557,7 +606,7 @@ function Tabell<R>({
                 kolonner.map((k, ki) => {
                   if (spennOk && lSpenn && ki >= lSpenn.fra && ki < lSpenn.til) return null;
                   const iSpenn = spennOk && lSpenn && ki === lSpenn.til;
-                  const num = TIMER_TABELL_KOL[k].num;
+                  const num = erTall(k);
                   const nøsting = innrykk?.(k, d) ?? false;
                   const tom = skjult(k);
                   return (
