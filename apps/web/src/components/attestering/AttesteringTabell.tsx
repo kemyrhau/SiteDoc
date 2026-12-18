@@ -32,7 +32,7 @@ import { DelOppKortPar, LaastParMerke, useDelOppPar } from "@/components/timer/d
 import { ProsjektHover, type ProsjektHoverJobb } from "./ProsjektHover";
 import { RedigerRadModal } from "./RedigerRadModal";
 import { Kvitteringer } from "./Kvitteringer";
-import { AttestertMerke, StatusForklaring, StatusPrikker } from "./StatusIkon";
+import { AttestertMerke, GronnMerke, StatusForklaring, StatusPrikker } from "./StatusIkon";
 import { RegistreringPanel, jobbensBeskrivelser } from "./RegistreringPanel";
 import { BeskrivelseHover } from "@/components/timer/BeskrivelseHover";
 import { useBareOversikt } from "./useBareOversikt";
@@ -68,6 +68,8 @@ import {
   dagTimerHover,
   ukelisteRader,
   ukeValgbare,
+  ukeAttestStatus,
+  dagAttestert,
   type DagHoverTall,
   type UkelisteRad,
   type AttDag,
@@ -212,9 +214,14 @@ interface Props {
    * prosjektets detalj viser dagen åpen som før.
    */
   enLinje?: boolean;
+  /**
+   * Ukestatus (ordre 2026-12-18, svar A): ansattens attesterte dager i uka fra fanen «Attestert»
+   * (sedel-id-er). Ukeraden teller dem med selv om de ikke står som rader på «Venter».
+   */
+  attesterteIUka?: (ansattId: string) => readonly string[];
 }
 
-export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt, gruppering = "dag", sedelUrl, onReturnerDag, prosjektKontekst, slettetMerke, enLinje = false }: Props) {
+export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt, gruppering = "dag", sedelUrl, onReturnerDag, prosjektKontekst, slettetMerke, enLinje = false, attesterteIUka }: Props) {
   const { t, i18n } = useTranslation();
   const utils = trpc.useUtils();
   const oppsett = useTabelloppsett({
@@ -542,6 +549,22 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
    * Dagsradens knapper. Med én jobb (`enKort`) vises ikke jobbraden: dagens «Attester» og ↩
    * dekker de samme linjene, og jobbens ↺ står her (w5b, B14 A punkt 2).
    */
+  /**
+   * Ukestatus (ordre 2026-12-18): i lista får attestert dag «✓ Attestert · navn dd.mm» under navnet
+   * på dagsraden — også med én jobb, der merket ellers sto i handlingscella (`jobbIkon`) sammen med
+   * «Gjenåpne» og ↗ og ble bredere enn cella. Delvis attestert dag: ingen merke.
+   */
+  function dagAttestertMerke(dag: AttDag): ReactNode {
+    if (!dagAttestert(dag.sedel)) return null;
+    const status = jobbStatus({ linjer: dag.kort.flatMap((k) => k.linjer), prosjekt: "" }, dag.sedel, prosjektKontekst);
+    if (!status) return null;
+    return (
+      <span data-dag-attestert="">
+        <AttestertMerke status={status} egetNavn={session?.user?.name ?? null} />
+      </span>
+    );
+  }
+
   function dagHandlinger(dag: AttDag, enKort?: AttKort) {
     const s = dag.sedel;
     if (prosjektKontekst) {
@@ -553,7 +576,7 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
         <span className="flex items-center gap-1">
           {slettetMerke?.(s.id)}
           {egenMerke(s)}
-          {egne.antallLinjer === 0 && enKort && jobbIkon(enKort)}
+          {egne.antallLinjer === 0 && enKort && !(enLinje && dagAttestert(s)) && jobbIkon(enKort)}
           {!laast(s) && egne.antallLinjer > 0 && (
             <>
               <Button size="sm" className="whitespace-nowrap" onClick={() => attesterDager([s.id])} disabled={opptatt} title={t("timer.attestering.tabell.attesterDineProsjekter")} aria-label={t("timer.attestering.tabell.attesterDineProsjekter")}>
@@ -591,7 +614,8 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
             {handlingKnapp({ ikon: <CornerUpLeft className="h-4 w-4" />, tekst: t("timer.attestering.returnerDag"), onClick: () => onReturnerDag?.(s.id) })}
           </>
         )}
-        {enKort && (laast(s) || egen) && jobbIkon(enKort)}
+        {/* Lista: attestert dag har merket under navnet (`dagAttestertMerke`). */}
+        {enKort && (laast(s) || egen) && !(enLinje && dagAttestert(s)) && jobbIkon(enKort)}
         {enKort && !s.attestertVisning && kortGjenaapne(enKort)}
         {laast(s) && !egen && !tilRetting(s) && (
           <Button size="sm" variant="secondary" className="whitespace-nowrap" onClick={() => setGjenaapneDag(s.id)} title={t("timer.attestering.tabell.gjenaapneDagen")} aria-label={t("timer.attestering.tabell.gjenaapneDagen")}>
@@ -839,13 +863,27 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
     const upVarsel = underprosjektVarsel(gDager, ansattNokkel, true);
     const valgbare = readOnly ? [] : ukeValgbare(rader, dagKanVelges);
     const egen = gDager.some((d) => d.sedel.egneTimer === true);
+    // Ukestatus (Kenneth 2026-12-18): «N av M dager attestert» ved siden av knappen for resten;
+    // alle attestert → det grønne merket i stedet for knappen.
+    const st = ukeAttestStatus(gDager, attesterteIUka?.(ansattNokkel) ?? []);
+    const alleAttestert = st.attestert > 0 && st.attestert === st.dager;
+    const statusMerke =
+      st.attestert === 0 ? null : (
+        <span className="ml-auto shrink-0">
+          <GronnMerke data-uke-attestert={alleAttestert ? "alle" : "delvis"}>
+            {alleAttestert
+              ? t("timer.attestering.tabell.uke.attestertAlle", { antall: st.attestert, count: st.dager })
+              : t("timer.attestering.tabell.uke.attestertDelvis", { antall: st.attestert, count: st.dager })}
+          </GronnMerke>
+        </span>
+      );
     const hoyre = egen ? (
-      <span className="ml-auto shrink-0">{egenMerke(gDager.find((d) => d.sedel.egneTimer === true)!.sedel)}</span>
+      <span className={`${statusMerke ? "" : "ml-auto "}shrink-0`}>{egenMerke(gDager.find((d) => d.sedel.egneTimer === true)!.sedel)}</span>
     ) : valgbare.length > 0 ? (
       <Button
         size="sm"
         variant="secondary"
-        className="ml-auto shrink-0 whitespace-nowrap"
+        className={`${statusMerke ? "" : "ml-auto "}shrink-0 whitespace-nowrap`}
         data-attester-uke=""
         onClick={() => attesterDager(valgbare)}
         disabled={opptatt}
@@ -872,6 +910,7 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
             </span>
           )}
         </span>
+        {statusMerke}
         {hoyre}
       </span>
     );
@@ -1274,10 +1313,13 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
       // F4: i lista står underprosjektmerket (eller menyen) under «N jobber» / prosjektnavnet.
       const dagUp = enLinje ? underprosjektVarsel([dag], null, false) : null;
       const dagNavn = enKort ? navnInnhold(enKort, enLinje ? "dag" : undefined) : antallJobber(dag);
-      const dagNf = navnefelt(dagUp ? (
+      // Ukestatus (ordre 2026-12-18): «✓ Attestert · navn dd.mm» under navnet på attestert dag.
+      const dagAtt = enLinje ? dagAttestertMerke(dag) : null;
+      const dagNf = navnefelt(dagUp || dagAtt ? (
         <span data-dag-navn="" className="flex min-w-0 flex-col items-start gap-0.5">
           {dagNavn}
-          <span className="max-w-full">{dagUp}</span>
+          {dagUp && <span className="max-w-full">{dagUp}</span>}
+          {dagAtt && <span className="max-w-full">{dagAtt}</span>}
         </span>
       ) : dagNavn);
       const dagAapen = !enLinje || !!sortering || aapneDager.has(s.id);
