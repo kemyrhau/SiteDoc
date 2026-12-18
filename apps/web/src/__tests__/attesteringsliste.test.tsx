@@ -455,6 +455,31 @@ describe("F4: underprosjekt tydelig i lista (Kenneth 2026-12-18)", () => {
     expect(merkeTekster(dager[2]!)).toEqual(["AGT-U2"]);
   });
 
+  it("valg i menyen viser linjene i jobbene med underprosjektet, i datorekkefølge, også med «Bare oversiktsrader» på", () => {
+    localStorage.setItem(VIS_LINJER, "true");
+    const sedler = ukeSedler(lagUke(), 3).map((s, i) => ({
+      ...s,
+      timer: i === 1
+        ? [
+            timer("t2a", { kortId: "k2a", fraTid: "07:00", tilTid: "11:00", timer: "4", pauseMin: 0, ...up("eco2", "AGT-U2") }),
+            timer("t2b", { kortId: "k2b", fraTid: "11:00", tilTid: "15:00", timer: "4", pauseMin: 0 }),
+          ]
+        : [timer(`t${i + 1}`, { kortId: `k${i + 1}`, ...(i === 0 ? up("eco1", "AGT-U1") : up("eco2", "AGT-U2")) })],
+    }));
+    const { container } = vis(sedler);
+    fireEvent.click(container.querySelector("[data-ukerad] [data-underprosjekt-meny]")!);
+    fireEvent.click(document.querySelector('[data-underprosjekt-valg="eco2"]')!);
+    const dager = dagsrader(container);
+    const linjer = Array.from(container.querySelectorAll("[data-linje]"));
+    // To linjer: AGT-U2 på dag 2 (ikke jobben uten underprosjekt) og på dag 3 — ingen på dag 1.
+    expect(linjer).toHaveLength(2);
+    const etter = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(etter(dager[1]!, linjer[0]!) && etter(linjer[0]!, dager[2]!)).toBe(true);
+    expect(etter(dager[2]!, linjer[1]!)).toBe(true);
+    // Jobben uten underprosjekt på dag 2 står som jobbrad, uten linjer.
+    expect(container.querySelectorAll('[data-rad="jobb"]')).toHaveLength(2);
+  });
+
   it("en dag med to ulike underprosjekter har menyen på dagsraden", () => {
     const s = sedel({ id: "s1", uke: lagUke(), timer: [
       timer("t1", { kortId: "k1", fraTid: "07:00", tilTid: "11:00", timer: "4", pauseMin: 0, ...up("eco1", "AGT-U1") }),

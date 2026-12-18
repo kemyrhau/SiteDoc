@@ -257,6 +257,9 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
   // alt er lukket som standard.
   const [aapneAnsatte, setAapneAnsatte] = useState<Set<string>>(new Set());
   const [aapneDager, setAapneDager] = useState<Set<string>>(new Set());
+  // F4 (Kenneth 2026-12-18: «ved trykk på en så åpner den aktuelle linjer i strukturert rekkefølge»):
+  // jobbene med underprosjektet som ble valgt i menyen viser linjene også med «Bare oversiktsrader».
+  const [upLinjer, setUpLinjer] = useState<Set<string>>(new Set());
   const vekslAnsatt = (nokkel: string) =>
     setAapneAnsatte((v) => {
       const ny = new Set(v);
@@ -796,11 +799,13 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
   }
 
   /**
-   * F4 (svar A): et valg i underprosjektmenyen åpner ansatten og dagene underprosjektet er ført på.
-   * Åpne dager forblir åpne.
+   * F4 (Kenneth 2026-12-18: «ved trykk på en så åpner den aktuelle linjer i strukturert rekkefølge.
+   * men hovedsaklig er dette informasjon»): et valg åpner ansatten, dagene underprosjektet er ført på
+   * og linjene i jobbene med det, i datorekkefølge. Ingen filtrering; åpne dager forblir åpne.
    */
   function aapneUnderprosjekt(ansattNokkel: string | null, gDager: readonly AttDag[], u: UnderprosjektIUka) {
     const ider = gDager.filter((d) => d.kort.some((k) => k.underprosjektMerke?.id === u.id)).map((d) => d.sedel.id);
+    setUpLinjer(new Set(gDager.flatMap((d) => d.kort.filter((k) => k.underprosjektMerke?.id === u.id).map((k) => k.nokkel))));
     if (ansattNokkel) setAapneAnsatte((v) => new Set(v).add(ansattNokkel));
     setAapneDager((v) => {
       const ny = new Set(v);
@@ -1122,7 +1127,7 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
       }
       // Sortert tabell er en flat liste av linjer (WM82): «Bare oversiktsrader» (standard på) ga
       // da tom tabell (runde 71). Sorteringen viser linjene uansett.
-      if (bareOversikt && !sortering) return;
+      if (bareOversikt && !sortering && !upLinjer.has(kort.nokkel)) return;
       for (const l of kort.linjer) {
         const skjul = skjulPaaLinje(l, kort);
         // O13 (B14c B): linjas navn over de tomme cellene foran Betegnelse, så det ikke kuttes.
@@ -1391,7 +1396,7 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
     }
     return ut;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- handlingene leser fersk tilstand ved klikk
-  }, [synlige, gruppering, bareOversikt, t, readOnly, opptatt, plass, sumPlass, lPlass, kolonner, avvikKol, prosjektKontekst, medAar, aapenKort, delPar, lonnsarter, lonnsart, overtidsnivaa, i18n.language, valgte, tidsrunding, dagFor, aapneAnsatte, aapneDager, enLinje, sortering]);
+  }, [synlige, gruppering, bareOversikt, t, readOnly, opptatt, plass, sumPlass, lPlass, kolonner, avvikKol, prosjektKontekst, medAar, aapenKort, delPar, lonnsarter, lonnsart, overtidsnivaa, i18n.language, valgte, tidsrunding, dagFor, aapneAnsatte, aapneDager, enLinje, sortering, upLinjer]);
 
   /* ---------------- Filter i hodet (R8) ---------------- */
 
