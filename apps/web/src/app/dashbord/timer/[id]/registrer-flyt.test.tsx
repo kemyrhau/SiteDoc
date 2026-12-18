@@ -44,9 +44,11 @@ vi.mock("react-i18next", () => ({
 
 vi.mock("@sitedoc/ui", async (importActual) => ({
   ...(await importActual<Record<string, unknown>>()),
-  Modal: ({ open, title, children, bunn }: { open: boolean; title: string; children: ReactNode; bunn?: ReactNode }) =>
+  Modal: ({ open, title, children, bunn, onClose }: { open: boolean; title: string; children: ReactNode; bunn?: ReactNode; onClose?: () => void }) =>
     open ? (
       <div role="dialog" aria-label={title}>
+        {/* Vinduets X/Esc (`onClose`). */}
+        <button type="button" data-lukk-vindu="" onClick={onClose}>lukk</button>
         {children}
         {bunn ? <div data-modal-bunn="">{bunn}</div> : null}
       </div>
@@ -170,6 +172,32 @@ describe("ordre 2026-12-18 pkt D — «Gjenåpne dagsseddel?» Avbryt (Kenneth: 
     screen.getByRole("button", { name: /timer\.gjenaapne\.knapp/ }).click();
     const vindu = await screen.findByRole("dialog", { name: "timer.gjenaapne.bekreftTittel" });
     within(vindu).getByRole("button", { name: "handling.avbryt" }).click();
+    await vi.waitFor(() => expect(screen.queryByRole("dialog", { name: "timer.gjenaapne.bekreftTittel" })).toBeNull());
+    expect(h.push).not.toHaveBeenCalled();
+  });
+
+  it("V1: fra prosjektets timer (retur=/dashbord/<prosjektId>/timer) — Avbryt går til akkurat den adressen", async () => {
+    h.status = "sent";
+    const PROSJEKT = "/dashbord/p1/timer";
+    rendre(`registrer=1&nyttProsjekt=p1&eksisterte=1&retur=${encodeURIComponent(PROSJEKT)}`);
+    const vindu = await screen.findByRole("dialog", { name: "timer.gjenaapne.bekreftTittel" });
+    within(vindu).getByRole("button", { name: "handling.avbryt" }).click();
+    await vi.waitFor(() => expect(h.push).toHaveBeenCalledTimes(1));
+    expect(h.push).toHaveBeenCalledWith(PROSJEKT);
+  });
+
+  it("M11: X/Esc (vinduets onClose) går samme vei som Avbryt — tilbake fra flyten, bare lukk ellers", async () => {
+    h.status = "sent";
+    const PROSJEKT = "/dashbord/p1/timer";
+    rendre(`registrer=1&nyttProsjekt=p1&eksisterte=1&retur=${encodeURIComponent(PROSJEKT)}`);
+    let vindu = await screen.findByRole("dialog", { name: "timer.gjenaapne.bekreftTittel" });
+    (vindu.querySelector("[data-lukk-vindu]") as HTMLButtonElement).click();
+    await vi.waitFor(() => expect(h.push).toHaveBeenCalledWith(PROSJEKT));
+    cleanup();
+    rendre(`retur=${encodeURIComponent(PROSJEKT)}`);
+    screen.getByRole("button", { name: /timer\.gjenaapne\.knapp/ }).click();
+    vindu = await screen.findByRole("dialog", { name: "timer.gjenaapne.bekreftTittel" });
+    (vindu.querySelector("[data-lukk-vindu]") as HTMLButtonElement).click();
     await vi.waitFor(() => expect(screen.queryByRole("dialog", { name: "timer.gjenaapne.bekreftTittel" })).toBeNull());
     expect(h.push).not.toHaveBeenCalled();
   });
