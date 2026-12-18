@@ -17,12 +17,12 @@ const ORANSJE = "border-orange-400 bg-orange-100 text-orange-800";
 /** Klikk i merket eller menyen skal ikke åpne eller lukke raden det står på. */
 const stopp = (e: MouseEvent) => e.stopPropagation();
 
-/** F4: ett oransje merke med kortnavnet; hoveren viser fullt navn. */
+/** F4: ett oransje merke med koden; hoveren viser fullt navn (kode · kortnavn). */
 export function UnderprosjektMerkeVis({ merke, medTittel = false }: { merke: UnderprosjektMerke; medTittel?: boolean }) {
   const { t } = useTranslation();
   const tekst = medTittel ? t("timer.attestering.tabell.underprosjekt.merke", { kode: merke.kode }) : merke.kode;
   return (
-    <Tooltip tekst={merke.navn ?? merke.kode} side="bottom" delayMs={150} wrapperClassName="relative inline-flex min-w-0">
+    <Tooltip tekst={merke.navn ? `${merke.kode} · ${merke.navn}` : merke.kode} side="bottom" delayMs={150} wrapperClassName="relative inline-flex min-w-0">
       <span
         data-underprosjekt-merke={merke.id}
         className={`cursor-help truncate whitespace-nowrap rounded-lg border px-1.5 py-px text-[11px] font-medium leading-4 ${ORANSJE}`}

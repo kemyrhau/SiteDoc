@@ -997,9 +997,10 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
     return (
       <ProsjektHover jobber={[hoverJobb(kort)]}>
         <span data-prosjektnavn="" className="flex min-w-0 items-baseline gap-1">
-          <span className="truncate font-semibold">{kort.prosjekt}</span>
+          {/* F4 (skisse D): prosjektnavnet står alltid synlig — merket etter det kan ikke presse det bort. */}
+          <span data-prosjektnavn-tekst="" className={`truncate font-semibold${merke ? " min-w-[3rem]" : ""}`}>{kort.prosjekt}</span>
           {kort.underprosjekt && !liste && <span data-underprosjekt-pil="" aria-hidden className="shrink-0 font-normal text-gray-500">↳</span>}
-          {merke && <span className="min-w-0 shrink-0"><UnderprosjektMerkeVis merke={merke} /></span>}
+          {merke && <span data-underprosjekt-plass="" className="min-w-0 max-w-[60%] shrink"><UnderprosjektMerkeVis merke={merke} /></span>}
           {parRolle && <LaastParMerke rolle={parRolle} />}
         </span>
       </ProsjektHover>

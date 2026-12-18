@@ -378,8 +378,9 @@ describe("RETUR 1 (gate 13): hover pr. del, merkene, «Etter prosjekt», lesetil
 });
 
 describe("F4: underprosjekt tydelig i lista (Kenneth 2026-12-18)", () => {
-  const up = (id: string, kortNavn: string, navn: string | null = null) =>
-    ({ externalCostObjectId: id, underprosjekt: { proAdmId: "12", kortNavn, navn } }) as Partial<AttTimer>;
+  // Som på lokaltest: koden (ProAdm-id) «AGT-U1», kortnavnet «Underprosjekt U1 (agent-test)».
+  const up = (id: string, kode: string, kortNavn: string | null = null) =>
+    ({ externalCostObjectId: id, underprosjekt: { proAdmId: kode, kortNavn, navn: null } }) as Partial<AttTimer>;
   const merkeTekster = (el: Element) => Array.from(el.querySelectorAll("[data-underprosjekt-merke]")).map((m) => m.textContent);
   const jobbrader = (c: HTMLElement) => Array.from(c.querySelectorAll('[data-rad="jobb"]')) as HTMLElement[];
 
@@ -495,6 +496,44 @@ describe("F4: underprosjekt tydelig i lista (Kenneth 2026-12-18)", () => {
     expect(container.querySelectorAll("[data-underprosjekt-pil]")).toHaveLength(2);
     expect(container.querySelector("[data-underprosjekt-merke]")).toBeNull();
     expect(container.querySelector("[data-underprosjekt-meny]")).toBeNull();
+  });
+
+  it("skissen: merket viser koden (ProAdm-id), ikke kortnavnet; hoveren viser kode · kortnavn", () => {
+    const s = sedel({ id: "s1", uke: lagUke(), timer: [
+      timer("t1", { kortId: "k1", fraTid: "07:00", tilTid: "11:00", timer: "4", pauseMin: 0 }),
+      timer("t2", { kortId: "k2", fraTid: "11:00", tilTid: "15:00", timer: "4", pauseMin: 0, ...up("eco1", "AGT-U1", "Underprosjekt U1 (agent-test)") }),
+    ] });
+    const { container } = vis([s]);
+    expect(merkeTekster(container.querySelector("[data-ukerad]")!)).toEqual(['timer.attestering.tabell.underprosjekt.merke{"kode":"AGT-U1"}']);
+    fireEvent.click(ukerad(container));
+    const dag = dagsrader(container)[0]!;
+    expect(merkeTekster(dag)).toEqual(["AGT-U1"]);
+    fireEvent.click(dag);
+    const jobb = jobbrader(container)[1]!;
+    expect(merkeTekster(jobb)).toEqual(["AGT-U1"]);
+    const merke = jobb.querySelector("[data-underprosjekt-merke]")!;
+    const id = (merke.getAttribute("aria-describedby") ?? merke.parentElement?.getAttribute("aria-describedby") ?? "").split(" ").find(Boolean);
+    expect(id).toBeTruthy();
+    expect(document.getElementById(id!)?.textContent).toContain("AGT-U1 · Underprosjekt U1 (agent-test)");
+  });
+
+  it("skisse D: prosjektnavnet står på jobbraden før merket og kan ikke presses bort", () => {
+    const s = sedel({ id: "s1", uke: lagUke(), timer: [
+      timer("t1", { kortId: "k1", fraTid: "07:00", tilTid: "11:00", timer: "4", pauseMin: 0 }),
+      timer("t2", { kortId: "k2", fraTid: "11:00", tilTid: "15:00", timer: "4", pauseMin: 0, ...up("eco1", "AGT-U1", "Underprosjekt U1 (agent-test)") }),
+    ] });
+    const { container } = vis([s]);
+    fireEvent.click(ukerad(container));
+    fireEvent.click(dagsrader(container)[0]!);
+    const jobb = jobbrader(container)[1]!;
+    const navn = jobb.querySelector("[data-prosjektnavn-tekst]") as HTMLElement;
+    const plass = jobb.querySelector("[data-underprosjekt-plass]") as HTMLElement;
+    expect(navn.textContent).toBe("Prosjekt A");
+    // Navnet først, så merket (der «↳» sto); navnet har minstebredde, merket har tak og kan krympe.
+    expect(navn.compareDocumentPosition(plass) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(navn.className).toContain("min-w-[3rem]");
+    expect(plass.className).toContain("max-w-[60%]");
+    expect(plass.className).not.toContain("shrink-0");
   });
 
   it("en dag med to ulike underprosjekter har menyen på dagsraden", () => {

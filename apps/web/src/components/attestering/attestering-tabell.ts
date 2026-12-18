@@ -297,14 +297,15 @@ export interface UnderprosjektMerke {
   navn: string | null;
 }
 
-/** F4: merket for en rad med underprosjekt (kortnavn, ellers ProAdm-id, ellers navn). */
+/** F4: merket for en rad med underprosjekt — koden (ProAdm-id, ellers kortnavn); `navn` er kortnavnet til hoveren. */
 export function underprosjektMerkeFra(rad: Partial<Beriket> & { externalCostObjectId?: string | null }): UnderprosjektMerke | null {
   const id = rad.externalCostObjectId;
   const u = rad.underprosjekt;
   if (!id || !u) return null;
-  const kode = u.kortNavn?.trim() || u.proAdmId?.trim() || u.navn?.trim();
+  // Skissen (Kenneth 2026-12-18): merket viser koden (ProAdm-id, «AGT-U1»); uten den kortnavnet.
+  const kode = u.proAdmId?.trim() || u.kortNavn?.trim() || u.navn?.trim();
   if (!kode) return null;
-  const navn = u.navn?.trim() || null;
+  const navn = u.kortNavn?.trim() || u.navn?.trim() || null;
   return { id, kode, navn: navn && navn !== kode ? navn : null };
 }
 
