@@ -617,6 +617,23 @@ describe("ukestatus: attesterte dager på ukeraden og dagsraden (Kenneth 2026-12
     expect(dagsrader(container)[0]!.querySelector("[data-dag-attestert]")?.textContent).toBe('timer.attestering.status.merke{"navn":"Kenneth","dato":"18.12"}');
   });
 
+  it.each(["ansatt", "dag"] as const)("utenfor lista (uten enLinje, «%s»): ingen dagsmerke under navnet, merket i cella som før", (gruppering) => {
+    const sedler = [
+      attestertDag(sedel({ id: "s1", dato: DATOER[0]!, timer: [timer("t1", { kortId: "k1" })] })),
+      attestertDag(sedel({ id: "s2", dato: DATOER[1]!, timer: [
+        timer("t2", { kortId: "k2", fraTid: "07:00", tilTid: "11:00", timer: "4", pauseMin: 0 }),
+        timer("t3", { kortId: "k3", fraTid: "11:00", tilTid: "15:00", timer: "4", pauseMin: 0, projectId: "pB", project: { ...P, id: "pB", name: "Prosjekt B" } }),
+      ] })),
+    ];
+    const { container } = render(
+      <AttesteringTabell dager={byggAttesteringModell(sedler, deps)} orgId="org1" readOnly verktoy={null} gruppering={gruppering} sedelUrl={(id) => `/sedel/${id}`} onReturnerDag={() => {}} />,
+    );
+    expect(container.querySelectorAll("[data-dag-attestert]")).toHaveLength(0);
+    // Dagen med én jobb har merket i handlingscella, som før ordren.
+    const dag1 = dagsrader(container).find((d) => d.querySelector("[data-testid='attestert-merke']"));
+    expect(dag1).toBeTruthy();
+  });
+
   it("overlapp: «✓ Attestert» og «Uten bevis» står begge på jobbraden, merket brytes i sin celle", () => {
     const s = attestertDag(sedel({ id: "s1", uke: lagUke(), manglerMaskinforerbevis: true, timer: [
       timer("t1", { kortId: "k1", fraTid: "07:00", tilTid: "11:00", timer: "4", pauseMin: 0 }),

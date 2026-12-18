@@ -11,7 +11,7 @@ import type { ReactNode } from "react";
  * tabellen pr. fane, og hvilke statuser den spør serveren om.
  */
 
-type Sedel = { id: string; status: string };
+type Sedel = { id: string; status: string; ansatt?: { id: string } };
 const h = vi.hoisted(() => {
   const server: { sedler: Sedel[] } = { sedler: [] };
   const sporringer: unknown[] = [];
@@ -65,8 +65,8 @@ vi.mock("@/components/timer/AttesteringDetalj", () => ({
   AttesteringDetalj: ({ tilbakeUrl }: { tilbakeUrl: string }) => <a data-testid="tilbake" href={tilbakeUrl} />,
 }));
 vi.mock("@/components/attestering/AttesteringTabell", () => ({
-  AttesteringTabell: ({ dager, readOnly }: { dager: Sedel[]; readOnly: boolean }) => (
-    <div data-testid="tabell" data-readonly={String(readOnly)}>
+  AttesteringTabell: ({ dager, readOnly, attesterteIUka }: { dager: Sedel[]; readOnly: boolean; attesterteIUka?: (id: string) => readonly string[] }) => (
+    <div data-testid="tabell" data-readonly={String(readOnly)} data-attesterte-u1={(attesterteIUka?.("u1") ?? []).join(",")}>
       {dager.map((d) => (
         <span key={d.id} data-dag={d.id}>{d.id}</span>
       ))}
@@ -123,6 +123,20 @@ describe("R33-R — «Til retting» i attesteringen", () => {
     expect(fane("returned").textContent).not.toMatch(/\d/);
     fireEvent.click(fane("sent"));
     expect(dagerITabell()).toEqual(["dag-1"]);
+  });
+});
+
+describe("ukestatus (ordre 2026-12-18, svar A) — siden gir tabellen ansattens attesterte dager", () => {
+  it("«Venter»: tabellen får de attesterte dagene i uka pr. ansatt fra «Attestert»-dataene", () => {
+    h.server.sedler = [
+      { id: "venter-1", status: "sent", ansatt: { id: "u1" } },
+      { id: "attestert-1", status: "accepted", ansatt: { id: "u1" } },
+      { id: "attestert-2", status: "accepted", ansatt: { id: "u1" } },
+      { id: "annen-ansatt", status: "accepted", ansatt: { id: "u2" } },
+    ];
+    render(<AttesteringSide />);
+    expect(dagerITabell()).toEqual(["venter-1"]);
+    expect(screen.getByTestId("tabell").getAttribute("data-attesterte-u1")).toBe("attestert-1,attestert-2");
   });
 });
 
