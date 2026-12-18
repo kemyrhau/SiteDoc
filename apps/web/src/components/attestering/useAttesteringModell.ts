@@ -60,6 +60,7 @@ export function useAttesteringModell(
         merkeUtenForerbevis: t("timer.attestering.tabell.merke.utenForerbevis"),
         merkeMaskinOverArbeid: t("timer.attestering.merkeMaskinOverArbeid"),
         tilleggskrav: t("timer.attestering.sedel.tilleggskrav"),
+        tilleggskravForklaring: (tillegg: string) => t("timer.attestering.sedel.tilleggskravForklaring", { tillegg }),
         tilByggherre: t("timer.gruppe.tilByggherre"),
         fravaerUtenProsjekt: t("timer.detalj.fravaerUtenProsjekt"),
         utenProsjekt: t("timer.detalj.utenProsjekt"),

@@ -3,13 +3,14 @@
 import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Pencil, X } from "lucide-react";
-import { effektiveTimerFraSpenn, erReiseLonnsart, maskinHoystPerRad, overMaskinHoyst, type ErReiseKontekst } from "@sitedoc/shared";
+import { effektiveTimerFraSpenn, erArbeidstidReise, erReiseLonnsart, maskinHoystPerRad, overMaskinHoyst, type ErReiseKontekst } from "@sitedoc/shared";
 import { trpc } from "@/lib/trpc";
 import { formaterNorsk } from "@/lib/timer-rapport-eksport";
 import { formaterMengde, formaterTimer } from "@/lib/tallformat";
 import { rundTilNarmeste } from "@/lib/tidsrunding";
 import { Kvitteringer } from "./Kvitteringer";
 import { ReiseRadMerke } from "./ReiseRadMerke";
+import { reiseArbeidHover } from "./reiseArbeidHover";
 import { ReiseRettVindu } from "./ReiseRettVindu";
 import { LinjeRettVindu, type LinjeRett } from "./LinjeRettVindu";
 import type { AttKort, AttLinje, AttMaskin, AttSedel, AttTimer, AttVare, FlyttMaal } from "./attestering-tabell";
@@ -370,7 +371,15 @@ export function RegistreringPanel({ kort, sedel, orgId, kanAttestere, kanRette, 
           {(r.pauseMin ?? 0) > 0 && <span className="text-gray-500"> · {t("timer.attestering.registrering.pause", { min: r.pauseMin })}</span>}
           <span className="font-medium text-gray-900"> · {t("timer.attestering.registrering.timer", { timer: formaterTimer(l.linje.timer ?? 0) })}</span>
         </span>
-        <span>{l.linje.betegnelse}</span>
+        {erArbeidstidReise(r) ? (
+          <span data-reise-arbeid="" className="inline-flex items-center gap-1" title={reiseArbeidHover(t, arbeidstid as Parameters<typeof reiseArbeidHover>[1], l.linje)}>
+            <span className="rounded-full border border-sky-300 bg-sky-50 px-1.5 text-xs font-medium leading-5 text-sky-800">{t("timer.attestering.tabell.type.reise")}</span>
+            <span className="text-gray-400">·</span>
+            <span>{l.linje.betegnelse}</span>
+          </span>
+        ) : (
+          <span>{l.linje.betegnelse}</span>
+        )}
         <span className="ml-auto flex items-center gap-1.5">
           {kan && pennKnapp(t("timer.korrigert.vindu.timer"), {
             type: "timer",

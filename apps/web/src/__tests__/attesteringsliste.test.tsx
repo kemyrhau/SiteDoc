@@ -701,3 +701,64 @@ describe("ukestatus: attesterte dager på ukeraden og dagsraden (Kenneth 2026-12
     expect(pille.className).toContain("leading-tight");
   });
 });
+
+describe("lesbarhet (Kenneth 2026-12-18)", () => {
+  const navnefeltSpenn = (rad: Element) => (rad.querySelector("[data-navnefelt]") as HTMLElement | null)?.style.gridColumn;
+
+  it("pkt 2 «utnytt ledig skjermplass»: dagsradens prosjektnavn strekker seg over tomme kolonner til høyre", () => {
+    // Som i Kenneths oppsett: Avvik har egen kolonne (uten den bærer Betegnelse avviket og er ikke ledig).
+    medOppsett(["dato", "ansatt", "prosjekt", "betegnelse", "fraTil", "timer", "avvik"]);
+    try {
+      const { container } = vis(ukeSedler(lagUke(), 1));
+      fireEvent.click(ukerad(container));
+      // Betegnelse er tom på den lukkede dagsraden; Fra–til har innhold og stopper feltet.
+      expect(navnefeltSpenn(dagsrader(container)[0]!)).toBe("span 2");
+    } finally {
+      delete h.data["bruker.hentTabelloppsett"];
+    }
+  });
+
+  it("pkt 2: jobbraden strekker seg over tomme kolonner, men aldri over lønnsartfeltet", () => {
+    medOppsett(["dato", "ansatt", "prosjekt", "fraTil", "betegnelse", "timer", "avvik"]);
+    try {
+      const s = sedel({ id: "s1", uke: lagUke(), timer: [
+        timer("t1", { kortId: "k1", fraTid: "07:00", tilTid: "11:00", timer: "4", pauseMin: 0 }),
+        timer("t2", { kortId: "k2", fraTid: "11:00", tilTid: "15:00", timer: "4", pauseMin: 0, projectId: "pB", project: { ...P, id: "pB", name: "Prosjekt B" } }),
+      ] });
+      const { container } = vis([s]);
+      fireEvent.click(ukerad(container));
+      fireEvent.click(dagsrader(container)[0]!);
+      const jobb = container.querySelector('[data-rad="jobb"]') as HTMLElement;
+      // Fra–til er tom på jobbraden; Betegnelse bærer lønnsartfeltet og stopper navnet.
+      expect(navnefeltSpenn(jobb)).toBe("span 2");
+      expect(jobb.querySelector("[data-lonnsartfelt]")).toBeTruthy();
+    } finally {
+      delete h.data["bruker.hentTabelloppsett"];
+    }
+  });
+
+  it("pkt 2: utenfor lista (uten enLinje) står navnefeltet som før", () => {
+    medOppsett(["dato", "ansatt", "prosjekt", "fraTil", "timer"]);
+    try {
+      const { container } = render(
+        <AttesteringTabell dager={byggAttesteringModell(ukeSedler(lagUke(), 1), deps)} orgId="org1" readOnly={false} verktoy={null} gruppering="ansatt" sedelUrl={(id) => `/sedel/${id}`} onReturnerDag={() => {}} />,
+      );
+      expect(navnefeltSpenn(dagsrader(container)[0]!)).toBe("span 1");
+    } finally {
+      delete h.data["bruker.hentTabelloppsett"];
+    }
+  });
+
+  it("pkt 3 «lag hover for tilleggskrav»: merket forklarer at dagen har tillegg og hvilke", () => {
+    const medForklaring: AttDeps = { ...deps, tekst: { ...deps.tekst, tilleggskravForklaring: (tillegg: string) => `forklaring:${tillegg}` } };
+    const s = sedel({ id: "s1", tilleggHarKrav: true, tillegg: [{ id: "g1", tilleggId: "x", antall: "1", kortId: "kA", projectId: "pA", project: P, attestertStatus: "pending", externalCostObjectId: null } as never] });
+    const dager = byggAttesteringModell([s], medForklaring);
+    const merker = dager.flatMap((d) => d.kort.flatMap((k) => k.linjer.flatMap((l) => l.avvikMerker)));
+    expect(merker).toContainEqual({ tekst: "Tilleggskrav", forklaring: "forklaring:Smusstillegg" });
+    // Med forklaring tegnes det som et merke med hover (Tooltip), ikke som ren tekst.
+    const { container } = render(
+      <AttesteringTabell dager={dager} orgId="org1" readOnly={false} verktoy={null} gruppering="ansatt" sedelUrl={(id) => `/sedel/${id}`} onReturnerDag={() => {}} />,
+    );
+    expect(Array.from(container.querySelectorAll("[data-avvik-merke]")).map((m) => m.textContent)).toContain("Tilleggskrav");
+  });
+});

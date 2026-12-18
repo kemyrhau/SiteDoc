@@ -175,6 +175,12 @@ export interface AttDeps {
     /** w9 (B21 A / B23 B): jobbens maskiner har flere timer enn arbeidet. */
     merkeMaskinOverArbeid: string;
     tilleggskrav: string;
+    /**
+     * Ordre 2026-12-18 pkt 3 (Kenneth: «lag hover for tilleggskrav»): forklaringen på merket.
+     * Merket settes når dagen har tillegg (`tilleggHarKrav` = serverens `tillegg.length > 0`);
+     * forklaringen nevner tilleggene. Utelatt → merket uten hover som før.
+     */
+    tilleggskravForklaring?: (tillegg: string) => string;
     tilByggherre: string;
     fravaerUtenProsjekt: string;
     /** «Uten prosjekt», aldri «Fravær»: reise uten prosjekt (dagskort-modus punkt 4) og tillegg uten prosjekt (V4). Utelatt → fravær-teksten. */
@@ -568,7 +574,11 @@ function byggDag(s: AttSedel, deps: AttDeps): AttDag {
     if (g.type === "tillegg") {
       const r = g.rad;
       if (sperre) leggTilAvvik(sperre);
-      if (s.tilleggHarKrav) leggTilAvvik(deps.tekst.tilleggskrav);
+      if (s.tilleggHarKrav) {
+        const navn = [...new Set(s.tillegg.map((x) => deps.tilleggNavn(x.tilleggId)))].join(", ");
+        const forklaring = deps.tekst.tilleggskravForklaring?.(navn) ?? null;
+        leggTilAvvik(deps.tekst.tilleggskrav, { tekst: deps.tekst.tilleggskrav, forklaring });
+      }
       return {
         ...base,
         kilde: { type: "tillegg", rad: r },
