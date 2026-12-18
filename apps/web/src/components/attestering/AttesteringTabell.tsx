@@ -927,7 +927,6 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
       // Ordre 10.12 F1 (Kenneth: «Sum maskintimer bør vises.»): ukas maskintimer, ikke med i ukesummen.
       maskintimer > 0 ? t("timer.attestering.tabell.sumMaskin", { timer: formaterTimer(maskintimer) }) : null,
     ].filter((x): x is string => !!x);
-    const mangler = uke.manglerDager.map((iso) => ukedagDato(iso)).join(", ");
     const boks = kryss(gDager, t("timer.attestering.tabell.uke.velgUka"));
     return (
       <span data-ukelinje={uke.komplett ? "komplett" : "saaLangt"} className="flex w-full flex-wrap items-center gap-x-3 gap-y-1">
@@ -938,12 +937,8 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
           {t("timer.attestering.tabell.uke.sum", { sum: formaterTimer(r.ukesum), norm: formaterTimer(r.ukenorm) })}
         </span>
         {fordeling.length > 0 && <span className="font-normal text-blue-100">{fordeling.join(" · ")}</span>}
-        {!uke.komplett && (
-          <span data-uke-saa-langt="" className="font-normal text-blue-100">
-            {t("timer.attestering.tabell.uke.saaLangt")}
-            {mangler ? ` · ${t("timer.attestering.tabell.uke.mangler", { dager: mangler })}` : ""}
-          </span>
-        )}
+        {/* B125 (Kenneth 2026-12-06/18): «Uka så langt · … mangler» er tatt ut — dagene uten føring
+            står som egne «Ingen føring»-rader. */}
         {merker.map((m) => <UkeMerkeVis key={m.tekst} merke={m} />)}
         {ekstra}
       </span>

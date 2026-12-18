@@ -306,6 +306,34 @@ describe("i18n-vakt: lev. 1 sine nøkler har riktig tekst", () => {
   });
 });
 
+describe("ukeraden: tekst (Kenneth 2026-12-18, B125)", () => {
+  // «"30,00 t under ukenorm" er riktig rekkefølge for et godt norsk språk»; «"Uka så langt · … mangler" -> er støy».
+  it("«N t under ukenorm» — tallet først, i nb og en; «Uka så langt»/«mangler» er borte fra språkfilene", async () => {
+    const { readFileSync, readdirSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    const mappe = resolve(__dirname, "../../../../packages/shared/src/i18n");
+    const les = (f: string) => JSON.parse(readFileSync(resolve(mappe, f), "utf8")) as Record<string, string>;
+    expect(les("nb.json")["timer.attestering.tabell.uke.underNorm"]).toBe("{{timer}} t under ukenorm");
+    expect(les("en.json")["timer.attestering.tabell.uke.underNorm"]).toBe("{{timer}} h under weekly norm");
+    for (const f of readdirSync(mappe).filter((x) => x.endsWith(".json"))) {
+      const d = les(f);
+      expect(d["timer.attestering.tabell.uke.underNorm"]?.startsWith("{{timer}}"), f).toBe(true);
+      expect(d["timer.attestering.tabell.uke.saaLangt"], f).toBeUndefined();
+      expect(d["timer.attestering.tabell.uke.mangler"], f).toBeUndefined();
+    }
+  });
+
+  it("uka ikke komplett: ukeraden har ikke «Uka så langt · … mangler»; dagen uten føring står som egen rad", () => {
+    const { container } = vis(ukeSedler(lagUke(false), 4));
+    const rad = ukerad(container);
+    expect(rad.querySelector("[data-uke-saa-langt]")).toBeNull();
+    expect(rad.textContent).not.toContain("timer.attestering.tabell.uke.saaLangt");
+    expect(rad.textContent).not.toContain("timer.attestering.tabell.uke.mangler");
+    fireEvent.click(rad);
+    expect(container.querySelector("[data-ingen-foring]")).toBeTruthy();
+  });
+});
+
 describe("sortering", () => {
   it("sortert tabell (flat liste av linjer) viser linjene selv om lista er lukket", () => {
     const { container } = vis(ukeSedler(lagUke()));
