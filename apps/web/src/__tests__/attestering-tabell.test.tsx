@@ -1674,8 +1674,13 @@ describe("A2 (plan § 4.17 punkt 5, B56 A) — hover på prosjektnavnet; hoveren
   it("negativkontroll: raden selv har ingen hover lenger (O6 tatt ut), heller ikke med beskrivelse", () => {
     const { container } = vis([medTekst()]);
     expect(dagsrad(container).hasAttribute("aria-describedby")).toBe(false);
-    expect(container.querySelector("[data-beskrivelse-hover]")).toBeNull();
-    expect(document.querySelector("[data-beskrivelse-hover]")).toBeNull();
+    // Ordre 2026-12-18 pkt A: Timer-cella har sin egen hover (lønnsartene); beskrivelsene står
+    // fortsatt ikke i noen hover på raden.
+    const hovre = Array.from(document.querySelectorAll("[data-beskrivelse-hover]")).map((x) => x.textContent ?? "");
+    for (const tekst of hovre) {
+      expect(tekst).not.toContain("Forskaling");
+      expect(tekst).not.toContain("Rigging");
+    }
   });
 
   it("byggeplass og underprosjekt står i hoveren; «↳» ved navnet bare når jobben har underprosjekt", () => {

@@ -16,6 +16,8 @@ const h = vi.hoisted(() => ({
   data: {} as Record<string, unknown>,
   sok: "",
   replace: vi.fn(),
+  push: vi.fn(),
+  status: null as string | null,
 }));
 
 vi.mock("@/kontekst/firma-kontekst", () => ({
@@ -27,7 +29,7 @@ vi.mock("@/kontekst/prosjekt-kontekst", () => ({
 }));
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: () => {}, replace: h.replace, back: () => {} }),
+  useRouter: () => ({ push: h.push, replace: h.replace, back: () => {} }),
   useParams: () => ({ id: "s1" }),
   useSearchParams: () => new URLSearchParams(h.sok),
   usePathname: () => "/dashbord/timer/s1",
@@ -42,9 +44,11 @@ vi.mock("react-i18next", () => ({
 
 vi.mock("@sitedoc/ui", async (importActual) => ({
   ...(await importActual<Record<string, unknown>>()),
-  Modal: ({ open, title, children, bunn }: { open: boolean; title: string; children: ReactNode; bunn?: ReactNode }) =>
+  Modal: ({ open, title, children, bunn, onClose }: { open: boolean; title: string; children: ReactNode; bunn?: ReactNode; onClose?: () => void }) =>
     open ? (
       <div role="dialog" aria-label={title}>
+        {/* Vinduets X/Esc (`onClose`). */}
+        <button type="button" data-lukk-vindu="" onClick={onClose}>lukk</button>
         {children}
         {bunn ? <div data-modal-bunn="">{bunn}</div> : null}
       </div>
@@ -88,13 +92,15 @@ const RETUR = "/dashbord/timer/mine";
 function rendre(sok: string) {
   h.sok = sok;
   h.replace.mockClear();
+  h.push.mockClear();
   const kunJobb1 = <T extends { kortId?: string | null }>(rader: readonly T[]) =>
     rader.filter((r) => r.kortId === "k1");
   h.data = {
     ...dag7Data("prosjektkort"),
     "timer.dagsseddel.hentMedId": {
       ...DAG7_SEDEL,
-      timer: kunJobb1(DAG7_SEDEL.timer),
+      ...(h.status ? { status: h.status } : {}),
+      timer: kunJobb1(DAG7_SEDEL.timer).map((r) => (h.status ? { ...r, attestertStatus: "pending" } : r)),
       maskiner: kunJobb1(DAG7_SEDEL.maskiner),
       tillegg: kunJobb1(DAG7_SEDEL.tillegg),
       utlegg: kunJobb1(DAG7_SEDEL.utlegg),
@@ -143,5 +149,56 @@ describe("w15a — kortet er åpent etter «+ Registrer timer»", () => {
     expect(knapper).toHaveLength(1);
     expect(knapper[0]!.getAttribute("aria-expanded")).toBe("true");
     expect(h.replace).not.toHaveBeenCalled();
+  });
+});
+
+describe("ordre 2026-12-18 pkt D — «Gjenåpne dagsseddel?» Avbryt (Kenneth: «da kommer jeg ikke tilbake til timer oversikt der jeg kom fra»)", () => {
+  afterEach(() => {
+    cleanup();
+    h.status = null;
+  });
+
+  it("åpnet av «+ Registrer timer» (sendt dag): Avbryt går tilbake til lista brukeren kom fra", async () => {
+    h.status = "sent";
+    rendre(`registrer=1&nyttProsjekt=p1&eksisterte=1&retur=${encodeURIComponent(RETUR)}`);
+    const vindu = await screen.findByRole("dialog", { name: "timer.gjenaapne.bekreftTittel" });
+    within(vindu).getByRole("button", { name: "handling.avbryt" }).click();
+    await vi.waitFor(() => expect(h.push).toHaveBeenCalledWith(RETUR));
+  });
+
+  it("negativkontroll: brukeren trykket «Gjenåpne» på sedelen selv — Avbryt lukker bare vinduet", async () => {
+    h.status = "sent";
+    rendre(`retur=${encodeURIComponent(RETUR)}`);
+    screen.getByRole("button", { name: /timer\.gjenaapne\.knapp/ }).click();
+    const vindu = await screen.findByRole("dialog", { name: "timer.gjenaapne.bekreftTittel" });
+    within(vindu).getByRole("button", { name: "handling.avbryt" }).click();
+    await vi.waitFor(() => expect(screen.queryByRole("dialog", { name: "timer.gjenaapne.bekreftTittel" })).toBeNull());
+    expect(h.push).not.toHaveBeenCalled();
+  });
+
+  it("V1: fra prosjektets timer (retur=/dashbord/<prosjektId>/timer) — Avbryt går til akkurat den adressen", async () => {
+    h.status = "sent";
+    const PROSJEKT = "/dashbord/p1/timer";
+    rendre(`registrer=1&nyttProsjekt=p1&eksisterte=1&retur=${encodeURIComponent(PROSJEKT)}`);
+    const vindu = await screen.findByRole("dialog", { name: "timer.gjenaapne.bekreftTittel" });
+    within(vindu).getByRole("button", { name: "handling.avbryt" }).click();
+    await vi.waitFor(() => expect(h.push).toHaveBeenCalledTimes(1));
+    expect(h.push).toHaveBeenCalledWith(PROSJEKT);
+  });
+
+  it("M11: X/Esc (vinduets onClose) går samme vei som Avbryt — tilbake fra flyten, bare lukk ellers", async () => {
+    h.status = "sent";
+    const PROSJEKT = "/dashbord/p1/timer";
+    rendre(`registrer=1&nyttProsjekt=p1&eksisterte=1&retur=${encodeURIComponent(PROSJEKT)}`);
+    let vindu = await screen.findByRole("dialog", { name: "timer.gjenaapne.bekreftTittel" });
+    (vindu.querySelector("[data-lukk-vindu]") as HTMLButtonElement).click();
+    await vi.waitFor(() => expect(h.push).toHaveBeenCalledWith(PROSJEKT));
+    cleanup();
+    rendre(`retur=${encodeURIComponent(PROSJEKT)}`);
+    screen.getByRole("button", { name: /timer\.gjenaapne\.knapp/ }).click();
+    vindu = await screen.findByRole("dialog", { name: "timer.gjenaapne.bekreftTittel" });
+    (vindu.querySelector("[data-lukk-vindu]") as HTMLButtonElement).click();
+    await vi.waitFor(() => expect(screen.queryByRole("dialog", { name: "timer.gjenaapne.bekreftTittel" })).toBeNull());
+    expect(h.push).not.toHaveBeenCalled();
   });
 });
