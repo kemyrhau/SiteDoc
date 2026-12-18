@@ -2140,6 +2140,48 @@ describe("O15 — «Del opp» og attesteringen etter Kenneths test på 722d394b"
     expect(linje(container, "s1:timer:t2").querySelector("[data-tall]")).toBeNull();
   });
 
+  // Ordre 2026-12-18 pkt 4 (Kenneth: «bør også disse linjer si at det er reise»): hover på merket i
+  // tabellen og merket + hover i registreringen. Firmaets terskel, siden raden ikke bærer den.
+  const UNDER = 'timer.attestering.registrering.reiseArbeid.underTerskel{"terskel":"timer.reiseTerskel.min{\\"min\\":45}","art":"Ordinær"}';
+  it("reise ført som arbeidstid: hover «Reise under terskel (45 min) — betales som Ordinær …» i tabellen", () => {
+    h.data["organisasjon.hentArbeidstidDefaults"] = { reiseTerskelEnhet: "minutter", reiseTerskelMin: 45 };
+    try {
+      const { container } = vis([sedel({ timer: [timer("t1"), timer("t2", ARBEID_REISE)] })]);
+      fireEvent.click(dagsrad(container));
+      expect((linje(container, "s1:timer:t2").querySelector("[data-reise-arbeid]") as HTMLElement).title).toBe(UNDER);
+    } finally {
+      delete h.data["organisasjon.hentArbeidstidDefaults"];
+    }
+  });
+
+  it("registreringen: lønnsartlinja har «Reise · Ordinær» med hoveren; vanlig linje uten merke", () => {
+    h.data["organisasjon.hentArbeidstidDefaults"] = { reiseTerskelEnhet: "minutter", reiseTerskelMin: 45 };
+    try {
+      const { container } = vis([sedel({ timer: [timer("t1"), timer("t2", ARBEID_REISE)] })]);
+      fireEvent.click(dagsrad(container));
+      const panel = container.querySelector("[data-registrering]") as HTMLElement;
+      const reise = panel.querySelector('[data-timelinje="s1:timer:t2"] [data-reise-arbeid]') as HTMLElement;
+      expect(reise.textContent).toBe("timer.attestering.tabell.type.reise·Ordinær");
+      expect(reise.title).toBe(UNDER);
+      expect(panel.querySelector('[data-timelinje="s1:timer:t1"] [data-reise-arbeid]')).toBeNull();
+    } finally {
+      delete h.data["organisasjon.hentArbeidstidDefaults"];
+    }
+  });
+
+  it("over firmaets minutter-terskel eller km-terskel: «Reise ført som arbeidstid — betales som Ordinær …»", () => {
+    for (const oppsett of [{ reiseTerskelEnhet: "minutter", reiseTerskelMin: 20 }, { reiseTerskelEnhet: "km", reiseTerskelMin: 45 }]) {
+      h.data["organisasjon.hentArbeidstidDefaults"] = oppsett;
+      const { container, unmount } = vis([sedel({ timer: [timer("t1"), timer("t2", ARBEID_REISE)] })]);
+      fireEvent.click(dagsrad(container));
+      expect((linje(container, "s1:timer:t2").querySelector("[data-reise-arbeid]") as HTMLElement).title).toBe(
+        'timer.attestering.registrering.reiseArbeid.somArbeid{"art":"Ordinær"}',
+      );
+      unmount();
+    }
+    delete h.data["organisasjon.hentArbeidstidDefaults"];
+  });
+
   it("pkt 5 — kort med bare reise telles for seg: «2 jobber · 1 reise»; uten reise uendret", () => {
     const { container } = vis([sedel({ timer: [
       timer("t1"), timer("t2", { projectId: "pB", project: Q, kortId: "kB" }),

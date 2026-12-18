@@ -25,11 +25,13 @@ import { useTabelloppsett } from "@/hooks/useTabelloppsett";
 import { KolonneVelger } from "@/components/ui/KolonneVelger";
 import {
   TimerRadTabell,
+  type SumSpenn,
   type TimerRadTabellRad,
   type TimerRadTabellSortering,
 } from "@/components/timer/TimerRadTabell";
 import { DelOppKortPar, LaastParMerke, useDelOppPar } from "@/components/timer/del-opp";
 import { ProsjektHover, type ProsjektHoverJobb } from "./ProsjektHover";
+import { reiseArbeidHover } from "./reiseArbeidHover";
 import { RedigerRadModal } from "./RedigerRadModal";
 import { Kvitteringer } from "./Kvitteringer";
 import { AttestertMerke, GronnMerke, StatusForklaring, StatusPrikker } from "./StatusIkon";
@@ -421,7 +423,7 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
     // «Reise · Timelønn». Timene står i Timer som vanlig arbeidstid (ikke farget, ikke i Reise).
     if (k === "betegnelse" && under === 0 && l.kilde.type === "timer" && erArbeidstidReise(l.kilde.rad)) {
       return (
-        <span data-reise-arbeid="" className="inline-flex items-center gap-1">
+        <span data-reise-arbeid="" className="inline-flex items-center gap-1" title={reiseArbeidHover(t, innstilling as Parameters<typeof reiseArbeidHover>[1], l.linje)}>
           <span className={`rounded-full border px-1.5 text-xs font-medium leading-5 ${MERKE_FARGE.reise}`}>{typeTekst("reise")}</span>
           <span className="text-gray-400">·</span>
           {slag ? lonnsartMerke(slag) : <span>{l.linje.betegnelse}</span>}
@@ -1070,6 +1072,34 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
    * O13 (R1, R2): navnefeltet i en dags- eller jobbrad. `spenn` til raden når feltet ligger over
    * kolonner; ellers står innholdet i én kolonne eller under ansattnavnet (`navnCelle`).
    */
+  /**
+   * Ordre 2026-12-18 pkt 2 (Kenneth: «utnytt ledig skjeermplass»): i lista strekker navnefeltet på
+   * dags- og jobbraden seg over kolonnene til høyre som står tomme på raden, til første kolonne med
+   * innhold eller et annet felt (lønnsartfeltet). Ingen kolonne flyttes; fullt navn står i hoveren.
+   */
+  function medLedigPlass(rad: Extract<TimerRadTabellRad<AttLinje>, { kind: "sum" }>, innhold: ReactNode): Extract<TimerRadTabellRad<AttLinje>, { kind: "sum" }> {
+    if (!enLinje) return rad;
+    const p = sumPlass;
+    const fraKol = p.type === "spenn" ? p.fra : p.type === "kolonne" ? p.kolonne : null;
+    if (!fraKol) return rad;
+    const start = kolonner.indexOf(fraKol);
+    const forAntall = p.type === "spenn" ? p.antall : 1;
+    const spenn = !rad.spenn ? [] : Array.isArray(rad.spenn) ? rad.spenn : [rad.spenn as SumSpenn];
+    const andre = spenn.filter((x) => x.fra !== fraKol);
+    const opptatt = new Set(andre.flatMap((x) => {
+      const f = kolonner.indexOf(x.fra);
+      return Array.from({ length: x.antall }, (_, i) => f + i);
+    }));
+    let antall = forAntall;
+    while (start + antall < kolonner.length && !opptatt.has(start + antall)) {
+      const v = rad.celle(kolonner[start + antall]!);
+      if (v !== "" && v != null) break;
+      antall++;
+    }
+    if (antall === forAntall) return rad;
+    return { ...rad, spenn: [{ fra: fraKol, antall, innhold }, ...andre] };
+  }
+
   function navnefelt(innhold: ReactNode) {
     const p = sumPlass;
     const spenn = p.type === "spenn" ? [{ fra: p.fra, antall: p.antall, innhold }] : [];
@@ -1079,7 +1109,7 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
       if (p.type === "ansatt" && k === "ansatt") return <span className="block min-w-0"><span className="block truncate">{ansatt}</span>{innhold}</span>;
       return undefined;
     };
-    return { spenn, navnCelle };
+    return { spenn, navnCelle, innhold };
   }
 
   function avvikCelle(merker: AvvikMerke[], tekster: string[] = []) {
@@ -1252,7 +1282,7 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
           const trekkes = kort.linjer.some((l) => linjeSlag(l) === "overtid") ? kanTrekkesMerke(s, dag.dato) : null;
           const nf = navnefelt(navnInnhold(kort, enLinje ? "jobb" : undefined));
           const kortAvvik = () => avvikCelle([...(dt ? [dt] : []), ...(norm ? [norm] : []), ...(trekkes ? [trekkes] : []), ...unikeMerker(kort.linjer.flatMap((l) => l.avvikMerker))]);
-          ut.push({
+          ut.push(medLedigPlass({
             kind: "sum",
             nokkel: `o:${kort.nokkel}`,
             variant: "dag",
@@ -1279,7 +1309,7 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
                   return k === avvikKol ? kortAvvik() : "";
               }
             },
-          });
+          }, nf.innhold));
           // Én linje pr. jobb (Kenneth 2026-12-17): linjene står bare når jobben er åpnet.
           if (!enLinje || sortering || aapne(kort).aapen) linjerFor(kort, s, KORT_KANT[0]);
           avsluttBlokk();
@@ -1341,7 +1371,7 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
             <span data-dag-hover={felt} className="block truncate">{innhold}</span>
           </BeskrivelseHover>
         );
-      ut.push({
+      ut.push(medLedigPlass({
         kind: "sum",
         nokkel: `d:${s.id}`,
         variant: "dag",
@@ -1395,7 +1425,7 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
               return "";
           }
         },
-      });
+      }, dagNf.innhold));
 
       if (!dagAapen) {
         avsluttBlokk();
@@ -1408,7 +1438,7 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
           const sum = sumLinjer(kort.linjer);
           const overtid = overtidFor(kort.linjer);
           const nf = navnefelt(navnInnhold(kort, enLinje ? "jobb" : undefined));
-          ut.push({
+          ut.push(medLedigPlass({
             kind: "sum",
             nokkel: `o:${kort.nokkel}`,
             variant: "jobb",
@@ -1428,7 +1458,7 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
               if (k === avvikKol) return avvikCelle(unikeMerker(kort.linjer.flatMap((l) => l.avvikMerker)));
               return "";
             },
-          });
+          }, nf.innhold));
         }
         linjerFor(kort, s, kant);
       });
