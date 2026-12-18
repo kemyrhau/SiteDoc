@@ -304,11 +304,9 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
     () => filtrerModell(dager, { verdier: filterVerdier, beskrivelseSok }),
     [dager, filterVerdier, beskrivelseSok],
   );
-  const alleLinjer = useMemo(() => dager.flatMap((d) => d.kort.flatMap((k) => k.linjer)), [dager]);
   // w1: datoen som «17.11.»; året står med bare når tabellen spenner over flere år.
   const medAar = useMemo(() => spennerFlereAar(dager), [dager]);
   const dato = (iso: string) => visDato(iso, medAar);
-  const synligeLinjer = useMemo(() => synlige.flatMap((d) => d.kort.flatMap((k) => k.linjer)), [synlige]);
   // Ukeoversikten teller tabellens rader uten datofilteret (T45); klikk på en dag setter det (R12).
   const ukeDager = useMemo(
     () => filtrerModell(dager, { verdier: { ...filterVerdier, dato: "" }, beskrivelseSok }),
@@ -937,8 +935,13 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
           {t("timer.attestering.tabell.uke.sum", { sum: formaterTimer(r.ukesum), norm: formaterTimer(r.ukenorm) })}
         </span>
         {fordeling.length > 0 && <span className="font-normal text-blue-100">{fordeling.join(" · ")}</span>}
-        {/* B125 (Kenneth 2026-12-06/18): «Uka så langt · … mangler» er tatt ut — dagene uten føring
-            står som egne «Ingen føring»-rader. */}
+        {/* B125 + Kenneth 2026-12-18 («"1 av 5 arbeidsdager registrert" istedenfor "Uka så langt · … mangler"»):
+            på samme vilkår som den gamle teksten (uka ikke komplett), serverens tall. */}
+        {!uke.komplett && uke.arbeidsdager != null && (
+          <span data-uke-registrert="" className="font-normal text-blue-100">
+            {t("timer.attestering.tabell.uke.registrert", { n: uke.registrerteDager ?? 0, m: uke.arbeidsdager })}
+          </span>
+        )}
         {merker.map((m) => <UkeMerkeVis key={m.tekst} merke={m} />)}
         {ekstra}
       </span>
@@ -1499,9 +1502,8 @@ export function AttesteringTabell({ dager, orgId, readOnly, verktoy, ukeoversikt
             </button>
           </span>
         ))}
-        <span className="ml-auto text-xs text-gray-500">
-          {t("timer.attestering.tabell.teller", { n: synligeLinjer.length, m: alleLinjer.length })}
-        </span>
+        {/* Linjetelleren «N av M linjer» er tatt ut (Kenneth 2026-12-18: «den gir ingen mening for meg»). */}
+        <span className="ml-auto" />
         {!readOnly && (
           <Button size="sm" onClick={() => attesterDager(utvalgDager)} disabled={opptatt || utvalgDager.length === 0}>
             <Check className="mr-1 h-3.5 w-3.5" />
