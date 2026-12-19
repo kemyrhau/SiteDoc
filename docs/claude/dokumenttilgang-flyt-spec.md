@@ -1,9 +1,14 @@
 # Dokumenttilgang bare via flyt (spec)
 
-> 🟡 **Spec, vedtatt 2026-12-19, ikke bygget.** Fabel. Målt mot develop @ `c2de4df9` (lest, ikke kjørt).
-> Gjelder oppgaver, sjekklister og godkjenningssaker. HMS er uendret. Alle spørsmål er besvart (§ 9).
-> **Eneste kilde** for hvem som leser et dokument i en flyt. [godkjenning-modul-utredning.md](godkjenning-modul-utredning.md)
-> § 3 bygger på denne regelen og legger bare til det som gjelder godkjenningssaker.
+> ⏸ **Parkert 2026-12-19. Bygges ikke nå.** Kenneth 2026-12-19: *«Vi endrer ikke dokumentflyten nå. Egen gjennomgang
+> av dokumentflyt må taes for seg og ikke sammenblandes med kobling mellom timer og ny dokumentflyt/godkjenning»*.
+> - Fila tas inn i gjennomgangen i `BACKLOG.md` § «Dokumentflyt — flytting mellom flyter …».
+> - Innholdet står som det ble vedtatt: Kenneths svar, regelen og måle-SQL-en.
+> - Måle-SQL-en (§ 6) er ikke kjørt mot test eller prod.
+> - Godkjenningssaker har sin egen, avgrensede regel i [godkjenning-modul-utredning.md](godkjenning-modul-utredning.md)
+>   § 2.5 og § 3, og den er ikke avhengig av denne fila.
+>
+> Fabel. Målt mot develop @ `c2de4df9` (lest, ikke kjørt). Gjelder oppgaver og sjekklister. HMS er uendret.
 
 > **Kenneth 2026-12-19, ordrett** (etter skjermbilde av Brukergrupper → Tilganger → Domener):
 > *«Slik domene vises for meg nå. Så var ikke dette funksjonen jeg trodde den skulle bli. Domene HMS har trolig rett
@@ -161,7 +166,7 @@ Kenneth 2026-12-19: *«som i dag»*. Ingen endring i koden:
 | **Hjelpetekst** | «Gjelder oppgaver, sjekklister og godkjenninger i alle firmaets prosjekter. HMS følger egne regler.» |
 | **På** | Prosjektadmin og firmaadmin ser alle dokumenter unntatt private HMS-saker, som i dag |
 | **Av (standard)** | Prosjektadmin og firmaadmin ser det et vanlig medlem ser: flytene de står i og egne dokumenter. Firmaadmin uten medlemsrad i prosjektet ser ingen dokumenter (grenen «ikke-medlem»). Admin-arbeidet med oppsett, flyter, maler og medlemmer er uendret (`verifiserAdmin`) |
-| **Godkjenning** | Følger samme innstilling (`godkjenning-modul-utredning.md` § 3.1) |
+| **Godkjenning** | Har egen innstilling, `adminSerAlleGodkjenninger` (`godkjenning-modul-utredning.md` § 2.5) |
 
 ## 5. «Domener» på brukergruppe etterpå
 
@@ -314,9 +319,9 @@ Nye rader i `tilgangsmatrise.test.ts` (detaljen) og en paritetstest som kjører 
 | **1** | **Tilgang bare via flyt** | § 3.1–3.3, firmainnstillingen med migrering (ny kolonne, standard av) og UI (§ 4), velgeren for domener (§ 5), testene (§ 7). Én leveranse: gaten og innstillingen kommer samtidig, så et firma kan slå på innstillingen samme dag | M–L |
 | 2 | Opprydding | Standardgruppene seedes uten «bygg». `sjekkliste_local.userId` (§ 3.3) bestilles for seg | S |
 
-**Rekkefølgen mot Godkjenning:**
-- Leveranse 1 her kommer før leveranse 1 i [godkjenning-modul-utredning.md](godkjenning-modul-utredning.md).
-- Da trenger godkjenningssaken ingen egen sperre: regelen gjelder alle dokumenter i flyt.
+**Godkjenning venter ikke på denne fila.** Godkjenningssaker har en egen sperre
+([godkjenning-modul-utredning.md](godkjenning-modul-utredning.md) § 3.3). Bygges denne fila senere, må de to sperrene
+samordnes.
 
 ## 9. Spørsmål og svar
 
