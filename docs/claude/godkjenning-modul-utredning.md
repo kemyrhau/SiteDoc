@@ -1,287 +1,338 @@
-# Utredning — fremtidig Godkjenning-modul
+# Godkjenning — dokumenttype koblet til underprosjekt i timer (spec)
 
-> 🔴 **Hele fila er utredning, ikke bygget.** Fabel 2026-12-02. Målt mot develop @ `2764a849` (lest, ikke kjørt).
-> Kenneth velger i § 8. Ingen kode før svarene er gitt.
+> 🟡 **Spec, vedtatt 2026-12-19, ikke bygget.** Fabel. Målt mot develop @ `5bb978d9` (lest, ikke kjørt).
+> Utredningen fra 2026-12-02 er rettet inn i denne fila. Spørsmålene som står igjen, er i § 9.
 
-> **Kenneth 2026-12-02, ordrett (utdrag):** *«Jeg har definert en dokumentflyt i prosjekt som heter Godkjenning <->
-> dette er det samme som underprosjekt i timemodulen. Svakheten er gjennkjennelighet i sitedoc.no for mennesker. Vi
-> trenger et felles ord»* · *«Godkjenning skal ikke blandes direkte sammen med andre oppgaver. Godkjenning skal ha
-> oppgavens egenskaper.»* · *«jeg mener dette er en egen modul og skal håndteres deretter.»* · *«evaluer det som står
-> over og lag et dokument som forklarer dette som fremtidig Godkjennings modul. Vurder omfang og hvor mye vi kan
-> gjenbruke»*. Hele teksten står i `relay/inbox-fabel.md`, posten 2026-12-02.
+> **Kenneth 2026-12-19, ordrett:**
+> - *«jeg vil nå lage en kobling mellom dokumentflyt og underprosjekt. jeg ønsker en dokumentflyt, som kan bli koblet
+>   direkte til timeregistreringens underprosjekt.»*
+> - *«registrere timer mot dokumentflyt, den ansatte skal ikke automatisk kunne lese innholdet og økonomien i varslet
+>   -> kun registrere timer mot det. for å lese må han være medlem i dokumentflyten.»*
+> - *«denne dokumentflyten er noe jeg tidligere har omtalt som et fremtidig godkjenningsforløp.»*
+> - *«Vi skal ha et tydelig skille/kobling mot underprosjekt i timeregistreringen. det skal ikke være tvil når denne er
+>   en aktiv registrering i dokumentflyt mot timeregistrering.»*
+> - Valg: *«B — Egen dokumenttype «Godkjenning»»*.
+> - Lesetilgang: *«flytmedlemmer pluss prosjektadmin og firmaadmin»*.
+> - Kilde: *«velg en kilde, la firma bestemme. Dette skal løses slik at proadm kan benyttes etter at sitedoc sitt
+>   system er tatt i bruk. dvs at firma velger å la sitedoc registrere, for senere å bytte til proadm. ved bytte til
+>   proadm, så kan nye prosjekter da kun opprette dokumentflyt/underprosjekt fra proadm -> denne funksjonaliteten skal
+>   bygges senere, men vi legger til rette for fremtidig utvikling»*.
+>
+> Kenneth 2026-12-02 (utredningen): *«Godkjenning skal ikke blandes direkte sammen med andre oppgaver. Godkjenning
+> skal ha oppgavens egenskaper.»* Hele teksten står i `relay/inbox-fabel.md`, posten 2026-12-02.
 
 **Kort fortalt:**
-- **Egen modul:** ja. Den skal ha egen side, egne rettigheter og egen av/på-bryter. Den skal likevel bruke samme
-  dokumentflyt-motor, samme malbygger og samme oppgave-egenskaper som i dag. Egen modul betyr ikke egen motor.
-- **Mye kan gjenbrukes:**
-  - flytmotoren med ledd frem og tilbake;
-  - malbyggeren;
-  - modulbryteren og malen «Godkjenning» (GM);
-  - underprosjektet i timer;
-  - timeeksporten.
-- **Mye mangler:**
-  - Ingen kode bruker `Godkjenning`-tabellen.
-  - Ingen kan opprette et underprosjekt.
-  - Det finnes ingen kobling til ProAdm.
-- **Navnevedtaket A.31:** «Godkjenning» ble omdøpt til **Avklaring** 2026-05-28. Det må avgjøres på nytt (§ 2).
+- **Godkjenning** er en egen dokumenttype, den fjerde ved siden av oppgave, sjekkliste og HMS. Saken lagres som en
+  oppgave (`Task`) med én sakstabell (`Godkjenning`), så den får oppgavens egenskaper på web, mobil og PDF.
+- **Lukket:** bare flytmedlemmer, prosjektadmin og firmaadmin kan lese saken.
+- **Arbeideren** fører timer på sakens underprosjekt og ser bare kode og kort navn, ikke saken.
+- **I timer** kjennes et underprosjekt fra en godkjenningssak igjen på et eget merke, på web og mobil.
+- **Kilde:** hvert firma har én kilde for underprosjekter, SiteDoc eller ProAdm. Nå bygges bare SiteDoc og en
+  datamodell som tåler byttet. Byttet til ProAdm bygges senere.
+- **Timer stenges bare manuelt.** Godkjent eller avvist sak stenger aldri timeføringen.
 
 ---
 
-## 1. Hensikt og avgrensning
+## 1. Ordene
 
-Hensikt, i Kenneths ord:
-
-| Hva | Kenneth |
-|---|---|
-| **Utfall** | En dokumentflyt som ender i et *«avvist krav eller et godkjent og fakturerbart krav»* |
-| **Partene** | *«byggherre og entreprenør. Og/eller mellom entreprenør og underentreprenør/sideentreprenør»*. Altså BH↔TE og TE↔UE/SE |
-| **Timer** | *«ment å registrere timer på krav via underprosjekt»* |
-| **ProAdm inn** | *«import fra proadm av endringsmelding, varsel om endring, varsel, regningsarbeid med mere»* |
-| **ProAdm ut** | *«rapportere fra timelisten tilbake til proadm hvor mange timer en arbeidstaker brukte på hver av disse»* |
-| **Opprettes også i SiteDoc** | *«I tillegg må vi kunne opprette samme typer her i sitedoc via malbyggeren»* |
-| **Isolert** | *«skal ikke blandes direkte sammen med andre oppgaver»*, men *«skal ha oppgavens egenskaper»* |
-
-**Avgrensning:**
-- Saken følger kontraktsforholdet fra varsel til utfall. Fakturering og økonomistyring blir i ProAdm.
-- SiteDoc gir saken, flyten mellom partene og timene, og sender timene tilbake. SiteDoc lager ikke tilleggsnota eller
-  faktura.
-- **Teknisk avklaring (TE)** hører med. Kenneth 2026-05-26 (BACKLOG § Avklaring-modul): *«Et dokument starter som
-  Teknisk avklaring og kan eskalere til Økonomisk krav»*.
-- **Ingen etterkontroll.** Som for sjekklister (vedtak 2026-09-18) dokumenterer saken det som er avtalt og utført.
-
-## 2. Felles ord
-
-**Problemet:** én ting har i dag fire navn.
-
-| Hvor | Navn i dag | Kilde |
+| Hvor | Ord | Merknad |
 |---|---|---|
-| Dokumentflyt, prosjektmodul | «Godkjenning» | `packages/shared/src/types/index.ts:507-513` (modul `godkjenning`, mal «Godkjenning», prefiks GM) |
-| Timer, nedtrekk | «Underprosjekt» | `terminologi.md:209`, `fase-0-beslutninger.md` § A.1 |
-| Malbygger, typevalg på oppgave-mal | «Kontraktssak» | `subdomain="kontrakt"`, `apps/api/src/routes/mal.ts:205`; segment i Oppgaver `apps/web/src/app/dashbord/[prosjektId]/oppgaver/page.tsx:258` |
-| Vedtak, ikke bygget | «Avklaring» | `fase-0-beslutninger.md` § A.31 (2026-05-28), BACKLOG § Avklaring-modul |
+| Dokumenttypen, modulen, lista, malbyggeren | **Godkjenning** | Samlenavn. «Kontraktssak» og «Avklaring» samles under det |
+| Timer, mot arbeideren | **Underprosjekt** | Uendret (`timer.jobbSkjema.underprosjekt`) |
+| Typen under saken | Endringsmelding, varsel om endring, varsel, regningsarbeid, teknisk avklaring | Utvidbar liste (§ 2.2 `sakType`) |
+| Kode | `ExternalCostObject` (underprosjekt), `Godkjenning` (sakstabell) | Presist navn i kode, bransjeord i UI (A.1-mønsteret) |
 
-**ProAdm og standarden:**
-- **ProAdm** (Gemini ProAdm-databladet, Volue) bruker «Tillegg, avvik og endringer» og «Tillegg- og
-  endringsmeldinger». Godkjente tillegg gir «tilleggsnota». Om SmartDok sier databladet: «Eventuelle tilleggstimer
-  overføres direkte til tilleggsmeldingen.»
-- **NS 8405/8407** bruker varsel, endringsordre, krav om endringsordre og regningsarbeid.
+**Navnekollisjonen fra A.31** (statusen `godkjent` finnes på alle dokumenter) løses ved at typen heter
+«Godkjenning» og utfallet heter «Godkjent», «Delvis godkjent» eller «Avvist» (§ 4). Statusverdien
+`DocumentTransfer.toStatus = "godkjent"` er uendret. A.31 er rettet i `fase-0-beslutninger.md`.
 
-**Ordene som ikke passer:**
-- **Godkjenning** kolliderer med statusen `godkjent`, som alle dokumenter har. Det var grunnen til A.31.
-- **Underprosjekt** leses som et lite prosjekt, ikke som en sak. Det er Kenneths innvending.
-- **Tillegg** kolliderer med Timer-tillegg (lønnstillegg, `SheetTillegg`), som arbeideren ser hver dag.
-- **Avklaring** (A.31) passer for TE, men dårlig for et økonomisk krav. ProAdm bruker det ikke.
+## 2. Datamodell
 
-**Kandidater, rangert:**
+### 2.1 Saken er en oppgave med godkjenningsmal
 
-| # | Ord | I timer-nedtrekket | For | Mot |
-|---|---|---|---|---|
-| **1** | **Kontraktssak** | «Kontraktssak: RA-3 Ekstra grøft» | Finnes alt i malbyggeren og Oppgaver (siden 17.09). Dekker TE, varsel og krav. Kolliderer ikke med noe | Lengre og mer kontorpreget enn «endring» |
-| 2 | **Endring** | «Endring: EM-12 Ekstra grøft» | Kjerneordet i NS 8407 og ProAdm. Kort | «Endring» brukes overalt ellers («endringer lagret», endringslogg). TE er ikke alltid en endring |
-| 3 | **Krav** | «Krav: VE-4 …» | Kenneths eget ord («oppretter et krav», «timer på krav») | Et varsel og en TE er ikke krav ennå |
+- **Malen:** `ReportTemplate.category = "godkjenning"` og `domain = "godkjenning"`.
+  - I dag er `category` «oppgave» | «sjekkliste» | «hms» (`schema.prisma` `model ReportTemplate`,
+    `templateCategorySchema` i `packages/shared/src/validation/index.ts`).
+  - I dag er `domain` «bygg» | «hms» | «kvalitet».
+  - `category` gir malbyggeren en fjerde side. `domain` gir tilgangsfilteret en entydig nøkkel (§ 3).
+- **Formen er oppgave:** saken er en `Task`, som avvik, RUH og Kontraktssak i dag (`SUBDOMAIN_FORM`, `mal.ts`
+  `valideerSubdomainKombinasjon`). Flytmotor, web, mobil og PDF gjenbrukes uendret.
+- `LOVLIG_SUBDOMAIN` (`mal.ts`) får `godkjenning: []`. Typen under saken ligger i sakstabellen, ikke i `subdomain`.
+- **Flyten er alltid bundet** (`Dokumentflyt.bundet`). En ny sak kan ikke opprettes uten flyt.
 
-**Anbefaling: Kontraktssak.**
-- Ordet er alt bygget og vist, så det kommer ikke et femte navn. Det dekker hele livsløpet fra TE til krav, og
-  arbeideren ser uansett typen og nummeret.
-- **Typelista under ordet:** endringsmelding, varsel om endring, varsel, regningsarbeid, teknisk avklaring, med mer.
-  Den er utvidbar, fordi `ExternalCostObject.proAdmType` er en fri streng (`schema.prisma:2815`).
-- **Det som må rettes når ordet er valgt:**
-  - modulnavnet «Godkjenning»;
-  - timer-nedtrekket «Underprosjekt»;
-  - A.31 i `fase-0-beslutninger.md` og raden i `terminologi.md`.
-- **Koden beholder sine navn:** `ExternalCostObject` (A.1-mønsteret: presist navn i kode, bransjeord i UI).
+### 2.2 Sakstabellen — `model Godkjenning` gjenbrukes
 
-## 3. Egen modul — ja
+Tabellen finnes, men ingen kode leser eller skriver den (`schema.prisma` `model Godkjenning`). Den blir en sakstabell
+1:1 mot oppgaven, med bare det oppgaven ikke har:
 
-**Råd:** Godkjenning (heretter *saken*) blir en egen prosjektmodul. Den bygges på samme motor, malbygger og
-oppgave-egenskaper som i dag, slik HMS er det.
-
-| Krav | Hvorfor egen modul | Hva som alt finnes |
+| Felt | I dag | Etter |
 |---|---|---|
-| **Isolert fra andre flyter** | Et krav mot BH må aldri havne i en vanlig oppgaveflyt eller hos en annen faggruppe | `dokumentflyt.md` § 2 Godkjenning: «Godkjenning kan aldri … Flyttes til en sjekklisteflyt eller oppgaveflyt». «Bundet flyt» finnes: `Dokumentflyt.bundet`, `schema.prisma:1735-1745` |
-| **Egne rettigheter** | BH skal se kravene han er part i og ikke prosjektets øvrige oppgaver. Beløp er sensitive | Synlighet følger flytmedlemskap (`byggTilgangsFilter`). Egen modul gir eget filter og egen liste |
-| **Av/på pr. prosjekt** | Mange prosjekter har ingen krav | Modulen `godkjenning` finnes i `PROSJEKT_MODULER` (`types/index.ts:507`) og seeder malen GM |
-| **Egen liste og egen side** | «Skal ikke blandes» med oppgaver | Finnes ikke. I dag er saken en vanlig oppgave, i beste fall i segmentet «Kontraktssak» i Oppgaver |
+| `taskId` | Finnes ikke | **Ny**, unik, FK til `Task` |
+| `externalCostObjectId` | Finnes | **Unik:** én sak har høyst ett underprosjekt |
+| `sakType` | Finnes ikke | **Ny**, fri streng som `ExternalCostObject.proAdmType` |
+| `utfall` | Finnes ikke | **Ny**, «godkjent» \| «delvis» \| «avvist» \| null (§ 4) |
+| `internRef`, `byggherreRef` | Finnes | Beholdes |
+| `godkjentVed`, `godkjentAvUserId` | Finnes | Beholdes, settes ved utfall |
+| `endretEtterSending`, `sistEndretVed` | Finnes | Beholdes (A.22) |
+| `projectId` | Finnes | Beholdes (isolasjon og `@@unique([projectId, internRef])`) |
+| `templateId`, `bestillerUserId`, `bestillerFaggruppeId`, `utforerFaggruppeId`, `eierUserId`, `status`, `dokumentflytId`, `kortNavn` | Finnes | **Dobbelt med `Task`.** Gjøres valgfrie i steg 1 og fjernes i steg 2 (§ 6) |
 
-**Funksjonsendring (meldt):** i dag ligger en Kontraktssak i Oppgaver, bak segmentet. Som egen modul flytter den ut av
-Oppgaver og inn i modulens egen side.
+`DocumentTransfer.godkjenningId` blir overflødig, fordi sendingene går på `taskId`. `kostnadSnapshot` beholdes og
+skrives ved hver sending av en godkjenningssak (A.22).
 
-### 3.1 Hvordan saken lagres — det viktigste valget
+### 2.3 Koblingen til underprosjektet
 
-`model Godkjenning` (`schema.prisma:1582-1625`) ble laget i fase 0 som et parallelt dokument ved siden av `Task`. Den
-mangler det som gjør en oppgave til en oppgave:
-- tittel og nummer;
-- `data` (malfeltene);
-- flytposisjonen (`aktivPosisjon`, `retning`, `terminal`, `sendt`);
-- tegning, bilder og papirkurv.
+- **Én retning:** `Godkjenning.externalCostObjectId`. Underprosjektet finner saken gjennom relasjonen
+  `ExternalCostObject.godkjenninger`. Det blir ingen `godkjenningId` på underprosjektet; `timer.md` er rettet.
+- **`ExternalCostObject.kilde`** får verdien **«sitedoc_godkjenning»** ved siden av «proadm_import», «manuell» og
+  «felt_opprettet». Feltet er en streng, så det trengs ingen migrering.
+- **Ny `kode`** på underprosjektet: koden arbeideren ser.
+  - Fra en sak er koden sakens nummer slik lista viser det (prefiks og nummer). Ved ProAdm-import er koden
+    `proAdmId`.
+  - Unik pr. `[organizationId, projectId, kode]`.
+  - **Hvorfor:** `proAdmId` er påkrevd og unik pr. firma (`@@unique([organizationId, proAdmId])`). Et sakenummer er
+    bare unikt pr. mal i ett prosjekt, så to prosjekter i samme firma kan begge ha «GM-1».
+  - `proAdmId` blir valgfri og bærer bare ProAdm-referansen. A.24 (felt-opprettet venter på ProAdm-match) står.
+- **Eieren:** underprosjektet eies av firmaet til den som oppretter saken. Det er firmaet som fremmer kravet og
+  fører timene. Katalogen hentes allerede pr. firma (`eksternKostObjekt.ts` `list`, `organizationId` i WHERE).
 
-`Task` har alt dette (`schema.prisma:1487-1530`), og det samme har oppgaverutene (`apps/api/src/routes/oppgave.ts`,
-2 560 linjer), mobilen og PDF-en.
+### 2.4 Firmainnstilling for kilde
 
-| | A. Saken *er* en oppgave + én sakstabell (anbefalt) | B. Egen tabell fra bunnen |
+- **Ny `OrganizationSetting.underprosjektKilde`:** «sitedoc» | «proadm», standard «sitedoc».
+- **Nå:** bare «sitedoc» virker. Innstillingen vises ikke i UI før ProAdm-importen finnes, fordi et valg med én
+  virkende verdi ikke har noe å avgjøre.
+- **Senere (bytte til ProAdm, bygges ikke nå):**
+  - Firmaet velger «proadm».
+  - Nye prosjekter oppretter da underprosjekter bare fra ProAdm-import, og knappen i saken (§ 5.1) vises ikke.
+  - Prosjekter som fantes før byttet, beholder SiteDoc. Regelen trenger tidspunktet for byttet, som legges til da
+    (et nytt felt, ingen endring av det som bygges nå).
+  - Eksisterende underprosjekter beholder sin `kilde` (`timer.md` § Konfigurasjon per firma).
+- **Aldri to kilder samtidig** i ett firma (`timer.md` «Eksklusivt valg»).
+
+## 3. Tilgang
+
+### 3.1 Hvem leser saken
+
+| Hvem | Leser saken | Gren i dag (`avgjorDokumentTilgang` / `byggTilgangsFilter`) |
 |---|---|---|
-| **Lagring** | `Task` med Kontraktssak-mal. `Godkjenning` blir en sakstabell 1:1 mot oppgaven (`taskId`), med det bare saken har: underprosjekt, intern- og BH-referanse, type og utfall | `Godkjenning` får alle oppgavefeltene og egne ruter |
-| **Oppgavens egenskaper** | Får alt på kjøpet: web, mobil, offline, PDF, flyt | Må bygges på nytt eller kopieres. To versjoner å vedlikeholde |
-| **Isolert** | Modulens filter (malens `subdomain`), bundet flyt og egen side | Isolert av natur |
-| **Migrering** | Ja: `taskId` på `godkjenninger` + rename etter § 2. Tabellen er tom, så data går ikke tapt | Ja: mange kolonner |
-| **Størrelse** | M–L | XL |
+| Medlem av sakens flyt | **Ja** | «flyt-medlemskap» |
+| Prosjektadmin | **Ja** | «prosjektadmin» |
+| Firmaadmin i prosjektets eierfirma | **Ja** | «firmaadmin» (deltakerfirma gir det ikke, Kenneth 2026-11-25) |
+| SiteDoc-admin | Ja | «admin» |
+| Oppretter eller mottaker av en sak **uten** flyt | Ja | «innsender-mottaker». Gjelder bare saker som er gjort om fra Kontraktssak (§ 6.3) |
+| Faggruppe-medlem (bestiller- eller utførerfaggruppe) | **Nei** | «faggruppe-direkte» gir ikke godkjenningssaker |
+| Gruppe med fagområder, med eller uten faggruppe | **Nei** | «gruppe-tverrgaende» og «gruppe-faggruppe» gir ikke godkjenningssaker |
+| Firmaansvarlig | **Nei** | «firmaansvarlig-part» og «firmaansvarlig-transfer» gir ikke godkjenningssaker |
+| Arbeider som fører timer på underprosjektet | **Nei** | Ingen gren. Ser bare underprosjektet (§ 3.2) |
 
-**Anbefaling: A.** Kenneth: *«skal ha oppgavens egenskaper»*. Det får vi bare uten dobbel kode hvis saken er en
-oppgave. Isolasjonen ligger i modulen, ikke i tabellen.
+**Funksjonsendring (meldt):** i dag ser faggruppe-medlemmer og firmaansvarlige en GM-sak eller Kontraktssak gjennom
+grenene over. Etter endringen ser de den bare hvis de er i flyten.
 
-## 4. Kenneths eksempel steg for steg — hva motoren klarer i dag
+### 3.2 Hva arbeideren ser
 
-Motoren er posisjonsmodellen:
-- leddene har nummer (`DokumentflytMedlem.steg`);
-- dokumentet går frem, tilbake eller på tvers (`Task.retning`, `packages/shared/src/utils/flytPosisjon.ts:195`);
-- `nesteLedd` (`:172`) og `forrigeBallLedd` (`:184`) finner neste ledd;
-- `avledStatus` (`:225`) avleder statusen;
-- en flyt slutter i `terminal` = godkjent, avvist, lukket eller avbrutt.
+- **Bare underprosjektet:** kode, kort navn og merket (§ 5). Det kommer fra `eksternKostObjekt.list`, som ikke
+  returnerer noe fra saken (`select` i `eksternKostObjekt.ts`).
+- **Kort navn vises for alle som fører timer.** Derfor settes det i en dialog med teksten forhåndsutfylt fra sakens
+  tittel, så registrator kan fjerne beløp og annet som ikke skal ut (§ 5.1).
+- Ingen lenke fra timer til saken for den som ikke kan lese den.
 
-| # | Steg (Kenneth) | Ledd | I dag |
+### 3.3 Server-sjekk
+
+Isolasjonen ligger i serveren, ikke i at siden er skjult. Samme mønster som privat HMS (H3):
+- **Lista:** `byggTilgangsFilter` (`apps/api/src/trpc/tilgangskontroll.ts`) får et fragment `IKKE_GODKJENNING`
+  (malens `domain` er ikke «godkjenning», eller oppgaven har ingen mal). Fragmentet AND-es på grenene som ikke skal gi
+  lesing: faggruppe-direkte, gruppe-grenene og firmaansvarlig-grenene. Admin- og flytgrenene er uendret.
+- **Detaljen:** `avgjorDokumentTilgang` (`packages/shared/src/utils/avgjorDokumentTilgang.ts`) får faktaen
+  `erGodkjenning` og slipper ikke grenene over gjennom for en godkjenningssak.
+- **Alle veier til saken** går gjennom de to: oppgavelista og detaljen (`oppgave.ts`), bilder (`bilde.ts`), PDF,
+  søk, KPI-tellinger og mobilens cache.
+- **Oppgavelista** (web og mobil) viser ikke godkjenningssaker. De bor på modulens egen side, slik HMS-saker er tatt
+  ut av mobilens oppgaveliste i dag (`oppgave_local` i `apps/mobile/src/db/schema.ts`: «HMS-eksklusjon (domain ≠
+  hms)»).
+- **Offline:** mobilen får bare saker serveren har sluppet gjennom filteret. Når brukeren tas ut av flyten, fjerner
+  neste synk saken fra telefonen.
+- **Tester som feiler hvis isolasjonen glipper:**
+  - Faggruppe-medlem utenfor flyten får verken saken i lista eller i detaljen.
+  - Arbeider på underprosjektet får `FORBIDDEN` på saken.
+  - Flytmedlem, prosjektadmin og firmaadmin får den.
+
+## 4. Statuser og forløp
+
+**Motoren er dagens posisjonsmodell** (`packages/shared/src/utils/flytPosisjon.ts`: `nesteLedd`, `forrigeBallLedd`,
+`avledStatus`). Statusovergangene går gjennom `isValidStatusTransition()`. Ingen ny motor.
+
+| Ledd | Hvem | Gjør |
+|---|---|---|
+| 1 Registrator (TE eller UE) | Første ledd i flyten | Oppretter saken (bare første ledd kan, `dokumentflyt.md` § Godkjenning). Fyller ut. Oppretter underprosjektet ved behov (§ 5.1). Sender |
+| 2 Kontroll (valgfritt) | Registrators leder | Sjekker. Sender videre eller tilbake |
+| 3 Byggherre (eller hovedentreprenør mot UE) | Ledd med rollen `godkjenner` | Godkjenner, godkjenner delvis, avviser eller sender tilbake |
+
+**Det lista viser:**
+- **Status:** dagens avledede status, pluss **«Hos byggherre»** når ballen ligger hos et ledd med rollen
+  `godkjenner`.
+- **Utfall:** ny kolonne med «Godkjent», «Delvis godkjent» eller «Avvist». Settes når saken ender.
+- **Underprosjekt:** kode, og om timeføringen er åpen eller lukket.
+
+**Avslutning hos byggherren:**
+- **«Godkjenn»** gir to forhåndsdefinerte valg: «Godkjent» eller «Delvis godkjent».
+  - Saken ender med `terminal = "godkjent"`.
+  - Sakstabellen får `utfall` («godkjent» eller «delvis»), `godkjentVed` og `godkjentAvUserId`.
+- **«Avvis»** gir `terminal = "avvist"` og `utfall = "avvist"`.
+- GM-malens felt «Beslutning» (trafikklys, `PROSJEKT_MODULER` i `packages/shared/src/types/index.ts`) blir overflødig
+  når utfallet er en handling. Det fjernes fra malen som seedes. Eksisterende maler røres ikke.
+
+**Timeføringen følger ikke utfallet:**
+- **Vedtak 7:** underprosjektet stenges bare manuelt (`timerregistreringApen = false`, med `lukketVed`,
+  `lukketAvUserId` og `lukketGrunn`, som alt finnes).
+- Godkjent, delvis godkjent og avvist stenger aldri timeføringen. Etter NS 8405–8407 skal entreprenøren utføre selv
+  ved økonomisk uenighet (`timer.md` § Avledning fra SiteDoc Godkjenning).
+- Hvem som kan stenge, er spørsmål S2 (§ 9).
+
+**Ikke med nå:** «midlertidig godkjent» (B4, § 9), felter byggherren legger til (§ 7), og eskalering fra teknisk
+avklaring til krav. Den siste er i dag bare en endring av `sakType`, og historikken ligger i endringsloggen.
+
+## 5. Skillet i timeregistreringen
+
+### 5.1 Opprett underprosjekt fra saken
+
+- **Knappen «Opprett underprosjekt for timer»** står i saken (`timer.md` § Avledning fra SiteDoc Godkjenning).
+- **Vises når alt dette er sant:**
+  - firmaets kilde er «sitedoc»;
+  - firmaet har Timer;
+  - saken har ikke underprosjekt;
+  - brukeren er registrator, prosjektadmin eller firmaadmin.
+- **Uavhengig av status.** Knappen virker også i kladd og etter avslag.
+- **Klikket** åpner en dialog:
+  - **Kode:** sakens nummer, låst.
+  - **Kort navn:** forhåndsutfylt fra tittelen og redigerbart, med hjelpeteksten «Vises for alle som fører timer.»
+  - **«Opprett»** lager underprosjektet med `kilde = "sitedoc_godkjenning"`, `proAdmType = sakType` og koblingen
+    (§ 2.3).
+- **Hvorfor dialog og ikke ett klikk:** tittelen kan inneholde beløp eller annet arbeideren ikke skal se (§ 3.2).
+  Dialogen er det andre klikket, og alt annet utledes.
+- **Funksjonsendring:** i dag kan ingen opprette et underprosjekt (`eksternKostObjekt.ts` har bare `list`).
+
+### 5.2 Merket — web og mobil
+
+Et underprosjekt med `kilde = "sitedoc_godkjenning"` vises med **modulens ikon (`FileCheck`) foran koden** overalt der
+underprosjektet står:
+- valgknappene i jobbskjemaet (`apps/web/src/app/dashbord/timer/[id]/JobbSkjema.tsx`, i dag
+  `${proAdmId} · ${kortNavn}`, blir `kode · kortNavn`);
+- attesteringslistas oransje underprosjekt-merke og menyen «Underprosjekter (N)» (F4, `UnderprosjektMerkeVis` i
+  `UnderprosjektVarsel.tsx`). Koden der kommer i dag fra `underprosjektMerkeFra` (`attestering-tabell.ts`): ProAdm-id,
+  ellers kortnavn. Den bytter til `kode`, og ikonet kommer foran;
+- jobbens hode, dagskortet, timer-rapporten og eksporten (eksport = skjermbildet);
+- mobilens underprosjekt-velger og de samme visningene der.
+
+**Hjelpetekst på ikonet:** «Godkjenningssak. Timene føres på saken. Bare de i flyten kan lese den.»
+
+Underprosjekter fra ProAdm og manuelle underprosjekter har ikke merket. Merket kan dermed ikke forveksles.
+
+### 5.3 Offline
+
+- **Mobilens katalog** (`apps/mobile/src/services/timerKatalog.ts`, tabellen `external_cost_object_local`) lagrer
+  alt `kilde`. Den får kolonnen `kode` (Drizzle-migrering), så merket og koden vises uten nett.
+- **Et underprosjekt laget etter siste synk** kommer til telefonen ved neste katalog-henting, som i dag.
+- **Et underprosjekt som er stengt** mens telefonen er offline, kan fortsatt velges til neste synk. Serveren tar
+  imot timene. Ingen sperre (§ 4, vedtak 7).
+
+## 6. Migrering — to steg
+
+### 6.1 Steg 1 (legges til, i samme release som leveranse 1)
+
+- **`godkjenninger`:**
+  - ny `task_id`, unik, FK til `tasks`;
+  - nye `sak_type` og `utfall`;
+  - unik på `external_cost_object_id`;
+  - de doble påkrevde kolonnene (`bestiller_user_id`, `bestiller_faggruppe_id`, `utforer_faggruppe_id`,
+    `kort_navn`) gjøres valgfrie.
+- **`external_cost_objects`:**
+  - ny `kode`, med backfill `kode = proadm_id WHERE kode IS NULL`;
+  - unik `[organization_id, project_id, kode]`;
+  - `proadm_id` gjøres valgfri.
+- **`organization_settings`:** ny `underprosjekt_kilde`, standard «sitedoc».
+- **Maler:** ingen DB-migrering for `category` og `domain` (strenger). Zod-enumene og `LOVLIG_SUBDOMAIN` utvides.
+- **Mobil:** `kode` i `external_cost_object_local`.
+
+**Stille tomhet er forbudt.** Tester som feiler hvis koblingen er tom:
+- Hver oppgave med godkjenningsmal har en rad i `godkjenninger`.
+- Hvert underprosjekt har `kode`.
+
+**Før migreringen** måles antall rader i `godkjenninger` på test og prod. Utredningen målte 0 kodeskrivere, men
+radtallet er ❓ ikke målt (Fabel har ikke DB-tilgang). Finnes det rader uten oppgave, stopper migreringen.
+
+### 6.2 Steg 2 (neste release, etter at steg 1 er i prod)
+
+- Kolonnene i `godkjenninger` som er doble med `Task`, fjernes. `task_id` blir NOT NULL.
+- `DocumentTransfer.godkjenning_id` fjernes. Ingen kode skriver den.
+
+### 6.3 Eksisterende Kontraktssaker og GM-saker
+
+Det finnes i dag to slags saker:
+- **GM-malen** fra modulen `godkjenning` har `domain = "bygg"` og ingen `subdomain` (`PROSJEKT_MODULER`).
+- **Kontraktssak-maler** har `subdomain = "kontrakt"` (`mal.ts` `LOVLIG_SUBDOMAIN`), med eget segment i Oppgaver.
+
+Om disse gjøres om til godkjenningssaker, er spørsmål S1 (§ 9). Antallet på test og prod er ❓ ikke målt.
+
+## 7. Senere — står i BACKLOG til grunnmuren er i bruk
+
+| Del | Innhold | Avhenger av |
+|---|---|---|
+| **Bytte til ProAdm** | Firmavalget i UI. Nye prosjekter får underprosjekter bare fra ProAdm. Import av saker og typer. Avvik etter sending varsles (A.22) | ProAdm-dialogen |
+| **Timer tilbake til ProAdm** | Timer pr. arbeider pr. underprosjekt, på `detaljEksport` (`apps/api/src/routes/timer/rapport.ts`). Formatet bestemmes av ProAdm | ProAdm-dialogen |
+| **Lenke fra timer til saken** | For den som kan lese saken: merket åpner saken. Serveren sier om brukeren har tilgang | Leveranse 2 |
+| **Malbygger a1** | Seksjon merket med ledd: felter som åpner seg ved retur fra byggherren, f.eks. beløp | B5 |
+| **Malbygger a2** | Byggherren lager felter selv i dokumentet | B5, etter a1 |
+| **Armer (b1)** | Barnedokument fra et ledd, med egen flyt og egen tilgang (f.eks. prisberegning fra UE) | B6 |
+| **Drømmescenario** | ProAdm-import oppretter en godkjenningssak automatisk (`timer.md` § Drømmescenario) | ProAdm-import |
+
+## 8. Leveranser i rekkefølge
+
+| # | Leveranse | Innhold | Størrelse |
 |---|---|---|---|
-| 1 | *«jeg "registrator" oppretter et krav»* | 1 Registrator (TE) | ✅ Oppgave fra GM-malen. Felter: beskrivelse, begrunnelse, beløp, type, frist (`types/index.ts:521-536`) |
-| 2 | *«sender det til min sjef … han sjekker»* | 2 Mellomsteg (TE, kontroll) | ✅ Ledd med `klassifisering="kontroll"` |
-| 3 | *«sender videre til byggherre»* | 3 BH (godkjenner) | ✅ |
-| 4 | *«Bygghere vurderer (avviser eller midlertidig godkjenner kravet)»* | 3 | 🟡 Avvis finnes (`terminal="avvist"`). **«Midlertidig godkjent» finnes ikke.** Godkjent er bare en sluttstatus |
-| 5 | *«dersom midlertidig godkjenner -> sender tilbake til meg»* | 3 → 1 | ✅ Tilbake finnes (`retning="tilbake"`) |
-| 6 | *«Byggherren trenger "nye" felter som følger med … tilbake»*, f.eks. *«felt for penger»* | 3 legger til, 1 fyller ut | 🔴 **Finnes ikke** (§ 5a) |
-| 7 | *«"jeg -> entreprenøren" fyller ut tilleggsopplysninger … sender tilbake til byggherren»* | 1 → 3 | ✅ Flyten. 🔴 Feltene fra steg 6 |
-| 8 | BH avgjør | 3 | ✅ `terminal` godkjent eller avvist. 🔴 «Godkjent og fakturerbart» er ikke skilt fra en vanlig godkjent oppgave |
+| **1** | **Dokumenttypen, lukket** (web + API) | `category`/`domain` «godkjenning», sakstabell og migrering steg 1 (§ 6.1). Tilgang i liste og detalj med tester (§ 3.3). Modulen seeder GM-malen som godkjenningsmal med bundet flyt. Egen side «Godkjenning», ute av Oppgaver | L |
+| **2** | **Underprosjekt fra saken + merket på web** | Knappen og dialogen (§ 5.1), `kode`, `kilde = "sitedoc_godkjenning"`, merket i alle timer-visninger på web (§ 5.2), manuell stenging (S2) | M |
+| **3** | **Mobil** | Merket og `kode` i velgeren og visningene, offline (§ 5.3). Saken på telefonen via dagens oppgaveskjerm, med filteret fra leveranse 1 | M |
+| **4** | **Utfall** | «Godkjent» / «Delvis godkjent» / «Avvist» som handling, utfallskolonnen, «Hos byggherre», `kostnadSnapshot` ved sending | S–M |
+| **5** | **Migrering steg 2** | § 6.2, release etter at 1–2 er i prod | S |
 
-**Konklusjon:**
-- Eksempelet er en rett linje med retur, og det klarer motoren i dag.
-- Det som mangler, er tre ting:
-  - statusen «midlertidig godkjent»;
-  - feltene BH legger til (§ 5a);
-  - et sakutfall som skiller avvist fra godkjent og fakturerbart.
-- «Armer» trengs først når flere parter skal fylle ut hver sin del samtidig (§ 5b).
+Leveranse 1 er minste nyttige: saken er lukket før noe kobles til timer. Leveranse 2 gir Kenneths kobling. Byttet til
+ProAdm bygges senere (§ 7). Det eneste som bygges for det nå, er `underprosjektKilde` og `kode`.
 
-## 5. Utvidet malbygger (BACKLOG — vurderes, bygges ikke nå)
+## 9. Spørsmål til Kenneth
 
-Kenneth: *«Denne nye malbyggeren er egentlig to forskjellige ting»*.
+**Besvart av vedtakene 2026-12-19 og gjeldende regler:**
+- **B1 — felles ord:** «Godkjenning» for typen, «Underprosjekt» mot arbeideren (vedtak 1).
+- **B2 — oppgave + sakstabell eller egen tabell:** oppgave + sakstabell (vedtak 1).
+- **B3 — eget underprosjekt for hver sak:** nei, sakens registrator velger med knappen. Det gjelder også teknisk
+  avklaring. Grunnlaget er Kenneth (*«som kan bli koblet»*) og knappen i `timer.md`.
+- **B7 — hvem oppretter saken:** første ledd i flyten (`dokumentflyt.md` § Godkjenning). Felt-opprettet sak kommer
+  med ProAdm-importen (A.24).
 
-### 5a. Felter som legges til underveis og følger dokumentet tilbake
+**Venter til malbyggeren tas (§ 7). Spørres ikke nå:** B5 (a1 eller a2) og B6 (armer). Ingen av dem trengs for
+leveranse 1–5.
 
-**I dag:**
-- **Feltene eies av malen** (`ReportObject`, `schema.prisma:1270`). Verdiene ligger i `Task.data`.
-- **Redigering styres pr. ledd, ikke pr. felt:** `DokumentflytMedlem.kanRedigere` og `låsesEtterPasseringer`
-  (`apps/api/src/routes/dokumentflyt.ts:316-317, 633-647`). `dokumentflyt.md` § 5 beskriver per-ledd-låsing som
-  «fremtidig».
-- Et felt vet ikke hvilket ledd det hører til.
+**S1 — Skal eksisterende GM-saker og Kontraktssaker bli godkjenningssaker?**
+- *Skjermen i dag:* sakene er vanlige oppgaver i Oppgaver, med segmentet «Kontraktssak». Faggruppe-medlemmer og
+  firmaansvarlige ser dem uten å være i flyten.
+- *Ved ja:*
+  - malene får `category` og `domain` «godkjenning», og hver sak får en rad i sakstabellen (backfill på malens id);
+  - sakene flytter fra Oppgaver til siden «Godkjenning», og segmentet «Kontraktssak» forsvinner;
+  - de som i dag ser saken uten å være i flyten, mister den.
+- *Ved nei:* de gamle sakene blir værende i Oppgaver med dagens tilgang. Bare nye saker blir godkjenningssaker, og to
+  slags krav lever side om side.
+- *Anbefaling:* ja, men først måles antall saker og hvem som mister tilgang, og listen legges fram før migreringen.
 
-**To måter å forstå Kenneth på:**
-
-| | a1. Feltene står i malen, merket med ledd | a2. BH lager feltene selv i dokumentet |
-|---|---|---|
-| **Slik virker det** | Malbyggeren får «Fylles ut av: ledd 3 (BH)» eller «Vises fra: retur fra BH» på en seksjon. Seksjonen åpner seg når dokumentet passerer leddet | BH trykker «+ Be om opplysning» i dokumentet, velger felttype (beløp, tekst, ja/nei, vedlegg) og skriver spørsmålet. Feltet følger med tilbake |
-| **Gjenbruk** | Malbyggeren og seksjonene (`ReportObject.parentId` + `config`). Trolig uten migrering (ledd i `config`) | Felttypene fra malbyggeren. Krever dokumenteide felter (ny lagring, migrering) |
-| **Rapport og ProAdm** | Faste felter kan kobles til ProAdm (beløp → tilleggsmelding) | Fritt laget felter er vanskelige å rapportere på |
-| **Størrelse** | M | L |
-
-**Anbefaling: a1 først.**
-- Malen bestemmer, så alle krav på prosjektet ser like ut. Beløpsfeltene kan rapporteres og mappes mot ProAdm.
-- a2 kan komme oppå senere for spørsmål malen ikke dekket.
-- a1 følger også linja «forhåndsdefinerte valg fremfor fritekst».
-
-### 5b. Flyt som ikke er en rett linje — «armer» og foreldre/barn
-
-**I dag:**
-- Flyten er en rekke ledd (`steg` 1, 2, 3 …). Dokumentet kan gå frem, tilbake og på tvers.
-- Det kan ikke være på to steder samtidig, og det finnes ingen forgreninger.
-- **Foreldre/barn finnes ett sted:** en oppgave kan fødes fra et sjekklistefelt (`Task.checklistId`,
-  `Task.checklistFieldId`, `schema.prisma:1516-1517`).
-
-**To måter å bygge det på:**
-
-| | b1. Barnedokument (anbefalt) | b2. Forgreinet flyt i samme dokument |
-|---|---|---|
-| **Slik virker det** | Fra et ledd kan BH eller TE starte en *arm*: et barn med egen liten mal og egen flyt, f.eks. «Prisberegning fra UE» eller «Vurdering fra rådgiver». Saken (forelderen) viser barnas status og venter til de er ferdige. Barnets felter vises i saken | Flytmalen tegnes som et tre. Dokumentet står i flere ledd samtidig og slås sammen igjen |
-| **Gjenbruk** | Hele motoren, én flyt pr. barn. Samme mønster som oppgave fra sjekkliste. Ny kobling forelder–barn | Ny motor: posisjon blir flere posisjoner, ny `avledStatus`, ny ballregel. Berører alle dokumenttyper |
-| **Isolert** | Hvert barn har sin egen flyt og sine egne rettigheter (UE ser bare sitt barn) | Alle parter i samme dokument. Isolasjon pr. arm må bygges |
-| **Størrelse** | L | XL |
-
-**Anbefaling: b1.**
-- Kenneth: *«ulike trær tilføyer noe forskjellig informasjon»* og *«isolasjon fra andre flyter»*. Begge deler
-  får vi med barnedokumenter uten å røre motoren som alle dokumenttyper bruker.
-
-## 6. Målt gjenbruk mot koden
-
-| Del | Finnes | Status | Gjenbruk |
-|---|---|---|---|
-| `model Godkjenning` | `schema.prisma:1582-1625`: `externalCostObjectId` (:1593), `internRef`, `byggherreRef`, `kortNavn`, `godkjentVed`, `endretEtterSending` | 🔴 **Tom og ubrukt.** Ingen kode i `apps/` eller `packages/` leser eller skriver den (`grep "\.godkjenning\."` gir 0 treff) | Blir sakstabellen (§ 3.1 A). Navn etter § 2 |
-| `DocumentTransfer.godkjenningId` + `kostnadSnapshot` | `schema.prisma:1631, 1646` | 🔴 Bare skjemafelt, 0 skrivere | `kostnadSnapshot` (beløp ved hver sending) er nyttig: A.22 «ProAdm vinner med varsel» bygger på det. `godkjenningId` blir overflødig med § 3.1 A (transfer går på `taskId`) |
-| `ExternalCostObject` (underprosjekt) | `schema.prisma:2808-2842`: `proAdmId` påkrevd (:2813), `proAdmType` fri streng (:2815), `kilde` (:2818), `timerregistreringApen` (:2822), unik `[organizationId, proAdmId]` (:2842) | 🟡 **Kan bare leses.** Ruteren har bare `list` (`apps/api/src/routes/eksternKostObjekt.ts:45`). Ingen `create` i produksjonskoden, bare i tester | Kjernen for timer på saken. Mangler opprettelse: saken bør lage underprosjektet selv (ett klikk). `proAdmId` er påkrevd, så en sak laget i SiteDoc trenger egen referanse til ProAdm matcher (A.24) |
-| Timeradene | `externalCostObjectId` på timer, tillegg, utlegg og maskin: `packages/db-timer/prisma/schema.prisma:256, 431, 518, 628` (+ forslag :380) | ✅ Arbeideren velger underprosjekt i jobbskjemaet (`apps/web/src/app/dashbord/timer/[id]/JobbSkjema.tsx`) | Uendret. Bare ordet i nedtrekket endres (§ 2) |
-| Timer pr. sak tilbake | `detaljEksport` (`apps/api/src/routes/timer/rapport.ts:417`) tar med underprosjektet på radene (:511, :621-624) | 🟡 Tallene finnes. Ingen eksport i ProAdm-format | Grunnlag for «timer pr. arbeider pr. sak». Formatet avgjøres i ProAdm-dialogen |
-| ProAdm-import | — | 🔴 Finnes ikke | Ny. Avhenger av ProAdm (§ 7) |
-| Modulen | `godkjenning` i `PROSJEKT_MODULER` (`types/index.ts:507`), mal GM med emner og 16 objekter (:513-536) | ✅ Kan slås på pr. prosjekt. 🔴 Lager ingen flyt (BACKLOG: 0 rader i `DokumentflytMal` i prod 2026-05-26) | Utvides som HMS: modulen seeder mal + flyt for BH↔TE og TE↔UE |
-| Kontraktssak | `subdomain="kontrakt"` (`mal.ts:205, 229, 521`), segment i Oppgaver (`oppgaver/page.tsx:258, 276`) | ✅ Merget 17.09 (`historikk-2026-10.md`) | Modulens filter: «Kontraktssak»-maler hører til modulen |
-| Flytmotoren | `flytPosisjon.ts` (`nesteLedd` :172, `forrigeBallLedd` :184, `avledStatus` :225), `isValidStatusTransition` (`utils/index.ts:523`), bundet flyt | ✅ Frem, tilbake, på tvers, avvis | Hele. Ny: «midlertidig godkjent» og sakutfall |
-| Malbyggeren | `ReportTemplate` (:1222), `ReportObject` med `parentId` (:1270) | ✅ | Hele. Ny: ledd på seksjon (§ 5a) |
-| Dagens «Godkjenning» på test | En vanlig `Task` fra GM-malen i flyten «HE -> BH - Varsel om krav» | ❓ Orkestratorens måling, ikke målt av Fabel (ingen DB-tilgang) | Bekrefter at saken i praksis alt er en oppgave (§ 3.1 A) |
-
-## 7. Omfang i faser
-
-| Fase | Innhold | Størrelse | Avhenger av ProAdm |
-|---|---|---|---|
-| **0. Vedtak** | Ordet (§ 2), lagringen (§ 3.1), svarene i § 8. A.31, `terminologi.md` og BACKLOG § Avklaring-modul rettes | S (docs) | Nei |
-| **1. Modulen på dagens motor** | Egen side og liste, ute av Oppgaver. Opprett sak = oppgave + sakstabell + underprosjekt i ett klikk. Typeliste. Utfall «avvist» / «godkjent og fakturerbart». Saken i timer-nedtrekket. Modulen seeder mal og flyt for BH↔TE og TE↔UE. Migrering: `taskId` + navn. Web | L | Nei |
-| 1m. Mobil | Lista og saken på telefonen (oppgaveskjermen finnes: `apps/mobile/app/oppgave/`). Underprosjektet er alt i timer | M | Nei |
-| **2. Timer tilbake** | Rapport: timer pr. arbeider pr. sak, på `detaljEksport`. Format etter ProAdm | S–M | **Ja, formatet** |
-| **3. ProAdm-import** | Saker og typer inn fra ProAdm. Avvik etter sending varsles (A.22) | M | **Ja, alt** |
-| **4. Malbygger a1** | Ledd på seksjon: felter som åpner seg ved retur fra BH. «Midlertidig godkjent» | M | Nei |
-| 5. Malbygger a2 | BH lager felter selv i dokumentet | L | Nei |
-| 6. Armer (b1) | Barnedokument fra et ledd, med egen flyt | L | Nei |
-
-**Rekkefølge:**
-- Fase 0 → 1 → 4 gir Kenneths eksempel uten ProAdm.
-- Fase 2 og 3 venter på ProAdm-dialogen. Ifølge databladet tar ProAdm alt imot timer pr. aktivitet pr. prosjekt fra
-  SmartDok, og tilleggstimer går til tilleggsmeldingen.
-- **Spørsmål til ProAdm:** kan SiteDoc levere på samme måte som SmartDok?
-- Fase 5 og 6 står i BACKLOG til fase 4 er i bruk.
-
-## 8. Spørsmål til Kenneth
-
-**B1 — Hvilket felles ord?**
-- *Skjermen i dag:* «Godkjenning» i modulen, «Underprosjekt» i timer, «Kontraktssak» i malbyggeren og
-  Oppgaver.
-- *Ved Kontraktssak (anbefalt):* modulen, timer-nedtrekket og lista heter «Kontraktssak», med typen under. A.31
-  («Avklaring») rettes.
-- *Ved Endring eller Krav:* samme, med det ordet. «Kontraktssak» i malbyggeren byttes også.
-- *Anbefaling:* Kontraktssak (§ 2).
-
-**B2 — Er saken en oppgave med en sakstabell (A) eller en egen tabell (B)?**
-- *Ved A:* oppgavens egenskaper på web, mobil og PDF kommer med. Størrelse M–L.
-- *Ved B:* alt bygges for seg. Størrelse XL, og to versjoner må vedlikeholdes.
-- *Anbefaling:* A (§ 3.1).
-
-**B3 — Får hver sak alltid sitt eget underprosjekt, også en teknisk avklaring uten økonomi?**
-- *Ved ja:* timer kan føres på alt, også TE. Lista i timer-nedtrekket blir lengre.
-- *Ved nei:* underprosjektet lages først når saken blir et økonomisk krav (eskalering). TE får ikke timer.
-- *Anbefaling:* ja. Arbeidet på en TE er også tid noen kan kreve betalt senere.
-- *Følge:* nedtrekket viser bare åpne saker (`timerregistreringApen`).
+**S2 — Hvem kan stenge timeføringen på et underprosjekt?**
+- *Skjermen i dag:* ingen. Feltene for stenging finnes, men ingen handling bruker dem.
+- *Ved registrator + prosjektadmin + firmaadmin (anbefalt):* de samme som kan opprette underprosjektet, kan stenge
+  det. Arbeideren kan ikke.
+- *Ved bare prosjektadmin og firmaadmin:* registrator må be en admin om å stenge.
+- *Anbefaling:* registrator, prosjektadmin og firmaadmin. Den som opprettet underprosjektet, vet når arbeidet er
+  ferdig.
 
 **B4 — Skal «midlertidig godkjent» være en egen status?**
-- *Ved ja:* BH sender tilbake med status «midlertidig godkjent», og TE ser at saken er godtatt i prinsippet.
-- *Ved nei:* BH sender tilbake med kommentar. Statusen er bare «returnert».
-- *Anbefaling:* ja. Kenneths eksempel skiller det fra avvist og fra endelig godkjent.
-
-**B5 — Står tilleggsfeltene i malen (a1), eller lager BH dem selv (a2)?**
-- *Ved a1:* malen bestemmer, og feltene åpner seg ved retur. Feltene kan mappes mot ProAdm.
-- *Ved a2:* BH står fritt, men feltene kan ikke rapporteres.
-- *Anbefaling:* a1 først (§ 5a).
-
-**B6 — Er en «arm» et eget barnedokument med egen flyt (b1), eller samme dokument på flere steder (b2)?**
-- *Ved b1:* hver part ser bare sitt barn. Motoren røres ikke.
-- *Ved b2:* alle parter er i samme dokument, og motoren må bygges om for alle dokumenttyper.
-- *Anbefaling:* b1 (§ 5b).
-- *Til avklaring:* et konkret eksempel på en arm du trenger (hvem, hvilke felter) vil avgjøre dette.
-
-**B7 — Hvem kan opprette en sak?**
-- *Skjermen i dag:* alle som kan opprette oppgaver fra GM-malen. Underprosjekt kan ingen opprette.
-- *Ved registrator:* bare første ledd i flyten oppretter (`dokumentflyt.md` § 2 Godkjenning). Arbeideren velger
-  bare blant eksisterende saker.
-- *Ved også arbeider i felt:* arbeideren kan starte en sak fra timeføringen («felt-opprettet», A.24). Saken går til
-  registrator.
-- *Anbefaling:* registrator nå. Felt-opprettet kommer når ProAdm-importen finnes, så dobbeltsaker kan matches.
+- *Skjermen i dag:* byggherren kan godkjenne, avvise eller sende tilbake med kommentar.
+- *Ved ja:* byggherren sender tilbake med «Godkjent i prinsippet», og registrator ser at saken er godtatt før beløpet
+  er avklart.
+- *Ved nei:* retur er retur, og kommentaren forklarer.
+- *Anbefaling:* ja, i leveranse 4. Kenneths eksempel 2026-12-02 skiller det fra avvist og fra endelig godkjent.
