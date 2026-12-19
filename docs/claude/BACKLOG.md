@@ -76,18 +76,25 @@ Flyten byttes ved videresending: `endreStatus` med `nyStatus = "forwarded"` og `
 6. **«Har ballen» måles to måter.** Skjermen avgjør etter leddet på `aktivPosisjon` (`harBallenPosisjon`,
    `packages/shared/src/utils/flytPosisjon.ts`). Serverens flyttesjekk (`kanByttFlyt`) bruker fortsatt den gamle
    mottakeren (`recipientUserId`, `recipientGroupId`).
-7. **Hvem kan opprette** (develop `0df01676`). Kenneth 2026-12-19, ordrett: *«jeg kom på nå at flytboksen lengst til
+7. **Hvem kan opprette** (develop `cf905d8c`). Kenneth 2026-12-19, ordrett: *«jeg kom på nå at flytboksen lengst til
    venstre har rettighet å opprette -> ikke registrator -> kan du sjekke i koden om min nye påstand er riktig»* · om
-   funnet: *«Ja, ta det med»*.
-   - Koden krever at brukeren står i en boks med rollen «registrator» i flyten, som person, faggruppe eller gruppe.
-     Det avgjøres av `hentBrukersOpprettFlytMedlemskap` (`tilgangskontroll.ts`, filter `rolle: "registrator"`), som
-     brukes av `oppgave.opprett` og `sjekkliste.opprett`. Plassen i flyten betyr ingenting.
+   funnet: *«Ja, ta det med»* · etter å ha opprettet flyten «Maler -> HE», som starter med Registrator: *«se bildet ->
+   det har endret seg nå jeg opprettet ny dokumentflyt hos maler»*.
+   - **Første ledd må være Registrator** (vedtak E, Kenneth 2026-08-22). `validerRegistratorForst`
+     (`apps/api/src/routes/dokumentflyt.ts`) avviser lagring ellers, både ved `opprett` og `oppdaterRoller`. En ny
+     flyt starter med Registrator som eneste rolle.
+   - **Retten til å opprette** sjekkes på rollen, ikke på plassen. Brukeren må stå i en boks med rollen «registrator»,
+     som person, faggruppe eller gruppe. Det avgjøres av `hentBrukersOpprettFlytMedlemskap` (`tilgangskontroll.ts`,
+     filter `rolle: "registrator"`), som brukes av `oppgave.opprett` og `sjekkliste.opprett`.
+   - **I praksis stemmer Kenneths påstand** for flyter som er opprettet eller har fått rollene endret etter
+     2026-08-22. Der er boksen lengst til venstre alltid Registrator, og det er den som oppretter.
+   - **Unntaket er eldre flyter som ikke er endret siden.** På lokaltest har «HE -> Elektro» i Røstbakken (opprettet
+     2026-04-05) rollene bestiller → utfører → godkjenner. Ingen kan opprette dokumenter i den. Regelen slår først inn
+     den dagen rollene endres (målt av orkestrator 2026-12-19, ❓ ikke prøvd i UI).
    - Admin har ingen vei utenom (Kenneth-vedtak 2026-07-24, kommentar i `oppgave.opprett`). HMS er unntatt, fordi
      serveren binder HMS-flyten selv.
-   - En flyt uten en boks med rollen «registrator» kan derfor ingen opprette dokumenter i. På lokaltest gjelder det
-     «HE -> Elektro» i Røstbakken (1. bestiller, 2. utfører, 3. godkjenner), som er den eneste slike flyten utenom
-     HMS-flytene (målt av orkestrator 2026-12-19). ❓ Ikke prøvd i UI.
-   - Kenneths påstand om at boksen lengst til venstre oppretter, stemmer ikke med koden.
+   - **Observasjon:** på lokaltest har «HE Leder -> HE Ansatte» alle medlemmene på steg 1 (registrator, utfører og
+     godkjenner), og alle tre boksene viser «1.» (målt av orkestrator 2026-12-19).
 8. **Tilgang i dokumentflyt:** den parkerte [dokumenttilgang-flyt-spec.md](dokumenttilgang-flyt-spec.md) (⏸ 2026-12-19:
    lesing bare via flyten, med måle-SQL) hører til denne gjennomgangen.
 
@@ -129,7 +136,7 @@ Skjermbildet viser faggruppen Elektro i flytoppsettet:
 
 | Tema | Kenneth forventer | Koden i dag (punkt 1–7 over) |
 |---|---|---|
-| Hvem kan opprette | Boksen lengst til venstre | Punkt 7: boksen med rollen «registrator», uansett plass. Admin har ingen vei utenom |
+| Hvem kan opprette | Boksen lengst til venstre | Punkt 7: boksen med rollen «registrator». Første ledd må være Registrator siden 2026-08-22, så i nyere flyter er det boksen lengst til venstre. Eldre, uendrede flyter kan mangle den. Admin har ingen vei utenom |
 | Handlinger pr. boks | Registrator: oppretter og sender videre. Utfører: registrerer, sender tilbake til registrator eller videre til godkjenner. Godkjenner: kommenterer, sender tilbake, godkjenner, avviser eller lukker | ❓ Ikke målt pr. boks ennå. Måles i gjennomgangen |
 | Flytting til annen flyt | Menneskene i boksen kan sende til en annen flyt de er medlem av, også i en annen faggruppe. Prosjekt- og firmaadmin kan det også | Punkt 1, 3 og 4: «Opprett oppgaver/sjekklister», admin og ballholder kan flytte. Lista viser flyter der personen står i en hvilken som helst boks. Serveren sjekker verken mal eller prosjekt for mål-flyten |
 | Hvor dokumentet lander | Ikke sagt | Punkt 5: hos utføreren som er hovedansvarlig i ny flyt |
