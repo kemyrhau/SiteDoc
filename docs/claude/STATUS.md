@@ -12,6 +12,7 @@
 > - Hvis ingen av delene: kort fri beskrivelse (eller tom)
 
 **Sist oppdatert:** 2026-12-19
+- 2026-12-19 — **`dokumenttilgang-flyt-spec.md` § 6: måle-SQL rettet etter gate 20** (Kontrollør RETUR 1: vilkår (a) firmaansvarlig-kollega må kunne logge inn, `users.can_login`; (b) ny gren firmaadmin i eierfirmaet, med eller uten medlemsrad; treffer koden 65/65). Kjøres med `PGOPTIONS='-c default_transaction_read_only=on'`. Docs-only, Fabel
 - 2026-12-19 — **`BACKLOG.md`: dokumentflyt-posten avgrenset til flytting mellom flyter** (Kenneth presiserte: «Hvem kan flytte … Hvor dokumentet kan flyttes»); punktene om lesing og redigering er tatt ut. Docs-only, Fabel
 - 2026-12-19 — **`BACKLOG.md`: ny post «Dokumentflyt — gjennomgang: kode mot Kenneths oppfatning og flytskjema»** (Kenneth 2026-12-19: «før i backlogg en ny gjennomgang av flyt»; tre målte punkter fra develop `854af3d6`, pekere til Rollematrisen 2026-07-21; skjemaet Kenneth mener ❓ ikke funnet; docs-only, Fabel)
 - 2026-12-19 — **`dokumenttilgang-flyt-spec.md` + `godkjenning-modul-utredning.md` rettet etter Kenneths svar** (K1 kvalitet som bygg; K2 innstillingen av som standard; K3 firmaansvarlig «ok la stå»; flytting «som i dag»; redigering uendret — «Ikke tilføy betingelser vi ikke har drøftet»). K4 bortfalt: kladd står i flyt fra opprett. `dokumentflyt.md` § Synlighetsaksen: `dokumentflytId` bindes ved opprett (var feil «ved send»). `arkitektur.md`, `DOC-MAP.md` samordnet. Docs-only, Fabel, 🟡 ikke bygget
