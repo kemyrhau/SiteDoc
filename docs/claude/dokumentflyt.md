@@ -286,6 +286,30 @@ andre flyter** (flyt-BYTTE nektes). Motsatsen heter **«fri flyt»** i all mikro
 - **UI (radiovalg, `Anchor`-symbol, fotnote i videresend-velgeren): egen redesign-runde** — se
   `docs/redesign/bundet-flyt-tegning-fabel-2026-09-16.dc.html`. Mobil: egen runde.
 
+### Flytbytte holder seg i dokumentets prosjekt (Kenneth 2026-12-19, sikkerhetsretting)
+
+Kenneth, ordrett: spørsmål «Skal serveren nå avvise at et dokument flyttes til en flyt i et annet
+prosjekt?» → «ja».
+
+- **Serversperren:** `oppgave.endreStatus` og `sjekkliste.endreStatus`, samme `forwarded`-gren
+  som bundet flyt. Mål-flyten hentes med `dokumentflyt.findFirst({ where: { id, projectId } })`,
+  der `projectId` er utledet på server fra dokumentet (`hentProjectId(oppgave)` /
+  `sjekkliste.template.projectId`), aldri fra input. Finnes ikke flyten i dokumentets prosjekt →
+  `FORBIDDEN` via `nokkelFeil` med nøkkelen `dokumentflyt.feil.annetProsjekt` («Flyten hører til et
+  annet prosjekt. Dokumentet kan bare flyttes til flyter i sitt eget prosjekt.»). Sjekken står før
+  `kanByttFlyt` og før noe skrives. Før rettingen slapp prosjektadmin/registrator/sitedoc_admin
+  gjennom `kanByttFlyt` uansett hvilket prosjekt mål-flyten lå i.
+- **Uendret:** hvem som kan bytte flyt (`kanByttFlyt`), lista «Andre flyter», mottaker-utledning,
+  ballen og mobil.
+- **Integrasjonstest** (`flytbytte-prosjekt.integration.test.ts`): prosjektadmin og registrator i
+  A × oppgave/sjekkliste → flyt i B avvises og dokumentet er uendret (ingen overføring); flyt i A
+  går gjennom som før.
+- ⏳ **Ikke bygget — Kenneths fremtidsønske, ordrett:** «men det ligger i en fremtid at vi skal
+  tillate dokuenter kan kopieres il et annet firmas prosjekt. men da skal det foreligge en form for
+  avtale mellom partene/eller om vi løser dette med dokumentflyt egenskaper». Kopiering til et
+  annet firmas prosjekt skal altså kreve avtale mellom partene, eller løses med
+  dokumentflyt-egenskaper.
+
 ---
 
 ## 5. Redigerbarhet (Godkjenning)

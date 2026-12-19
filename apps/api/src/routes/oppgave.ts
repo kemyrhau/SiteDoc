@@ -20,6 +20,7 @@ import { erRaaUploadsUrl } from "@sitedoc/shared";
 import { TERMINALE_DOKUMENTSTATUSER, vedleggEndret } from "@sitedoc/shared";
 import { beregnSkyggeFakta, hentPosisjonsLedd, hentFlytMedlemmer, beregnRuting, avledetStatus } from "../services/flytFakta";
 import { TRPCError } from "@trpc/server";
+import { nokkelFeil } from "../trpc/feilformat";
 import {
   byggTilgangsFilter,
   verifiserFaggruppeTilhorighet,
@@ -1647,10 +1648,20 @@ export const oppgaveRouter = router({
               });
             }
           }
-          const nyFlyt = await ctx.prisma.dokumentflyt.findUniqueOrThrow({
-            where: { id: input.dokumentflytId },
+          // Mål-flyten må høre til dokumentets eget prosjekt (projectId utledet på server fra
+          // dokumentet, aldri fra input). Før kanByttFlyt: prosjektadmin/registrator slipper
+          // ellers gjennom til en flyt i et annet prosjekt. Kenneth 2026-12-19.
+          const nyFlyt = await ctx.prisma.dokumentflyt.findFirst({
+            where: { id: input.dokumentflytId, projectId },
             include: { faggruppe: { select: { id: true, name: true } } },
           });
+          if (!nyFlyt) {
+            throw nokkelFeil(
+              "FORBIDDEN",
+              "Flyten hører til et annet prosjekt. Dokumentet kan bare flyttes til flyter i sitt eget prosjekt.",
+              "dokumentflyt.feil.annetProsjekt",
+            );
+          }
           if (!nyFlyt.faggruppeId) {
             throw new TRPCError({ code: "BAD_REQUEST", message: "Dokumentflyten mangler faggruppe" });
           }
