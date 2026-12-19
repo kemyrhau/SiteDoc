@@ -98,7 +98,7 @@ Tabellen som sto her (enveis flyt med «Godkjent» og automatisk retur, «kun HM
 | Oppretter | Kun første flytboks (lengst til venstre) |
 | Flyt | Enveis — låst til sin egen dokumentflyt |
 | Avvis/send tilbake | Konfigurerbart per mal |
-| Synlighet | Medlemmer av flyten (person, faggruppe eller gruppe), prosjektadmin og firmaadmin i eierfirmaet. Faggruppe-, gruppe- og firmaansvarlig-tilgang *uten* flytmedlemskap gir ikke lesing. Bare admin flytter saken til en annen flyt, og da følger tilgangen den nye flyten. Arbeideren fører timer på underprosjektet uten å se saken. 🟡 Vedtatt 2026-12-19, ikke bygget: [godkjenning-modul-utredning.md](godkjenning-modul-utredning.md) § 3 |
+| Synlighet | Medlemmer av flyten (person, faggruppe eller gruppe). Prosjektadmin og firmaadmin i eierfirmaet etter firmaets innstilling ([dokumenttilgang-flyt-spec.md](dokumenttilgang-flyt-spec.md) § 4). Faggruppe-, gruppe- og firmaansvarlig-tilgang *uten* flytmedlemskap gir ikke lesing. Bare admin flytter saken til en annen flyt, og da følger tilgangen den nye flyten. Arbeideren fører timer på underprosjektet uten å se saken. 🟡 Vedtatt 2026-12-19, ikke bygget: [godkjenning-modul-utredning.md](godkjenning-modul-utredning.md) § 3 |
 | Redigerbar | Per-ledd konfigurasjon (se seksjon 5) |
 | Sletting | Kun i kladd av oppretter |
 | På tvers av faggrupper | Aldri |
@@ -115,18 +115,16 @@ Dokumenter kan refereres som vedlegg på tvers (f.eks. en ferdig Teknisk avklari
 
 ## 3. Rettigheter
 
-### Synlighetsaksen (N3, 2026-07-18)
+### Synlighetsaksen
 
-**Å være medlem av en dokumentflyt gir synlighet til flytens dokumenter** — uavhengig av bindingsform. `DokumentflytMedlem` binder et medlem på én av tre måter: `faggruppe_id`, `group_id` eller `project_member_id` (person-direkte). Alle tre er gyldige tilgangsveier.
+🟡 **Vedtatt 2026-12-19, ikke bygget — dokumenter i flyt leses bare via flyten.** Regelen, kodeendringene, firmainnstillingen, målingen og testene står ett sted: [dokumenttilgang-flyt-spec.md](dokumenttilgang-flyt-spec.md). Kenneth: *«Kun synlige navn/grupper i en flyt bør ha tilgang. Eneste unntak prosjektadmin og firmaadmin-> disse to siste bør være en firmainstilling»*. HMS er uendret.
 
-- **Server:** `byggTilgangsFilter` (`apps/api/src/trpc/tilgangskontroll.ts`) legger til `{ dokumentflytId: { in: <flyter brukeren er medlem av> } }` via `hentBrukersFlytMedlemskap` (alle tre bindinger, kun aktive medlemskap `periodeSlutt = null`). Tidligere fanget filteret kun faggruppe-/gruppe-veiene → person-direkte medlemmer (`project_member_id`) så ingenting. Fire lesere: `oppgave.ts` · `sjekkliste.ts` · `hms.ts` · `bilde.ts` (nested på checklist/task).
-- **Detalj + øvrige lese-stier (del 2, 2026-07-19):** `verifiserDokumentTilgang` (samme fil) har en flyt-gren aktivert av trailing-parameteren `tillatFlytMedlemskap` (default `false`). **Kun de seks lese-stiene sender `true`:** `sjekkliste.hentMedId`/`hentTilgjengeligeFlyter` · `oppgave.hentMedId`/`hentKommentarer`/`hentForSjekkliste`/`hentTilgjengeligeFlyter`. Uten dette så et person-direkte medlem dokumentet i lista, men fikk «ikke funnet» på detalj.
-  - **F1-A (HMS-personvern):** grenen fyrer **ikke** for private HMS-dok (`domain="hms" && hmsSynlighet !== "apen"`). Flyt-medlemskap overstyrer ikke HMS-synlighet. Se [hms-synlighet-regel.md](delplaner/hms-synlighet-regel.md) for planlagt regel + betingelsens forward-avhengighet.
-- **Skrive (mutasjoner) — IKKE åpnet:** de 11 mutasjons-guardene kaller `verifiserDokumentTilgang` **uten** flagget og beholder streng faggruppe/gruppe-gate. Et person-direkte flyt-medlem kan derfor **lese, men ikke endre**. Egen sak: «G1-mutere» (krever flytrolle-håndheving per mutasjon først).
+**Koden i dag** (`avgjorDokumentTilgang`, `byggTilgangsFilter`):
+- **Flytmedlemskap gir lesing** uansett binding. `DokumentflytMedlem` binder på `project_member_id` (person), `faggruppe_id` eller `group_id`, og `hentFlytIderForMedlem` (`tilgangskontroll.ts`) slår opp alle tre, bare aktive medlemskap (`periodeSlutt = null`). Grenen fyrer ikke for private HMS-saker (F1-A).
+- **Lesing gis i tillegg uten flytmedlemskap** gjennom prosjektadmin, firmaadmin i eierfirmaet, firmaansvarlig, faggruppe-direkte og gruppe-domene. Det er disse grenene vedtaket stenger for dokumenter som ikke er HMS (admin etter firmainnstillingen).
+- **Skriving følger samme gate:** `verifiserDokumentTilgang` brukes av lese- og skriveveiene (23 kall i `apps/api/src/routes`). Flagget `tillatFlytMedlemskap`, som en gang skilte lesing fra skriving, finnes ikke lenger.
+- **`dokumentflytId` bindes ved send, ikke ved opprett.** En kladd har ingen flyt og leses av bestiller og mottaker gjennom grenen «innsender-mottaker».
 - **Opprett:** de fire opprett-flatene (sjekklister/oppgaver/tegninger/`OpprettOppgaveModal`) utleder bestiller/utfører-faggruppe fra `tRPC medlem.hentMineFlyter`; person-/gruppe-direkte medlem uten egen faggruppe bruker flytens eier-faggruppe (`Dokumentflyt.faggruppeId`) som fallback. Server-siden: `verifiserFaggruppeTilhorighet` godtar flyt-medlemskap som alternativ til `FaggruppeKobling` når faggruppen er eier-faggruppe i en flyt brukeren er medlem av. Feilmeldingene skiller de to årsakene: `dokumentflyt.feil.ingenFlytMedMal` (ingen av dine flyter har malen) vs. `dokumentflyt.feil.flytManglerFaggruppe` (flyten mangler eier-faggruppe). **`dokumentflytId` bindes ved send, ikke ved opprett** (uendret).
-  - ⚠️ **Konsekvens (verifisert 2026-07-19):** et dokument opprettet av et person-direkte medlem får ingen `dokumentflytId` før det sendes → det vises **ikke i lista** (matcher ingen filter-gren), men **åpnes via direkte URL** (bestiller-grenen i `verifiserDokumentTilgang`). Åpen sak.
-
-Flyt-medlemskap gir i dag **synlighet (lese) + opprett + mutasjoner på lik linje med faggruppe-medlemskap** (sak 1, paritetsvedtak 2026-07-19) — ikke admin, ikke redigering utover § 2. Status-vaktene styrer fortsatt *når*, og `verifiserFlytRolle` styrer *hvilken statusovergang*.
 
 ### Beslutningslaget (spor 2, 2026-07-20)
 
