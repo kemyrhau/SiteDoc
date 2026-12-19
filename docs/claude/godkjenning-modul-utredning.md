@@ -1,7 +1,7 @@
 # Godkjenning — dokumenttype koblet til underprosjekt i timer (spec)
 
 > 🟡 **Spec, vedtatt 2026-12-19, ikke bygget.** Fabel. Målt mot develop @ `5bb978d9` (lest, ikke kjørt).
-> Utredningen fra 2026-12-02 er rettet inn i denne fila. Spørsmålene som står igjen, er i § 9.
+> Utredningen fra 2026-12-02 er rettet inn i denne fila. Kenneths svar på S1, S2 og B4 (2026-12-19) står i § 9.
 
 > **Kenneth 2026-12-19, ordrett:**
 > - *«jeg vil nå lage en kobling mellom dokumentflyt og underprosjekt. jeg ønsker en dokumentflyt, som kan bli koblet
@@ -18,13 +18,21 @@
 >   proadm, så kan nye prosjekter da kun opprette dokumentflyt/underprosjekt fra proadm -> denne funksjonaliteten skal
 >   bygges senere, men vi legger til rette for fremtidig utvikling»*.
 >
+> **Kenneth 2026-12-19, svar på spørsmålene, ordrett:**
+> - Om «Lukket»: *«hvis en gruppe er gitt tilgang i en dokumentflyt skal denne selvsagt også ha tilgang.»*
+> - S1: *«Ja … -> faggruppe-medlemmer som ikke er med i flyten, mister tilgang til dem-> ingen flyter skal lekke
+>   tilgang, enest måten er dersom admin flytter et dokument til ny flyt. Hms er ikke medtatt i min konklusjon, den
+>   fungerer slik den er nå.»*
+> - *«S2 fabels anbefaling»* · *«B4 fabels anbefaling»*
+>
 > Kenneth 2026-12-02 (utredningen): *«Godkjenning skal ikke blandes direkte sammen med andre oppgaver. Godkjenning
 > skal ha oppgavens egenskaper.»* Hele teksten står i `relay/inbox-fabel.md`, posten 2026-12-02.
 
 **Kort fortalt:**
 - **Godkjenning** er en egen dokumenttype, den fjerde ved siden av oppgave, sjekkliste og HMS. Saken lagres som en
   oppgave (`Task`) med én sakstabell (`Godkjenning`), så den får oppgavens egenskaper på web, mobil og PDF.
-- **Lukket:** bare flytmedlemmer, prosjektadmin og firmaadmin kan lese saken.
+- **Lukket:** bare medlemmer av sakens flyt (som person, faggruppe eller gruppe), prosjektadmin og firmaadmin kan
+  lese saken. Tilgangen følger flyten saken ligger i, og bare admin kan flytte saken til en annen flyt.
 - **Arbeideren** fører timer på sakens underprosjekt og ser bare kode og kort navn, ikke saken.
 - **I timer** kjennes et underprosjekt fra en godkjenningssak igjen på et eget merke, på web og mobil.
 - **Kilde:** hvert firma har én kilde for underprosjekter, SiteDoc eller ProAdm. Nå bygges bare SiteDoc og en
@@ -58,7 +66,9 @@
 - **Formen er oppgave:** saken er en `Task`, som avvik, RUH og Kontraktssak i dag (`SUBDOMAIN_FORM`, `mal.ts`
   `valideerSubdomainKombinasjon`). Flytmotor, web, mobil og PDF gjenbrukes uendret.
 - `LOVLIG_SUBDOMAIN` (`mal.ts`) får `godkjenning: []`. Typen under saken ligger i sakstabellen, ikke i `subdomain`.
-- **Flyten er alltid bundet** (`Dokumentflyt.bundet`). En ny sak kan ikke opprettes uten flyt.
+- **En ny sak kan ikke opprettes uten flyt.**
+- **Bare admin flytter saken til en annen flyt** (§ 3.4). Godkjenningsflyter merkes derfor ikke `bundet`, fordi
+  `bundet` stenger flyttingen for alle, også admin.
 
 ### 2.2 Sakstabellen — `model Godkjenning` gjenbrukes
 
@@ -115,18 +125,23 @@ skrives ved hver sending av en godkjenningssak (A.22).
 
 | Hvem | Leser saken | Gren i dag (`avgjorDokumentTilgang` / `byggTilgangsFilter`) |
 |---|---|---|
-| Medlem av sakens flyt | **Ja** | «flyt-medlemskap» |
+| Medlem av sakens flyt: som person, gjennom en faggruppe som er medlem av flyten, eller gjennom en gruppe som er medlem av flyten | **Ja** | «flyt-medlemskap». `hentFlytIderForMedlem` (`tilgangskontroll.ts`) slår opp alle tre bindingene (`projectMemberId`, `faggruppeId`, `groupId` på `DokumentflytMedlem`) |
 | Prosjektadmin | **Ja** | «prosjektadmin» |
 | Firmaadmin i prosjektets eierfirma | **Ja** | «firmaadmin» (deltakerfirma gir det ikke, Kenneth 2026-11-25) |
 | SiteDoc-admin | Ja | «admin» |
 | Oppretter eller mottaker av en sak **uten** flyt | Ja | «innsender-mottaker». Gjelder bare saker som er gjort om fra Kontraktssak (§ 6.3) |
-| Faggruppe-medlem (bestiller- eller utførerfaggruppe) | **Nei** | «faggruppe-direkte» gir ikke godkjenningssaker |
-| Gruppe med fagområder, med eller uten faggruppe | **Nei** | «gruppe-tverrgaende» og «gruppe-faggruppe» gir ikke godkjenningssaker |
+| Medlem av sakens bestiller- eller utførerfaggruppe, når faggruppen ikke er med i flyten | **Nei** | «faggruppe-direkte» gir ikke godkjenningssaker |
+| Medlem av en gruppe med fagområder (`group.domains`), når gruppen ikke er med i flyten | **Nei** | «gruppe-tverrgaende» og «gruppe-faggruppe» (malens `domain` uten flytmedlemskap) gir ikke godkjenningssaker |
 | Firmaansvarlig | **Nei** | «firmaansvarlig-part» og «firmaansvarlig-transfer» gir ikke godkjenningssaker |
 | Arbeider som fører timer på underprosjektet | **Nei** | Ingen gren. Ser bare underprosjektet (§ 3.2) |
 
-**Funksjonsendring (meldt):** i dag ser faggruppe-medlemmer og firmaansvarlige en GM-sak eller Kontraktssak gjennom
-grenene over. Etter endringen ser de den bare hvis de er i flyten.
+**Det som stenges, er grenene som gir tilgang uten flytmedlemskap:** faggruppe-direkte, gruppe-domene og
+firmaansvarlig. En faggruppe eller gruppe som er medlem av flyten, gir tilgang som før.
+
+**Funksjonsendring (Kenneth ja, S1):** i dag ser faggruppe-medlemmer og firmaansvarlige en GM-sak eller Kontraktssak
+uten å være i flyten. Etter endringen ser de den bare hvis de er i flyten.
+
+**HMS er utenfor** og uendret (Kenneth: *«Hms er ikke medtatt i min konklusjon»*).
 
 ### 3.2 Hva arbeideren ser
 
@@ -141,7 +156,8 @@ grenene over. Etter endringen ser de den bare hvis de er i flyten.
 Isolasjonen ligger i serveren, ikke i at siden er skjult. Samme mønster som privat HMS (H3):
 - **Lista:** `byggTilgangsFilter` (`apps/api/src/trpc/tilgangskontroll.ts`) får et fragment `IKKE_GODKJENNING`
   (malens `domain` er ikke «godkjenning», eller oppgaven har ingen mal). Fragmentet AND-es på grenene som ikke skal gi
-  lesing: faggruppe-direkte, gruppe-grenene og firmaansvarlig-grenene. Admin- og flytgrenene er uendret.
+  lesing: faggruppe-direkte, gruppe-domene-grenene og firmaansvarlig-grenene. Admin- og flytgrenene er uendret, så
+  person, faggruppe og gruppe som er medlem av flyten, beholder tilgangen.
 - **Detaljen:** `avgjorDokumentTilgang` (`packages/shared/src/utils/avgjorDokumentTilgang.ts`) får faktaen
   `erGodkjenning` og slipper ikke grenene over gjennom for en godkjenningssak.
 - **Alle veier til saken** går gjennom de to: oppgavelista og detaljen (`oppgave.ts`), bilder (`bilde.ts`), PDF,
@@ -154,7 +170,19 @@ Isolasjonen ligger i serveren, ikke i at siden er skjult. Samme mønster som pri
 - **Tester som feiler hvis isolasjonen glipper:**
   - Faggruppe-medlem utenfor flyten får verken saken i lista eller i detaljen.
   - Arbeider på underprosjektet får `FORBIDDEN` på saken.
-  - Flytmedlem, prosjektadmin og firmaadmin får den.
+  - Flytmedlem (person, faggruppe og gruppe), prosjektadmin og firmaadmin får den.
+  - Saken flyttes fra flyt A til flyt B: et medlem bare i A ser den ikke lenger, et medlem bare i B ser den. Det
+    gjelder også registrator hvis hen ikke er medlem av B.
+
+### 3.4 Ingen lekkasje mellom flyter
+
+- **Tilgangen følger bare flyten saken ligger i,** pluss prosjektadmin, firmaadmin i eierfirmaet og part i en sak uten
+  flyt. Ingen annen vei gir lesing.
+- **Bare admin flytter saken til en annen flyt** (prosjektadmin eller firmaadmin i eierfirmaet), og bare til en flyt
+  som tar godkjenningsmaler. Da følger tilgangen den nye flyten og forsvinner fra den gamle.
+- **I dag** byttes flyt ved videresending (`oppgave.ts`, `nyStatus = "forwarded"` med `dokumentflytId`). Det krever
+  rettigheten `kanByttFlyt`, ikke admin. En `bundet` flyt stenger byttet for alle, også admin. For godkjenningssaker
+  blir regelen: videresending kan ikke bytte flyt, og flyttingen er en egen admin-handling.
 
 ## 4. Statuser og forløp
 
@@ -186,10 +214,13 @@ Isolasjonen ligger i serveren, ikke i at siden er skjult. Samme mønster som pri
   `lukketAvUserId` og `lukketGrunn`, som alt finnes).
 - Godkjent, delvis godkjent og avvist stenger aldri timeføringen. Etter NS 8405–8407 skal entreprenøren utføre selv
   ved økonomisk uenighet (`timer.md` § Avledning fra SiteDoc Godkjenning).
-- Hvem som kan stenge, er spørsmål S2 (§ 9).
+- **Stenges av** registrator, prosjektadmin eller firmaadmin (Kenneth: S2). Arbeideren kan ikke stenge.
 
-**Ikke med nå:** «midlertidig godkjent» (B4, § 9), felter byggherren legger til (§ 7), og eskalering fra teknisk
-avklaring til krav. Den siste er i dag bare en endring av `sakType`, og historikken ligger i endringsloggen.
+**«Midlertidig godkjent»** (Kenneth: B4, leveranse 4) er en egen status. Byggherren sender saken tilbake med
+«Godkjent i prinsippet», og registrator ser at den er godtatt før beløpet er avklart. Saken er ikke avsluttet, og
+`utfall` er fortsatt tomt.
+
+**Ikke med nå:** felter byggherren legger til (§ 7) og eskalering fra teknisk avklaring til krav. Den siste er i dag bare en endring av `sakType`, og historikken ligger i endringsloggen.
 
 ## 5. Skillet i timeregistreringen
 
@@ -271,7 +302,14 @@ Det finnes i dag to slags saker:
 - **GM-malen** fra modulen `godkjenning` har `domain = "bygg"` og ingen `subdomain` (`PROSJEKT_MODULER`).
 - **Kontraktssak-maler** har `subdomain = "kontrakt"` (`mal.ts` `LOVLIG_SUBDOMAIN`), med eget segment i Oppgaver.
 
-Om disse gjøres om til godkjenningssaker, er spørsmål S1 (§ 9). Antallet på test og prod er ❓ ikke målt.
+**Vedtatt (Kenneth S1 ja, 2026-12-19): begge gjøres om til godkjenningssaker.**
+- Malene får `category` og `domain` «godkjenning» og mister `subdomain = "kontrakt"`.
+- Hver sak får en rad i sakstabellen. Backfillen velger på malens id (diskriminerende WHERE).
+- Sakene flytter fra Oppgaver til siden «Godkjenning», og segmentet «Kontraktssak» i Oppgaver forsvinner.
+- De som i dag ser en sak uten å være i flyten, mister den.
+
+**Før migreringen** måles på test og prod: antall saker pr. mal, og hvem som mister tilgang (bruker, sak og grenen
+som ga tilgangen). Listen legges fram for Kenneth før migreringen kjøres. Antallet er ❓ ikke målt.
 
 ## 7. Senere — står i BACKLOG til grunnmuren er i bruk
 
@@ -289,50 +327,31 @@ Om disse gjøres om til godkjenningssaker, er spørsmål S1 (§ 9). Antallet på
 
 | # | Leveranse | Innhold | Størrelse |
 |---|---|---|---|
-| **1** | **Dokumenttypen, lukket** (web + API) | `category`/`domain` «godkjenning», sakstabell og migrering steg 1 (§ 6.1). Tilgang i liste og detalj med tester (§ 3.3). Modulen seeder GM-malen som godkjenningsmal med bundet flyt. Egen side «Godkjenning», ute av Oppgaver | L |
-| **2** | **Underprosjekt fra saken + merket på web** | Knappen og dialogen (§ 5.1), `kode`, `kilde = "sitedoc_godkjenning"`, merket i alle timer-visninger på web (§ 5.2), manuell stenging (S2) | M |
+| **1** | **Dokumenttypen, lukket** (web + API) | `category`/`domain` «godkjenning», sakstabell og migrering steg 1 (§ 6.1). Tilgang i liste og detalj med tester (§ 3.3). Modulen seeder GM-malen som godkjenningsmal med flyt. Flytting til annen flyt bare for admin (§ 3.4). Eksisterende saker gjøres om (§ 6.3). Egen side «Godkjenning», ute av Oppgaver | L |
+| **2** | **Underprosjekt fra saken + merket på web** | Knappen og dialogen (§ 5.1), `kode`, `kilde = "sitedoc_godkjenning"`, merket i alle timer-visninger på web (§ 5.2), manuell stenging for registrator, prosjektadmin og firmaadmin (§ 4) | M |
 | **3** | **Mobil** | Merket og `kode` i velgeren og visningene, offline (§ 5.3). Saken på telefonen via dagens oppgaveskjerm, med filteret fra leveranse 1 | M |
-| **4** | **Utfall** | «Godkjent» / «Delvis godkjent» / «Avvist» som handling, utfallskolonnen, «Hos byggherre», `kostnadSnapshot` ved sending | S–M |
+| **4** | **Utfall** | «Godkjent» / «Delvis godkjent» / «Avvist» som handling, «Midlertidig godkjent» som status (§ 4), utfallskolonnen, «Hos byggherre», `kostnadSnapshot` ved sending | S–M |
 | **5** | **Migrering steg 2** | § 6.2, release etter at 1–2 er i prod | S |
 
 Leveranse 1 er minste nyttige: saken er lukket før noe kobles til timer. Leveranse 2 gir Kenneths kobling. Byttet til
 ProAdm bygges senere (§ 7). Det eneste som bygges for det nå, er `underprosjektKilde` og `kode`.
 
-## 9. Spørsmål til Kenneth
+## 9. Spørsmål og svar
 
-**Besvart av vedtakene 2026-12-19 og gjeldende regler:**
+**Besvart:**
 - **B1 — felles ord:** «Godkjenning» for typen, «Underprosjekt» mot arbeideren (vedtak 1).
 - **B2 — oppgave + sakstabell eller egen tabell:** oppgave + sakstabell (vedtak 1).
 - **B3 — eget underprosjekt for hver sak:** nei, sakens registrator velger med knappen. Det gjelder også teknisk
   avklaring. Grunnlaget er Kenneth (*«som kan bli koblet»*) og knappen i `timer.md`.
 - **B7 — hvem oppretter saken:** første ledd i flyten (`dokumentflyt.md` § Godkjenning). Felt-opprettet sak kommer
   med ProAdm-importen (A.24).
+- **S1 — eksisterende GM-saker og Kontraktssaker:** gjøres om til godkjenningssaker, etter måling lagt fram for
+  Kenneth (§ 6.3). Kenneth 2026-12-19: *«Ja»*.
+- **S2 — hvem stenger timeføringen:** registrator, prosjektadmin og firmaadmin (§ 4). Kenneth: *«S2 fabels
+  anbefaling»*.
+- **B4 — «midlertidig godkjent»:** egen status, i leveranse 4 (§ 4). Kenneth: *«B4 fabels anbefaling»*.
+- **Gruppe i flyten:** en gruppe som er medlem av flyten, gir tilgang (§ 3.1). Kenneth: *«hvis en gruppe er gitt
+  tilgang i en dokumentflyt skal denne selvsagt også ha tilgang.»*
 
 **Venter til malbyggeren tas (§ 7). Spørres ikke nå:** B5 (a1 eller a2) og B6 (armer). Ingen av dem trengs for
 leveranse 1–5.
-
-**S1 — Skal eksisterende GM-saker og Kontraktssaker bli godkjenningssaker?**
-- *Skjermen i dag:* sakene er vanlige oppgaver i Oppgaver, med segmentet «Kontraktssak». Faggruppe-medlemmer og
-  firmaansvarlige ser dem uten å være i flyten.
-- *Ved ja:*
-  - malene får `category` og `domain` «godkjenning», og hver sak får en rad i sakstabellen (backfill på malens id);
-  - sakene flytter fra Oppgaver til siden «Godkjenning», og segmentet «Kontraktssak» forsvinner;
-  - de som i dag ser saken uten å være i flyten, mister den.
-- *Ved nei:* de gamle sakene blir værende i Oppgaver med dagens tilgang. Bare nye saker blir godkjenningssaker, og to
-  slags krav lever side om side.
-- *Anbefaling:* ja, men først måles antall saker og hvem som mister tilgang, og listen legges fram før migreringen.
-
-**S2 — Hvem kan stenge timeføringen på et underprosjekt?**
-- *Skjermen i dag:* ingen. Feltene for stenging finnes, men ingen handling bruker dem.
-- *Ved registrator + prosjektadmin + firmaadmin (anbefalt):* de samme som kan opprette underprosjektet, kan stenge
-  det. Arbeideren kan ikke.
-- *Ved bare prosjektadmin og firmaadmin:* registrator må be en admin om å stenge.
-- *Anbefaling:* registrator, prosjektadmin og firmaadmin. Den som opprettet underprosjektet, vet når arbeidet er
-  ferdig.
-
-**B4 — Skal «midlertidig godkjent» være en egen status?**
-- *Skjermen i dag:* byggherren kan godkjenne, avvise eller sende tilbake med kommentar.
-- *Ved ja:* byggherren sender tilbake med «Godkjent i prinsippet», og registrator ser at saken er godtatt før beløpet
-  er avklart.
-- *Ved nei:* retur er retur, og kommentaren forklarer.
-- *Anbefaling:* ja, i leveranse 4. Kenneths eksempel 2026-12-02 skiller det fra avvist og fra endelig godkjent.
