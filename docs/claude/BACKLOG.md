@@ -28,6 +28,56 @@ Legenda: 🔴 ikke startet · 🟡 delvis · ⏸️ parkert · ❓ trenger avkla
 måle den mot kode først.** ⚠️ **Det gjelder også — særlig — når posten støtter konklusjonen du
 allerede har.**
 
+## ❓ SJEKKLISTER OG OPPGAVER — FILTRERING PR. BYGGEPLASS, SÆRLIG PÅ MOBIL (Kenneth 2026-12-19, venter på Kenneth)
+
+> **Kenneth 2026-12-19, ordrett:** *«jeg har oppdaget at vi blander/i for liten grad klarer å isolere sjekklister og
+> oppgaver etter at de er laget. i mobilen fremstår de som blandet om hverandre i prosjektet. ikke isolert pr
+> byggeplass. det mangler også filtermuligheter for dette. spesielt på mobil. kan du undersøke dette. vi lager dette
+> som en backloggoppgave»* · presisert: *«jeg trenger ikke isolering pr byggeplass -> jeg trenger filtrering pr
+> byggeplass»*
+
+**Status:** venter på Kenneth. Ikke prioritert, ikke bestilt. Ingen løsning er foreslått.
+
+**Grunnlag, målt på develop `8a058934`** (orkestrator målte; Fabel kontrollerte serverfilteret, innboksen, chippen
+og filterarket i koden):
+- **Serveren filtrerer mykt** (`apps/api/src/services/byggeplassFilter.ts`). Den viser valgt byggeplass og dokumenter
+  uten byggeplass. Uten `byggeplassId` får man hele prosjektet. Bare én byggeplass pr. kall. Brukes av
+  `sjekkliste.hentForProsjekt` og `oppgave.hentForProsjekt` (for oppgaver også via tegningen).
+- **Listeskjermene på mobil** (`apps/mobile/app/sjekkliste/index.tsx`, `apps/mobile/app/oppgave/index.tsx`) er låst
+  til valgt byggeplass, både mot serveren og i SQLite.
+  - Uten valgt byggeplass sperres lista med «Velg byggeplass».
+  - Søk dropper byggeplassen.
+  - Byggeplassvelgeren (`ByggeplassChip.tsx`) har ikke valget «Alle». Det kommer fra ORDRE (22) 2026-11-15, merge
+    `467e0e04` ([FUNKSJONSENDRINGER.md](FUNKSJONSENDRINGER.md)).
+- **Mobil blander på Hjem og i Innboks.** Hjem (`apps/mobile/app/(tabs)/hjem.tsx`) og Innboks
+  (`apps/mobile/app/innboks/index.tsx`) henter sjekklister filtrert på byggeplass, men oppgaver for hele prosjektet.
+  Kommentaren i innboksen sier at det er bevisst.
+- **Dokumenter uten byggeplass** vises under alle byggeplasser, uten merke. Merket vises bare på rader som har
+  byggeplass (`sjekkliste/index.tsx`).
+  - Lokaltest: B12 har 21 av 31 oppgaver uten byggeplass, Røstbakken 7 av 9, og B12 3 av 17 sjekklister.
+  - Et dokument som opprettes uten tegning og uten valgt byggeplass, får ingen byggeplass
+    (`apps/api/src/services/taskByggeplass.ts`).
+- **Filterarket på mobil** (`apps/mobile/src/components/dokumentliste/dokumentlisteFilter.ts`) har ikke byggeplass,
+  og det er bevisst (kommentar: «status + byggeplass hører IKKE hit»).
+  - Web har kolonnefilteret «bygning», men bare innenfor valgt byggeplass.
+  - Mobil mangler disse filtrene som web har: etasje, flyt, prefiks, plan/tillegg og feltverdier. Filteret «Ballen»
+    virker ikke offline.
+- **Web** filtrerer sjekklister i nettleseren (`apps/web/src/app/dashbord/[prosjektId]/sjekklister/page.tsx`) og oppgaver på
+  serveren (`apps/web/src/app/dashbord/[prosjektId]/oppgaver/page.tsx`). Se «🟡 D7 byggeplassfilter er klientside på web, serverside på mobil» lenger ned i fila.
+- **Ikke målt:** pins i tegnings- og lokasjonsfanen, og HMS-lista utover det den tar imot.
+
+**Dokumentasjon som strider mot koden** (lenket, ikke rettet):
+- N4-vedtaket 2026-07-18 ([delplaner/funn-fra-a3a-verifisering-2026-07-18.md](delplaner/funn-fra-a3a-verifisering-2026-07-18.md):
+  byggeplass er et valgfritt søkefilter, ikke et hardt scope). Det er ikke merket som erstattet av ORDRE (22).
+- [retningslinjer/ui-standarder.md](retningslinjer/ui-standarder.md) § Toppbar-filtre-standard er ikke avstemt mot ORDRE (22).
+- [mobil.md](mobil.md) og [web.md](web.md) sier at `fix/byggeplassfilter-husk` «ikke er merget», men koden er på
+  develop.
+- «Funn 4» under «🔴 CLAUDE.md-runden» lenger ned i fila er utdatert.
+
+**Åpne spørsmål til Kenneth** (stilles når posten tas):
+- Skal «Alle byggeplasser» tilbake som filtervalg? Det strider mot ORDRE (22).
+- Gjelder N4-vedtaket (byggeplass som valgfritt filter) fortsatt, eller er det erstattet av ORDRE (22)?
+
 ## ❓ DOKUMENTFLYT — FLYTTING MELLOM FLYTER: KODE MOT KENNETHS OPPFATNING OG FLYTSKJEMA (Kenneth 2026-12-19, venter på Kenneth)
 
 > **Kenneth 2026-12-19, ordrett:** *«Hvis dette stemmmer-> før i backlogg en ny gjennomgang av flyt. Dette avviker med
