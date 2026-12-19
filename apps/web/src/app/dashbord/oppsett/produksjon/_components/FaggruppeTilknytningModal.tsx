@@ -6,12 +6,16 @@ import { trpc } from "@/lib/trpc";
 import { Button, Modal, Spinner } from "@sitedoc/ui";
 import { ChevronDown, ChevronRight, Workflow as WorkflowIcon } from "lucide-react";
 import { hentFarge } from "./faggruppe-farger";
+import { godkjenningKoblingGrunn, type GodkjenningKoblingGrunn as Grunn } from "@sitedoc/shared";
+import { GodkjenningKoblingGrunn } from "@/components/GodkjenningKoblingGrunn";
 
 interface FaggruppeTilknytningModalProps {
   open: boolean;
   onClose: () => void;
   prosjektId: string;
-  kategori: "oppgave" | "sjekkliste";
+  kategori: "oppgave" | "sjekkliste" | "godkjenning";
+  /** Malen som redigeres (står den alt i en flyt, teller den ikke mot seg selv). Utelatt ved opprett. */
+  malId?: string;
   valgteWorkflowIds: Set<string>;
   onBekreft: (ids: Set<string>) => void;
   /** Overstyr bekreft-/avbryt-teksten (f.eks. «Velg»/«Hopp over» i hent-fra-arkiv-flyten). */
@@ -24,6 +28,7 @@ export function FaggruppeTilknytningModal({
   onClose,
   prosjektId,
   kategori,
+  malId,
   valgteWorkflowIds,
   onBekreft,
   bekreftTekst,
@@ -59,13 +64,16 @@ export function FaggruppeTilknytningModal({
     Array<{
       id: string;
       name: string;
+      grunn: Grunn | null;
     }>
   >();
   if (alleArbeidsforlop) {
     for (const af of alleArbeidsforlop) {
       if (!af.faggruppeId) continue;
       const liste = arbeidsforlopMap.get(af.faggruppeId) ?? [];
-      liste.push(af);
+      // TILLEGG 2/3 (godkjenning): flyter malen ikke kan kobles til vises deaktivert med grunnen.
+      const andre = af.maler.filter((k) => k.template.id !== malId).map((k) => k.template.category);
+      liste.push({ id: af.id, name: af.name, grunn: godkjenningKoblingGrunn(andre, kategori) });
       arbeidsforlopMap.set(af.faggruppeId, liste);
     }
   }
@@ -97,7 +105,9 @@ export function FaggruppeTilknytningModal({
       ) : (
         <div className="flex flex-col gap-2">
           <p className="mb-2 text-sm text-gray-500">
-            {t("maler.velgDokumentflytBeskrivelse", { kategori: kategori === "sjekkliste" ? t("maler.sjekkliste") : t("maler.oppgave") })}
+            {kategori === "godkjenning"
+              ? t("maler.velgDokumentflytBeskrivelseGodkjenning")
+              : t("maler.velgDokumentflytBeskrivelse", { kategori: kategori === "sjekkliste" ? t("maler.sjekkliste") : t("maler.oppgave") })}
           </p>
 
           <div className="max-h-[400px] overflow-y-auto space-y-1">
@@ -142,6 +152,7 @@ function FaggruppeGruppe({
   arbeidsforloper: Array<{
     id: string;
     name: string;
+    grunn: Grunn | null;
   }>;
   lokaleValg: Set<string>;
   onToggle: (id: string) => void;
@@ -169,21 +180,29 @@ function FaggruppeGruppe({
       {/* Dokumentflyt-liste */}
       {ekspandert && (
         <div className="bg-white py-1">
-          {arbeidsforloper.map((af) => (
-            <label
-              key={af.id}
-              className="flex items-center gap-2.5 px-4 py-2 hover:bg-gray-50 cursor-pointer"
-            >
-              <input
-                type="checkbox"
-                className="h-4 w-4 rounded border-gray-300 text-sitedoc-primary accent-sitedoc-primary"
-                checked={lokaleValg.has(af.id)}
-                onChange={() => onToggle(af.id)}
-              />
-              <WorkflowIcon className="h-3.5 w-3.5 shrink-0 text-gray-400" />
-              <span className="text-sm text-gray-700">{af.name}</span>
-            </label>
-          ))}
+          {arbeidsforloper.map((af) => {
+            // Et valgt valg kan alltid fjernes; ellers sperrer grunnen.
+            const sperret = af.grunn !== null && !lokaleValg.has(af.id);
+            return (
+              <label
+                key={af.id}
+                className={`flex items-start gap-2.5 px-4 py-2 ${sperret ? "cursor-not-allowed" : "hover:bg-gray-50 cursor-pointer"}`}
+              >
+                <input
+                  type="checkbox"
+                  className="mt-0.5 h-4 w-4 rounded border-gray-300 text-sitedoc-primary accent-sitedoc-primary"
+                  checked={lokaleValg.has(af.id)}
+                  disabled={sperret}
+                  onChange={() => onToggle(af.id)}
+                />
+                <WorkflowIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gray-400" />
+                <span className={`text-sm ${sperret ? "text-gray-400" : "text-gray-700"}`}>
+                  {af.name}
+                  {sperret && af.grunn && <GodkjenningKoblingGrunn grunn={af.grunn} />}
+                </span>
+              </label>
+            );
+          })}
         </div>
       )}
     </div>

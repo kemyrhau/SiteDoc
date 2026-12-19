@@ -146,6 +146,27 @@ seg og ikke sammenblandes med kobling mellom timer og ny dokumentflyt/godkjennin
 `BACKLOG.md` § «Dokumentflyt — flytting mellom flyter …», med den parkerte
 [dokumenttilgang-flyt-spec.md](dokumenttilgang-flyt-spec.md).
 
+**Én godkjenningsmal alene i sin flyt.** Kenneth 2026-12-19: *«en godkjenningsmal kun kan ha denne ene i sin
+dokumentflyt. det kan kun opprettes en godkjenningsmal pr dokumentflyt. ingen oppgaver eller sjekklister kan kobles
+inn i denne flyten»*. En flyt med en godkjenningsmal (`category = "godkjenning"`) har nøyaktig den ene malen.
+Grunnen sies fra (Kenneth 2026-12-19: *«si fra ved oppretting hvorfor noe avvises, endten det er andre maler fra før
+inne eller at noen legger til maler etterpå»*). Én tekst pr. tilfelle, samme nøkkel i UI og i serverens feil:
+
+| Tilfelle | Nøkkel | Tekst (nb) |
+|---|---|---|
+| Godkjenningsmal → flyt som har andre maler | `dokumentflyt.feil.flytHarAndreMaler` | «Flyten har andre maler. En godkjenningsmal må ha en flyt for seg selv.» |
+| Oppgave-/sjekklistemal → flyt med godkjenningsmal | `dokumentflyt.feil.godkjenningsflyt` | «Flyten er en godkjenningsflyt. Den kan bare ha godkjenningsmalen.» |
+| Andre godkjenningsmal → flyt med godkjenningsmal | `dokumentflyt.feil.harGodkjenningsmal` | «Flyten har allerede en godkjenningsmal.» |
+
+Ugyldige valg vises deaktivert med grunnen som synlig tekst ved valget (virker på berøring): flytoppsettets «+ Legg til
+mal» og flytvelgeren når en mal opprettes eller redigeres i malbyggeren. Avviser serveren likevel (f.eks. to admin
+samtidig), vises samme tekst — ikke generisk feil. Weboppsettet oppretter ikke flyter med maler valgt; serveren
+validerer også den veien. En kopi av en godkjenningsmal kobles ikke til originalens flyt.
+🟡 Bygget (`feat/godkjenning-dokumenttype`, ikke merget): regelen `godkjenningKoblingGrunn`/`godkjenningMalsettGrunn`
+(`packages/shared/src/utils/godkjenningFlytRegel.ts`), vakten `apps/api/src/services/godkjenningFlytVakt.ts`
+(`dokumentflyt.opprett`/`oppdater`, `mal.opprett`/`oppdaterMal`/`kopier`); modul-aktivering og prosjektseed kobler
+ingen maler til flyter. Teksten ved valget: `apps/web/src/components/GodkjenningKoblingGrunn.tsx`.
+
 ### 3.1 Hvem leser saken
 
 | Hvem | Leser saken | Gren i dag (`avgjorDokumentTilgang` / `byggTilgangsFilter`) |
@@ -321,6 +342,11 @@ Fasit: `apps/web/src/__tests__/mal-kategori-merke.test.tsx`.
 - **`organization_settings`:** ny `underprosjekt_kilde`, standard «sitedoc».
 - **Maler:** ingen DB-migrering for `category` og `domain` (strenger). Zod-enumene og `LOVLIG_SUBDOMAIN` utvides.
 - **Mobil:** `kode` i `external_cost_object_local`.
+- **Blandede flyter (§ 3, Kenneth 2026-12-19: *«dersom vi må slette alle eksisterende, så gjør vi det. det er kun
+  testdata»*):** godkjenningsmalens kobling (`dokumentflyt_maler`-raden) fjernes fra flyter som har både
+  godkjenningsmal og minst én annen mal. Andre malers koblinger og alle dokumenter står; godkjenningssaker i en slik
+  flyt blir liggende i flyten uten malkobling. Migreringen skriver flytene ut med `RAISE NOTICE`. Målt 19.12: prod 1
+  blandet flyt (0 godkjenningssaker), test 4.
 
 **Stille tomhet er forbudt.** Tester som feiler hvis koblingen er tom:
 - Hver oppgave med godkjenningsmal har en rad i `godkjenninger`.

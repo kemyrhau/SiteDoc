@@ -61,3 +61,36 @@ FROM "tasks" t
 JOIN "report_templates" m ON m."id" = t."template_id"
 WHERE m."domain" = 'godkjenning'
   AND NOT EXISTS (SELECT 1 FROM "godkjenninger" g WHERE g."task_id" = t."id");
+
+-- TILLEGG 2 (Kenneth 2026-12-19): «det kan kun opprettes en godkjenningsmal pr dokumentflyt. ingen
+-- oppgaver eller sjekklister kan kobles inn i denne flyten» · om eksisterende blandede flyter:
+-- «dersom vi må slette alle eksisterende, så gjør vi det. det er kun testdata».
+-- Blandet flyt = har både godkjenningsmal og minst én annen mal. Bare godkjenningsmalens kobling
+-- (dokumentflyt_maler-raden) fjernes; andre malers koblinger og alle dokumenter står urørt.
+-- Godkjenningssaker i en slik flyt blir liggende i flyten uten malkobling.
+DO $$
+DECLARE
+  r RECORD;
+BEGIN
+  FOR r IN
+    SELECT f."id", f."name", f."project_id", count(g."id") AS saker
+    FROM "dokumentflyter" f
+    LEFT JOIN "tasks" g ON g."dokumentflyt_id" = f."id"
+      AND g."template_id" IN (SELECT "id" FROM "report_templates" WHERE "category" = 'godkjenning')
+    WHERE EXISTS (SELECT 1 FROM "dokumentflyt_maler" k JOIN "report_templates" m ON m."id" = k."template_id"
+                  WHERE k."dokumentflyt_id" = f."id" AND m."category" = 'godkjenning')
+      AND EXISTS (SELECT 1 FROM "dokumentflyt_maler" k JOIN "report_templates" m ON m."id" = k."template_id"
+                  WHERE k."dokumentflyt_id" = f."id" AND m."category" <> 'godkjenning')
+    GROUP BY f."id", f."name", f."project_id"
+  LOOP
+    RAISE NOTICE 'Godkjenningsmal fjernet fra blandet flyt «%» (id %, prosjekt %), godkjenningssaker i flyten: %',
+      r."name", r."id", r."project_id", r.saker;
+  END LOOP;
+END $$;
+
+DELETE FROM "dokumentflyt_maler" k
+USING "report_templates" m
+WHERE m."id" = k."template_id"
+  AND m."category" = 'godkjenning'
+  AND EXISTS (SELECT 1 FROM "dokumentflyt_maler" a JOIN "report_templates" am ON am."id" = a."template_id"
+              WHERE a."dokumentflyt_id" = k."dokumentflyt_id" AND am."category" <> 'godkjenning');

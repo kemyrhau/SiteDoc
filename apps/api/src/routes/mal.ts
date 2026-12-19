@@ -8,6 +8,7 @@ import { verifiserProsjektmedlem, verifiserAdmin, hentBrukersOpprettFlytMedlemsk
 import { IKKE_SLETTET, KUN_SLETTET } from "../utils/softDelete";
 import { oversettMedMotor, hashTekst } from "../services/oversettelse-service";
 import type { OversettelsesMotor } from "../services/oversettelse-service";
+import { validerMalIFlyter } from "../services/godkjenningFlytVakt";
 
 /**
  * Slett-vern-predikat (2026-08-28): et rapportobjekt teller som «i bruk» KUN når et
@@ -505,6 +506,8 @@ export const malRouter = router({
 
       return ctx.prisma.$transaction(async (tx) => {
         const mal = await tx.reportTemplate.create({ data: malData });
+        // TILLEGG 2 (godkjenning): en godkjenningsmal står alene i sin flyt.
+        await validerMalIFlyter(tx, mal.id, workflowIds);
         if (workflowIds.length > 0) {
           await tx.dokumentflytMal.createMany({
             data: workflowIds.map((dokumentflytId) => ({
@@ -600,6 +603,14 @@ export const malRouter = router({
 
       return ctx.prisma.$transaction(async (tx) => {
         const oppdatert = await tx.reportTemplate.update({ where: { id }, data });
+        // TILLEGG 2 (godkjenning): flytene malen står i etter lagring — nye koblinger, eller de
+        // gamle når bare malen (f.eks. kategorien) endres.
+        const flytIder =
+          workflowIds ??
+          (await tx.dokumentflytMal.findMany({ where: { templateId: id }, select: { dokumentflytId: true } })).map(
+            (k) => k.dokumentflytId,
+          );
+        await validerMalIFlyter(tx, id, flytIder);
         if (workflowIds !== undefined) {
           await tx.dokumentflytMal.deleteMany({ where: { templateId: id } });
           if (workflowIds.length > 0) {
@@ -752,8 +763,11 @@ export const malRouter = router({
           }
         }
 
-        // Kopier dokumentflyt-koblinger
-        if (kilde.dokumentflytMaler.length > 0) {
+        // Kopier dokumentflyt-koblinger. TILLEGG 2 (godkjenning): en godkjenningsmal står alene i
+        // sin flyt, så kopien av en godkjenningsmal kobles ikke — admin legger den i en egen flyt.
+        const kopierKoblinger = kilde.category !== "godkjenning";
+        if (kopierKoblinger && kilde.dokumentflytMaler.length > 0) {
+          await validerMalIFlyter(tx, nyMal.id, kilde.dokumentflytMaler.map((k) => k.dokumentflytId));
           await tx.dokumentflytMal.createMany({
             data: kilde.dokumentflytMaler.map((k) => ({
               dokumentflytId: k.dokumentflytId,

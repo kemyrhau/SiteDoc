@@ -75,7 +75,8 @@ function ctxMock() {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn({
       reportTemplate: { update: vi.fn().mockResolvedValue({ id: "m1" }) },
-      dokumentflytMal: { deleteMany: vi.fn(), createMany: vi.fn() },
+      // TILLEGG 2 (godkjenning): oppdaterMal leser flytene malen står i (vakten `validerMalIFlyter`).
+      dokumentflytMal: { deleteMany: vi.fn(), createMany: vi.fn(), findMany: vi.fn().mockResolvedValue([]) },
     })),
   };
   return {

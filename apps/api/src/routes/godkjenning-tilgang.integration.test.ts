@@ -2,6 +2,9 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { prisma } from "@sitedoc/db";
 import { oppgaveRouter } from "./oppgave";
 import { malRouter } from "./mal";
+import { dokumentflytRouter } from "./dokumentflyt";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 /**
  * Godkjenning leveranse 1 (ordre 2026-12-19, godkjenning-modul-utredning.md § 8 rad 1, § 3.3).
@@ -27,7 +30,9 @@ const ids = {
   prosjekt: "",
   fgDok: "", // dokumentenes faggruppe (faggruppe-medlemmet sitter her)
   fgFlyt: "", // flytens faggruppe (ingen av lesertestenes brukere sitter her)
-  flyt: "",
+  flyt: "", // ren godkjenningsflyt: bare malGodkjenning (TILLEGG 2: malen står alene)
+  flytTeo: "", // ren godkjenningsflyt: bare malTeo
+  flytOppgave: "", // vanlig flyt: bare malOppgave
   malGodkjenning: "",
   malOppgave: "",
   malTeo: "", // godkjenningsmal med annet prefiks enn GM (TILLEGG 2026-12-19)
@@ -115,23 +120,23 @@ beforeAll(async () => {
     })
   ).id;
 
-  ids.flyt = (
-    await prisma.dokumentflyt.create({
+  // TILLEGG 2 (Kenneth 2026-12-19): en godkjenningsmal står alene i sin flyt — én flyt pr.
+  // godkjenningsmal, og oppgavemalen i en egen flyt. Alle eies av en vanlig faggruppe (svar C).
+  const lagFlyt = async (navn: string, templateId: string): Promise<string> => {
+    const f = await prisma.dokumentflyt.create({
       data: {
         projectId: p.id,
         faggruppeId: ids.fgFlyt,
-        name: "Godkjenning",
+        name: navn,
         roller: [{ rolle: "registrator" }, { rolle: "godkjenner" }],
       },
-    })
-  ).id;
-  await prisma.dokumentflytMal.createMany({
-    data: [
-      { dokumentflytId: ids.flyt, templateId: ids.malGodkjenning },
-      { dokumentflytId: ids.flyt, templateId: ids.malOppgave },
-      { dokumentflytId: ids.flyt, templateId: ids.malTeo },
-    ],
-  });
+    });
+    await prisma.dokumentflytMal.create({ data: { dokumentflytId: f.id, templateId } });
+    return f.id;
+  };
+  ids.flyt = await lagFlyt("Godkjenning GM", ids.malGodkjenning);
+  ids.flytTeo = await lagFlyt("Godkjenning TEO", ids.malTeo);
+  ids.flytOppgave = await lagFlyt("Avvik", ids.malOppgave);
 
   ids.flytmedlem = await lagBruker("flytmedlem");
   ids.fagmedlem = await lagBruker("fagmedlem");
@@ -140,8 +145,13 @@ beforeAll(async () => {
   ids.firmaansvarlig = await lagBruker("firmaansvarlig");
 
   const flytPm = await prisma.projectMember.create({ data: { userId: ids.flytmedlem, projectId: p.id, role: "member" } });
-  await prisma.dokumentflytMedlem.create({
-    data: { dokumentflytId: ids.flyt, projectMemberId: flytPm.id, rolle: "registrator", steg: 1 },
+  await prisma.dokumentflytMedlem.createMany({
+    data: [ids.flyt, ids.flytTeo, ids.flytOppgave].map((dokumentflytId) => ({
+      dokumentflytId,
+      projectMemberId: flytPm.id,
+      rolle: "registrator",
+      steg: 1,
+    })),
   });
   const gruppe = await prisma.projectGroup.create({
     data: {
@@ -198,7 +208,9 @@ beforeAll(async () => {
   });
   ids.sakGodkjenning = sakG.id;
   ids.sakOppgave = (
-    await prisma.task.create({ data: { ...felles, templateId: ids.malOppgave, title: "Skjev vegg" } })
+    await prisma.task.create({
+      data: { ...felles, dokumentflytId: ids.flytOppgave, templateId: ids.malOppgave, title: "Skjev vegg" },
+    })
   ).id;
 
   await settInnstilling(false);
@@ -319,7 +331,7 @@ describe("godkjenning — stille tomhet", () => {
       templateId: ids.malTeo,
       title: "Tillegg drenering",
       priority: "medium",
-      dokumentflytId: ids.flyt,
+      dokumentflytId: ids.flytTeo,
     });
     const id = (ny as { id: string }).id;
     expect(await prisma.godkjenning.findUnique({ where: { taskId: id } })).not.toBeNull();
@@ -332,7 +344,7 @@ describe("godkjenning — stille tomhet", () => {
       templateId: ids.malOppgave,
       title: "Hull i membran",
       priority: "medium",
-      dokumentflytId: ids.flyt,
+      dokumentflytId: ids.flytOppgave,
     });
     expect(await prisma.godkjenning.findUnique({ where: { taskId: (ny as { id: string }).id } })).toBeNull();
   });
@@ -356,5 +368,127 @@ describe("godkjenning — stille tomhet", () => {
       where: { proAdmId: { not: null }, kode: null },
     });
     expect(utenKode).toBe(0);
+  });
+});
+
+describe("godkjenning — én godkjenningsmal alene i flyten (TILLEGG 2/3, Kenneth 2026-12-19)", () => {
+  // TILLEGG 3: «si fra … hvorfor noe avvises» — hver avvisning bærer sin egen nøkkel, samme som web viser.
+  // «det kan kun opprettes en godkjenningsmal pr dokumentflyt. ingen oppgaver eller sjekklister
+  // kan kobles inn i denne flyten». Gjennom prosedyrene, som prosjektadmin.
+  const flytKaller = () => dokumentflytRouter.createCaller(ctx(ids.prosjektadmin));
+  const malKaller = () => malRouter.createCaller(ctx(ids.prosjektadmin));
+  const feilNokkel = async (p: Promise<unknown>): Promise<string | undefined> => {
+    try {
+      await p;
+      return undefined;
+    } catch (e) {
+      return ((e as { cause?: { feilNokkel?: string } }).cause?.feilNokkel) ?? "ukjent";
+    }
+  };
+  const malerIFlyt = async (flytId: string) =>
+    (await prisma.dokumentflytMal.findMany({ where: { dokumentflytId: flytId }, select: { templateId: true } }))
+      .map((k) => k.templateId)
+      .sort();
+
+  it("(a) godkjenningsmal til flyt som har andre maler → avvist, koblingene urørt", async () => {
+    expect(
+      await feilNokkel(
+        flytKaller().oppdater({
+          id: ids.flytOppgave,
+          projectId: ids.prosjekt,
+          templateIds: [ids.malOppgave, ids.malGodkjenning],
+        }),
+      ),
+    ).toBe("dokumentflyt.feil.flytHarAndreMaler");
+    expect(await malerIFlyt(ids.flytOppgave)).toEqual([ids.malOppgave]);
+  });
+
+  it("(b) en andre godkjenningsmal → avvist", async () => {
+    expect(
+      await feilNokkel(
+        flytKaller().oppdater({ id: ids.flyt, projectId: ids.prosjekt, templateIds: [ids.malGodkjenning, ids.malTeo] }),
+      ),
+    ).toBe("dokumentflyt.feil.harGodkjenningsmal");
+    expect(await malerIFlyt(ids.flyt)).toEqual([ids.malGodkjenning]);
+  });
+
+  it("(c) oppgavemal til flyt som har godkjenningsmal → avvist, også via malen (workflowIds)", async () => {
+    expect(
+      await feilNokkel(
+        flytKaller().oppdater({ id: ids.flyt, projectId: ids.prosjekt, templateIds: [ids.malGodkjenning, ids.malOppgave] }),
+      ),
+    ).toBe("dokumentflyt.feil.godkjenningsflyt");
+    expect(
+      await feilNokkel(malKaller().oppdaterMal({ id: ids.malOppgave, workflowIds: [ids.flytOppgave, ids.flyt] })),
+    ).toBe("dokumentflyt.feil.godkjenningsflyt");
+    expect(
+      await feilNokkel(
+        malKaller().opprett({
+          projectId: ids.prosjekt,
+          name: "Sjekk tillegg",
+          prefix: "SJT",
+          category: "sjekkliste",
+          workflowIds: [ids.flyt],
+        }),
+      ),
+    ).toBe("dokumentflyt.feil.godkjenningsflyt");
+    expect(await prisma.reportTemplate.count({ where: { projectId: ids.prosjekt, prefix: "SJT" } })).toBe(0);
+    expect(await malerIFlyt(ids.flyt)).toEqual([ids.malGodkjenning]);
+  });
+
+  it("ren godkjenningsflyt kan opprettes og kobles", async () => {
+    const ny = (await flytKaller().opprett({
+      projectId: ids.prosjekt,
+      faggruppeId: ids.fgFlyt,
+      name: "Godkjenning ren",
+      templateIds: [ids.malTeo],
+    })) as { id: string };
+    expect(await malerIFlyt(ny.id)).toEqual([ids.malTeo]);
+    await prisma.dokumentflyt.delete({ where: { id: ny.id } });
+  });
+
+  it("kopi av en godkjenningsmal kobles ikke til originalens flyt", async () => {
+    const kopi = (await malKaller().kopier({ id: ids.malGodkjenning })) as { id: string };
+    expect(await prisma.dokumentflytMal.count({ where: { templateId: kopi.id } })).toBe(0);
+    expect(await malerIFlyt(ids.flyt)).toEqual([ids.malGodkjenning]);
+  });
+
+  it("backfillen: blandet flyt mister bare godkjenningsmalens kobling; dokumenter står", async () => {
+    // Blandet flyt slik den kan ligge fra før regelen (skrevet rett i DB, utenom vakten).
+    const blandet = await prisma.dokumentflyt.create({
+      data: { projectId: ids.prosjekt, faggruppeId: ids.fgFlyt, name: "Blandet", roller: [{ rolle: "registrator" }] },
+    });
+    await prisma.dokumentflytMal.createMany({
+      data: [
+        { dokumentflytId: blandet.id, templateId: ids.malGodkjenning },
+        { dokumentflytId: blandet.id, templateId: ids.malOppgave },
+      ],
+    });
+    const sak = await prisma.task.create({
+      data: {
+        bestillerUserId: ids.flytmedlem,
+        bestillerFaggruppeId: ids.fgDok,
+        utforerFaggruppeId: ids.fgDok,
+        status: "sent",
+        dokumentflytId: blandet.id,
+        templateId: ids.malGodkjenning,
+        title: "Gammel godkjenningssak i blandet flyt",
+      },
+    });
+    await prisma.godkjenning.create({ data: { taskId: sak.id, projectId: ids.prosjekt, templateId: ids.malGodkjenning } });
+
+    // Kjør migreringens DELETE (samme tekst som i migration.sql).
+    const sql = readFileSync(
+      join(__dirname, "../../../../packages/db/prisma/migrations/20261219120000_godkjenning_steg1/migration.sql"),
+      "utf8",
+    );
+    const del = sql.slice(sql.indexOf('DELETE FROM "dokumentflyt_maler"'));
+    await prisma.$executeRawUnsafe(del.slice(0, del.indexOf(";") + 1));
+
+    expect(await malerIFlyt(blandet.id)).toEqual([ids.malOppgave]); // bare GM-koblingen borte
+    expect(await malerIFlyt(ids.flyt)).toEqual([ids.malGodkjenning]); // ren flyt urørt
+    const etter = await prisma.task.findUnique({ where: { id: sak.id } });
+    expect(etter?.dokumentflytId).toBe(blandet.id); // saken ligger i flyten uten malkobling
+    expect(await prisma.godkjenning.findUnique({ where: { taskId: sak.id } })).not.toBeNull();
   });
 });

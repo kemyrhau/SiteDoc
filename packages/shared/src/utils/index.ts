@@ -889,6 +889,12 @@ export {
 export { erMeldbarHmsMal, type MeldHmsSubdomain } from "./meldHmsMal";
 // HM2: undertype → dokumentform, delt av server (mal.ts) og malbyggeren.
 export { SUBDOMAIN_FORM, formForSubdomain, type MalForm, type FormSubdomain } from "./subdomainForm";
+export {
+  godkjenningKoblingGrunn,
+  godkjenningMalsettGrunn,
+  GODKJENNING_KOBLING_NOKKEL,
+  type GodkjenningKoblingGrunn,
+} from "./godkjenningFlytRegel";
 // A3 (web-timeforing-plan § 4.17 del D, B55): «Reise under terskel» i attesteringen.
 export { reiseUnderTerskel, type ReiseUnderTerskel, type ReiseUnderTerskelRad } from "./reiseUnderTerskel";
 export { reiseFeltEndret, fastEndeFor, Q1_ALLE_TRE, type ReiseFelt, type ReiseFeltTilstand, type ReiseFeltEndring, type Q1Valg } from "./reiseFeltRegel";

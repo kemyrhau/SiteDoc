@@ -38,6 +38,8 @@ import { KnappMedForklaring } from "@/components/KnappMedForklaring";
 import { PersonNavn } from "@/components/PersonNavn";
 import { FjernMedlemModal } from "../_components/FjernMedlemModal";
 import { MalKategoriMerke } from "@/components/MalKategoriMerke";
+import { godkjenningKoblingGrunn } from "@sitedoc/shared";
+import { GodkjenningKoblingGrunn } from "@/components/GodkjenningKoblingGrunn";
 import { grupperFlyterPaaFaggruppe, finnBerorteFlyter } from "../_components/flyt-gruppering";
 
 /** Nøkkel i utvidet-settet for gruppen «Uten faggruppe» (F13c 4A). */
@@ -494,6 +496,9 @@ function DokumentflytKort({
                 <>
                   {/* Godkjenningsmaler kobles til flyter som andre maler (Kenneth 2026-12-19, godkjenning § 8 rad 1). */}
                   {["sjekkliste", "oppgave", "godkjenning"].map((kat) => {
+                    // TILLEGG 2/3 (godkjenning): valg som bryter «én godkjenningsmal alene i flyten» vises
+                    // deaktivert med grunnen (samme regel og tekst som serveren). Tilknyttede kan alltid fjernes.
+                    const flytKategorier = df.maler.map((fm) => fm.template.category);
                     const malerIKat = alleMaler.filter((m) => m.category === kat);
                     if (malerIKat.length === 0) return null;
                     return (
@@ -503,16 +508,21 @@ function DokumentflytKort({
                         </div>
                         {malerIKat.map((mal) => {
                           const erTilknyttet = tilknyttedeMalIder.has(mal.id);
+                          const grunn = erTilknyttet ? null : godkjenningKoblingGrunn(flytKategorier, mal.category);
                           return (
                             <button
                               key={mal.id}
                               onClick={() => toggleMal(mal.id)}
-                              className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs hover:bg-gray-50 ${erTilknyttet ? "text-blue-600 font-medium" : "text-gray-600"}`}
+                              disabled={grunn !== null}
+                              className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs ${grunn ? "cursor-not-allowed text-gray-400" : "hover:bg-gray-50"} ${erTilknyttet ? "text-blue-600 font-medium" : grunn ? "" : "text-gray-600"}`}
                             >
                               <span className={`h-3.5 w-3.5 shrink-0 rounded border flex items-center justify-center ${erTilknyttet ? "border-blue-500 bg-blue-500 text-white" : "border-gray-300"}`}>
                                 {erTilknyttet && <span className="text-[10px]">✓</span>}
                               </span>
-                              <span className="flex-1">{mal.name}</span>
+                              <span className="flex-1">
+                                {mal.name}
+                                {grunn && <GodkjenningKoblingGrunn grunn={grunn} />}
+                              </span>
                               {mal.prefix && <span className="text-gray-400">{mal.prefix}</span>}
                             </button>
                           );

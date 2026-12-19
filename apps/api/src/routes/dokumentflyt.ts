@@ -22,6 +22,7 @@ import {
 } from "../services/flytFjerning";
 import { IKKE_SLETTET } from "../utils/softDelete";
 import type { PrismaClient, Prisma } from "@sitedoc/db";
+import { validerFlytMalsett } from "../services/godkjenningFlytVakt";
 
 /**
  * Teller IKKE-slettede dokumenter (sjekklister + oppgaver) bundet til en flyt — slett-vernet: en
@@ -133,6 +134,8 @@ export const dokumentflytRouter = router({
         ? roller
         : [{ rolle: "registrator" as const }];
       validerRegistratorForst(startRoller); // E: registrator i første ledd (default oppfyller det)
+      // TILLEGG 2 (godkjenning): en godkjenningsmal står alene i sin flyt.
+      await validerFlytMalsett(ctx.prisma, templateIds);
       return ctx.prisma.dokumentflyt.create({
         data: {
           ...data,
@@ -168,6 +171,8 @@ export const dokumentflytRouter = router({
 
       // Erstatt maltilknytninger hvis gitt
       if (templateIds !== undefined) {
+        // TILLEGG 2 (godkjenning): valider det nye malsettet før noe skrives.
+        await validerFlytMalsett(ctx.prisma, templateIds, id);
         await ctx.prisma.dokumentflytMal.deleteMany({ where: { dokumentflytId: id } });
         if (templateIds.length > 0) {
           await ctx.prisma.dokumentflytMal.createMany({

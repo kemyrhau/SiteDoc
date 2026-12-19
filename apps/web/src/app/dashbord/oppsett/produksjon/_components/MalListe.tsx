@@ -898,7 +898,7 @@ export function MalListe({
           open={visFaggruppeTilknytning}
           onClose={() => setVisFaggruppeTilknytning(false)}
           prosjektId={prosjektId}
-          kategori={kategori === "sjekkliste" ? "sjekkliste" : "oppgave"}
+          kategori={kategori === "sjekkliste" || kategori === "godkjenning" ? kategori : "oppgave"}
           valgteWorkflowIds={valgteWorkflowIds}
           onBekreft={(ids) => {
             setValgteWorkflowIds(ids);
@@ -913,7 +913,8 @@ export function MalListe({
           open={visRedigerFlytModal}
           onClose={() => setVisRedigerFlytModal(false)}
           prosjektId={prosjektId}
-          kategori={kategori === "sjekkliste" ? "sjekkliste" : "oppgave"}
+          kategori={redigerCategory === "sjekkliste" || redigerCategory === "godkjenning" ? redigerCategory : "oppgave"}
+          malId={valgtId ?? undefined}
           valgteWorkflowIds={redigerWorkflowIds}
           onBekreft={(ids) => {
             setRedigerWorkflowIds(ids);
