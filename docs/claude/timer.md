@@ -2690,15 +2690,20 @@ Egen forelder-objekt-type «Timeregistrering» i [malbyggeren](../../MALBYGGER.m
 
 På et Godkjenning-dokument (uavhengig av status) finnes knappen **«Opprett underprosjekt for timeregistrering»**. Leder klikker når utførelsen skal starte.
 
-**Synlighetsbetingelser for knappen** — vises kun når begge er sanne:
+> 🟡 **Vedtatt 2026-12-19, ikke bygget.** Knappen, dialogen, merket i timer og tilgangen står i
+> [godkjenning-modul-utredning.md](godkjenning-modul-utredning.md) § 5. Kenneth: *«en dokumentflyt, som kan bli koblet
+> direkte til timeregistreringens underprosjekt»*.
+
+**Synlighetsbetingelser for knappen** — vises kun når alle er sanne:
 1. **Timeregistrerings-modulen er aktivert** (firmamodul, se [CLAUDE.md](../../CLAUDE.md#modulsystem--to-nivåer))
 2. **Godkjenning-modulen er aktivert på prosjektet** (prosjektmodul)
+3. **Firmaets kilde for underprosjekter er SiteDoc** (`OrganizationSetting.underprosjektKilde = "sitedoc"`), og saken har ikke underprosjekt
 
 Hvis én av disse er av, skjules knappen — ingen poeng å tilby Underprosjekt-opprettelse hvis ansatte ikke kan føre timer mot det, eller hvis Godkjenning ikke er en aktiv dokumenttype på prosjektet.
 
 **Aldri automatisk basert på godkjent-status.** Begrunnelse: i norsk entrepriserett (NS 8405/8406/8407) er entreprenøren kontraktspliktig til å utføre arbeid selv ved økonomisk uenighet. Hvis vi blokkerte Underprosjekt-opprettelse til Godkjenningen var økonomisk avklart, ville vi hindre lovpålagt utførelse. Utførelse-spor (timer) må alltid kunne starte uavhengig av økonomi-spor (pris/fakturering).
 
-Underprosjektets `kilde` settes til `sitedoc_godkjenning` og `godkjenningId` peker til kilde-dokumentet. Endringer i Godkjenningens økonomiske status påvirker ikke Underprosjektets åpen/lukket-status.
+Underprosjektets `kilde` settes til `sitedoc_godkjenning`. Koblingen går én vei: sakstabellen peker på underprosjektet (`Godkjenning.externalCostObjectId`, unik). Underprosjektet får ingen `godkjenningId`. Endringer i Godkjenningens økonomiske status påvirker ikke Underprosjektets åpen/lukket-status.
 
 ## Flerstegs attesteringsflyt — 🟡 VEDTATT PRINSIPP, IKKE BYGGET (Kenneth 2026-08-20)
 

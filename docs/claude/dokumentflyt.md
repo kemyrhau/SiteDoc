@@ -98,7 +98,7 @@ Tabellen som sto her (enveis flyt med «Godkjent» og automatisk retur, «kun HM
 | Oppretter | Kun første flytboks (lengst til venstre) |
 | Flyt | Enveis — låst til sin egen dokumentflyt |
 | Avvis/send tilbake | Konfigurerbart per mal |
-| Synlighet | Kun de i flyten |
+| Synlighet | Flytmedlemmer, prosjektadmin og firmaadmin i eierfirmaet. Faggruppe-, gruppe- og firmaansvarlig-tilgang gir ikke lesing. Arbeideren fører timer på underprosjektet uten å se saken. 🟡 Vedtatt 2026-12-19, ikke bygget: [godkjenning-modul-utredning.md](godkjenning-modul-utredning.md) § 3 |
 | Redigerbar | Per-ledd konfigurasjon (se seksjon 5) |
 | Sletting | Kun i kladd av oppretter |
 | På tvers av faggrupper | Aldri |

@@ -5144,7 +5144,7 @@ Den native innstillings-sidemenyen (nå `apps/web/src/components/layout/OppsettS
 
 ### Avklaring-modul — TE/Endring/Varsel statusflyt (høy prioritet)
 
-> **Terminologi-rename 2026-05-28 (A.31):** Modul-konseptet tidligere kalt «Godkjenning» er omdøpt til **Avklaring** for å unngå kollisjon med status-verdien `"godkjent"` i `DocumentTransfer.toStatus`. Schema-rename (`model Godkjenning` → `model Avklaring`, `godkjenninger` → `avklaringer`) gjennomføres når modulen bygges. Se [fase-0-beslutninger.md § A.31](fase-0-beslutninger.md).
+> **Navnet er «Godkjenning» (Kenneth 2026-12-19).** A.31 (omdøping til Avklaring) er rettet. Spec og leveranser: [godkjenning-modul-utredning.md](godkjenning-modul-utredning.md). Ingen schema-rename.
 
 **Oppdaget 2026-05-26** ved sporing av Avklaring-modulens (tidligere «Godkjenning-modulens») faktiske implementasjon, og presisert med produktbeskrivelse fra Kenneth samme dag.
 
