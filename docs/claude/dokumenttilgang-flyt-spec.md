@@ -180,13 +180,15 @@ returnerer `domener`, men ingen klient leser det feltet (søk i `apps/web` og `a
 
 **Hva målingen gjør:**
 - Den bare leser (`SELECT`). Kjør den først mot `sitedoc_test`, så mot `sitedoc`.
+- Kjør den i en skrivebeskyttet økt: `PGOPTIONS='-c default_transaction_read_only=on' psql …`.
 - Svaret viser pr. prosjekt og gren hvor mange personer og dokumenter som mister lesing.
 - Raden «prosjektadmin» viser prosjektadmin som ikke står i flyten. De mister lesing fordi innstillingen er av til
   firmaet slår den på.
+- Raden «firmaadmin (innstillingen av)» er en egen rad. Den viser firmaadmin i eierfirmaet, med eller uten
+  medlemsrad, som ikke står i flyten.
 - Firmaansvarlig og bestiller/mottaker er tatt med som veier som består.
 
 **Hva den ikke tar med:**
-- Firmaadmin uten medlemsrad.
 - Firmaansvarlig gjennom sendinger (transfer). Bare bestiller og mottaker telles som kollega-vei.
 
 ```sql
@@ -240,6 +242,7 @@ firmaansvarlig AS (   -- uendret vei, som gjør at lesingen består
   JOIN organization_members om  ON om.user_id = pm.user_id AND om.status = 'aktiv'
   JOIN organization_members kol ON kol.organization_id = om.organization_id AND kol.status = 'aktiv'
    AND kol.user_id IN (d.bestiller_user_id, d.recipient_user_id)
+  JOIN users ku ON ku.id = kol.user_id AND ku.can_login
   WHERE pm.er_firmaansvarlig
 ),
 mister AS (   -- treff i en stengt gren, og ingen vei som består
@@ -251,15 +254,30 @@ mister AS (   -- treff i en stengt gren, og ingen vei som består
     -- bestiller og mottaker uten flyt leser fortsatt (B4); i flyt dekkes de av pm_flyt
     AND NOT COALESCE(d.dokumentflyt_id IS NULL
                      AND pm.user_id IN (d.bestiller_user_id, d.recipient_user_id), false)
-)
+),
+firmaadmin AS (   -- firmaadmin i prosjektets eierfirma (innstillingen av); prosjektadmin står over
+  SELECT 'firmaadmin (innstillingen av)' AS gren, d.project_id, om.user_id, d.id AS dok_id, d.type,
+         (d.dokumentflyt_id IS NOT NULL) AS i_flyt
+  FROM dok d JOIN projects pr ON pr.id = d.project_id
+  JOIN organization_members om ON om.organization_id = pr.primary_organization_id
+   AND om.status <> 'deaktivert' AND 'firma_admin' = ANY(om.firma_roller)
+  LEFT JOIN pm ON pm.user_id = om.user_id AND pm.project_id = d.project_id
+  WHERE pm.id IS NULL   -- uten medlemsrad: «ikke-medlem», ser ingen dokumenter
+     OR (pm.role <> 'admin'
+         AND NOT EXISTS (SELECT 1 FROM pm_flyt pf WHERE pf.pm_id = pm.id AND pf.dokumentflyt_id = d.dokumentflyt_id)
+         AND NOT EXISTS (SELECT 1 FROM firmaansvarlig fa WHERE fa.pm_id = pm.id AND fa.dok_id = d.id)
+         AND NOT COALESCE(d.dokumentflyt_id IS NULL
+                          AND pm.user_id IN (d.bestiller_user_id, d.recipient_user_id), false))
+),
+alle AS (SELECT * FROM mister UNION SELECT * FROM firmaadmin)
 SELECT p.name AS prosjekt, m.gren,
        CASE WHEN m.i_flyt THEN 'i flyt' ELSE 'uten flyt (gamle data)' END AS dokument,
        count(DISTINCT m.user_id) AS personer, count(DISTINCT m.dok_id) AS dokumenter
-FROM mister m JOIN projects p ON p.id = m.project_id
+FROM alle m JOIN projects p ON p.id = m.project_id
 GROUP BY p.name, m.gren, dokument
 ORDER BY p.name, m.gren, dokument;
 -- Navn i stedet for tall: bytt siste SELECT med
---   SELECT p.name, m.gren, u.name, m.type, m.dok_id FROM mister m
+--   SELECT p.name, m.gren, u.name, m.type, m.dok_id FROM alle m
 --   JOIN projects p ON p.id = m.project_id JOIN users u ON u.id = m.user_id ORDER BY 1, 2, 3;
 ```
 
