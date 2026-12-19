@@ -73,7 +73,8 @@ describe("VAKTTEST 2026-12-01 (Kenneth 01.12) — menyen og sidevakta bruker sam
     const gatet = hovedelementer.filter(
       (e) => (e.kreverModul || e.kreverFirmaModul) && elementForProsjektSti(`/dashbord/${P}/${e.id}`, P) === e,
     );
-    expect(gatet.map((e) => e.id).sort()).toEqual(["hms", "kontrollplan", "mannskap", "okonomi", "psi", "timer", "vareforbruk"]);
+    // Godkjenning leveranse 1 (2026-12-19): nytt menyelement «Godkjenning», krever modulen «godkjenning».
+    expect(gatet.map((e) => e.id).sort()).toEqual(["godkjenning", "hms", "kontrollplan", "mannskap", "okonomi", "psi", "timer", "vareforbruk"]);
     for (const e of gatet) {
       for (const k of kontekster) {
         const vakt = vaktUtfall(`/dashbord/${P}/${e.id}`, P, { ...k, modulerLaster: false });

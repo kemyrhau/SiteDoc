@@ -13,7 +13,7 @@ const les = (sti: string) => readFileSync(join(her, sti), "utf-8");
 
 const SIDER = {
   sjekklister: "[prosjektId]/sjekklister/page.tsx",
-  oppgaver: "[prosjektId]/oppgaver/page.tsx",
+  oppgaver: "[prosjektId]/oppgaver/OppgaveListe.tsx", // Godkjenning leveranse 1: lista delt med Godkjenning
   hms: "[prosjektId]/hms/page.tsx",
 };
 

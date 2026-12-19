@@ -36,6 +36,7 @@ export const HUB_LENKER = {
   sjekklistemaler: "/dashbord/oppsett/produksjon/sjekklistemaler",
   oppgavemaler: "/dashbord/oppsett/produksjon/oppgavemaler",
   hmsmaler: "/dashbord/oppsett/produksjon/hmsmaler",
+  godkjenningsmaler: "/dashbord/oppsett/produksjon/godkjenningsmaler",
   psiMal: "/dashbord/oppsett/produksjon/psi",
   dokumentflyt: "/dashbord/oppsett/produksjon/dokumentflyt",
   aiSok: "/dashbord/oppsett/ai-sok",

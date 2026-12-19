@@ -94,7 +94,7 @@ describe("T46 — Table tegner det samme etter at hodets verktøy er løftet ut"
     for (const fil of [
       "app/dashbord/[prosjektId]/faggrupper/page.tsx",
       "app/dashbord/[prosjektId]/mapper/page.tsx",
-      "app/dashbord/[prosjektId]/oppgaver/page.tsx",
+      "app/dashbord/[prosjektId]/oppgaver/OppgaveListe.tsx", // Godkjenning leveranse 1: lista delt med Godkjenning
       "app/dashbord/[prosjektId]/sjekklister/page.tsx",
       "components/hms/tabeller.tsx",
     ]) {

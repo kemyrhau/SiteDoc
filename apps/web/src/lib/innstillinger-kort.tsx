@@ -289,6 +289,8 @@ export function useInnstillingerKort(): {
           { labelKey: "innstillinger.lenke.sjekklistemaler", href: HUB_LENKER.sjekklistemaler },
           { labelKey: "innstillinger.lenke.oppgavemaler", href: HUB_LENKER.oppgavemaler },
           { labelKey: "innstillinger.lenke.hmsmaler", href: HUB_LENKER.hmsmaler },
+          // Godkjenning leveranse 1: som i oppsettmenyen (OppsettSidemeny), ikke modulgatet.
+          { labelKey: "innstillinger.lenke.godkjenningsmaler", href: HUB_LENKER.godkjenningsmaler },
           // (c) PSI-mal-oppsett (O10) — kun når PSI-modulen er aktiv (som oppsett-sidebar).
           { labelKey: "innstillinger.lenke.psiMal", href: HUB_LENKER.psiMal, synlig: psiAktiv },
         ],

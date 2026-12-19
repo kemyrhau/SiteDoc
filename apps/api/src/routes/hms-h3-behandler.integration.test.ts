@@ -145,8 +145,10 @@ describe("H3: lesing av private HMS-saker (detalj)", () => {
   });
 
   it("negativkontroll: prosjektadmin leser fortsatt et vanlig bygg-dokument uten å være part", async () => {
-    const bygg = await prisma.reportTemplate.findFirstOrThrow({
-      where: { projectId: ids.projectId, domain: "bygg", category: "oppgave" },
+    // Egen bygg-oppgavemal: seedens eneste oppgavemal (GM) er godkjenningsmal fra godkjenning
+    // leveranse 1 (2026-12-19), og godkjenningssaker har egen lesesperre.
+    const bygg = await prisma.reportTemplate.create({
+      data: { projectId: ids.projectId, name: "H3 bygg-oppgave", prefix: "H3B", category: "oppgave", domain: "bygg" },
       select: { id: true },
     });
     const flyt = await prisma.dokumentflytMal.findFirst({ where: { templateId: bygg.id }, select: { dokumentflytId: true } });
@@ -194,8 +196,9 @@ describe("H3-1: andre lesestier — byggTilgangsFilter (Bilder-siden og domene-l
       data: { templateId: mal.id, title: "Privat kontroll", bestillerUserId: brukere.melder, status: "received" },
       select: { id: true },
     })).id;
-    const byggMal = await prisma.reportTemplate.findFirstOrThrow({
-      where: { projectId: ids.projectId, domain: "bygg", category: "oppgave" },
+    // Egen bygg-oppgavemal (se negativkontrollen over: seedens GM er godkjenningsmal).
+    const byggMal = await prisma.reportTemplate.create({
+      data: { projectId: ids.projectId, name: "H3-1 bygg-oppgave", prefix: "H3C", category: "oppgave", domain: "bygg" },
       select: { id: true },
     });
     privat.byggOppgaveId = (await prisma.task.create({

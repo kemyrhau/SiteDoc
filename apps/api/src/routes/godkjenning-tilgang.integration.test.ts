@@ -3,6 +3,10 @@ import { prisma } from "@sitedoc/db";
 import { oppgaveRouter } from "./oppgave";
 import { malRouter } from "./mal";
 import { dokumentflytRouter } from "./dokumentflyt";
+import { papirkurvRouter } from "./papirkurv";
+import { godkjenningsSperre } from "../trpc/tilgangskontroll";
+import { samleProsjektDokumenter } from "../services/eksport/dokumenter";
+import { samleProsjektFiler } from "../services/eksport/filer";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -490,5 +494,144 @@ describe("godkjenning — én godkjenningsmal alene i flyten (TILLEGG 2/3, Kenne
     const etter = await prisma.task.findUnique({ where: { id: sak.id } });
     expect(etter?.dokumentflytId).toBe(blandet.id); // saken ligger i flyten uten malkobling
     expect(await prisma.godkjenning.findUnique({ where: { taskId: sak.id } })).not.toBeNull();
+  });
+});
+
+describe("godkjenning — sperren i tegning, papirkurv og eksport (gate 24, M12–M14)", () => {
+  // Ordren: godkjenningssaker leses bare gjennom tilgangsfilteret, «alle veier». Faggruppe-medlemmet
+  // står utenfor flyten; prosjektadmin har innstillingen av (standard). Vanlige oppgaver er
+  // negativkontrollen: de kommer med som før.
+  const t = { tegning: "", gPaaTegning: "", oPaaTegning: "", gSlettet: "", oSlettet: "" };
+  const bildeUrl = { g: "/uploads/godkjenning-g24-g.jpg", o: "/uploads/godkjenning-g24-o.jpg" };
+
+  beforeAll(async () => {
+    t.tegning = (
+      await prisma.drawing.create({
+        data: { projectId: ids.prosjekt, name: "Plan G24", fileUrl: "/uploads/g24.pdf", fileType: "PDF" },
+      })
+    ).id;
+    const lag = async (
+      templateId: string,
+      dokumentflytId: string,
+      title: string,
+      ekstra: Record<string, unknown>,
+    ): Promise<string> => {
+      const sak = await prisma.task.create({
+        data: {
+          bestillerUserId: ids.flytmedlem,
+          bestillerFaggruppeId: ids.fgDok,
+          utforerFaggruppeId: ids.fgDok,
+          status: "sent",
+          aktivPosisjon: 1,
+          templateId,
+          dokumentflytId,
+          title,
+          ...ekstra,
+        },
+      });
+      if (templateId === ids.malGodkjenning) {
+        await prisma.godkjenning.create({ data: { taskId: sak.id, projectId: ids.prosjekt, templateId } });
+      }
+      return sak.id;
+    };
+    const paaTegning = { drawingId: t.tegning, positionX: 10, positionY: 20 };
+    const slettet = { deletedAt: new Date(), deletedById: ids.prosjektadmin };
+    t.gPaaTegning = await lag(ids.malGodkjenning, ids.flyt, "G på tegning", paaTegning);
+    t.oPaaTegning = await lag(ids.malOppgave, ids.flytOppgave, "O på tegning", paaTegning);
+    t.gSlettet = await lag(ids.malGodkjenning, ids.flyt, "G slettet", slettet);
+    t.oSlettet = await lag(ids.malOppgave, ids.flytOppgave, "O slettet", slettet);
+    await prisma.image.createMany({
+      data: [
+        { taskId: ids.sakGodkjenning, fileUrl: bildeUrl.g, fileName: "g.jpg", fileSize: 10 },
+        { taskId: ids.sakOppgave, fileUrl: bildeUrl.o, fileName: "o.jpg", fileSize: 10 },
+      ],
+    });
+  });
+
+  afterAll(async () => {
+    await prisma.image.deleteMany({ where: { fileUrl: { in: [bildeUrl.g, bildeUrl.o] } } });
+    const mine = [t.gPaaTegning, t.oPaaTegning, t.gSlettet, t.oSlettet].filter(Boolean);
+    await prisma.godkjenning.deleteMany({ where: { taskId: { in: mine } } });
+    await prisma.task.deleteMany({ where: { id: { in: mine } } });
+    if (t.tegning) await prisma.drawing.deleteMany({ where: { id: t.tegning } });
+  });
+
+  it("M12 hentForTegning: utenfor flyten ser ikke godkjenningssaken, vanlig oppgave står", async () => {
+    const ider = ((await kaller(ids.fagmedlem).hentForTegning({ drawingId: t.tegning })) as Array<{ id: string }>).map(
+      (r) => r.id,
+    );
+    expect(ider).toContain(t.oPaaTegning);
+    expect(ider).not.toContain(t.gPaaTegning);
+  });
+
+  it("M12 negativkontroll: flytmedlemmet ser godkjenningssaken på tegningen", async () => {
+    const ider = ((await kaller(ids.flytmedlem).hentForTegning({ drawingId: t.tegning })) as Array<{ id: string }>).map(
+      (r) => r.id,
+    );
+    expect(ider).toContain(t.gPaaTegning);
+  });
+
+  it("M13 papirkurv: prosjektadmin (innstillingen av) ser ikke slettet godkjenningssak, slettet oppgave står", async () => {
+    const res = await papirkurvRouter.createCaller(ctx(ids.prosjektadmin)).hentForProsjekt({ projectId: ids.prosjekt });
+    expect(res.erProsjektadmin).toBe(true); // prosjektadmin ser alle slettede — sperren alene holder saken ute
+    const ider = res.dokumenter.filter((d) => d.type === "task").map((d) => d.id);
+    expect(ider).toContain(t.oSlettet);
+    expect(ider).not.toContain(t.gSlettet);
+  });
+
+  it("M14 eksport, dokumenter: godkjenningssaken utelates for bestiller utenfor flyten", async () => {
+    const sperre = await godkjenningsSperre(ids.fagmedlem, ids.prosjekt);
+    const ider = (await samleProsjektDokumenter(prisma, ids.prosjekt, sperre)).map((d) => d.id);
+    expect(ider).toContain(ids.sakOppgave);
+    expect(ider).not.toContain(ids.sakGodkjenning);
+  });
+
+  it("M14 eksport, filer: bildet på godkjenningssaken utelates, bildet på oppgaven står", async () => {
+    const sperre = await godkjenningsSperre(ids.fagmedlem, ids.prosjekt);
+    const tomTimer = new Proxy({}, { get: () => ({ findMany: () => Promise.resolve([]) }) });
+    const urler = (
+      await samleProsjektFiler(prisma, tomTimer as Parameters<typeof samleProsjektFiler>[1], ids.prosjekt, sperre)
+    ).map((f) => f.fileUrl);
+    expect(urler).toContain(bildeUrl.o);
+    expect(urler).not.toContain(bildeUrl.g);
+  });
+
+  it("M14 negativkontroll: flytmedlemmets eksport tar med godkjenningssaken", async () => {
+    const sperre = await godkjenningsSperre(ids.flytmedlem, ids.prosjekt);
+    const ider = (await samleProsjektDokumenter(prisma, ids.prosjekt, sperre)).map((d) => d.id);
+    expect(ider).toContain(ids.sakGodkjenning);
+  });
+});
+
+describe("godkjenning — opprett av flyt med maler (gate 24, M21; TILLEGG 3)", () => {
+  // «Gjelder også opprett av ny flyt med maler valgt»: blandet malsett ved opprett avvises med grunnen.
+  const opprett = (templateIds: string[]) =>
+    dokumentflytRouter.createCaller(ctx(ids.prosjektadmin)).opprett({
+      projectId: ids.prosjekt,
+      faggruppeId: ids.fgFlyt,
+      name: `M21 ${templateIds.length}`,
+      templateIds,
+    });
+  const nokkel = async (p: Promise<unknown>): Promise<string | undefined> => {
+    try {
+      await p;
+      return undefined;
+    } catch (e) {
+      return (e as { cause?: { feilNokkel?: string } }).cause?.feilNokkel ?? "ukjent";
+    }
+  };
+
+  it("oppgavemal + godkjenningsmal → «Flyten har andre maler …», ingen flyt opprettet", async () => {
+    const før = await prisma.dokumentflyt.count({ where: { projectId: ids.prosjekt } });
+    expect(await nokkel(opprett([ids.malOppgave, ids.malGodkjenning]))).toBe("dokumentflyt.feil.flytHarAndreMaler");
+    expect(await prisma.dokumentflyt.count({ where: { projectId: ids.prosjekt } })).toBe(før);
+  });
+
+  it("godkjenningsmal + oppgavemal → «Flyten er en godkjenningsflyt …»", async () => {
+    expect(await nokkel(opprett([ids.malGodkjenning, ids.malOppgave]))).toBe("dokumentflyt.feil.godkjenningsflyt");
+  });
+
+  it("to godkjenningsmaler → «Flyten har allerede en godkjenningsmal.»", async () => {
+    expect(await nokkel(opprett([ids.malGodkjenning, ids.malTeo]))).toBe("dokumentflyt.feil.harGodkjenningsmal");
   });
 });
