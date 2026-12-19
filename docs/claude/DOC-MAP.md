@@ -53,7 +53,7 @@ sist_verifisert_mot_kode: 2026-05-16
 | Målt avreise/ankomst via lokal geofence (S3-kilde i timer, firmabryter, GDPR-grunnlag) spec endres | `timer-geofence-avreise-ankomst-spec.md` (🟡 UTKAST, Fabel) |
 | Prosjektkort med kort-id, dagskortet som sum av prosjektkort, lønnsart-forslag fra døgnets registreringer — spec endres | `prosjektkort-kortid-spec.md` (🟢 VEDTATT 2026-11-16, Fabel; F12 = A) |
 | Dokumentflyt-regler endres | `dokumentflyt.md` |
-| Hvem som leser et dokument i flyt (flytmedlemskap, admin-innstillingen, domener på brukergruppe) endres | `dokumenttilgang-flyt-spec.md` (🟡 spec, eneste kilde; `dokumentflyt.md` § Synlighetsaksen og Godkjenning-specen peker dit) |
+| Hvem som leser et dokument i flyt (flytmedlemskap, admin-innstillingen, domener på brukergruppe) endres | `dokumenttilgang-flyt-spec.md` (⏸ parkert 2026-12-19, tas i dokumentflyt-gjennomgangen i BACKLOG; godkjenningssaker har egen regel i `godkjenning-modul-utredning.md` § 3) |
 | Dokumenttypen Godkjenning (sak, tilgang, utfall, kobling til underprosjekt i timer, kilde SiteDoc/ProAdm) endres | `godkjenning-modul-utredning.md` (🟡 spec, ikke bygget) |
 | HMS-flyt-regler endres (hvem melder, behandler, får svaret og ser saken; firma-HMS) | `hms-domenemodell.md` — eneste kilde; `dokumentflyt.md` § 2 HMS peker dit |
 | Domeneflyt/arbeidsflyt endres | `domene-arbeidsflyt.md` |

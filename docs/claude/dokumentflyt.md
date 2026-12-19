@@ -98,7 +98,7 @@ Tabellen som sto her (enveis flyt med «Godkjent» og automatisk retur, «kun HM
 | Oppretter | Kun første flytboks (lengst til venstre) |
 | Flyt | Enveis — låst til sin egen dokumentflyt |
 | Avvis/send tilbake | Konfigurerbart per mal |
-| Synlighet | Medlemmer av flyten (person, faggruppe eller gruppe). Prosjektadmin og firmaadmin i eierfirmaet etter firmaets innstilling, standard av ([dokumenttilgang-flyt-spec.md](dokumenttilgang-flyt-spec.md) § 4). Faggruppe- og gruppetilgang *uten* flytmedlemskap gir ikke lesing; firmaansvarlig som i dag. Flytting til en annen flyt er som i dag, og tilgangen følger flyten saken står i. Arbeideren fører timer på underprosjektet uten å se saken. 🟡 Vedtatt 2026-12-19, ikke bygget: [godkjenning-modul-utredning.md](godkjenning-modul-utredning.md) § 3 |
+| Synlighet | Medlemmer av flyten (person, faggruppe eller gruppe). Prosjektadmin og firmaadmin i eierfirmaet etter firmaets innstilling `adminSerAlleGodkjenninger`, standard av ([godkjenning-modul-utredning.md](godkjenning-modul-utredning.md) § 2.5). Faggruppe-, gruppe- og firmaansvarlig-tilgang *uten* flytmedlemskap gir ikke lesing. Gjelder bare godkjenningssaker; oppgaver og sjekklister er uendret. Flytting til en annen flyt er som i dag, og tilgangen følger flyten saken står i. Arbeideren fører timer på underprosjektet uten å se saken. 🟡 Vedtatt 2026-12-19, ikke bygget: [godkjenning-modul-utredning.md](godkjenning-modul-utredning.md) § 3 |
 | Redigerbar | Per-ledd konfigurasjon (se seksjon 5) |
 | Sletting | Kun i kladd av oppretter |
 | På tvers av faggrupper | Aldri |
@@ -117,7 +117,7 @@ Dokumenter kan refereres som vedlegg på tvers (f.eks. en ferdig Teknisk avklari
 
 ### Synlighetsaksen
 
-🟡 **Vedtatt 2026-12-19, ikke bygget — dokumenter i flyt leses bare via flyten.** Regelen, kodeendringene, firmainnstillingen, målingen og testene står ett sted: [dokumenttilgang-flyt-spec.md](dokumenttilgang-flyt-spec.md). Kenneth: *«Kun synlige navn/grupper i en flyt bør ha tilgang. Eneste unntak prosjektadmin og firmaadmin-> disse to siste bør være en firmainstilling»*. HMS er uendret.
+⏸ **Parkert 2026-12-19 — dokumenter i flyt leses bare via flyten.** Vedtatt, men bygges ikke nå (Kenneth 2026-12-19: *«Vi endrer ikke dokumentflyten nå»*). Tas i gjennomgangen i `BACKLOG.md` § «Dokumentflyt — flytting mellom flyter …». Regelen, målingen og testene står i [dokumenttilgang-flyt-spec.md](dokumenttilgang-flyt-spec.md). Kenneth: *«Kun synlige navn/grupper i en flyt bør ha tilgang. Eneste unntak prosjektadmin og firmaadmin-> disse to siste bør være en firmainstilling»*. HMS er uendret.
 
 **Koden i dag** (`avgjorDokumentTilgang`, `byggTilgangsFilter`):
 - **Flytmedlemskap gir lesing** uansett binding. `DokumentflytMedlem` binder på `project_member_id` (person), `faggruppe_id` eller `group_id`, og `hentFlytIderForMedlem` (`tilgangskontroll.ts`) slår opp alle tre, bare aktive medlemskap (`periodeSlutt = null`). Grenen fyrer ikke for private HMS-saker (F1-A).

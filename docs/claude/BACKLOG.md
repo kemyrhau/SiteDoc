@@ -32,10 +32,13 @@ allerede har.**
 
 > **Kenneth 2026-12-19, ordrett:** *«Hvis dette stemmmer-> før i backlogg en ny gjennomgang av flyt. Dette avviker med
 > min oppfatning og det flytskjema jeg laget en gang»* · presisert: *«Hvem kan flytte … Hvor dokumentet kan flyttes …
-> -> min kommentar hvis dette stemmer, før i backlogg tilhører denne delen av din informasjon»*
+> -> min kommentar hvis dette stemmer, før i backlogg tilhører denne delen av din informasjon»* · om funnene 3–6 under:
+> *«ja»* · *«Vi endrer ikke dokumentflyten nå. Egen gjennomgang av dokumentflyt må taes for seg og ikke sammenblandes
+> med kobling mellom timer og ny dokumentflyt/godkjenning»*
 
-**Status:** venter på Kenneth. Ikke prioritert, ikke bestilt. Ingen løsning er foreslått. Posten gjelder bare
-flytting av et dokument fra én flyt til en annen. Lesing og redigering er ikke med.
+**Status:** venter på Kenneth. Ikke prioritert, ikke bestilt. Ingen løsning er foreslått. Posten gjelder flytting av
+et dokument fra én flyt til en annen (punkt 1–6), og peker til den parkerte tilgangsspecen (punkt 7). Godkjenning
+bygges uavhengig av denne gjennomgangen.
 
 **Slik er det i koden**, målt på develop `854af3d6`. Det er også ført i
 [dokumenttilgang-flyt-spec.md](dokumenttilgang-flyt-spec.md) § 3.4.
@@ -51,9 +54,29 @@ Flyten byttes ved videresending: `endreStatus` med `nyStatus = "forwarded"` og `
    - Den som har ballen og står i en annen flyt.
    - Rollen i flyten («Registrator» og de andre) betyr ingenting for dette.
 2. **Hvor dokumentet kan flyttes.**
-   - Bare til flyter som bruker samme mal og der personen selv står (`finnBrukersBoks`, i `oppgave.ts` og
-     `sjekkliste.ts`).
+   - Lista «Andre flyter» (`hentTilgjengeligeFlyter` i `oppgave.ts` og `sjekkliste.ts`) viser bare flyter som bruker
+     samme mal og der personen selv står.
    - Er flyten bundet (`Dokumentflyt.bundet`), kan ingen flytte.
+
+**Flere målte funn** (develop `602a3f6a`):
+3. **«Der personen selv står»** betyr medlem av mål-flyten i en hvilken som helst boks, rolle eller steg, som person,
+   gruppe eller faggruppe (`finnBrukersBoks`, `tilgangskontroll.ts`). Det er ikke en bestemt boks.
+4. **Serveren håndhever ikke lista.** Når en videresending bytter flyt (`endreStatus` i `oppgave.ts` og
+   `sjekkliste.ts`), slår serveren opp mål-flyten bare på id (`dokumentflyt.findUniqueOrThrow`).
+   - Kravet om at personen står i mål-flyten, gjelder bare ballholderen (`malFlytTilhorighet` som argument til
+     `kanByttFlyt`). Admin og den som har «Opprett oppgaver/sjekklister», slipper gjennom uansett.
+   - Ingen sjekk av at mål-flyten bruker samme mal, er funnet.
+   - Ingen sjekk av at mål-flyten hører til samme prosjekt, er funnet i `endreStatus`. Det gamle endepunktet
+     `oppgave.flytt` (merket `@deprecated`) sjekker det (`nyFlyt.projectId !== input.projectId`). ❓ Ikke prøvd med
+     kjøring.
+5. **Dokumentet lander hos utføreren som er merket hovedansvarlig i den nye flyten** (`erHovedansvarlig`, rollen
+   «utforer», i `endreStatus`). Finnes ingen, brukes mottakeren klienten sendte. Kodekommentaren over `kanByttFlyt`
+   sier at byttet «lander på brukerens egen boks i ny flyt». Det stemmer ikke med koden.
+6. **«Har ballen» måles to måter.** Skjermen avgjør etter leddet på `aktivPosisjon` (`harBallenPosisjon`,
+   `packages/shared/src/utils/flytPosisjon.ts`). Serverens flyttesjekk (`kanByttFlyt`) bruker fortsatt den gamle
+   mottakeren (`recipientUserId`, `recipientGroupId`).
+7. **Tilgang i dokumentflyt:** den parkerte [dokumenttilgang-flyt-spec.md](dokumenttilgang-flyt-spec.md) (⏸ 2026-12-19:
+   lesing bare via flyten, med måle-SQL) hører til denne gjennomgangen.
 
 **Kenneth trodde** at flyttingen var knyttet til én plass i flyten.
 

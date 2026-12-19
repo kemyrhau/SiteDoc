@@ -33,8 +33,8 @@
 - **Godkjenning** er en egen dokumenttype, den fjerde ved siden av oppgave, sjekkliste og HMS. Saken lagres som en
   oppgave (`Task`) med én sakstabell (`Godkjenning`), så den får oppgavens egenskaper på web, mobil og PDF.
 - **Lukket:** bare medlemmer av sakens flyt (som person, faggruppe eller gruppe) kan lese saken, pluss prosjektadmin og
-  firmaadmin når firmaets innstilling tillater det. Det er den felles regelen for alle dokumenter i flyt
-  ([dokumenttilgang-flyt-spec.md](dokumenttilgang-flyt-spec.md)).
+  firmaadmin når firmaets innstilling tillater det. Regelen gjelder bare godkjenningssaker. Tilgangen til oppgaver og
+  sjekklister endres ikke (Kenneth 2026-12-19: *«Vi endrer ikke dokumentflyten nå»*).
 - **Arbeideren** fører timer på sakens underprosjekt og ser bare kode og kort navn, ikke saken.
 - **I timer** kjennes et underprosjekt fra en godkjenningssak igjen på et eget merke, på web og mobil.
 - **Kilde:** hvert firma har én kilde for underprosjekter, SiteDoc eller ProAdm. Nå bygges bare SiteDoc og en
@@ -120,32 +120,46 @@ skrives ved hver sending av en godkjenningssak (A.22).
   - Eksisterende underprosjekter beholder sin `kilde` (`timer.md` § Konfigurasjon per firma).
 - **Aldri to kilder samtidig** i ett firma (`timer.md` «Eksklusivt valg»).
 
+### 2.5 Firmainnstilling: admin ser alle godkjenninger
+
+| | |
+|---|---|
+| **Felt** | `OrganizationSetting.adminSerAlleGodkjenninger Boolean @default(false)`. Kenneth 2026-12-19: *«av, da kan firmaet overstyre selv ved behov»* |
+| **Hvilket firma** | Prosjektets eierfirma (`Project.primaryOrganizationId`). Prosjekt uten firma får standardverdien |
+| **Hvor** | Firma → Innstillinger (`apps/web/src/app/dashbord/firma/innstillinger/page.tsx`), ny seksjon «Godkjenninger» rett etter «Standard prosjekttilgang» (`firma.innstillinger.prosjektTilgangDefault`). Bare firmaadmin endrer |
+| **Valg** | To knapper: «Prosjektadmin og firmaadmin ser alle godkjenninger» · «Bare de som står i flyten» |
+| **Hjelpetekst** | «Gjelder godkjenninger i alle firmaets prosjekter.» |
+| **På** | Prosjektadmin og firmaadmin i eierfirmaet ser alle godkjenningssaker |
+| **Av (standard)** | Prosjektadmin og firmaadmin ser godkjenningssaker bare i flytene de står i. Admin-arbeidet med oppsett, flyter, maler og medlemmer er uendret (`verifiserAdmin`) |
+
 ## 3. Tilgang
 
-**Regelen for hvem som leser et dokument i en flyt, står ett sted:**
-[dokumenttilgang-flyt-spec.md](dokumenttilgang-flyt-spec.md). Den gjelder oppgaver, sjekklister og godkjenningssaker
-likt. Denne seksjonen sier bare hvordan regelen slår ut for en godkjenningssak, og hva som er særegent for den
-(arbeideren, § 3.2).
+**Regelen gjelder bare dokumenttypen Godkjenning** (malens `domain = "godkjenning"`). Oppgaver, sjekklister og HMS
+leses som i dag. Kenneth 2026-12-19: *«Vi endrer ikke dokumentflyten nå. Egen gjennomgang av dokumentflyt må taes for
+seg og ikke sammenblandes med kobling mellom timer og ny dokumentflyt/godkjenning»*. Den generelle gjennomgangen står i
+`BACKLOG.md` § «Dokumentflyt — flytting mellom flyter …», med den parkerte
+[dokumenttilgang-flyt-spec.md](dokumenttilgang-flyt-spec.md).
 
 ### 3.1 Hvem leser saken
 
 | Hvem | Leser saken | Gren i dag (`avgjorDokumentTilgang` / `byggTilgangsFilter`) |
 |---|---|---|
 | Medlem av sakens flyt: som person, gjennom en faggruppe som er medlem av flyten, eller gjennom en gruppe som er medlem av flyten | **Ja** | «flyt-medlemskap». `hentFlytIderForMedlem` (`tilgangskontroll.ts`) slår opp alle tre bindingene (`projectMemberId`, `faggruppeId`, `groupId` på `DokumentflytMedlem`) |
-| Prosjektadmin | **Ja, når firmaets innstilling er på** (standard av) | «prosjektadmin» (`adminSerAlleDokumenter`, dokumenttilgang-flyt-spec.md § 4) |
+| Prosjektadmin | **Ja, når firmaets innstilling er på** (standard av) | «prosjektadmin» (`adminSerAlleGodkjenninger`, § 2.5) |
 | Firmaadmin i prosjektets eierfirma | **Ja, når firmaets innstilling er på** (standard av) | «firmaadmin» (deltakerfirma gir det ikke, Kenneth 2026-11-25) |
 | SiteDoc-admin | Ja | «admin» |
 | Bestiller eller mottaker | Ja, så lenge de står i flyten, eller saken ikke har flyt | «innsender-mottaker» (B4, uendret). En ny sak står i flyten fra den opprettes |
 | Medlem av sakens bestiller- eller utførerfaggruppe, når faggruppen ikke er med i flyten | **Nei** | «faggruppe-direkte» gir ikke godkjenningssaker |
 | Medlem av en gruppe med fagområder (`group.domains`), når gruppen ikke er med i flyten | **Nei** | «gruppe-tverrgaende» og «gruppe-faggruppe» (malens `domain` uten flytmedlemskap) gir ikke godkjenningssaker |
-| Firmaansvarlig | Ja, som i dag | «firmaansvarlig-part» og «firmaansvarlig-transfer», uendret (Kenneth: *«ok la stå»*) |
+| Firmaansvarlig, når hen ikke står i flyten | **Nei** | «firmaansvarlig-part» og «firmaansvarlig-transfer» gir ikke godkjenningssaker |
 | Arbeider som fører timer på underprosjektet | **Nei** | Ingen gren. Ser bare underprosjektet (§ 3.2) |
 
-**Det som stenges, er grenene som gir tilgang uten flytmedlemskap:** faggruppe-direkte og gruppe-domene. En faggruppe eller gruppe som er medlem av flyten, gir tilgang som før. Det er den felles regelen, ikke
-en egen regel for godkjenningssaker.
+**For en godkjenningssak stenges grenene som gir tilgang uten flytmedlemskap:** faggruppe-direkte, gruppe-domene og
+firmaansvarlig. Prosjektadmin og firmaadmin følger innstillingen (§ 2.5). En faggruppe eller gruppe som er medlem av
+flyten, gir tilgang som før.
 
-**Funksjonsendring (Kenneth ja, S1):** i dag ser faggruppe-medlemmer og grupper med domenet «bygg» en GM-sak eller
-Kontraktssak uten å være i flyten. Etter endringen ser de den bare hvis de er i flyten.
+**Funksjonsendring (Kenneth ja, S1):** i dag ser faggruppe-medlemmer, grupper med domenet «bygg» og firmaansvarlige en
+GM-sak eller Kontraktssak uten å være i flyten. Etter endringen ser de den bare hvis de er i flyten.
 
 **HMS er utenfor** og uendret (Kenneth: *«Hms er ikke medtatt i min konklusjon»*).
 
@@ -160,9 +174,15 @@ Kontraktssak uten å være i flyten. Etter endringen ser de den bare hvis de er 
 ### 3.3 Server-sjekk
 
 Isolasjonen ligger i serveren, ikke i at siden er skjult. Samme mønster som privat HMS (H3):
-- **Lista og detaljen** (`byggTilgangsFilter`, `avgjorDokumentTilgang`) får den felles regelen fra
-  [dokumenttilgang-flyt-spec.md](dokumenttilgang-flyt-spec.md) § 3. Godkjenningssaken trenger ingen egen sperre når den
-  regelen er bygget, og den bygges først (§ 8).
+- **Lista:** `byggTilgangsFilter` (`apps/api/src/trpc/tilgangskontroll.ts`) får et fragment `IKKE_GODKJENNING`
+  (malens `domain` er ikke «godkjenning», eller oppgaven har ingen mal).
+  - Fragmentet AND-es på grenene som ikke skal gi lesing: faggruppe-direkte, gruppe-grenene og firmaansvarlig-grenene.
+  - Admin-grenen (`erAdminGren`) AND-es med det samme fragmentet når innstillingen er av (§ 2.5).
+  - Flytgrenen og bestiller/mottaker-grenene er uendret.
+- **Detaljen:** `avgjorDokumentTilgang` (`packages/shared/src/utils/avgjorDokumentTilgang.ts`) får faktaene
+  `erGodkjenning` og `adminSerAlleGodkjenninger`. For en godkjenningssak slipper den ikke grenene over gjennom, og
+  prosjektadmin og firmaadmin bare når innstillingen er på.
+- **For alle andre dokumenter** er filteret og detaljen uendret.
 - **Alle veier til saken** går gjennom de to: oppgavelista og detaljen (`oppgave.ts`), bilder (`bilde.ts`), PDF,
   søk, KPI-tellinger og mobilens cache.
 - **Oppgavelista** (web og mobil) viser ikke godkjenningssaker. De bor på modulens egen side, slik HMS-saker er tatt
@@ -171,17 +191,21 @@ Isolasjonen ligger i serveren, ikke i at siden er skjult. Samme mønster som pri
 - **Offline:** mobilen får bare saker serveren har sluppet gjennom filteret. Når brukeren tas ut av flyten, fjerner
   neste synk saken fra telefonen.
 - **Tester som feiler hvis isolasjonen glipper:**
-  - De felles radene i dokumenttilgang-flyt-spec.md § 7 kjøres også med en godkjenningsmal.
+  - Faggruppe-medlem, gruppe med domene og firmaansvarlig utenfor flyten får verken saken i lista eller i detaljen.
+  - Person, faggruppe og gruppe som står i flyten, får den.
+  - Prosjektadmin og firmaadmin: innstillingen på gir ja, innstillingen av (standard) gir nei utenfor flyten.
   - Arbeider på underprosjektet, som ikke står i flyten, får `FORBIDDEN` på saken.
+  - Samme tilfeller med en oppgave- eller sjekklistemal gir samme svar som i dag (regresjon).
 
 ### 3.4 Flytting mellom flyter — som i dag
 
-- **Som for oppgaver og sjekklister i dag** (Kenneth 2026-12-19: *«som i dag»*). Hvem som kan bytte flyt, og
-  hvordan, står i [dokumenttilgang-flyt-spec.md](dokumenttilgang-flyt-spec.md) § 3.4. Ingen egen handling for
-  godkjenningssaker.
-- **Mål-flytene** er flytene som bruker sakens mal. En godkjenningssak kan derfor bare byttes til en flyt som tar
-  godkjenningsmalen.
+- **Som for oppgaver og sjekklister i dag** (Kenneth 2026-12-19: *«som i dag»*). Ingen egen handling for
+  godkjenningssaker. Flyten byttes ved videresending (`endreStatus`, `nyStatus = "forwarded"` med `dokumentflytId`), og
+  `kanByttFlyt` (`tilgangskontroll.ts`) avgjør hvem.
+- **Lista «Andre flyter»** (`hentTilgjengeligeFlyter`) viser bare flyter som bruker sakens mal. Serveren sjekker ikke
+  malen. Det er målt og ført i `BACKLOG.md` § «Dokumentflyt — flytting mellom flyter …», og tas i den gjennomgangen.
 - **Tilgangen følger flyten** saken står i.
+- **Redigering** er uendret (`utledDokumentRettighet`, `packages/shared/src/utils/flytRolle.ts`).
 
 ## 4. Statuser og forløp
 
@@ -326,7 +350,7 @@ som ga tilgangen). Listen legges fram for Kenneth før migreringen kjøres. Anta
 
 | # | Leveranse | Innhold | Størrelse |
 |---|---|---|---|
-| **1** | **Dokumenttypen** (web + API), etter leveranse 1 i dokumenttilgang-flyt-spec.md | `category`/`domain` «godkjenning», sakstabell og migrering steg 1 (§ 6.1). Tilgangstestene kjøres med godkjenningsmal (§ 3.3). Modulen seeder GM-malen som godkjenningsmal med flyt. Eksisterende saker gjøres om (§ 6.3). Egen side «Godkjenning», ute av Oppgaver | L |
+| **1** | **Dokumenttypen** (web + API) | `category`/`domain` «godkjenning», sakstabell og migrering steg 1 (§ 6.1). Sperren for godkjenningssaker og firmainnstillingen (§ 2.5, § 3.3) med tester. Modulen seeder GM-malen som godkjenningsmal med flyt. Eksisterende saker gjøres om (§ 6.3). Egen side «Godkjenning», ute av Oppgaver | L |
 | **2** | **Underprosjekt fra saken + merket på web** | Knappen og dialogen (§ 5.1), `kode`, `kilde = "sitedoc_godkjenning"`, merket i alle timer-visninger på web (§ 5.2), manuell stenging for registrator, prosjektadmin og firmaadmin (§ 4) | M |
 | **3** | **Mobil** | Merket og `kode` i velgeren og visningene, offline (§ 5.3). Saken på telefonen via dagens oppgaveskjerm, med filteret fra leveranse 1 | M |
 | **4** | **Utfall** | «Godkjent» / «Delvis godkjent» / «Avvist» som handling, «Midlertidig godkjent» som status (§ 4), utfallskolonnen, «Hos byggherre», `kostnadSnapshot` ved sending | S–M |
@@ -351,7 +375,8 @@ ProAdm bygges senere (§ 7). Det eneste som bygges for det nå, er `underprosjek
 - **B4 — «midlertidig godkjent»:** egen status, i leveranse 4 (§ 4). Kenneth: *«B4 fabels anbefaling»*.
 - **Flytting til en annen flyt:** som i dag (§ 3.4). Kenneth: *«som i dag»*. Funnet fra 2026-12-19 om at
   `kanByttFlyt` lar flere enn admin bytte flyt, er dermed ikke et avvik.
-- **Firmaansvarlig:** leser som i dag (§ 3.1). Kenneth: *«ok la stå»*.
+- **Uavhengig av dokumentflyt-gjennomgangen:** specen venter ikke på den og endrer ikke tilgangen til oppgaver og
+  sjekklister. Kenneth 2026-12-19: *«Vi endrer ikke dokumentflyten nå»*.
 - **Gruppe i flyten:** en gruppe som er medlem av flyten, gir tilgang (§ 3.1). Kenneth: *«hvis en gruppe er gitt
   tilgang i en dokumentflyt skal denne selvsagt også ha tilgang.»*
 
