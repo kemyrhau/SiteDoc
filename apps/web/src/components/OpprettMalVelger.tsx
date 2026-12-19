@@ -49,6 +49,8 @@ export interface VelgerMalRad {
   malId: string;
   malNavn: string;
   prefix?: string | null;
+  /** Valgfritt ikon foran navnet (godkjenningsmal: `MalKategoriMerke`, Kenneth 2026-12-19). */
+  ikon?: JSX.Element;
   /** Velg + bekreft i ett: opprett direkte, eller åpne steg-2 (kallerens valg). */
   onVelg: () => void;
 }
@@ -216,6 +218,7 @@ export function OpprettMalVelger({
                         erMarkert ? "border-l-2 border-sitedoc-primary bg-sitedoc-primary/5" : "hover:bg-gray-50"
                       }`}
                     >
+                      {rad.ikon}
                       <span className="text-sm font-medium text-gray-800">{rad.malNavn}</span>
                       {rad.prefix && (
                         <span className="rounded bg-gray-100 px-1.5 py-0.5 text-xs font-medium text-gray-500">{rad.prefix}</span>

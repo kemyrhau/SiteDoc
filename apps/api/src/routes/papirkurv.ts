@@ -2,7 +2,7 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import type { PrismaClient } from "@sitedoc/db";
 import { router, protectedProcedure } from "../trpc/trpc";
-import { hentBrukerProsjektTilgang } from "../trpc/tilgangskontroll";
+import { hentBrukerProsjektTilgang, godkjenningsSperre } from "../trpc/tilgangskontroll";
 import { KUN_SLETTET, dagerIgjen } from "../utils/softDelete";
 import { signerVedleggIData } from "../utils/vedleggSignering";
 
@@ -33,6 +33,8 @@ export const papirkurvRouter = router({
       const serAlt = tilgang.erProsjektAdmin || tilgang.erSitedocAdmin;
       // Prosjektadmin ser alle slettede; ellers kun egne (oppretter).
       const eierFilter = serAlt ? {} : { bestillerUserId: ctx.userId };
+      // Godkjenning § 3.3: slettede godkjenningssaker vises bare for den som kan lese dem.
+      const godkjenningFilter = await godkjenningsSperre(ctx.userId, input.projectId);
 
       const [sjekklister, oppgaver] = await Promise.all([
         ctx.prisma.checklist.findMany({
@@ -58,6 +60,7 @@ export const papirkurvRouter = router({
             ...KUN_SLETTET,
             ...eierFilter,
             ...oppgaveProsjektFilter(input.projectId),
+            AND: [godkjenningFilter],
           },
           select: {
             id: true,

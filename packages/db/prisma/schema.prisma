@@ -510,6 +510,10 @@ model OrganizationSetting {
   // Verdier: 'av' | 'alle_firma_admins'  (fremtidig: 'utvalg' + relasjonstabell)
   autoProsjektAdmin String @default("av") @map("auto_prosjekt_admin")
 
+  // Godkjenning (godkjenning-modul-utredning.md § 2.4/2.5). Kilden vises ikke i UI før ProAdm-importen finnes.
+  underprosjektKilde        String  @default("sitedoc") @map("underprosjekt_kilde") // "sitedoc" | "proadm"
+  adminSerAlleGodkjenninger Boolean @default(false) @map("admin_ser_alle_godkjenninger")
+
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
@@ -1554,6 +1558,7 @@ model Task {
   recipientUser      User?              @relation("TaskRecipient", fields: [recipientUserId], references: [id], onDelete: SetNull)
   recipientGroup     ProjectGroup?      @relation("TaskRecipientGroup", fields: [recipientGroupId], references: [id], onDelete: SetNull)
   transfers          DocumentTransfer[]
+  godkjenning        Godkjenning? // sakstabell når malen er en godkjenningsmal (godkjenning-modul-utredning.md § 2.2)
   images             Image[]
   comments           TaskComment[]
   changeLog          TaskChangeLog[]
@@ -1586,19 +1591,25 @@ model Task {
 
 model Godkjenning {
   id                   String  @id @default(uuid())
+  // Godkjenning leveranse 1 (godkjenning-modul-utredning.md § 2.2): sakstabell 1:1 mot oppgaven.
+  // Nullable i steg 1, NOT NULL i steg 2 (§ 6.2). Hver oppgave med godkjenningsmal har en rad.
+  taskId               String? @unique @map("task_id")
+  sakType              String? @map("sak_type") // fri streng som ExternalCostObject.proAdmType
+  utfall               String? // "godkjent" | "delvis" | "avvist" | null (leveranse 4)
   templateId           String? @map("template_id")
   projectId            String  @map("project_id")
-  bestillerUserId      String  @map("bestiller_user_id")
-  bestillerFaggruppeId String  @map("bestiller_faggruppe_id")
-  utforerFaggruppeId   String  @map("utforer_faggruppe_id")
+  // Dobbelt med Task: valgfrie i steg 1, fjernes i steg 2 (§ 6.2).
+  bestillerUserId      String? @map("bestiller_user_id")
+  bestillerFaggruppeId String? @map("bestiller_faggruppe_id")
+  utforerFaggruppeId   String? @map("utforer_faggruppe_id")
   eierUserId           String? @map("eier_user_id")
   status               String  @default("draft")
   dokumentflytId       String? @map("dokumentflyt_id")
 
-  externalCostObjectId String? @map("external_cost_object_id")
+  externalCostObjectId String? @unique @map("external_cost_object_id")
   internRef            String? @map("intern_ref")
   byggherreRef         String? @map("byggherre_ref")
-  kortNavn             String  @map("kort_navn")
+  kortNavn             String? @map("kort_navn")
 
   // Per B.6 — godkjenning får Timestamptz på alle tidsstempler
   godkjentVed      DateTime? @map("godkjent_ved") @db.Timestamptz
@@ -1612,10 +1623,11 @@ model Godkjenning {
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
   project            Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  task               Task?               @relation(fields: [taskId], references: [id], onDelete: Cascade)
   template           ReportTemplate?     @relation(fields: [templateId], references: [id], onDelete: SetNull)
-  bestiller          User                @relation("GodkjenningCreator", fields: [bestillerUserId], references: [id])
-  bestillerFaggruppe Faggruppe           @relation("GodkjenningBestillerFaggruppe", fields: [bestillerFaggruppeId], references: [id])
-  utforerFaggruppe   Faggruppe           @relation("GodkjenningUtforerFaggruppe", fields: [utforerFaggruppeId], references: [id])
+  bestiller          User?               @relation("GodkjenningCreator", fields: [bestillerUserId], references: [id], onDelete: Restrict)
+  bestillerFaggruppe Faggruppe?          @relation("GodkjenningBestillerFaggruppe", fields: [bestillerFaggruppeId], references: [id], onDelete: Restrict)
+  utforerFaggruppe   Faggruppe?          @relation("GodkjenningUtforerFaggruppe", fields: [utforerFaggruppeId], references: [id], onDelete: Restrict)
   eier               User?               @relation("GodkjenningOwner", fields: [eierUserId], references: [id], onDelete: SetNull)
   dokumentflyt       Dokumentflyt?       @relation(fields: [dokumentflytId], references: [id], onDelete: SetNull)
   externalCostObject ExternalCostObject? @relation(fields: [externalCostObjectId], references: [id], onDelete: SetNull)
@@ -1624,7 +1636,6 @@ model Godkjenning {
 
   @@unique([projectId, internRef])
   @@index([projectId, status])
-  @@index([externalCostObjectId])
   @@index([dokumentflytId])
   @@map("godkjenninger")
 }
@@ -2815,7 +2826,8 @@ model ExternalCostObject {
   organizationId String @map("organization_id")
   projectId      String @map("project_id")
 
-  proAdmId         String  @map("proadm_id") // UI-referanse fra ProAdm
+  proAdmId         String? @map("proadm_id") // UI-referanse fra ProAdm. Valgfri fra godkjenning steg 1 (§ 2.3): bærer bare ProAdm-referansen
+  kode             String? // Koden arbeideren ser (godkjenning-modul-utredning.md § 2.3). Backfill = proAdmId. Unik pr. [organizationId, projectId, kode]
   proAdmIdAtImport String? @map("proadm_id_at_import") // Snapshot ved import (per A.22)
   proAdmType       String? @map("proadm_type") // ProAdm-typebegrep (varsel/endring/tilleggsarbeid/regningsarbeid m.fl.). Fri streng — utvides dynamisk når nye typer dukker opp. Kan kobles til Godkjenning-flytmal i fremtidig runde.
 
@@ -2845,6 +2857,7 @@ model ExternalCostObject {
   godkjenninger Godkjenning[]
 
   @@unique([organizationId, proAdmId])
+  @@unique([organizationId, projectId, kode])
   @@index([projectId, status])
   @@index([slettetVed])
   @@map("external_cost_objects")

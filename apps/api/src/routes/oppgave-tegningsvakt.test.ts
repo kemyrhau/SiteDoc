@@ -10,6 +10,8 @@ import { describe, it, expect, vi } from "vitest";
 
 vi.mock("../trpc/tilgangskontroll", () => ({
   byggTilgangsFilter: vi.fn(),
+  // Godkjenning § 3.3: sperren for tegningsmarkørene (tomt filter = ingen sperre i denne testen).
+  godkjenningsSperre: vi.fn().mockResolvedValue({}),
   verifiserFaggruppeTilhorighet: vi.fn().mockResolvedValue(undefined),
   hentBrukersOpprettFlytMedlemskap: vi.fn().mockResolvedValue([]),
   verifiserDokumentTilgang: vi.fn().mockResolvedValue(undefined),

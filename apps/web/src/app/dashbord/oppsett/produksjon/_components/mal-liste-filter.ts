@@ -9,8 +9,10 @@ import { SUBDOMAIN_FORM } from "@sitedoc/shared";
  * (oppgave-/sjekkliste-egenskapene); bare lista de står i, avgjøres av domenet:
  *  - HMS-maler: alle `domain === "hms"`, uansett kategori.
  *  - Oppgavemaler / Sjekklistemaler: riktig kategori og ikke `domain === "hms"`.
+ *  - Godkjenningsmaler (godkjenning-modul-utredning.md § 2.1): kategori «godkjenning».
+ *    Oppgavemaler-lista viser dem ikke (kategorien er en annen).
  */
-export type MalListeKategori = "oppgave" | "sjekkliste" | "hms";
+export type MalListeKategori = "oppgave" | "sjekkliste" | "hms" | "godkjenning";
 
 export function hørerTilMalListe(
   mal: { category: string; domain: string },
@@ -57,7 +59,7 @@ export function lagretMalKategori(
 export function nyMalKategori(
   kategori: MalListeKategori,
   hmsSubdomain: "avvik" | "sja" | "ruh",
-): "oppgave" | "sjekkliste" {
+): "oppgave" | "sjekkliste" | "godkjenning" {
   return kategori === "hms" ? SUBDOMAIN_FORM[hmsSubdomain] : kategori;
 }
 

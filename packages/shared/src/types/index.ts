@@ -476,7 +476,7 @@ export interface ModulMal {
   navn: string;
   prefix: string;
   beskrivelse: string;
-  kategori: "oppgave" | "sjekkliste";
+  kategori: "oppgave" | "sjekkliste" | "godkjenning";
   domain: string;
   subdomain?: "avvik" | "sja" | "ruh"; // Kun for HMS-maler — skiller HMS-avvik/SJA/RUH i HMS-prosjektvisning
   hmsSynlighet?: "privat" | "apen"; // Kun for HMS-maler — "privat": innsender+HMS-ansvarlige, "apen": hele prosjektet
@@ -514,8 +514,10 @@ export const PROSJEKT_MODULER: ModulDefinisjon[] = [
         navn: "Godkjenning",
         prefix: "GM",
         beskrivelse: "Endringsmelding, varsel om krav og økonomiske godkjenninger",
-        kategori: "oppgave",
-        domain: "bygg",
+        // Godkjenning leveranse 1 (godkjenning-modul-utredning.md § 2.1): egen dokumenttype.
+        // «Beslutning» står til utfallet blir en handling (leveranse 4, § 4).
+        kategori: "godkjenning",
+        domain: "godkjenning",
         emner: ["Endringsmelding", "Varsel om krav", "Tilleggsarbeid", "Fradrag", "Regulering"],
         objekter: [
           { type: "date", label: "Dato", sortOrder: 1, required: true, config: { zone: "topptekst" } },

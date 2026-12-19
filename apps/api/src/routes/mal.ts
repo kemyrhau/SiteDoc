@@ -199,11 +199,16 @@ export function valideerTrafikklysConfig(config: Record<string, unknown> | undef
 // 🔴 ÉN EIER for lovlige (domain, subdomain)-par (svar-kontraktssak-domain-vs-subdomain
 // § 3). Valideringen leser DENNE, ikke en schema-kommentar som kan drifte. Neste leser
 // møter regelen der den håndheves. `subdomain` = undertype INNENFOR domenet:
-//   hms → avvik/sja/ruh (HMS-undertype) · bygg → kontrakt (Kontraktssak) · kvalitet → (ingen)
+//   hms → avvik/sja/ruh (HMS-undertype) · bygg/kvalitet/godkjenning → (ingen)
+// Kontraktssak («kontrakt» under bygg) er samlet under dokumenttypen Godkjenning
+// (godkjenning-modul-utredning.md § 6.3, Kenneth S1 ja 2026-12-19); migreringen
+// `20261219120000_godkjenning_steg1` gjorde de eksisterende malene om. Typen under saken
+// ligger i sakstabellen (`Godkjenning.sakType`), ikke i subdomain.
 const LOVLIG_SUBDOMAIN: Record<string, readonly string[]> = {
   hms: ["avvik", "sja", "ruh"],
-  bygg: ["kontrakt"],
+  bygg: [],
   kvalitet: [],
+  godkjenning: [],
 };
 
 // subdomain → påkrevd category (dokument-form/datatabell): `SUBDOMAIN_FORM` i
@@ -222,8 +227,14 @@ const LOVLIG_SUBDOMAIN: Record<string, readonly string[]> = {
 export function valideerSubdomainKombinasjon(
   domain: string | undefined,
   subdomain: string | null | undefined,
-  category: "oppgave" | "sjekkliste" | "hms" | undefined,
+  category: "oppgave" | "sjekkliste" | "hms" | "godkjenning" | undefined,
 ): void {
+  // Godkjenning (§ 2.1): kategori og domene «godkjenning» følges alltid ad — domenet er
+  // nøkkelen tilgangssperren leser (§ 3.3), kategorien gir malbyggerens fane.
+  if (category !== undefined && domain !== undefined &&
+      (category === "godkjenning") !== (domain === "godkjenning")) {
+    throw new Error("En godkjenningsmal har både typen og fagområdet «godkjenning».");
+  }
   if (!subdomain) return;
   // Kontraktssak kan ikke være HMS — verken via domain=hms eller category=hms.
   if (subdomain === "kontrakt" && (domain === "hms" || category === "hms")) {
@@ -480,6 +491,8 @@ export const malRouter = router({
     .input(createTemplateSchema)
     .mutation(async ({ ctx, input }) => {
       await verifiserAdmin(ctx.userId, input.projectId);
+      // Godkjenningsmal: domenet utledes av typen (§ 2.1) — klienten trenger ikke sende det.
+      if (input.category === "godkjenning") input = { ...input, domain: "godkjenning" };
       valideerSubdomainKombinasjon(input.domain, input.subdomain, input.category);
       // Unikhet per prosjekt (navn på tvers, prefiks eks-PSI) — lesbar feil før DB-sperren.
       await sjekkMalUnikhet(ctx.prisma, {
@@ -516,8 +529,8 @@ export const malRouter = router({
         // .optional() beholdt (partiell update: utelatt = uendret). Ikke ZodEffects/.nullable(),
         // så TS-typen forblir string|undefined — ingen web-break/TS2589.
         prefix: z.string().min(1).max(20).regex(/\S/, "Prefiks kan ikke være tom").optional(),
-        category: z.enum(["oppgave", "sjekkliste", "hms"]).optional(),
-        domain: z.enum(["bygg", "hms", "kvalitet"]).optional(),
+        category: z.enum(["oppgave", "sjekkliste", "hms", "godkjenning"]).optional(),
+        domain: z.enum(["bygg", "hms", "kvalitet", "godkjenning"]).optional(),
         subdomain: z.enum(["avvik", "sja", "ruh", "kontrakt"]).nullable().optional(),
         hmsSynlighet: z.enum(["privat", "apen"]).nullable().optional(),
         subjects: z.array(z.string().max(255)).optional(),
@@ -547,7 +560,7 @@ export const malRouter = router({
       const effektivCategory =
         input.category !== undefined
           ? input.category
-          : (mal.category as "oppgave" | "sjekkliste" | "hms");
+          : (mal.category as "oppgave" | "sjekkliste" | "hms" | "godkjenning");
       const effektivDomain =
         input.domain !== undefined ? input.domain : (mal.domain as string);
       valideerSubdomainKombinasjon(effektivDomain, effektivSubdomain, effektivCategory);

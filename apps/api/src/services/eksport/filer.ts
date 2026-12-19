@@ -50,6 +50,8 @@ export async function samleProsjektFiler(
   prisma: PrismaClient,
   prismaTimer: PrismaTimerClient,
   projectId: string,
+  /** Godkjenning § 3.3: Prisma-fragment for oppgavene (`godkjenningsSperre` for bestilleren). */
+  oppgaveSperre: Record<string, unknown> = {},
 ): Promise<EksportFil[]> {
   const filer: EksportFil[] = [];
 
@@ -66,7 +68,7 @@ export async function samleProsjektFiler(
         select: { id: true, title: true },
       }),
       prisma.task.findMany({
-        where: { templateId: { in: malIder } },
+        where: { templateId: { in: malIder }, ...oppgaveSperre },
         select: { id: true, title: true },
       }),
     ]);

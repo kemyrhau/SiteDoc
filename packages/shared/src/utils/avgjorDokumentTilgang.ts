@@ -6,6 +6,12 @@
  * bygger `TilgangsFakta` og kaller denne funksjonen. Ingen atferdsendring — kun
  * flytting av beslutningsgrenene, i uendret rekkefølge og semantikk.
  *
+ * Godkjenning (godkjenning-modul-utredning.md § 3.1/§ 3.3, Kenneth 2026-12-19): for en
+ * godkjenningssak (malens domain = "godkjenning") gir faggruppe-direkte og gruppe-domene ikke
+ * tilgang, og prosjektadmin/firmaadmin bare når firmaets innstilling `adminSerAlleGodkjenninger`
+ * er på. Flyt-medlemskap, bestiller/mottaker (B4) og firmaansvarlig er uendret. Alle andre
+ * dokumenter: uendret.
+ *
  * Rekkefølge (ufravikelig — jf. spor2-ordre § 4):
  *   admin → ikke-medlem → prosjektadmin → firmaadmin (eierfirma) → HMS-behandler → firmaansvarlig → bestiller/mottaker →
  *   faggruppe-direkte → gruppe-domain → HMS-åpen → flyt-medlemskap → avvis.
@@ -80,6 +86,13 @@ export interface TilgangsFakta {
   hmsPrivat: boolean;
   /** Brukeren er HMS-behandler på prosjektet (`erHmsAdmin`). Hentes bare når `hmsPrivat`. */
   erHmsBehandler: boolean;
+
+  // Godkjenning (§ 3.3). Valgfrie: uten dem avgjøres godkjenning av `templateDomain` alene og
+  // innstillingen regnes som av (standard).
+  /** Dokumentet er en godkjenningssak (malens domain = "godkjenning"). */
+  erGodkjenning?: boolean;
+  /** Eierfirmaets `OrganizationSetting.adminSerAlleGodkjenninger` (§ 2.5). Standard av. */
+  adminSerAlleGodkjenninger?: boolean;
 }
 
 export interface TilgangsResultat {
@@ -97,15 +110,22 @@ export function avgjorDokumentTilgang(f: TilgangsFakta): TilgangsResultat {
   // sitedoc_admin ser alt
   if (f.brukerRolle === "sitedoc_admin") return { tillat: true, grunn: "admin" };
 
+  // Godkjenning (§ 3.3): grenene uten flytmedlemskap stenges for godkjenningssaker.
+  const erGodkjenning = f.erGodkjenning === true || f.templateDomain === "godkjenning";
+  const adminGrenApen = !erGodkjenning || f.adminSerAlleGodkjenninger === true;
+
   // Ikke medlem av prosjektet — firmaadmin i eierfirmaet slipper inn uten medlemsrad (B).
   if (!f.erMedlem && !f.erFirmaAdminEier) return { tillat: false, grunn: "ikke-medlem" };
 
   // Prosjektadmin ser alt — unntatt private HMS-saker (H3): der er adminen behandler bare
   // som medlem av HMS-gruppa, ellers som melder/mottaker under.
-  if (f.prosjektmedlemRolle === "admin" && !f.hmsPrivat) return { tillat: true, grunn: "prosjektadmin" };
+  // Godkjenningssak: bare når firmaets innstilling er på (§ 2.5).
+  if (f.prosjektmedlemRolle === "admin" && !f.hmsPrivat && adminGrenApen) {
+    return { tillat: true, grunn: "prosjektadmin" };
+  }
 
   // Firmaadmin i eierfirmaet: samme gren som prosjektadmin, samme HMS-unntak (B, 2026-11-25).
-  if (f.erFirmaAdminEier && !f.hmsPrivat) return { tillat: true, grunn: "firmaadmin" };
+  if (f.erFirmaAdminEier && !f.hmsPrivat && adminGrenApen) return { tillat: true, grunn: "firmaadmin" };
 
   // HMS-behandleren leser alle private HMS-saker i prosjektet (H3).
   if (f.hmsPrivat && f.erHmsBehandler) return { tillat: true, grunn: "hms-behandler" };
@@ -150,11 +170,13 @@ export function avgjorDokumentTilgang(f: TilgangsFakta): TilgangsResultat {
   const harDirekteTilgang =
     (f.bestillerFaggruppeId && f.direkteFaggruppeIder.includes(f.bestillerFaggruppeId)) ||
     (f.utforerFaggruppeId && f.direkteFaggruppeIder.includes(f.utforerFaggruppeId));
-  if (harDirekteTilgang) return { tillat: true, grunn: "faggruppe-direkte" };
+  // Godkjenningssak: faggruppen gir bare tilgang som medlem av flyten (flyt-grenen under).
+  if (harDirekteTilgang && !erGodkjenning) return { tillat: true, grunn: "faggruppe-direkte" };
 
   // Fagområde-tilgang via grupper. Gjelder ikke private HMS-saker (H3): «hms» i en gruppes
   // domener gjør ingen til behandler — det gjør bare HMS-gruppa, via grenen over.
-  if (f.templateDomain && !f.hmsPrivat) {
+  // Godkjenningssak: gruppen gir bare tilgang som medlem av flyten (flyt-grenen under).
+  if (f.templateDomain && !f.hmsPrivat && !erGodkjenning) {
     for (const gm of f.gruppeMedlemskap) {
       if (!gm.domener.includes(f.templateDomain)) continue;
       // Tverrgående: gruppe uten faggrupper ser alle dok med matchende domain

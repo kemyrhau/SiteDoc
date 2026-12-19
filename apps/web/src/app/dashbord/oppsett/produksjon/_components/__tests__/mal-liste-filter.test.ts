@@ -38,3 +38,22 @@ describe("HM1 — hvilken malliste en mal står i", () => {
     }
   });
 });
+
+// Godkjenning leveranse 1 (godkjenning-modul-utredning.md § 2.1): godkjenningsmalen står bare
+// i Godkjenningsmaler-lista, aldri blant oppgavemalene.
+describe("hørerTilMalListe — godkjenningsmaler", () => {
+  const gm = { category: "godkjenning", domain: "godkjenning" };
+  const oppgave = { category: "oppgave", domain: "bygg" };
+
+  it("godkjenningsmalen står i Godkjenningsmaler og ingen annen liste", () => {
+    const treff = (["oppgave", "sjekkliste", "hms", "godkjenning"] as const).filter((k) =>
+      hørerTilMalListe(gm, k),
+    );
+    expect(treff).toEqual(["godkjenning"]);
+  });
+
+  it("vanlig oppgavemal står ikke i Godkjenningsmaler", () => {
+    expect(hørerTilMalListe(oppgave, "godkjenning")).toBe(false);
+    expect(hørerTilMalListe(oppgave, "oppgave")).toBe(true);
+  });
+});

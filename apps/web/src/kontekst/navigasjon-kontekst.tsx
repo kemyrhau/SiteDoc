@@ -7,6 +7,7 @@ export type Seksjon =
   | "sjekklister"
   | "oppgaver"
   | "hms"
+  | "godkjenning"
   | "maler"
   | "tegninger"
   | "punktskyer"

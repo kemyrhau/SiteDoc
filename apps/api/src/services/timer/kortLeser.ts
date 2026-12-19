@@ -92,10 +92,12 @@ export async function hentUnderprosjektNavn(
   const orgIder = typeof organizationId === "string" ? [organizationId] : [...organizationId];
   const ecoer = await prisma.externalCostObject.findMany({
     where: { id: { in: ider }, organizationId: { in: orgIder } },
-    select: { id: true, kortNavn: true, proAdmId: true },
+    select: { id: true, kortNavn: true, proAdmId: true, kode: true },
   });
   for (const e of ecoer) {
-    map.set(e.id, { proAdmId: e.proAdmId, kortNavn: e.kortNavn, navn: `${e.proAdmId} · ${e.kortNavn}` });
+    // proAdmId er valgfri fra godkjenning steg 1 (§ 2.3); koden er da det arbeideren ser.
+    const id = e.proAdmId ?? e.kode ?? "";
+    map.set(e.id, { proAdmId: id, kortNavn: e.kortNavn, navn: `${id} · ${e.kortNavn}` });
   }
   return map;
 }

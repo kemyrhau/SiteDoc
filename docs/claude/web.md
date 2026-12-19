@@ -37,7 +37,8 @@ Tre-kolonne layout (skjules på mobil < 768px, hamburger-meny i Toppbar):
 /dashbord/[prosjektId]                        -> Prosjektoversikt (m/prøveperiode-banner)
 /dashbord/[prosjektId]/sjekklister            -> Sjekkliste-tabell
 /dashbord/[prosjektId]/sjekklister/[id]       -> Sjekkliste-detalj (utfylling + print)
-/dashbord/[prosjektId]/oppgaver               -> Oppgave-tabell
+/dashbord/[prosjektId]/oppgaver               -> Oppgave-tabell. Lista bor i `oppgaver/OppgaveListe.tsx` (`dokumenttype="oppgave"`), delt med Godkjenning; serveren utelater domain hms og godkjenning uten domain-input. Kontraktssak-segmentet er fjernet (godkjenning § 6.3, 🟡 ikke merget, `feat/godkjenning-dokumenttype`)
+/dashbord/[prosjektId]/godkjenning            -> 🟡 Godkjenning (leveranse 1, ikke merget, `feat/godkjenning-dokumenttype`): samme liste (`OppgaveListe`, `dokumenttype="godkjenning"`, `oppgave.hentForProsjekt` med `domain: "godkjenning"`), opprett fra godkjenningsmaler, detalj via `oppgaver/[id]`, ?-hjelp `hjelp.godkjenning.*`. Sidemeny: `nav.godkjenning`, krever modulen «godkjenning» (`sidebar-elementer.tsx`). [godkjenning-modul-utredning.md](godkjenning-modul-utredning.md)
 /dashbord/[prosjektId]/oppgaver/[id]          -> Oppgave-detalj
 /dashbord/[prosjektId]/maler                  -> Mal-liste (lese-og-bruk). Opprettelse skjer IKKE her — mal-CRUD ligger i Oppsett › Produksjon (setter kategori/prefiks). «Hent fra arkiv»-knapp åpner `HentFraArkivModal` (firma-/SiteDoc-arkiv-faner, gatet av `arkivTilgang`). `feat/hent-fra-arkiv` 2026-09-12
 /dashbord/[prosjektId]/maler/[id]             -> Mal-lesevisning (IKKE malbygger). Redusert fra byggeren 2026-09-12 — bygging skjer i Oppsett › Produksjon. Begge inngangene overlever som lesevisning
@@ -74,7 +75,8 @@ Tre-kolonne layout (skjules på mobil < 768px, hamburger-meny i Toppbar):
 /dashbord/oppsett/produksjon                   -> Produksjon-oversikt (tidligere field/)
 /dashbord/oppsett/produksjon/dokumentflyt      -> Dokumentflyt (roller med tilpassbare labels, maler per flyt, medlemmer). Sidebar viser Dokumentflyt (ikke Kontakter) under Produksjon
 /dashbord/oppsett/produksjon/entrepriser       -> Entrepriser med dokumentflyt. Hovedansvarlig markeres med blå prikk (erHovedansvarlig). hovedansvarligPersonId for person innenfor gruppe. Dropdown i dokumentflyt viser kun personer og brukergrupper (ikke entrepriser/systemgrupper). Feilmelding ved sletting med tilknyttede dokumenter
-/dashbord/oppsett/produksjon/oppgavemaler      -> Oppgavemaler
+/dashbord/oppsett/produksjon/oppgavemaler      -> Oppgavemaler (Kontraktssak-typevalget er fjernet, godkjenning § 6.3)
+/dashbord/oppsett/produksjon/godkjenningsmaler -> 🟡 Godkjenningsmaler (`MalListe kategori="godkjenning"`, lagrer category/domain «godkjenning», ingen typevalg, ingen arkiv-knapp i leveranse 1); malbyggeren `godkjenningsmaler/[id]` gjenbruker oppgavemal-byggeren. Godkjenningsmaler kobles til flyter i flytoppsettets «+ Legg til mal» under egen overskrift (`nav.godkjenning`), som oppgave- og sjekklistemaler; ingen egen flyt seedes. Godkjenningsmalen kjennes på kategorien (ikke prefikset) og vises med `FileCheck` via `components/MalKategoriMerke.tsx` i lista, i flytoppsettets mal-piller og i opprett-velgeren (godkjenning § 5.2)
 /dashbord/oppsett/produksjon/sjekklistemaler   -> Sjekklistemaler
 /dashbord/oppsett/produksjon/hmsmaler          -> HMS-maler (alle maler med domain="hms"; subdomain avvik/sja/ruh + hmsSynlighet). D3-vedtak 2026-07-24. HM1 (2026-11-23): lista viser alle maler med domain="hms" uansett category (også standardmodulens HMS-avvik/RUH = "oppgave" og SJA = "sjekkliste"); Oppgavemaler/Sjekklistemaler skjuler domain="hms" — `_components/mal-liste-filter.ts` `hørerTilMalListe`, test `__tests__/mal-liste-filter.test.ts`. HM1 tillegg B: rediger-dialogen viser typen «HMS» for domain hms-maler, men lagrer category etter `lagretMalKategori` — seedet HMS-mal beholder oppgave/sjekkliste (form følger undertypen ved bytte), så den beholder egenskapene og kan lagres selv med dokumenter; test `__tests__/mal-rediger-kategori.test.ts`. HM2 (Kenneth 2026-11-24, ✅ merget `6193665d`): «Ny HMS-mal» lagrer category etter undertypen — avvik/RUH → "oppgave", SJA → "sjekkliste" — med domain="hms" (`nyMalKategori`), så nye HMS-maler får oppgave-/sjekkliste-egenskapene og står i HMS-lista; under undertypevalget står én linje som forklarer formen (`hmsFormForklaringNokkel`, i18n `hms.subdomain.formOppgave`/`formSjekkliste`). Undertype→form er én kilde, `SUBDOMAIN_FORM` i `packages/shared/src/utils/subdomainForm.ts`, brukt av serveren (`valideerSubdomainKombinasjon`) og malbyggeren. Eldre maler med category "hms" er urørt; test `__tests__/mal-ny-hms-form.test.ts`
 /dashbord/oppsett/produksjon/moduler           -> Forhåndsdefinerte mal-pakker
@@ -95,7 +97,7 @@ Tre-kolonne layout (skjules på mobil < 768px, hamburger-meny i Toppbar):
 /dashbord/firma/brukere                       -> Firmaets brukere (rolleskifte user↔company_admin)
 /dashbord/firma/ansatte                       -> Ansatte (registreringsmodellen). `DeaktiverModal` viser `DeaktiverOppsummering` fra `organisasjon.forhandsvisDeaktivering` (L3, 2026-11-05): prosjekter som avsluttes, flytledd og ledd der personen er alene, og prosjekter som hoppes over med grunn, og hvor mange dokumenter som går tilbake til innsender (M3, `firma.ansatte.deaktiver.tilInnsender`)
 /dashbord/firma/fakturering                   -> Fakturering (placeholder)
-/dashbord/firma/innstillinger                 -> Innstillinger (redigerbar firmainformasjon + ?-hjelp). 🟡 H1a (`feat/h1a-norm-pr-dagtype`): seksjonen «Helg som arbeidsdag» (`HelgNormSeksjon` i `apps/web/src/components/firma/HelgNormSeksjon.tsx`, etter arbeidstiden) — «Lørdag/Søndag er arbeidsdag» med bare avkrysning (🟡 `fix/helg-tekst`: dagen får hverdagsnormen fra firmakalenderen); avkrysning av sletter raden (`timer.dagtypeNorm`). «Lagre» er sperret til minst én avkrysning avviker fra det lagrede (test `components/firma/__tests__/helg-norm-lagre.test.tsx`). Dagssiden i prosjektkort-modus regner forslaget og bunnlinja mot `dagensNorm` (`kortNormTimer`/`kortNormKjent` i `timer/[id]/page.tsx`, `JobbSkjema` `normKjent`); dagskortet er urørt. Attesteringstabellen måler normmerket mot dagens norm (`normForMerke`) og viser «Helg»/«Helligdag» (`dagtypeMerke`)
+/dashbord/firma/innstillinger                 -> Innstillinger (redigerbar firmainformasjon + ?-hjelp). 🟡 Godkjenning leveranse 1 (`feat/godkjenning-dokumenttype`): seksjonen «Godkjenninger» (`GodkjenningerSeksjon`, etter prosjekttilgang) — to knapper med `aria-pressed`, «Bare de som er med i flyten» (standard) / «Prosjektadmin og firmaadmin ser alle», lagrer `OrganizationSetting.adminSerAlleGodkjenninger` via `organisasjon.oppdaterSetting`. 🟡 H1a (`feat/h1a-norm-pr-dagtype`): seksjonen «Helg som arbeidsdag» (`HelgNormSeksjon` i `apps/web/src/components/firma/HelgNormSeksjon.tsx`, etter arbeidstiden) — «Lørdag/Søndag er arbeidsdag» med bare avkrysning (🟡 `fix/helg-tekst`: dagen får hverdagsnormen fra firmakalenderen); avkrysning av sletter raden (`timer.dagtypeNorm`). «Lagre» er sperret til minst én avkrysning avviker fra det lagrede (test `components/firma/__tests__/helg-norm-lagre.test.tsx`). Dagssiden i prosjektkort-modus regner forslaget og bunnlinja mot `dagensNorm` (`kortNormTimer`/`kortNormKjent` i `timer/[id]/page.tsx`, `JobbSkjema` `normKjent`); dagskortet er urørt. Attesteringstabellen måler normmerket mot dagens norm (`normForMerke`) og viser «Helg»/«Helligdag» (`dagtypeMerke`)
 ```
 
 ### Tilbake-knappene utenfor timeføringen (🟡 w14 leveranse 2, `feat/web-timer-w14b`, web-timeforing-plan.md § 4.14 TK6–TK26)
@@ -275,7 +277,7 @@ Arbeiderens fritekst auto-oversettes til prosjektspråket ved lagring.
 - `MapperPanel` — Klikkbar mappestruktur med søk
 
 **Metadata S-pakke (`feat/metadata-s-pakke`, 2026-11-04):**
-- **B-0 periodefilter:** `DokumentPeriodeFilter.tsx` i verktøylinja på `sjekklister/page.tsx` og `oppgaver/page.tsx` —
+- **B-0 periodefilter:** `DokumentPeriodeFilter.tsx` i verktøylinja på `sjekklister/page.tsx` og `oppgaver/OppgaveListe.tsx` —
   velg felt (opprettet / endret) og hurtigvalg. Filtreringen er klient-side via `filtrerPaaPeriode`
   (`@sitedoc/shared` `utils/periode.ts`); ingen API-endring. Til-datoen er inklusiv hele dagen; midnatt dagen etter er
   utenfor (`innenforPeriode`, `>=`).
@@ -284,7 +286,7 @@ Arbeiderens fritekst auto-oversettes til prosjektspråket ved lagring.
   område). Krever omrade-include i `sjekkliste/oppgave.hentForProsjekt` (låst av `hentForProsjekt-omrade.test.ts`); mot
   eldre API er alle verdier tomme og filteret skjules.
 - **Metadata M-pakke (`feat/metadata-m-pakke`, 2026-11-04) — B-2/B-3/B-4:** valgbare kolonner (av som standard, gruppe
-  `kolonne.hvemOgNaar` i kolonnevelgeren) i `sjekklister/page.tsx` og `oppgaver/page.tsx`: «Sendt av/Sendt»,
+  `kolonne.hvemOgNaar` i kolonnevelgeren) i `sjekklister/page.tsx` og `oppgaver/OppgaveListe.tsx`: «Sendt av/Sendt»,
   «Godkjent av/Godkjent», «Lukket av/Lukket», «Sist utfylt av/Sist utfylt», «Signatur». Felles kolonnedefinisjoner i
   `components/DokumentMetadataKolonner.tsx` (`METADATA_KOLONNE_IDER`, `byggMetadataKolonner`), rene hjelpere i
   `lib/dokumentMetadata.ts` (celle-tekst, filterverdi, adaptive personlister, `signaturSorterVerdi`: komplette malfelt
@@ -312,7 +314,7 @@ Drag-and-drop i `apps/web/src/components/malbygger/`: `MalBygger`, `FeltPalett`,
 - **Faste felt** (metadata): Emne, Bestiller-entreprise, Lokasjon — vises øverst i «Faste felt»-seksjonen med øye-toggle (`showSubject`, `showEnterprise`, `showLocation` på `ReportTemplate`)
 - **Lokasjon settes IKKE i opprettelsesmodal** — settes automatisk fra tegning ved klikk, eller kobles etterpå via tegningsvisning. Byggeplass/tegning-dropdown er fjernet fra opprettelseskjema (web + mobil)
 - **Byggeplass følger dokumentet (ORDRE 28, 2026-11-06):** opprett-stedene (oppgaver-siden, HMS avvik/RUH, tegninger-siden) sender aktiv byggeplass som `byggeplassId`; lister og detalj viser `byggeplass ?? drawing.byggeplass` (`apps/web/src/lib/dokument-lokasjon.ts`). Tegningsbytte på web går allerede via `LokasjonVelger` (byggeplass- og tegningsnedtrekk) i oppgave- og sjekkliste-detalj så lenge dokumentet er utkast — ingen ny knapp
-- **Oppgavelisten følger toppbaren (TILLEGG ORDRE 28):** `oppgaver/page.tsx` sender aktiv byggeplass til `oppgave.hentForProsjekt` via `oppgaveListeInput` (`apps/web/src/lib/oppgaveListeInput.ts`); serveren scoper med fire-ledds `byggeplassFilterViaTegning`. Ingen aktiv byggeplass = ufiltrert, (22) bare for prosjekt uten byggeplasser (ellers viser `ByggeplassFilterPort` «Velg byggeplass»). Paritet med HMS-siden og mobil. Område/«hele byggeplassen» i oppgavens `LokasjonVelger` (`drawingId: null`) beholder oppgavens byggeplass (integrasjonstest `task-byggeplass.integration.test.ts`).
+- **Oppgavelisten følger toppbaren (TILLEGG ORDRE 28):** `oppgaver/OppgaveListe.tsx` sender aktiv byggeplass til `oppgave.hentForProsjekt` via `oppgaveListeInput` (`apps/web/src/lib/oppgaveListeInput.ts`); serveren scoper med fire-ledds `byggeplassFilterViaTegning`. Ingen aktiv byggeplass = ufiltrert, (22) bare for prosjekt uten byggeplasser (ellers viser `ByggeplassFilterPort` «Velg byggeplass»). Paritet med HMS-siden og mobil. Område/«hele byggeplassen» i oppgavens `LokasjonVelger` (`drawingId: null`) beholder oppgavens byggeplass (integrasjonstest `task-byggeplass.integration.test.ts`).
 - Rekursiv `RekursivtFelt`-rendering med nesting
 - Repeater: grønn ramme, uten BetingelseBjelke
 - Slett-validering: blokkeres ved bruk (JSONB `?|` operator)
@@ -327,7 +329,7 @@ Oppgaver og sjekklister opprettes med **maks 2 klikk før utfylling** (ideal 1).
 - **Byggeplass/tegning**: aktiv header-kontekst (`useByggeplass` — sjekkliste tar `byggeplassId`+`drawingId`, oppgave kun `drawingId`)
 - **Prioritet**: default «medium»
 
-**Auto-hopp (`åpneMalVelger` i `sjekklister/page.tsx` + `oppgaver/page.tsx`):**
+**Auto-hopp (`åpneMalVelger` i `sjekklister/page.tsx` + `oppgaver/OppgaveListe.tsx`):**
 - Nøyaktig 1 opprettbar mal → opprett direkte (1 klikk).
 - Flere maler → sist-brukt-signal (`useSistBrukteMal`, hooks/) avgjør. Entydig treff → opprett direkte (1 klikk); ellers ETT mellomvalg (mal-velger, 2 klikk). Aldri gjett blindt.
 - ⚠️ **`useSistBrukteMal` er KLIENT-LOKAL INTERIM** (localStorage, nøkkel per bruker+flyt) — flyttes server-side hvis/når malbytte-saken bygger server-støtte.

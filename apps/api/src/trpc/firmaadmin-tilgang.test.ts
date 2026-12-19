@@ -28,8 +28,14 @@ let dokumenter: Dokument[] = [];
 const finnAnsettelse = (userId: string, organizationId: string) =>
   ansettelser.find((a) => a.userId === userId && a.organizationId === organizationId) ?? null;
 
+// Godkjenning § 2.5: eierfirmaets `adminSerAlleGodkjenninger` (standard av).
+let adminSerAlleGodkjenninger = false;
+
 vi.mock("@sitedoc/db", () => ({
   prisma: {
+    organizationSetting: {
+      findUnique: () => Promise.resolve({ adminSerAlleGodkjenninger }),
+    },
     user: { findUnique: () => Promise.resolve({ role: "user" }) },
     project: {
       findUnique: ({ where }: { where: { id: string } }) => {
@@ -68,6 +74,7 @@ vi.mock("@sitedoc/db", () => ({
 }));
 
 import {
+  IKKE_GODKJENNING,
   byggTilgangsFilter,
   verifiserDokumentTilgang,
   hentFirmaAdminOrgIder,
@@ -84,6 +91,7 @@ const P_B = "p-b"; // B eier
 const P_B_DELTAR = "p-b-a-deltar"; // B eier, A er deltakerfirma
 
 beforeEach(() => {
+  adminSerAlleGodkjenninger = false;
   ansettelser = [{ userId: SILJE, organizationId: FIRMA_A, firmaRoller: ["firma_admin"], status: "aktiv" }];
   prosjekter = [
     { id: P998, primaryOrganizationId: FIRMA_A, deltakere: [] },
@@ -98,16 +106,31 @@ beforeEach(() => {
 });
 
 describe("B: byggTilgangsFilter (lista) — firmaadmin uten medlemsrad", () => {
-  it("🔴 Silje (firmaadmin i A) får lista i 999 — alt unntatt private HMS-saker", async () => {
+  // Godkjenning leveranse 1 (Kenneth 2026-12-19, § 2.5/§ 3.3) — BEVISST endret forventning:
+  // med firmaets innstilling av (standard) holdes også godkjenningssakene utenfor admin-grenen.
+  it("🔴 Silje (firmaadmin i A) får lista i 999 — alt unntatt private HMS-saker og godkjenningssaker", async () => {
     const filter = await byggTilgangsFilter(SILJE, P999);
     expect(filter).not.toBeNull();
     const or = (filter as { OR: unknown[] }).OR;
+    expect(or).toContainEqual({ AND: [IKKE_PRIVAT_HMS, IKKE_GODKJENNING] });
+  });
+
+  it("🔴 Silje med innstillingen «admin ser alle godkjenninger» på — alt unntatt private HMS-saker", async () => {
+    adminSerAlleGodkjenninger = true;
+    const or = ((await byggTilgangsFilter(SILJE, P999)) as { OR: unknown[] }).OR;
     expect(or).toContainEqual(IKKE_PRIVAT_HMS);
   });
 
-  it("🔴 firmaadmin som også er firmaets hms_ansvarlig ser alt (null)", async () => {
+  it("🔴 firmaadmin som også er firmaets hms_ansvarlig ser alt (null) når innstillingen er på", async () => {
     ansettelser[0]!.firmaRoller = ["firma_admin", "hms_ansvarlig"];
+    adminSerAlleGodkjenninger = true;
     expect(await byggTilgangsFilter(SILJE, P999)).toBeNull();
+  });
+
+  it("🔴 firmaadmin som er hms_ansvarlig, innstillingen av → alt unntatt godkjenningssaker", async () => {
+    ansettelser[0]!.firmaRoller = ["firma_admin", "hms_ansvarlig"];
+    const or = ((await byggTilgangsFilter(SILJE, P999)) as { OR: unknown[] }).OR;
+    expect(or).toContainEqual(IKKE_GODKJENNING);
   });
 
   it("🔴 isolasjon: prosjekt et annet firma eier → FORBIDDEN", async () => {

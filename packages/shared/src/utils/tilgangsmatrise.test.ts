@@ -40,15 +40,21 @@ function avgjorDokumentTilgangReferanse(f: TilgangsFakta): TilgangsResultat {
   // :492 — sitedoc_admin ser alt
   if (f.brukerRolle === "sitedoc_admin") return { tillat: true, grunn: "admin" };
 
+  // GODKJENNING (Kenneth 2026-12-19, godkjenning-modul-utredning.md § 3.3) — BEVISST endring av
+  // referansen: for godkjenningssaker stenges prosjektadmin/firmaadmin (med mindre firmaets
+  // innstilling er på), faggruppe-direkte og gruppe-domene. Andre dokumenter: uendret.
+  const erGodkjenning = f.erGodkjenning === true || f.templateDomain === "godkjenning";
+  const adminGrenApen = !erGodkjenning || f.adminSerAlleGodkjenninger === true;
+
   // :510 — ikke medlem av prosjektet. FIRMAADMIN-TILGANG B (Kenneth 2026-11-25) — BEVISST
   // endring av referansen: firmaadmin i eierfirmaet slipper inn uten medlemsrad.
   if (!f.erMedlem && !f.erFirmaAdminEier) return { tillat: false, grunn: "ikke-medlem" };
 
   // :518 — prosjektadmin ser alt. H3 (Kenneth HF2 ja, 2026-11-23): unntatt private HMS-saker.
-  if (f.prosjektmedlemRolle === "admin" && !f.hmsPrivat) return { tillat: true, grunn: "prosjektadmin" };
+  if (f.prosjektmedlemRolle === "admin" && !f.hmsPrivat && adminGrenApen) return { tillat: true, grunn: "prosjektadmin" };
 
   // B (2026-11-25): firmaadmin i eierfirmaet = prosjektadmin-grenen, samme HMS-unntak.
-  if (f.erFirmaAdminEier && !f.hmsPrivat) return { tillat: true, grunn: "firmaadmin" };
+  if (f.erFirmaAdminEier && !f.hmsPrivat && adminGrenApen) return { tillat: true, grunn: "firmaadmin" };
 
   // H3 — HMS-behandleren (erHmsAdmin) leser alle private HMS-saker.
   if (f.hmsPrivat && f.erHmsBehandler) return { tillat: true, grunn: "hms-behandler" };
@@ -91,10 +97,10 @@ function avgjorDokumentTilgangReferanse(f: TilgangsFakta): TilgangsResultat {
   const harDirekteTilgang =
     (f.bestillerFaggruppeId && f.direkteFaggruppeIder.includes(f.bestillerFaggruppeId)) ||
     (f.utforerFaggruppeId && f.direkteFaggruppeIder.includes(f.utforerFaggruppeId));
-  if (harDirekteTilgang) return { tillat: true, grunn: "faggruppe-direkte" };
+  if (harDirekteTilgang && !erGodkjenning) return { tillat: true, grunn: "faggruppe-direkte" };
 
   // :591–606 — fagområde-tilgang via grupper. H3: ikke for private HMS-saker.
-  if (f.templateDomain && !f.hmsPrivat) {
+  if (f.templateDomain && !f.hmsPrivat && !erGodkjenning) {
     for (const gm of f.gruppeMedlemskap) {
       if (!gm.domener.includes(f.templateDomain)) continue;
       // :597 tverrgående: gruppe uten faggrupper ser alle dok med matchende domain
@@ -572,6 +578,79 @@ export const MATRISE: MatriseRad[] = [
     navn: "B negativ: firmaadmin i et annet firma / deltakerfirma (erFirmaAdminEier=false) uten medlemsrad → avvis",
     fakta: fakta({ erMedlem: false, prosjektmedlemRolle: null, erFirmaAdminEier: false, harDokument: true, bestillerUserId: "u-annen" }),
     forventet: { tillat: false, grunn: "ikke-medlem" },
+  },
+
+  // — Godkjenning (Kenneth 2026-12-19, § 3.3: «flytmedlemmer pluss prosjektadmin og firmaadmin»,
+  //   admin bare med firmaets innstilling; firmaansvarlig «ja, som i dag») ——————————————
+  {
+    navn: "Godkjenning: flytmedlem ser saken",
+    fakta: fakta({ harDokument: true, templateDomain: "godkjenning", dokumentflytId: "f-1", flytIder: ["f-1"], bestillerUserId: "u-annen" }),
+    forventet: { tillat: true, grunn: "flyt-medlemskap" },
+  },
+  {
+    navn: "Godkjenning: prosjektadmin uten innstilling og utenfor flyten → avvis",
+    fakta: fakta({ prosjektmedlemRolle: "admin", harDokument: true, templateDomain: "godkjenning", dokumentflytId: "f-1", bestillerUserId: "u-annen" }),
+    forventet: { tillat: false, grunn: "ingen-tilgang" },
+  },
+  {
+    navn: "Godkjenning: prosjektadmin med innstillingen på ser saken",
+    fakta: fakta({ prosjektmedlemRolle: "admin", harDokument: true, templateDomain: "godkjenning", dokumentflytId: "f-1", adminSerAlleGodkjenninger: true }),
+    forventet: { tillat: true, grunn: "prosjektadmin" },
+  },
+  {
+    navn: "Godkjenning: firmaadmin uten medlemsrad og uten innstilling → avvis",
+    fakta: fakta({ erMedlem: false, prosjektmedlemRolle: null, erFirmaAdminEier: true, harDokument: true, templateDomain: "godkjenning", dokumentflytId: "f-1" }),
+    forventet: { tillat: false, grunn: "ingen-tilgang" },
+  },
+  {
+    navn: "Godkjenning: firmaadmin med innstillingen på ser saken",
+    fakta: fakta({ erMedlem: false, prosjektmedlemRolle: null, erFirmaAdminEier: true, harDokument: true, templateDomain: "godkjenning", adminSerAlleGodkjenninger: true }),
+    forventet: { tillat: true, grunn: "firmaadmin" },
+  },
+  {
+    navn: "Godkjenning: prosjektadmin som er flytmedlem ser saken uten innstilling",
+    fakta: fakta({ prosjektmedlemRolle: "admin", harDokument: true, templateDomain: "godkjenning", dokumentflytId: "f-1", flytIder: ["f-1"] }),
+    forventet: { tillat: true, grunn: "flyt-medlemskap" },
+  },
+  {
+    navn: "Godkjenning: faggruppe-medlem utenfor flyten → avvis",
+    fakta: fakta({ harDokument: true, templateDomain: "godkjenning", dokumentflytId: "f-1", utforerFaggruppeId: "fg-1", direkteFaggruppeIder: ["fg-1"] }),
+    forventet: { tillat: false, grunn: "ingen-tilgang" },
+  },
+  {
+    navn: "Godkjenning: gruppe med domenet utenfor flyten → avvis",
+    fakta: fakta({ harDokument: true, templateDomain: "godkjenning", dokumentflytId: "f-1", gruppeMedlemskap: [{ domener: ["godkjenning"], faggruppeIder: [] }] }),
+    forventet: { tillat: false, grunn: "ingen-tilgang" },
+  },
+  {
+    navn: "Godkjenning: firmaansvarlig ser saken som i dag (bestiller i firmaet)",
+    fakta: fakta({ erFirmaansvarlig: true, harDokument: true, templateDomain: "godkjenning", bestillerUserId: "u-kollega", firmaUserIder: ["u-kollega"] }),
+    forventet: { tillat: true, grunn: "firmaansvarlig-part" },
+  },
+  {
+    navn: "Godkjenning: bestiller i flyten ser saken (B4 uendret)",
+    fakta: fakta({ harDokument: true, templateDomain: "godkjenning", bestillerUserId: "u-selv", dokumentflytId: "f-1", flytIder: ["f-1"] }),
+    forventet: { tillat: true, grunn: "innsender-mottaker" },
+  },
+  {
+    navn: "Godkjenning: erGodkjenning-faktum alene stenger faggruppe-grenen",
+    fakta: fakta({ harDokument: true, templateDomain: null, erGodkjenning: true, bestillerFaggruppeId: "fg-1", direkteFaggruppeIder: ["fg-1"] }),
+    forventet: { tillat: false, grunn: "ingen-tilgang" },
+  },
+  {
+    navn: "Godkjenning negativkontroll: vanlig oppgave — faggruppe-medlem ser den som før",
+    fakta: fakta({ harDokument: true, templateDomain: "bygg", utforerFaggruppeId: "fg-1", direkteFaggruppeIder: ["fg-1"] }),
+    forventet: { tillat: true, grunn: "faggruppe-direkte" },
+  },
+  {
+    navn: "Godkjenning negativkontroll: vanlig oppgave — prosjektadmin ser den uten innstilling",
+    fakta: fakta({ prosjektmedlemRolle: "admin", harDokument: true, templateDomain: "bygg" }),
+    forventet: { tillat: true, grunn: "prosjektadmin" },
+  },
+  {
+    navn: "Godkjenning negativkontroll: vanlig oppgave — gruppe med domenet ser den som før",
+    fakta: fakta({ harDokument: true, templateDomain: "bygg", gruppeMedlemskap: [{ domener: ["bygg"], faggruppeIder: [] }] }),
+    forventet: { tillat: true, grunn: "gruppe-tverrgaende" },
   },
 
   // — Baseline ——————————————————————————————————————————————————

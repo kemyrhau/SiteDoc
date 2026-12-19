@@ -37,6 +37,7 @@ import { useMutasjonsFeil, MutasjonsFeil } from "@/components/MutasjonsFeil";
 import { KnappMedForklaring } from "@/components/KnappMedForklaring";
 import { PersonNavn } from "@/components/PersonNavn";
 import { FjernMedlemModal } from "../_components/FjernMedlemModal";
+import { MalKategoriMerke } from "@/components/MalKategoriMerke";
 import { grupperFlyterPaaFaggruppe, finnBerorteFlyter } from "../_components/flyt-gruppering";
 
 /** Nøkkel i utvidet-settet for gruppen «Uten faggruppe» (F13c 4A). */
@@ -162,18 +163,7 @@ function FaggruppeFargePrikk({ farge }: { farge: string | null }) {
   return <span className={`inline-block h-3 w-3 rounded-full ${bg} shrink-0`} />;
 }
 
-/**
- * Funn 3 (2026-08-22): visuelt skille sjekkliste- vs oppgavemal i flyt-pillene. Skillet bæres av
- * ikon-FORMEN (S/H-lesbar, jf. arkiv-vedtaket — ikke farge alene); fargen er kun dekor oppå.
- * Speiler nedtrekkets SJEKKLISTER/OPPGAVER-deling. `aria-label` gir samme skille for skjermleser.
- */
-function MalKategoriMerke({ category }: { category: string }) {
-  if (category === "sjekkliste")
-    return <ClipboardCheck className="h-3 w-3 shrink-0 text-blue-600" aria-label="Sjekklistemal" />;
-  if (category === "oppgave")
-    return <CheckCircle2 className="h-3 w-3 shrink-0 text-amber-600" aria-label="Oppgavemal" />;
-  return <FileText className="h-3 w-3 shrink-0 text-gray-400" aria-label="Mal" />;
-}
+// MalKategoriMerke er flyttet til `@/components/MalKategoriMerke` (delt med malbyggeren og opprett-velgeren).
 
 /* ------------------------------------------------------------------ */
 /*  NyDokumentflytKnapp                                                */
@@ -502,13 +492,14 @@ function DokumentflytKort({
                 <div className="px-3 py-2 text-xs text-gray-400">{t("dokumentflyt.ingenMaler")}</div>
               ) : (
                 <>
-                  {["sjekkliste", "oppgave"].map((kat) => {
+                  {/* Godkjenningsmaler kobles til flyter som andre maler (Kenneth 2026-12-19, godkjenning § 8 rad 1). */}
+                  {["sjekkliste", "oppgave", "godkjenning"].map((kat) => {
                     const malerIKat = alleMaler.filter((m) => m.category === kat);
                     if (malerIKat.length === 0) return null;
                     return (
                       <div key={kat}>
                         <div className="sticky top-0 bg-gray-50 px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-gray-400">
-                          {kat === "sjekkliste" ? t("nav.sjekklister") : t("nav.oppgaver")}
+                          {kat === "sjekkliste" ? t("nav.sjekklister") : kat === "godkjenning" ? t("nav.godkjenning") : t("nav.oppgaver")}
                         </div>
                         {malerIKat.map((mal) => {
                           const erTilknyttet = tilknyttedeMalIder.has(mal.id);

@@ -24,6 +24,7 @@ import {
   FileSearch,
   ShieldCheck,
   ShieldAlert,
+  FileCheck,
   HardHat,
   Clock,
   Truck,
@@ -89,6 +90,15 @@ export const hovedelementer: SidebarElement[] = [
     ikon: <ShieldAlert className="h-5 w-5" />,
     kreverProsjekt: true,
     kreverModul: "hms-avvik",
+  },
+  {
+    // Godkjenning (godkjenning-modul-utredning.md § 8 rad 1): egen dokumenttype, egen side —
+    // sakene er tatt ut av Oppgaver. Modulens ikon (`FileCheck`, PROSJEKT_MODULER).
+    id: "godkjenning",
+    labelKey: "nav.godkjenning",
+    ikon: <FileCheck className="h-5 w-5" />,
+    kreverProsjekt: true,
+    kreverModul: "godkjenning",
   },
   // Maler er tilgjengelig via Innstillinger → Oppgavemaler / Sjekklistemaler
   {

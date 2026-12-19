@@ -68,7 +68,7 @@ export const eksternKostObjektRouter = router({
       }
       if (!orgId) orgId = await krevBrukersOrg(ctx.userId);
 
-      return ctx.prisma.externalCostObject.findMany({
+      const ecoer = await ctx.prisma.externalCostObject.findMany({
         where: {
           organizationId: orgId,
           slettetVed: null,
@@ -82,6 +82,7 @@ export const eksternKostObjektRouter = router({
           organizationId: true,
           projectId: true,
           proAdmId: true,
+          kode: true,
           proAdmType: true,
           kortNavn: true,
           kilde: true,
@@ -91,5 +92,8 @@ export const eksternKostObjektRouter = router({
         },
         orderBy: [{ proAdmId: "asc" }],
       });
+      // proAdmId er valgfri fra godkjenning steg 1 (§ 2.3). Klientene leser fortsatt `proAdmId`
+      // som koden; uten ProAdm-referanse er det `kode`. `kode` tas i bruk i visningene i leveranse 2.
+      return ecoer.map(({ kode, ...e }) => ({ ...e, proAdmId: e.proAdmId ?? kode ?? "" }));
     }),
 });

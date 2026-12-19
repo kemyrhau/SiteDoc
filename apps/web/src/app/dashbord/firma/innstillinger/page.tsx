@@ -303,6 +303,9 @@ export default function FirmaInnstillinger() {
       {/* Prosjekttilgang-default (registreringsmodell fase 2) */}
       <ProsjektTilgangDefaultSeksjon />
 
+      {/* Godkjenninger — hvem ser alle godkjenningssaker (godkjenning-modul-utredning.md § 2.5) */}
+      <GodkjenningerSeksjon />
+
       {/* Kompetansematrise — registreringspolicy */}
       <KompetansePolicySeksjon />
 
@@ -762,6 +765,72 @@ function ProsjektTilgangDefaultSeksjon() {
         <p className="mt-3 text-sm text-red-500">
           Kunne ikke lagre: {oppdater.error.message}
         </p>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  GodkjenningerSeksjon — godkjenning-modul-utredning.md § 2.5        */
+/*  OrganizationSetting.adminSerAlleGodkjenninger, standard av         */
+/*  (Kenneth 2026-12-19). Gjelder prosjektets eierfirma. Bare          */
+/*  firmaadmin endrer (oppdaterSetting → verifiserFirmaAdmin).         */
+/* ------------------------------------------------------------------ */
+
+function GodkjenningerSeksjon() {
+  const { t } = useTranslation();
+  const { valgtFirma } = useFirma();
+  const orgId = valgtFirma?.id;
+
+  const { data: setting } = trpc.organisasjon.hentSetting.useQuery(
+    { organizationId: orgId! },
+    { enabled: !!orgId },
+  );
+  const utils = trpc.useUtils();
+  const oppdater = trpc.organisasjon.oppdaterSetting.useMutation({
+    onSuccess: () => {
+      utils.organisasjon.hentSetting.invalidate();
+    },
+  });
+
+  if (!setting || !orgId) return null;
+
+  const aktiv = setting.adminSerAlleGodkjenninger === true;
+  const valg: { verdi: boolean; noekkel: string }[] = [
+    { verdi: true, noekkel: "firma.innstillinger.godkjenninger.alle" },
+    { verdi: false, noekkel: "firma.innstillinger.godkjenninger.flyt" },
+  ];
+
+  return (
+    <div className="mt-6 rounded-lg border border-gray-200 bg-white p-6" data-seksjon="godkjenninger">
+      <h2 className="mb-1 text-sm font-semibold text-gray-700">
+        {t("firma.innstillinger.godkjenninger.tittel")}
+      </h2>
+      <p className="mb-4 text-xs text-gray-500">{t("firma.innstillinger.godkjenninger.hjelp")}</p>
+      <div className="flex flex-wrap gap-2">
+        {valg.map((v) => (
+          <button
+            key={String(v.verdi)}
+            type="button"
+            aria-pressed={aktiv === v.verdi}
+            disabled={oppdater.isPending}
+            onClick={() => {
+              if (aktiv !== v.verdi) {
+                oppdater.mutate({ adminSerAlleGodkjenninger: v.verdi, organizationId: orgId });
+              }
+            }}
+            className={`rounded-md border px-3 py-2 text-sm transition-colors ${
+              aktiv === v.verdi
+                ? "border-sitedoc-primary bg-sitedoc-primary/5 font-medium text-gray-900"
+                : "border-gray-200 text-gray-700 hover:bg-gray-50"
+            }`}
+          >
+            {t(v.noekkel)}
+          </button>
+        ))}
+      </div>
+      {oppdater.isError && (
+        <p className="mt-3 text-sm text-red-500">{oppdater.error.message}</p>
       )}
     </div>
   );

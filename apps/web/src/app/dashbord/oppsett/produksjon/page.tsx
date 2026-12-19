@@ -12,6 +12,7 @@ import {
   BookOpen,
   HardHat,
   ShieldAlert,
+  FileCheck,
 } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
@@ -127,6 +128,15 @@ export default function FieldSide() {
       aktiv: true,
       lenker: [
         { label: t("oppsett.hmsmaler"), href: "/dashbord/oppsett/produksjon/hmsmaler" },
+      ],
+    },
+    {
+      // Godkjenning (godkjenning-modul-utredning.md § 2.1): malbyggerens fjerde side.
+      tittel: t("nav.godkjenning"),
+      ikon: <FileCheck className="h-12 w-12 text-gray-400" />,
+      aktiv: true,
+      lenker: [
+        { label: t("oppsett.godkjenningsmaler"), href: "/dashbord/oppsett/produksjon/godkjenningsmaler" },
       ],
     },
     {

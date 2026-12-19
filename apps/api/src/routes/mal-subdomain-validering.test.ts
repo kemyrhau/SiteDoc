@@ -6,17 +6,28 @@ import { valideerSubdomainKombinasjon } from "./mal";
  * (domain, subdomain, category)-kombinasjoner (LOVLIG_SUBDOMAIN, svar-notat § 3).
  * Neste leser møter regelen der den håndheves, ikke i en schema-kommentar som drifter.
  *
- * Krav (ordre § Krav og tester): kontrakt+oppgave (ok) · kontrakt+sjekkliste (avvist) ·
- * kontrakt+hms (avvist). Pluss at eksisterende HMS-regler (avvik/sja/ruh) er BEVART.
+ * Godkjenning leveranse 1 (Kenneth 2026-12-19, godkjenning-modul-utredning.md § 6.3):
+ * Kontraktssak er samlet under dokumenttypen Godkjenning. Undertypen «kontrakt» er ikke
+ * lenger lovlig for nye maler eller endringer; migreringen `20261219120000_godkjenning_steg1`
+ * gjør de gamle kontraktssak-malene til godkjenningsmaler. Avvisningene under (HMS, kvalitet)
+ * står som før. Eksisterende HMS-regler (avvik/sja/ruh) er BEVART.
  */
-describe("valideerSubdomainKombinasjon — kontraktssak + bevarte HMS-regler", () => {
-  it("kontrakt + oppgave + domain=bygg → OK (ingen throw)", () => {
-    expect(() => valideerSubdomainKombinasjon("bygg", "kontrakt", "oppgave")).not.toThrow();
+describe("valideerSubdomainKombinasjon — kontrakt retirert + bevarte HMS-regler", () => {
+  it("kontrakt + oppgave + domain=bygg → avvist (samlet under Godkjenning, § 6.3)", () => {
+    expect(() => valideerSubdomainKombinasjon("bygg", "kontrakt", "oppgave")).toThrow(
+      /ikke lovlig/i,
+    );
   });
 
-  it("kontrakt + sjekkliste → avvist (feil dokument-form)", () => {
+  it("kontrakt under domain=godkjenning → avvist (godkjenning har ingen undertyper)", () => {
+    expect(() =>
+      valideerSubdomainKombinasjon("godkjenning", "kontrakt", "godkjenning"),
+    ).toThrow(/ikke lovlig/i);
+  });
+
+  it("kontrakt + sjekkliste → avvist", () => {
     expect(() => valideerSubdomainKombinasjon("bygg", "kontrakt", "sjekkliste")).toThrow(
-      /oppgave-format/i,
+      /ikke lovlig/i,
     );
   });
 
@@ -47,6 +58,23 @@ describe("valideerSubdomainKombinasjon — kontraktssak + bevarte HMS-regler", (
   it("sja + oppgave → avvist (SJA er sjekkliste-format)", () => {
     expect(() => valideerSubdomainKombinasjon("hms", "sja", "oppgave")).toThrow(
       /sjekkliste-format/i,
+    );
+  });
+
+  // Godkjenningsmal: kategori og domene følges ad (§ 2.1).
+  it("godkjenning: kategori og domene «godkjenning» → OK", () => {
+    expect(() => valideerSubdomainKombinasjon("godkjenning", null, "godkjenning")).not.toThrow();
+  });
+
+  it("godkjenning: kategori godkjenning med domene bygg → avvist", () => {
+    expect(() => valideerSubdomainKombinasjon("bygg", null, "godkjenning")).toThrow(
+      /godkjenningsmal/i,
+    );
+  });
+
+  it("godkjenning: domene godkjenning med kategori oppgave → avvist", () => {
+    expect(() => valideerSubdomainKombinasjon("godkjenning", null, "oppgave")).toThrow(
+      /godkjenningsmal/i,
     );
   });
 

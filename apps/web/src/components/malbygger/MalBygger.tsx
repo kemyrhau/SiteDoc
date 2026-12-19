@@ -968,7 +968,7 @@ export function MalBygger({ mal, nivaa = "prosjekt" }: MalByggerProps) {
                 </button>
               </div>
               {/* Prioritet (kun oppgavemaler) */}
-              {mal.category === "oppgave" && (
+              {(mal.category === "oppgave" || mal.category === "godkjenning") && (
                 <div className="flex items-center gap-2 rounded-md border border-dashed border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-500">
                   <AlertTriangle className="h-4 w-4 shrink-0 text-gray-400" />
                   <span className={mal.showPriority === false ? "line-through text-gray-300" : ""}>{t("malbygger.prioritet")}</span>

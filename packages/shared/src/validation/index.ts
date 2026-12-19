@@ -103,10 +103,12 @@ export const createByggeplassSchema = z.object({
 
 // Malkategori-validering. "hms" er egen topp-nivå-type (malbygger-organisering);
 // HMS-maler har alltid også domain="hms" (invariant satt i MalListe).
-export const templateCategorySchema = z.enum(["oppgave", "sjekkliste", "hms"]);
+// "godkjenning" (godkjenning-modul-utredning.md § 2.1): egen dokumenttype, lagres som oppgave (Task).
+export const templateCategorySchema = z.enum(["oppgave", "sjekkliste", "hms", "godkjenning"]);
 
 // Fagområde-validering
-export const templateDomainSchema = z.enum(["bygg", "hms", "kvalitet"]);
+// "godkjenning": entydig nøkkel for tilgangssperren (§ 3.3) — kategori og domene følges alltid ad.
+export const templateDomainSchema = z.enum(["bygg", "hms", "kvalitet", "godkjenning"]);
 
 // Prefiks-validering
 export const templatePrefixSchema = z

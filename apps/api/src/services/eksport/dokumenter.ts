@@ -38,6 +38,8 @@ function velgMappe(type: ArkivDokumentType, domain: string | null): string {
 export async function samleProsjektDokumenter(
   prisma: PrismaClient,
   projectId: string,
+  /** Godkjenning § 3.3: Prisma-fragment for oppgavene (`godkjenningsSperre` for bestilleren). */
+  oppgaveSperre: Record<string, unknown> = {},
 ): Promise<EksportDokument[]> {
   const maler = await prisma.reportTemplate.findMany({
     where: { projectId },
@@ -60,7 +62,7 @@ export async function samleProsjektDokumenter(
       : Promise.resolve([]),
     malIder.length > 0
       ? prisma.task.findMany({
-          where: { templateId: { in: malIder }, deletedAt: null },
+          where: { templateId: { in: malIder }, deletedAt: null, ...oppgaveSperre },
           select: { id: true, title: true, number: true, template: { select: { domain: true } } },
           orderBy: [{ number: "asc" }, { createdAt: "asc" }],
         })

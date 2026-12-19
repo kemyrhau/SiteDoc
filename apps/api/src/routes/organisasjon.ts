@@ -1390,6 +1390,9 @@ export const organisasjonRouter = router({
         // B118 leveranse 2 (S2 B): «Rekkefølge for attestering». "ett" = dagen er attestert når
         // siste linje er attestert; "to" = lønnsansvarlig attesterer dagen etter prosjektlederne.
         attesteringTrinn: z.enum(["ett", "to"]).optional(),
+        // Godkjenning § 2.5 (Kenneth 2026-12-19 «av, da kan firmaet overstyre selv ved behov»):
+        // prosjektadmin og firmaadmin i eierfirmaet ser alle godkjenningssaker. Bare firma-admin skriver.
+        adminSerAlleGodkjenninger: z.boolean().optional(),
         // T.4 (2026-05-16): firma-default for normal arbeidsdag.
         standardStartTid: z
           .string()

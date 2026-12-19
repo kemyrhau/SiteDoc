@@ -1,6 +1,6 @@
 # Godkjenning — dokumenttype koblet til underprosjekt i timer (spec)
 
-> 🟡 **Spec, vedtatt 2026-12-19, ikke bygget.** Fabel. Målt mot develop @ `5bb978d9` (lest, ikke kjørt).
+> 🟡 **Spec, vedtatt 2026-12-19. Leveranse 1 (§ 8) bygget på `feat/godkjenning-dokumenttype` (o13, ikke merget, migrering ikke kjørt); leveranse 2–5 ikke bygget.** Fabel. Målt mot develop @ `5bb978d9` (lest, ikke kjørt).
 > Utredningen fra 2026-12-02 er rettet inn i denne fila. Kenneths svar på S1, S2, B4 og flytting (2026-12-19) står i § 9.
 
 > **Kenneth 2026-12-19, ordrett:**
@@ -69,6 +69,12 @@
   `valideerSubdomainKombinasjon`). Flytmotor, web, mobil og PDF gjenbrukes uendret.
 - `LOVLIG_SUBDOMAIN` (`mal.ts`) får `godkjenning: []`. Typen under saken ligger i sakstabellen, ikke i `subdomain`.
 - **En ny sak kan ikke opprettes uten flyt.**
+- **Ingen egen flyt** (SVAR 2026-12-19, Kenneth: *«i det at godkjenning (GM eller hva vi nå kaller denne) blir en del av
+  en flyt, da snakker vi om arv på lik linje med dagens flyter. I prinsippet skal det kunne lages en dokumentflyt med
+  godkjenningsforløp i alle registrerte fagrupper, alle isolert fra hverandre via dokumentflytregler»*). Admin kobler
+  godkjenningsmalen til en flyt i hvilken som helst faggruppe med «+ Legg til mal», som oppgave- og sjekklistemaler.
+  Modulen seeder malen, ikke en flyt. Eksisterende koblinger for GM- og Kontraktssak-malene står uendret etter
+  migreringen (malene gjøres om på stedet; `packages/db/prisma/godkjenning-steg1-migrering.test.ts`).
 - **Flytting til en annen flyt er som i dag** (§ 3.4).
 
 ### 2.2 Sakstabellen — `model Godkjenning` gjenbrukes
@@ -282,6 +288,14 @@ underprosjektet står:
 
 Underprosjekter fra ProAdm og manuelle underprosjekter har ikke merket. Merket kan dermed ikke forveksles.
 
+**Samme ikon på godkjenningsmalen** (TILLEGG 2026-12-19, Kenneth: *«kan vi lage et icon som definerer denne slik at vi
+ikke låser prefiks til kun GM»*). 🟡 Bygget i leveranse 1, ikke merget: `MalKategoriMerke`
+(`apps/web/src/components/MalKategoriMerke.tsx`) gir `FileCheck` med `aria-label` «Godkjenningsmal»
+(`maler.godkjenningsmal`) for `category = "godkjenning"`. Merket brukes i flytoppsettets mal-piller
+(`oppsett/produksjon/dokumentflyt/page.tsx`), i malbyggerens liste (`MalListe.tsx`) og i opprett-velgeren på siden
+«Godkjenning» (`OppgaveListe.tsx` → `OpprettMalVelger`, `ikon`). Formen bærer skillet, ikke fargen (Funn 3).
+Fasit: `apps/web/src/__tests__/mal-kategori-merke.test.tsx`.
+
 ### 5.3 Offline
 
 - **Mobilens katalog** (`apps/mobile/src/services/timerKatalog.ts`, tabellen `external_cost_object_local`) lagrer
@@ -329,6 +343,11 @@ Det finnes i dag to slags saker:
 **Vedtatt (Kenneth S1 ja, 2026-12-19): begge gjøres om til godkjenningssaker.**
 - Malene får `category` og `domain` «godkjenning» og mister `subdomain = "kontrakt"`.
 - Hver sak får en rad i sakstabellen. Backfillen velger på malens id (diskriminerende WHERE).
+- **Prefikset er fritt.** En mal er godkjenningsmal fordi `category`/`domain` er «godkjenning», aldri på grunn av
+  prefikset. Prefikset «GM» brukes bare i migreringens engangs-backfill for å finne den gamle GM-malen
+  (`20261219120000_godkjenning_steg1`). Ingen kode leser `prefix = 'GM'` etterpå; `PROSJEKT_MODULER` bruker «GM»
+  bare som forslag til prefiks når modulen aktiveres. En godkjenningsmal med annet prefiks opprettes som godkjenningssak
+  (`godkjenning-tilgang.integration.test.ts`, prefiks «TEO»).
 - Sakene flytter fra Oppgaver til siden «Godkjenning», og segmentet «Kontraktssak» i Oppgaver forsvinner.
 - De som i dag ser en sak uten å være i flyten, mister den.
 
@@ -351,7 +370,7 @@ som ga tilgangen). Listen legges fram for Kenneth før migreringen kjøres. Anta
 
 | # | Leveranse | Innhold | Størrelse |
 |---|---|---|---|
-| **1** | **Dokumenttypen** (web + API) | `category`/`domain` «godkjenning», sakstabell og migrering steg 1 (§ 6.1). Sperren for godkjenningssaker og firmainnstillingen (§ 2.5, § 3.3) med tester. Modulen seeder GM-malen som godkjenningsmal med flyt. Eksisterende saker gjøres om (§ 6.3). Egen side «Godkjenning», ute av Oppgaver | L |
+| **1** | **Dokumenttypen** (web + API) | `category`/`domain` «godkjenning», sakstabell og migrering steg 1 (§ 6.1). Sperren for godkjenningssaker og firmainnstillingen (§ 2.5, § 3.3) med tester. Modulen seeder GM-malen som godkjenningsmal uten egen flyt; malen kobles til flyter som andre maler (Kenneth 19.12). Eksisterende saker gjøres om (§ 6.3). Egen side «Godkjenning», ute av Oppgaver. 🟡 Bygget, ikke merget: migrering `20261219120000_godkjenning_steg1`, sperren i `avgjorDokumentTilgang`/`godkjenningsSperre`, godkjenningsmaler i flytoppsettets «+ Legg til mal» (`oppsett/produksjon/dokumentflyt/page.tsx`), sidene `[prosjektId]/godkjenning` og `oppsett/produksjon/godkjenningsmaler`. Mobilens `kode` (§ 6.1) flyttet til leveranse 3 | L |
 | **2** | **Underprosjekt fra saken + merket på web** | Knappen og dialogen (§ 5.1), `kode`, `kilde = "sitedoc_godkjenning"`, merket i alle timer-visninger på web (§ 5.2), manuell stenging for registrator, prosjektadmin og firmaadmin (§ 4) | M |
 | **3** | **Mobil** | Merket og `kode` i velgeren og visningene, offline (§ 5.3). Saken på telefonen via dagens oppgaveskjerm, med filteret fra leveranse 1 | M |
 | **4** | **Utfall** | «Godkjent» / «Delvis godkjent» / «Avvist» som handling, «Midlertidig godkjent» som status (§ 4), utfallskolonnen, «Hos byggherre», `kostnadSnapshot` ved sending | S–M |

@@ -23,6 +23,7 @@ import { TRPCError } from "@trpc/server";
 import { nokkelFeil } from "../trpc/feilformat";
 import {
   byggTilgangsFilter,
+  godkjenningsSperre,
   verifiserFaggruppeTilhorighet,
   hentBrukersOpprettFlytMedlemskap,
   verifiserDokumentTilgang,
@@ -259,16 +260,17 @@ export const oppgaveRouter = router({
         projectId: z.string().uuid(),
         status: documentStatusSchema.optional(),
         byggeplassId: z.string().uuid().optional(),
-        // Hvis utelatt: ekskluder HMS-dokumenter (de vises på egen HMS-side).
-        // Eksplisitt verdi filtrerer på det domenet.
-        domain: z.enum(["bygg", "hms", "kvalitet"]).optional(),
+        // Hvis utelatt: ekskluder HMS- og godkjenningssaker (de vises på egne sider —
+        // godkjenning-modul-utredning.md § 3.3: «Oppgavelista (web og mobil) viser ikke
+        // godkjenningssaker»). Eksplisitt verdi filtrerer på det domenet.
+        domain: z.enum(["bygg", "hms", "kvalitet", "godkjenning"]).optional(),
       }),
     )
     .query(async ({ ctx, input }) => {
       const tilgangsFilter = await byggTilgangsFilter(ctx.userId, input.projectId);
       const domainFilter = input.domain
         ? { template: { is: { domain: input.domain } } }
-        : { template: { is: { domain: { not: "hms" } } } };
+        : { template: { is: { domain: { notIn: ["hms", "godkjenning"] } } } };
 
       const oppgaver = await ctx.prisma.task.findMany({
         where: {
@@ -361,10 +363,13 @@ export const oppgaveRouter = router({
       // ORDRE 21: medlemskap via tegningens EGEN projectId — løse tegninger (uten byggeplass)
       // i eget prosjekt gir sine markører. Ikke-medlem/fremmed prosjekt feiler lukket.
       await verifiserProsjektmedlem(ctx.userId, drawing.projectId);
+      // Godkjenning § 3.3: godkjenningssaker bare gjennom tilgangsfilteret (andre oppgaver uendret).
+      const godkjenningFilter = await godkjenningsSperre(ctx.userId, drawing.projectId);
 
       return ctx.prisma.task.findMany({
         where: {
           ...IKKE_SLETTET,
+          ...godkjenningFilter,
           drawingId: input.drawingId,
           positionX: { not: null },
           positionY: { not: null },
@@ -729,7 +734,7 @@ export const oppgaveRouter = router({
           }
         }
 
-        return tx.task.create({
+        const nyOppgave = await tx.task.create({
           data: {
             templateId: input.templateId,
             bestillerUserId: ctx.userId,
@@ -766,6 +771,15 @@ export const oppgaveRouter = router({
             recipientGroupId,
           },
         });
+        // Godkjenning (godkjenning-modul-utredning.md § 2.2/§ 6.1): hver oppgave med
+        // godkjenningsmal har sin rad i sakstabellen — i samme transaksjon, så koblingen aldri
+        // står tom. Flyten er alt påkrevd i standard-grenen over (§ 2.1).
+        if (mal.domain === "godkjenning") {
+          await tx.godkjenning.create({
+            data: { taskId: nyOppgave.id, projectId: mal.projectId, templateId: input.templateId },
+          });
+        }
+        return nyOppgave;
       }),
         "tasks_template_id_number_key",
       );

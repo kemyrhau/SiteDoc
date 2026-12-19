@@ -1185,9 +1185,25 @@ export async function verifiserDokumentTilgang(
     hmsPrivat = synlighet !== "apen";
   }
 
+  // Godkjenning (§ 3.3): er dokumentet en godkjenningssak? Malens domene slås opp når kalleren
+  // ikke sendte det (flere kallere gjør ikke det), så sperren ikke avhenger av kallestedet.
+  // Bare godkjenningen bruker oppslaget; HMS-grenene over leser kallerens verdi som før.
+  let godkjenningDomain = templateDomain ?? null;
+  if (godkjenningDomain === null && dokumentId && dokumentType === "task") {
+    const t = await prisma.task.findUnique({
+      where: { id: dokumentId },
+      select: { template: { select: { domain: true } } },
+    });
+    godkjenningDomain = t?.template?.domain ?? null;
+  }
+  const erGodkjenning = godkjenningDomain === "godkjenning";
+  const erAdminGren = medlem?.role === "admin" || erFirmaAdminEier;
+  const adminSerAlle = erGodkjenning && erAdminGren ? await adminSerAlleGodkjenninger(projectId) : false;
+
   // Prosjektadmin (og firmaadmin i eierfirmaet) ser alt annet — early return bevart så de
-  // ikke utløser dokumentpart-/firma-/flyt-oppslagene under.
-  if ((medlem?.role === "admin" || erFirmaAdminEier) && !hmsPrivat) return;
+  // ikke utløser dokumentpart-/firma-/flyt-oppslagene under. Godkjenningssak: bare når
+  // firmaets innstilling er på (§ 2.5); ellers avgjøres den som for et vanlig medlem.
+  if (erAdminGren && !hmsPrivat && (!erGodkjenning || adminSerAlle)) return;
 
   const erHmsBehandler = hmsPrivat ? await erHmsAdmin(userId, projectId) : false;
 
@@ -1280,6 +1296,8 @@ export async function verifiserDokumentTilgang(
     harFirmaTransfer,
     hmsPrivat,
     erHmsBehandler,
+    erGodkjenning,
+    adminSerAlleGodkjenninger: adminSerAlle,
   });
 
   if (!resultat.tillat) {
@@ -1513,6 +1531,53 @@ export const IKKE_PRIVAT_HMS: Record<string, unknown> = {
 };
 
 /**
+ * Godkjenning (godkjenning-modul-utredning.md § 3.3): Prisma-fragment «dokumentet er IKKE en
+ * godkjenningssak» (malens domain ≠ "godkjenning"; dokument uten mal er ikke det). AND-es på
+ * grenene i `byggTilgangsFilter` som ikke skal gi lesing av godkjenningssaker: faggruppe-direkte,
+ * gruppe-domene og admin-grenen når firmaets innstilling er av. Samme mønster som `IKKE_PRIVAT_HMS`.
+ */
+export const IKKE_GODKJENNING: Record<string, unknown> = {
+  NOT: { template: { is: { domain: "godkjenning" } } },
+};
+
+/** Godkjenning: fragmentet «dokumentet ER en godkjenningssak». */
+export const ER_GODKJENNING: Record<string, unknown> = {
+  template: { is: { domain: "godkjenning" } },
+};
+
+/**
+ * Godkjenning § 2.5: ser prosjektadmin og firmaadmin alle godkjenningssaker i prosjektet?
+ * Innstillingen hører til prosjektets eierfirma (`Project.primaryOrganizationId`). Prosjekt uten
+ * firma eller firma uten innstillingsrad får standardverdien (av).
+ */
+export async function adminSerAlleGodkjenninger(projectId: string): Promise<boolean> {
+  const prosjekt = await prisma.project.findUnique({
+    where: { id: projectId },
+    select: { primaryOrganizationId: true },
+  });
+  if (!prosjekt?.primaryOrganizationId) return false;
+  const setting = await prisma.organizationSetting.findUnique({
+    where: { organizationId: prosjekt.primaryOrganizationId },
+    select: { adminSerAlleGodkjenninger: true },
+  });
+  return setting?.adminSerAlleGodkjenninger ?? false;
+}
+
+/**
+ * Godkjenning § 3.3: for veier som i dag leser oppgaver UTEN `byggTilgangsFilter` (tegning-
+ * markører, eksport, papirkurv, admin-flater). Godkjenningssaker slipper bare gjennom
+ * tilgangsfilteret; alle andre dokumenter er uendret. `{}` = ingen begrensning (sitedoc_admin).
+ */
+export async function godkjenningsSperre(
+  userId: string,
+  projectId: string,
+): Promise<Record<string, unknown>> {
+  const filter = await byggTilgangsFilter(userId, projectId);
+  if (filter === null) return {};
+  return { OR: [IKKE_GODKJENNING, { AND: [ER_GODKJENNING, filter] }] };
+}
+
+/**
  * K1 (Kenneth 2026-11-23): hvem kan bruke et kontrollpunkt som er bundet til en flyt —
  * Start og «Koble eksisterende». Regelen: aktivt medlem, uansett rolle og binding
  * (person/faggruppe/gruppe), av PUNKTETS flyt, eller admin (`verifiserAdmin`-semantikk:
@@ -1652,14 +1717,26 @@ export async function byggTilgangsFilter(
   // `null` = ikke slått opp ennå (flyt-grenen under slår opp ved behov).
   const erHmsBehandler: boolean | null = trengerBehandlerSjekk ? await erHmsAdmin(userId, projectId) : null;
 
-  // Prosjektadmin (eller firmaadmin i eierfirmaet) som er HMS-behandler ser alt (som før H3).
-  if (erAdminGren && erHmsBehandler) return null;
+  // Godkjenning § 2.5/§ 3.3: admin-grenen gir godkjenningssaker bare når firmaets innstilling er på.
+  const adminGodkjenning = erAdminGren ? await adminSerAlleGodkjenninger(projectId) : false;
+
+  // Prosjektadmin (eller firmaadmin i eierfirmaet) som er HMS-behandler ser alt (som før H3) —
+  // unntatt godkjenningssaker når firmaets innstilling er av (§ 2.5): da går de gjennom grenene under.
+  if (erAdminGren && erHmsBehandler && adminGodkjenning) return null;
 
   // Samle alle OR-betingelser
   const orBetingelser: Record<string, unknown>[] = [];
 
-  // Prosjektadmin / firmaadmin i eierfirmaet (ikke behandler): alt som ikke er en privat HMS-sak.
-  if (erAdminGren) orBetingelser.push(IKKE_PRIVAT_HMS);
+  // Prosjektadmin / firmaadmin i eierfirmaet: alt som ikke er en privat HMS-sak (HMS-behandleren
+  // ser også de private). Godkjenningssaker bare når innstillingen er på; ellers nås de som for et
+  // vanlig medlem (flyten, bestiller/mottaker, firmaansvarlig).
+  if (erAdminGren) {
+    const adminSperrer: Record<string, unknown>[] = [];
+    if (!erHmsBehandler) adminSperrer.push(IKKE_PRIVAT_HMS);
+    if (!adminGodkjenning) adminSperrer.push(IKKE_GODKJENNING);
+    // Begge sperrene borte = behandler + innstilling på → returnert `null` over.
+    orBetingelser.push(adminSperrer.length === 1 ? adminSperrer[0]! : { AND: adminSperrer });
+  }
 
   // Firmaansvarlig: ser dokumenter der firmamedlemmer er direkte involvert
   if (medlem?.erFirmaansvarlig) {
@@ -1701,9 +1778,10 @@ export async function byggTilgangsFilter(
 
   // Direkte faggruppe-tilgang (alle domener)
   const direkteFaggruppeIder = medlem?.faggruppeKoblinger.map((e) => e.faggruppeId) ?? [];
+  // Godkjenning § 3.3: faggruppe-direkte gir ikke godkjenningssaker (bare flyten gjør det).
   if (direkteFaggruppeIder.length > 0) {
-    orBetingelser.push({ bestillerFaggruppeId: { in: direkteFaggruppeIder } });
-    orBetingelser.push({ utforerFaggruppeId: { in: direkteFaggruppeIder } });
+    orBetingelser.push({ AND: [{ bestillerFaggruppeId: { in: direkteFaggruppeIder } }, IKKE_GODKJENNING] });
+    orBetingelser.push({ AND: [{ utforerFaggruppeId: { in: direkteFaggruppeIder } }, IKKE_GODKJENNING] });
   }
 
   // Fagområde-tilgang via grupper
@@ -1712,8 +1790,11 @@ export async function byggTilgangsFilter(
     if (gruppeDomener.length === 0) continue;
 
     // H3-1: «hms» i en gruppes domener gir ikke private HMS-saker (bare HMS-behandleren).
+    // Godkjenning § 3.3: gruppe-domene gir aldri godkjenningssaker (bare flyten gjør det).
     const utenPrivatHms = (betingelse: Record<string, unknown>, gjelderHms: boolean) =>
-      gjelderHms && !erHmsBehandler ? { AND: [betingelse, IKKE_PRIVAT_HMS] } : betingelse;
+      gjelderHms && !erHmsBehandler
+        ? { AND: [betingelse, IKKE_PRIVAT_HMS, IKKE_GODKJENNING] }
+        : { AND: [betingelse, IKKE_GODKJENNING] };
 
     if (gm.group.groupFaggrupper.length === 0) {
       // Tverrgående tilgang: alle dokumenter med matchende domain

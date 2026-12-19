@@ -22,6 +22,7 @@ import type { PrismaClient as PrismaTimerClient } from "@sitedoc/db-timer";
 import { diskSti } from "./felles";
 import { samleProsjektFiler } from "./filer";
 import { samleProsjektDokumenter } from "./dokumenter";
+import { godkjenningsSperre, IKKE_GODKJENNING } from "../../trpc/tilgangskontroll";
 import { rendrArkivPdf, genererArkivStempel } from "../arkiv/render";
 import { brennInnLag } from "../arkiv/bilde-inliner";
 
@@ -123,8 +124,15 @@ export async function byggEksportArkiv(
   const dokumentInnhold: ManifestDokument[] = [];
   const brukteStier = new Set<string>();
 
+  // Godkjenning § 3.3 (svar 2026-12-19, spørsmål 2): godkjenningssaker kommer med bare når
+  // bestilleren kan lese dem (flyten, eller prosjekt-/firmaadmin med innstillingen på).
+  // Kan sperren ikke avgjøres (f.eks. bestilleren er ute av prosjektet), holdes de utenfor.
+  const oppgaveSperre = await godkjenningsSperre(jobb.bestiltAvUserId, jobb.projectId).catch(
+    () => IKKE_GODKJENNING,
+  );
+
   // ── Filer ──
-  const filer = await samleProsjektFiler(prisma, prismaTimer, jobb.projectId);
+  const filer = await samleProsjektFiler(prisma, prismaTimer, jobb.projectId, oppgaveSperre);
   for (const fil of filer) {
     const disk = diskSti(fil.fileUrl);
     let storrelse = fil.storrelse;
@@ -184,7 +192,7 @@ export async function byggEksportArkiv(
   // pr. dokument (ikke samle-PDF): kunden slår opp «KA7-003» og finner den.
   // Dokument-render er det tunge steget (~1 s + ~0,09 s/bilde) — derfor bæres
   // progresjonen her, ett steg pr. dokument.
-  const dokumenter = await samleProsjektDokumenter(prisma, jobb.projectId);
+  const dokumenter = await samleProsjektDokumenter(prisma, jobb.projectId, oppgaveSperre);
   statistikk.antallDokumenter = dokumenter.length;
   const generertTekst = genererArkivStempel(new Date());
   const datoForFilnavn = new Date().toISOString().slice(0, 10);

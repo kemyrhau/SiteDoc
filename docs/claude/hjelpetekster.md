@@ -327,6 +327,20 @@ det får hjelpe-ikon.
 - **Lagt til i prosjektet:** behandlere som bare gjelder dette prosjektet. X-en står alltid synlig, også på nettbrett,
   og fjerner personen bare fra prosjektets HMS-gruppe.
 
+## Web: Godkjenning (`dashbord/[prosjektId]/godkjenning/page.tsx`, godkjenning leveranse 1, 🟡 ikke merget, `feat/godkjenning-dokumenttype`)
+
+Siden lister godkjenningssaker (oppgaver med godkjenningsmal) med samme liste som Oppgaver (`oppgaver/OppgaveListe.tsx`,
+`dokumenttype="godkjenning"`). `?`-ikonet har én fane (`hjelp.godkjenning.*`):
+
+- **Godkjenning:** saker der byggherre godtar en kostnad, som endringer og tillegg; følger dokumentflyten som en oppgave.
+- **Hvem ser sakene:** bare de som er med i flyten, og firmaansvarlige. Prosjektadmin og firmaadmin ser alle bare når
+  firmaet har valgt det under Firmainnstillinger.
+- **Opprette:** «Ny godkjenning» og en godkjenningsmal; malene lages under Oppsett → Produksjon → Godkjenningsmaler.
+
+Malbyggerens side `oppsett/produksjon/godkjenningsmaler/page.tsx` har `?`-tekst `hjelp.godkjenningsmaler.*`. Firmainnstillingen
+«Godkjenninger» (`firma/innstillinger/page.tsx`, `GodkjenningerSeksjon`) har forklaringslinja
+`firma.innstillinger.godkjenninger.hjelp` under tittelen, ingen egen `?`.
+
 ## Web: Oppmøtested pr. ansatt (`firma/ansatte/_components/OppmotePerioder.tsx`, POST 2026-11-15 (12))
 
 Ansatte-siden har ingen `?`-komponent; teksten står i feltet (`firma.ansatte.oppmote.*`):
@@ -359,7 +373,7 @@ Modalen har ingen `?`-komponent; vedtatt tekst, brukes når den får hjelpe-ikon
 
 ## Web: Periode og område i sjekkliste- og oppgavelista, metadata i tegningslista (metadata S-pakke 2026-11-04)
 
-Sidene `sjekklister/page.tsx`, `oppgaver/page.tsx` og `TegningerPanel` har ingen `?`-komponent ennå; vedtatt tekst,
+Sidene `sjekklister/page.tsx`, `oppgaver/page.tsx` (lista i `oppgaver/OppgaveListe.tsx`) og `TegningerPanel` har ingen `?`-komponent ennå; vedtatt tekst,
 brukes når de får hjelpe-ikon.
 
 - **Periode:** velg om du vil se på når dokumentet ble *opprettet* eller sist *endret*, og velg tidsrom. Knappen viser
