@@ -12,6 +12,7 @@
 > - Hvis ingen av delene: kort fri beskrivelse (eller tom)
 
 **Sist oppdatert:** 2026-12-19
+- 2026-12-19 — **`BACKLOG.md` byggeplassfilter-posten: Kenneths svar ført som vedtak** (🟡 ikke bygget): «Alle byggeplasser» · hver byggeplass (bare egne dokumenter) · «Uten byggeplass»; erstatter ORDRE (22)s «ingen Hele prosjektet» for sjekkliste-/oppgavelistene, N4 i hovedsak gjennomført. Docs-only, Fabel
 - 2026-12-19 — **`BACKLOG.md`: ny post «Sjekklister og oppgaver — filtrering pr. byggeplass, særlig på mobil»** (Kenneth 2026-12-19: «jeg trenger ikke isolering pr byggeplass -> jeg trenger filtrering pr byggeplass»; målt develop `8a058934`; docs i strid lenket, ikke rettet; åpne spørsmål om «Alle byggeplasser» og N4). Docs-only, Fabel
 - 2026-12-19 — **`BACKLOG.md` gjennomgang av dokumentflyt, punkt 4 rettet:** prosjektsjekken ved flytbytte ✅ (develop `24a8c223`, `fix/flytbytte-prosjekt` @ `16e20eba`, gate 23); admin/registrator-unntaket og manglende mal-sjekk står, målt på `3f56f278`. Docs-only, Fabel
 - 2026-12-19 — **`BACKLOG.md`: ny post «Dokumentflyt — mellombokser i flyten + rolleavvik (Bestiller/Utfører)»** (Kenneth 2026-12-19: «dette må bli en egen backlogg, med ovenstående og mine kommentarer nå som dokumentasjon og grunnlag»; målt develop `24a8c223`: rolletabell, utfører kan avvise, bestiller er startboks, «send tilbake» blandes i tekstene; lenket begge veier). Docs-only, Fabel
