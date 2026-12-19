@@ -37,7 +37,8 @@ allerede har.**
 > med kobling mellom timer og ny dokumentflyt/godkjenning»*
 
 **Status:** venter på Kenneth. Ikke prioritert, ikke bestilt. Ingen løsning er foreslått. Posten gjelder flytting av
-et dokument fra én flyt til en annen (punkt 1–6), og peker til den parkerte tilgangsspecen (punkt 7). Godkjenning
+et dokument fra én flyt til en annen (punkt 1–6), hvem som kan opprette (punkt 7), og peker til den parkerte
+tilgangsspecen (punkt 8). Godkjenning
 bygges uavhengig av denne gjennomgangen.
 
 **Slik er det i koden**, målt på develop `854af3d6`. Det er også ført i
@@ -75,7 +76,19 @@ Flyten byttes ved videresending: `endreStatus` med `nyStatus = "forwarded"` og `
 6. **«Har ballen» måles to måter.** Skjermen avgjør etter leddet på `aktivPosisjon` (`harBallenPosisjon`,
    `packages/shared/src/utils/flytPosisjon.ts`). Serverens flyttesjekk (`kanByttFlyt`) bruker fortsatt den gamle
    mottakeren (`recipientUserId`, `recipientGroupId`).
-7. **Tilgang i dokumentflyt:** den parkerte [dokumenttilgang-flyt-spec.md](dokumenttilgang-flyt-spec.md) (⏸ 2026-12-19:
+7. **Hvem kan opprette** (develop `0df01676`). Kenneth 2026-12-19, ordrett: *«jeg kom på nå at flytboksen lengst til
+   venstre har rettighet å opprette -> ikke registrator -> kan du sjekke i koden om min nye påstand er riktig»* · om
+   funnet: *«Ja, ta det med»*.
+   - Koden krever at brukeren står i en boks med rollen «registrator» i flyten, som person, faggruppe eller gruppe.
+     Det avgjøres av `hentBrukersOpprettFlytMedlemskap` (`tilgangskontroll.ts`, filter `rolle: "registrator"`), som
+     brukes av `oppgave.opprett` og `sjekkliste.opprett`. Plassen i flyten betyr ingenting.
+   - Admin har ingen vei utenom (Kenneth-vedtak 2026-07-24, kommentar i `oppgave.opprett`). HMS er unntatt, fordi
+     serveren binder HMS-flyten selv.
+   - En flyt uten en boks med rollen «registrator» kan derfor ingen opprette dokumenter i. På lokaltest gjelder det
+     «HE -> Elektro» i Røstbakken (1. bestiller, 2. utfører, 3. godkjenner), som er den eneste slike flyten utenom
+     HMS-flytene (målt av orkestrator 2026-12-19). ❓ Ikke prøvd i UI.
+   - Kenneths påstand om at boksen lengst til venstre oppretter, stemmer ikke med koden.
+8. **Tilgang i dokumentflyt:** den parkerte [dokumenttilgang-flyt-spec.md](dokumenttilgang-flyt-spec.md) (⏸ 2026-12-19:
    lesing bare via flyten, med måle-SQL) hører til denne gjennomgangen.
 
 **Kenneth trodde** at flyttingen var knyttet til én plass i flyten.
@@ -114,8 +127,9 @@ Skjermbildet viser faggruppen Elektro i flytoppsettet:
 
 **Forventningen satt ved siden av koden i dag:**
 
-| Tema | Kenneth forventer | Koden i dag (punkt 1–6 over) |
+| Tema | Kenneth forventer | Koden i dag (punkt 1–7 over) |
 |---|---|---|
+| Hvem kan opprette | Boksen lengst til venstre | Punkt 7: boksen med rollen «registrator», uansett plass. Admin har ingen vei utenom |
 | Handlinger pr. boks | Registrator: oppretter og sender videre. Utfører: registrerer, sender tilbake til registrator eller videre til godkjenner. Godkjenner: kommenterer, sender tilbake, godkjenner, avviser eller lukker | ❓ Ikke målt pr. boks ennå. Måles i gjennomgangen |
 | Flytting til annen flyt | Menneskene i boksen kan sende til en annen flyt de er medlem av, også i en annen faggruppe. Prosjekt- og firmaadmin kan det også | Punkt 1, 3 og 4: «Opprett oppgaver/sjekklister», admin og ballholder kan flytte. Lista viser flyter der personen står i en hvilken som helst boks. Serveren sjekker verken mal eller prosjekt for mål-flyten |
 | Hvor dokumentet lander | Ikke sagt | Punkt 5: hos utføreren som er hovedansvarlig i ny flyt |
