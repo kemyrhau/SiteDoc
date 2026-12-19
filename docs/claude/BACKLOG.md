@@ -28,6 +28,47 @@ Legenda: 🔴 ikke startet · 🟡 delvis · ⏸️ parkert · ❓ trenger avkla
 måle den mot kode først.** ⚠️ **Det gjelder også — særlig — når posten støtter konklusjonen du
 allerede har.**
 
+## ❓ DOKUMENTFLYT — GJENNOMGANG: KODE MOT KENNETHS OPPFATNING OG FLYTSKJEMA (Kenneth 2026-12-19, venter på Kenneth)
+
+> **Kenneth 2026-12-19, ordrett:** *«Hvis dette stemmmer-> før i backlogg en ny gjennomgang av flyt. Dette avviker med
+> min oppfatning og det flytskjema jeg laget en gang»*
+
+**Status:** venter på Kenneth. Ikke prioritert, ikke bestilt. Ingen løsning er foreslått.
+
+**Det som «stemmer»** er målt i kode på develop `854af3d6` (også ført i
+[dokumenttilgang-flyt-spec.md](dokumenttilgang-flyt-spec.md) § 1, § 2 og § 3.4):
+1. **Flytting mellom flyter.** Flyten byttes ved videresending (`endreStatus`, `nyStatus = "forwarded"` med
+   `dokumentflytId`, i `oppgave.ts` og `sjekkliste.ts`).
+   - `kanByttFlyt` (`apps/api/src/trpc/tilgangskontroll.ts`) svarer ja for:
+     - SiteDoc-admin.
+     - Prosjektadmin.
+     - Alle med gruppetillatelsen `create_tasks` eller `create_checklists` (`erRegistrator`). Det er en
+       gruppetillatelse, ikke flytrollen «registrator». Firmaadmin med medlemsrad får alle tillatelser.
+     - Den som har ballen og har en boks i en annen flyt.
+   - Mål-flytene er flytene som bruker malen og der brukeren har en boks (`finnBrukersBoks`).
+   - `Dokumentflyt.bundet` stenger byttet for alle.
+   - Kenneth trodde flyttingen var knyttet til én plass i flyten.
+2. **Redigering.** `utledDokumentRettighet` (`packages/shared/src/utils/flytRolle.ts`) avgjør:
+   - Flytmedlemskap gir lesing.
+   - Bare den som har ballen redigerer, etter flytleddets `kanRedigere` og gruppens `checklist_edit` eller
+     `task_edit`.
+   - En kladd krever gruppetillatelsen.
+   - Admin redigerer alltid.
+3. **Lesing uten flytmedlemskap** gjennom domene på brukergruppe og egen faggruppe som bestiller eller utfører.
+   - Dette rettes allerede av [dokumenttilgang-flyt-spec.md](dokumenttilgang-flyt-spec.md) (🟡 vedtatt 2026-12-19,
+     ikke bygget).
+   - Det hører ikke med i denne gjennomgangen.
+
+**Kenneths tidligere skjema og matrise:**
+- [dokumentflyt.md](dokumentflyt.md) § «Rollematrisen — enkelt forklart (Kenneth 2026-07-21)» og § «Rollesemantikk —
+  Kenneth 2026-07-21». Matrisen sier hvem som eier hvilken del av dokumentet, og at alle i flyten leser alt.
+- [delplaner/registrator-rolleforveksling.md](delplaner/registrator-rolleforveksling.md). Den er bygget på den
+  matrisen. Fase A+B er merget (`8a1de1a9`), og én rest står åpen (`rejected → sent`).
+- `docs/APPFARM-SPESIFIKASJON.md` § 2.7.1 har et «Flytskjema». Det viser bare statusovergangene, ikke hvem som flytter
+  eller redigerer.
+- ❓ **Om noen av disse er «det flytskjema jeg laget en gang», er ikke avklart.** Et eget flytskjema (bilde eller fil)
+  er ikke funnet i repoet. Kenneth peker ut skjemaet når gjennomgangen tas.
+
 ## 🟢 PROADM — IMPORT AV PROSJEKTER OG UNDERPROSJEKTER (Kenneth 2026-12-10, ikke bestilt)
 
 > **Kenneth 2026-12-10, ordrett:** *«Spørs om det kunne vært en ide å benytte proadm prosjektnummer og prosjektnavn i import av endringer, jeg mistenker dette kan bli en del av api vi må tilrettelegge»* · *«Kanskje vi må lage en tabell som benyttes dersom et firma benytter proadm, slik at vi lager et valg i firmainstillinger?»* · *«Kunden vil aldri benytte SD- nummeret- det er et nummer i db for sitedoc. Kunden kommer til å opprette sitt prosjektnavn basert på nummer og navn i proadm.»* · på spørsmålet om å bestille og legge i BACKLOG: *«Ja til begge»*.
