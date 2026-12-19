@@ -1,7 +1,7 @@
 # Godkjenning — dokumenttype koblet til underprosjekt i timer (spec)
 
 > 🟡 **Spec, vedtatt 2026-12-19, ikke bygget.** Fabel. Målt mot develop @ `5bb978d9` (lest, ikke kjørt).
-> Utredningen fra 2026-12-02 er rettet inn i denne fila. Kenneths svar på S1, S2 og B4 (2026-12-19) står i § 9.
+> Utredningen fra 2026-12-02 er rettet inn i denne fila. Kenneths svar på S1, S2, B4 og flytting (2026-12-19) står i § 9.
 
 > **Kenneth 2026-12-19, ordrett:**
 > - *«jeg vil nå lage en kobling mellom dokumentflyt og underprosjekt. jeg ønsker en dokumentflyt, som kan bli koblet
@@ -24,6 +24,7 @@
 >   tilgang, enest måten er dersom admin flytter et dokument til ny flyt. Hms er ikke medtatt i min konklusjon, den
 >   fungerer slik den er nå.»*
 > - *«S2 fabels anbefaling»* · *«B4 fabels anbefaling»*
+> - Flytting av en sak til en annen flyt, senere samme dag: *«som i dag»*.
 >
 > Kenneth 2026-12-02 (utredningen): *«Godkjenning skal ikke blandes direkte sammen med andre oppgaver. Godkjenning
 > skal ha oppgavens egenskaper.»* Hele teksten står i `relay/inbox-fabel.md`, posten 2026-12-02.
@@ -68,8 +69,7 @@
   `valideerSubdomainKombinasjon`). Flytmotor, web, mobil og PDF gjenbrukes uendret.
 - `LOVLIG_SUBDOMAIN` (`mal.ts`) får `godkjenning: []`. Typen under saken ligger i sakstabellen, ikke i `subdomain`.
 - **En ny sak kan ikke opprettes uten flyt.**
-- **Bare admin flytter saken til en annen flyt** (§ 3.4). Godkjenningsflyter merkes derfor ikke `bundet`, fordi
-  `bundet` stenger flyttingen for alle, også admin.
+- **Flytting til en annen flyt er som i dag** (§ 3.4).
 
 ### 2.2 Sakstabellen — `model Godkjenning` gjenbrukes
 
@@ -132,21 +132,20 @@ likt. Denne seksjonen sier bare hvordan regelen slår ut for en godkjenningssak,
 | Hvem | Leser saken | Gren i dag (`avgjorDokumentTilgang` / `byggTilgangsFilter`) |
 |---|---|---|
 | Medlem av sakens flyt: som person, gjennom en faggruppe som er medlem av flyten, eller gjennom en gruppe som er medlem av flyten | **Ja** | «flyt-medlemskap». `hentFlytIderForMedlem` (`tilgangskontroll.ts`) slår opp alle tre bindingene (`projectMemberId`, `faggruppeId`, `groupId` på `DokumentflytMedlem`) |
-| Prosjektadmin | **Ja, når firmaets innstilling er på** | «prosjektadmin» (`adminSerAlleDokumenter`, dokumenttilgang-flyt-spec.md § 4) |
-| Firmaadmin i prosjektets eierfirma | **Ja, når firmaets innstilling er på** | «firmaadmin» (deltakerfirma gir det ikke, Kenneth 2026-11-25) |
+| Prosjektadmin | **Ja, når firmaets innstilling er på** (standard av) | «prosjektadmin» (`adminSerAlleDokumenter`, dokumenttilgang-flyt-spec.md § 4) |
+| Firmaadmin i prosjektets eierfirma | **Ja, når firmaets innstilling er på** (standard av) | «firmaadmin» (deltakerfirma gir det ikke, Kenneth 2026-11-25) |
 | SiteDoc-admin | Ja | «admin» |
-| Oppretter eller mottaker av en sak **uten** flyt | Ja | «innsender-mottaker». Gjelder kladder og saker som er gjort om fra Kontraktssak (§ 6.3) |
+| Bestiller eller mottaker | Ja, så lenge de står i flyten, eller saken ikke har flyt | «innsender-mottaker» (B4, uendret). En ny sak står i flyten fra den opprettes |
 | Medlem av sakens bestiller- eller utførerfaggruppe, når faggruppen ikke er med i flyten | **Nei** | «faggruppe-direkte» gir ikke godkjenningssaker |
 | Medlem av en gruppe med fagområder (`group.domains`), når gruppen ikke er med i flyten | **Nei** | «gruppe-tverrgaende» og «gruppe-faggruppe» (malens `domain` uten flytmedlemskap) gir ikke godkjenningssaker |
-| Firmaansvarlig | **Nei** | «firmaansvarlig-part» og «firmaansvarlig-transfer» gir ikke godkjenningssaker |
+| Firmaansvarlig | Ja, som i dag | «firmaansvarlig-part» og «firmaansvarlig-transfer», uendret (Kenneth: *«ok la stå»*) |
 | Arbeider som fører timer på underprosjektet | **Nei** | Ingen gren. Ser bare underprosjektet (§ 3.2) |
 
-**Det som stenges, er grenene som gir tilgang uten flytmedlemskap:** faggruppe-direkte, gruppe-domene og
-firmaansvarlig. En faggruppe eller gruppe som er medlem av flyten, gir tilgang som før. Det er den felles regelen, ikke
+**Det som stenges, er grenene som gir tilgang uten flytmedlemskap:** faggruppe-direkte og gruppe-domene. En faggruppe eller gruppe som er medlem av flyten, gir tilgang som før. Det er den felles regelen, ikke
 en egen regel for godkjenningssaker.
 
-**Funksjonsendring (Kenneth ja, S1):** i dag ser faggruppe-medlemmer og firmaansvarlige en GM-sak eller Kontraktssak
-uten å være i flyten. Etter endringen ser de den bare hvis de er i flyten.
+**Funksjonsendring (Kenneth ja, S1):** i dag ser faggruppe-medlemmer og grupper med domenet «bygg» en GM-sak eller
+Kontraktssak uten å være i flyten. Etter endringen ser de den bare hvis de er i flyten.
 
 **HMS er utenfor** og uendret (Kenneth: *«Hms er ikke medtatt i min konklusjon»*).
 
@@ -175,11 +174,14 @@ Isolasjonen ligger i serveren, ikke i at siden er skjult. Samme mønster som pri
   - De felles radene i dokumenttilgang-flyt-spec.md § 7 kjøres også med en godkjenningsmal.
   - Arbeider på underprosjektet, som ikke står i flyten, får `FORBIDDEN` på saken.
 
-### 3.4 Ingen lekkasje mellom flyter
+### 3.4 Flytting mellom flyter — som i dag
 
-- **Regelen og flyttingen** står i [dokumenttilgang-flyt-spec.md](dokumenttilgang-flyt-spec.md) § 1 og § 3.4.
-  Bare admin flytter et dokument til en annen flyt, og videresending kan ikke bytte flyt.
-- **Særegent for godkjenningssaker:** de flyttes bare til en flyt som tar godkjenningsmaler.
+- **Som for oppgaver og sjekklister i dag** (Kenneth 2026-12-19: *«som i dag»*). Hvem som kan bytte flyt, og
+  hvordan, står i [dokumenttilgang-flyt-spec.md](dokumenttilgang-flyt-spec.md) § 3.4. Ingen egen handling for
+  godkjenningssaker.
+- **Mål-flytene** er flytene som bruker sakens mal. En godkjenningssak kan derfor bare byttes til en flyt som tar
+  godkjenningsmalen.
+- **Tilgangen følger flyten** saken står i.
 
 ## 4. Statuser og forløp
 
@@ -324,7 +326,7 @@ som ga tilgangen). Listen legges fram for Kenneth før migreringen kjøres. Anta
 
 | # | Leveranse | Innhold | Størrelse |
 |---|---|---|---|
-| **1** | **Dokumenttypen** (web + API), etter leveranse 1 i dokumenttilgang-flyt-spec.md | `category`/`domain` «godkjenning», sakstabell og migrering steg 1 (§ 6.1). Tilgangstestene kjøres med godkjenningsmal (§ 3.3). Modulen seeder GM-malen som godkjenningsmal med flyt. Flytting til annen flyt bare for admin (§ 3.4). Eksisterende saker gjøres om (§ 6.3). Egen side «Godkjenning», ute av Oppgaver | L |
+| **1** | **Dokumenttypen** (web + API), etter leveranse 1 i dokumenttilgang-flyt-spec.md | `category`/`domain` «godkjenning», sakstabell og migrering steg 1 (§ 6.1). Tilgangstestene kjøres med godkjenningsmal (§ 3.3). Modulen seeder GM-malen som godkjenningsmal med flyt. Eksisterende saker gjøres om (§ 6.3). Egen side «Godkjenning», ute av Oppgaver | L |
 | **2** | **Underprosjekt fra saken + merket på web** | Knappen og dialogen (§ 5.1), `kode`, `kilde = "sitedoc_godkjenning"`, merket i alle timer-visninger på web (§ 5.2), manuell stenging for registrator, prosjektadmin og firmaadmin (§ 4) | M |
 | **3** | **Mobil** | Merket og `kode` i velgeren og visningene, offline (§ 5.3). Saken på telefonen via dagens oppgaveskjerm, med filteret fra leveranse 1 | M |
 | **4** | **Utfall** | «Godkjent» / «Delvis godkjent» / «Avvist» som handling, «Midlertidig godkjent» som status (§ 4), utfallskolonnen, «Hos byggherre», `kostnadSnapshot` ved sending | S–M |
@@ -347,6 +349,9 @@ ProAdm bygges senere (§ 7). Det eneste som bygges for det nå, er `underprosjek
 - **S2 — hvem stenger timeføringen:** registrator, prosjektadmin og firmaadmin (§ 4). Kenneth: *«S2 fabels
   anbefaling»*.
 - **B4 — «midlertidig godkjent»:** egen status, i leveranse 4 (§ 4). Kenneth: *«B4 fabels anbefaling»*.
+- **Flytting til en annen flyt:** som i dag (§ 3.4). Kenneth: *«som i dag»*. Funnet fra 2026-12-19 om at
+  `kanByttFlyt` lar flere enn admin bytte flyt, er dermed ikke et avvik.
+- **Firmaansvarlig:** leser som i dag (§ 3.1). Kenneth: *«ok la stå»*.
 - **Gruppe i flyten:** en gruppe som er medlem av flyten, gir tilgang (§ 3.1). Kenneth: *«hvis en gruppe er gitt
   tilgang i en dokumentflyt skal denne selvsagt også ha tilgang.»*
 

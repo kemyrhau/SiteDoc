@@ -1,7 +1,7 @@
 # Dokumenttilgang bare via flyt (spec)
 
-> 🟡 **Spec, vedtatt 2026-12-19, ikke bygget.** Fabel. Målt mot develop @ `59cb2538` (lest, ikke kjørt).
-> Gjelder oppgaver, sjekklister og godkjenningssaker. HMS er uendret. Åpne spørsmål står i § 9.
+> 🟡 **Spec, vedtatt 2026-12-19, ikke bygget.** Fabel. Målt mot develop @ `c2de4df9` (lest, ikke kjørt).
+> Gjelder oppgaver, sjekklister og godkjenningssaker. HMS er uendret. Alle spørsmål er besvart (§ 9).
 > **Eneste kilde** for hvem som leser et dokument i en flyt. [godkjenning-modul-utredning.md](godkjenning-modul-utredning.md)
 > § 3 bygger på denne regelen og legger bare til det som gjelder godkjenningssaker.
 
@@ -14,33 +14,54 @@
 > Samme dag: *«ingen flyter skal lekke tilgang, enest måten er dersom admin flytter et dokument til ny flyt. Hms er ikke
 > medtatt i min konklusjon, den fungerer slik den er nå.»* · *«hvis en gruppe er gitt tilgang i en dokumentflyt skal
 > denne selvsagt også ha tilgang.»*
+>
+> **Svarene på spørsmålene, samme dag:**
+> - Domener: *«Domenet bygg skal ikke gi tilgang på noe, kun hvis bygg er registrert i en dokumentflyt»* · *«det samme
+>   gjelder domenet kvalitet»* · *«lukk til flyten, med unntak av adminiatrator (firma/prosjekt)»*
+> - Faggruppe: *«Faggruppe -> alt ok. Men faggruppe alene skal ikke gi tilgang til dokumentflyt. Det er det selve
+>   dokumentflytens medlemsskap som git tilgang»*
+> - Firmaansvarlig: *«ok la stå»*
+> - Firmainnstillingen: *«av, da kan firmaet overstyre selv ved behov»*
+> - Flytting av et dokument til en annen flyt: *«som i dag»*
+> - *«Dagens kode bestemmer hva vi kan gjøre nå. Kun endringer vi diskuterer her skal utføres. Ikke tilføy betingelser
+>   vi ikke har drøftet»*
 
 **Kort fortalt:**
 - **Et dokument i en flyt leses bare av dem som står i flyten:** som person, gjennom en faggruppe eller gjennom en
-  gruppe.
-- **Unntaket er prosjektadmin og firmaadmin.** Firmaet velger selv i en innstilling om de ser alt uten å stå i flyten.
-- **Disse gir ikke lenger lesing:** domenet «Bygg» på en brukergruppe, faggruppe-tilgang utenfor flyten og
-  firmaansvarlig.
-- **Den som mister lesing, mister også skriving.** Den samme gaten avgjør begge deler.
-- **HMS er uendret.**
-- **Bare admin flytter et dokument til en annen flyt.** Da følger tilgangen den nye flyten.
+  gruppe som står i flyten.
+- **Unntaket er prosjektadmin og firmaadmin.** Firmaet velger i en innstilling om de ser alt uten å stå i flyten.
+  Innstillingen er av til firmaet slår den på.
+- **Gir ikke lenger lesing alene:** domenene «Bygg» og «Kvalitet» på en brukergruppe, og at egen faggruppe er
+  bestiller eller utfører på dokumentet.
+- **Uendret:** firmaansvarlig, bestiller og mottaker, redigering, flytting mellom flyter og HMS.
 - **Før utrulling** måler Kenneth hvem som mister hva (SQL i § 6).
 
 ---
 
 ## 1. Regelen
 
-| Dokument | Hvem leser (og skriver, etter posisjonen i flyten) |
+| Dokument | Hvem leser |
 |---|---|
-| **I en flyt** (domene «bygg», «godkjenning», og «kvalitet» etter spørsmål K1) | Medlemmer av flyten, aktive (`periodeSlutt = null`): person, faggruppe eller gruppe som står i flyten. Prosjektadmin og firmaadmin i eierfirmaet hvis firmainnstillingen er på (§ 4). SiteDoc-admin |
-| **Uten flyt** (ikke sendt ennå) | Bestiller og mottaker. Prosjektadmin og firmaadmin etter innstillingen. Spørsmål K4 avgjør om andre også ser det |
+| **I en flyt** (domene «bygg», «kvalitet» og «godkjenning») | Aktive medlemmer av flyten (`periodeSlutt = null`): person, faggruppe eller gruppe som står i flyten. Bestiller og mottaker så lenge de står i flyten (B4, 2026-11-05, uendret). Firmaansvarlig som i dag. Prosjektadmin og firmaadmin i eierfirmaet når innstillingen er på (§ 4). SiteDoc-admin |
 | **HMS** (`domain = "hms"`) | Uendret: dagens regler (H3, `hms-domenemodell.md` § HMS-flyt) |
 
-**Bestiller og mottaker av et dokument i en flyt** leser det bare så lenge de står i flyten. Det er regelen fra
-2026-11-05 (B4), og den er uendret.
+**Dokumenter uten flyt** får ingen egen regel. Fakta:
+- Nye oppgaver og sjekklister kan ikke opprettes uten flyt. `oppgave.opprett` og `sjekkliste.opprett` avviser med
+  «Dokumentflyt er påkrevd …» og lagrer `dokumentflytId` ved opprettelsen. Også en kladd står derfor i en flyt.
+- Unntaket er HMS i gamle prosjekter uten HMS-flyt.
+- En flyt med dokumenter kan ikke slettes (`dokumentflyt.slett` teller dokumentene først).
+- Flytløse dokumenter finnes derfor bare som gamle data. På lokaltest er det én oppgave fra 24.07 og én HMS-kladd
+  (målt av orkestrator 2026-12-19).
+- Grenene i § 2 gjelder dem på samme måte som andre dokumenter.
 
-**Posisjonen i flyten avgjør fortsatt handlingene** (`harBallenPosisjon`, `retningsrettigheter`). Denne regelen avgjør bare om
-dokumentet er synlig og om dokumentets mutasjoner slipper gjennom.
+**Redigering er uendret.** `utledDokumentRettighet` (`packages/shared/src/utils/flytRolle.ts`) avgjør som i dag:
+- Prosjektadmin og SiteDoc-admin: admin.
+- Avsluttet status (`TERMINALE_DOKUMENTSTATUSER`): leser.
+- Kladd: gruppetillatelsen `checklist_edit` eller `task_edit`.
+- Ellers redigerer bare den som har ballen, etter flytleddets `kanRedigere` og samme gruppetillatelse.
+
+Flytmedlemskap gir lesing, ikke redigering. Posisjonen i flyten avgjør handlingene som før (`harBallenPosisjon`,
+`retningsrettigheter`).
 
 ## 2. I dag — grenene og hva som endres
 
@@ -51,25 +72,27 @@ Grenene står i fast rekkefølge i `avgjorDokumentTilgang` (`packages/shared/src
 |---|---|---|
 | «admin» (sitedoc_admin) | Ser alt | Uendret |
 | «prosjektadmin» | Ser alt unntatt privat HMS | Bare når firmainnstillingen er på |
-| «firmaadmin» (eierfirmaet) | Ser alt unntatt privat HMS | Bare når firmainnstillingen er på |
-| «firmaansvarlig-part» / «-transfer» | Dokumenter der en kollega i firmaet er bestiller, mottaker eller avsender | **Gir ikke lesing** (spørsmål K3) |
-| «innsender-mottaker» | Egen part, i flyten eller uten flyt | Uendret |
-| «faggruppe-direkte» | Egen faggruppe er bestiller eller utfører, også utenfor flyten | **Gir ikke lesing** |
-| «gruppe-tverrgaende» | Gruppe med domenet ser hele domenet | **Gir ikke lesing** |
-| «gruppe-faggruppe» | Gruppe med domenet og faggrupper ser domenet for de faggruppene | **Gir ikke lesing**. Faggrupper kan uansett ikke settes på en gruppe i UI (`gruppe.oppdaterFaggrupper` har ingen kaller i web) |
+| «firmaadmin» (eierfirmaet) | Ser alt unntatt privat HMS, også uten medlemsrad | Bare når firmainnstillingen er på |
+| «firmaansvarlig-part» / «-transfer» | Dokumenter der en kollega i firmaet er bestiller, mottaker eller avsender | Uendret |
+| «innsender-mottaker» | Egen part, i flyten eller uten flyt (B4) | Uendret |
+| «faggruppe-direkte» | Egen faggruppe er bestiller eller utfører, også utenfor flyten | **Gir ikke lesing.** Faggruppen gir lesing når den står i flyten |
+| «gruppe-tverrgaende» | Gruppe med domenet ser hele domenet | **Gir ikke lesing** for «bygg» og «kvalitet» |
+| «gruppe-faggruppe» | Gruppe med domenet og faggrupper ser domenet for de faggruppene | **Gir ikke lesing** for «bygg» og «kvalitet». Faggrupper kan uansett ikke settes på en gruppe i UI (`gruppe.oppdaterFaggrupper` har ingen kaller i web) |
 | «hms-apen», «hms-behandler» | HMS | Uendret |
-| «flyt-medlemskap» | Person, faggruppe eller gruppe i flyten (`hentFlytIderForMedlem`) | Uendret. Eneste vei for andre enn admin og part |
+| «flyt-medlemskap» | Person, faggruppe eller gruppe i flyten (`hentFlytIderForMedlem`) | Uendret |
 
-**Skriving følger med.** `verifiserDokumentTilgang` kalles av 23 steder i `apps/api/src/routes`, også av
-mutasjonene. Det flagget som en gang skilte lesing fra skriving (`tillatFlytMedlemskap`), finnes ikke lenger. Den
-som mister lesing, mister derfor også muligheten til å endre dokumentet.
+**Mutasjonene bruker samme lesesjekk.** `verifiserDokumentTilgang` kalles av 23 steder i `apps/api/src/routes`, også
+av mutasjonene (blant dem `oppdaterData`). Sjekken er uendret, men bygger på den strammere lesetilgangen. Den som ikke
+lenger leser et dokument, slipper derfor heller ikke gjennom mutasjonene.
 
-**De som merker det mest (i standardgruppene, `STANDARD_PROJECT_GROUPS` i `packages/shared/src/types/index.ts`):**
-- 5 av 6 standardgrupper har domenet «bygg».
+**De som merker det mest:**
+- 5 av 6 standardgrupper har domenet «bygg» (`STANDARD_PROJECT_GROUPS` i `packages/shared/src/types/index.ts`).
 - Medlemmer av **«Produksjonsregistrator»** (bare lesetillatelser) og **«Prosjektadministratorer»** ser i dag hele
   domenet. Etter endringen ser de bare flytene de står i.
 - Å være medlem av gruppa «Prosjektadministratorer» er ikke det samme som rollen prosjektadmin
   (`ProjectMember.role = "admin"`). Medlemmene får ikke admin-unntaket.
+- **Prosjektadmin og firmaadmin** som ikke står i flyten, mister lesing ved utrulling, fordi innstillingen er av til
+  firmaet slår den på.
 
 ## 3. Endringer i koden
 
@@ -78,8 +101,9 @@ som mister lesing, mister derfor også muligheten til å endre dokumentet.
 - **Ny fakta:** `adminSerAlt: boolean`, fra eierfirmaets innstilling (§ 4).
 - **Prosjektadmin og firmaadmin:** grenene fyrer bare når `adminSerAlt` er sann. Er den usann, vurderes adminen som et
   vanlig medlem.
-- **Firmaansvarlig, faggruppe-direkte og gruppe-domene:** grenene fyrer bare for HMS-dokumenter (`templateDomain ===
-  "hms"`). HMS-reglene blir dermed stående ordrett.
+- **Faggruppe-direkte og gruppe-domene:** grenene fyrer bare for HMS-dokumenter (`templateDomain === "hms"`).
+  HMS-reglene blir dermed stående ordrett.
+- **Firmaansvarlig, innsender-mottaker og flyt-medlemskap:** uendret.
 - **Matrisen** `packages/shared/src/utils/tilgangsmatrise.test.ts` har en frossen referanse som «endres aldri».
   - Den frosne referansen byttes ut med den vedtatte matrisen i samme commit. Det er et bevisst brudd på regelen om at
     referansen aldri endres, med denne fila som hjemmel.
@@ -89,9 +113,8 @@ som mister lesing, mister derfor også muligheten til å endre dokumentet.
 
 Lista gjør det samme som detaljen:
 - `erAdminGren` gjelder bare når `adminSerAlt` er sann.
-- Firmaansvarlig-grenene, faggruppe-grenen og gruppe-domene-grenene får `template: { domain: "hms" }` lagt til med
-  AND.
-- Flytgrenen og bestiller/mottaker-grenene er uendret.
+- Faggruppe-grenen og gruppe-domene-grenene får `template: { domain: "hms" }` lagt til med AND.
+- Firmaansvarlig-grenene, flytgrenen og bestiller/mottaker-grenene er uendret.
 - **Lesere av filteret:** `oppgave.ts`, `sjekkliste.ts`, `hms.ts` og `bilde.ts`. `hms.ts` legger i tillegg på
   `byggHmsSynlighetsFilter`, som er uendret.
 - Andre veier til dokumentinnhold, som PDF, søk og KPI-tellinger, må gå gjennom én av de to gatene. Om alle gjør det
@@ -109,26 +132,35 @@ Lista gjør det samme som detaljen:
   (kommentar i `apps/mobile/src/db/schema.ts`). Bytter man bruker på samme telefon, kan forrige brukers
   sjekklisteliste vises offline. Strengere tilgang gjør hullet viktigere. Meldt som oppfølger.
 
-### 3.4 Flytting mellom flyter
+### 3.4 Flytting mellom flyter — som i dag
 
-- **Bare prosjektadmin og firmaadmin** kan flytte et dokument til en annen flyt. Tilgangen følger den nye flyten og
-  forsvinner fra den gamle.
-- **I dag** byttes flyt ved videresending med rettigheten `kanByttFlyt` (`oppgave.ts`, `nyStatus = "forwarded"` med
-  `dokumentflytId`). En `bundet` flyt stenger byttet for alle.
-- **Etter:** videresending kan ikke bytte flyt. Flyttingen er en egen admin-handling, og `bundet` stenger den som før.
-- **Når innstillingen er av,** kan adminen bare flytte dokumenter hen selv ser.
+Kenneth 2026-12-19: *«som i dag»*. Ingen endring i koden:
+- **Flyten byttes ved videresending:** `endreStatus` med `nyStatus = "forwarded"` og `dokumentflytId`, i `oppgave.ts`
+  og `sjekkliste.ts`.
+- **Hvem kan bytte:** `kanByttFlyt` (`tilgangskontroll.ts`) svarer ja for:
+  - SiteDoc-admin.
+  - Prosjektadmin.
+  - «Registrator»: gruppetillatelsen `create_tasks` eller `create_checklists` (`erRegistrator`), ikke flytrollen
+    «registrator».
+  - Den som har ballen og har en boks i en annen flyt.
+  - Firmaadmin med medlemsrad får alle tillatelser og kan derfor bytte (målt av orkestrator 2026-12-19).
+- **Mål-flytene** er flytene som bruker malen og der brukeren har en boks (`finnBrukersBoks`, `oppgave.ts` og
+  `sjekkliste.ts`).
+- **`Dokumentflyt.bundet`** stenger byttet for alle.
+- **Tilgangen følger flyten dokumentet står i.** Etter et bytte leser medlemmene av den nye flyten. Medlemmene av den
+  gamle mister lesingen, med mindre de har en annen vei i § 1.
 
 ## 4. Firmainnstillingen
 
 | | |
 |---|---|
-| **Felt** | `OrganizationSetting.adminSerAlleDokumenter Boolean`. Standardverdien er spørsmål K2 |
+| **Felt** | `OrganizationSetting.adminSerAlleDokumenter Boolean @default(false)`. Kenneth 2026-12-19: *«av, da kan firmaet overstyre selv ved behov»* |
 | **Hvilket firma** | Prosjektets eierfirma (`Project.primaryOrganizationId`). Prosjekt uten firma får standardverdien |
 | **Hvor** | Firma → Innstillinger (`apps/web/src/app/dashbord/firma/innstillinger/page.tsx`), ny seksjon «Dokumenter i flyt» rett etter «Standard prosjekttilgang» (`firma.innstillinger.prosjektTilgangDefault`). Bare firmaadmin endrer |
 | **Valg** | To knapper: «Prosjektadmin og firmaadmin ser alle dokumenter» · «Bare de som står i flyten» |
 | **Hjelpetekst** | «Gjelder oppgaver, sjekklister og godkjenninger i alle firmaets prosjekter. HMS følger egne regler.» |
 | **På** | Prosjektadmin og firmaadmin ser alle dokumenter unntatt private HMS-saker, som i dag |
-| **Av** | Prosjektadmin og firmaadmin ser det et vanlig medlem ser: flytene de står i og egne dokumenter. Firmaadmin uten medlemsrad i prosjektet ser ingen dokumenter. Admin-arbeidet med oppsett, flyter, maler og medlemmer er uendret (`verifiserAdmin`) |
+| **Av (standard)** | Prosjektadmin og firmaadmin ser det et vanlig medlem ser: flytene de står i og egne dokumenter. Firmaadmin uten medlemsrad i prosjektet ser ingen dokumenter (grenen «ikke-medlem»). Admin-arbeidet med oppsett, flyter, maler og medlemmer er uendret (`verifiserAdmin`) |
 | **Godkjenning** | Følger samme innstilling (`godkjenning-modul-utredning.md` § 3.1) |
 
 ## 5. «Domener» på brukergruppe etterpå
@@ -140,22 +172,22 @@ returnerer `domener`, men ingen klient leser det feltet (søk i `apps/web` og `a
 | Domene | Etter |
 |---|---|
 | **HMS** | Uendret betydning |
-| **Bygg** | Gir ingen tilgang. Fjernes fra velgeren i Tilganger → Domener. Verdien blir stående i `project_groups.domains`, uten virkning (ingen datamigrering). Standardgruppene slutter å få «bygg» når seedingen ryddes i en senere release |
-| **Kvalitet** | Spørsmål K1 |
+| **Bygg** og **Kvalitet** | Gir ingen tilgang. En gruppe gir lesing bare når den står i flyten. Fjernes fra velgeren i Tilganger → Domener. Verdiene blir stående i `project_groups.domains`, uten virkning (ingen datamigrering). Standardgruppene slutter å få «bygg» når seedingen ryddes i en senere release |
 
-**Skjermen etterpå:** under Tilganger står bare «HMS» (og «Kvalitet» hvis K1 = som HMS). Står bare HMS igjen, blir
-raden en avkrysning «HMS-tilgang».
+**Skjermen etterpå:** under Tilganger → Domener står bare «HMS».
 
 ## 6. Måling før utrulling — kjøres av Kenneth
 
 **Hva målingen gjør:**
 - Den bare leser (`SELECT`). Kjør den først mot `sitedoc_test`, så mot `sitedoc`.
 - Svaret viser pr. prosjekt og gren hvor mange personer og dokumenter som mister lesing.
-- Raden «admin» gjelder bare hvis innstillingen settes av.
+- Raden «prosjektadmin» viser prosjektadmin som ikke står i flyten. De mister lesing fordi innstillingen er av til
+  firmaet slår den på.
+- Firmaansvarlig og bestiller/mottaker er tatt med som veier som består.
 
 **Hva den ikke tar med:**
 - Firmaadmin uten medlemsrad.
-- Firmaansvarlig gjennom sendinger (transfer). Bare bestiller og mottaker telles.
+- Firmaansvarlig gjennom sendinger (transfer). Bare bestiller og mottaker telles som kollega-vei.
 
 ```sql
 -- Hvem mister lesing når dokumenter i flyt bare leses via flyten.
@@ -198,26 +230,30 @@ gren AS (   -- grenene som stenges
      OR EXISTS (SELECT 1 FROM group_faggrupper gf WHERE gf.group_id = pg.id
                 AND gf.faggruppe_id IN (d.bestiller_faggruppe_id, d.utforer_faggruppe_id))
   UNION
-  SELECT pm.id, d.id, 'firmaansvarlig'
+  SELECT pm.id, d.id, 'prosjektadmin (innstillingen av)'
+  FROM pm JOIN dok d ON d.project_id = pm.project_id
+  WHERE pm.role = 'admin'
+),
+firmaansvarlig AS (   -- uendret vei, som gjør at lesingen består
+  SELECT pm.id AS pm_id, d.id AS dok_id
   FROM pm JOIN dok d ON d.project_id = pm.project_id
   JOIN organization_members om  ON om.user_id = pm.user_id AND om.status = 'aktiv'
   JOIN organization_members kol ON kol.organization_id = om.organization_id AND kol.status = 'aktiv'
    AND kol.user_id IN (d.bestiller_user_id, d.recipient_user_id)
   WHERE pm.er_firmaansvarlig
-  UNION
-  SELECT pm.id, d.id, 'admin (bare hvis innstillingen er av)'
-  FROM pm JOIN dok d ON d.project_id = pm.project_id
-  WHERE pm.role = 'admin'
 ),
 mister AS (   -- treff i en stengt gren, og ingen vei som består
   SELECT g.gren, pm.project_id, pm.user_id, d.id AS dok_id, d.type, (d.dokumentflyt_id IS NOT NULL) AS i_flyt
   FROM gren g JOIN pm ON pm.id = g.pm_id JOIN dok d ON d.id = g.dok_id
-  WHERE (g.gren LIKE 'admin%' OR pm.role <> 'admin')
+  WHERE (g.gren LIKE 'prosjektadmin%' OR pm.role <> 'admin')
     AND NOT EXISTS (SELECT 1 FROM pm_flyt pf WHERE pf.pm_id = pm.id AND pf.dokumentflyt_id = d.dokumentflyt_id)
-    AND NOT (pm.user_id IN (d.bestiller_user_id, d.recipient_user_id))
+    AND NOT EXISTS (SELECT 1 FROM firmaansvarlig fa WHERE fa.pm_id = pm.id AND fa.dok_id = d.id)
+    -- bestiller og mottaker uten flyt leser fortsatt (B4); i flyt dekkes de av pm_flyt
+    AND NOT COALESCE(d.dokumentflyt_id IS NULL
+                     AND pm.user_id IN (d.bestiller_user_id, d.recipient_user_id), false)
 )
 SELECT p.name AS prosjekt, m.gren,
-       CASE WHEN m.i_flyt THEN 'i flyt' ELSE 'uten flyt (K4)' END AS dokument,
+       CASE WHEN m.i_flyt THEN 'i flyt' ELSE 'uten flyt (gamle data)' END AS dokument,
        count(DISTINCT m.user_id) AS personer, count(DISTINCT m.dok_id) AS dokumenter
 FROM mister m JOIN projects p ON p.id = m.project_id
 GROUP BY p.name, m.gren, dokument
@@ -228,8 +264,8 @@ ORDER BY p.name, m.gren, dokument;
 ```
 
 **Slik leses svaret:** én rad pr. prosjekt, gren og dokument-art.
-- «i flyt» betyr at dokumentet er sendt og ligger i en flyt.
-- «uten flyt» betyr kladd. Den gjelder bare hvis K4 = bare part.
+- «i flyt» betyr at dokumentet ligger i en flyt.
+- «uten flyt (gamle data)» er dokumenter fra før flyt ble påkrevd (§ 1).
 - En person kan stå i flere grener for samme dokument.
 
 ## 7. Tester som feiler ved lekkasje
@@ -239,15 +275,17 @@ Nye rader i `tilgangsmatrise.test.ts` (detaljen) og en paritetstest som kjører 
 
 | Tilfelle | Forventet |
 |---|---|
-| Dokument flyttet fra flyt A til flyt B | Medlem bare i A: nei. Medlem bare i B: ja. Bestiller som ikke er med i B: nei |
+| Dokument byttet fra flyt A til flyt B | Medlem bare i A: nei. Medlem bare i B: ja. Bestiller som ikke er med i B: nei (B4) |
 | Gruppe står i flyten | Gruppens medlem: ja |
 | Faggruppe står i flyten | Faggruppens medlem: ja |
-| Gruppe med domenet «bygg», ikke i flyten | Nei, i lista og i detaljen |
+| Gruppe med domenet «bygg» eller «kvalitet», ikke i flyten | Nei, i lista og i detaljen |
 | Bestiller- eller utførerfaggruppe, ikke i flyten | Nei |
-| Firmaansvarlig, kollega er bestiller, ikke i flyten | Nei (hvis K3 = ja) |
+| Firmaansvarlig, kollega er bestiller, ikke i flyten | Ja, uendret |
 | Prosjektadmin og firmaadmin, innstillingen på | Ja |
 | Prosjektadmin og firmaadmin, innstillingen av, ikke i flyten | Nei |
+| Firma uten lagret innstilling | Som av |
 | Mutasjon fra faggruppe-medlem utenfor flyten | `FORBIDDEN` |
+| Redigering: dagens tester for `utledDokumentRettighet` | Uendret, som regresjon |
 | HMS: alle dagens rader | Uendret, som regresjon |
 
 ## 8. Leveranser
@@ -255,39 +293,19 @@ Nye rader i `tilgangsmatrise.test.ts` (detaljen) og en paritetstest som kjører 
 | # | Leveranse | Innhold | Størrelse |
 |---|---|---|---|
 | **0** | **Måling** | Kenneth kjører SQL-en i § 6 på test og prod. Listen legges fram før koden merges | S |
-| **1** | **Tilgang bare via flyt** | § 3.1–3.4, firmainnstillingen med migrering (ny kolonne med standardverdi) og UI (§ 4), velgeren for domener (§ 5), testene (§ 7). Én leveranse: gaten og innstillingen må komme samtidig, ellers mister admin tilgang i mellomtiden | M–L |
+| **1** | **Tilgang bare via flyt** | § 3.1–3.3, firmainnstillingen med migrering (ny kolonne, standard av) og UI (§ 4), velgeren for domener (§ 5), testene (§ 7). Én leveranse: gaten og innstillingen kommer samtidig, så et firma kan slå på innstillingen samme dag | M–L |
 | 2 | Opprydding | Standardgruppene seedes uten «bygg». `sjekkliste_local.userId` (§ 3.3) bestilles for seg | S |
 
 **Rekkefølgen mot Godkjenning:**
 - Leveranse 1 her kommer før leveranse 1 i [godkjenning-modul-utredning.md](godkjenning-modul-utredning.md).
 - Da trenger godkjenningssaken ingen egen sperre: regelen gjelder alle dokumenter i flyt.
 
-## 9. Spørsmål til Kenneth
+## 9. Spørsmål og svar
 
-**K1 — Domenet «Kvalitet»: som Bygg eller som HMS?**
-- *Skjermen i dag:* en gruppe med «Kvalitet» ser alle kvalitetsdokumenter i prosjektet, også i flyter den ikke står i.
-- *Ved som Bygg (anbefalt):* kvalitetsdokumenter leses bare via flyten. «Kvalitet» forsvinner fra velgeren.
-- *Ved som HMS:* «Kvalitet» gir fortsatt lesing på tvers av flyter og blir stående i velgeren.
-- *Anbefaling:* som Bygg. HMS har en egen personverngrunn. Kvalitetsdokumenter er vanlige sjekklister og oppgaver.
-
-**K2 — Standardverdien for firmainnstillingen: på eller av?**
-- *Skjermen i dag:* prosjektadmin og firmaadmin ser alt.
-- *Ved på (anbefalt):* ingen admin mister noe ved utrulling. Firmaet slår av selv.
-- *Ved av:* admin utenfor flyten mister lesing i alle firmaer ved utrulling, til firmaet slår på. Admin kan da bare
-  flytte dokumenter hen ser.
-- *Anbefaling:* på. Endringen for alle andre er stor nok uten at adminene mister oversikten samme dag.
-
-**K3 — Mister firmaansvarlig lesing av dokumenter i flyter hen ikke står i?**
-- *Skjermen i dag:* firmaansvarlig ser dokumenter der en kollega i firmaet er bestiller, mottaker eller avsender.
-- *Ved ja (anbefalt):* firmaansvarlig ser bare flytene hen står i.
-- *Ved nei:* grenen blir stående, og dokumenter leses utenfor flyten.
-- *Anbefaling:* ja. Kenneths ord *«Kun synlige navn/grupper i en flyt bør ha tilgang»* peker dit.
-
-**K4 — Dokumenter uten flyt (kladder): bare bestiller og mottaker, eller som i dag?**
-- *Skjermen i dag:* en kladd som ikke er sendt, ses av bestiller og mottaker, egen faggruppe, gruppa med domenet
-  «bygg» og firmaansvarlig.
-- *Ved bare part (anbefalt):* andres kladder er usynlige til de sendes. «Bygg» har da ingen virkning og kan fjernes
-  fra velgeren.
-- *Ved som i dag:* kladder ses bredt til de sendes. «Bygg» må bli stående i velgeren, og forklares som «gjelder bare
-  kladder».
-- *Anbefaling:* bare part. En kladd er ikke sendt til noen ennå.
+Alle er besvart av Kenneth 2026-12-19:
+- **K1 — domenet «Kvalitet»:** som «Bygg», gir ingen tilgang (§ 5). Kenneth: *«det samme gjelder domenet kvalitet»*.
+- **K2 — standardverdien for innstillingen:** av (§ 4). Kenneth: *«av, da kan firmaet overstyre selv ved behov»*.
+- **K3 — firmaansvarlig:** uendret (§ 2). Kenneth: *«ok la stå»*.
+- **K4 — kladder:** spørsmålet bygde på en feil premiss om at en kladd ikke har flyt. En kladd står i flyten fra den
+  opprettes (§ 1) og følger regelen som andre dokumenter. Ingen egen regel.
+- **Flytting mellom flyter:** som i dag (§ 3.4). Kenneth: *«som i dag»*.
