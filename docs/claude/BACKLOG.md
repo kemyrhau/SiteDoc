@@ -28,7 +28,7 @@ Legenda: 🔴 ikke startet · 🟡 delvis · ⏸️ parkert · ❓ trenger avkla
 måle den mot kode først.** ⚠️ **Det gjelder også — særlig — når posten støtter konklusjonen du
 allerede har.**
 
-## ❓ SJEKKLISTER OG OPPGAVER — FILTRERING PR. BYGGEPLASS, SÆRLIG PÅ MOBIL (Kenneth 2026-12-19, venter på Kenneth)
+## 🟡 SJEKKLISTER OG OPPGAVER — FILTRERING PR. BYGGEPLASS, SÆRLIG PÅ MOBIL (Kenneth 2026-12-19, vedtatt, ikke bestilt)
 
 > **Kenneth 2026-12-19, ordrett:** *«jeg har oppdaget at vi blander/i for liten grad klarer å isolere sjekklister og
 > oppgaver etter at de er laget. i mobilen fremstår de som blandet om hverandre i prosjektet. ikke isolert pr
@@ -36,7 +36,23 @@ allerede har.**
 > som en backloggoppgave»* · presisert: *«jeg trenger ikke isolering pr byggeplass -> jeg trenger filtrering pr
 > byggeplass»*
 
-**Status:** venter på Kenneth. Ikke prioritert, ikke bestilt. Ingen løsning er foreslått.
+**Status:** 🟡 vedtatt 2026-12-19, ikke bygget og ikke bestilt.
+
+**Vedtak (Kenneth 2026-12-19):** filtervalgene i sjekkliste- og oppgavelistene blir:
+- **«Alle byggeplasser»:** alle dokumentene, også de uten byggeplass.
+- **Hver byggeplass:** bare dokumentene på den byggeplassen.
+- **«Uten byggeplass»:** dokumentene som ikke har byggeplass.
+
+> Kenneth 2026-12-19, ordrett:
+> - Om «Alle byggeplasser» som filtervalg: *«dersom dette budrar til at jeg kan filtrere ut dokumenter fra kun en
+>   byggeplass, så er svaret ja»*
+> - Om dokumenter uten byggeplass: *«A (anbefalt):»*. A var: «Velger du en byggeplass, vises bare dokumentene på den.
+>   Dokumenter uten byggeplass får et eget filtervalg, «Uten byggeplass», og vises også under «Alle byggeplasser».»
+
+**Forhold til tidligere vedtak:**
+- Vedtaket erstatter ORDRE (22) 2026-11-15 sitt «ingen Hele prosjektet» for sjekkliste- og oppgavelistene.
+- N4 (2026-07-18: byggeplass er et valgfritt filter, ikke et hardt scope) blir dermed i hovedsak gjennomført.
+- Andre regler er ikke rettet i denne runden.
 
 **Grunnlag, målt på develop `8a058934`** (orkestrator målte; Fabel kontrollerte serverfilteret, innboksen, chippen
 og filterarket i koden):
@@ -74,9 +90,7 @@ og filterarket i koden):
   develop.
 - «Funn 4» under «🔴 CLAUDE.md-runden» lenger ned i fila er utdatert.
 
-**Åpne spørsmål til Kenneth** (stilles når posten tas):
-- Skal «Alle byggeplasser» tilbake som filtervalg? Det strider mot ORDRE (22).
-- Gjelder N4-vedtaket (byggeplass som valgfritt filter) fortsatt, eller er det erstattet av ORDRE (22)?
+**Spørsmålene fra 2026-12-19 er besvart** (vedtaket over).
 
 ## ❓ DOKUMENTFLYT — FLYTTING MELLOM FLYTER: KODE MOT KENNETHS OPPFATNING OG FLYTSKJEMA (Kenneth 2026-12-19, venter på Kenneth)
 
