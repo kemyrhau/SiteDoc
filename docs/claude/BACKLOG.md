@@ -28,6 +28,44 @@ Legenda: 🔴 ikke startet · 🟡 delvis · ⏸️ parkert · ❓ trenger avkla
 måle den mot kode først.** ⚠️ **Det gjelder også — særlig — når posten støtter konklusjonen du
 allerede har.**
 
+## ❓ DOKUMENTFLYT — FLYTTING MELLOM FLYTER: KODE MOT KENNETHS OPPFATNING OG FLYTSKJEMA (Kenneth 2026-12-19, venter på Kenneth)
+
+> **Kenneth 2026-12-19, ordrett:** *«Hvis dette stemmmer-> før i backlogg en ny gjennomgang av flyt. Dette avviker med
+> min oppfatning og det flytskjema jeg laget en gang»* · presisert: *«Hvem kan flytte … Hvor dokumentet kan flyttes …
+> -> min kommentar hvis dette stemmer, før i backlogg tilhører denne delen av din informasjon»*
+
+**Status:** venter på Kenneth. Ikke prioritert, ikke bestilt. Ingen løsning er foreslått. Posten gjelder bare
+flytting av et dokument fra én flyt til en annen. Lesing og redigering er ikke med.
+
+**Slik er det i koden**, målt på develop `854af3d6`. Det er også ført i
+[dokumenttilgang-flyt-spec.md](dokumenttilgang-flyt-spec.md) § 3.4.
+
+Flyten byttes ved videresending: `endreStatus` med `nyStatus = "forwarded"` og `dokumentflytId`, i `oppgave.ts` og
+`sjekkliste.ts`.
+
+1. **Hvem kan flytte.** `kanByttFlyt` (`apps/api/src/trpc/tilgangskontroll.ts`) svarer ja for:
+   - Den som har tillatelsen «Opprett oppgaver» eller «Opprett sjekklister» i en av brukergruppene sine
+     (`create_tasks`, `create_checklists`, feltet `erRegistrator`).
+   - SiteDoc-admin og prosjektadmin.
+   - Firmaadmin med medlemsrad i prosjektet. Firmaadmin får alle tillatelser.
+   - Den som har ballen og står i en annen flyt.
+   - Rollen i flyten («Registrator» og de andre) betyr ingenting for dette.
+2. **Hvor dokumentet kan flyttes.**
+   - Bare til flyter som bruker samme mal og der personen selv står (`finnBrukersBoks`, i `oppgave.ts` og
+     `sjekkliste.ts`).
+   - Er flyten bundet (`Dokumentflyt.bundet`), kan ingen flytte.
+
+**Kenneth trodde** at flyttingen var knyttet til én plass i flyten.
+
+**Kenneths tidligere skjema og matrise:**
+- [dokumentflyt.md](dokumentflyt.md) § «Rollematrisen — enkelt forklart (Kenneth 2026-07-21)» og § «Rollesemantikk —
+  Kenneth 2026-07-21». Ingen av dem nevner flytting mellom flyter.
+- [dokumentflyt.md](dokumentflyt.md) § Godkjenning sier om flytting bare at en godkjenning aldri kan flyttes til en
+  annen faggruppe eller til en sjekkliste- eller oppgaveflyt.
+- `docs/APPFARM-SPESIFIKASJON.md` § 2.7.1 har et «Flytskjema». Det viser bare statusovergangene.
+- ❓ **Om noen av disse er «det flytskjema jeg laget en gang», er ikke avklart.** Et eget flytskjema (bilde eller fil)
+  er ikke funnet i repoet. Kenneth peker ut skjemaet når gjennomgangen tas.
+
 ## 🟢 PROADM — IMPORT AV PROSJEKTER OG UNDERPROSJEKTER (Kenneth 2026-12-10, ikke bestilt)
 
 > **Kenneth 2026-12-10, ordrett:** *«Spørs om det kunne vært en ide å benytte proadm prosjektnummer og prosjektnavn i import av endringer, jeg mistenker dette kan bli en del av api vi må tilrettelegge»* · *«Kanskje vi må lage en tabell som benyttes dersom et firma benytter proadm, slik at vi lager et valg i firmainstillinger?»* · *«Kunden vil aldri benytte SD- nummeret- det er et nummer i db for sitedoc. Kunden kommer til å opprette sitt prosjektnavn basert på nummer og navn i proadm.»* · på spørsmålet om å bestille og legge i BACKLOG: *«Ja til begge»*.
