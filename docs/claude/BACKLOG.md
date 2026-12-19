@@ -139,7 +139,7 @@ Skjermbildet viser faggruppen Elektro i flytoppsettet:
 |---|---|---|
 | Hvem kan opprette | Boksen lengst til venstre | Punkt 7: boksen med rollen «registrator». Første ledd må være Registrator siden 2026-08-22, så i nyere flyter er det boksen lengst til venstre. Eldre, uendrede flyter kan mangle den. Admin har ingen vei utenom |
 | Handlinger pr. boks | Registrator: oppretter og sender videre. Utfører: registrerer, sender tilbake til registrator eller videre til godkjenner. Godkjenner: kommenterer, sender tilbake, godkjenner, avviser eller lukker | ❓ Ikke målt pr. boks ennå. Måles i gjennomgangen |
-| Flytting til annen flyt | Menneskene i boksen kan sende til en annen flyt de er medlem av, også i en annen faggruppe. Prosjekt- og firmaadmin kan det også | Punkt 1, 3 og 4: «Opprett oppgaver/sjekklister», admin og ballholder kan flytte. Lista viser flyter der personen står i en hvilken som helst boks. Serveren sjekker verken mal eller prosjekt for mål-flyten |
+| Flytting til annen flyt | Menneskene i boksen kan sende til en annen flyt de er medlem av, også i en annen faggruppe. Prosjekt- og firmaadmin kan det også | Punkt 1, 3 og 4: «Opprett oppgaver/sjekklister», admin og ballholder kan flytte. Lista viser flyter der personen står i en hvilken som helst boks. Serveren sjekker ikke malen for mål-flyten. Prosjektet sjekkes (✅ `24a8c223`) |
 | Hvor dokumentet lander | Ikke sagt | Punkt 5: hos utføreren som er hovedansvarlig i ny flyt |
 | Tillatte maler i flytoppsettet | Vises minimert ved behov, for eksempel med 20 maler | Skjermbildet viser alle malene på én rad |
 | «+ Legg til mal» | Fast plass lengst til venstre | Skjermbildet viser knappen sist på raden |
