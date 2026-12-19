@@ -151,15 +151,15 @@ seg og ikke sammenblandes med kobling mellom timer og ny dokumentflyt/godkjennin
 | Bestiller eller mottaker | Ja, så lenge de står i flyten, eller saken ikke har flyt | «innsender-mottaker» (B4, uendret). En ny sak står i flyten fra den opprettes |
 | Medlem av sakens bestiller- eller utførerfaggruppe, når faggruppen ikke er med i flyten | **Nei** | «faggruppe-direkte» gir ikke godkjenningssaker |
 | Medlem av en gruppe med fagområder (`group.domains`), når gruppen ikke er med i flyten | **Nei** | «gruppe-tverrgaende» og «gruppe-faggruppe» (malens `domain` uten flytmedlemskap) gir ikke godkjenningssaker |
-| Firmaansvarlig, når hen ikke står i flyten | **Nei** | «firmaansvarlig-part» og «firmaansvarlig-transfer» gir ikke godkjenningssaker |
+| Firmaansvarlig, når hen ikke står i flyten | Ja, som i dag | «firmaansvarlig-part» og «firmaansvarlig-transfer», uendret (Kenneth 2026-12-19: *«ja, som i dag»*) |
 | Arbeider som fører timer på underprosjektet | **Nei** | Ingen gren. Ser bare underprosjektet (§ 3.2) |
 
-**For en godkjenningssak stenges grenene som gir tilgang uten flytmedlemskap:** faggruppe-direkte, gruppe-domene og
-firmaansvarlig. Prosjektadmin og firmaadmin følger innstillingen (§ 2.5). En faggruppe eller gruppe som er medlem av
+**For en godkjenningssak stenges grenene som gir tilgang uten flytmedlemskap:** faggruppe-direkte og gruppe-domene.
+Firmaansvarlig leser som i dag. Prosjektadmin og firmaadmin følger innstillingen (§ 2.5). En faggruppe eller gruppe som er medlem av
 flyten, gir tilgang som før.
 
-**Funksjonsendring (Kenneth ja, S1):** i dag ser faggruppe-medlemmer, grupper med domenet «bygg» og firmaansvarlige en
-GM-sak eller Kontraktssak uten å være i flyten. Etter endringen ser de den bare hvis de er i flyten.
+**Funksjonsendring (Kenneth ja, S1):** i dag ser faggruppe-medlemmer og grupper med domenet «bygg» en GM-sak eller
+Kontraktssak uten å være i flyten. Etter endringen ser de den bare hvis de er i flyten.
 
 **HMS er utenfor** og uendret (Kenneth: *«Hms er ikke medtatt i min konklusjon»*).
 
@@ -176,7 +176,7 @@ GM-sak eller Kontraktssak uten å være i flyten. Etter endringen ser de den bar
 Isolasjonen ligger i serveren, ikke i at siden er skjult. Samme mønster som privat HMS (H3):
 - **Lista:** `byggTilgangsFilter` (`apps/api/src/trpc/tilgangskontroll.ts`) får et fragment `IKKE_GODKJENNING`
   (malens `domain` er ikke «godkjenning», eller oppgaven har ingen mal).
-  - Fragmentet AND-es på grenene som ikke skal gi lesing: faggruppe-direkte, gruppe-grenene og firmaansvarlig-grenene.
+  - Fragmentet AND-es på grenene som ikke skal gi lesing: faggruppe-direkte og gruppe-grenene. Firmaansvarlig-grenene er uendret.
   - Admin-grenen (`erAdminGren`) AND-es med det samme fragmentet når innstillingen er av (§ 2.5).
   - Flytgrenen og bestiller/mottaker-grenene er uendret.
 - **Detaljen:** `avgjorDokumentTilgang` (`packages/shared/src/utils/avgjorDokumentTilgang.ts`) får faktaene
@@ -191,7 +191,8 @@ Isolasjonen ligger i serveren, ikke i at siden er skjult. Samme mønster som pri
 - **Offline:** mobilen får bare saker serveren har sluppet gjennom filteret. Når brukeren tas ut av flyten, fjerner
   neste synk saken fra telefonen.
 - **Tester som feiler hvis isolasjonen glipper:**
-  - Faggruppe-medlem, gruppe med domene og firmaansvarlig utenfor flyten får verken saken i lista eller i detaljen.
+  - Faggruppe-medlem og gruppe med domene utenfor flyten får verken saken i lista eller i detaljen.
+  - Firmaansvarlig utenfor flyten, der en kollega er bestiller eller mottaker, får saken som i dag.
   - Person, faggruppe og gruppe som står i flyten, får den.
   - Prosjektadmin og firmaadmin: innstillingen på gir ja, innstillingen av (standard) gir nei utenfor flyten.
   - Arbeider på underprosjektet, som ikke står i flyten, får `FORBIDDEN` på saken.
@@ -375,6 +376,8 @@ ProAdm bygges senere (§ 7). Det eneste som bygges for det nå, er `underprosjek
 - **B4 — «midlertidig godkjent»:** egen status, i leveranse 4 (§ 4). Kenneth: *«B4 fabels anbefaling»*.
 - **Flytting til en annen flyt:** som i dag (§ 3.4). Kenneth: *«som i dag»*. Funnet fra 2026-12-19 om at
   `kanByttFlyt` lar flere enn admin bytte flyt, er dermed ikke et avvik.
+- **Firmaansvarlig:** leser godkjenningssaker som i dag, også i flyter hen ikke står i (§ 3.1). Kenneth 2026-12-19:
+  *«ja, som i dag»*.
 - **Uavhengig av dokumentflyt-gjennomgangen:** specen venter ikke på den og endrer ikke tilgangen til oppgaver og
   sjekklister. Kenneth 2026-12-19: *«Vi endrer ikke dokumentflyten nå»*.
 - **Gruppe i flyten:** en gruppe som er medlem av flyten, gir tilgang (§ 3.1). Kenneth: *«hvis en gruppe er gitt
