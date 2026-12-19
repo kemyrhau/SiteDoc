@@ -279,7 +279,9 @@ dropdownen — ikke gjort).
 - Fagområde-tilgang via grupper:
   - Gruppe uten faggrupper → tverrgående: ser ALLE dokumenter med matchende domain
   - Gruppe med faggrupper → faggruppe-begrenset: kun matchende domain OG faggruppe
-- Samlet: union av gruppers tilganger + direkte DokumentflytKobling-tilgang
+- Flyt-medlemskap: person, faggruppe eller gruppe som står i dokumentets flyt
+- Samlet: union av grenene over
+- 🟡 **Vedtatt 2026-12-19, ikke bygget:** for dokumenter som ikke er HMS gir bare flyt-medlemskap og part lesing; faggruppe-direkte, fagområde via grupper og firmaansvarlig gjør det ikke, og admin/firmaadmin følger en firmainnstilling. HMS uendret. [dokumenttilgang-flyt-spec.md](dokumenttilgang-flyt-spec.md)
 
 **Firma-HMS-bypass i `byggHmsSynlighetsFilter` (2026-05-29):**
 HMS-spesifikk synlighetsfilter (`apps/api/src/routes/hms.ts`) sjekker etter HMS-gruppe-medlemskap også for firma-HMS-rolle. Hvis prosjektet har `primaryOrganizationId` og `harFirmaHmsTilgang(userId, orgId)` returnerer true, returnerer filteret `null` (full synlighet, også private HMS-dokumenter). Påvirker både prosjekt-nivå-HMS-side og `hms.hentFirmaOversikt`-aggregering. Bypass-rekkefølge: sitedoc_admin → ProjectMember.admin → HMS-gruppe-medlem → **firma-HMS-tilgang** → privat-policy-fallback.
@@ -302,7 +304,7 @@ HMS-spesifikk synlighetsfilter (`apps/api/src/routes/hms.ts`) sjekker etter HMS-
 
 Maler har `domain` (`"bygg"` | `"hms"` | `"kvalitet"`, default `"bygg"`). Grupper har `domains` og valgfri entreprise-tilknytning.
 
-**Konsept:** HMS-gruppen (domains=["hms"], ingen entrepriser) ser ALLE HMS-dokumenter tverrgående. Bygg-grupper med entrepriser ser kun egne entreprisers bygg-dokumenter.
+**Konsept:** HMS-gruppen (domains=["hms"], ingen faggrupper) ser ALLE HMS-dokumenter tverrgående. I dag gir domenet «bygg» på en gruppe lesing av bygg-dokumenter på tvers av flyter. 🟡 **Vedtatt 2026-12-19, ikke bygget:** «bygg» gir ingen tilgang og fjernes fra velgeren; «kvalitet» avgjøres av spørsmål K1 — [dokumenttilgang-flyt-spec.md](dokumenttilgang-flyt-spec.md) § 5.
 
 **Tillatelsestyper:** Gamle: `manage_field`, `create_tasks`, `create_checklists`, `view_field`. Nye granulære: `checklist_edit/view`, `task_edit/view`, `template_manage`, `drawing_manage/view`, `folder_manage/view`, `enterprise_manage`, `member_manage`. `utvidTillatelser()` mapper gamle → nye.
 

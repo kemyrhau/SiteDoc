@@ -250,7 +250,7 @@ Begrepene var tvetydige: terminologien sa «kundens/byggherrens referanse» om e
 ## 6. Dokumentflyt
 
 - **Dokumentflyt:** Rute mellom to faggrupper i et prosjekt med definerte trinn (bestiller → utfører → godkjenner). DB-modell: `Dokumentflyt`, tabellnavn `dokumentflyter`. Erstatter den slettede Workflow-modellen
-- **Fagområde (domain):** `"bygg"` / `"hms"` / `"kvalitet"` (default `"bygg"`) — styrer dokumentsynlighet. Maler har `domain`, grupper har `domains` (JSON-array)
+- **Fagområde (domain):** `"bygg"` / `"hms"` / `"kvalitet"` (default `"bygg"`) — styrer dokumentsynlighet. Maler har `domain`, grupper har `domains` (JSON-array) 🟡 Vedtatt 2026-12-19, ikke bygget: på grupper gir bare «hms» lesing; dokumenter i flyt leses via flyten — [dokumenttilgang-flyt-spec.md](dokumenttilgang-flyt-spec.md).
 - **FaggruppeKobling:** M:n-modell mellom `ProjectMember` og `Faggruppe`. Tabellnavn: `dokumentflyt_koblinger`. Renamet fra `MemberEnterprise`/`DokumentflytKobling` 2026-04-16
 - **GroupFaggruppe:** M:n-modell mellom `ProjectGroup` og `Faggruppe`. Tabellnavn: `group_faggrupper`. Begrenser gruppes tilgang til spesifikke faggruppers dokumenter. Renamet fra `GroupEnterprise`/`GroupDokumentflytPart` 2026-04-16
 - **Snapshot-pattern:** Felter som fryser data ved en hendelse for å unngå at endringer i kilden påvirker historikk. Eksempler: `document_transfers.senderEnterpriseName` (bevisst ikke renamet — historisk snapshot), `attestertSnapshot.prisMotKunde` på timer-rader, `actorNavnSnapshot` på Activity. Brukt overalt der historisk integritet er kritisk. **Snapshot-felter beholder gamle navn (f.eks. `enterprise_*`) bevisst — de representerer historiske verdier og skal ikke renames selv ved senere terminologi-endringer**
