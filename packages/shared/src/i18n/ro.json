@@ -972,6 +972,7 @@
   "oppsett.faggrupper": "Antreprenori și fluxul de documente",
   "dokumentflyt.feil.ingenFlytMedMal": "Niciunul dintre fluxurile dvs. de documente nu include acest șablon. Cereți unui administrator de proiect să adauge șablonul în fluxul dvs. sau să vă atribuie unui grup comercial.",
   "dokumentflyt.feil.flytManglerFaggruppe": "Fluxul nu are grup comercial de proprietar. Fluxul de documente din care faceți parte nu are niciun grup comercial de proprietar în care să creați — contactați administratorul proiectului.",
+  "dokumentflyt.feil.annetProsjekt": "Fluxul de lucru aparține altui proiect. Documentul poate fi mutat numai în fluxurile de lucru din propriul proiect.",
   "dokumentflyt.tittel": "Fluxul documentelor",
   "dokumentflyt.velgProsjekt": "Selectați un proiect pentru a vedea fluxul de documente.",
   "dokumentflyt.etterFaggruppe": "Pe grupe de disciplină",

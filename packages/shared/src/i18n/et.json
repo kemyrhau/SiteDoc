@@ -972,6 +972,7 @@
   "oppsett.faggrupper": "Töövõtjad ja dokumendivoog",
   "dokumentflyt.feil.ingenFlytMedMal": "Ükski teie dokumendivoog ei sisalda seda malli. Paluge projekti administraatoril mall teie voogu lisada või määrata teid kaubandusgruppi.",
   "dokumentflyt.feil.flytManglerFaggruppe": "Vool pole omanike kaubandusgruppi. Dokumendivool, kuhu kuulute, pole omanike kaubandusgruppi, mille alusel luua – võtke ühendust projekti administraatoriga.",
+  "dokumentflyt.feil.annetProsjekt": "Töövoog kuulub teise projekti juurde. Dokumendi saab teisaldada ainult tema enda projekti töövoogudesse.",
   "dokumentflyt.tittel": "Dokumendivoog",
   "dokumentflyt.velgProsjekt": "Dokumendivoo vaatamiseks valige projekt.",
   "dokumentflyt.etterFaggruppe": "Distsipliinirühma järgi",

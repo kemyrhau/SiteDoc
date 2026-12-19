@@ -972,6 +972,7 @@
   "oppsett.faggrupper": "Rangovai ir dokumentų srautas",
   "dokumentflyt.feil.ingenFlytMedMal": "Nė vienas iš jūsų dokumentų srautų neapima šio šablono. Paprašykite projekto administratoriaus pridėti šabloną prie jūsų srauto arba priskirti jus prekybos grupei.",
   "dokumentflyt.feil.flytManglerFaggruppe": "Srautas neturi savininko prekybos grupės. Dokumentų srautas, kuriam priklausote, neturi savininko prekybos grupės, kurią būtų galima sukurti – susisiekite su projekto administratoriumi.",
+  "dokumentflyt.feil.annetProsjekt": "Darbo eiga priklauso kitam projektui. Dokumentą galima perkelti tik į jo paties projekto darbo eigas.",
   "dokumentflyt.tittel": "Dokumentų srautas",
   "dokumentflyt.velgProsjekt": "Pasirinkite projektą, kad pamatytumėte dokumento eigą.",
   "dokumentflyt.etterFaggruppe": "Pagal disciplinų grupę",

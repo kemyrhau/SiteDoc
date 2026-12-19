@@ -972,6 +972,7 @@
   "oppsett.faggrupper": "Dodavatelé a tok dokumentů",
   "dokumentflyt.feil.ingenFlytMedMal": "Žádný z vašich toků dokumentů neobsahuje tuto šablonu. Požádejte správce projektu, aby šablonu přidal do vašeho toku, nebo vás přiřadí do obchodní skupiny.",
   "dokumentflyt.feil.flytManglerFaggruppe": "Tok nemá žádnou obchodní skupinu vlastníka. Tok dokumentů, do kterého patříte, nemá žádnou obchodní skupinu vlastníka, kterou by bylo možné vytvořit – obraťte se na správce projektu.",
+  "dokumentflyt.feil.annetProsjekt": "Pracovní postup patří do jiného projektu. Dokument lze přesunout pouze do pracovních postupů v jeho vlastním projektu.",
   "dokumentflyt.tittel": "Tok dokumentů",
   "dokumentflyt.velgProsjekt": "Chcete-li zobrazit tok dokumentů, vyberte projekt.",
   "dokumentflyt.etterFaggruppe": "Podle skupiny disciplín",

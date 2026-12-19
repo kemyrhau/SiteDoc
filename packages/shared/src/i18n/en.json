@@ -972,6 +972,7 @@
   "oppsett.faggrupper": "Trade groups and document flow",
   "dokumentflyt.feil.ingenFlytMedMal": "None of your document flows include this template. Ask a project admin to add the template to your flow, or assign you to a trade group.",
   "dokumentflyt.feil.flytManglerFaggruppe": "The flow has no owner trade group. The document flow you belong to has no owner trade group to create under — contact the project admin.",
+  "dokumentflyt.feil.annetProsjekt": "The workflow belongs to another project. The document can only be moved to workflows in its own project.",
   "dokumentflyt.tittel": "Document flow",
   "dokumentflyt.velgProsjekt": "Select a project to see the document flow.",
   "dokumentflyt.etterFaggruppe": "By discipline group",

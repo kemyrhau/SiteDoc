@@ -972,6 +972,7 @@
   "oppsett.faggrupper": "Entreprenörer och dokumentflöde",
   "dokumentflyt.feil.ingenFlytMedMal": "Inget av dina dokumentflöden innehåller denna mall. Be en projektadministratör att lägga till mallen i ditt flöde, eller tilldela dig en handelsgrupp.",
   "dokumentflyt.feil.flytManglerFaggruppe": "Flödet har ingen ägarhandelsgrupp. Dokumentflödet du tillhör har ingen ägarhandelsgrupp att skapa under — kontakta projektadministratören.",
+  "dokumentflyt.feil.annetProsjekt": "Arbetsflödet tillhör ett annat projekt. Dokumentet kan endast flyttas till arbetsflöden i sitt eget projekt.",
   "dokumentflyt.tittel": "Dokumentflöde",
   "dokumentflyt.velgProsjekt": "Välj ett projekt för att se dokumentflödet.",
   "dokumentflyt.etterFaggruppe": "Efter disciplingrupp",
