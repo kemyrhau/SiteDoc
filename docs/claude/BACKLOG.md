@@ -28,44 +28,41 @@ Legenda: 🔴 ikke startet · 🟡 delvis · ⏸️ parkert · ❓ trenger avkla
 måle den mot kode først.** ⚠️ **Det gjelder også — særlig — når posten støtter konklusjonen du
 allerede har.**
 
-## ❓ DOKUMENTFLYT — GJENNOMGANG: KODE MOT KENNETHS OPPFATNING OG FLYTSKJEMA (Kenneth 2026-12-19, venter på Kenneth)
+## ❓ DOKUMENTFLYT — FLYTTING MELLOM FLYTER: KODE MOT KENNETHS OPPFATNING OG FLYTSKJEMA (Kenneth 2026-12-19, venter på Kenneth)
 
 > **Kenneth 2026-12-19, ordrett:** *«Hvis dette stemmmer-> før i backlogg en ny gjennomgang av flyt. Dette avviker med
-> min oppfatning og det flytskjema jeg laget en gang»*
+> min oppfatning og det flytskjema jeg laget en gang»* · presisert: *«Hvem kan flytte … Hvor dokumentet kan flyttes …
+> -> min kommentar hvis dette stemmer, før i backlogg tilhører denne delen av din informasjon»*
 
-**Status:** venter på Kenneth. Ikke prioritert, ikke bestilt. Ingen løsning er foreslått.
+**Status:** venter på Kenneth. Ikke prioritert, ikke bestilt. Ingen løsning er foreslått. Posten gjelder bare
+flytting av et dokument fra én flyt til en annen. Lesing og redigering er ikke med.
 
-**Det som «stemmer»** er målt i kode på develop `854af3d6` (også ført i
-[dokumenttilgang-flyt-spec.md](dokumenttilgang-flyt-spec.md) § 1, § 2 og § 3.4):
-1. **Flytting mellom flyter.** Flyten byttes ved videresending (`endreStatus`, `nyStatus = "forwarded"` med
-   `dokumentflytId`, i `oppgave.ts` og `sjekkliste.ts`).
-   - `kanByttFlyt` (`apps/api/src/trpc/tilgangskontroll.ts`) svarer ja for:
-     - SiteDoc-admin.
-     - Prosjektadmin.
-     - Alle med gruppetillatelsen `create_tasks` eller `create_checklists` (`erRegistrator`). Det er en
-       gruppetillatelse, ikke flytrollen «registrator». Firmaadmin med medlemsrad får alle tillatelser.
-     - Den som har ballen og har en boks i en annen flyt.
-   - Mål-flytene er flytene som bruker malen og der brukeren har en boks (`finnBrukersBoks`).
-   - `Dokumentflyt.bundet` stenger byttet for alle.
-   - Kenneth trodde flyttingen var knyttet til én plass i flyten.
-2. **Redigering.** `utledDokumentRettighet` (`packages/shared/src/utils/flytRolle.ts`) avgjør:
-   - Flytmedlemskap gir lesing.
-   - Bare den som har ballen redigerer, etter flytleddets `kanRedigere` og gruppens `checklist_edit` eller
-     `task_edit`.
-   - En kladd krever gruppetillatelsen.
-   - Admin redigerer alltid.
-3. **Lesing uten flytmedlemskap** gjennom domene på brukergruppe og egen faggruppe som bestiller eller utfører.
-   - Dette rettes allerede av [dokumenttilgang-flyt-spec.md](dokumenttilgang-flyt-spec.md) (🟡 vedtatt 2026-12-19,
-     ikke bygget).
-   - Det hører ikke med i denne gjennomgangen.
+**Slik er det i koden**, målt på develop `854af3d6`. Det er også ført i
+[dokumenttilgang-flyt-spec.md](dokumenttilgang-flyt-spec.md) § 3.4.
+
+Flyten byttes ved videresending: `endreStatus` med `nyStatus = "forwarded"` og `dokumentflytId`, i `oppgave.ts` og
+`sjekkliste.ts`.
+
+1. **Hvem kan flytte.** `kanByttFlyt` (`apps/api/src/trpc/tilgangskontroll.ts`) svarer ja for:
+   - Den som har tillatelsen «Opprett oppgaver» eller «Opprett sjekklister» i en av brukergruppene sine
+     (`create_tasks`, `create_checklists`, feltet `erRegistrator`).
+   - SiteDoc-admin og prosjektadmin.
+   - Firmaadmin med medlemsrad i prosjektet. Firmaadmin får alle tillatelser.
+   - Den som har ballen og står i en annen flyt.
+   - Rollen i flyten («Registrator» og de andre) betyr ingenting for dette.
+2. **Hvor dokumentet kan flyttes.**
+   - Bare til flyter som bruker samme mal og der personen selv står (`finnBrukersBoks`, i `oppgave.ts` og
+     `sjekkliste.ts`).
+   - Er flyten bundet (`Dokumentflyt.bundet`), kan ingen flytte.
+
+**Kenneth trodde** at flyttingen var knyttet til én plass i flyten.
 
 **Kenneths tidligere skjema og matrise:**
 - [dokumentflyt.md](dokumentflyt.md) § «Rollematrisen — enkelt forklart (Kenneth 2026-07-21)» og § «Rollesemantikk —
-  Kenneth 2026-07-21». Matrisen sier hvem som eier hvilken del av dokumentet, og at alle i flyten leser alt.
-- [delplaner/registrator-rolleforveksling.md](delplaner/registrator-rolleforveksling.md). Den er bygget på den
-  matrisen. Fase A+B er merget (`8a1de1a9`), og én rest står åpen (`rejected → sent`).
-- `docs/APPFARM-SPESIFIKASJON.md` § 2.7.1 har et «Flytskjema». Det viser bare statusovergangene, ikke hvem som flytter
-  eller redigerer.
+  Kenneth 2026-07-21». Ingen av dem nevner flytting mellom flyter.
+- [dokumentflyt.md](dokumentflyt.md) § Godkjenning sier om flytting bare at en godkjenning aldri kan flyttes til en
+  annen faggruppe eller til en sjekkliste- eller oppgaveflyt.
+- `docs/APPFARM-SPESIFIKASJON.md` § 2.7.1 har et «Flytskjema». Det viser bare statusovergangene.
 - ❓ **Om noen av disse er «det flytskjema jeg laget en gang», er ikke avklart.** Et eget flytskjema (bilde eller fil)
   er ikke funnet i repoet. Kenneth peker ut skjemaet når gjennomgangen tas.
 
