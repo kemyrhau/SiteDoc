@@ -80,6 +80,48 @@ Flyten byttes ved videresending: `endreStatus` med `nyStatus = "forwarded"` og `
 
 **Kenneth trodde** at flyttingen var knyttet til én plass i flyten.
 
+**Kenneths forventning pr. flytboks (2026-12-19)** — skal måles mot koden i gjennomgangen, ikke nå.
+
+Skjermbildet viser faggruppen Elektro i flytoppsettet:
+[skisser-dokumentflyt/elektro-flytoppsett-2026-12-19.webp](skisser-dokumentflyt/elektro-flytoppsett-2026-12-19.webp).
+- **«Elektro -> HE»:** 1. Registrator (Elektro) → 2. Godkjenner (HE - Leder). Malene er Befaringsrapport, Byggelerers
+  dagbok/kontroll, HMS-avvik og Byggelerers dagbok/kontroll_.
+- **«HE -> Elektro»:** 1. Bestiller (HE - Leder og en person) → 2. Utfører (Elektrikker Hansen) → 3. Godkjenner
+  (HE - Leder). Malen er Godkjenning.
+- Boks 1 i «HE -> Elektro» heter «Bestiller» på skjermen. Kenneth kaller den registrator. Ordene står ordrett under.
+
+> **Kenneth 2026-12-19, ordrett:**
+> *«her er bilde av faggruppen elektro*
+> *dokumentflyten ->"Elektro -> HE" har to flytbokser*
+> *Mennesker i flytboks registrator kan opprette og sende videre et dokument.*
+> *Mennesker i godkjenner kan kommentere og sende tilbake til registrator, godkjenne, avvise eller lukke en sak. +++
+> muligens flere ting som er vedtatt, som f.eks sende til en annen dokumentflyt han er medlem av ->f.eks "HE ->
+> Elektro" også til en annen dokumentflyt i annen faggruppe han er med i. Prosjekt-/firma admin har også denne
+> rettigheten*
+> *Tillatte maler i flyten, burde vises minimert ved behov, jer er det 4 på en rekke, hva om det var 20 stk sjekklister
+> her.*
+> *+legg til mal bør ha fast plass lengst mot venstre*
+>
+> *Dokumentflyten -> "HE -> Elektro" hat tre flytbokser*
+> *Mennesker i registrator kan opprette og sende videre et dokument*
+> *Mennesker i utfører kan registrere informasjon, sende tilbake til registrator eller sende videre til godkjenner.*
+> *mennesker i godkjenner skal kunne sende tilbake til utfører eller godkjenne, avvise eller lukke en sak. +++ muligens
+> flere ting som er vedtatt, som f.eks sende til en annen dokumentflyt han er medlem av ->f.eks "HE -> Elektro" også
+> til en annen dokumentflyt i annen faggruppe han er med i. Prosjekt-/firma admin har også denne rettigheten*
+> *tillatte maler og +legg til mal som kommentert ovenfor om dokumentflyten ->"Elektro -> HE"*
+>
+> *ta dette med i backlogg dokumentflyt»*
+
+**Forventningen satt ved siden av koden i dag:**
+
+| Tema | Kenneth forventer | Koden i dag (punkt 1–6 over) |
+|---|---|---|
+| Handlinger pr. boks | Registrator: oppretter og sender videre. Utfører: registrerer, sender tilbake til registrator eller videre til godkjenner. Godkjenner: kommenterer, sender tilbake, godkjenner, avviser eller lukker | ❓ Ikke målt pr. boks ennå. Måles i gjennomgangen |
+| Flytting til annen flyt | Menneskene i boksen kan sende til en annen flyt de er medlem av, også i en annen faggruppe. Prosjekt- og firmaadmin kan det også | Punkt 1, 3 og 4: «Opprett oppgaver/sjekklister», admin og ballholder kan flytte. Lista viser flyter der personen står i en hvilken som helst boks. Serveren sjekker verken mal eller prosjekt for mål-flyten |
+| Hvor dokumentet lander | Ikke sagt | Punkt 5: hos utføreren som er hovedansvarlig i ny flyt |
+| Tillatte maler i flytoppsettet | Vises minimert ved behov, for eksempel med 20 maler | Skjermbildet viser alle malene på én rad |
+| «+ Legg til mal» | Fast plass lengst til venstre | Skjermbildet viser knappen sist på raden |
+
 **Kenneths tidligere skjema og matrise:**
 - [dokumentflyt.md](dokumentflyt.md) § «Rollematrisen — enkelt forklart (Kenneth 2026-07-21)» og § «Rollesemantikk —
   Kenneth 2026-07-21». Ingen av dem nevner flytting mellom flyter.
