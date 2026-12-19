@@ -62,14 +62,15 @@ Flyten byttes ved videresending: `endreStatus` med `nyStatus = "forwarded"` og `
 **Flere målte funn** (develop `602a3f6a`):
 3. **«Der personen selv står»** betyr medlem av mål-flyten i en hvilken som helst boks, rolle eller steg, som person,
    gruppe eller faggruppe (`finnBrukersBoks`, `tilgangskontroll.ts`). Det er ikke en bestemt boks.
-4. **Serveren håndhever ikke lista.** Når en videresending bytter flyt (`endreStatus` i `oppgave.ts` og
-   `sjekkliste.ts`), slår serveren opp mål-flyten bare på id (`dokumentflyt.findUniqueOrThrow`).
+4. **Serveren håndhever ikke hele lista.** Når en videresending bytter flyt (`endreStatus` i `oppgave.ts` og
+   `sjekkliste.ts`):
+   - ✅ **Prosjekt:** serveren avviser en mål-flyt fra et annet prosjekt («Flyten hører til et annet prosjekt …»,
+     `dokumentflyt.findFirst` med `projectId`). Rettet på develop `24a8c223` (`fix/flytbytte-prosjekt` @ `16e20eba`,
+     gate 23), for oppgave og sjekkliste.
    - Kravet om at personen står i mål-flyten, gjelder bare ballholderen (`malFlytTilhorighet` som argument til
-     `kanByttFlyt`). Admin og den som har «Opprett oppgaver/sjekklister», slipper gjennom uansett.
-   - Ingen sjekk av at mål-flyten bruker samme mal, er funnet.
-   - Ingen sjekk av at mål-flyten hører til samme prosjekt, er funnet i `endreStatus`. Det gamle endepunktet
-     `oppgave.flytt` (merket `@deprecated`) sjekker det (`nyFlyt.projectId !== input.projectId`). ❓ Ikke prøvd med
-     kjøring.
+     `kanByttFlyt`). Admin og den som har «Opprett oppgaver/sjekklister», slipper gjennom uansett (målt på develop
+     `3f56f278`).
+   - Ingen sjekk av at mål-flyten bruker samme mal, er funnet (målt på develop `3f56f278`).
 5. **Dokumentet lander hos utføreren som er merket hovedansvarlig i den nye flyten** (`erHovedansvarlig`, rollen
    «utforer», i `endreStatus`). Finnes ingen, brukes mottakeren klienten sendte. Kodekommentaren over `kanByttFlyt`
    sier at byttet «lander på brukerens egen boks i ny flyt». Det stemmer ikke med koden.
@@ -138,7 +139,7 @@ Skjermbildet viser faggruppen Elektro i flytoppsettet:
 |---|---|---|
 | Hvem kan opprette | Boksen lengst til venstre | Punkt 7: boksen med rollen «registrator». Første ledd må være Registrator siden 2026-08-22, så i nyere flyter er det boksen lengst til venstre. Eldre, uendrede flyter kan mangle den. Admin har ingen vei utenom |
 | Handlinger pr. boks | Registrator: oppretter og sender videre. Utfører: registrerer, sender tilbake til registrator eller videre til godkjenner. Godkjenner: kommenterer, sender tilbake, godkjenner, avviser eller lukker | ❓ Ikke målt pr. boks ennå. Måles i gjennomgangen |
-| Flytting til annen flyt | Menneskene i boksen kan sende til en annen flyt de er medlem av, også i en annen faggruppe. Prosjekt- og firmaadmin kan det også | Punkt 1, 3 og 4: «Opprett oppgaver/sjekklister», admin og ballholder kan flytte. Lista viser flyter der personen står i en hvilken som helst boks. Serveren sjekker verken mal eller prosjekt for mål-flyten |
+| Flytting til annen flyt | Menneskene i boksen kan sende til en annen flyt de er medlem av, også i en annen faggruppe. Prosjekt- og firmaadmin kan det også | Punkt 1, 3 og 4: «Opprett oppgaver/sjekklister», admin og ballholder kan flytte. Lista viser flyter der personen står i en hvilken som helst boks. Serveren sjekker ikke malen for mål-flyten. Prosjektet sjekkes (✅ `24a8c223`) |
 | Hvor dokumentet lander | Ikke sagt | Punkt 5: hos utføreren som er hovedansvarlig i ny flyt |
 | Tillatte maler i flytoppsettet | Vises minimert ved behov, for eksempel med 20 maler | Skjermbildet viser alle malene på én rad |
 | «+ Legg til mal» | Fast plass lengst til venstre | Skjermbildet viser knappen sist på raden |
