@@ -143,6 +143,9 @@ Skjermbildet viser faggruppen Elektro i flytoppsettet:
 | Tillatte maler i flytoppsettet | Vises minimert ved behov, for eksempel med 20 maler | Skjermbildet viser alle malene på én rad |
 | «+ Legg til mal» | Fast plass lengst til venstre | Skjermbildet viser knappen sist på raden |
 
+**Egen post:** mellombokser i flyten og avvikene for Bestiller og Utfører står i «Dokumentflyt — mellombokser i flyten +
+rolleavvik (Bestiller/Utfører)» under.
+
 **Kenneths tidligere skjema og matrise:**
 - [dokumentflyt.md](dokumentflyt.md) § «Rollematrisen — enkelt forklart (Kenneth 2026-07-21)» og § «Rollesemantikk —
   Kenneth 2026-07-21». Ingen av dem nevner flytting mellom flyter.
@@ -151,6 +154,71 @@ Skjermbildet viser faggruppen Elektro i flytoppsettet:
 - `docs/APPFARM-SPESIFIKASJON.md` § 2.7.1 har et «Flytskjema». Det viser bare statusovergangene.
 - ❓ **Om noen av disse er «det flytskjema jeg laget en gang», er ikke avklart.** Et eget flytskjema (bilde eller fil)
   er ikke funnet i repoet. Kenneth peker ut skjemaet når gjennomgangen tas.
+
+## ❓ DOKUMENTFLYT — MELLOMBOKSER I FLYTEN + ROLLEAVVIK (BESTILLER/UTFØRER) (Kenneth 2026-12-19, venter på Kenneth)
+
+**Status:** venter på Kenneth. Ikke prioritert, ikke bestilt. Ingen løsning er foreslått. Henger sammen med
+«Dokumentflyt — flytting mellom flyter …» over, men er en egen post (Kenneth: *«dette må bli en egen backlogg»*).
+Godkjenning leveranse 1 påvirkes ikke: den seedete flyten er registrator → godkjenner.
+
+> **Kenneth 2026-12-19, ordrett, i rekkefølge:**
+> 1. *«Flyten som lages når modulen slås på … -> tillegg: vi trenger flere flytbokser etter behov. jeg vil si at
+>    flytboksene bør være navnløse mellom registrator og godkjenning. men likevel må de kunne bli gyldige flytbokser.
+>    bruker navngir dem selv»*
+> 2. *«registrator og godkjenner har definert hva boksene kan gjøre -> trenger bokser mellom disse noen regler?»*
+> 3. *«Kan den fylle inn? … -> er ikke dette allerede bestemt av les/rediger rettigheter til mennesket i boksen?»* ·
+>    *«Hvor kan den sende saken? … -> en boks i midten skal kun sende frem eller tilbake i flyten -> studer bestiller og
+>    utfører og sjekk for avvik»* · *«Kan den avslutte saken? … -> nei, et steg i midten kan ikke det -> studerbestiller
+>    og utfører og sjekk for avvik»*
+> 4. *«-> får ikke personen ballen når dokumentet når flytboksen han er i? / send tilbake kan bety to ting. vi må sørge
+>    for at dette blir entydig. og at vi ikke mikser begrep. Når jeg refererer til send til bake i denne konteksten
+>    mener jeg send tilbake i flyten. -->send tilbake i flyten -> det er ikke det samme som send tilbake til den som
+>    sendte dokumentet til deg -->send tilbake kan bety å returnere dokumentet til avsender. / Jeg mener alle avvikene
+>    du har avdekket er reelle avvik og bør vurderes endret / dette må bli en egen backlogg, med ovenstående og mine
+>    kommentarer nå som dokumentasjon og grunnlag»*
+
+**Grunnlag, målt på develop `24a8c223`:**
+- **Rollene:** registrator, bestiller, utfører og godkjenner. Hver rolle kan stå bare én gang i en flyt
+  (`tilgjengeligeRoller` i `apps/web/src/app/dashbord/oppsett/produksjon/dokumentflyt/page.tsx`).
+  - Boksen kan få et eget navn (`label`, «Klikk for å endre rollenavn»), men handlingene følger rollen, ikke navnet.
+  - Første ledd må være registrator (vedtak E, `validerRegistratorForst` i `apps/api/src/routes/dokumentflyt.ts`).
+- **Fylle inn:** avgjøres av Les/Rediger-bryteren pr. medlem (`DokumentflytMedlem.kanRedigere`) og gruppetillatelsen,
+  når personen har ballen (`utledDokumentRettighet`, `packages/shared/src/utils/flytRolle.ts`).
+- **Ballen:** alle medlemmer i leddet der dokumentet står (`aktivPosisjon`), har ballen (`harBallenPosisjon`,
+  `packages/shared/src/utils/flytPosisjon.ts`). Personen får altså ballen når dokumentet når boksen. Serverens
+  flyttesjekk `kanByttFlyt` bruker fortsatt den gamle mottakeren (funn 6 i posten over).
+- **Handlingene pr. rolle** har standardverdier i `ROLLE_HANDLINGER_DEFAULTS`
+  (`packages/shared/src/utils/statusHandlinger.ts`), og vises i `apps/web/src/lib/flytmatrise-def.ts`. Firmaet kan
+  overstyre hver celle (`RettighetsOverrides`).
+
+| Handling | Utfører | Bestiller | Avvik mot Kenneths regel for en mellomboks |
+|---|---|---|---|
+| Send tilbake i flyten (Besvar, `received → responded`) | Ja | Nei. Vises bare som «fantom» i flytvisningen (`flytvisning.fantom.bestillerBesvar`), ikke bygget | Bestiller kan ikke sende tilbake |
+| Send fram | Ja, med primærknappen som sender til neste ledd (`nesteLedd`, `DokumentHandlingsmeny.tsx`). Ingen egen rolle-handling | Bare fra kladd til sendt | — |
+| Avvis (`received → dismissed`), som avslutter saken | **Ja** | Nei | **Utfører kan avslutte** |
+| Godkjenn / Lukk | Nei | Nei | — |
+| Opprette, sende og slette egen kladd | Nei | **Ja** | **Bestiller er bygget som startboks** |
+| Trekk tilbake egen sending (`received → draft`) | Nei | Ja | — |
+
+**Begrepene «send tilbake»** (Kenneth skiller *send tilbake i flyten* fra *returnere til avsender*):
+- **Serveren går tilbake i flyten.** Besvar sender til `forrigeBallLedd` (`flytPosisjon.ts`): nærmeste boks bakover
+  som kan holde ballen. Det er plassen i flyten, ikke den som sendte dokumentet.
+- **Tekstene blander de to:**
+  - `flythjelp.handling.besvar`: «Flytter dokumentet ett ledd tilbake …» (i flyten).
+  - `flythjelp.handling.besvarSisteLedd`: «… sender det tilbake til den som sendte det til deg …» (avsender).
+  - Kommentaren i `flytmatrise-def.ts` sier: «Svar går bakover til den som ba (forrigeBallLedd)».
+  - Hjelpeteksten faller tilbake til «den som sendte det til deg» (`flythjelp.fallback.avsender`) når boksen ikke
+    har navn (`DokumentHandlingsmeny.tsx`).
+  - `statushandling.svarAvsender` = «Svar avsender».
+  - `statushandling.sendTilbake` og `statushandling.sendTilbakeUtforer` = «Send tilbake».
+  - `flytmatrise.status.rejected` = «Returnert».
+- **Navnet på mottakeren regnes ulikt:**
+  - Hjelpeteksten (`DokumentHandlingsmeny.tsx`) bruker boksen rett før (`aktivtIndex - 1`).
+  - Serveren hopper over bokser som ikke kan holde ballen (`forrigeBallLedd`).
+
+**Åpne spørsmål til Kenneth** (stilles når posten tas):
+- Er en mellomboks det samme som Utfører uten Avvis?
+- Gjelder reglene for mellombokser bare godkjenningsflyter, eller alle flyter?
 
 ## 🟢 PROADM — IMPORT AV PROSJEKTER OG UNDERPROSJEKTER (Kenneth 2026-12-10, ikke bestilt)
 

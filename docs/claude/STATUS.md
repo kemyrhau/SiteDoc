@@ -12,6 +12,7 @@
 > - Hvis ingen av delene: kort fri beskrivelse (eller tom)
 
 **Sist oppdatert:** 2026-12-19
+- 2026-12-19 — **`BACKLOG.md`: ny post «Dokumentflyt — mellombokser i flyten + rolleavvik (Bestiller/Utfører)»** (Kenneth 2026-12-19: «dette må bli en egen backlogg, med ovenstående og mine kommentarer nå som dokumentasjon og grunnlag»; målt develop `24a8c223`: rolletabell, utfører kan avvise, bestiller er startboks, «send tilbake» blandes i tekstene; lenket begge veier). Docs-only, Fabel
 - 2026-12-19 — **`godkjenning-modul-utredning.md`: firmaansvarlig leser godkjenningssaker som i dag** (Kenneth 2026-12-19: «ja, som i dag»); sperren `IKKE_GODKJENNING`/`erGodkjenning` gjelder bare faggruppe-direkte og gruppe-domene; tester rettet; `dokumentflyt.md` § Godkjenning samordnet. Docs-only, Fabel
 - 2026-12-19 — **`BACKLOG.md` dokumentflyt-posten: funn 7 rettet** (Kenneth 2026-12-19: «det har endret seg nå jeg opprettet ny dokumentflyt hos maler»; vedtak E 2026-08-22 `validerRegistratorForst` gjør første ledd til Registrator, så påstanden stemmer i praksis; unntak eldre uendrede flyter; observasjon steg 1 på alle bokser). Docs-only, Fabel
 - 2026-12-19 — **`BACKLOG.md` dokumentflyt-posten: funn 7 «hvem kan opprette»** (Kenneth 2026-12-19: «Ja, ta det med»; koden krever rollen «registrator» i flyten via `hentBrukersOpprettFlytMedlemskap`, ikke boksen lengst til venstre; ingen admin-bypass; HMS unntatt). Docs-only, Fabel
